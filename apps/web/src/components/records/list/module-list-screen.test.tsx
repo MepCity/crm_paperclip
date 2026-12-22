@@ -568,7 +568,7 @@ describe("ModuleListScreen", () => {
     expect(navigation.push).toHaveBeenCalledTimes(1);
   });
 
-  it("restores the applied filter, letter and panel row from the address after a reload", async () => {
+  it("restores the applied filter and its panel row from the address after a reload", async () => {
     navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
     const records = createFixtureRecordService(ctx);
     const config = await leadsConfigWithFilters(records);
@@ -577,10 +577,10 @@ describe("ModuleListScreen", () => {
       listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
     };
     const user = userEvent.setup();
-    const screenElement = (
+    const screenElement = () => (
       <ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />
     );
-    const first = render(screenElement, {
+    const first = render(screenElement(), {
       wrapper: wrapper(createClientRecordService(records, options)),
     });
     await user.click(await screen.findByRole("checkbox", { name: "Company" }));
@@ -596,7 +596,7 @@ describe("ModuleListScreen", () => {
     // A reload: everything but the address and the session storage is gone.
     first.unmount();
     listSpy.mockClear();
-    const second = render(screenElement, {
+    const second = render(screenElement(), {
       wrapper: wrapper(createClientRecordService(records, options)),
     });
     await screen.findByRole("table", { name: "Records" });
@@ -607,12 +607,12 @@ describe("ModuleListScreen", () => {
 
     // The back button: the previous address had no filter.
     navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
-    second.rerender(screenElement);
+    second.rerender(screenElement());
     await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeUndefined());
     expect(screen.queryByRole("textbox", { name: "Company value" })).toBeNull();
     // And forward again.
     navigation.params = new URLSearchParams(address);
-    second.rerender(screenElement);
+    second.rerender(screenElement());
     await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toEqual(filters));
     expect((screen.getByRole("textbox", { name: "Company value" }) as HTMLInputElement).value).toBe(
       "Example",
@@ -705,6 +705,9 @@ describe("ModuleListScreen", () => {
       expect(screen.getByRole("table", { name: "Records" })).toBeTruthy();
     });
     await selectFirstFixtureRecordOnCurrentListPage(records, listSpy, user);
+    // Choosing another view opens its own address, which carries no filter key.
+    navigation.params = new URLSearchParams(navigation.params);
+    navigation.params.delete("filter");
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="converted-leads" />);
     await waitFor(() => {
       const query = listSpy.mock.calls.at(-1)?.[1];
