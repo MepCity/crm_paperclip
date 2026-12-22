@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import type { RecordData, RecordService } from "../records/contract";
+import { CURRENCY_FIELD, recordCurrency } from "../records/currencies";
 import type { RecordHistoryEvent, RecordHistoryService } from "../records/history";
 import { sanitizeNoteHtml } from "../records/note-html";
 import { withOrg } from "../tenancy";
@@ -392,6 +393,7 @@ export class FeedService {
   ): FeedEventItem | null {
     const changes = visibleEventChanges(event, (m, field) => this.canSee(m, field));
     if (!changes) return null;
+    const currency = this.canSee(module, CURRENCY_FIELD) ? recordCurrency(rec.fields) : undefined;
     return {
       type: "event",
       id: event.id,
@@ -400,6 +402,7 @@ export class FeedService {
       eventKind: event.kind,
       record: { module, id: rec.id, name: event.stream.name ?? recordLabel(rec) },
       changes,
+      ...(currency ? { currency } : {}),
       likeCount: 0,
       likedByMe: false,
       commentCount: 0,

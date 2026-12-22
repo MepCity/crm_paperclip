@@ -20,6 +20,7 @@ vi.mock("@/lib/session", () => ({ requireOrgContext: async () => backend().conte
 vi.mock("@/lib/records", () => ({ getRecordService: () => backend().records() }));
 vi.mock("@/lib/format-settings", () => ({
   loadOrganizationFormat: async () => ({ timeZone: "Europe/Istanbul" }),
+  loadUserFormat: async () => ({ timeZone: "Europe/Istanbul" }),
 }));
 vi.mock("@/lib/definitions/ports", () => ({
   definitionPorts: async () => backend().ports,

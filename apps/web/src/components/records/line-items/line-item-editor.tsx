@@ -6,6 +6,7 @@ import { Icons } from "@/components/ui/icon";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { currencySymbol } from "@/lib/records/record-format";
 import {
   emptyRow,
   type HeaderState,
@@ -32,8 +33,6 @@ export interface LineItemEditorProps {
   onHeaderChange: (header: HeaderState) => void;
 }
 
-const UNIT = "(TL)";
-
 export function LineItemEditor({
   title,
   rows,
@@ -44,6 +43,8 @@ export function LineItemEditor({
   onHeaderChange,
 }: LineItemEditorProps) {
   const format = useFormat();
+  // Documents are kept in the home currency (ADR 0016 §5).
+  const unit = `(${currencySymbol(format)})`;
   const t = useUiTranslations();
   const live = useMemo(() => liveTotals(rows, header, format), [rows, header, format]);
   const totals = live.totals;
@@ -82,19 +83,19 @@ export function LineItemEditor({
             <th className="line-items__col-product">{t("records.print.productName")}</th>
             <th className="line-items__num">{t("records.print.quantity")}</th>
             <th className="line-items__num">
-              {t("records.print.listPrice")} {UNIT}
+              {t("records.print.listPrice")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.convert.amount")} {UNIT}
+              {t("records.convert.amount")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.print.discount")} {UNIT}
+              {t("records.print.discount")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.print.tax")} {UNIT}
+              {t("records.print.tax")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.print.total")} {UNIT}
+              {t("records.print.total")} {unit}
             </th>
             <th className="line-items__col-actions" aria-hidden />
           </tr>
@@ -255,13 +256,13 @@ export function LineItemEditor({
       <dl className="line-items__totals" aria-label={t("recordUi.lineItems.totals")}>
         <div>
           <dt>
-            {t("records.print.subTotal")} {UNIT}
+            {t("records.print.subTotal")} {unit}
           </dt>
           <dd data-total="sub">{formatMoney(subTotal, format)}</dd>
         </div>
         <div>
           <dt>
-            {t("records.print.tax")} {UNIT}
+            {t("records.print.tax")} {unit}
           </dt>
           <dd data-total="tax">
             <TaxPopup
@@ -275,7 +276,7 @@ export function LineItemEditor({
         </div>
         <div>
           <dt>
-            {t("records.print.discount")} {UNIT}
+            {t("records.print.discount")} {unit}
           </dt>
           <dd data-total="discount">
             <DiscountPopup
@@ -297,7 +298,7 @@ export function LineItemEditor({
         </div>
         <div>
           <dt>
-            {t("records.print.adjustment")} {UNIT}
+            {t("records.print.adjustment")} {unit}
           </dt>
           <dd>
             <input
@@ -319,7 +320,7 @@ export function LineItemEditor({
         </div>
         <div className="line-items__grand">
           <dt>
-            {t("records.print.grandTotal")} {UNIT}
+            {t("records.print.grandTotal")} {unit}
           </dt>
           <dd data-total="grand">{formatMoney(totals?.Grand_Total ?? null, format)}</dd>
         </div>

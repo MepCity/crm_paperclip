@@ -7,6 +7,7 @@ vi.mock("@/i18n/client-provider", async () => {
   const { translator } = await import("@/i18n/catalogs");
   return {
     useUiLanguage: () => state.language,
+    useModuleNames: () => null,
     useUiTranslations: () => translator(state.language),
   };
 });

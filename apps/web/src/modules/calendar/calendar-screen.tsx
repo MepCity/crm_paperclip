@@ -1,6 +1,6 @@
 "use client";
 
-import { zonedDay } from "@crm/core/format";
+import { isRecordDay, zonedDay } from "@crm/core/format";
 import type { FieldValue } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import {
 import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid";
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid";
 import type { CalendarEvent } from "@/components/calendar/layout-timed-events";
+import { DateField } from "@/components/records/form/field-input";
 import {
   type SeriesScope,
   SeriesScopeDialog,
@@ -41,6 +42,7 @@ import {
   CALENDAR_KINDS,
   CALENDAR_MODULE,
   CALENDAR_TAB,
+  CALENDAR_VIEWS,
   type CalendarItem,
   type CalendarKind,
   type CalendarLocation,
@@ -54,9 +56,11 @@ import {
   shiftDate,
   undoPatch,
   visibleRange,
+  type WorkWeek,
   wallTime,
 } from "./calendar-model";
 import { minuteOfTime } from "./preferences";
+import { isWorkWeek, useWeekdayNames, WorkWeekFields } from "./work-week-fields";
 import "./calendar.css";
 
 /** The reference shows at most this many overdue activities and "50+" beyond. */
@@ -71,11 +75,17 @@ export function CalendarScreen({
   userId,
   initialLocation,
   initialPreferences,
+  businessHours = null,
+  holidays = [],
 }: {
   orgSlug: string;
   userId: string;
   initialLocation: CalendarLocation;
   initialPreferences: CalendarPreferences;
+  /** The organization's own hours, when it has set them. */
+  businessHours?: WorkWeek | null;
+  /** Days nobody of the organization works, as `YYYY-MM-DD`. */
+  holidays?: readonly { date: string; name: string }[];
 }) {
   const router = useRouter();
   const service = useClientRecordService();
@@ -181,6 +191,7 @@ export function CalendarScreen({
 
   const clock = (time: string) => {
     const hour = Number(time.slice(0, 2));
+    if (orgFormat.clock === 24) return `${String(hour).padStart(2, "0")}:${time.slice(3, 5)}`;
     const suffix = hour < 12 ? (language === "tr" ? "ÖÖ" : "AM") : language === "tr" ? "ÖS" : "PM";
     return `${String(hour % 12 || 12).padStart(2, "0")}:${time.slice(3, 5)} ${suffix}`;
   };
@@ -370,19 +381,18 @@ export function CalendarScreen({
   const calendarName = mine ? t("modules.calendar.myCalendar") : t("modules.calendar.allUsers");
   const viewName = (v: CalendarView) =>
     orgFormat.language === "tr" ? (v === "day" ? "gün" : v === "week" ? "hafta" : "ay") : v;
-  const weekdayNames = useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-    return [4, 5, 6, 7, 8, 9, 10].map((d) => fmt.format(new Date(Date.UTC(1970, 0, d))));
-  }, [locale]);
+  const weekdayNames = useWeekdayNames();
   const allDayCount = shown.filter(
     (item) => item.allDay && item.start < `${range.end}T00:00` && item.end > `${range.start}T00:00`,
   ).length;
   const overdueCount = overdue.data?.length ?? 0;
   const workingHours = {
     days: preferences.workDays,
+    daysOff: new Set(holidays.map((holiday) => holiday.date)),
     start: minuteOfTime(preferences.workStart),
     end: preferences.workEnd === "24:00" ? 1440 : minuteOfTime(preferences.workEnd),
   };
+  const holidayOf = (day: string) => holidays.find((holiday) => holiday.date === day)?.name;
   const nowMinute = minuteOfTime(nowWall.slice(11));
   const gridProps = {
     date,
@@ -577,13 +587,12 @@ export function CalendarScreen({
           </div>
         </div>
         <div className="calendar-date-strip">
-          <TextField
+          <DateField
             label={t("modules.calendar.calendarDate")}
             hideLabel
-            type="date"
             value={date}
-            onChange={(value) => {
-              if (/^\d{4}-\d{2}-\d{2}$/.test(value)) selectDate(value);
+            onModelChange={(value) => {
+              if (value && isRecordDay(value)) selectDate(value);
             }}
           />
           <span className="text-lg">
@@ -709,6 +718,7 @@ export function CalendarScreen({
                   {...gridProps}
                   today={today}
                   weekdayNames={weekdayNames}
+                  dayNote={holidayOf}
                   onMoreClick={(day, target) => setDayList({ day, ref: { current: target } })}
                 />
               ) : (
@@ -723,7 +733,11 @@ export function CalendarScreen({
                   scrollToMinute={
                     today >= range.start && today < range.end ? nowMinute : workingHours.start
                   }
-                  dayLabel={(value) => dayName(value, { day: "numeric", weekday: "long" })}
+                  dayLabel={(value) => {
+                    const day = dayName(value, { day: "numeric", weekday: "long" });
+                    const name = holidayOf(value);
+                    return name ? t("modules.calendar.holiday", { day, name }) : day;
+                  }}
                   timeLabel={(minute) => clock(`${String(minute / 60).padStart(2, "0")}:00`)}
                 />
               )}
@@ -897,7 +911,7 @@ export function CalendarScreen({
       {settingsOpen && (
         <CalendarSettingsDialog
           value={preferences}
-          weekdayNames={weekdayNames}
+          businessHours={businessHours}
           onCancel={() => setSettingsOpen(false)}
           onSave={async (next) => {
             const result = await saveCalendarPreferencesAction(orgSlug, next);
@@ -916,12 +930,12 @@ export function CalendarScreen({
 
 function CalendarSettingsDialog({
   value,
-  weekdayNames,
+  businessHours,
   onSave,
   onCancel,
 }: {
   value: CalendarPreferences;
-  weekdayNames: readonly string[];
+  businessHours: WorkWeek | null;
   onSave: (value: CalendarPreferences) => Promise<string | null>;
   onCancel: () => void;
 }) {
@@ -929,8 +943,6 @@ function CalendarSettingsDialog({
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const order = Array.from({ length: 7 }, (_, index) => (1 + index) % 7);
-  const valid = draft.workDays.length > 0 && draft.workEnd > draft.workStart;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-overlay/50 p-8">
       <form
@@ -943,7 +955,7 @@ function CalendarSettingsDialog({
         }}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!valid) {
+          if (!isWorkWeek(draft)) {
             setError(t("modules.calendar.settingsInvalid"));
             return;
           }
@@ -954,53 +966,32 @@ function CalendarSettingsDialog({
       >
         <h2 className="text-xl font-semibold">{t("modules.calendar.settings")}</h2>
         <label className="flex flex-col gap-1 text-sm">
-          {t("modules.calendar.weekStart")}
+          {t("modules.calendar.defaultView")}
           <select
             className="rounded border border-border bg-surface px-2 py-1"
-            value={draft.weekStartsOn}
-            onChange={(event) => setDraft({ ...draft, weekStartsOn: Number(event.target.value) })}
+            value={draft.defaultView}
+            onChange={(event) =>
+              setDraft({ ...draft, defaultView: event.target.value as CalendarView })
+            }
           >
-            {order.map((day) => (
-              <option key={day} value={day}>
-                {weekdayNames[day]}
+            {CALENDAR_VIEWS.map((view) => (
+              <option key={view} value={view}>
+                {t(`modules.calendar.${view}`)}
               </option>
             ))}
           </select>
         </label>
-        <fieldset className="flex flex-wrap gap-3 text-sm">
-          <legend className="mb-1">{t("modules.calendar.workingDays")}</legend>
-          {order.map((day) => (
-            <label key={day} className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={draft.workDays.includes(day)}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    workDays: event.target.checked
-                      ? [...draft.workDays, day].sort()
-                      : draft.workDays.filter((d) => d !== day),
-                  })
-                }
-              />
-              {weekdayNames[day]}
-            </label>
-          ))}
-        </fieldset>
-        <div className="flex gap-4">
-          <TextField
-            label={t("modules.calendar.workStart")}
-            type="time"
-            value={draft.workStart}
-            onChange={(workStart) => setDraft({ ...draft, workStart })}
-          />
-          <TextField
-            label={t("modules.calendar.workEnd")}
-            type="time"
-            value={draft.workEnd}
-            onChange={(workEnd) => setDraft({ ...draft, workEnd })}
-          />
-        </div>
+        <WorkWeekFields value={draft} onChange={setDraft} />
+        {businessHours && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            onPress={() => setDraft({ ...draft, ...businessHours })}
+          >
+            {t("modules.calendar.useBusinessHours")}
+          </Button>
+        )}
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}

@@ -51,6 +51,37 @@ describe("field draft", () => {
     });
   });
 
+  it("gives an option a colour, takes it away again and refuses an unknown one", () => {
+    const field = stored(drafted("picklist"));
+    const draft = draftOf(field, "s");
+    const [first, second] = draft.options;
+    if (!first || !second) throw new Error("Two options expected");
+    const { picklist } = changesOf(
+      { ...draft, options: [{ ...first, color: "green" }, second] },
+      field,
+    );
+    expect(picklist).toEqual([
+      { displayValue: "Kuzey", storedValue: "Kuzey", color: "green" },
+      { displayValue: "Güney", storedValue: "Güney" },
+    ]);
+    const colored = { ...field, picklist };
+    const again = draftOf(colored, "s");
+    expect(changesOf(again, colored)).toEqual({});
+    expect(
+      changesOf(
+        { ...again, options: again.options.map((o) => ({ ...o, color: undefined })) },
+        colored,
+      ).picklist?.[0],
+    ).toEqual({ displayValue: "Kuzey", storedValue: "Kuzey" });
+    const command = (color: string) => ({
+      type: "field.patch",
+      fieldId: "f1",
+      properties: { picklist: [{ displayValue: "a", storedValue: "a", color }] },
+    });
+    expect(customizationCommandSchema.safeParse(command("green")).success).toBe(true);
+    expect(customizationCommandSchema.safeParse(command("url(x)")).success).toBe(false);
+  });
+
   it("drops a default value together with the option it named", () => {
     const field = { ...stored(drafted("picklist")), defaultValue: "Kuzey" };
     const draft = draftOf(field, "s");

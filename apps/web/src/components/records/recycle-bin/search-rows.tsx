@@ -6,6 +6,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
+import { useDateMask } from "@/lib/records/use-date-mask";
 import { type BinSearch, initialBinSearch } from "./contracts";
 
 function Operator({
@@ -47,6 +48,7 @@ export function SearchRows({
 }) {
   const copy = useUtilityLabel();
   const metadata = useMetadataDisplayAdapter();
+  const mask = useDateMask();
   const [draft, setDraft] = useState(initialSearch);
   const change = <K extends keyof BinSearch>(key: K, value: BinSearch[K]) =>
     setDraft((old) => ({ ...old, [key]: value }));
@@ -127,9 +129,9 @@ export function SearchRows({
               label={copy("Deleted Time date")}
               hideLabel
               isDisabled={busy}
-              placeholder="DD.MM.YYYY"
-              value={draft.date}
-              onChange={(value) => change("date", value)}
+              placeholder={mask.placeholder}
+              value={mask.fromFilter(draft.date)}
+              onChange={(value) => change("date", mask.toFilter(value))}
             />
             <TextField
               label={copy("Deleted Time time")}

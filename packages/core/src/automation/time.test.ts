@@ -60,4 +60,27 @@ describe("rule times", () => {
       "2026-12-31T06:00:00.000Z",
     );
   });
+
+  it("counts business days without days off and holidays", () => {
+    const friday = Date.parse("2026-12-25T07:00:00Z"); // 10:00 in Istanbul
+    const work = { days: [1, 2, 3, 4, 5], holidays: new Set(["2026-12-28"]) };
+    const at = (amount: number) => iso(shift(friday, amount, "business_days", IST, work));
+    expect(at(0)).toBe("2026-12-25T07:00:00.000Z");
+    expect(at(1)).toBe("2026-12-29T07:00:00.000Z");
+    expect(at(5)).toBe("2027-01-04T07:00:00.000Z");
+    expect(at(-5)).toBe("2026-12-18T07:00:00.000Z");
+    // Without a setting Monday to Friday counts.
+    expect(iso(shift(friday, 1, "business_days", IST))).toBe("2026-12-28T07:00:00.000Z");
+    expect(
+      iso(
+        nextDateRun(
+          trigger({ amount: 1, unit: "business_days", direction: "before" }),
+          "2026-12-29",
+          Date.parse("2026-12-22T00:00:00Z"),
+          IST,
+          work,
+        ),
+      ),
+    ).toBe("2026-12-25T06:00:00.000Z");
+  });
 });

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -30,6 +31,16 @@ export const organizations = pgTable(
     companyFax: text("company_fax"),
     companyWebsite: text("company_website"),
     companyAddress: text("company_address"),
+    businessHours: jsonb("business_hours").$type<{
+      weekStartsOn: number;
+      workDays: number[];
+      workStart: string;
+      workEnd: string;
+    }>(),
+    holidays: jsonb("holidays")
+      .$type<{ id: string; date: string; name: string }[]>()
+      .notNull()
+      .default([]),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

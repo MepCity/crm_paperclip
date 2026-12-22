@@ -21,12 +21,14 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useState } from "react";
+import { english, type MessageKey, translator } from "@/i18n/catalogs";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
-import { fixtureModuleListPort } from "./fixture-port";
-import type { ModuleListPort, ModuleSummary } from "./port";
+import type { ModuleSummary } from "./port";
+import { RenameModuleDialog } from "./rename-module-dialog";
 
 const tabs = ["Modules", "Web Tabs", "Global Sets", "Deal Management"];
 const heads = [
@@ -51,62 +53,50 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   Reports: BarChart3,
 };
 
-import { settingsModuleOf } from "./fields-model";
-
 export function SettingsModulesScreen({
-  port = fixtureModuleListPort,
+  modules,
   orgSlug,
 }: {
-  port?: ModuleListPort;
-  orgSlug?: string;
+  modules: readonly ModuleSummary[];
+  orgSlug: string;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
   const format = useFormat();
-  const [rows, setRows] = useState<ModuleSummary[] | null>(null);
-  const [error, setError] = useState(false);
+  const display = useMetadataDisplayAdapter();
   const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
 
-  useEffect(() => {
-    let live = true;
-    port
-      .listModules()
-      .then((r) => live && setRows(r))
-      .catch(() => live && setError(true));
-    return () => {
-      live = false;
-    };
-  }, [port]);
-
-  const shown = useMemo(() => {
-    const q = foldCase(query.trim());
-    return (rows ?? []).filter(
-      (r) => !q || foldCase(r.displayLabel).includes(q) || foldCase(r.moduleName).includes(q),
-    );
-  }, [rows, query]);
-
-  const message = error
-    ? copy("Modules could not be loaded.")
-    : rows === null
-      ? copy("Loading modules…")
-      : shown.length === 0
-        ? copy("No modules found")
-        : null;
+  const builtIn = translator(useUiLanguage());
+  const rows = modules.map((row) => ({
+    ...row,
+    // The module keeps its built-in name beside the one the organization gave it.
+    original: Object.hasOwn(english.metadata.modules, row.apiName)
+      ? builtIn(`metadata.modules.${row.apiName}.plural` as MessageKey)
+      : copy(row.label),
+    name: row.editor ? display.getModulePlural(row.apiName, row.label) : copy(row.label),
+  }));
+  const q = foldCase(query.trim());
+  const shown = rows.filter(
+    (r) => !q || foldCase(r.name).includes(q) || foldCase(r.original).includes(q),
+  );
+  const renamed = rows.find((row) => row.apiName === renaming);
 
   return (
     <div className="rounded-lg border border-border bg-surface shadow-xs" data-settings-modules>
       <div role="tablist" className="flex gap-8 border-b border-border px-6">
-        {tabs.map((t, i) => (
+        {tabs.map((tab, i) => (
           <button
-            key={t}
+            key={tab}
             type="button"
             role="tab"
             aria-selected={i === 0}
             aria-disabled={i === 0 ? undefined : "true"}
             disabled={i !== 0}
+            title={i === 0 ? undefined : t("settings.notAvailable")}
             className={`py-4 text-md ${i === 0 ? "border-b-2 border-primary font-semibold text-text" : "text-text-muted"}`}
           >
-            {copy(t)}
+            {copy(tab)}
           </button>
         ))}
       </div>
@@ -141,6 +131,7 @@ export function SettingsModulesScreen({
             <button
               type="button"
               disabled
+              title={t("settings.moduleNames.noCreate")}
               className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text opacity-60"
             >
               {copy("Create New Module")}
@@ -159,14 +150,10 @@ export function SettingsModulesScreen({
               </tr>
             </thead>
             <tbody>
-              {message ? (
+              {shown.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={heads.length}
-                    role={error ? "alert" : undefined}
-                    className="px-4 py-8 text-center text-text-muted"
-                  >
-                    {message}
+                  <td colSpan={heads.length} className="px-4 py-8 text-center text-text-muted">
+                    {copy("No modules found")}
                   </td>
                 </tr>
               ) : (
@@ -175,27 +162,31 @@ export function SettingsModulesScreen({
                     <td className="px-4 py-4">
                       <span className="flex items-center gap-2">
                         <ModuleIcon apiName={r.apiName} />
-                        {orgSlug && settingsModuleOf(r.apiName) ? (
-                          <Link
-                            href={`/crm/${orgSlug}/settings/modules/${settingsModuleOf(r.apiName)}/fields`}
-                            className="text-accent-blue"
-                          >
-                            {r.kind === "system" ? copy(r.displayLabel) : r.displayLabel}
-                          </Link>
-                        ) : r.kind === "system" ? (
-                          copy(r.displayLabel)
+                        {r.editor ? (
+                          <>
+                            <Link
+                              href={`/crm/${orgSlug}/settings/modules/${r.editor.module}/fields`}
+                              className="text-accent-blue"
+                            >
+                              {r.name}
+                            </Link>
+                            <button
+                              type="button"
+                              aria-label={t("settings.moduleNames.title", { module: r.name })}
+                              onClick={() => setRenaming(r.apiName)}
+                              className="rounded-md border border-border px-2 py-0.5 text-xs text-text-muted hover:bg-surface-muted"
+                            >
+                              {t("settings.moduleNames.rename")}
+                            </button>
+                          </>
                         ) : (
-                          r.displayLabel
+                          r.name
                         )}
                       </span>
                     </td>
-                    <td className="px-4 py-4">
-                      {r.kind === "system" ? copy(r.moduleName) : r.moduleName}
-                    </td>
-                    <td className="px-4 py-4 text-accent-blue">
-                      {r.teamspaceCount} {copy("Teamspace")}
-                    </td>
-                    <td className="px-4 py-4">{copy(r.sharedTo)}</td>
+                    <td className="px-4 py-4">{r.original}</td>
+                    <td className="px-4 py-4 text-accent-blue">1 {copy("Teamspace")}</td>
+                    <td className="px-4 py-4">{copy("All Profiles")}</td>
                     <td className="px-4 py-4">
                       {r.lastModifiedAt ? (
                         <span className="flex items-center gap-2">
@@ -206,13 +197,10 @@ export function SettingsModulesScreen({
                           >
                             <User className="size-3.5" />
                           </span>
-                          {/^\d{4}-\d{2}-\d{2}$/.test(r.lastModifiedAt)
-                            ? formatDate(r.lastModifiedAt, {
-                                ...format,
-                                locale: format.language === "tr" ? "tr-TR" : "en-US",
-                                datePattern: undefined,
-                              })
-                            : r.lastModifiedAt}
+                          {formatDate(r.lastModifiedAt, {
+                            ...format,
+                            locale: format.language === "tr" ? "tr-TR" : "en-US",
+                          })}
                         </span>
                       ) : null}
                     </td>
@@ -221,14 +209,15 @@ export function SettingsModulesScreen({
                         <button
                           type="button"
                           role="switch"
-                          aria-checked={r.enabled}
-                          aria-label={`${r.kind === "system" ? copy(r.displayLabel) : r.displayLabel} status`}
+                          aria-checked
+                          aria-label={`${r.name} status`}
                           disabled
-                          className={`relative inline-flex h-5 w-9 rounded-full opacity-60 ${r.enabled ? "bg-success" : "bg-border"}`}
+                          title={t("settings.moduleNames.fixed")}
+                          className="relative inline-flex h-5 w-9 rounded-full bg-success opacity-60"
                         >
                           <span
                             aria-hidden="true"
-                            className={`absolute top-0.5 size-4 rounded-full bg-surface ${r.enabled ? "right-0.5" : "left-0.5"}`}
+                            className="absolute right-0.5 top-0.5 size-4 rounded-full bg-surface"
                           />
                         </button>
                         {(r.apiName === "Leads" || r.apiName === "Contacts") && (
@@ -236,7 +225,7 @@ export function SettingsModulesScreen({
                             data-testid="status-info-icon"
                             className="size-3.5 text-text-muted"
                             aria-label={t("settings.layoutEditor.systemModule", {
-                              module: r.kind === "system" ? copy(r.displayLabel) : r.displayLabel,
+                              module: r.name,
                             })}
                           />
                         )}
@@ -249,6 +238,14 @@ export function SettingsModulesScreen({
           </table>
         </div>
       </div>
+      {renamed?.editor ? (
+        <RenameModuleDialog
+          orgSlug={orgSlug}
+          row={{ ...renamed, editor: renamed.editor }}
+          others={rows.filter((row) => row !== renamed).map((row) => row.name)}
+          onClose={() => setRenaming(null)}
+        />
+      ) : null}
     </div>
   );
 }

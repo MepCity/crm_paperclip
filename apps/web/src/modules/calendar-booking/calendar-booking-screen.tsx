@@ -9,12 +9,15 @@ import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface CalendarBookingScreenProps {
   orgSlug: string;
+  /** Business hours are the prerequisite of booking pages. */
+  hasBusinessHours?: boolean;
   onConfigure?: () => void;
   onCancel?: () => void;
 }
 
 export function CalendarBookingScreen({
   orgSlug,
+  hasBusinessHours = false,
   onConfigure,
   onCancel,
 }: CalendarBookingScreenProps) {
@@ -26,7 +29,7 @@ export function CalendarBookingScreen({
     if (onConfigure) {
       onConfigure();
     } else {
-      router.push(`/crm/${orgSlug}/settings`);
+      router.push(`/crm/${orgSlug}/settings/business-hours`);
     }
   };
 
@@ -35,6 +38,15 @@ export function CalendarBookingScreen({
     onCancel?.();
   };
 
+  if (hasBusinessHours)
+    return (
+      <p
+        data-testid="calendar-booking-content"
+        className="rounded-lg border border-border bg-surface p-6 text-md"
+      >
+        {t("modules.emailSettings.bookingUnavailable")}
+      </p>
+    );
   return (
     <div data-testid="calendar-booking-content" className="min-h-[400px] w-full">
       {isOpen && (

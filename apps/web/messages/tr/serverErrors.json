@@ -112,6 +112,24 @@
     "campaignEndBeforeStart": "Bitiş tarihi başlangıç tarihinden önce olamaz.",
     "portalSenderNotVerified": "Bu kuruluş için doğrulanmış bir gönderen adresi yok. E-posta ayarlarında eklenen adres ancak bir e-posta sağlayıcısı bağlandığında doğrulanabilir.",
     "portalSenderMissing": "Portal e-postaları için doğrulanmış gönderen adresi yok.",
-    "viewSharingUnknown": "Görünümü yalnız bu kuruluşun kullanıcıları ve rolleriyle paylaşın."
+    "viewSharingUnknown": "Görünümü yalnız bu kuruluşun kullanıcıları ve rolleriyle paylaşın.",
+    "moduleNameTaken": "Bu ad başka bir modülde kullanılıyor.",
+    "profileTooLong": "En fazla {max} karakter girin.",
+    "profileBirthDate": "Geçmiş bir tarih girin.",
+    "profileWebsite": "Geçerli bir web adresi girin.",
+    "currencyUnknown": "Bir para birimi seçin.",
+    "currencySymbol": "En fazla 10 karakterlik bir simge girin.",
+    "currencyRate": "Sıfırdan büyük bir kur girin.",
+    "currencyDecimals": "0 ile 4 arasında ondalık basamak seçin.",
+    "homeCurrencyFixed": "Yerel para birimi onaylandı ve değiştirilemez.",
+    "homeCurrencyFirst": "Önce yerel para birimini onaylayın.",
+    "currencyTaken": "Bu para birimi zaten eklenmiş.",
+    "homeCurrencyRate": "Yerel para birimi her zaman etkindir ve kuru her zaman 1'dir.",
+    "currencyInactive": "Bu para birimi etkin değil. Başka birini seçin.",
+    "signatureNameTaken": "Bu adda bir imzanız zaten var.",
+    "signatureLimit": "En fazla {max} imza tutabilirsiniz.",
+    "holidayDate": "Geçerli bir tarih girin.",
+    "holidayTaken": "Bu gün zaten tatil.",
+    "holidayLimit": "En fazla {max} tatil tutulabilir."
   }
 }

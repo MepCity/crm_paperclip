@@ -103,3 +103,17 @@ describe("isCalendarDate", () => {
 it("publishes the observed mask as the placeholder", () => {
   expect(DATE_MASK_PLACEHOLDER).toBe("DD.MM.YYYY");
 });
+
+describe("a date format of the user's own", () => {
+  it("reads and writes the day in its order", () => {
+    expect(displayDateToCalendarShape("02/15/2026", "MM/dd/yyyy")).toBe("2026-02-15");
+    expect(displayDateToCalendarShape("2026-02-15", "yyyy-MM-dd")).toBe("2026-02-15");
+    expect(calendarShapeToDisplayDate("2026-02-15", "MM/dd/yyyy")).toBe("02/15/2026");
+    expect(calendarShapeToDisplayDate("2026-02-15", "yyyy.MM.dd")).toBe("2026.02.15");
+  });
+
+  it("never swaps day and month when another separator is typed", () => {
+    expect(displayDateToCalendarShape("03.04.2026", "MM/dd/yyyy")).toBe("2026-03-04");
+    expect(displayDateToCalendarShape("03.04.2026", "dd/MM/yyyy")).toBe("2026-04-03");
+  });
+});

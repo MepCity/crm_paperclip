@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import { UiProvider } from "@/components/ui/ui-provider";
 import { catalog, type MessageKey, type MessageValues, SAFE_ERROR, translator } from "./catalogs";
+import { type ModuleNames, withModuleNames } from "./module-names";
 import type { UiLanguage } from "./resolve-language";
 
 const LanguageContext = createContext<UiLanguage>("en");
@@ -41,6 +42,21 @@ export function LanguageProvider({
   );
 }
 
+const ModuleNamesContext = createContext<ModuleNames | null>(null);
+
+/** Supplies the module names of the open organization to every label below it. */
+export function ModuleNamesProvider({
+  names,
+  children,
+}: {
+  names: ModuleNames;
+  children: ReactNode;
+}) {
+  return <ModuleNamesContext.Provider value={names}>{children}</ModuleNamesContext.Provider>;
+}
+
+export const useModuleNames = () => useContext(ModuleNamesContext);
+
 export function useUiLanguage() {
   return useContext(LanguageContext);
 }
@@ -48,6 +64,7 @@ export function useUiLanguage() {
 /** Safe shared wrapper, including English ICU fallback under the English plural rules. */
 export function useUiTranslations() {
   const language = useUiLanguage();
-  const translate = useMemo(() => translator(language), [language]);
+  const names = useModuleNames();
+  const translate = useMemo(() => withModuleNames(translator(language), names), [language, names]);
   return (key: MessageKey, values?: MessageValues) => translate(key, values);
 }

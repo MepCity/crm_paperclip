@@ -95,7 +95,7 @@
     "popupType": "{label} türü",
     "popupValue": "{label} değeri",
     "percent": "Yüzde (%)",
-    "amountTl": "Tutar (TL)",
+    "amountIn": "Tutar ({unit})",
     "searchProduct": "Ürün ara",
     "noProducts": "Aktif ürün bulunamadı",
     "atLeastOne": "En az bir kalem ekleyin.",

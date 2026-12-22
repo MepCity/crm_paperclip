@@ -99,6 +99,8 @@ export interface WorkingHours {
   days: readonly number[];
   start: number;
   end: number;
+  /** Single days off, whatever their weekday. */
+  daysOff?: ReadonlySet<string>;
 }
 
 export const weekdayOf = (day: CalendarDate) => (((dateOrdinal(day) + 4) % 7) + 7) % 7;
@@ -106,7 +108,7 @@ export const weekdayOf = (day: CalendarDate) => (((dateOrdinal(day) + 4) % 7) + 
 /** Minutes `[from, to)` of `day` outside working hours. */
 export function offHours(day: CalendarDate, hours: WorkingHours | undefined): [number, number][] {
   if (!hours) return [];
-  if (!hours.days.includes(weekdayOf(day))) return [[0, 1440]];
+  if (!hours.days.includes(weekdayOf(day)) || hours.daysOff?.has(day)) return [[0, 1440]];
   return (
     [
       [0, hours.start],

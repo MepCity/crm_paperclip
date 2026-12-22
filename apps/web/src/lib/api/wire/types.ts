@@ -36,6 +36,7 @@ export type WireField = {
   pick_list_values?: readonly {
     display_value: string;
     actual_value: string;
+    color?: string;
     probability?: number;
     forecast_category?: { name: string };
     deal_category?: string;

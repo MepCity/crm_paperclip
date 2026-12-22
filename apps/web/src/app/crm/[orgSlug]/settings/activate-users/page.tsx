@@ -1,7 +1,7 @@
 import { listInvitations } from "@crm/core";
 import { formatDate } from "@crm/core/format";
 import { PageTitle } from "@/components/shell/page-title";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadUserFormat } from "@/lib/format-settings";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { shellPageTitle } from "@/lib/shell-page-title";
@@ -29,10 +29,7 @@ export default async function ActivateUsersPage({
 
 async function PendingInvitations({ orgSlug }: { orgSlug: string }) {
   const org = await requireOrgContext(orgSlug);
-  const [invitations, orgFormat] = await Promise.all([
-    listInvitations(org),
-    loadOrganizationFormat(org.timeZone),
-  ]);
+  const [invitations, orgFormat] = await Promise.all([listInvitations(org), loadUserFormat(org)]);
   return (
     <ActivateUsersScreen
       orgSlug={orgSlug}

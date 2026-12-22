@@ -9,7 +9,8 @@
     "scrollToBottom": "Aşağı kaydır",
     "navigation": "Ayar gezinmesi",
     "newBadge": "Yeni",
-    "notConfigured": "Yapılandırılmadı"
+    "notConfigured": "Bu özellik bu CRM'de henüz yok.",
+    "noPermission": "Profiliniz bu sayfayı açmaya izin vermiyor."
   },
   "categories": {
     "general": "Genel",

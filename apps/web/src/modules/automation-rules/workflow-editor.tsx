@@ -58,10 +58,12 @@ function Schedule({
         <Choice
           label={t("automation.unit")}
           value={scheduled.unit}
-          options={(["minutes", "hours", "days", "weeks", "months"] as const).map((id) => ({
-            id,
-            label: t(`automation.units.${id}`),
-          }))}
+          options={(["minutes", "hours", "days", "business_days", "weeks", "months"] as const).map(
+            (id) => ({
+              id,
+              label: t(`automation.units.${id}`),
+            }),
+          )}
           onChange={(unit) => onChange({ ...scheduled, unit })}
         />
         {scheduled.from !== "trigger" && (

@@ -15,6 +15,7 @@ import { useModulePermission } from "@/lib/access/permissions";
 import { useModule, useRecord, useRecordList, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
 import { RecordCompose } from "./emails/compose/record-compose";
 import { resolveModuleScreenByApiName } from "./registry";
@@ -105,7 +106,7 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
       const field = fieldsByName.get(apiName);
       const value = row.fields[apiName];
       if (!field || value === undefined) return null;
-      const formatted = formatFieldValue(field, value, {}, orgFormat, {
+      const formatted = formatFieldValue(field, value, {}, recordFormat(orgFormat, row.fields), {
         numericDates: true,
       });
       return formatted.kind === "text" || formatted.kind === "multiline" ? formatted.text : null;

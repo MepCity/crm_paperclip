@@ -8,7 +8,7 @@ import {
 } from "@crm/core/access";
 import { formatDate } from "@crm/core/format";
 import { PageTitle } from "@/components/shell/page-title";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadUserFormat } from "@/lib/format-settings";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { shellPageTitle } from "@/lib/shell-page-title";
@@ -40,7 +40,7 @@ export default async function UsersSettingsPage({
         listGroups(org),
       ]).catch(() => null)
     : null;
-  const orgFormat = await loadOrganizationFormat(org.timeZone);
+  const orgFormat = await loadUserFormat(org);
 
   const groupsByUser: Record<string, string[]> = {};
   for (const group of accessData?.[3] ?? []) {

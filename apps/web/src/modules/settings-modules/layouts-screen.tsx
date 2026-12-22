@@ -87,7 +87,11 @@ export function LayoutsScreen({
                     {copy(m)}
                   </Link>
                 ) : (
-                  <span aria-disabled="true" className="block px-2 py-2 text-sm text-text-muted/60">
+                  <span
+                    aria-disabled="true"
+                    title={t("settings.notAvailable")}
+                    className="block px-2 py-2 text-sm text-text-muted/60"
+                  >
                     {copy(m)}
                   </span>
                 )}
@@ -105,43 +109,44 @@ export function LayoutsScreen({
           aria-label={copy("Module configuration")}
           className="flex items-center gap-6 border-b border-border px-6"
         >
-          {MODULE_TABS.map((t) => {
-            if (t === "Layouts") {
+          {MODULE_TABS.map((tab) => {
+            if (tab === "Layouts") {
               return (
                 <button
-                  key={t}
+                  key={tab}
                   type="button"
                   role="tab"
                   aria-selected="true"
                   className="border-b-2 border-primary py-4 text-sm font-semibold text-text"
                 >
-                  {copy(t)}
+                  {copy(tab)}
                 </button>
               );
             }
-            if (t === "Fields") {
+            if (tab === "Fields") {
               return (
                 <Link
-                  key={t}
+                  key={tab}
                   href={`/crm/${orgSlug}/settings/modules/${encodeURIComponent(module)}/fields`}
                   role="tab"
                   aria-selected="false"
                   className="py-4 text-sm text-text-muted hover:text-text"
                 >
-                  {copy(t)}
+                  {copy(tab)}
                 </Link>
               );
             }
             return (
               <button
-                key={t}
+                key={tab}
                 type="button"
                 role="tab"
                 aria-selected="false"
                 disabled
+                title={t("settings.notAvailable")}
                 className="py-4 text-sm text-text-muted opacity-60 cursor-not-allowed"
               >
-                {copy(t)}
+                {copy(tab)}
               </button>
             );
           })}
@@ -149,6 +154,7 @@ export function LayoutsScreen({
             type="button"
             aria-label={copy("Layouts help")}
             disabled
+            title={t("settings.notAvailable")}
             className="ml-auto text-text-muted"
           >
             <HelpCircle className="size-4" aria-hidden="true" />
@@ -189,6 +195,7 @@ export function LayoutsScreen({
                   <button
                     type="button"
                     disabled
+                    title={t("settings.notAvailable")}
                     className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text opacity-60 cursor-not-allowed"
                   >
                     {copy("Create New Layout")}
@@ -232,6 +239,7 @@ export function LayoutsScreen({
                                 type="button"
                                 aria-label={copy("More")}
                                 disabled
+                                title={t("settings.notAvailable")}
                                 className="text-text-muted opacity-60 cursor-not-allowed"
                               >
                                 <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -248,6 +256,7 @@ export function LayoutsScreen({
                             aria-checked={row.status}
                             aria-label={`${row.id === "standard" ? copy(row.name) : row.name} layout status`}
                             disabled
+                            title={t("settings.notAvailable")}
                             className={`relative inline-flex h-5 w-9 rounded-full opacity-60 cursor-not-allowed ${row.status ? "bg-success" : "bg-border"}`}
                           >
                             <span

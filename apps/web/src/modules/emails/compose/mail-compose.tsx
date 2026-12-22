@@ -34,10 +34,11 @@ import {
   type MailDraftsPort,
   type RecordRef,
 } from "./drafts-port";
-import { browserComposeOrg, createHttpComposePort } from "./http-port";
+import { browserComposeOrg, createHttpComposePort, fetchSignatures } from "./http-port";
 import {
   type ComposeMailbox,
   type ComposeMailInput,
+  type ComposeSignature,
   composeAttachmentByteLimit,
   fixtureComposePort,
   type MailComposePort,
@@ -52,6 +53,8 @@ export interface MailComposeProps {
   port?: MailComposePort;
   drafts?: MailDraftsPort;
   templates?: EmailTemplatesPort;
+  /** Reads the writer's signatures; organization routes use the HTTP default. */
+  signatures?: () => Promise<readonly ComposeSignature[]>;
   initialTo?: string;
   /** The record the message is about: its values fill templates and its card lists the draft. */
   record?: RecordRef;
@@ -63,7 +66,7 @@ export interface MailComposeProps {
 
 export function MailCompose(props: MailComposeProps) {
   const t = useUiTranslations();
-  const { port, drafts, templates, draftId, onClose } = props;
+  const { port, drafts, templates, signatures, draftId, onClose } = props;
   const orgSlug = browserComposeOrg();
   const ports = useMemo(
     () => ({
@@ -75,8 +78,9 @@ export function MailCompose(props: MailComposeProps) {
       drafts: drafts ?? (orgSlug ? createHttpDraftsPort(orgSlug) : createMemoryDraftsPort()),
       templates:
         templates ?? (orgSlug ? createHttpTemplatesPort(orgSlug) : createFixtureTemplatesPort()),
+      signatures: signatures ?? (orgSlug ? () => fetchSignatures() : async () => []),
     }),
-    [port, drafts, templates, orgSlug],
+    [port, drafts, templates, signatures, orgSlug],
   );
   const [draft, setDraft] = useState<MailDraft | null>(null);
   const [failed, setFailed] = useState(false);
@@ -112,15 +116,17 @@ function ComposeWindow({
   port,
   drafts,
   templates,
+  signatures: readSignatures,
   initialTo = "",
   record,
   draft,
   onClose,
   onSent,
-}: Omit<MailComposeProps, "port" | "drafts" | "templates" | "draftId"> & {
+}: Omit<MailComposeProps, "port" | "drafts" | "templates" | "signatures" | "draftId"> & {
   port: MailComposePort;
   drafts: MailDraftsPort;
   templates: EmailTemplatesPort;
+  signatures: NonNullable<MailComposeProps["signatures"]>;
   draft: MailDraft | null;
 }) {
   const t = useUiTranslations();
@@ -155,14 +161,55 @@ function ComposeWindow({
   const busy = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const editor = useRef<RichTextEditorHandle>(null);
+  const [signatures, setSignatures] = useState<readonly ComposeSignature[]>([]);
+  const [signatureId, setSignatureId] = useState("");
+  const signed = useRef<string | null>(null);
+  const signing = useRef(false);
   const locked = pending || uploading !== null;
 
   function update(part: Partial<DraftContent>) {
     setError("");
     latest.current = { ...latest.current, ...part };
     setContent(latest.current);
-    change(latest.current);
+    if (!signing.current) change(latest.current);
   }
+
+  /** Puts the text above a signature; the ending alone is not a message worth a draft. */
+  function sign(signature: ComposeSignature | undefined, text = "") {
+    const ending = signature ? `<div><br></div><div>${signature.bodyHtml}</div>` : "";
+    signing.current = !text;
+    editor.current?.replace(`${text}${ending}`);
+    signing.current = false;
+    signed.current = text ? null : latest.current.bodyHtml;
+    setSignatureId(signature?.id ?? "");
+  }
+
+  /** Nothing was written yet: the body is empty or still the signature that was put there. */
+  const unwritten = () =>
+    isNoteContentEmpty(latest.current.bodyHtml) || latest.current.bodyHtml === signed.current;
+
+  function chooseSignature(id: string) {
+    const signature = signatures.find((item) => item.id === id);
+    if (unwritten()) return sign(signature);
+    // Words are never replaced: another signature goes to the caret.
+    if (signature) editor.current?.insertHtml(`<div>${signature.bodyHtml}</div>`);
+    setSignatureId(id);
+  }
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    readSignatures().then(
+      (list) => {
+        setSignatures(list);
+        const own = list.find((item) => item.isDefault);
+        if (!draft && own && isNoteContentEmpty(latest.current.bodyHtml)) sign(own);
+      },
+      // Without its signatures the window still writes and sends.
+      () => {},
+    );
+  });
 
   /** The draft stays; only a text that could not be stored asks before it is lost. */
   async function close() {
@@ -291,7 +338,11 @@ function ComposeWindow({
 
   async function insertTemplate(template: EmailTemplateItem) {
     const filled = await templates.render(template.id, about);
-    if (isNoteContentEmpty(latest.current.bodyHtml)) editor.current?.replace(filled.bodyHtml);
+    if (unwritten())
+      sign(
+        signatures.find((item) => item.id === signatureId),
+        filled.bodyHtml,
+      );
     else editor.current?.insertHtml(filled.bodyHtml);
     if (!latest.current.subject.trim()) update({ subject: filled.subject.slice(0, 998) });
   }
@@ -438,6 +489,22 @@ function ComposeWindow({
                     editor.current?.command(command, value, text)
                   }
                 />
+                {signatures.length ? (
+                  <select
+                    aria-label={t("modules.emails.signature")}
+                    className="ml-auto rounded-md border border-border bg-surface px-2 py-1 text-sm"
+                    value={signatureId}
+                    disabled={locked}
+                    onChange={(event) => chooseSignature(event.target.value)}
+                  >
+                    <option value="">{t("modules.emails.noSignature")}</option>
+                    {signatures.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 <Button
                   variant="ghost"
                   size="sm"

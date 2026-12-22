@@ -118,6 +118,8 @@
     "Industry": "Sektör",
     "No_of_Employees": "Çalışan Sayısı",
     "Annual_Revenue": "Yıllık Gelir",
+    "Currency": "Para Birimi",
+    "Exchange_Rate": "Döviz Kuru",
     "Rating": "Derece",
     "Tag": "Etiket",
     "Created_By": "Oluşturan",

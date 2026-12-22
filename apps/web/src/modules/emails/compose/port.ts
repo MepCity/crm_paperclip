@@ -21,3 +21,6 @@ export const fixtureComposePort: MailComposePort = {
 // outbox.ts also imports server services. Keep its runtime graph out of the browser;
 // a contract test pins this browser limit to MAX_OUTBOUND_ATTACHMENT_BYTES.
 export const composeAttachmentByteLimit = 20 * 1024 * 1024;
+
+/** One of the writer's own signatures (Personal Settings). */
+export type ComposeSignature = { id: string; name: string; bodyHtml: string; isDefault: boolean };

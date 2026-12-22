@@ -9,8 +9,8 @@ import {
   StageChangeDialog,
 } from "@/components/records/detail/stage-bar";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useHomeCurrency } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { currencySymbol } from "@/lib/records/record-format";
 import {
   buildStageBarStages,
   buildStageChangeInitialValues,
@@ -58,7 +58,6 @@ export function DealsStageOverview({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingStage, setPendingStage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const homeCurrency = useHomeCurrency();
 
   const startDate = useMemo(() => {
     const created = record.fields.Created_Time;
@@ -105,7 +104,7 @@ export function DealsStageOverview({
     }
   }
 
-  const currencyPrefix = homeCurrency.data?.symbol ?? "TL";
+  const currencyPrefix = currencySymbol(orgFormat, record.fields);
 
   return (
     <div className="mx-3 mb-3 flex flex-col gap-2" data-deals-stage-overview>

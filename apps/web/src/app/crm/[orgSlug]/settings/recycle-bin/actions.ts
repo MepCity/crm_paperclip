@@ -28,7 +28,7 @@ export async function listRecycleBinAction(
     if (!search.date && search.time && search.time !== "01:00")
       throw new ValidationError({ date: ["Enter a date to search by Deleted Time."] });
     if (search.date && !/^\d{2}\.\d{2}\.\d{4}$/.test(search.date))
-      throw new ValidationError({ date: ["Enter a date in DD.MM.YYYY format."] });
+      throw new ValidationError({ date: ["Enter a full date."] });
     const date = search.date ? search.date.split(".").reverse().join("-") : undefined;
     const result = await getRecycleBinService(context).list({
       name: search.name || undefined,

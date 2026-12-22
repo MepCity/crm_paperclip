@@ -140,12 +140,14 @@ describe("Postgres calendar preferences", () => {
       workDays: [5, 1, 1, 2],
       workStart: "08:30",
       workEnd: "17:00",
+      defaultView: "week",
     });
     await repository.put(org, "user-b", {
       weekStartsOn: 6,
       workDays: [6],
       workStart: "10:00",
       workEnd: "24:00",
+      defaultView: "week",
     });
     const restarted = createPostgresCalendarPreferenceRepository(await connect());
     expect(await restarted.get(org, "user-a")).toEqual({
@@ -153,6 +155,7 @@ describe("Postgres calendar preferences", () => {
       workDays: [1, 2, 5],
       workStart: "08:30",
       workEnd: "17:00",
+      defaultView: "week",
     });
     expect((await restarted.get(org, "user-b"))?.weekStartsOn).toBe(6);
     expect(await restarted.get(other, "user-a")).toBeNull();
@@ -162,6 +165,7 @@ describe("Postgres calendar preferences", () => {
         workDays: [1],
         workStart: "18:00",
         workEnd: "09:00",
+        defaultView: "week",
       }),
     ).rejects.toMatchObject({ code: "23514" });
     await expect(
@@ -170,6 +174,7 @@ describe("Postgres calendar preferences", () => {
         workDays: [1],
         workStart: "09:00",
         workEnd: "18:00",
+        defaultView: "week",
       }),
     ).rejects.toMatchObject({ code: "23514" });
   });

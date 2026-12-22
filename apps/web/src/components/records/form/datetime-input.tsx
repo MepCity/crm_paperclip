@@ -5,12 +5,8 @@ import { TextCalendarField } from "@/components/ui/text-calendar-field";
 import { TextField } from "@/components/ui/text-field";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import {
-  calendarShapeToDisplayDate,
-  DATE_MASK_PLACEHOLDER,
-  displayDateToModelShape,
-} from "@/lib/records/calendar-date";
 import { dateTimePartsToIso, isoToDateTimeParts } from "@/lib/records/datetime-parts";
+import { useDateMask } from "@/lib/records/use-date-mask";
 
 export interface DateTimeInputProps {
   id: string;
@@ -41,7 +37,10 @@ export function DateTimeInput({
 }: DateTimeInputProps) {
   const t = useUiTranslations();
   const language = useUiLanguage();
-  const { timeZone } = useFormat();
+  const { timeZone, clock = 12 } = useFormat();
+  const mask = useDateMask();
+  // The browser's own time entry follows the computer's clock, so it only serves the 12-hour one.
+  const typed = language === "tr" || clock === 24;
   const [timeDraft, setTimeDraft] = useState<string | null>(null);
   const [written, setWritten] = useState(value);
   const [parts, setParts] = useState(() => isoToDateTimeParts(value, timeZone, dateOnly));
@@ -67,29 +66,34 @@ export function DateTimeInput({
         hideLabel
         type="text"
         name={`${id}-date`}
-        placeholder={DATE_MASK_PLACEHOLDER}
-        value={calendarShapeToDisplayDate(parts.date)}
+        placeholder={mask.placeholder}
+        value={mask.toDisplay(parts.date)}
         isRequired={required}
         isDisabled={disabled}
         isInvalid={Boolean(errorMessage)}
         errorMessage={errorMessage}
         validationBehavior="aria"
-        onChange={(date) => update({ ...parts, date: displayDateToModelShape(date) ?? "" })}
+        onChange={(date) => update({ ...parts, date: mask.toModel(date) ?? "" })}
       />
       {dateOnly ? null : (
         <TextField
           id={`${id}-time`}
           label={t("recordUi.form.timeOf", { label })}
           hideLabel
-          type={language === "tr" ? "text" : "time"}
+          type={typed ? "text" : "time"}
+          placeholder={typed && clock === 24 ? "HH:MM" : undefined}
           name={`${id}-time`}
-          value={language === "tr" ? (timeDraft ?? turkishTime(parts.time)) : parts.time}
+          value={
+            typed
+              ? (timeDraft ?? (clock === 24 ? parts.time : turkishTime(parts.time)))
+              : parts.time
+          }
           isRequired={required}
           isDisabled={disabled}
           isInvalid={Boolean(errorMessage)}
           validationBehavior="aria"
           onChange={(time) => {
-            if (language !== "tr") {
+            if (!typed) {
               update({ ...parts, time });
               return;
             }

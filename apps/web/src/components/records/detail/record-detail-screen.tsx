@@ -63,6 +63,7 @@ import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
 import { coordinatesText } from "@/lib/records/composite-address";
+import { recordFormat } from "@/lib/records/record-format";
 import {
   type RecordListContext,
   readRecordListContext,
@@ -174,7 +175,7 @@ export function RecordDetailScreen({
   const t = useUiTranslations();
   const recordLabel = useRecordLabel();
   const adapter = useMetadataDisplayAdapter();
-  const orgFormat = useFormat();
+  const baseFormat = useFormat();
   const moduleApiName = definition.apiName;
   const rules = definition.detail;
   const StatusSection = rules.statusRibbon?.component;
@@ -349,6 +350,7 @@ export function RecordDetailScreen({
   const module = moduleQuery.data;
   const record = recordQuery.data;
   if (!module || !record) return <RecordLoadingShell definition={definition} />;
+  const orgFormat = recordFormat(baseFormat, record.fields);
 
   const orderedIds =
     listContext?.recordIds ?? fallbackList.data?.records.map((row) => row.id) ?? [];

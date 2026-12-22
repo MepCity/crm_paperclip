@@ -823,6 +823,16 @@ describe("picklist stage metadata", () => {
     expect(decodeField(encoded)).toEqual(definition);
     expect(decodeField(encoded).picklist?.[1]).not.toHaveProperty("stage");
   });
+  it("round-trips an option's colour and refuses an unknown one", () => {
+    const colored = {
+      ...field("Region", "picklist"),
+      picklist: [{ displayValue: "North", storedValue: "North", color: "green" as const }],
+    };
+    const encoded = json(encodeField(colored));
+    expect(decodeField(encoded)).toEqual(colored);
+    encoded.pick_list_values = [{ display_value: "a", actual_value: "a", color: "url(x)" }];
+    expect(() => decodeField(encoded)).toThrow(ValidationError);
+  });
   it.each([
     { probability: 10 },
     { forecast_category: { name: "Pipeline" } },

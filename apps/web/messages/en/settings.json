@@ -299,7 +299,19 @@
     "deletedHelp": "The records keep the values of these fields until the field is restored.",
     "restore": "Restore",
     "restoreField": "Restore {field}",
-    "conversionMapping": "Lead Conversion Mapping"
+    "conversionMapping": "Lead Conversion Mapping",
+    "colorOf": "Color of {name}",
+    "colors": {
+      "none": "No color",
+      "gray": "Gray",
+      "blue": "Blue",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "purple": "Purple"
+    }
   },
   "layoutEditor": {
     "back": "Back to Layouts",
@@ -351,5 +363,77 @@
   },
   "companyDetails": {
     "name": "Company Name"
+  },
+  "personal": {
+    "organizationDefault": "Organization default ({value})",
+    "noCountry": "Not chosen",
+    "countryHelp": "Choosing a country fills in the date, time and number formats usual there; you can still change each one.",
+    "profileSaveError": "Your details could not be saved. Please try again.",
+    "accessibilityUnavailable": "Accessibility settings are not available in this version.",
+    "distanceUnavailable": "Not available: no screen shows distances yet",
+    "groupsHelp": "An administrator decides who belongs to a group.",
+    "nameFormatUnavailable": "These two choices are not available yet: every person sees names in the same order."
+  },
+  "notAvailable": "This page is not available in this CRM yet.",
+  "currencies": {
+    "currency": "Currency",
+    "choose": "Choose a currency",
+    "symbol": "Symbol",
+    "placement": "Symbol position",
+    "before": "Before the amount",
+    "after": "After the amount",
+    "decimals": "Decimal places",
+    "sample": "Example: {amount}",
+    "format": "Format",
+    "rate": "Exchange rate",
+    "rateOf": "What is 1 {code} worth in {home}?",
+    "rateHelp": "The rate applies to records saved from now on. Records saved before keep their rate.",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "home": "Home currency",
+    "add": "Add Currency",
+    "edit": "Edit Currency",
+    "editOf": "Edit {code}",
+    "use": "Use this currency",
+    "homeChangeHelp": "Amounts already in your records are read as {code}; they are not converted.",
+    "recordsHelp": "Leads, accounts, contacts, campaigns and deals with an amount can use any active currency. Quotes, invoices and products stay in the home currency. Totals and reports convert each record at its own rate."
+  },
+  "moduleNames": {
+    "title": "Rename {module}",
+    "singular": "Singular name",
+    "plural": "Plural name",
+    "help": "Everyone in the organization sees these names, in every language.",
+    "missing": "Enter both names.",
+    "taken": "Another module already has this name.",
+    "restore": "Use the original name",
+    "rename": "Rename",
+    "fixed": "This module is always on.",
+    "noCreate": "Creating modules is not available in this CRM yet."
+  },
+  "signatures": {
+    "title": "Email signatures",
+    "default": "Default",
+    "edit": "Edit signature {name}",
+    "remove": "Delete signature {name}",
+    "removeMessage": "Messages already written keep it.",
+    "none": "You have no signature yet.",
+    "help": "The default signature is added to every new message you write. Only you see and use your signatures.",
+    "useByDefault": "Add to new messages"
+  },
+  "businessHours": {
+    "saved": "Business hours saved.",
+    "help": "Everyone's calendar starts from these hours until they choose their own. Workflow rules count business days with them.",
+    "unset": "Business hours are not set yet. The values below are a suggestion until you save them."
+  },
+  "holidays": {
+    "help": "Holidays show as days off in every calendar, and business days in workflow rules skip them.",
+    "date": "Date",
+    "name": "Holiday",
+    "none": "No holidays yet.",
+    "add": "Add holiday",
+    "edit": "Edit {name}",
+    "remove": "Delete {name}",
+    "removeMessage": "The day becomes a normal working day again."
   }
 }

@@ -4,6 +4,7 @@ import { type ErrorText, errorText, ValidationError } from "../errors";
 export const REFUSAL_TEXTS = {
   invalidChange: "This change is not possible.",
   fieldNameTaken: "This module already has, or had, a field with this name.",
+  moduleNameTaken: "Another module already has this name.",
   optionRepeated: "Each option needs its own value.",
   optionsMissing: "Add at least one option.",
   lookupTarget: "Choose the module the lookup points to.",

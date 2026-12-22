@@ -33,7 +33,9 @@ import {
   useUsers,
 } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
 import { isCalendarDate } from "@/lib/records/calendar-date";
+import { currencySymbol } from "@/lib/records/record-format";
 import { ConvertedLeadNotice } from "./converted-lead-notice";
 import { type LeadMatch, useLeadMatches } from "./lead-matches";
 
@@ -163,6 +165,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const t = useUiTranslations();
   const mayMapFields = useAdminPermission("moduleCustomization");
   const router = useRouter();
+  const orgFormat = useFormat();
   const lead = useRecord("Leads", recordId);
   const dealModule = useModule("Deals");
   const roleModule = useModule("Contact_Roles");
@@ -402,7 +405,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
             <div data-convert-deal className="flex w-[600px] flex-col gap-4">
               <DecimalField
                 label={t("records.convert.amount")}
-                prefix="TL"
+                prefix={currencySymbol(orgFormat, fields)}
                 value={amount}
                 onChange={setAmount}
                 maximumFractionDigits={2}

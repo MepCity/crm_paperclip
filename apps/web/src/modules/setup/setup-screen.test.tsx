@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access/permissions";
 import { SetupScreen } from "./setup-screen";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -88,5 +89,34 @@ describe("SetupScreen", () => {
     expect(screen.getByRole("heading", { name: "Geliştirici Merkezi" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Kurulumu Özelleştir" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Cadence’ler" })).toBeDefined();
+  });
+
+  it("does not link pages the viewer may not open, and says why", () => {
+    const admin = Object.fromEntries(
+      ["userManagement", "emailSettings", "manageAutomation", "manageTemplates"].map((key) => [
+        key,
+        false,
+      ]),
+    );
+    render(
+      <PermissionsProvider
+        permissions={
+          { modules: {}, tools: {}, features: {}, admin } as unknown as ClientPermissions
+        }
+      >
+        <SetupScreen orgSlug="demo" />
+      </PermissionsProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Personal Settings" })).toBeDefined();
+    for (const name of [
+      "Company Details",
+      "Profiles",
+      "Templates",
+      "Approval Processes",
+      "Cadences",
+    ]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+      expect(screen.getByText(name).title).toBe("Your profile does not allow opening this page.");
+    }
   });
 });

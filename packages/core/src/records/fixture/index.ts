@@ -55,6 +55,13 @@ import type {
   RecordWriteOptions,
   RelatedModuleFilter,
 } from "../contract";
+import {
+  CURRENCY_FIELD,
+  EXCHANGE_RATE_FIELD,
+  homeAmount,
+  isSystemFieldId,
+  recordCurrency,
+} from "../currencies";
 import type { ViewSharing } from "../custom-views";
 import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
@@ -92,6 +99,7 @@ import {
 import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
+import { currenciesOf } from "./currency-service";
 import { createFixtureCustomViews, type ViewViewer } from "./custom-views";
 import { calendarDays } from "./deals/history";
 import { deferredService } from "./deferred-service";
@@ -308,7 +316,7 @@ function effectiveBundle(
   };
   const baseline = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
   const fields = effective.fields.map((field) =>
-    baseline.has(field.apiName) ? field : { ...field, custom: true },
+    baseline.has(field.apiName) || isSystemFieldId(field.id) ? field : { ...field, custom: true },
   );
   const result: EffectiveBundle = {
     ...bundle,
@@ -759,6 +767,7 @@ export function createFixtureRecordService(
             ...publicRecord,
             fields: {
               ...Object.fromEntries(bundle.added.map((field) => [field.apiName, null])),
+              ...currencyBefore(bundle),
               ...Object.fromEntries(
                 Object.entries(publicRecord.fields).filter(([name]) => !bundle.retired.has(name)),
               ),
@@ -773,6 +782,49 @@ export function createFixtureRecordService(
       referenceModules(),
     );
     return masked ? mask(module, resolved) : resolved;
+  };
+  /** Records from before the second currency are amounts in the home currency. */
+  const currencyBefore = (bundle: EffectiveBundle): Record<string, FieldValue> =>
+    bundle.metadata.fields.some((field) => field.apiName === CURRENCY_FIELD && !field.custom)
+      ? {
+          [CURRENCY_FIELD]: currenciesOf(state.currencies).home.isoCode,
+          [EXCHANGE_RATE_FIELD]: 1,
+        }
+      : {};
+  /** An amount is unreadable without its currency, so the currency travels with it. */
+  const withCurrency = (bundle: EffectiveBundle, names: readonly string[]): readonly string[] =>
+    currencyBefore(bundle)[CURRENCY_FIELD] &&
+    bundle.metadata.fields.some(
+      (field) => field.dataType === "currency" && names.includes(field.apiName),
+    )
+      ? [...new Set([...names, CURRENCY_FIELD, EXCHANGE_RATE_FIELD])]
+      : names;
+  /**
+   * Gives a record its currency and the rate of this moment. The rate stays with the record until
+   * its currency changes, so neither a new rate nor another edit revalues it.
+   */
+  const settleCurrency = (
+    bundle: EffectiveBundle,
+    fields: Record<string, FieldValue>,
+    before: Readonly<Record<string, FieldValue>> | undefined,
+  ) => {
+    const initial = currencyBefore(bundle);
+    const home = initial[CURRENCY_FIELD];
+    if (typeof home !== "string") return;
+    const code = fields[CURRENCY_FIELD] ?? home;
+    fields[CURRENCY_FIELD] = code;
+    if (before && (before[CURRENCY_FIELD] ?? home) === code) {
+      fields[EXCHANGE_RATE_FIELD] = before[EXCHANGE_RATE_FIELD] ?? 1;
+      return;
+    }
+    const currency = state.currencies.get(String(code));
+    if (!currency?.isActive)
+      throw new ValidationError({
+        [CURRENCY_FIELD]: [
+          errorText("currencyInactive", "This currency is not active. Choose another one."),
+        ],
+      });
+    fields[EXCHANGE_RATE_FIELD] = currency.exchangeRate;
   };
   /** Drops the required flag from fields a module hook declares optional for this record. */
   const relaxRequired = (
@@ -867,6 +919,7 @@ export function createFixtureRecordService(
     kanban: state.kanban,
     customization: state.customization,
     views: state.views,
+    currencies: state.currencies,
     links: state.links,
     events: state.events,
   });
@@ -1538,6 +1591,7 @@ export function createFixtureRecordService(
             Modified_By: ctx.userId,
             Modified_Time: stamp,
           };
+          settleCurrency(bundle, fields, record.fields);
           bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
           fields[bundle.displayNameField] = bundle.fullName(fields);
           overrides.set(record.id, fields);
@@ -1602,6 +1656,7 @@ export function createFixtureRecordService(
       fields.Modified_Time = sourceTimes.modifiedTime;
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
     assignAddedAutoNumbers(moduleState, bundle.added, fields);
+    settleCurrency(bundle, fields, undefined);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {
       bundle.applyRules?.(fields, normalized, undefined, context, options);
@@ -1714,6 +1769,7 @@ export function createFixtureRecordService(
           Modified_By: ctx.userId,
           Modified_Time: clock().toISOString(),
         };
+        settleCurrency(bundle, fields, master.fields);
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
@@ -1914,6 +1970,9 @@ export function createFixtureRecordService(
         if (value != null && bundle.metadata.fields.some((field) => field.apiName === to))
           defaults[to] = value;
       }
+      // Amounts come along unchanged, so their currency does too.
+      const currency = recordCurrency(resolveRead("Leads", lead, clock(), false).fields);
+      if (currency && currencyBefore(bundle)[CURRENCY_FIELD]) defaults[CURRENCY_FIELD] = currency;
       return { ...defaults, Owner: lead.fields.Owner ?? ctx.userId, ...target.create };
     };
     const linkFields = (
@@ -2019,6 +2078,7 @@ export function createFixtureRecordService(
               Modified_By: ctx.userId,
               Modified_Time: stamp,
             };
+            settleCurrency(bundle, fields, existing.fields);
             bundle.applyRules?.(fields, normalized, copy(existing.fields), hookContext);
             fields[bundle.displayNameField] = bundle.fullName(fields);
             if (sameValue(fields, existing.fields)) record = existing;
@@ -2507,7 +2567,7 @@ export function createFixtureRecordService(
               : {
                   id: record.id,
                   fields: Object.fromEntries(
-                    query.fields
+                    withCurrency(bundleFor(module), query.fields)
                       .filter((name) => !acc?.hiddenFields(module).has(name))
                       .map((name) => [name, record.fields[name] ?? null]),
                   ),
@@ -2535,7 +2595,8 @@ export function createFixtureRecordService(
     },
     async getHomeCurrency() {
       assertWebformCanRead();
-      return { isoCode: "TRY", symbol: "TL", name: "Turkish Lira - TRY", prefixSymbol: true };
+      const { isoCode, symbol, name, prefixSymbol } = currenciesOf(state.currencies).home;
+      return { isoCode, symbol, name, prefixSymbol };
     },
     async getModuleProjection(module) {
       assertWebformCanRead();
@@ -2633,7 +2694,7 @@ export function createFixtureRecordService(
                 id: record.id,
                 fields: Object.fromEntries(
                   // A requested hidden field is dropped, never echoed as null (ADR 0017 §4.5).
-                  ["id", ...query.fields]
+                  ["id", ...withCurrency(bundle, query.fields)]
                     .filter((name) => !viewAcc?.hiddenFields(module).has(name))
                     .map((name) => [
                       name,
@@ -2713,10 +2774,13 @@ export function createFixtureRecordService(
             query.sum === undefined
               ? null
               : roundMoneyTwoDecimals(
-                  members.reduce(
-                    (total, row) => total + Number(row.fields[query.sum as string] ?? 0),
-                    0,
-                  ),
+                  members.reduce((total, row) => {
+                    const value = Number(row.fields[query.sum as string] ?? 0);
+                    return (
+                      total +
+                      (sumField?.dataType === "currency" ? homeAmount(row.fields, value) : value)
+                    );
+                  }, 0),
                 ),
         };
       });
@@ -2890,6 +2954,7 @@ export function createFixtureRecordService(
             Modified_By: ctx.userId,
             Modified_Time: options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
           };
+          settleCurrency(bundle, fields, record.fields);
           if (options !== undefined) {
             bundle.applyRules?.(fields, normalized, copy(record.fields), hookContext, options);
           } else {

@@ -17,6 +17,7 @@ import {
 } from "../errors";
 import { isValidTimeZone } from "../format";
 import { insertOrganization } from "./create-organization";
+import { personalFormatOf } from "./personal-settings";
 import type {
   Invitation,
   InvitationPreview,
@@ -36,6 +37,22 @@ import {
   uuidInput,
 } from "./validation";
 
+export {
+  getPersonalSettings,
+  type PersonalFormatInput,
+  type PersonalSettings,
+  PROFILE_FIELDS,
+  type ProfileField,
+  savePersonalFormat,
+  savePersonalProfile,
+} from "./personal-settings";
+export {
+  deleteMailSignature,
+  listMailSignatures,
+  type MailSignature,
+  type MailSignatureInput,
+  saveMailSignature,
+} from "./signatures";
 export type {
   Invitation,
   InvitationPreview,
@@ -46,6 +63,15 @@ export type {
   Transaction,
 } from "./types";
 export { createInvitationToken, hashInvitationToken, slugInput } from "./validation";
+export {
+  type BusinessHours,
+  deleteHoliday,
+  getWorkCalendar,
+  type Holiday,
+  saveBusinessHours,
+  saveHoliday,
+  type WorkCalendar,
+} from "./work-calendar";
 
 /**
  * Creates an internal system/worker OrgContext for background tasks and intake triggers (ADR 0013 §3).
@@ -118,6 +144,9 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
       role: schema.memberships.role,
       accessVersion: schema.accessVersions.version,
       userTimeZone: schema.users.timeZone,
+      dateFormat: schema.users.dateFormat,
+      timeFormat: schema.users.timeFormat,
+      numberFormat: schema.users.numberFormat,
     })
     .from(schema.organizations)
     .innerJoin(schema.memberships, eq(schema.memberships.organizationId, schema.organizations.id))
@@ -136,6 +165,7 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
     timeZone: row.userTimeZone ?? row.org.timeZone,
+    format: personalFormatOf(row),
   };
 }
 
@@ -387,7 +417,7 @@ export function outsideOrg<T>(work: () => Promise<T>): Promise<T> {
   return orgFrames.exit(work);
 }
 
-async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
+export async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
   const [row] = await tx
     .select({ role: schema.memberships.role })
     .from(schema.memberships)

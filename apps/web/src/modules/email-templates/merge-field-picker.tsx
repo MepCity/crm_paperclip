@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { TextField } from "@/components/ui/text-field";
@@ -36,8 +37,8 @@ export function MergeFieldPicker({
       live = false;
     };
   }, [port, module]);
-  const needle = query.trim().toLocaleLowerCase();
-  const rows = (fields ?? []).filter((field) => field.label.toLocaleLowerCase().includes(needle));
+  const needle = foldCase(query.trim());
+  const rows = (fields ?? []).filter((field) => foldCase(field.label).includes(needle));
   return (
     <DialogFrame title={t("modules.templates.insertField")} onClose={onClose}>
       <TextField

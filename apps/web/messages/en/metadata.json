@@ -118,6 +118,8 @@
     "Industry": "Industry",
     "No_of_Employees": "No. of Employees",
     "Annual_Revenue": "Annual Revenue",
+    "Currency": "Currency",
+    "Exchange_Rate": "Exchange Rate",
     "Rating": "Rating",
     "Tag": "Tag",
     "Created_By": "Created By",

@@ -10,6 +10,8 @@ export interface EngineInput {
   sort: { field: FieldDefinition; direction: "asc" | "desc" } | null;
   ownerNames: Readonly<Record<string, string>>;
   timeZone: string;
+  /** The number a record adds to a total: money of any currency in the home currency. */
+  amount?: (record: RecordData, path: string) => FieldValue | undefined;
 }
 
 const isEmpty = (value: FieldValue | undefined) =>
@@ -175,7 +177,13 @@ export function computeReport(input: EngineInput): {
   const summarize = (start: number, end: number) =>
     aggregates.map((item) =>
       aggregate(
-        entries.slice(start, end).map((entry) => entry.record.fields[item.field.apiName]),
+        entries
+          .slice(start, end)
+          .map(({ record }) =>
+            input.amount
+              ? input.amount(record, item.field.apiName)
+              : record.fields[item.field.apiName],
+          ),
         item.function,
       ),
     );

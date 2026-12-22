@@ -13,12 +13,8 @@ import { TextCalendarField } from "@/components/ui/text-calendar-field";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { WEEKDAYS, weekdayName } from "@/lib/records/automation-text";
-import {
-  calendarShapeToDisplayDate,
-  DATE_MASK_PLACEHOLDER,
-  displayDateToModelShape,
-  isCalendarDate,
-} from "@/lib/records/calendar-date";
+import { isCalendarDate } from "@/lib/records/calendar-date";
+import { useDateMask } from "@/lib/records/use-date-mask";
 import type { ActivityFieldInputProps } from "./reminder-input";
 
 const DEFAULT_REPEAT: Repeat = {
@@ -78,6 +74,7 @@ export function RepeatInput({
   const on = typeof value === "object" && value !== null;
   const repeat = parseRepeat(value) ?? DEFAULT_REPEAT;
   const { end, monthly } = repeat;
+  const mask = useDateMask();
   const [untilDraft, setUntilDraft] = useState<string | null>(null);
   const write = (next: Partial<Repeat>) => onChange(repeatValue({ ...repeat, ...next }));
   const monthlyKind =
@@ -251,14 +248,14 @@ export function RepeatInput({
               label={t("records.repeat.untilLabel")}
               type="text"
               name={`${id}-until`}
-              placeholder={DATE_MASK_PLACEHOLDER}
-              value={untilDraft ?? calendarShapeToDisplayDate(end.date)}
+              placeholder={mask.placeholder}
+              value={untilDraft ?? mask.toDisplay(end.date)}
               onBlur={() => setUntilDraft(null)}
               isDisabled={disabled}
               validationBehavior="aria"
               onChange={(next) => {
                 setUntilDraft(next);
-                const date = displayDateToModelShape(next);
+                const date = mask.toModel(next);
                 if (date && isCalendarDate(date)) {
                   write({ end: { kind: "until", date } });
                   setUntilDraft(null);

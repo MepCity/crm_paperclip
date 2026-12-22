@@ -10,6 +10,7 @@ import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { formatFieldValue } from "../field-format";
+import { coloredOptions } from "../picklist-color";
 
 export interface CellValueProps {
   laterModule?: ModuleKey;
@@ -82,6 +83,8 @@ function CellContent({
   if (field.dataType === "boolean") return <BooleanValue label={field.label} value={value} />;
   const automation = automationFieldText(field, value, t, format);
   if (automation !== undefined) return automation;
+  const colored = href ? undefined : coloredOptions(field, value);
+  if (colored) return colored;
   // List cells retain the id fallback for references without a display name.
   if (
     field.dataType === "lookup" &&

@@ -67,9 +67,21 @@ export interface PicklistStageMeta {
   category: StageCategory;
 }
 
+/** Fixed names, so a colour stays readable in every theme. */
+export type PicklistColor =
+  | "gray"
+  | "blue"
+  | "green"
+  | "yellow"
+  | "orange"
+  | "red"
+  | "pink"
+  | "purple";
+
 export interface PicklistOption {
   displayValue: string;
   storedValue: string;
+  color?: PicklistColor;
   stage?: PicklistStageMeta;
 }
 

@@ -1,9 +1,11 @@
 "use client";
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
+import { PICKLIST_COLORS } from "@crm/core/customization/field-types";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { FieldInput } from "@/components/records/form/field-input";
+import { picklistColor } from "@/components/records/picklist-color";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -288,6 +290,27 @@ function OptionsEditor({
                 }
                 className="flex-1 rounded-md border border-border bg-surface px-2 py-1 text-sm"
               />
+              <span
+                aria-hidden="true"
+                className="size-3 rounded-full border border-border"
+                style={{ backgroundColor: picklistColor(option.color) }}
+              />
+              <select
+                aria-label={text("colorOf", { name })}
+                value={option.color ?? ""}
+                onChange={(event) => {
+                  const color = PICKLIST_COLORS.find((value) => value === event.target.value);
+                  onChange(options.map((o) => (o === option ? { ...o, color } : o)));
+                }}
+                className="rounded-md border border-border bg-surface px-1 py-1 text-sm"
+              >
+                <option value="">{text("colors.none")}</option>
+                {PICKLIST_COLORS.map((color) => (
+                  <option key={color} value={color}>
+                    {text(`colors.${color}`)}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
                 className={icon}

@@ -2,7 +2,7 @@
 
 import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@crm/core/records";
-import { lookupTargetModules } from "@crm/core/records";
+import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Alert } from "@/components/ui/alert";
@@ -31,6 +31,7 @@ import {
   dateTimePartsToIso,
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
+import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import {
   cloneLineItems,
   headerFromValues,
@@ -875,7 +876,7 @@ function LoadedRecordForm({
           variant={config.variant}
           lookupModule={lookupModule}
           suppressPolymorphicPrefix={rules.suppressLookupPrefix?.includes(field.apiName)}
-          field={{ ...field, label }}
+          field={{ ...activeCurrencies(field, orgFormat, values[field.apiName]), label }}
           value={isState && emptyCountry ? null : (values[field.apiName] ?? null)}
           onChange={(next) => change(field.apiName, next)}
           errorMessage={errors[field.apiName]}
@@ -907,8 +908,10 @@ function LoadedRecordForm({
           participantModules={rules.participantModules?.[field.apiName]}
           laterModule={rules.laterModuleFields?.[field.apiName]}
           currencyPrefix={
-            field.apiName === rules.currency || rules.currencies?.includes(field.apiName)
-              ? config.currencyPrefix
+            field.apiName === rules.currency ||
+            rules.currencies?.includes(field.apiName) ||
+            values[CURRENCY_FIELD]
+              ? (recordCurrencySymbol(orgFormat, values) ?? config.currencyPrefix)
               : undefined
           }
           currencyHelp={rules.currencyHelp?.[field.apiName]}

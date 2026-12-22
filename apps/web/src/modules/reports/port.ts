@@ -29,6 +29,8 @@ export interface ReportColumn {
 export interface ReportRow {
   id: string;
   values: readonly FieldValue[];
+  /** Currency of each amount, for records that have one; null stands for the home currency. */
+  currencies?: readonly (string | null)[];
 }
 
 export interface ReportGrouping {
@@ -80,7 +82,7 @@ export interface ReportResult extends Pick<ReportInput, "name" | "description" |
   groups: readonly ReportGroupNode[];
   totals: readonly (number | null)[];
   ownerNames: Readonly<Record<string, string>>;
-  /** Records hold no currency of their own: every amount is in the organization's currency. */
+  /** The home currency: groups and totals are in it, rows unless they name their own. */
   currency: string | null;
   timeZone: string;
   notes: readonly ReportNote[];

@@ -49,27 +49,15 @@
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 120,
+    "line": 117,
     "column": 27,
     "hash": "6e11774990b553e6"
-  },
-  {
-    "file": "apps/web/src/components/records/list/filter-editor.tsx",
-    "line": 368,
-    "column": 27,
-    "hash": "50601b4b95ce418d"
   },
   {
     "file": "apps/web/src/components/records/list/selection-tags-dialog.tsx",
     "line": 94,
     "column": 20,
     "hash": "8db71ed28b0f2f14"
-  },
-  {
-    "file": "apps/web/src/components/records/recycle-bin/search-rows.tsx",
-    "line": 130,
-    "column": 27,
-    "hash": "50601b4b95ce418d"
   },
   {
     "file": "apps/web/src/components/records/tags/record-tags.tsx",
@@ -193,7 +181,7 @@
   },
   {
     "file": "apps/web/src/modules/emails/compose/mail-compose.tsx",
-    "line": 401,
+    "line": 452,
     "column": 26,
     "hash": "8db71ed28b0f2f14"
   },
@@ -202,18 +190,6 @@
     "line": 1010,
     "column": 47,
     "hash": "bf40495e4775c712"
-  },
-  {
-    "file": "apps/web/src/modules/settings-personal/language-editor.tsx",
-    "line": 59,
-    "column": 28,
-    "hash": "ba118bf7fc9c1aed"
-  },
-  {
-    "file": "apps/web/src/modules/settings-personal/language-editor.tsx",
-    "line": 60,
-    "column": 28,
-    "hash": "0f8b5cb2e84b210d"
   },
   {
     "file": "apps/web/src/modules/settings-portals/portal-config-modal.tsx",

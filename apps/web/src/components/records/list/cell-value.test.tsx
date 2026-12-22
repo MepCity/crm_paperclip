@@ -102,6 +102,22 @@ test("picklist shows the published display value, otherwise the stored text", ()
   expect(screen.getByText("other")).toBeTruthy();
 });
 
+test("an option with a colour is drawn on it, alone or among several", () => {
+  const picklist = [
+    { displayValue: "Hot", storedValue: "hot", color: "red" as const },
+    { displayValue: "Cold", storedValue: "cold" },
+  ];
+  show("picklist", "hot", { picklist });
+  expect(screen.getByText("Hot").dataset.picklistColor).toBe("red");
+  cleanup();
+  show("picklist", "cold", { picklist });
+  expect(screen.getByText("Cold").dataset.picklistColor).toBeUndefined();
+  cleanup();
+  show("multiselectpicklist", ["hot", "cold"], { picklist });
+  expect(screen.getByText("Hot").dataset.picklistColor).toBe("red");
+  expect(screen.getByText("Cold").dataset.picklistColor).toBeUndefined();
+});
+
 test("ownerlookup shows the mapped name, or the id when the map has no entry", () => {
   const { rerender } = show("ownerlookup", "user-1");
   expect(screen.getByText("Owner One")).toBeTruthy();

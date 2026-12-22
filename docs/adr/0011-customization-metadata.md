@@ -273,8 +273,8 @@ Board decisions (2026-10-24, MEP-1228):
 6. Unverified editor/save outcomes, Buttons and Links write behaviour are
    specified from the reference's public documentation; anything still unclear
    is listed as an open question. The reference stays read-only.
-7. Number/date format comes from the organization setting only for now; a
-   personal override comes later.
+7. Number/date format comes from Personal Settings; a value the person has not
+   chosen comes from the organization setting.
 
 ## 6. Implementation order and verification gates
 

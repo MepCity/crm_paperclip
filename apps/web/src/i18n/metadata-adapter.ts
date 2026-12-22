@@ -3,7 +3,8 @@
 import type { FieldDefinition, ModuleMetadata, PicklistOption } from "@crm/core/records";
 import { useMemo } from "react";
 import { english, type MessageKey, type MessageValues } from "./catalogs";
-import { useUiLanguage, useUiTranslations } from "./client-provider";
+import { useModuleNames, useUiLanguage, useUiTranslations } from "./client-provider";
+import type { ModuleNames } from "./module-names";
 import type { UiLanguage } from "./resolve-language";
 
 export interface MetadataDisplayAdapter {
@@ -30,10 +31,13 @@ export interface MetadataDisplayAdapter {
 export function createMetadataDisplayAdapter(
   t: (key: MessageKey, values?: MessageValues) => string,
   language: UiLanguage,
+  names: ModuleNames | null = null,
 ): MetadataDisplayAdapter {
   const isTr = language === "tr";
 
   function getModuleSingular(moduleApiName: string, fallback?: string): string {
+    const own = names?.[moduleApiName]?.singular;
+    if (own) return own;
     const builtIn = (
       english.metadata.modules as Record<string, { singular: string; plural: string }>
     )[moduleApiName];
@@ -47,6 +51,8 @@ export function createMetadataDisplayAdapter(
   }
 
   function getModulePlural(moduleApiName: string, fallback?: string): string {
+    const own = names?.[moduleApiName]?.plural;
+    if (own) return own;
     const builtIn = (
       english.metadata.modules as Record<string, { singular: string; plural: string }>
     )[moduleApiName];
@@ -212,5 +218,6 @@ export function createMetadataDisplayAdapter(
 export function useMetadataDisplayAdapter(): MetadataDisplayAdapter {
   const language = useUiLanguage();
   const t = useUiTranslations();
-  return useMemo(() => createMetadataDisplayAdapter(t, language), [t, language]);
+  const names = useModuleNames();
+  return useMemo(() => createMetadataDisplayAdapter(t, language, names), [t, language, names]);
 }

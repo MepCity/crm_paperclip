@@ -15,9 +15,10 @@ import { outsideOrg, systemOrgContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { allView } from "../transfer/import";
 import { runAction, type StepResult } from "./actions";
-import { automationTx, organizationZone } from "./database";
+import { automationTx, organizationWorkDays, organizationZone } from "./database";
 import {
   criteriaTree,
+  type OffsetUnit,
   type RunAction,
   type RunReason,
   type RunStatus,
@@ -28,7 +29,7 @@ import {
 import { changedFields, type RuleRecordsFactory, sameFieldValue } from "./records";
 import { runRow, type StoredRun, workflowRow } from "./rows";
 import { automationJobQueue, scheduleDate, scheduleRun } from "./schedule";
-import { fieldInstant, nextDateRun, shift } from "./time";
+import { fieldInstant, nextDateRun, shift, type WorkDays } from "./time";
 import { sendWebhook, type WebhookSender } from "./webhook";
 
 export interface AutomationEngineOptions {
@@ -39,6 +40,8 @@ export interface AutomationEngineOptions {
   now?: () => Date;
   /** Zone of calendar days and times of day in rules; by default the organization's own. */
   timeZone?: (orgId: string) => Promise<string>;
+  /** Working days that offsets in business days count; by default the organization's own. */
+  workDays?: (orgId: string) => Promise<WorkDays>;
 }
 
 /** The rules that led to a write, oldest first; empty for a person's own write. */
@@ -122,6 +125,12 @@ export class AutomationEngine {
 
   private zone(orgId: string): Promise<string> {
     return (this.options.timeZone ?? organizationZone)(orgId);
+  }
+
+  /** Read only for offsets that count them. */
+  private async workDays(orgId: string, unit: OffsetUnit): Promise<WorkDays | undefined> {
+    if (unit !== "business_days") return undefined;
+    return (this.options.workDays ?? organizationWorkDays)(orgId);
   }
 
   private now(): Date {
@@ -396,7 +405,8 @@ export class AutomationEngine {
         : fieldInstant(record.fields[scheduled.from], zone);
     if (base === null) return null;
     const amount = scheduled.direction === "before" ? -scheduled.amount : scheduled.amount;
-    return new Date(shift(base, amount, scheduled.unit, zone));
+    const workDays = await this.workDays(orgId, scheduled.unit);
+    return new Date(shift(base, amount, scheduled.unit, zone, workDays));
   }
 
   private async openRuns(orgId: string, event: RecordWriteEvent): Promise<StoredRun[]> {
@@ -458,8 +468,10 @@ export class AutomationEngine {
     await automationTx(orgId, async () => {
       for (const rule of rules) {
         if (rule.trigger.kind !== "date") continue;
+        const workDays = await this.workDays(orgId, rule.trigger.unit);
         for (const record of records) {
-          const due = nextDateRun(rule.trigger, record.fields[rule.trigger.field], from, zone);
+          const value = record.fields[rule.trigger.field];
+          const due = nextDateRun(rule.trigger, value, from, zone, workDays);
           // A job of an earlier date finds that the date moved and does nothing.
           if (due !== null)
             await scheduleDate(this.jobs, orgId, rule.id, {
@@ -486,8 +498,8 @@ export class AutomationEngine {
     }
   }
 
-  /** The organization counts its days in another zone now: puts everything on the clock again. */
-  async zoneChanged(orgId: string): Promise<void> {
+  /** The organization's zone or working days changed: puts everything on the clock again. */
+  async daysChanged(orgId: string): Promise<void> {
     for (const rule of await this.rules(orgId, sql`trigger->>'kind' = 'date'`))
       await this.scheduleExisting(systemOrgContext(orgId, rule.updatedBy), rule.id);
     const waiting = await automationTx(orgId, async (tx) =>
@@ -555,7 +567,8 @@ export class AutomationEngine {
     const record = await gone(records.get(rule.module, recordId));
     if (!record) return;
     const value = record.fields[rule.trigger.field];
-    if (nextDateRun(rule.trigger, value, due, await this.zone(orgId)) === due) {
+    const workDays = await this.workDays(orgId, rule.trigger.unit);
+    if (nextDateRun(rule.trigger, value, due, await this.zone(orgId), workDays) === due) {
       const { fields } = await records.getModule(rule.module);
       const branch = await this.matchingBranch(orgId, rule, record, fields, rule.updatedBy);
       if (branch !== -1) {

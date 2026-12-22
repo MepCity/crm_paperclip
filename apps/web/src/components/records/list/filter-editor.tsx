@@ -18,6 +18,7 @@ import {
   operatorsWithoutCriteriaSupport,
 } from "@/lib/records/filter-operators";
 import type { TagModule } from "@/lib/records/tags";
+import { useDateMask } from "@/lib/records/use-date-mask";
 
 const defaultConnectedModule = "contacts";
 const defaultAddressRadius = "2.00_mi";
@@ -130,6 +131,7 @@ export function FilterEditor({
   onChange: (draft: FilterDraft) => void;
 }) {
   const t = useUiTranslations();
+  const mask = useDateMask();
   const aria = (key: MessageKey) => t(key, { label });
   const operators: readonly FilterOperator[] = filterOperators[editor.fieldType].operators;
   const control = draftOperator(editor, draft)?.control;
@@ -365,9 +367,9 @@ export function FilterEditor({
             <TextField
               label={aria("recordUi.filters.valueOf")}
               hideLabel
-              placeholder="DD.MM.YYYY"
-              value={typeof value === "string" ? value : ""}
-              onChange={setValue}
+              placeholder={mask.placeholder}
+              value={typeof value === "string" ? mask.fromFilter(value) : ""}
+              onChange={(typed) => setValue(mask.toFilter(typed))}
             />
           )}
           {control === "date_range" && (
@@ -377,10 +379,14 @@ export function FilterEditor({
                   label={aria("recordUi.filters.fromDateOf")}
                   hideLabel
                   placeholder={t("recordUi.filters.fromDate")}
-                  value={Array.isArray(value) && typeof value[0] === "string" ? value[0] : ""}
+                  value={
+                    Array.isArray(value) && typeof value[0] === "string"
+                      ? mask.fromFilter(value[0])
+                      : ""
+                  }
                   onChange={(from) =>
                     setValue([
-                      from,
+                      mask.toFilter(from),
                       Array.isArray(value) && typeof value[1] === "string" ? value[1] : "",
                     ])
                   }
@@ -393,11 +399,15 @@ export function FilterEditor({
                 label={aria("recordUi.filters.toDateOf")}
                 hideLabel
                 placeholder={t("recordUi.filters.toDate")}
-                value={Array.isArray(value) && typeof value[1] === "string" ? value[1] : ""}
+                value={
+                  Array.isArray(value) && typeof value[1] === "string"
+                    ? mask.fromFilter(value[1])
+                    : ""
+                }
                 onChange={(to) =>
                   setValue([
                     Array.isArray(value) && typeof value[0] === "string" ? value[0] : "",
-                    to,
+                    mask.toFilter(to),
                   ])
                 }
               />

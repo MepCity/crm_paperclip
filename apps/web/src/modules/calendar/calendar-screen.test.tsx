@@ -40,6 +40,7 @@ vi.mock("@/modules/meetings/meeting-information-dialog", () => ({
 }));
 
 vi.mock("@/modules/calls/calls-create-control", () => ({
+  renderCallsCreateControl: () => null,
   CallCreateDialog: ({ mode, start }: { mode: string; start?: string }) => (
     <div role="dialog" aria-label="Call">{`${mode} ${start}`}</div>
   ),
@@ -72,7 +73,10 @@ function data(rows: Rows, overdue: Rows = {}) {
     };
   });
 }
-function mount(location: Partial<CalendarLocation> = {}) {
+function mount(
+  location: Partial<CalendarLocation> = {},
+  organization: Partial<Parameters<typeof CalendarScreen>[0]> = {},
+) {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
@@ -88,6 +92,7 @@ function mount(location: Partial<CalendarLocation> = {}) {
           ...location,
         }}
         initialPreferences={DEFAULT_CALENDAR_PREFERENCES}
+        {...organization}
       />
     </QueryClientProvider>,
   );
@@ -121,14 +126,16 @@ test("switches views, navigates dates, keeps them in the address and returns to 
     }),
   );
   await screen.findByRole("grid", { name: "Month calendar 2026-02" });
-  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe("2026-02-28");
+  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe("28.02.2026");
   await user.click(screen.getByRole("button", { name: "All Users" }));
   expect(window.location.search).toBe("?view=month&date=2026-02-28&calendar=all");
   await user.click(screen.getByRole("button", { name: "Today" }));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(
     new Date(),
   );
-  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe(today);
+  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe(
+    today.replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1"),
+  );
 });
 
 test("draws meetings, calls and tasks, filters types and opens an item with its actions", async () => {
@@ -432,4 +439,33 @@ test("calendar settings save working hours and week start for this user", async 
   expect(screen.getAllByRole("button", { name: /^Open day/ })[0]?.getAttribute("aria-label")).toBe(
     "Open day 2026-01-25",
   );
+});
+
+test("a holiday shows as a day off, and the organization's hours can be taken over", async () => {
+  data({});
+  saveAction.mockResolvedValue({ status: "success" });
+  const user = userEvent.setup();
+  mount(
+    { view: "week" },
+    {
+      businessHours: { weekStartsOn: 1, workDays: [1, 2], workStart: "08:00", workEnd: "24:00" },
+      holidays: [{ date: "2026-01-27", name: "Founding Day" }],
+    },
+  );
+  expect(await screen.findByText(/· Founding Day/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Options" }));
+  await user.click(screen.getByRole("button", { name: "Calendar settings" }));
+  const dialog = screen.getByRole("dialog", { name: "Calendar settings" });
+  await user.selectOptions(within(dialog).getByLabelText("Default view"), "month");
+  await user.click(
+    within(dialog).getByRole("button", { name: "Use the organization's business hours" }),
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(saveAction).toHaveBeenCalledWith("acme", {
+    weekStartsOn: 1,
+    workDays: [1, 2],
+    workStart: "08:00",
+    workEnd: "24:00",
+    defaultView: "month",
+  });
 });

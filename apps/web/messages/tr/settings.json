@@ -299,7 +299,19 @@
     "deletedHelp": "Kayıtlar, alan geri yüklenene kadar bu alanların değerlerini saklar.",
     "restore": "Geri yükle",
     "restoreField": "{field} alanını geri yükle",
-    "conversionMapping": "Müşteri Adayı Dönüştürme Eşlemesi"
+    "conversionMapping": "Müşteri Adayı Dönüştürme Eşlemesi",
+    "colorOf": "{name} rengi",
+    "colors": {
+      "none": "Renksiz",
+      "gray": "Gri",
+      "blue": "Mavi",
+      "green": "Yeşil",
+      "yellow": "Sarı",
+      "orange": "Turuncu",
+      "red": "Kırmızı",
+      "pink": "Pembe",
+      "purple": "Mor"
+    }
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",
@@ -351,5 +363,77 @@
   },
   "companyDetails": {
     "name": "Şirket Adı"
+  },
+  "personal": {
+    "organizationDefault": "Kuruluş varsayılanı ({value})",
+    "noCountry": "Seçilmedi",
+    "countryHelp": "Ülke seçince o ülkede alışılmış tarih, saat ve sayı biçimleri doldurulur; her birini ayrıca değiştirebilirsiniz.",
+    "profileSaveError": "Bilgileriniz kaydedilemedi. Lütfen tekrar deneyin.",
+    "accessibilityUnavailable": "Erişilebilirlik ayarları bu sürümde kullanılamıyor.",
+    "distanceUnavailable": "Kullanılamıyor: henüz hiçbir ekran mesafe göstermiyor",
+    "groupsHelp": "Grup üyelerini yönetici belirler.",
+    "nameFormatUnavailable": "Bu iki seçenek henüz kullanılamıyor: adlar herkese aynı sırayla gösterilir."
+  },
+  "notAvailable": "Bu sayfa bu CRM'de henüz kullanılamıyor.",
+  "currencies": {
+    "currency": "Para birimi",
+    "choose": "Para birimi seçin",
+    "symbol": "Simge",
+    "placement": "Simgenin yeri",
+    "before": "Tutardan önce",
+    "after": "Tutardan sonra",
+    "decimals": "Ondalık basamak",
+    "sample": "Örnek: {amount}",
+    "format": "Biçim",
+    "rate": "Döviz kuru",
+    "rateOf": "1 {code} kaç {home} eder?",
+    "rateHelp": "Kur, bundan sonra kaydedilen kayıtlara uygulanır. Önceki kayıtlar kendi kurunu korur.",
+    "status": "Durum",
+    "active": "Etkin",
+    "inactive": "Etkin değil",
+    "home": "Yerel para birimi",
+    "add": "Para Birimi Ekle",
+    "edit": "Para Birimini Düzenle",
+    "editOf": "{code} düzenle",
+    "use": "Bu para birimini kullan",
+    "homeChangeHelp": "Kayıtlarınızdaki tutarlar {code} olarak okunur; dönüştürülmez.",
+    "recordsHelp": "Tutar içeren müşteri adayları, firmalar, kişiler, kampanyalar ve anlaşmalar etkin herhangi bir para birimini kullanabilir. Teklifler, faturalar ve ürünler yerel para biriminde kalır. Toplamlar ve raporlar her kaydı kendi kuruyla çevirir."
+  },
+  "moduleNames": {
+    "title": "{module} adını değiştir",
+    "singular": "Tekil ad",
+    "plural": "Çoğul ad",
+    "help": "Kuruluştaki herkes bu adları her dilde görür.",
+    "missing": "İki adı da girin.",
+    "taken": "Bu ad başka bir modülde kullanılıyor.",
+    "restore": "Özgün adı kullan",
+    "rename": "Yeniden adlandır",
+    "fixed": "Bu modül her zaman açıktır.",
+    "noCreate": "Yeni modül oluşturma bu CRM'de henüz yok."
+  },
+  "signatures": {
+    "title": "E-posta imzaları",
+    "default": "Varsayılan",
+    "edit": "{name} imzasını düzenle",
+    "remove": "{name} imzasını sil",
+    "removeMessage": "Yazılmış iletilerdeki imza değişmez.",
+    "none": "Henüz imzanız yok.",
+    "help": "Varsayılan imza yazdığınız her yeni iletiye eklenir. İmzalarınızı yalnızca siz görür ve kullanırsınız.",
+    "useByDefault": "Yeni iletilere ekle"
+  },
+  "businessHours": {
+    "saved": "Çalışma saatleri kaydedildi.",
+    "help": "Kendi saatlerini seçene kadar herkesin takvimi bu saatlerle başlar. İş akışı kuralları iş günlerini bunlara göre sayar.",
+    "unset": "Çalışma saatleri henüz ayarlanmadı. Kaydedene kadar aşağıdaki değerler yalnızca öneridir."
+  },
+  "holidays": {
+    "help": "Tatiller her takvimde çalışılmayan gün olarak görünür; iş akışı kurallarındaki iş günleri bunları atlar.",
+    "date": "Tarih",
+    "name": "Tatil",
+    "none": "Henüz tatil yok.",
+    "add": "Tatil ekle",
+    "edit": "{name} tatilini düzenle",
+    "remove": "{name} tatilini sil",
+    "removeMessage": "Bu gün yeniden normal çalışma günü olur."
   }
 }

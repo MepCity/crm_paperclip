@@ -4,6 +4,7 @@ import { parseEnv } from "../env";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { joinOrgTransaction, outsideOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
+import { DEFAULT_WORK_DAYS, type WorkDays } from "./time";
 
 let shared: Database | undefined;
 
@@ -22,6 +23,21 @@ export function organizationZone(orgId: string): Promise<string> {
   return automationTx(orgId, async (tx) => {
     const { rows } = await tx.execute(sql`SELECT time_zone FROM organizations WHERE id = ${orgId}`);
     return String(rows[0]?.time_zone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
+  });
+}
+
+/** The days an organization works, as its business hours and holidays say. */
+export function organizationWorkDays(orgId: string): Promise<WorkDays> {
+  return automationTx(orgId, async (tx) => {
+    const { rows } = await tx.execute(
+      sql`SELECT business_hours, holidays FROM organizations WHERE id = ${orgId}`,
+    );
+    const hours = rows[0]?.business_hours as { workDays: number[] } | null | undefined;
+    const holidays = (rows[0]?.holidays ?? []) as { date: string }[];
+    return {
+      days: hours?.workDays ?? DEFAULT_WORK_DAYS.days,
+      holidays: new Set(holidays.map(({ date }) => date)),
+    };
   });
 }
 
