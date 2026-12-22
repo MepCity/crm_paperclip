@@ -156,7 +156,7 @@ test("Products form: validation, section layout, vendor lookup, and create flow"
   expect(payload.Unit_Price).toBe(1500);
   expect(payload.Taxable).toBe(true);
   expect(payload.Tax).toEqual(["Vat"]);
-  expect(payload.Vendor_Name).toBeUndefined();
+  expect(payload.Vendor_Name).toBeNull();
 
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/${PRODUCTS_TAB}/[^/?]+$`), {
     timeout: 30_000,
