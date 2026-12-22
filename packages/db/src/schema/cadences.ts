@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { memberships } from "./tenancy";
+import { users } from "./auth";
 
 const id = () => uuid("id").default(sql`uuidv7()`).notNull();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -36,12 +36,12 @@ export const cadences = pgTable(
   (table) => [
     primaryKey({ columns: [table.organizationId, table.id] }),
     foreignKey({
-      columns: [table.organizationId, table.createdBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.createdBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     foreignKey({
-      columns: [table.organizationId, table.updatedBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.updatedBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("cadences_org_lower_name_idx").on(table.organizationId, sql`lower(${table.name})`),
     check(
@@ -74,8 +74,8 @@ export const cadenceVersions = pgTable(
       foreignColumns: [cadences.organizationId, cadences.id],
     }).onDelete("cascade"),
     foreignKey({
-      columns: [table.organizationId, table.publishedBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.publishedBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("cadence_versions_org_cadence_number_idx").on(
       table.organizationId,
@@ -124,8 +124,8 @@ export const cadenceEnrollments = pgTable(
       foreignColumns: [cadenceVersions.organizationId, cadenceVersions.id],
     }).onDelete("restrict"),
     foreignKey({
-      columns: [table.organizationId, table.enrolledBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.enrolledBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("cadence_enrollments_one_active_idx")
       .on(table.organizationId, table.cadenceId, table.recordModule, table.recordId)

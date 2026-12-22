@@ -1,7 +1,12 @@
 import { createDb } from "@crm/db";
+import {
+  createPostgresCalendarPreferenceRepository,
+  createPostgresInvitationStores,
+} from "@crm/db/calendar";
 import { createPostgresDashboardRepository } from "@crm/db/dashboards";
 import { createPostgresDefinitionRepository } from "@crm/db/definitions";
 import { createTenantDatabase } from "@crm/db/tenancy";
+import { createInvitationProcessor } from "../calendar/invitation-store";
 import type { CustomizationPort } from "../customization/types";
 import { createDashboardPort, type DashboardDependencies } from "../dashboards/service";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
@@ -49,4 +54,14 @@ export async function getPersistentDashboardPort(
     ...dependencies,
     repository: createPostgresDashboardRepository(await tenantDatabase()),
   });
+}
+
+/** Per-user calendar preferences, stored in PostgreSQL. */
+export async function getCalendarPreferenceRepository() {
+  return createPostgresCalendarPreferenceRepository(await tenantDatabase());
+}
+
+/** Invitation processing whose state survives a restart: RSVPs, requests and processed mail. */
+export async function getPersistentInvitationProcessor() {
+  return createInvitationProcessor(createPostgresInvitationStores(await tenantDatabase()));
 }

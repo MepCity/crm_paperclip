@@ -153,14 +153,19 @@ export class FeedService {
 
   // ----- users -------------------------------------------------------------
 
+  /** Display names, people who have left the organization included. */
   private async users(tx: Transaction, ids: readonly string[]): Promise<Map<string, FeedUser>> {
     const out = new Map<string, FeedUser>();
     const unique = [...new Set(ids)].filter(isUuid);
     if (unique.length === 0) return out;
     const res = await tx.execute(
       sql`SELECT u.id, u.name FROM users u
-          JOIN memberships m ON m.user_id = u.id
-          WHERE m.organization_id = ${this.ctx.orgId} AND u.id = ANY(${arr(unique, "uuid")})`,
+          WHERE u.id = ANY(${arr(unique, "uuid")}) AND (
+            EXISTS (SELECT 1 FROM memberships m
+                    WHERE m.user_id = u.id AND m.organization_id = ${this.ctx.orgId})
+            OR EXISTS (SELECT 1 FROM invitations i
+                       WHERE i.email = u.email AND i.accepted_at IS NOT NULL
+                         AND i.organization_id = ${this.ctx.orgId}))`,
     );
     for (const r of res.rows as Row[])
       out.set(String(r.id), { id: String(r.id), name: String(r.name) });
@@ -168,7 +173,13 @@ export class FeedService {
   }
 
   private async activeMemberIds(tx: Transaction, ids: readonly string[]): Promise<string[]> {
-    return [...(await this.users(tx, ids)).keys()];
+    const unique = [...new Set(ids)].filter(isUuid);
+    if (unique.length === 0) return [];
+    const res = await tx.execute(
+      sql`SELECT m.user_id AS id FROM memberships m
+          WHERE m.organization_id = ${this.ctx.orgId} AND m.user_id = ANY(${arr(unique, "uuid")})`,
+    );
+    return (res.rows as Row[]).map((r) => String(r.id));
   }
 
   private userOf(map: Map<string, FeedUser>, id: string): FeedUser {

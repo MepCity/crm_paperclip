@@ -36,6 +36,7 @@
     "./records/activities": "./src/records/activities.ts",
     "./records/record-guard": "./src/records/record-guard.ts",
     "./records/conversion-fit": "./src/records/conversion-fit.ts",
+    "./records/restricted": "./src/records/restricted.ts",
     "./records/fixture": "./src/records/fixture/index.ts",
     "./records/view-states": "./src/records/view-states.ts",
     "./records/persistence": "./src/records/persistence/index.ts",

@@ -30,9 +30,12 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await expect(
     page.getByText(/Synthetic mail preview|Example Sender|Example conversation|Message preview\./),
   ).toHaveCount(0);
+  // Nobody has connected a mailbox; drafts can still be written, so the folders stay.
+  await expect(page.getByRole("heading", { name: "Bağlı posta kutusu yok" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Gelen Kutusu klasöründe ileti yok" }),
+    page.getByText("Bir posta kutusu bağlandığında e-postalarınız burada görünecektir."),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Taslaklar 0", exact: true })).toBeVisible();
   await shot("01-inbox");
   await page.route("**/crm/v2.2/mail/conversations?*", (route) =>
     route.fulfill({
@@ -67,8 +70,7 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await page.getByRole("button", { name: "Oluştur", exact: true }).click();
   await shot("06-calendar-create-menu");
   await page.getByRole("menuitem", { name: "Toplantı", exact: true }).click();
-  await expect(page).toHaveURL(/\/tab\/Meetings\/create$/);
-  await expect(page.locator("form")).toBeVisible();
+  await expect(page.locator("[data-meeting-information-dialog] form")).toBeVisible();
   await shot("06-calendar-create");
   await page.goto(`${root}/settings/workflow-rules`);
   await expect(page.getByRole("table")).toBeVisible();

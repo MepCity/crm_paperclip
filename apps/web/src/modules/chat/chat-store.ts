@@ -365,7 +365,10 @@ export function conversationTitle(
 ): { title: string; peerId?: string } {
   if (conversation.kind !== "direct") return { title: conversation.name ?? "" };
   const peer = Object.values(state.members[conversation.id] ?? {}).find((m) => m.userId !== selfId);
-  return { title: peer?.userName ?? peer?.userEmail ?? "", peerId: peer?.userId };
+  return {
+    title: peer?.userName ?? peer?.userEmail ?? conversation.name ?? "",
+    peerId: peer?.userId,
+  };
 }
 
 /** Conversation rows, newest activity first. */

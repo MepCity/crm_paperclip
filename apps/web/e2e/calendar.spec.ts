@@ -9,7 +9,7 @@ test("calendar shortcut opens native views, navigates dates and opens a meeting"
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.getByRole("banner").getByRole("link", { name: "Calendar", exact: true }).click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/calendar`);
+  await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/calendar\\?view=day&date=`));
   await expect(page.getByRole("heading", { name: "Calendar", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "All Users", exact: true }).click();
   const date = await page.getByLabel("Calendar date", { exact: true }).inputValue();
@@ -34,9 +34,10 @@ test("calendar shortcut opens native views, navigates dates and opens a meeting"
     .click();
   await page
     .getByRole("grid")
-    .getByRole("button", { name: /^Meeting \d+,/ })
+    .getByRole("button", { name: /^Meeting: Meeting \d+,/ })
     .first()
     .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Meetings/\\d+$`));
   await expect(page.locator("[data-record-frame]")).toBeVisible();
 });
@@ -66,7 +67,7 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
     .getByRole("link", { name: "Calendar", exact: true });
   await expect(calendarShortcut).toBeVisible();
   await calendarShortcut.click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/calendar`);
+  await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/calendar\\?view=day&date=`));
 
   // --- Shared Shell: Rail inventory (C-001 – C-010) ---
   // C-001: Rail navigation region
@@ -199,7 +200,8 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   const createButton = schedule.getByRole("button", { name: "Create", exact: true });
   await expect(createButton).toBeVisible();
 
-  // Note: C-071 (Options dropdown) is not implemented
+  // C-071: Options dropdown
+  await expect(schedule.getByRole("button", { name: "Options", exact: true })).toBeVisible();
 
   // Date strip controls:
   // C-076: Calendar date input
@@ -235,21 +237,21 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
     dayGrid.getByRole("button", { name: `Open day ${initialDate}`, exact: true }),
   ).toBeVisible();
 
-  // C-095: All-Day summary row
-  await expect(dayGrid.getByText("All day", { exact: true })).toBeVisible();
+  // C-095: All-Day summary row with its counter
+  await expect(dayGrid.getByText(/^All-Day \(\d+\)$/)).toBeVisible();
   await expect(
     dayGrid.getByRole("gridcell", { name: `All day ${initialDate}`, exact: true }),
   ).toBeVisible();
 
-  // 24 hourly slots (00:00 to 23:00), matching the native calendar.
-  const slotButtons = dayGrid.getByRole("button", { name: /^Create event / });
-  await expect(slotButtons).toHaveCount(24);
+  // Half-hour slots (00:00 to 23:30); a click or a drag over them creates a meeting there.
+  const slotButtons = dayGrid.getByRole("button", { name: /^Create event \d/ });
+  await expect(slotButtons).toHaveCount(48);
   await expect(
     dayGrid.getByRole("button", { name: `Create event ${initialDate}T00:00`, exact: true }),
-  ).toBeVisible();
+  ).toBeAttached();
   await expect(
-    dayGrid.getByRole("button", { name: `Create event ${initialDate}T23:00`, exact: true }),
-  ).toBeVisible();
+    dayGrid.getByRole("button", { name: `Create event ${initialDate}T23:30`, exact: true }),
+  ).toBeAttached();
 
   // Note: Utility strip C-081 – C-092 and C-096 are not implemented
 

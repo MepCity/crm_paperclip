@@ -113,6 +113,18 @@ function writeOptions(body: Record<string, unknown>): [] | [RecordWriteOptions] 
     invalid("expectedRevision");
   return [{ expectedRevision: revisions as Record<string, string> }];
 }
+function createOptions(body: Record<string, unknown>): [] | [RecordWriteOptions] {
+  const [options] = writeOptions(body);
+  const source = body.clone_from;
+  if (source === undefined) return options ? [options] : [];
+  if (typeof source !== "string" || !/^[0-9]{1,32}$/.test(source)) invalid("clone_from");
+  return [{ ...options, cloneFrom: source }];
+}
+function sourcesOf(value: unknown): Record<string, string> {
+  const sources = object(value, "sources");
+  if (Object.values(sources).some((id) => typeof id !== "string")) invalid("sources");
+  return sources as Record<string, string>;
+}
 // Match the existing long-text field limit without narrowing searches to short labels.
 export const MAX_SEARCH_LENGTH = 2000;
 async function restrictions(
@@ -284,6 +296,7 @@ export const operations = {
             masterId: body.masterId,
             duplicateIds: stringList(body.duplicateIds, "duplicateIds"),
             values: decodeInput(body.values, metadata),
+            ...(body.sources === undefined ? {} : { sources: sourcesOf(body.sources) }),
           },
           ...writeOptions(body),
         ),
@@ -517,7 +530,7 @@ export const operations = {
         .create(
           module,
           assigned ? { ...fields, Owner: assigned.userId } : fields,
-          ...writeOptions(body),
+          ...createOptions(body),
         )
         .catch(async (error: unknown) => {
           await assigned?.release();

@@ -1,4 +1,5 @@
 import type { ModuleRecordReference, RecordData } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { referenceModuleSuffix } from "@/modules/tasks/tasks-detail-sections";
@@ -42,7 +43,7 @@ export function callsHeaderTitleLink(
   record: RecordData,
 ): { name: string; module: string; id: string; suffix?: string } | undefined {
   const ref = whoRef(record);
-  if (!ref?.name || !ref.module || !ref.id) return undefined;
+  if (!ref?.name || !ref.module || !ref.id || isRestrictedId(ref.id)) return undefined;
   return {
     name: ref.name,
     module: ref.module,

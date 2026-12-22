@@ -367,6 +367,11 @@ export interface RecordWriteOptions {
   allowEmptyLines?: boolean;
   /** Optional idempotency key for deduplication across retried operations. */
   idempotencyKey?: string;
+  /**
+   * Create only: the record of the same module being cloned. Links the caller was shown as
+   * restricted are copied from it by the server.
+   */
+  cloneFrom?: RecordId;
   /** The write takes over a reviewed web form submission; its history entry says so. */
   webformSubmission?: { formName: string };
 }
@@ -397,6 +402,11 @@ export interface MergeInput {
   duplicateIds: readonly RecordId[];
   /** Omitted fields retain the master's values. */
   values: RecordInput;
+  /**
+   * Fields taken over from one of the merged records: field name to record id. The server copies
+   * the stored value, so links the caller cannot see survive.
+   */
+  sources?: Readonly<Record<string, RecordId>>;
 }
 export interface DuplicateGroup {
   records: readonly RecordData[];

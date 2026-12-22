@@ -20,6 +20,7 @@ import type {
   SummaryQuery,
   ViewUserStateChange,
 } from "@crm/core/records";
+import { RESTRICTED_PREFIX } from "@crm/core/records/restricted";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { OrgMember, ViewSummary } from "./http-record-service";
@@ -285,12 +286,16 @@ export function useRefreshModuleListData(module: ModuleApiName) {
   return () => invalidateModuleLists(queryClient, orgSlug, module);
 }
 
-export function useCreateRecord(module: ModuleApiName) {
+export function useCreateRecord(module: ModuleApiName, cloneFrom?: RecordId) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: RecordInput) => service.create(module, input),
+    // The server needs the source only to copy links this user was shown as restricted.
+    mutationFn: (input: RecordInput) =>
+      cloneFrom && JSON.stringify(input).includes(`"${RESTRICTED_PREFIX}`)
+        ? service.create(module, input, { cloneFrom })
+        : service.create(module, input),
     onSuccess: (record) => invalidateModuleLists(queryClient, orgSlug, module, record.id),
   });
 }

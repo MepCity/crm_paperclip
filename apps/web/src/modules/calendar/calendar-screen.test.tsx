@@ -1,38 +1,112 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
+import { type CalendarLocation, DEFAULT_CALENDAR_PREFERENCES } from "./calendar-model";
 import { CalendarScreen } from "./calendar-screen";
 
-const { push, list } = vi.hoisted(() => ({ push: vi.fn(), list: vi.fn() }));
+const { push, list, get, update, remove, fetchSeries, applyToSeries, saveAction } = vi.hoisted(
+  () => ({
+    push: vi.fn(),
+    list: vi.fn(),
+    get: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    fetchSeries: vi.fn(),
+    applyToSeries: vi.fn(),
+    saveAction: vi.fn(),
+  }),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/lib/api/client/provider", () => ({ useClientRecordService: () => ({ list }) }));
+vi.mock("@/lib/api/client/provider", () => ({
+  useClientRecordService: () => ({ list, get, update, delete: remove }),
+}));
+vi.mock("@/components/records/series/use-series", () => ({
+  fetchSeries,
+  applyToSeries,
+  deleteSeriesFromHere: vi.fn(),
+}));
+vi.mock("@/app/crm/[orgSlug]/calendar/actions", () => ({
+  saveCalendarPreferencesAction: saveAction,
+}));
+// The meeting window has its own tests; here it shows what the calendar handed it.
+vi.mock("@/modules/meetings/meeting-information-dialog", () => ({
+  MeetingInformationDialog: ({ initialValues }: { initialValues: Record<string, unknown> }) => (
+    <div role="dialog" aria-label="Meeting Information">
+      {JSON.stringify(initialValues)}
+    </div>
+  ),
+}));
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/crm/acme/calendar");
+});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.restoreAllMocks();
 });
-function mount(date = "2026-01-31") {
+
+type Rows = Partial<Record<"Events" | "Calls" | "Tasks", Record<string, unknown>[]>>;
+/** Answers list reads per module; overdue reads get the rows whose filters mention overdue. */
+function data(rows: Rows, overdue: Rows = {}) {
+  list.mockImplementation(async (module: keyof Rows, query: { filters?: unknown }) => {
+    const filters = JSON.stringify(query.filters ?? "");
+    const isOverdue =
+      (module === "Tasks" && filters.includes('"less_than"') && filters.includes("Status")) ||
+      (module === "Calls" && filters.includes('"Overdue"') && !filters.includes("between"));
+    const source = isOverdue ? overdue : rows;
+    return {
+      records: (source[module] ?? []).map((fields, index) => ({
+        id: String(fields.id ?? `${module}-${index}`),
+        fields,
+      })),
+      moreRecords: false,
+    };
+  });
+}
+function mount(location: Partial<CalendarLocation> = {}) {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
     >
-      <CalendarScreen orgSlug="acme" userId="user-a" initialDate={date} />
+      <CalendarScreen
+        orgSlug="acme"
+        userId="user-a"
+        initialLocation={{
+          view: "day",
+          date: "2026-01-31",
+          mine: true,
+          kinds: ["meeting", "call", "task"],
+          ...location,
+        }}
+        initialPreferences={DEFAULT_CALENDAR_PREFERENCES}
+      />
     </QueryClientProvider>,
   );
 }
+const planning = {
+  id: "meeting-a",
+  Event_Title: "Planning",
+  Start_DateTime: "2026-01-31T07:00:00Z",
+  End_DateTime: "2026-01-31T08:00:00Z",
+  Modified_Time: "2026-01-01T00:00:00Z",
+};
 
-test("switches views, navigates dates, clamps month end and returns to today", async () => {
-  list.mockResolvedValue({ records: [], moreRecords: false });
+test("switches views, navigates dates, keeps them in the address and returns to today", async () => {
+  data({});
   const user = userEvent.setup();
   mount();
   await screen.findByText("No events in this date range.");
   expect(screen.getByRole("grid", { name: "day calendar 2026-01-31" })).toBeTruthy();
+  expect(window.location.search).toBe("?view=day&date=2026-01-31");
   const selector = within(screen.getByRole("group", { name: "Calendar view" }));
   await user.click(selector.getByRole("button", { name: "Week" }));
   await screen.findByRole("grid", { name: "week calendar 2026-01-31" });
   await user.click(screen.getByRole("button", { name: "Next week" }));
   await screen.findByRole("grid", { name: "week calendar 2026-02-07" });
+  expect(window.location.search).toBe("?view=week&date=2026-02-07");
   await user.click(screen.getByRole("button", { name: "Previous week" }));
   await user.click(selector.getByRole("button", { name: "Month" }));
   await user.click(
@@ -42,52 +116,267 @@ test("switches views, navigates dates, clamps month end and returns to today", a
   );
   await screen.findByRole("grid", { name: "Month calendar 2026-02" });
   expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe("2026-02-28");
+  await user.click(screen.getByRole("button", { name: "All Users" }));
+  expect(window.location.search).toBe("?view=month&date=2026-02-28&calendar=all");
   await user.click(screen.getByRole("button", { name: "Today" }));
-  const now = new Date();
-  const expected = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe(expected);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(
+    new Date(),
+  );
+  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe(today);
 });
 
-test("shows loading, recovers errors, changes calendar scope and opens existing details", async () => {
-  list.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({
-    records: [
+test("draws meetings, calls and tasks, filters types and opens an item with its actions", async () => {
+  data({
+    Events: [planning],
+    Calls: [
       {
-        id: "meeting-a",
-        fields: {
-          Event_Title: "Planning",
-          All_day: true,
-          Start_DateTime: "2026-01-31T00:00:00Z",
-          End_DateTime: "2026-01-31T23:59:59Z",
-        },
+        id: "call-a",
+        Subject: "Follow up",
+        Call_Start_Time: "2026-01-31T10:00:00Z",
+        Outgoing_Call_Status: "Completed",
       },
     ],
-    moreRecords: false,
+    Tasks: [{ id: "task-a", Subject: "Send offer", Due_Date: "2026-01-31", Status: "Not Started" }],
   });
   const user = userEvent.setup();
   mount();
-  expect(screen.getByRole("status").textContent).toContain("Loading calendar");
-  await screen.findByRole("alert");
-  await user.click(screen.getByRole("button", { name: "Retry" }));
-  await user.click(await screen.findByRole("button", { name: /^Planning,/ }));
-  expect(push).toHaveBeenCalledWith("/crm/acme/tab/Meetings/meeting-a");
-  await user.click(screen.getByRole("button", { name: "All Users" }));
-  await waitFor(() =>
-    expect(list).toHaveBeenLastCalledWith(
-      "Events",
-      expect.not.objectContaining({ filters: expect.anything() }),
-    ),
+  await screen.findByRole("button", {
+    name: "Meeting: Planning, Jan 31, 2026, 10:00 AM – 11:00 AM",
+  });
+  expect(
+    screen.getByRole("button", { name: "Call: Follow up, Jan 31, 2026, 01:00 PM – 01:15 PM" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Task: Send offer, Jan 31, 2026, All day" }),
+  ).toBeTruthy();
+  expect(screen.getByText("All-Day (1)")).toBeTruthy();
+  expect(list).toHaveBeenCalledWith(
+    "Events",
+    expect.objectContaining({
+      filters: expect.objectContaining({
+        group: expect.arrayContaining([
+          { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } },
+        ]),
+      }),
+    }),
   );
-  await user.click(screen.getByRole("button", { name: "Select date 2026-02-01" }));
-  await screen.findByRole("grid", { name: "day calendar 2026-02-01" });
+  await user.click(screen.getByRole("button", { name: "Options" }));
+  await user.click(screen.getByRole("checkbox", { name: "Calls" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: /^Call: Follow up/ })).toBeNull(),
+  );
+  expect(window.location.search).toBe("?view=day&date=2026-01-31&types=meeting%2Ctask");
+  const task = screen.getByRole("button", { name: /^Task: Send offer/ });
+  task.focus();
+  await user.keyboard("{Enter}");
+  const popover = await screen.findByRole("dialog", { name: "Send offer" });
+  update.mockResolvedValue({});
+  await user.click(within(popover).getByRole("button", { name: "Mark as completed" }));
+  expect(update).toHaveBeenCalledWith("Tasks", "task-a", { Status: "Completed" });
+  await screen.findByText("Send offer was marked as completed.");
+  screen.getByRole("button", { name: /^Meeting: Planning/ }).focus();
+  await user.keyboard("{Enter}");
+  const meeting = await screen.findByRole("dialog", { name: "Planning" });
+  expect(within(meeting).queryByRole("button", { name: "Mark as completed" })).toBeNull();
+  await user.click(within(meeting).getByRole("button", { name: "Edit" }));
+  expect(push).toHaveBeenCalledWith("/crm/acme/tab/Meetings/meeting-a/edit");
 });
 
-test("opens the calendar creation menu and routes the selected activity to its form", async () => {
-  list.mockResolvedValue({ records: [], moreRecords: false });
+test("a slot click and the Create menu open the meeting window with the picked time", async () => {
+  data({});
   const user = userEvent.setup();
   mount();
   await screen.findByRole("grid");
+  await user.click(screen.getByRole("button", { name: "Create event 2026-01-31T23:30" }));
+  expect((await screen.findByRole("dialog", { name: "Meeting Information" })).textContent).toBe(
+    JSON.stringify({
+      All_day: false,
+      Start_DateTime: "2026-01-31T20:30:00.000Z",
+      End_DateTime: "2026-01-31T21:30:00.000Z",
+    }),
+  );
+  cleanup();
+  data({});
+  mount();
+  await screen.findByRole("grid");
+  await user.click(screen.getByRole("button", { name: "Create all-day event 2026-01-31" }));
+  expect(
+    (await screen.findByRole("dialog", { name: "Meeting Information" })).textContent,
+  ).toContain('"All_day":true');
+  cleanup();
+  data({});
+  mount();
+  await screen.findByRole("grid");
   await user.click(screen.getByRole("button", { name: "Create" }));
-  expect(push).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("menuitem", { name: "Call" }));
+  expect(push).toHaveBeenCalledWith("/crm/acme/tab/Calls/create");
+  await user.click(screen.getByRole("button", { name: "Create" }));
   await user.click(screen.getByRole("menuitem", { name: "Meeting" }));
-  expect(push).toHaveBeenCalledWith("/crm/acme/tab/Meetings/create");
+  // Another day than today: the window starts at the beginning of working hours.
+  expect(
+    (await screen.findByRole("dialog", { name: "Meeting Information" })).textContent,
+  ).toContain('"Start_DateTime":"2026-01-31T06:00:00.000Z"');
+});
+
+/** jsdom has no layout: the single day column is 100 px wide and 48 px an hour. */
+function layOut() {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.getAttribute("role") === "gridcell" &&
+      this.getAttribute("aria-label") === "2026-01-31"
+      ? new DOMRect(100, 0, 100, 24 * 48)
+      : new DOMRect(0, 0, 0, 0);
+  });
+}
+/** Each step in its own act: the window listens to a gesture only once it has started. */
+function drag(target: Element, fromY: number, toY: number) {
+  act(() => {
+    fireEvent(
+      target,
+      new MouseEvent("pointerdown", { bubbles: true, clientX: 150, clientY: fromY, button: 0 }),
+    );
+  });
+  act(() => {
+    fireEvent(window, new MouseEvent("pointermove", { clientX: 150, clientY: toY }));
+  });
+  act(() => {
+    fireEvent(window, new MouseEvent("pointerup", { clientX: 150, clientY: toY }));
+  });
+}
+
+test("a drag saves the new time, can be undone, and refuses locked or changed records", async () => {
+  data({ Events: [planning] });
+  mount();
+  const item = await screen.findByRole("button", { name: /^Meeting: Planning/ });
+  layOut();
+  get.mockResolvedValue({ id: "meeting-a", fields: planning });
+  update.mockResolvedValue({});
+  // 10:00 Istanbul to 12:00: two hours down.
+  drag(item, 10.5 * 48, 12.5 * 48);
+  await screen.findByText("Planning was moved.");
+  expect(update).toHaveBeenCalledWith("Events", "meeting-a", {
+    Start_DateTime: "2026-01-31T09:00:00.000Z",
+    End_DateTime: "2026-01-31T10:00:00.000Z",
+  });
+  await userEvent.setup().click(screen.getByRole("button", { name: "Undo" }));
+  await screen.findByText("The move was undone.");
+  expect(update).toHaveBeenLastCalledWith("Events", "meeting-a", {
+    Start_DateTime: planning.Start_DateTime,
+    End_DateTime: planning.End_DateTime,
+  });
+  update.mockClear();
+  get.mockResolvedValue({
+    id: "meeting-a",
+    fields: { ...planning, Modified_Time: "2026-01-31T09:59:00Z" },
+  });
+  drag(screen.getByRole("button", { name: /^Meeting: Planning/ }), 10.5 * 48, 13.5 * 48);
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Someone else changed this activity",
+  );
+  expect(update).not.toHaveBeenCalled();
+  get.mockResolvedValue({ id: "meeting-a", fields: planning });
+  update.mockRejectedValue(
+    Object.assign(new Error("locked"), { code: "record_locked_for_approval" }),
+  );
+  drag(screen.getByRole("button", { name: /^Meeting: Planning/ }), 10.5 * 48, 14.5 * 48);
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toContain(
+      "locked or read-only and can't be moved",
+    ),
+  );
+});
+
+test("a locked item is refused with a message and nothing is written", async () => {
+  data({
+    Events: [{ ...planning }],
+  });
+  list.mockImplementation(async (module: string) => ({
+    records: module === "Events" ? [{ id: "meeting-a", fields: planning, $access: "read" }] : [],
+    moreRecords: false,
+  }));
+  mount();
+  const item = await screen.findByRole("button", { name: /^Meeting: Planning/ });
+  layOut();
+  drag(item, 10.5 * 48, 12.5 * 48);
+  expect((await screen.findByRole("alert")).textContent).toContain("locked or read-only");
+  expect(get).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();
+});
+
+test("a repeating meeting asks whether the move reaches the later ones", async () => {
+  data({ Events: [{ ...planning, Recurring_Activity: { RRULE: "FREQ=DAILY", series: "s" } }] });
+  mount();
+  const item = await screen.findByRole("button", { name: /^Meeting: Planning/ });
+  layOut();
+  fetchSeries.mockResolvedValue({ seriesId: "s", rule: "FREQ=DAILY", upcoming: 3 });
+  get.mockResolvedValue({ id: "meeting-a", fields: planning });
+  update.mockResolvedValue({});
+  drag(item, 10.5 * 48, 11.5 * 48);
+  const question = await screen.findByRole("alertdialog");
+  await userEvent
+    .setup()
+    .click(within(question).getByRole("button", { name: "This and the later ones" }));
+  await screen.findByText("Planning was moved.");
+  expect(applyToSeries).toHaveBeenCalledWith("acme", "Events", "meeting-a", [
+    "Start_DateTime",
+    "End_DateTime",
+  ]);
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+});
+
+test("the overdue counter shows only when something is overdue and lists it", async () => {
+  data({});
+  mount();
+  await screen.findByRole("grid");
+  await waitFor(() => expect(list).toHaveBeenCalledWith("Calls", expect.anything()));
+  expect(screen.queryByRole("button", { name: /Overdue Activities/ })).toBeNull();
+  cleanup();
+  data(
+    {},
+    {
+      Tasks: [{ id: "late", Subject: "Late task", Due_Date: "2020-01-01", Status: "Not Started" }],
+      Calls: [
+        {
+          id: "late-call",
+          Subject: "Late call",
+          Call_Start_Time: "2020-01-01T09:00:00Z",
+          Outgoing_Call_Status: "Overdue",
+        },
+      ],
+    },
+  );
+  const user = userEvent.setup();
+  mount();
+  await user.click(await screen.findByRole("button", { name: "Overdue Activities (2)" }));
+  const listed = await screen.findByRole("dialog", { name: "Overdue Activities (2)" });
+  expect(within(listed).getAllByRole("listitem")).toHaveLength(2);
+  await user.click(within(listed).getByRole("button", { name: /Late call/ }));
+  const opened = await screen.findByRole("dialog", { name: "Late call" });
+  await user.click(within(opened).getByRole("button", { name: "Mark as completed" }));
+  expect(push).toHaveBeenCalledWith("/crm/acme/tab/Calls/late-call/edit?intent=complete");
+});
+
+test("calendar settings save working hours and week start for this user", async () => {
+  data({});
+  saveAction.mockResolvedValue({ status: "success" });
+  const user = userEvent.setup();
+  mount({ view: "week" });
+  await screen.findByRole("grid", { name: "week calendar 2026-01-31" });
+  expect(screen.getAllByRole("button", { name: /^Open day/ })[0]?.getAttribute("aria-label")).toBe(
+    "Open day 2026-01-26",
+  );
+  await user.click(screen.getByRole("button", { name: "Options" }));
+  await user.click(screen.getByRole("button", { name: "Calendar settings" }));
+  const dialog = screen.getByRole("dialog", { name: "Calendar settings" });
+  await user.selectOptions(within(dialog).getByLabelText("Week starts on"), "0");
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(saveAction).toHaveBeenCalledWith("acme", {
+    ...DEFAULT_CALENDAR_PREFERENCES,
+    weekStartsOn: 0,
+  });
+  await screen.findByText("Calendar settings saved.");
+  expect(screen.getAllByRole("button", { name: /^Open day/ })[0]?.getAttribute("aria-label")).toBe(
+    "Open day 2026-01-25",
+  );
 });

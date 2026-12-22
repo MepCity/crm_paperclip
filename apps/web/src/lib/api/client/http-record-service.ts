@@ -17,6 +17,7 @@ import type {
   RecordId,
   RecordInput,
   RecordService,
+  RecordWriteOptions,
   SearchGroup,
   ViewUserStateChange,
 } from "@crm/core/records";
@@ -545,12 +546,19 @@ export function createHttpRecordService({
       return decodeRecord(requiredWire(body.data[0], "Record"), metadata);
     },
 
-    async create(module: ModuleApiName, input: RecordInput): Promise<RecordData> {
+    async create(
+      module: ModuleApiName,
+      input: RecordInput,
+      options?: RecordWriteOptions,
+    ): Promise<RecordData> {
       const metadata = await loadModuleMetadata(module);
       const path = operationPath(operations.create, { module });
       const write = (await request(path, {
         method: operations.create.method,
-        body: { data: [encodeInput(input, metadata)] },
+        body: {
+          data: [encodeInput(input, metadata)],
+          ...(options?.cloneFrom ? { clone_from: options.cloneFrom } : {}),
+        },
       })) as import("../wire/types").WireWriteResult;
       return service.get(module, requiredWire(write.data[0], "Created record").details.id);
     },
