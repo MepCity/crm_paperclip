@@ -24,7 +24,7 @@ test("a workflow rule built by clicking acts on a new record", async ({ page }) 
   await condition.getByRole("textbox", { name: "Value", exact: true }).fill("Set by the rule");
   await add.selectOption("email");
   await condition.getByRole("textbox", { name: "Subject" }).fill("Hello");
-  await expectNoA11yViolations(page, { include: ['section[aria-label="Condition 1"]'] });
+  await expectNoA11yViolations(page, { include: ['section[aria-label="New Workflow Rule"]'] });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/workflow-rules\/[0-9a-f-]{36}$/);
   const rule = page.url();
@@ -43,8 +43,16 @@ test("a workflow rule built by clicking acts on a new record", async ({ page }) 
   const log = page.getByRole("region", { name: "Execution log" });
   await expect(log.getByRole("link", { name: /Yılmaz/ })).toBeVisible();
   await expect(log.getByText(/no mail account is connected/)).toBeVisible();
+  await expectNoA11yViolations(page, { include: ['section[aria-label="Bursa leads"]'] });
 
   await page.getByRole("link", { name: "Back to rules" }).click();
+  const list = page.getByRole("region", { name: "Workflow Rules", exact: true });
+  await expect(list.getByRole("link", { name: "Bursa leads" })).toBeVisible();
+  await expectNoA11yViolations(page, { include: ['section[aria-label="Workflow Rules"]'] });
+  await list.getByRole("tab", { name: "Usage" }).click();
+  await expect(list.getByRole("columnheader", { name: "Last run" })).toBeVisible();
+  await expectNoA11yViolations(page, { include: ['section[aria-label="Workflow Rules"]'] });
+  await list.getByRole("tab", { name: "Rules" }).click();
   await page.getByRole("button", { name: "Delete Bursa leads" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No rules yet.")).toBeVisible();
