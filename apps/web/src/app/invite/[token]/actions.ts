@@ -3,7 +3,8 @@
 import { acceptInvitation } from "@crm/core";
 import { redirect } from "next/navigation";
 import { declareActionExempt } from "@/lib/access/action-guard";
-import { type ActionState, toActionState } from "@/lib/action";
+import type { ActionState } from "@/lib/action";
+import { actionErrorState } from "@/lib/action-language";
 import { requireUser } from "@/lib/session";
 
 export async function acceptInvitationAction(
@@ -21,7 +22,7 @@ export async function acceptInvitationAction(
     const accepted = await acceptInvitation(user, { token });
     destination = `/crm/${accepted.orgSlug}`;
   } catch (error) {
-    return toActionState(error);
+    return await actionErrorState(error);
   }
   redirect(destination);
 }

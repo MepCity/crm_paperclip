@@ -11,7 +11,8 @@ import {
 import { revalidatePath } from "next/cache";
 import type { InvitationActionState } from "@/components/members/invitation-state";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import { type ActionState, toActionState } from "@/lib/action";
+import type { ActionState } from "@/lib/action";
+import { actionErrorState } from "@/lib/action-language";
 import { requireOrgContext } from "@/lib/session";
 
 function readField(formData: FormData, name: string): string {
@@ -48,7 +49,7 @@ export async function changeMemberRoleAction(
     await requireActionPermission(org, { admin: "userManagement" });
     await changeMemberRole(org, { userId, role: readRole(formData) });
   } catch (error) {
-    return toActionState(error);
+    return await actionErrorState(error);
   }
   revalidateMembers(orgSlug);
   return { status: "success" };
@@ -65,7 +66,7 @@ export async function removeMemberAction(
     await requireActionPermission(org, { admin: "userManagement" });
     await removeMember(org, { userId });
   } catch (error) {
-    return toActionState(error);
+    return await actionErrorState(error);
   }
   revalidateMembers(orgSlug);
   return { status: "success" };
@@ -88,7 +89,7 @@ export async function createInvitationAction(
     });
     token = created.token;
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw new Error("Expected an error state");
     return state;
   }
@@ -107,7 +108,7 @@ export async function revokeInvitationAction(
     await requireActionPermission(org, { admin: "userManagement" });
     await revokeInvitation(org, { invitationId });
   } catch (error) {
-    return toActionState(error);
+    return await actionErrorState(error);
   }
   revalidateMembers(orgSlug);
   return { status: "success" };
