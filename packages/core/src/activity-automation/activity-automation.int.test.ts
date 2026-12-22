@@ -370,6 +370,18 @@ describe("activity automation", () => {
       expect(await seriesInfo(deps, ctx.orgId, "Tasks", all[0]?.id ?? "")).toBeNull();
     });
 
+    it("ends when every occurrence was deleted", async () => {
+      await task({ Recurring_Activity: DAILY });
+      await run();
+      await records.delete(
+        "Tasks",
+        (await titled("Tasks", "Write offer")).map((record) => record.id),
+      );
+      at("2026-12-12T08:00:00.000Z");
+      await run();
+      expect(await days()).toEqual([]);
+    });
+
     it("keeps an all-day meeting one day long", async () => {
       await records.create("Events", {
         Event_Title: "Fair",

@@ -177,6 +177,21 @@ async function startSeries(
   await enqueueSeries(deps, orgId, series.id, "start", clock(deps));
 }
 
+async function anyExists(
+  records: RecordService,
+  rows: readonly { recordModule: string; recordId: string }[],
+): Promise<boolean> {
+  for (const row of rows) {
+    try {
+      await records.get(row.recordModule, row.recordId);
+      return true;
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+  }
+  return false;
+}
+
 /**
  * Makes the missing upcoming occurrences and queues itself for when the first of them passes.
  * Occurrences missed during downtime are not made afterwards.
@@ -213,20 +228,22 @@ export async function topUpSeries(
       await tx.update(schema.activitySeries).set({ status: "failed", updatedAt: now }).where(own);
       return 0;
     }
-    const made = new Set(
-      (
-        await tx
-          .select({ wall: schema.activityOccurrences.occursAtWall })
-          .from(schema.activityOccurrences)
-          .where(
-            and(
-              eq(schema.activityOccurrences.organizationId, orgId),
-              eq(schema.activityOccurrences.seriesId, seriesId),
-            ),
-          )
-      ).map((row) => row.wall),
-    );
+    const existing = await tx
+      .select()
+      .from(schema.activityOccurrences)
+      .where(
+        and(
+          eq(schema.activityOccurrences.organizationId, orgId),
+          eq(schema.activityOccurrences.seriesId, seriesId),
+        ),
+      );
     const records = deps.recordServiceFor(ctx);
+    // Someone who deleted every occurrence, one by one or from a list, wants no new ones.
+    if (!(await anyExists(records, existing))) {
+      await tx.update(schema.activitySeries).set({ status: "ended", updatedAt: now }).where(own);
+      return 0;
+    }
+    const made = new Set(existing.map((row) => row.occursAtWall));
     let created = 0;
     for (const wall of upcoming) {
       if (made.has(wall)) continue;

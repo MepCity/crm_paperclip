@@ -90,6 +90,11 @@ function parseTrigger(raw: string, time: string | undefined): ReminderTrigger | 
   return { kind: "minutes", minutes: ((weeks * 7 + days) * 24 + hours) * 60 + minutes };
 }
 
+/** A reminder at a chosen date whose date is not complete yet. Forms refuse to save it. */
+export function isUnfinishedAlarm(value: unknown): boolean {
+  return /TRIGGER=DATE-TIME:/.test(text(value, "ALARM") ?? "") && parseAlarm(value) === null;
+}
+
 export function alarmValue(alarm: Alarm): { ALARM: string } {
   const { trigger } = alarm;
   const when =

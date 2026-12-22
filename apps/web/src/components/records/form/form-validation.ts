@@ -1,3 +1,4 @@
+import { isUnfinishedAlarm, parseAlarm, repeatRule } from "@crm/core/activity-automation/values";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { normalizeFormValue, textValue } from "./form-model";
@@ -63,6 +64,8 @@ function validateField(
       return validationFormatMessage(label);
   }
 
+  if (field.dataType === "ALARM" && isUnfinishedAlarm(value)) return validationFormatMessage(label);
+
   if (field.dataType === "integer") {
     if (typeof value === "number" && !Number.isInteger(value))
       return validationFormatMessage(label);
@@ -94,6 +97,19 @@ export function validateRecordForm(
   for (const field of fields) {
     const message = validateField(field, values[field.apiName], resolveLabel(field), formatEmpty);
     if (message) errors[field.apiName] = message;
+  }
+  // A repeat, and a reminder counted from the due date, mean nothing without that date.
+  const due = fields.find((field) => field.apiName === "Due_Date" && !skippedField(field));
+  if (due && !errors.Due_Date && !values.Due_Date) {
+    const needsDate = fields.some(({ apiName, dataType }) => {
+      const value = values[apiName];
+      if (dataType === "RRULE") return repeatRule(value) !== null;
+      return dataType === "ALARM" && parseAlarm(value)?.trigger.kind === "days";
+    });
+    if (needsDate) {
+      const label = resolveLabel(due);
+      errors.Due_Date = formatEmpty ? formatEmpty(label) : validationEmptyMessage(label);
+    }
   }
   return errors;
 }

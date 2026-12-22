@@ -53,5 +53,4 @@ export const meetingsFormRules: FormRules = {
   ranges: [{ start: "Start_DateTime", end: "End_DateTime" }],
   allDay: { flag: "All_day", fields: ["Start_DateTime", "End_DateTime"] },
   participantModules: { Participants: MEETING_PARTICIPANT_MODULES },
-  laterModuleFields: { Recurring_Activity: "P3" },
 };

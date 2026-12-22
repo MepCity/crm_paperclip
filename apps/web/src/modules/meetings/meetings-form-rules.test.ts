@@ -25,7 +25,7 @@ test("rules: Host is Owner, From/To range, All day, participants and inert Repea
   expect(meetingsFormRules.ranges).toEqual([{ start: "Start_DateTime", end: "End_DateTime" }]);
   expect(meetingsFormRules.allDay?.fields).toEqual(["Start_DateTime", "End_DateTime"]);
   expect(meetingsFormRules.participantModules?.Participants).toEqual(["Contacts", "Leads"]);
-  expect(meetingsFormRules.laterModuleFields).toEqual({ Recurring_Activity: "P3" });
+  expect(meetingsFormRules.laterModuleFields).toBeUndefined();
   expect(meetingsFormRules.omitted).toContain("Meeting_Provider__s");
 });
 

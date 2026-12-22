@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate, formatDateTime } from "@crm/core/format";
 import type { NotificationItem, NotificationPage } from "@crm/core/notifications";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
 
 const BASE = "/crm/v2.2/notifications";
 const POLL_MS = 30_000;
@@ -18,6 +20,8 @@ const KIND_KEYS = {
   post_comment: "feeds.bellComment",
   post_like: "feeds.bellLike",
   followed_update: "feeds.bellFollowedUpdate",
+  journey_notification: "feeds.bellJourney",
+  activity_reminder: "feeds.bellReminder",
 } as const;
 
 function targetHref(orgSlug: string, item: NotificationItem): string | null {
@@ -31,6 +35,7 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
 /** Top-bar bell: unseen badge polled every 30 s while the tab is visible; list opens in a popover. */
 export function NotificationBell({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
+  const format = useFormat();
   const router = useRouter();
   const [unseen, setUnseen] = useState(0);
   const [items, setItems] = useState<NotificationItem[] | null>(null);
@@ -109,7 +114,14 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
             {items.map((item) => {
               const known = item.kind in KIND_KEYS;
               const href = targetHref(orgSlug, item);
-              const key = known ? KIND_KEYS[item.kind as keyof typeof KIND_KEYS] : null;
+              const title = typeof item.subject.title === "string" ? item.subject.title : "";
+              const kind = item.kind as keyof typeof KIND_KEYS;
+              const key = known
+                ? kind === "activity_reminder" && !title
+                  ? "feeds.bellReminderNoTitle"
+                  : KIND_KEYS[kind]
+                : null;
+              const startsAt = item.subject.startsAt;
               return (
                 <li key={item.id}>
                   <button
@@ -117,7 +129,19 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                     onClick={() => void open(item)}
                     className={`w-full rounded-md px-2 py-2 text-left text-md hover:bg-surface-hover ${item.readAt ? "text-text-muted" : "font-semibold text-text"}`}
                   >
-                    {key ? t(key, { actor: item.actor?.name ?? "" }) : item.kind}
+                    {key ? t(key, { actor: item.actor?.name ?? "", title }) : item.kind}
+                    {typeof startsAt === "string" ? (
+                      <span className="block text-sm font-normal text-text-muted">
+                        {/^\d{4}-\d{2}-\d{2}$/.test(startsAt)
+                          ? formatDate(startsAt, format)
+                          : formatDateTime(startsAt, format)}
+                      </span>
+                    ) : null}
+                    {item.subject.emailNotSent === true ? (
+                      <span className="block text-sm font-normal text-text-muted">
+                        {t("feeds.bellEmailNotSent")}
+                      </span>
+                    ) : null}
                     {href ? null : (
                       <span className="block text-sm font-normal text-text-muted">
                         {t("feeds.bellUnavailable")}
