@@ -1,6 +1,12 @@
 import type { ReportDefinition, ReportInput, ReportUserState } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
-import type { Criteria, FieldDefinition, RecordData, RecordService } from "@crm/core/records";
+import type {
+  Criteria,
+  FieldDefinition,
+  RecordData,
+  RecordReader,
+  RecordService,
+} from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { computeReport } from "./engine";
@@ -18,34 +24,8 @@ export interface ReportRunOptions {
   limit?: number;
 }
 
-/** Read every page through the same permission-scoped service as record lists. */
-async function readRecords(
-  service: RecordService,
-  module: string,
-  fields: readonly string[],
-  criteria: Criteria | null,
-): Promise<RecordData[]> {
-  const views = await service.listViews(module);
-  const viewId = (views.find((view) => view.isDefault) ?? views[0])?.id;
-  if (!viewId) throw new Error("Module has no list view");
-  // The current adapter applies its optional record-read guard to system-filtered
-  // lists. Both lock partitions preserve every readable record, including locked ones.
-  const records = new Map<string, RecordData>();
-  for (const locked of [false, true])
-    for (let page = 1; ; page++) {
-      const result = await service.list(module, {
-        viewId,
-        page,
-        perPage: 100,
-        systemFilters: { locked: { locked } },
-        fields,
-        ...(criteria ? { filters: criteria } : {}),
-      });
-      for (const record of result.records) records.set(record.id, record);
-      if (!result.moreRecords) break;
-    }
-  return [...records.values()];
-}
+/** What a report needs from the record service. */
+export type ReportSource = Pick<RecordService, "getModule" | "getHomeCurrency"> & RecordReader;
 
 const criteriaFields = (criteria: Criteria): string[] =>
   "group" in criteria ? criteria.group.flatMap(criteriaFields) : [criteria.field];
@@ -62,11 +42,11 @@ const present = <T>(value: T | null | undefined): value is T =>
   value !== null && value !== undefined;
 
 /**
- * Runs through RecordService, so tenant, record visibility and field permissions stay
+ * Reads through the record service, so tenant, record visibility and field permissions stay
  * authoritative. A field this person may not see is left out and the result says so.
  */
 export async function executeReport(
-  service: RecordService,
+  service: ReportSource,
   input: ReportInput & { id?: string },
   options: ReportRunOptions = {},
   readyMade?: Pick<ReadyMadeReport, "untracked" | "keep">,
@@ -115,7 +95,12 @@ export async function executeReport(
             .concat(visible.has("All_day") ? ["All_day"] : []),
         ),
       ];
-  const all = hiddenFilter ? [] : await readRecords(service, input.module, fields, input.criteria);
+  const all = hiddenFilter
+    ? []
+    : await service.readAll(input.module, {
+        fields,
+        ...(input.criteria ? { filters: input.criteria } : {}),
+      });
   const keep = readyMade?.keep;
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;

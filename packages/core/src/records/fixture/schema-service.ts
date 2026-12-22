@@ -1,9 +1,9 @@
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import type { OrgContext } from "../../tenancy/types";
-import type { RecordService, RecordWriteOptions } from "../contract";
+import type { RecordReader, RecordService, RecordWriteOptions } from "../contract";
 
 /** Every caller (inline editing and imports included) enters the same service boundary. */
-export function schemaRecordService<T extends RecordService>(
+export function schemaRecordService<T extends RecordService & RecordReader>(
   ctx: OrgContext,
   service: T,
   schema: InMemorySchemaCoordinator,
@@ -23,6 +23,8 @@ export function schemaRecordService<T extends RecordService>(
   return {
     ...service,
     list: (module, query) => schema.readConsistently(ctx.orgId, () => service.list(module, query)),
+    readAll: (module, query) =>
+      schema.readConsistently(ctx.orgId, () => service.readAll(module, query)),
     count: (module, query) =>
       schema.readConsistently(ctx.orgId, () => service.count(module, query)),
     search: (query) => schema.readConsistently(ctx.orgId, () => service.search(query)),

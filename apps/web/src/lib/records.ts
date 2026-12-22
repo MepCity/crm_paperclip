@@ -7,6 +7,7 @@ import type {
   OrgContext,
   RecordHistoryEvent,
   RecordHistoryService,
+  RecordReader,
   RecordService,
   TagService,
 } from "@crm/core/records";
@@ -35,7 +36,9 @@ export function recordWriteObserver(ctx: OrgContext): RecordWriteObserver {
 }
 
 /** The single application adapter selection point for record data. */
-export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadataReader {
+export function getRecordService(
+  ctx: OrgContext,
+): RecordService & ModuleMetadataReader & RecordReader {
   return createFixtureRecordService(ctx, {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),

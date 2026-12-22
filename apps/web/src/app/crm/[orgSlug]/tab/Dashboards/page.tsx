@@ -1,35 +1,17 @@
-import { userNameMap } from "@crm/core";
 import { AccessDenied } from "@/components/shell/access-denied";
-import { PageTitle } from "@/components/shell/page-title";
-import { getUiTranslations } from "@/i18n/request";
-import { requireActionPermission } from "@/lib/access/action-guard";
 import { canViewFeature } from "@/lib/access/settings-gate";
-import { loadOrganizationFormat } from "@/lib/format-settings";
-import { getRecordService } from "@/lib/records";
+import { renderDashboard } from "@/lib/dashboards/dashboard-page";
+import { listDashboards } from "@/lib/dashboards/dashboards";
 import { requireOrgContext } from "@/lib/session";
-import { AnalyticsScreen } from "@/modules/analytics/analytics-screen";
-import { createRecordAnalyticsPort } from "@/modules/analytics/record-port";
+import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
 
 export const metadata = { title: "Analytics" };
 
+/** Opens the person's default dashboard. */
 export default async function DashboardsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
-  if (!(await canViewFeature(await requireOrgContext(orgSlug), "analytics")))
-    return <AccessDenied />;
-  async function getDashboard() {
-    "use server";
-    const ctx = await requireOrgContext(orgSlug);
-    await requireActionPermission(ctx, { feature: "analytics", action: "view" });
-    return createRecordAnalyticsPort(getRecordService(ctx), {
-      format: await loadOrganizationFormat(ctx.timeZone),
-      ownerNames: await userNameMap(ctx),
-    }).getDashboard();
-  }
-  const t = await getUiTranslations();
-  return (
-    <>
-      <PageTitle title={t("shell.analytics")} />
-      <AnalyticsScreen orgSlug={orgSlug} port={{ getDashboard }} />
-    </>
-  );
+  const ctx = await requireOrgContext(orgSlug);
+  if (!(await canViewFeature(ctx, "analytics"))) return <AccessDenied />;
+  const chosen = (await listDashboards(ctx)).find((item) => item.isDefault);
+  return renderDashboard(ctx, chosen?.id ?? ORG_OVERVIEW_ID);
 }
