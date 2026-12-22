@@ -11,9 +11,11 @@ import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
+import moduleSettingsEn from "../../messages/en/moduleSettings.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
 import recordsEn from "../../messages/en/records.json" with { type: "json" };
+import recordToolsEn from "../../messages/en/recordTools.json" with { type: "json" };
 import recordUiEn from "../../messages/en/recordUi.json" with { type: "json" };
 import reportsEn from "../../messages/en/reports.json" with { type: "json" };
 import serverErrorsEn from "../../messages/en/serverErrors.json" with { type: "json" };
@@ -33,9 +35,11 @@ import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
+import moduleSettingsTr from "../../messages/tr/moduleSettings.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
 import recordsTr from "../../messages/tr/records.json" with { type: "json" };
+import recordToolsTr from "../../messages/tr/recordTools.json" with { type: "json" };
 import recordUiTr from "../../messages/tr/recordUi.json" with { type: "json" };
 import reportsTr from "../../messages/tr/reports.json" with { type: "json" };
 import serverErrorsTr from "../../messages/tr/serverErrors.json" with { type: "json" };
@@ -68,6 +72,8 @@ export const english = {
   app: appEn,
   work: workEn,
   serverErrors: serverErrorsEn,
+  recordTools: recordToolsEn,
+  moduleSettings: moduleSettingsEn,
 };
 export const turkish = {
   common: commonTr,
@@ -92,6 +98,8 @@ export const turkish = {
   app: appTr,
   work: workTr,
   serverErrors: serverErrorsTr,
+  recordTools: recordToolsTr,
+  moduleSettings: moduleSettingsTr,
 };
 export type Messages = typeof english;
 type Paths<T> = {
