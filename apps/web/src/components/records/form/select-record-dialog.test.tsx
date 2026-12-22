@@ -581,3 +581,37 @@ test("initial multiple selection resolves record names and retains them after se
   await user.click(screen.getByRole("button", { name: "Done" }));
   expect(onDone).toHaveBeenCalledWith([{ module: "Contacts", id: "c-1", name: "Alice Smith" }]);
 });
+
+test("draws a checkbox field as a read-only checkbox, never as text", async () => {
+  const service = createMockService();
+  const metadata = await service.getModule("Contacts");
+  const phone = metadata.fields.find((field) => field.apiName === "Phone");
+  if (!phone) throw new Error("Expected the Phone field");
+  vi.mocked(service.getModule).mockResolvedValue({
+    ...metadata,
+    fields: metadata.fields.map((field) =>
+      field === phone ? { ...phone, label: "Active", dataType: "boolean" } : field,
+    ),
+  });
+  vi.mocked(service.list).mockResolvedValue({
+    records: [
+      { id: "c-1", fields: { Full_Name: "Alice Smith", Phone: true } },
+      { id: "c-2", fields: { Full_Name: "Bob Jones", Phone: null } },
+    ],
+    moreRecords: false,
+  } as unknown as Awaited<ReturnType<RecordService["list"]>>);
+  render(
+    <SelectRecordDialog
+      module="Contacts"
+      recordService={service}
+      onDone={() => {}}
+      onCancel={() => {}}
+    />,
+  );
+  const boxes = (await screen.findAllByRole("checkbox", { name: "Active" })) as HTMLInputElement[];
+  expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([
+    [true, true],
+    [false, true],
+  ]);
+  expect(screen.queryByText("true")).toBeNull();
+});
