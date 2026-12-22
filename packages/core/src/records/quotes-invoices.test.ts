@@ -247,6 +247,7 @@ describe("Quotes and Invoices", () => {
     const service = make();
     const quote = await service.create("Quotes", {
       Subject: "Taxed",
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
       Discount_Percentage: 12.5,
       Header_Tax: ["Vat"],
       Adjustment: -0.37,
