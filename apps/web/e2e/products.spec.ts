@@ -220,10 +220,12 @@ test("Products detail: header, sections, inline edit, timeline, and related card
   expect(cards).toContain("quotes");
   expect(cards).toContain("invoices");
 
-  // Notes offers its composer; Attachments renders its empty state
+  // Empty Notes is the composer alone, as captured; Attachments has an empty message
   const notesCard = page.locator("#related-list-notes");
   await expect(notesCard).toBeVisible();
-  await expect(notesCard.getByText("Add a note")).toBeVisible();
+  await expect(notesCard.getByRole("button", { name: "Add a note" })).toBeVisible();
+  await expect(notesCard.getByTestId("note-row")).toHaveCount(0);
+  await expect(notesCard.getByText("No records found")).toHaveCount(0);
 
   const attachmentsCard = page.locator("#related-list-attachments");
   await expect(attachmentsCard).toBeVisible();

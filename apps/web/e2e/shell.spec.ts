@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
-import { expect, test } from "./support/test";
+import { expect, ignoreFailedResponses, test } from "./support/test";
 
 // research/specs/app-shell.md, Visual layout: measured CSS viewport.
 const viewport = { width: 1470, height: 835 };
@@ -253,10 +253,14 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
 test("an unknown page keeps the shell and a non-member sees a generic 404", async ({
   page,
   browser,
+  pageErrors,
 }) => {
   const slug = new URL(page.url()).pathname.split("/")[2] ?? "";
-  // Next streams this authorized layout before rendering not-found content.
-  await page.goto(`/crm/${slug}/missing-page`);
+  // The route is decided before anything streams, so the status is a real 404.
+  const missing = await page.goto(`/crm/${slug}/missing-page`);
+  expect(missing?.status()).toBe(404);
+  // The browser logs that status itself; nothing else may be logged.
+  ignoreFailedResponses(pageErrors, [404]);
   await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", "noindex");
   await expect(
     page.getByRole("banner").getByRole("heading", { name: "Page not found" }),

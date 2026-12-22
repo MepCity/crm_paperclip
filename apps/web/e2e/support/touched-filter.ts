@@ -24,7 +24,7 @@ const payloads: Record<string, Record<string, unknown>> = {
     Outgoing_Call_Status: "Scheduled",
     Call_Start_Time: "2030-01-01T10:00:00.000Z",
   },
-  Campaigns: { Campaign_Name: "Synthetic touched" },
+  Campaigns: { Campaign_Name: "Synthetic touched", Type: "Conference" },
 };
 
 /** Create one synthetic record, then tick Touched Records, Apply and Clear on the list. */

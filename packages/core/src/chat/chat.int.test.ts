@@ -303,6 +303,32 @@ describe("chat backend integration", () => {
     expect(fromMemberResults.messages.some((m) => m.id === msg1.id)).toBe(false);
   });
 
+  it("accepts a sync that races another first sync for the presence row", async () => {
+    const chat = getChatService();
+    const { ctx } = await createTestOrganization();
+
+    // The other tab: its presence row is written but not committed yet, so this
+    // sync still reads no row and then collides with it on insert.
+    const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await other.connect();
+    try {
+      await other.query("begin");
+      await other.query(
+        "insert into chat_presence (organization_id, user_id, status, last_seen_at) values ($1, $2, 'busy', now())",
+        [ctx.orgId, ctx.userId],
+      );
+      const sync = chat.sync(ctx, 0);
+      sync.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await other.query("commit");
+      await expect(sync).resolves.toMatchObject({
+        presence: [{ userId: ctx.userId, status: "busy" }],
+      });
+    } finally {
+      await other.end();
+    }
+  });
+
   it("handles presence: invisible shown as offline to others, offline after 60s", async () => {
     const chat = getChatService();
     const { ctx: adminCtx } = await createTestOrganization();
