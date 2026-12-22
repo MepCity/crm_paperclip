@@ -31,6 +31,7 @@ describe("record port type boundary", () => {
       "MIN_LINE_ITEMS",
       "NOW_DEFAULT",
       "TODAY_DEFAULT",
+      "VIEW_ACCESS",
       "baselineFieldId",
       "baselineLayoutId",
       "campaignMemberStatuses",

@@ -97,10 +97,7 @@ export interface RecordsRequest {
   period?: DashboardPeriod | null;
 }
 
-export interface ShareSubjects {
-  users: readonly { id: string; name: string }[];
-  roles: readonly { id: string; name: string }[];
-}
+export type { ShareSubjects } from "@/lib/share-subjects";
 export interface ReportSourceOption {
   id: string;
   name: string;

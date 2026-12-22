@@ -1,16 +1,11 @@
 import type { OrgContext } from "@crm/core";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { shareSubjects } from "@/lib/share-subjects";
 import { AnalyticsScreen } from "@/modules/analytics/analytics-screen";
 import { REPORT_MODULES } from "@/modules/reports/report-actions";
 import { dashboardActions } from "./bound-actions";
-import {
-  dashboardAccess,
-  findDashboard,
-  listDashboards,
-  reportSources,
-  shareSubjects,
-} from "./dashboards";
+import { dashboardAccess, findDashboard, listDashboards, reportSources } from "./dashboards";
 
 /** One dashboard with everything its screen needs; null when it is not there for this person. */
 export async function renderDashboard(ctx: OrgContext, id: string) {

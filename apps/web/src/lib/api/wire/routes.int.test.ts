@@ -6,6 +6,7 @@ import { addTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getRecordService } from "@/lib/records";
 import { encodeInput, MAX_CRITERIA_GROUP_SIZE, MAX_CRITERIA_NODES } from "./codec";
+import { customViewOperations } from "./custom-views";
 import { customizationOperations } from "./customization";
 import { type Operation, operationPath, operations } from "./operations";
 
@@ -15,10 +16,16 @@ const handlers = [
   [operations.retireField, () => import("@/app/crm/v2.2/settings/fields/route")],
   [operations.patchModule, () => import("@/app/crm/v2.2/settings/modules/[module]/route")],
   [operations.patchLayout, () => import("@/app/crm/v2.1/settings/layouts/route")],
-  [operations.createSharedView, () => import("@/app/crm/v9/settings/custom_views/route")],
-  [operations.patchSharedView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
-  [operations.deleteSharedView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
+  [operations.createView, () => import("@/app/crm/v9/settings/custom_views/route")],
+  [operations.updateView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
+  [operations.deleteView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
 
+  [operations.viewState, () => import("@/app/crm/v9/settings/custom_views/[viewId]/state/route")],
+  [
+    operations.viewShareSubjects,
+    () => import("@/app/crm/v9/settings/custom_views/share_subjects/route"),
+  ],
+  [operations.patchConversion, () => import("@/app/crm/v2.2/settings/conversion_mapping/route")],
   [operations.search, () => import("@/app/crm/v2.2/actions/search/route")],
   [
     operations.duplicateGroups,
@@ -418,6 +425,7 @@ describe("operation routes", () => {
       ([op]) =>
         ![
           ...Object.values(customizationOperations),
+          ...Object.values(customViewOperations),
           operations.search,
           operations.duplicateGroups,
           operations.merge,

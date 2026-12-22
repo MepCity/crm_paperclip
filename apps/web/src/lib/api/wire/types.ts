@@ -1,4 +1,10 @@
-import type { Comparator, FieldDataType, FieldValue } from "@crm/core/records";
+import type {
+  Comparator,
+  FieldDataType,
+  FieldValue,
+  ViewAccess,
+  ViewCategory,
+} from "@crm/core/records";
 
 /** Structural subset of listMembers: no core runtime or database dependency. */
 export type WireMember = { userId: string; name: string; email: string };
@@ -15,13 +21,17 @@ export type WireField = {
   accepts_json_array?: boolean;
   api_name: string;
   field_label: string;
-  data_type: FieldDataType;
+  /** A percentage is a decimal and a user field an owner lookup underneath. */
+  data_type: FieldDataType | "percent" | "userlookup";
   system_mandatory: boolean;
   read_only: boolean;
   mass_update: boolean;
   unique: { enforced?: boolean };
   view_type: { view: boolean; create: boolean; edit: boolean; quick_create: boolean };
   length?: number;
+  default_value?: FieldValue;
+  tooltip?: string;
+  auto_number?: { prefix: string; start_number: number; suffix: string };
   decimal_place?: number;
   pick_list_values?: readonly {
     display_value: string;
@@ -57,6 +67,21 @@ export type WireView = {
   criteria: WireCriteria | null;
   sort_by: string | null;
   sort_order: "asc" | "desc" | null;
+  /** Only for views of the organization, not for the ready-made ones. */
+  category?: ViewCategory;
+  editable?: boolean;
+  /** The criteria use a field the reader may not see; the view still filters by them. */
+  criteria_hidden?: true;
+  access_type?: ViewAccess;
+  shared_to?: readonly { type: "users" | "roles"; id: string }[];
+  created_by?: { id: string };
+  created_time?: string;
+  modified_by?: { id: string };
+  modified_time?: string;
+  /** The reader's own choices. */
+  favorite?: boolean;
+  user_default?: boolean;
+  last_accessed_time?: string | null;
 };
 export type WireInfo = {
   revision?: string;
@@ -78,12 +103,12 @@ export type WireWriteResult = {
   }[];
 };
 
-export type WireViewSummary = Pick<WireView, "id" | "name" | "system_defined" | "default">;
+export type WireViewSummary = Omit<WireView, "fields" | "criteria" | "sort_by" | "sort_order">;
 export type WirePageInfo = Pick<WireInfo, "per_page" | "count" | "page" | "more_records">;
 export type WireModuleResponse = {
   revision: string;
   modules: readonly WireModule[];
-  capabilities?: { fields: boolean; layouts: boolean; module: boolean; sharedViews: boolean };
+  capabilities?: { fields: boolean; layouts: boolean; module: boolean };
 };
 export type WireFieldsResponse = { revision: string; fields: readonly WireField[] };
 export type WireLayoutsResponse = { revision: string; layouts: readonly WireLayout[] };

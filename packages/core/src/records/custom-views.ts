@@ -1,3 +1,4 @@
+import type { OrgContext } from "../tenancy/types";
 import type { Criteria, SortSpec } from "./contract";
 
 export const MAX_VIEW_CRITERIA = 25;
@@ -43,4 +44,21 @@ export interface ViewUserState {
   favorite: boolean;
   isDefault: boolean;
   lastUsedAt: string | null;
+}
+
+export interface ViewUserStateChange {
+  favorite?: boolean;
+  /** At most one view per module is a user's default. */
+  isDefault?: boolean;
+  used?: boolean;
+}
+
+export interface ViewUserStateRepository {
+  list(ctx: OrgContext, module: string): Promise<readonly ViewUserState[]>;
+  change(
+    ctx: OrgContext,
+    module: string,
+    viewId: string,
+    change: ViewUserStateChange,
+  ): Promise<void>;
 }

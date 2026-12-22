@@ -232,12 +232,18 @@ export interface ListView {
   /** The remaining facts are answers to one viewer about a saved view; system views do not carry them. */
   category?: ViewCategory;
   favorite?: boolean;
+  /** The viewer's own choice for this module, unlike `isDefault`. */
+  userDefault?: boolean;
+  lastUsedAt?: string | null;
   /** Whether the viewer may change, share and delete the view. */
   editable?: boolean;
   /** The view filters by a field the viewer may not read; `criteria` is null here. */
   criteriaHidden?: true;
   details?: ViewDetails;
 }
+
+/** A view without what it filters, sorts and shows. */
+export type ListViewSummary = Omit<ListView, "columns" | "criteria" | "sort">;
 
 export type ActivityKind = "task" | "meeting" | "call";
 export type ActivityDueRange = "today" | "tomorrow" | "next_7_days" | "today_overdue";

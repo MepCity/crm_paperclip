@@ -1,5 +1,5 @@
-import { listMembers, type OrgContext, userNameMap } from "@crm/core";
-import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
+import { type OrgContext, userNameMap } from "@crm/core";
+import { getAccessSnapshot } from "@crm/core/access";
 import type {
   Dashboard,
   DashboardComponent,
@@ -24,7 +24,6 @@ import type {
   DashboardView,
   RecordsRequest,
   ReportSourceOption,
-  ShareSubjects,
 } from "@/modules/analytics/port";
 import { ORG_OVERVIEW, ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
 import type { ReportResult } from "@/modules/reports/port";
@@ -153,16 +152,6 @@ export async function listComponentRecords(
   );
   const result = await componentRecords(getRecordService(ctx), component, request, options);
   return result && { component, result };
-}
-
-export async function shareSubjects(ctx: OrgContext): Promise<ShareSubjects> {
-  const [members, roles] = await Promise.all([listMembers(ctx), listRoleNames(ctx)]);
-  return {
-    users: members
-      .filter((member) => member.userId !== ctx.userId)
-      .map((member) => ({ id: member.userId, name: member.name })),
-    roles,
-  };
 }
 
 /** Stored reports a component can take its records from. */

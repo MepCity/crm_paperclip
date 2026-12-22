@@ -5,4 +5,4 @@ export const dynamic = "force-dynamic";
 
 export const GET = operationRoute(operations.views);
 
-export const POST = operationRoute(operations.createSharedView);
+export const POST = operationRoute(operations.createView);

@@ -12,7 +12,7 @@ import { NotFoundError } from "../../errors";
 import type { Criteria, ModuleReadProjection } from "../contract";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { viewUsesField } from "./custom-views";
-import { loadedStore, openRecordStore } from "./open-store";
+import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
 import type { FixtureStore } from "./store";
 
@@ -134,8 +134,10 @@ const NO_OVERLAY: ReturnType<CustomizationStorage["modules"]> = new Map();
  * in the same write queue as the records it has to fit, and it is durable when it resolves.
  */
 const recordStateStorage: CustomizationStorage = {
-  open: (orgId) =>
-    openRecordStore({ orgId, orgSlug: "", orgName: "", userId: "system", role: "admin" }),
+  async open(orgId) {
+    const ctx = { orgId, orgSlug: "", orgName: "", userId: "system", role: "admin" as const };
+    if (!readyStore(ctx, () => new Date())) await openRecordStore(ctx);
+  },
   modules: (orgId) => loadedStore(orgId)?.customization ?? NO_OVERLAY,
   replace(orgId, next) {
     const store = loadedStore(orgId);

@@ -5,7 +5,7 @@ import {
   InMemorySchemaCoordinator,
   schemaRevision,
 } from "@crm/core/customization";
-import { SchemaStaleError, ValidationError } from "@crm/core/errors";
+import { SchemaStaleError } from "@crm/core/errors";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureMetadataBaselines } from "@crm/core/records/fixture/metadata-projection";
 import { describe, expect, it } from "vitest";
@@ -70,9 +70,10 @@ describe("customization and record wire coordination", () => {
       SchemaStaleError,
     );
     expect(await t.deps.records.count("Leads", { viewId: "all-leads" })).toBe(before + 1);
-    await expect(
-      operations.create.run(t.deps, { ...input, body: { data: body.data } }),
-    ).rejects.toBeInstanceOf(ValidationError);
+    // Integrations that never read the metadata revision may leave it out.
+    expect(
+      (await operations.create.run(t.deps, { ...input, body: { data: body.data } })).status,
+    ).toBe(200);
   });
 
   it("forwards revision maps for conversion and tokens for delete/mass updates", async () => {

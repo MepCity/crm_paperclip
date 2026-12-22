@@ -49,6 +49,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "POST /crm/v2.2/settings/fields": customize,
   "PATCH /crm/v2.2/settings/fields": customize,
   "DELETE /crm/v2.2/settings/fields": customize,
+  "PATCH /crm/v2.2/settings/conversion_mapping": customize,
   "GET /crm/v2.1/settings/layouts": { memberOnly: "Layouts drive every record form." },
   "PATCH /crm/v2.1/settings/layouts": customize,
   "GET /crm/v9/settings/custom_views": {
@@ -58,6 +59,10 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "GET /crm/v9/settings/custom_views/{viewId}": { memberOnly: "View definition read." },
   "PATCH /crm/v9/settings/custom_views/{viewId}": manageViews,
   "DELETE /crm/v9/settings/custom_views/{viewId}": manageViews,
+  "PUT /crm/v9/settings/custom_views/{viewId}/state": {
+    memberOnly: "Everyone keeps their own favourite, default and last used view.",
+  },
+  "GET /crm/v9/settings/custom_views/share_subjects": manageViews,
   "GET /crm/v9/settings/kanban_views": { memberOnly: "Kanban view list read." },
   "GET /crm/v9/settings/kanban_views/{viewId}": { memberOnly: "Kanban view definition read." },
   "POST /crm/v9/settings/kanban_views": manageViews,

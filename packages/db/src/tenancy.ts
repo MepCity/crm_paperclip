@@ -129,6 +129,11 @@ export const automationTableContracts: readonly TableContract[] = [
   { name: "automation_timers", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Favourite, own default and last use of a view; the views themselves live in the record store. */
+export const customViewTableContracts: readonly TableContract[] = [
+  { name: "custom_view_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
+];
+
 /** Durable job queue (ADR 0010); claims cross organizations only through its three functions. */
 export const jobTableContracts: readonly TableContract[] = [
   { name: "jobs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -212,6 +217,7 @@ export async function assertRuntimeCatalog(
     ...portalTableContracts,
     ...recordStoreTableContracts,
     ...automationTableContracts,
+    ...customViewTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
     ...documentTableContracts,

@@ -1,6 +1,6 @@
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { addTestMember, createTestOrganization } from "@crm/core/testing";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
 import { type Operation, operationPath, operations } from "./operations";
@@ -16,9 +16,19 @@ const routes = [
   [operations.retireField, () => import("@/app/crm/v2.2/settings/fields/route")],
   [operations.patchModule, () => import("@/app/crm/v2.2/settings/modules/[module]/route")],
   [operations.patchLayout, () => import("@/app/crm/v2.1/settings/layouts/route")],
-  [operations.createSharedView, () => import("@/app/crm/v9/settings/custom_views/route")],
-  [operations.patchSharedView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
-  [operations.deleteSharedView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
+  [operations.patchConversion, () => import("@/app/crm/v2.2/settings/conversion_mapping/route")],
+] as const;
+const viewRoutes = [
+  [operations.views, () => import("@/app/crm/v9/settings/custom_views/route")],
+  [operations.view, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
+  [operations.createView, () => import("@/app/crm/v9/settings/custom_views/route")],
+  [operations.updateView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
+  [operations.deleteView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
+  [operations.viewState, () => import("@/app/crm/v9/settings/custom_views/[viewId]/state/route")],
+  [
+    operations.viewShareSubjects,
+    () => import("@/app/crm/v9/settings/custom_views/share_subjects/route"),
+  ],
 ] as const;
 const field = {
   apiName: "Contract_Note",
@@ -47,7 +57,7 @@ async function call(
     raw?: string;
   } = {},
 ) {
-  const entry = required(routes.find(([candidate]) => candidate === op));
+  const entry = required([...routes, ...viewRoutes].find(([candidate]) => candidate === op));
   const route = await entry[1]();
   const params = { module: options.module ?? "Leads", viewId: options.viewId ?? "shared-http" };
   const url = new URL(operationPath(op, params), origin);
@@ -64,7 +74,11 @@ async function call(
   )[op.method];
   if (!handler) throw new Error("Missing route method");
   return handler(
-    new Request(url, { method: op.method, headers, body: options.raw ?? JSON.stringify(body) }),
+    new Request(url, {
+      method: op.method,
+      headers,
+      ...(op.method === "GET" ? {} : { body: options.raw ?? JSON.stringify(body) }),
+    }),
     {
       params: Promise.resolve(
         Object.fromEntries(Object.entries(params).filter(([key]) => op.path.includes(`{${key}}`))),
@@ -81,12 +95,10 @@ async function command(op: Operation, value: unknown, options = {}) {
 
 describe("customization HTTP authorization and publication", () => {
   beforeAll(async () => {
-    vi.stubEnv("MEP_EPHEMERAL_CUSTOMIZATION", "1");
     a = await createTestOrganization();
     b = await createTestOrganization();
     member = await addTestMember(a.ctx, "member");
   });
-  afterAll(() => vi.unstubAllEnvs());
 
   it.each(routes)(
     "%s rejects members, foreign organizations and unauthenticated callers",
@@ -145,35 +157,6 @@ describe("customization HTTP authorization and publication", () => {
         })
       ).status,
     ).toBe(200);
-    const view = {
-      id: "shared-http",
-      name: "Shared",
-      systemDefined: false,
-      isDefault: false,
-      columns: [id],
-      criteria: null,
-      sort: null,
-    };
-    expect((await command(operations.createSharedView, { type: "view.create", view })).status).toBe(
-      200,
-    );
-    expect((await getRecordService(a.ctx).getView("Leads", view.id)).columns).toContain(
-      field.apiName,
-    );
-    expect(
-      (
-        await command(operations.patchSharedView, {
-          type: "view.patch",
-          view: { ...view, name: "Renamed" },
-        })
-      ).status,
-    ).toBe(200);
-    const beforeDependency = await revision();
-    expect(
-      (await command(operations.retireField, { type: "field.retire", fieldId: id })).status,
-    ).toBe(400);
-    expect(await revision()).toBe(beforeDependency);
-    expect((await command(operations.deleteSharedView, { type: "view.delete" })).status).toBe(200);
     expect(
       (await command(operations.retireField, { type: "field.retire", fieldId: id })).status,
     ).toBe(200);
@@ -197,10 +180,10 @@ describe("customization HTTP authorization and publication", () => {
     });
     expect(invalid.status).toBe(400);
     expect(await revision()).toBe(beforeInvalid);
-    expect(fixtureCustomizationPort().auditEntries(a.org.id, "Leads")).toHaveLength(9);
+    expect(fixtureCustomizationPort().auditEntries(a.org.id, "Leads")).toHaveLength(6);
   });
 
-  it("exposes role/gate capabilities and blocks editing when the explicit gate is off", async () => {
+  it("exposes what the role may customize", async () => {
     const { GET } = await import("@/app/crm/v2.2/settings/modules/[module]/route");
     const read = async (headers: Headers) => {
       const scoped = new Headers(headers);
@@ -213,12 +196,6 @@ describe("customization HTTP authorization and publication", () => {
     };
     expect((await read(a.admin.headers)).capabilities.fields).toBe(true);
     expect((await read(member.headers)).capabilities.fields).toBe(false);
-    vi.stubEnv("MEP_EPHEMERAL_CUSTOMIZATION", "0");
-    expect((await command(operations.createField, { type: "field.create", field })).status).toBe(
-      403,
-    );
-    expect((await read(a.admin.headers)).capabilities.fields).toBe(false);
-    vi.stubEnv("MEP_EPHEMERAL_CUSTOMIZATION", "1");
   });
 
   it("retains the no-create/no-delete layout route boundary", async () => {
@@ -227,93 +204,108 @@ describe("customization HTTP authorization and publication", () => {
     expect(route).not.toHaveProperty("DELETE");
   });
 
-  it("sequential create, patch with criteria AST and sort, and delete over HTTP", async () => {
-    const projection = await getRecordService(a.ctx).getModuleProjection("Leads");
-    const field0 = projection.fields[0];
-    const field1 = projection.fields[1];
-    if (!field0 || !field1) throw new Error("Expected at least two fields");
-    const fieldId1 = field0.id;
-    const fieldId2 = field1.id;
-    const viewId = "seq-test-view";
-
-    // 1. Create with sort and single criterion
-    const initialRev = await revision();
-    const createRes = await call(
-      operations.createSharedView,
-      {
-        expectedRevision: initialRev,
-        command: {
-          type: "view.create",
-          view: {
-            id: viewId,
-            name: "Initial View",
-            systemDefined: false,
-            isDefault: false,
-            columns: [fieldId1, fieldId2],
-            criteria: { field: fieldId1, comparator: "is_not_empty", value: null },
-            sort: { field: fieldId2, order: "asc" },
+  it("saves, shares, changes and deletes views, with each user's own choices", async () => {
+    const input = (extra: object = {}) => ({
+      custom_views: [
+        {
+          name: "Istanbul",
+          fields: [{ api_name: "Full_Name" }, { api_name: "City" }],
+          criteria: {
+            group_operator: "OR",
+            group: [
+              { field: { api_name: "City" }, comparator: "equal", value: "Istanbul" },
+              { field: { api_name: "State" }, comparator: "equal", value: "Istanbul" },
+            ],
           },
+          sort_by: "City",
+          sort_order: "desc",
+          access_type: "only_me",
+          shared_to: [],
+          ...extra,
         },
-      },
-      { viewId },
-    );
-    expect(createRes.status).toBe(200);
-    const createdRev = (await createRes.json()).revision;
-    expect(createdRev).not.toBe(initialRev);
-
-    // Verify view is accessible via getView
-    const viewAfterCreate = await getRecordService(a.ctx).getView("Leads", viewId);
-    expect(viewAfterCreate.name).toBe("Initial View");
-    expect(viewAfterCreate.sort).toEqual({ field: field1.apiName, order: "asc" });
-
-    // 2. Patch with group criteria and preserve sort
-    const patchRes = await call(
-      operations.patchSharedView,
-      {
-        expectedRevision: createdRev,
-        command: {
-          type: "view.patch",
-          view: {
-            id: viewId,
-            name: "Patched View",
-            systemDefined: false,
-            isDefault: false,
-            columns: [fieldId1],
-            criteria: {
-              groupOperator: "or",
-              group: [
-                { field: fieldId1, comparator: "is_not_empty", value: null },
-                { field: fieldId2, comparator: "equal", value: "Test" },
-              ],
-            },
-            sort: { field: fieldId2, order: "asc" },
-          },
-        },
-      },
-      { viewId },
-    );
-    expect(patchRes.status).toBe(200);
-    const patchedRev = (await patchRes.json()).revision;
-    expect(patchedRev).not.toBe(createdRev);
-
-    // Verify view is updated
-    const viewAfterPatch = await getRecordService(a.ctx).getView("Leads", viewId);
-    expect(viewAfterPatch.name).toBe("Patched View");
-    expect(viewAfterPatch.columns).toEqual([field0.apiName]);
-    expect(viewAfterPatch.criteria).toMatchObject({ groupOperator: "or" });
-
-    // 3. Delete
-    const deleteRes = await call(
-      operations.deleteSharedView,
-      {
-        expectedRevision: patchedRev,
-        command: { type: "view.delete" },
-      },
-      { viewId },
-    );
-    expect(deleteRes.status).toBe(200);
-    await expect(getRecordService(a.ctx).getView("Leads", viewId)).rejects.toMatchObject({
-      code: "not_found",
+      ],
     });
+    const mine = { headers: member.headers };
+    const read = async (op: Operation, options: object = {}) => {
+      const response = await call(op, undefined, options);
+      expect(response.status).toBe(200);
+      return (await response.json()).custom_views;
+    };
+    const created = await call(operations.createView, input(), mine);
+    expect(created.status).toBe(200);
+    const [view] = (await created.json()).custom_views;
+    expect(view).toMatchObject({
+      ...input().custom_views[0],
+      system_defined: false,
+      category: "created_by_me",
+      editable: true,
+      created_by: { id: member.ctx.userId },
+    });
+    const listed = async (options: object = {}) =>
+      (await read(operations.views, options)).find((item: { id: string }) => item.id === view.id);
+    // Only administrators see private views of other people.
+    expect(await listed()).toMatchObject({ category: "other_users_views" });
+    const duplicate = await call(operations.createView, input(), mine);
+    expect(duplicate.status).toBe(400);
+    expect((await duplicate.json()).details.fields).toEqual({ name: [expect.any(String)] });
+
+    // Favourite, default and last use belong to one person.
+    for (const change of [{ favorite: true }, { default: true }, { used: true }])
+      expect((await call(operations.viewState, change, { ...mine, viewId: view.id })).status).toBe(
+        200,
+      );
+    expect(await listed(mine)).toMatchObject({
+      favorite: true,
+      user_default: true,
+      last_accessed_time: expect.any(String),
+    });
+    expect(await listed()).toMatchObject({
+      favorite: false,
+      user_default: false,
+      last_accessed_time: null,
+    });
+    await call(operations.viewState, { default: true }, { ...mine, viewId: "all-leads" });
+    expect(await listed(mine)).toMatchObject({ favorite: true, user_default: false });
+    for (const change of [{}, { favorite: 1 }, { other: true }])
+      expect((await call(operations.viewState, change, { ...mine, viewId: view.id })).status).toBe(
+        400,
+      );
+    expect(
+      (await call(operations.viewState, { favorite: true }, { ...mine, viewId: "missing" })).status,
+    ).toBe(404);
+
+    // The administrator's own private view is unknown to the member.
+    const own = await call(operations.createView, input({ name: "Private" }));
+    const [hidden] = (await own.json()).custom_views;
+    for (const op of [operations.view, operations.updateView, operations.deleteView])
+      expect(
+        (await call(op, input({ name: "Taken over" }), { ...mine, viewId: hidden.id })).status,
+      ).toBe(404);
+    const shared = input({
+      name: "Private",
+      access_type: "selected",
+      shared_to: [{ type: "users", id: member.ctx.userId }],
+    });
+    expect((await call(operations.updateView, shared, { viewId: hidden.id })).status).toBe(200);
+    const [seen] = await read(operations.view, { ...mine, viewId: hidden.id });
+    expect(seen).toMatchObject({ category: "shared_with_me", editable: false });
+    expect((await call(operations.deleteView, {}, { ...mine, viewId: hidden.id })).status).toBe(
+      403,
+    );
+    const subjects = await call(operations.viewShareSubjects, undefined, mine);
+    expect(await subjects.json()).toEqual({
+      users: [{ id: a.ctx.userId, name: expect.any(String) }],
+      roles: expect.arrayContaining([{ id: expect.any(String), name: expect.any(String) }]),
+    });
+    for (const id of [view.id, hidden.id])
+      expect((await call(operations.deleteView, {}, { viewId: id })).status).toBe(200);
+    expect(await listed(mine)).toBeUndefined();
+    expect((await call(operations.updateView, input(), { viewId: "all-leads" })).status).toBe(404);
+    expect((await call(operations.createView, input(), { headers: b.admin.headers })).status).toBe(
+      404,
+    );
+    expect((await call(operations.createView, input(), { headers: new Headers() })).status).toBe(
+      401,
+    );
   });
 });
