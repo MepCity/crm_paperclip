@@ -129,6 +129,8 @@ test("administrator manages profiles, roles, groups and sharing", async ({
   await page.getByRole("button", { name: /Leads default access/ }).click();
   await page.getByRole("option", { name: "Public (Read only)" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  // Edit returns once the change is stored; a reload before that would abort the request.
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("row", { name: /Leads/ })).toContainText("Public (Read only)");
   await page.getByRole("button", { name: "Sharing Rules" }).click();
