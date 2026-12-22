@@ -4,15 +4,16 @@ import type {
   ModuleRecordReference,
   RecordData,
 } from "@crm/core/records";
+import { english } from "@/i18n/catalogs";
 import { moduleCreatePath } from "@/lib/crm-paths";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 
 export type ActivityModule = "Tasks" | "Meetings" | "Calls";
 
 export const ACTIVITY_ADD_NEW_ENTRIES: readonly { module: ActivityModule; label: string }[] = [
-  { module: "Tasks", label: "Task" },
-  { module: "Meetings", label: "Meeting" },
-  { module: "Calls", label: "Call" },
+  { module: "Tasks", label: english.metadata.modules.Tasks.singular },
+  { module: "Meetings", label: english.metadata.modules.Meetings.singular },
+  { module: "Calls", label: english.metadata.modules.Calls.singular },
 ];
 
 function ref(module: ModuleApiName, id: string, name: unknown): ModuleRecordReference {

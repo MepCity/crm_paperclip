@@ -1,3 +1,4 @@
+import { english } from "@/i18n/catalogs";
 /**
  * HD13 Open Activities preview (research/specs/home-workqueue.md, R2, slice H-F2). Documented
  * fields and the four documented Home periods only; Appointments are excluded. Rows are synthetic.
@@ -7,10 +8,10 @@ export type HomePeriod = "today" | "this-week" | "next-week" | "next-7-days";
 export type ActivityType = "Tasks" | "Meetings" | "Calls";
 
 export const homePeriods: readonly { id: HomePeriod; label: string }[] = [
-  { id: "today", label: "Today" },
-  { id: "this-week", label: "This Week" },
-  { id: "next-week", label: "Next Week" },
-  { id: "next-7-days", label: "Next 7 Days" },
+  { id: "today", label: english.modules.home.today },
+  { id: "this-week", label: english.modules.home.thisWeek },
+  { id: "next-week", label: english.modules.home.nextWeek },
+  { id: "next-7-days", label: english.modules.home.next7Days },
 ];
 
 export const activityFields: Record<ActivityType, readonly string[]> = {

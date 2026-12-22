@@ -19,5 +19,16 @@
     "addParticipants": "Add Participants",
     "participantType": "Participant type",
     "participantsCard": "Participants card"
+  },
+  "selectUser": {
+    "search": "Search Users",
+    "selected": "Selected User:",
+    "select": "Select",
+    "userName": "User Name",
+    "avatar": "Avatar",
+    "role": "Role",
+    "email": "Email",
+    "profile": "Profile",
+    "done": "Done"
   }
 }

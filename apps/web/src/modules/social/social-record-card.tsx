@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "@/components/ui/toast";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 const DEFAULT_GUIDANCE =
@@ -38,15 +39,15 @@ function FacebookIcon() {
 const NETWORKS = [
   {
     id: "twitter",
-    label: "Associate Twitter",
+    label: english.modules.social.associateTwitter,
     icon: TwitterIcon,
-    message: "Contact your administrator to configure Twitter integration.",
+    message: english.modules.social.associateTwitterMsg,
   },
   {
     id: "facebook",
-    label: "Associate Facebook",
+    label: english.modules.social.associateFacebook,
     icon: FacebookIcon,
-    message: "Contact your administrator to configure Facebook integration.",
+    message: english.modules.social.associateFacebookMsg,
   },
 ] as const;
 

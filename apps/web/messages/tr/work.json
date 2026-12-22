@@ -19,5 +19,16 @@
     "addParticipants": "Katılımcı Ekle",
     "participantType": "Katılımcı türü",
     "participantsCard": "Katılımcılar kartı"
+  },
+  "selectUser": {
+    "search": "Kullanıcıları Ara",
+    "selected": "Seçilen Kullanıcı:",
+    "select": "Seç",
+    "userName": "Kullanıcı Adı",
+    "avatar": "Avatar",
+    "role": "Rol",
+    "email": "E-posta",
+    "profile": "Profil",
+    "done": "Bitti"
   }
 }
