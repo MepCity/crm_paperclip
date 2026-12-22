@@ -56,7 +56,10 @@ describe("field draft", () => {
     const draft = draftOf(field, "s");
     const [first, second] = draft.options;
     if (!first || !second) throw new Error("Two options expected");
-    const { picklist } = changesOf({ ...draft, options: [{ ...first, color: "green" }, second] }, field);
+    const { picklist } = changesOf(
+      { ...draft, options: [{ ...first, color: "green" }, second] },
+      field,
+    );
     expect(picklist).toEqual([
       { displayValue: "Kuzey", storedValue: "Kuzey", color: "green" },
       { displayValue: "Güney", storedValue: "Güney" },
@@ -65,8 +68,10 @@ describe("field draft", () => {
     const again = draftOf(colored, "s");
     expect(changesOf(again, colored)).toEqual({});
     expect(
-      changesOf({ ...again, options: again.options.map((o) => ({ ...o, color: undefined })) }, colored)
-        .picklist?.[0],
+      changesOf(
+        { ...again, options: again.options.map((o) => ({ ...o, color: undefined })) },
+        colored,
+      ).picklist?.[0],
     ).toEqual({ displayValue: "Kuzey", storedValue: "Kuzey" });
     const command = (color: string) => ({
       type: "field.patch",
