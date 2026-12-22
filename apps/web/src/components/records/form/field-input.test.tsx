@@ -449,9 +449,9 @@ test("lookup input with registered target displays value and opens selector dial
   const input = screen.getByRole("textbox", { name: "Parent Lead" }) as HTMLInputElement;
   expect(input.value).toBe("First Lead");
 
-  // Non-empty typing does not mutate reference name (prevents desynchronizing id and name)
+  // Typing leaves the old record: its id must not stay behind another name.
   await user.type(input, " typing");
-  expect(change).not.toHaveBeenCalled();
+  expect(change).toHaveBeenLastCalledWith("First Lead typing");
 
   // Clearing the input sets value to null
   await user.clear(input);
@@ -475,7 +475,7 @@ test("lookup input with registered target displays value and opens selector dial
   });
 });
 
-test("lookup input non-empty typing does not mutate reference name, only clearing sets null", async () => {
+test("lookup input keeps typed text in the value until a record is chosen, and clearing sets null", async () => {
   const user = userEvent.setup();
   const change = vi.fn();
   const lookupField: FieldDefinition = {
@@ -501,7 +501,8 @@ test("lookup input non-empty typing does not mutate reference name, only clearin
 
   const input = screen.getByRole("textbox", { name: "Parent Lead" }) as HTMLInputElement;
   await user.type(input, " Modified");
-  expect(change).not.toHaveBeenCalled();
+  expect(change).toHaveBeenLastCalledWith("First Lead Modified");
+  expect(input.value).toBe("First Lead Modified");
 
   await user.clear(input);
   expect(change).toHaveBeenCalledWith(null);

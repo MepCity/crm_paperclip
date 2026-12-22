@@ -67,8 +67,8 @@ const CONTACT_ROLES_COLUMNS: readonly RelatedListTableColumnDefinition[] = [
   { id: "roleName", label: "Role Name" },
 ];
 
-/** DD-111: reference shows an untranslated column-view label in this slot. */
-export const DEALS_OPEN_ACTIVITIES_COLUMN_VIEW_LABEL = "crm.label.openActivities.columnView";
+/** DD-111: the reference prints a raw translation key in this slot; this is its meaning. */
+export const DEALS_OPEN_ACTIVITIES_COLUMN_VIEW_LABEL = "Column View";
 
 /** DD-137: deal association scope selector (clipped in reference captures). */
 export const DEALS_EMAILS_SCOPE_LABEL = "Emails associated with this Deal";

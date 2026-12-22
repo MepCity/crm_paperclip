@@ -11,6 +11,10 @@ export function validationFormatMessage(label: string): string {
   return `Please enter a valid ${label}.`;
 }
 
+export function validationLookupMessage(label: string): string {
+  return `Choose an existing record for ${label}.`;
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function isEmailFormatValid(value: string): boolean {
@@ -45,6 +49,10 @@ function validateField(
   if (field.required && (normalized === null || isZeroDuration(normalized)))
     return formatEmpty ? formatEmpty(label) : validationEmptyMessage(label);
   if (normalized === null) return undefined;
+
+  // Typed text that was never matched to a record must not be dropped by the save.
+  if (field.dataType === "lookup" && typeof normalized === "string")
+    return validationLookupMessage(label);
 
   if (field.dataType === "email") {
     const text = textValue(value);

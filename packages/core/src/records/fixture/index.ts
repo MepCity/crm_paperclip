@@ -75,6 +75,7 @@ import {
 } from "./attachments/hooks";
 import { assignAutoNumber } from "./auto-number";
 import { leadConvertMapping } from "./convert-mapping";
+import { transferLeadRelations } from "./convert-related";
 import { deferredService } from "./deferred-service";
 import {
   automaticMaster,
@@ -821,6 +822,23 @@ export function createFixtureRecordService(
           ? "cannot delete record that is not approved yet"
           : "Cannot update record that is not approved yet",
       );
+    if (operation === "update" && record.fields.Converted__s === true)
+      throw new ConflictError("This lead is converted and can no longer be changed.");
+  };
+  /** New work belongs to the contact, account or deal, never to the closed lead. */
+  const assertNoConvertedLead = (module: string, input: RecordInput) => {
+    for (const field of bundleFor(module).metadata.fields) {
+      if (field.dataType !== "lookup") continue;
+      const ref = attachmentParent(input[field.apiName]);
+      if (
+        ref?.module === "Leads" &&
+        moduleStore("Leads").records.get(ref.id)?.fields.Converted__s === true
+      )
+        throw new ValidationError(
+          { [field.apiName]: ["This lead is converted. Choose its contact instead."] },
+          "This lead is converted. Choose its contact instead.",
+        );
+    }
   };
   const linkedActivities = (module: string, now: Date) => {
     const result = new Map<string, LinkedActivity[]>();
@@ -1424,7 +1442,10 @@ export function createFixtureRecordService(
         throw new ForbiddenError(undefined, "field_forbidden");
     return copy(
       duplicateGroups(
-        await matching(module, { viewId: "" }, false),
+        // Converted leads are closed: they cannot be merged, so they are no duplicates either.
+        (await matching(module, { viewId: "" }, false)).filter(
+          (record) => record.fields.Converted__s !== true,
+        ),
         fields,
         bundle.metadata.fields,
         bundle.managedFields,
@@ -1450,6 +1471,13 @@ export function createFixtureRecordService(
       );
     assertModuleWritable("Leads");
     const sourceLead = recordFor("Leads", leadId);
+    const assertNotConverted = (lead: RecordData) => {
+      if (lead.fields.Converted__s === true)
+        throw new ValidationError(
+          { Converted__s: ["This lead is already converted."] },
+          "This lead is already converted.",
+        );
+    };
     const convertAccess = await accessFor();
     if (convertAccess) {
       // ADR 0017 §4.7: tools.convert + RW on the lead + create on created / read on reused targets.
@@ -1480,6 +1508,7 @@ export function createFixtureRecordService(
           throw new ForbiddenError(undefined, "permission_denied");
       }
     }
+    assertNotConverted(sourceLead);
     if (!input.contact)
       throw new ValidationError({ contact: ["Choose or create a contact to convert into."] });
     const targets = [
@@ -1566,9 +1595,9 @@ export function createFixtureRecordService(
       () => {
         observed = [];
         const lead = recordFor("Leads", leadId);
+        // Checked again without yielding: of two parallel requests only one gets past this.
+        assertNotConverted(lead);
         assertWritable(lead);
-        if (lead.fields.Converted__s === true)
-          throw new ValidationError({ Converted__s: ["This lead is already converted."] });
         const stamp = clock().toISOString();
         const refs: Record<string, FieldValue> = {};
         const ids: Record<string, string | null> = {};
@@ -1628,6 +1657,21 @@ export function createFixtureRecordService(
           if (module === "Accounts") account = ref;
           if (module === "Contacts") contact = ref;
         }
+        if (ids.dealId && ids.contactId && input.contactRole)
+          insertRecord("Contact_Roles", {
+            Deal: lookup("Deals", ids.dealId),
+            Contact: lookup("Contacts", ids.contactId),
+            Contact_Role: input.contactRole,
+          });
+        transferLeadRelations(
+          leadId,
+          {
+            account: ids.accountId ?? null,
+            contact: ids.contactId as string,
+            deal: ids.dealId ?? null,
+          },
+          hookContext,
+        );
         const convertedLead = {
           id: leadId,
           fields: {
@@ -2240,6 +2284,7 @@ export function createFixtureRecordService(
         bundle.managedFields,
       );
       validateReferences(module, normalized);
+      assertNoConvertedLead(module, normalized);
       await assertReferencesReadable(module, normalized);
       await validateOwner(normalized);
       const writer = await accessFor();
@@ -2290,6 +2335,7 @@ export function createFixtureRecordService(
         bundle.managedFields,
       );
       validateReferences(module, normalized);
+      assertNoConvertedLead(module, normalized);
       await assertReferencesReadable(module, normalized);
       await validateOwner(normalized);
       (await accessFor())?.assertWrite(module, normalized, recordFor(module, id).fields);

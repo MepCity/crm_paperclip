@@ -11,15 +11,24 @@ import type {
   RecordData,
   RecordService,
 } from "@crm/core/records";
-import { type CSSProperties, type ReactNode, useEffect, useId, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
-import { Link } from "@/components/ui/link";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { TableRadio, TableRadioGroup } from "@/components/ui/table-radio";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useModulePermission } from "@/lib/access";
 import {
   type ClientRecordService,
   useOptionalClientRecordService,
@@ -27,6 +36,7 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { valueText } from "@/lib/records/value-text";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import "./select-record-dialog.css";
 
 interface CommonSelectRecordDialogProps {
@@ -48,8 +58,8 @@ interface CommonSelectRecordDialogProps {
    * actions. `interim` (default) keeps the shared picker shape from MEP-318.
    */
   chrome?: "interim" | "observed";
-  /** Record address for the name-cell links; only used by the `observed` chrome. */
-  recordHref?: (id: string) => string;
+  /** Text already typed in the field that opened the picker. */
+  initialSearch?: string;
   /** Owner id to display name, so `ownerlookup` columns such as Account Owner show a name. */
   ownerNames?: Readonly<Record<string, string>>;
   beforeSearch?: ReactNode;
@@ -75,7 +85,7 @@ export type SelectRecordDialogProps = CommonSelectRecordDialogProps &
 interface ColumnInfo {
   key: string;
   label: string;
-  dataType?: FieldDefinition["dataType"];
+  field?: FieldDefinition;
 }
 
 function formatCellText(value: FieldValue | undefined): string {
@@ -90,24 +100,18 @@ function formatCellText(value: FieldValue | undefined): string {
   return String(value);
 }
 
-/** An owner column carries an opaque user id; the picker shows the member's name instead. */
+/** Owners show the member's name; numbers and dates follow the organization's format. */
 function cellText(
   value: FieldValue | undefined,
-  dataType: FieldDefinition["dataType"] | undefined,
+  field: FieldDefinition | undefined,
   ownerNames: Readonly<Record<string, string>> | undefined,
   format: FormatOptions,
 ): string {
-  if (
-    dataType === "date" ||
-    dataType === "datetime" ||
-    dataType === "currency" ||
-    dataType === "integer" ||
-    dataType === "double"
-  )
-    return valueText({ dataType } as FieldDefinition, value ?? null, {}, format) ?? "";
   const text = formatCellText(value);
-  if (dataType === "ownerlookup" && text && ownerNames?.[text]) return ownerNames[text];
-  return text;
+  if (!text || !field) return text;
+  if (field.dataType === "ownerlookup") return ownerNames?.[text] ?? text;
+  if (!["integer", "double", "currency", "date", "datetime"].includes(field.dataType)) return text;
+  return valueText(field, value ?? null, {}, format) ?? "";
 }
 
 export function SelectRecordDialog(props: SelectRecordDialogProps) {
@@ -122,7 +126,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     doneLabel = "Done",
     selectedId,
     chrome = "interim",
-    recordHref,
+    initialSearch = "",
     ownerNames,
     beforeSearch,
     isSubmitting = false,
@@ -136,13 +140,18 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       new Map((props.selectedIds ?? []).map((id) => [id, { module: initialModule, id, name: id }])),
   );
   const titleId = useId();
-  const orgFormat = useFormat();
   const clientService = useOptionalClientRecordService();
+  const format = useFormat();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const applied = useRef(false);
   const service = recordService ?? clientService;
 
   const [module, setModule] = useState<ModuleApiName>(initialModule);
+  const mayCreate = useModulePermission(module, "create");
+  const [creating, setCreating] = useState(false);
+  const [reload, setReload] = useState(0);
   const [draftId, setDraftId] = useState<string>(selectedId ?? "");
-  const [search, setSearch] = useState<string>("");
+  const [search, setSearch] = useState<string>(initialSearch.trim());
   const [page, setPage] = useState<number>(1);
   const [metadata, setMetadata] = useState<ModuleMetadata | null>(null);
   const [defaultView, setDefaultView] = useState<ListView | null>(null);
@@ -185,6 +194,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   }, [module, service]);
 
   // 2. Load records whenever viewId, search, or page changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` asks for the same page again
   useEffect(() => {
     if (!service || !defaultView) return;
     let active = true;
@@ -223,7 +233,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     return () => {
       active = false;
     };
-  }, [module, service, defaultView, search, page]);
+  }, [module, service, defaultView, search, page, reload]);
 
   // Determine columns
   const linkField =
@@ -259,7 +269,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     .map((colName) => ({
       key: colName,
       label: fieldMap.get(colName)?.label ?? colName,
-      dataType: fieldMap.get(colName)?.dataType,
+      field: fieldMap.get(colName),
     }));
 
   /** The observed picker names its search field after the record column and shows no summary. */
@@ -270,6 +280,25 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     ? effectiveSearchLabel
     : (searchPlaceholder ?? `Search ${pluralLabel}`);
   const newRecordLabel = `New ${singularLabel}`;
+  const canCreate =
+    mayCreate && clientService !== null && metadata !== null && canQuickCreate(metadata);
+  const created = (record: RecordData) => {
+    const reference = {
+      module,
+      id: record.id,
+      name: formatCellText(record.fields[linkField]) || record.id,
+    };
+    setCreating(false);
+    if (props.selection !== "multiple") {
+      props.onDone(reference);
+      return;
+    }
+    setSelected((previous) => new Map(previous).set(record.id, reference));
+    // Reload from the first page, where the new record can be seen.
+    setSearch("");
+    setPage(1);
+    setReload((count) => count + 1);
+  };
 
   const summaryRecord =
     records.find((r) => r.id === draftId) ?? records.find((r) => r.id === selectedId);
@@ -278,9 +307,10 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     : "";
 
   const selectionChanged = draftId !== "" && draftId !== selectedId;
+  // The empty message takes the height of one row.
   const rowCount = records.length;
   const panelStyle = {
-    "--select-user-row-count": String(rowCount),
+    "--select-user-row-count": String(Math.max(1, rowCount)),
   } as CSSProperties;
 
   const referenceFor = (id: string): ModuleRecordReference => {
@@ -296,6 +326,13 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     } else if (draftId) props.onDone(referenceFor(draftId));
   };
 
+  /** One click reaches the row twice (radio label and input); only the first one applies. */
+  const apply = (id: string) => {
+    if (props.selection === "multiple" || applied.current) return;
+    applied.current = true;
+    props.onDone(referenceFor(id));
+  };
+
   /** The observed picker paints no footer action, so choosing a row applies and closes. */
   const choose = (id: string) => {
     if (isSubmitting) return;
@@ -309,7 +346,39 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       return;
     }
     setDraftId(id);
-    if (observed) props.onDone(referenceFor(id));
+    if (observed) apply(id);
+  };
+
+  /** Down leaves the search for the rows; Enter takes the only hit. */
+  const onSearchKeyDown = (event: KeyboardEvent) => {
+    if (loading || !(event.target instanceof HTMLInputElement)) return;
+    if (event.key === "ArrowDown" && records.length) {
+      event.preventDefault();
+      const inputs = panelRef.current?.querySelectorAll<HTMLInputElement>("tbody input");
+      const first = inputs?.[0];
+      first?.focus();
+      if (!multiple && first && records[0] && !records.some((record) => record.id === draftId))
+        setDraftId(records[0].id);
+    } else if (event.key === "Enter" && records.length === 1 && records[0]) {
+      event.preventDefault();
+      choose(records[0].id);
+    }
+  };
+
+  /** The radio keeps its clicks from the row, also when it is already the marked one. */
+  const onRadioClick = (event: MouseEvent) => {
+    if (!observed || !(event.target instanceof Element)) return;
+    const input = event.target.closest(".select-user-td-radio")?.querySelector("input");
+    if (input) choose(input.value);
+  };
+
+  /** Arrows only move between the rows of the observed picker; Enter or Space applies one. */
+  const onRowsKeyDown = (event: KeyboardEvent) => {
+    if (!observed || (event.key !== "Enter" && event.key !== " ")) return;
+    if (!(event.target instanceof HTMLInputElement) || event.target.type !== "radio") return;
+    event.preventDefault();
+    event.stopPropagation();
+    choose(event.target.value);
   };
 
   const table = (
@@ -443,16 +512,16 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
                 )}
               </td>
               <td className="select-user-td-name">
-                {observed && recordHref ? (
-                  <Link href={recordHref(record.id)}>{recordDisplayName}</Link>
+                {observed ? (
+                  <span className="text-primary">{recordDisplayName}</span>
                 ) : (
                   recordDisplayName
                 )}
               </td>
               {otherCols.map((col) => (
                 <td key={col.key}>
-                  {cellText(record.fields[col.key], col.dataType, ownerNames, orgFormat)}
-                  {observed && col.dataType === "phone" && record.fields[col.key] ? (
+                  {cellText(record.fields[col.key], col.field, ownerNames, format)}
+                  {observed && col.field?.dataType === "phone" && record.fields[col.key] ? (
                     <Button
                       aria-label="Phone"
                       variant="icon"
@@ -481,6 +550,18 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       </tbody>
     </table>
   );
+
+  if (creating && metadata)
+    return (
+      <QuickCreateDialog
+        module={module}
+        metadata={metadata}
+        nameField={linkField}
+        initialName={search}
+        onCreated={created}
+        onCancel={() => setCreating(false)}
+      />
+    );
 
   return (
     <TopAlignedModal
@@ -536,7 +617,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
 
       {beforeSearch}
       <div className="select-user-search-row">
-        <div className="select-user-search-field">
+        <div className="select-user-search-field" onKeyDownCapture={onSearchKeyDown}>
           <TextField
             variant="filter-search"
             size="fill"
@@ -551,12 +632,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             autoFocus
           />
         </div>
-        {observed ? (
-          <Button variant="secondary" size="md" className="select-record-new">
-            <Icons.plus aria-hidden className="h-(--size-menu-icon) w-(--size-menu-icon)" />
-            {newRecordLabel}
-          </Button>
-        ) : (
+        {observed ? null : (
           <div className="select-user-summary" aria-live="polite">
             {multiple ? (
               <span>{selected.size} selected</span>
@@ -571,17 +647,34 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             )}
           </div>
         )}
+        {canCreate ? (
+          <Button
+            variant="secondary"
+            size="md"
+            className="select-record-new"
+            isDisabled={isSubmitting}
+            onPress={() => setCreating(true)}
+          >
+            <Icons.plus aria-hidden className="h-(--size-menu-icon) w-(--size-menu-icon)" />
+            {newRecordLabel}
+          </Button>
+        ) : null}
       </div>
 
       <div className="select-user-table-wrap select-record-table-wrap">
-        <div className="select-user-table-frame">
+        <div
+          ref={panelRef}
+          className="select-user-table-frame"
+          onKeyDownCapture={onRowsKeyDown}
+          onClickCapture={onRadioClick}
+        >
           {multiple ? (
             <div className="select-user-table-group">{table}</div>
           ) : (
             <TableRadioGroup
               aria-label={dialogTitle}
               value={draftId}
-              onChange={choose}
+              onChange={setDraftId}
               className="select-user-table-group"
             >
               {table}

@@ -105,13 +105,13 @@ flows, from the public documentation), with `request-shapes.md` and
 | 17 | Timeline › History with its filter | `record-detail.md` › Timeline, Filters / views / sorting / search | Result of applying a filter; other event types. Field-change rows: leads detail e2e "Timeline History shows a row after an inline edit" (MEP-1027). |
 | 18 | Lead image shown with our own placeholder | `record-detail.md` › Record page | Upload is M6. |
 | 19 | Lead owner display and the `Select User` picker | `record-detail.md` › Create and edit forms | — |
-| 20 | Create Lead form: Standard layout, required markers, picklists, Country and State lists | `record-detail.md` › Create and edit forms; `leads-fields-and-layout.md` › Standard layout | Whether a compact quick-create form exists. The Country and State option lists are empty until the inventory is seeded with the database adapter (ADR 0002); only -None- is offered. |
+| 20 | Create Lead form: Standard layout, required markers, picklists, Country and State lists | `record-detail.md` › Create and edit forms; `leads-fields-and-layout.md` › Standard layout | Whether a compact quick-create form exists. Country and State offer the same lists as the Contacts address fields. |
 | 21 | Edit Lead form | `record-detail.md` › Create and edit forms | — |
 | 22 | Save validation (required and format messages, focus) and the unsaved-changes dialog on Cancel | `record-detail.md` › Create and edit forms, Flows; `leads-write-behaviour.md` › A10 | Look of server errors on the form. |
 | 23 | Save and Save and New results | `record-detail.md` › Flows; `leads-write-behaviour.md` › A7 | Destination and message after a successful save. |
 | 24 | Delete Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A1 | Confirmation dialog and where the page goes afterwards. |
 | 25 | Clone Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A2 | Look of the clone form, the fields it leaves out and where the page goes after Save. |
-| 26 | Lead schema: fields, types, required fields, limits, picklists | `leads-fields-and-layout.md` › Fields, Picklists | The Country and State option lists are empty until the inventory is seeded with the database adapter (ADR 0002); only -None- is offered. |
+| 26 | Lead schema: fields, types, required fields, limits, picklists | `leads-fields-and-layout.md` › Fields, Picklists | Country and State offer the same lists as the Contacts address fields. |
 | 27 | Field permissions of the two profiles applied to list, detail and forms | `leads-fields-and-layout.md` › Field permissions by profile | Whether the shell differs by profile. Not delivered yet: one profile exists until profile-based field permissions arrive with the database adapter (ADR 0002). |
 
 ### Leads capabilities delivered by later modules
@@ -639,6 +639,17 @@ Closing QA: MEP-453 (Deals form, record detail, stage transitions, earlier modul
 - **Advanced search stage chip (S-42):** chip renders stage label for display only; no interactive filtering.
 - **Kanban configuration and multi-pipeline:** Kanban settings window (DP-90–DP-93, DP-103), Manage Kanban Views window (DP-95, DP-111, DP-112) and the create-mode Share this with choice (DP-110) are done; Stage is the only Categorize By option and Mono Color the only Header Style (DP-94 pending). Gaps: Manage Kanban Views has no reordering or deleting (movements not observed), Selected users is drawn disabled (user picker not observed), and the multi-pipeline selector (DP-96) and pipeline management remain out of scope for Module 4.
 - **Timeline history:** rows covered by the deals detail e2e "Timeline History shows a row after an inline edit" (MEP-1027).
+- **Lead conversion choices:** notes and files move to the contact; open and closed activities keep the
+  contact and gain the deal, or the account without one; campaign memberships and email links move to
+  the contact; tags are copied to every target. A match is offered by company, email or full name, and
+  a contact with the same email is preselected because contact emails are unique. A converted lead is
+  read-only and opens its contact. The account's Notes card lists its contacts' and deals' notes too; the
+  reference's "Show all Notes" check box is there and starts clear; the user ticks it to see a
+  carried-over note, which is stored once. Files, tags, closed activities and the preselection have no
+  reference evidence.
+- **New record from a picker:** "New <record>" opens the quick-create fields plus the required ones,
+  prefilled with the searched text, and selects the saved record. Quotes and invoices need line items
+  and offer no such button.
 - **Leads converted deal:** generic lookup display resolves the registered Deals route; seeded Leads records carry no converted references.
 
 **Interim rules**
@@ -1005,7 +1016,7 @@ and is unchanged; `import-wizard.test.tsx` pins it.
   an `owner_defaulted` warning; a lookup that is not found or ambiguous (for example a deal's
   contact) is left empty with a warning unless the field is required. Contact names match on full
   name, with or without a salutation (Mr., Ms., Bay, Bayan, ...), ignoring case, diacritics and
-  spacing. State / province fields (billing, shipping, mailing, other) accept free text. Created Time
+  spacing. State / province fields (billing, shipping, mailing, other, lead) accept free text. Created Time
   and Modified Time can be mapped; ISO 8601 (space or T separator, optional zone),
   `DD/MM/YYYY HH:mm` and `DD.MM.YYYY HH:mm` are converted to UTC; zone-free values are
   read in the importing user's time zone. They are kept as the record's timestamps; an invalid value is cleared with a

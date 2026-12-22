@@ -1,4 +1,4 @@
-import type { Criteria, FieldValue, RecordData } from "@crm/core/records";
+import type { Criteria, FieldValue, ModuleRecordReference, RecordData } from "@crm/core/records";
 
 export type ActivityKind = "task" | "meeting" | "call";
 export interface ParentActivityRow {
@@ -23,8 +23,26 @@ export type ActivityVariant = "open" | "closed";
 
 const KINDS: readonly ActivityKind[] = ["task", "meeting", "call"];
 
+/** Rows whose lookup points at any of the records; the API takes one reference per condition. */
+export function referenceCriteria(
+  field: string,
+  references: readonly ModuleRecordReference[],
+): Criteria {
+  const conditions = references.map(
+    ({ module, id }): Criteria => ({ field, comparator: "equal", value: { module, id } }),
+  );
+  return conditions.length === 1 && conditions[0]
+    ? conditions[0]
+    : { groupOperator: "or", group: conditions };
+}
+
 /** Leads and Contacts link through Who_Id; Accounts and Deals through What_Id. */
-export function parentActivityCriteria(parentModule: string, parentId: string): Criteria | null {
+export function parentActivityCriteria(
+  parentModule: string,
+  parentId: string,
+  /** Records below the parent whose activities it shows too, such as an account's deals. */
+  children: readonly ModuleRecordReference[] = [],
+): Criteria | null {
   const field =
     parentModule === "Leads" || parentModule === "Contacts"
       ? "Who_Id"
@@ -35,11 +53,7 @@ export function parentActivityCriteria(parentModule: string, parentId: string): 
         ? "What_Id"
         : null;
   if (!field) return null;
-  return {
-    field,
-    comparator: "equal",
-    value: { module: parentModule, id: parentId },
-  } as Criteria;
+  return referenceCriteria(field, [{ module: parentModule, id: parentId }, ...children]);
 }
 
 export interface BuildParentActivityCategoriesInput {
