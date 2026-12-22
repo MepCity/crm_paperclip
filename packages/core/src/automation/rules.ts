@@ -90,6 +90,18 @@ export class AutomationRules {
     );
   }
 
+  /** Roles and groups a rule can name; its managers need no right to manage them. */
+  directory(ctx: OrgContext): Promise<Record<"roles" | "groups", { id: string; name: string }[]>> {
+    return this.managed(ctx, async (tx) => {
+      const names = async (table: SQL) =>
+        rowsOf(
+          await tx.execute(sql`SELECT id, name FROM ${table}
+            WHERE organization_id = ${ctx.orgId} ORDER BY name, id`),
+        ).map((row) => ({ id: String(row.id), name: String(row.name) }));
+      return { roles: await names(sql`access_roles`), groups: await names(sql`access_groups`) };
+    });
+  }
+
   private async row(tx: Transaction, ctx: OrgContext, kind: RuleKind, id: string) {
     const [row] = isUuid(id)
       ? rowsOf(
