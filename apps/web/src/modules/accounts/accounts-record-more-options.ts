@@ -52,7 +52,11 @@ export const ACCOUNTS_RECORD_MORE_OPTIONS_GROUPS: readonly {
   },
 ];
 
-export function buildAccountsRecordMoreMenuGroups(handlers: Handlers): RecordMenuGroup[] {
+/** `recordNoun` names the module in the "Organize ... Details" row of modules sharing this menu. */
+export function buildAccountsRecordMoreMenuGroups(
+  handlers: Handlers,
+  recordNoun = "Account",
+): RecordMenuGroup[] {
   const groups = ACCOUNTS_RECORD_MORE_OPTIONS_GROUPS.map((group) => ({
     id: group.id,
     items: group.items
@@ -62,6 +66,9 @@ export function buildAccountsRecordMoreMenuGroups(handlers: Handlers): RecordMen
       )
       .map(({ handler, ...row }) => ({
         ...row,
+        ...(row.id === "organize-account-details"
+          ? { id: `organize-${recordNoun.toLowerCase()}-details`, label: `Organize ${recordNoun} Details` }
+          : {}),
         ...(handler ? { onAction: handlers[handler] } : {}),
       })),
   }));

@@ -147,3 +147,11 @@ test("header commands include convert with invoice menu, print preview, and edit
   expect(convertQuoteToInvoice).toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith("/crm/test/tab/Invoices/inv-99");
 });
+
+test("the More menu names this module, not Accounts", () => {
+  const labels = quotesScreenDefinition.detail
+    .moreOptions({ onClone: vi.fn(), onDelete: vi.fn() })
+    .flatMap((group) => group.items.map((item) => item.label));
+  expect(labels).toContain("Organize Quote Details");
+  expect(labels).not.toContain("Organize Account Details");
+});
