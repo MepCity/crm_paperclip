@@ -3,6 +3,8 @@
 import type { LayoutDefinition } from "@crm/core/customization";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useSettingsLabel } from "@/i18n/settings-labels";
 import {
   type FieldsApiResult,
   sendFieldCommand,
@@ -38,6 +40,8 @@ const EMPTY: Draft = { id: null, label: "", dataType: "text", required: false, r
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
 
 export function useFieldEditor(orgSlug: string, module: string, data: FieldEditorData) {
+  const t = useUiTranslations();
+  const copy = useSettingsLabel();
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<{ message: string; stale: boolean } | null>(null);
@@ -66,7 +70,7 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
     if (!draft) return;
     const label = draft.label.trim();
     if (!label) {
-      setError({ message: "Field label is required.", stale: false });
+      setError({ message: t("moduleSettings.fields.labelRequired"), stale: false });
       return;
     }
     const ok = await run(() => {
@@ -105,7 +109,7 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
       }}
       className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
     >
-      Create and Edit Fields
+      {t("moduleSettings.fields.createAndEdit")}
     </button>
   );
 
@@ -117,7 +121,7 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
         <button
           type="button"
           className={button}
-          aria-label={`Edit ${row.label}`}
+          aria-label={t("moduleSettings.fields.editField", { field: row.label })}
           onClick={() => {
             setError(null);
             setDraft({
@@ -129,13 +133,18 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
             });
           }}
         >
-          Edit
+          {t("common.actions.edit")}
         </button>
         <button
           type="button"
           className={button}
           disabled={busy}
-          aria-label={`${row.placed === false ? "Show" : "Hide"} ${row.label}`}
+          aria-label={t(
+            row.placed === false
+              ? "moduleSettings.fields.showField"
+              : "moduleSettings.fields.hideField",
+            { field: row.label },
+          )}
           onClick={() =>
             run(() =>
               send("PATCH", "layouts", {
@@ -148,14 +157,16 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
             )
           }
         >
-          {row.placed === false ? "Show in layout" : "Hide in layout"}
+          {row.placed === false
+            ? t("moduleSettings.fields.showInLayout")
+            : t("moduleSettings.fields.hideInLayout")}
         </button>
         {row.custom ? (
           <button
             type="button"
             className={button}
             disabled={busy}
-            aria-label={`Retire ${row.label}`}
+            aria-label={t("moduleSettings.fields.retireField", { field: row.label })}
             onClick={() =>
               run(() =>
                 send("DELETE", "fields", {
@@ -166,7 +177,7 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
               )
             }
           >
-            Retire
+            {t("moduleSettings.fields.retire")}
           </button>
         ) : null}
       </div>
@@ -176,24 +187,26 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
   const banner: ReactNode =
     error && !draft ? (
       <p role="alert" className="mb-3 rounded-md border border-border px-3 py-2 text-sm text-text">
-        {error.message}
+        {error.stale ? t("moduleSettings.fields.stale") : error.message}
       </p>
     ) : null;
 
   const retired: ReactNode = data.retired.length ? (
-    <section className="mt-6" aria-label="Retired fields">
-      <h2 className="mb-2 text-sm font-semibold text-text">Retired fields</h2>
+    <section className="mt-6" aria-label={t("moduleSettings.fields.retiredFields")}>
+      <h2 className="mb-2 text-sm font-semibold text-text">
+        {t("moduleSettings.fields.retiredFields")}
+      </h2>
       <ul className="divide-y divide-border rounded-lg border border-border">
         {data.retired.map((r) => (
           <li key={r.apiName} className="flex items-center justify-between px-4 py-3 text-sm">
             <span>
-              {r.label} <span className="text-text-muted">· {r.dataType}</span>
+              {r.label} <span className="text-text-muted">· {copy(r.dataType)}</span>
             </span>
             <button
               type="button"
               className={button}
               disabled={busy}
-              aria-label={`Restore ${r.label}`}
+              aria-label={t("moduleSettings.fields.restoreField", { field: r.label })}
               onClick={() => {
                 const rid = r.id;
                 if (!rid) return;
@@ -206,7 +219,7 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
                 );
               }}
             >
-              Restore
+              {t("moduleSettings.fields.restore")}
             </button>
           </li>
         ))}
@@ -219,14 +232,16 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={draft.id ? "Edit field" : "New field"}
+        aria-label={
+          draft.id ? t("moduleSettings.fields.editTitle") : t("moduleSettings.fields.newTitle")
+        }
         className="w-96 rounded-lg border border-border bg-surface p-5 shadow-lg"
       >
         <h2 className="mb-4 text-base font-semibold text-text">
-          {draft.id ? "Edit field" : "New field"}
+          {draft.id ? t("moduleSettings.fields.editTitle") : t("moduleSettings.fields.newTitle")}
         </h2>
         <label className="mb-3 block text-sm text-text">
-          Field label
+          {t("moduleSettings.fields.fieldLabel")}
           <input
             value={draft.label}
             onChange={(e) => setDraft({ ...draft, label: e.target.value })}
@@ -235,15 +250,15 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
         </label>
         {draft.id ? null : (
           <label className="mb-3 block text-sm text-text">
-            Data type
+            {t("moduleSettings.fields.dataType")}
             <select
               value={draft.dataType}
               onChange={(e) => setDraft({ ...draft, dataType: e.target.value as CustomFieldType })}
               className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm"
             >
-              {CUSTOM_FIELD_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {typeLabel(t)}
+              {CUSTOM_FIELD_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {copy(typeLabel(type))}
                 </option>
               ))}
             </select>
@@ -255,7 +270,7 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
             checked={draft.required}
             onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
           />
-          Required
+          {t("moduleSettings.fields.required")}
         </label>
         <label className="mb-3 flex items-center gap-2 text-sm text-text">
           <input
@@ -263,21 +278,21 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
             checked={draft.readOnly}
             onChange={(e) => setDraft({ ...draft, readOnly: e.target.checked })}
           />
-          Read only
+          {t("moduleSettings.fields.readOnly")}
         </label>
         {error ? (
           <p role="alert" className="mb-3 text-sm text-text">
-            {error.message}
+            {error.stale ? t("moduleSettings.fields.stale") : error.message}
           </p>
         ) : null}
         <div className="flex justify-end gap-2">
           {error?.stale ? (
             <button type="button" className={button} onClick={() => router.refresh()}>
-              Refresh
+              {t("moduleSettings.fields.refresh")}
             </button>
           ) : null}
           <button type="button" className={button} onClick={() => setDraft(null)}>
-            Cancel
+            {t("common.actions.cancel")}
           </button>
           <button
             type="button"
@@ -285,7 +300,7 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
             onClick={save}
             className="rounded-md bg-primary px-4 py-1 text-sm font-semibold text-primary-text"
           >
-            Save
+            {t("common.actions.save")}
           </button>
         </div>
       </div>
