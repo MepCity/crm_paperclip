@@ -104,6 +104,21 @@
     "viewSortUnknown": "The view cannot be sorted by this field.",
     "viewSharingMissing": "Choose at least one user or role.",
     "foreignLineTax": "{tax} is not a tax of this product.",
-    "requiredField": "This field is required."
+    "requiredField": "This field is required.",
+    "taxLimit": "Keep at most {max} taxes.",
+    "taxName": "Enter a name of at most {max} characters.",
+    "taxNameTaken": "This tax name already exists.",
+    "taxRate": "Enter a rate between 0 and 100 with at most 3 decimals.",
+    "taxInUse": "{tax} is used by products. Remove it there first.",
+    "priceRangeCount": "Add between 1 and {max} ranges.",
+    "priceRangeWhole": "Enter a whole number, 0 or more.",
+    "priceRangeOrder": "To cannot be smaller than From.",
+    "priceRangeDiscount": "Enter a discount between 0 and 100 percent.",
+    "priceRangeOverlap": "This range overlaps another one. Start at {start}.",
+    "priceRangeGap": "There is a gap before this range. Start at {start}.",
+    "priceBookInactive": "This price book is not active.",
+    "priceBookProduct": "This price book does not include the product.",
+    "conversionTarget": "This record cannot be converted to that module.",
+    "alreadyConverted": "This record has already been converted."
   }
 }

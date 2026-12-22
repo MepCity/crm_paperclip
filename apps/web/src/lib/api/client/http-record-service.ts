@@ -1,4 +1,5 @@
 import type {
+  ConversionTarget,
   ConvertLeadResult,
   ConvertTarget,
   DeduplicateResult,
@@ -11,6 +12,7 @@ import type {
   ModuleApiName,
   ModuleMetadata,
   ModuleReadProjection,
+  ProductPriceBooks,
   RecordData,
   RecordHistoryPage,
   RecordHistoryQuery,
@@ -19,6 +21,7 @@ import type {
   RecordService,
   RecordWriteOptions,
   SearchGroup,
+  TaxDefinition,
   ViewUserStateChange,
 } from "@crm/core/records";
 import {
@@ -360,12 +363,37 @@ export function createHttpRecordService({
         },
       )) as ConvertLeadResult;
     },
-    async convertQuoteToInvoice(quoteId) {
-      const result = (await request(
-        operationPath(operations.convertLead, { module: "Quotes", recordId: quoteId }),
-        { method: operations.convertLead.method },
-      )) as { id: string };
+    async convertDocument(source, id, target) {
+      const path = operationPath(operations.convertLead, { module: source, recordId: id });
+      const result = (await request(`${path}?target=${target}`, {
+        method: operations.convertLead.method,
+      })) as { id: string };
       return result.id;
+    },
+    async conversionTargets(source, id) {
+      const path = operationPath(operations.conversionTargets, { module: source, recordId: id });
+      const result = await request(path, { method: operations.conversionTargets.method });
+      return (result as { targets: ConversionTarget[] }).targets;
+    },
+    async priceBooksOf(productId) {
+      const path = operationPath(operations.priceBooks, {
+        module: "Products",
+        recordId: productId,
+      });
+      return (await request(path, { method: operations.priceBooks.method })) as ProductPriceBooks;
+    },
+    async listTaxes() {
+      const result = await request(operationPath(operations.taxes), {
+        method: operations.taxes.method,
+      });
+      return (result as { taxes: TaxDefinition[] }).taxes;
+    },
+    async saveTaxes(taxes) {
+      const result = await request(operationPath(operations.saveTaxes), {
+        method: operations.saveTaxes.method,
+        body: { taxes },
+      });
+      return (result as { taxes: TaxDefinition[] }).taxes;
     },
     async deduplicate(module, fields) {
       return (await request(operationPath(operations.deduplicate, { module }), {

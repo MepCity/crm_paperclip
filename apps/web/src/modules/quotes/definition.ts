@@ -1,7 +1,5 @@
 import { Icons } from "@/components/ui/icon";
-import { toast } from "@/components/ui/toast";
 import { english } from "@/i18n/catalogs";
-import { moduleRecordPath } from "@/lib/crm-paths";
 import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
@@ -9,7 +7,8 @@ import {
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
-import { documentLanguageText } from "../document-language-text";
+import { convertCommands } from "../inventory/convert-command";
+import { documentCommands } from "../inventory/definition";
 import type { ModuleScreenDefinition } from "../types";
 import { QUOTES_LIST_CURRENCY_CODE, quotesListPageConfig } from "./list-config";
 import { buildQuotesFilterGroups } from "./list-filters";
@@ -46,59 +45,9 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
     header: quotesRecordHeaderIdentity,
     hasPortrait: false,
     recordNavigation: true,
-    buildHeaderCommands: (
-      _record,
-      { editHref, printHref, orgSlug, navigate, confirm, convertQuoteToInvoice },
-    ) => [
-      {
-        id: "convert",
-        label: english.records.actions.convert,
-        variant: "secondary" as const,
-        menu: [
-          {
-            id: "convert-invoice",
-            label: documentLanguageText("metadata.modules.Invoices.singular"),
-            onAction: () => {
-              confirm({
-                title: documentLanguageText("commerce.quotes.convertTitle"),
-                message: documentLanguageText("commerce.quotes.convertMessage"),
-                confirmLabel: documentLanguageText("records.actions.convert"),
-                onConfirm: async () => {
-                  try {
-                    if (!convertQuoteToInvoice)
-                      throw new Error(
-                        documentLanguageText("commerce.quotes.conversionUnsupported"),
-                      );
-                    const invoiceId = await convertQuoteToInvoice();
-                    navigate(moduleRecordPath(orgSlug ?? "", "Invoices", invoiceId));
-                  } catch (error) {
-                    const failed = documentLanguageText("commerce.quotes.conversionFailed");
-                    const message = error instanceof Error ? error.message : failed;
-                    toast({ variant: "danger", title: failed, message });
-                    throw error;
-                  }
-                },
-              });
-            },
-          },
-        ],
-      },
-      ...(printHref
-        ? [
-            {
-              id: "print-preview",
-              label: english.records.actions.printPreview,
-              variant: "secondary" as const,
-              href: printHref,
-            },
-          ]
-        : []),
-      {
-        id: "edit",
-        label: english.common.actions.edit,
-        variant: "secondary" as const,
-        href: editHref,
-      },
+    buildHeaderCommands: (_record, actions) => [
+      ...convertCommands("Quotes", actions),
+      ...documentCommands(actions),
     ],
     businessCard: buildQuotesBusinessCardFields,
     sections: buildQuotesDetailSections,

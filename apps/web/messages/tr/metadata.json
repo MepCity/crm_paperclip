@@ -65,11 +65,11 @@
       "plural": "Fiyat Listeleri"
     },
     "Sales_Orders": {
-      "singular": "Satış Siparişi",
+      "singular": "Sipariş",
       "plural": "Satış Siparişleri"
     },
     "Purchase_Orders": {
-      "singular": "Satın Alma Siparişi",
+      "singular": "Satın Alma Emri",
       "plural": "Satın Alma Siparişleri"
     },
     "Vendors": {
@@ -381,7 +381,28 @@
     "Scheduled_In_CRM": "CRM’de zamanlandı",
     "Dialled_Number": "Aranan Numara",
     "Voice_Recording__s": "Ses Kaydı",
-    "Moved_To__s": "Taşındığı Aşama"
+    "Moved_To__s": "Taşındığı Aşama",
+    "Active": "Etkin",
+    "Price_Book_Owner": "Fiyat Listesi Kayıt Sahibi",
+    "Price_Book_Name": "Fiyat Listesi Adı",
+    "Pricing_Details": "Fiyatlandırma Detayları",
+    "Pricing_Model": "Fiyatlandırma Modeli",
+    "Purchase_Order_Owner": "Satın Alma Emri Sahibi",
+    "PO_Date": "SAS Tarihi",
+    "PO_Number": "SAS Numarası",
+    "Purchase_Items": "Satın Alınan Ürünler",
+    "Requisition_No": "Talep Numarası",
+    "Tracking_Number": "Takip Numarası",
+    "Customer_No": "Müşteri No.",
+    "Ordered_Items": "Sipariş Edilen Ürünler",
+    "Sales_Order_Owner": "Sipariş Kayıt Sahibi",
+    "Pending": "Bekliyor",
+    "Quote_Name": "Teklif Adı",
+    "SO_Number": "SS Numarası",
+    "Category": "Kategori",
+    "GL_Account": "DK Hesabı",
+    "Vendor_Owner": "Tedarikçi Kayıt Sahibi",
+    "Vendor_Image": "Tedarikçi Resim"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -415,7 +436,15 @@
     "Invoiced Items": "Faturalanan Ürünler",
     "Comment Information": "Yorum Bilgisi",
     "Reason For Incoming Call": "Gelen Aramanın Nedeni",
-    "Deal Image": "Satış Fırsatı Resim"
+    "Deal Image": "Satış Fırsatı Resim",
+    "Price Book Information": "Fiyat Listesi Bilgileri",
+    "Pricing Details": "Fiyatlandırma Detayları",
+    "Purchase Order Information": "Satın Alma Emri Bilgileri",
+    "Purchase Items": "Satın Alınan Ürünler",
+    "Sales Order Information": "Sipariş Bilgisi",
+    "Ordered Items": "Sipariş Edilen Ürünler",
+    "Vendor Image": "Tedarikçi Resim",
+    "Vendor Information": "Tedarikçi Bilgileri"
   },
   "relatedLists": {
     "overview": "Genel Bakış",
@@ -525,6 +554,7 @@
     "overdueTasks": "Gecikmiş Görevler",
     "todayOverdueTasks": "Bugün + Gecikmiş Görevler",
     "todaysTasks": "Bugünün Görevleri",
-    "tomorrowsTasks": "Yarının Görevleri"
+    "tomorrowsTasks": "Yarının Görevleri",
+    "overduePurchaseOrders": "Son Tarihi Geçmiş"
   }
 }

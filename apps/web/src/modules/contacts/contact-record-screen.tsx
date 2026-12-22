@@ -18,7 +18,9 @@ import {
   openContactCreateWithReportingTo,
   openDealCreateWithContact,
   openInvoiceCreateWithContact,
+  openPurchaseOrderCreateWithContact,
   openQuoteCreateWithContact,
+  openSalesOrderCreateWithContact,
 } from "./contacts-record-create";
 import { createContactsRelatedLists } from "./contacts-related-lists";
 
@@ -67,6 +69,10 @@ export function ContactRecordScreen({ definition, ...props }: ContactRecordScree
             openDealCreateWithContact(props.orgSlug, record, (path) => router.push(path)),
           onQuotesNew: () =>
             openQuoteCreateWithContact(props.orgSlug, record, (path) => router.push(path)),
+          onSalesOrdersNew: () =>
+            openSalesOrderCreateWithContact(props.orgSlug, record, (path) => router.push(path)),
+          onPurchaseOrdersNew: () =>
+            openPurchaseOrderCreateWithContact(props.orgSlug, record, (path) => router.push(path)),
           onInvoicesNew: () =>
             openInvoiceCreateWithContact(props.orgSlug, record, (path) => router.push(path)),
           onAddCampaigns: campaigns.onAdd,

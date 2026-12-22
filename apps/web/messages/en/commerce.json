@@ -12,10 +12,39 @@
     "conversionFailed": "Conversion failed",
     "conversionUnsupported": "Quote conversion is not supported.",
     "emptyHeading": "Manage customer quotes",
-    "emptyDescription": "Quotes are agreements to deliver the requested products at an agreed price within a time frame."
+    "emptyDescription": "Quotes are agreements to deliver the requested products at an agreed price within a time frame.",
+    "convertOrderMessage": "Are you sure you want to convert this Quote to a Sales Order?"
   },
   "invoices": {
     "emptyHeading": "Create Invoices",
     "emptyDescription": "Invoices are bills issued by a seller for goods or services at the time of delivery."
+  },
+  "vendors": {
+    "heading": "Manage your vendors",
+    "text": "Vendors are the companies you buy products and services from."
+  },
+  "priceBooks": {
+    "heading": "Create price books",
+    "text": "A price book gives a discount on the list price of a product by the quantity sold.",
+    "choose": "Choose Price Book",
+    "search": "Search price books",
+    "none": "No price books found for this product.",
+    "remove": "Remove price book",
+    "from": "From Range",
+    "to": "To Range",
+    "discount": "Discount (%)",
+    "add": "Add",
+    "removeRange": "Remove range {n}",
+    "rowField": "{field} {n}"
+  },
+  "salesOrders": {
+    "heading": "Manage sales orders",
+    "text": "Sales orders confirm what a customer buys, at which price and by when.",
+    "convertTitle": "Convert Sales Order",
+    "convertMessage": "Are you sure you want to convert this Sales Order to an Invoice?"
+  },
+  "purchaseOrders": {
+    "heading": "Manage purchase orders",
+    "text": "Purchase orders tell a vendor which products you buy and at which price."
   }
 }

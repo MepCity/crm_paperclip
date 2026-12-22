@@ -256,6 +256,8 @@ export interface FormDynamicState {
   required?: Readonly<Record<string, boolean>>;
 }
 
+export type FormAutofill = (chosen: RecordData) => Readonly<Record<string, FieldValue | undefined>>;
+
 export interface FormRules {
   /** Observed free-text suggestion catalogs, scoped by the module form. */
   textSuggestions?: Readonly<Record<string, readonly string[]>>;
@@ -275,6 +277,11 @@ export interface FormRules {
   labelOverrides?: Readonly<Record<string, string>>;
   /** Duration text fields (`MM:SS`) entered as a minutes box and a seconds box. */
   durationFields?: readonly string[];
+  /**
+   * What choosing a record in a lookup fills in. Only values the chosen record has are written:
+   * an empty one never blanks a filled field.
+   */
+  autofill?: Readonly<Record<string, FormAutofill>>;
   /** Visibility and requirement that follow the values typed so far. */
   dynamic?: (values: Readonly<Record<string, FieldValue | undefined>>) => FormDynamicState;
   prefix?: { field: string; prefix: string };

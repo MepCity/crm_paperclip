@@ -12,7 +12,7 @@ export function linkedRecordsList(
   const id = related.toLowerCase();
   return {
     id,
-    title: related,
+    title: related.replace("_", " "),
     moduleKey: "P2",
     order,
     targetId: `related-list-${id}`,

@@ -381,7 +381,28 @@
     "Scheduled_In_CRM": "Scheduled in CRM",
     "Dialled_Number": "Dialled Number",
     "Voice_Recording__s": "Voice Recording",
-    "Moved_To__s": "Moved To"
+    "Moved_To__s": "Moved To",
+    "Active": "Active",
+    "Price_Book_Owner": "Price Book Owner",
+    "Price_Book_Name": "Price Book Name",
+    "Pricing_Details": "Pricing Details",
+    "Pricing_Model": "Pricing Model",
+    "Purchase_Order_Owner": "Purchase Order Owner",
+    "PO_Date": "PO Date",
+    "PO_Number": "PO Number",
+    "Purchase_Items": "Purchase Items",
+    "Requisition_No": "Requisition Number",
+    "Tracking_Number": "Tracking Number",
+    "Customer_No": "Customer No.",
+    "Ordered_Items": "Ordered Items",
+    "Sales_Order_Owner": "Sales Order Owner",
+    "Pending": "Pending",
+    "Quote_Name": "Quote Name",
+    "SO_Number": "SO Number",
+    "Category": "Category",
+    "GL_Account": "GL Account",
+    "Vendor_Owner": "Vendor Owner",
+    "Vendor_Image": "Vendor Image"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -415,7 +436,15 @@
     "Invoiced Items": "Invoiced Items",
     "Comment Information": "Comment Information",
     "Reason For Incoming Call": "Reason For Incoming Call",
-    "Deal Image": "Deal Image"
+    "Deal Image": "Deal Image",
+    "Price Book Information": "Price Book Information",
+    "Pricing Details": "Pricing Details",
+    "Purchase Order Information": "Purchase Order Information",
+    "Purchase Items": "Purchase Items",
+    "Sales Order Information": "Sales Order Information",
+    "Ordered Items": "Ordered Items",
+    "Vendor Image": "Vendor Image",
+    "Vendor Information": "Vendor Information"
   },
   "relatedLists": {
     "overview": "Overview",
@@ -525,6 +554,7 @@
     "overdueTasks": "Overdue Tasks",
     "todayOverdueTasks": "Today + Overdue Tasks",
     "todaysTasks": "Today's Tasks",
-    "tomorrowsTasks": "Tomorrow's Tasks"
+    "tomorrowsTasks": "Tomorrow's Tasks",
+    "overduePurchaseOrders": "Overdue Purchase Orders"
   }
 }

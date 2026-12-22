@@ -29,7 +29,7 @@ export function buildProductsFormDefaults(): Record<string, FieldValue> {
 }
 
 /**
- * Product Name is required by metadata. Vendor_Name is hidden per ADR 0016 §8.
+ * Product Name is required by metadata. Vendor_Name is an optional lookup.
  * Owner defaults to the signed-in user. Unit Price is displayed as List Price.
  */
 export const productsFormRules: FormRules = {
@@ -38,6 +38,6 @@ export const productsFormRules: FormRules = {
   labelOverrides: {
     Unit_Price: "List Price",
   },
-  omitted: ["Vendor_Name", "Connected_To__s", "Tag", "Locked__s", ...PRODUCTS_FORM_SYSTEM_FIELDS],
+  omitted: ["Connected_To__s", "Tag", "Locked__s", ...PRODUCTS_FORM_SYSTEM_FIELDS],
   defaultValues: buildProductsFormDefaults,
 };

@@ -11,6 +11,7 @@ import {
   rowsFromValue,
   rowsToValue,
 } from "./line-item-model";
+import { useOrganisationTaxes } from "./use-taxes";
 
 export interface LineItemsFieldProps {
   /** Subform API name, e.g. `Quoted_Items`. */
@@ -33,6 +34,7 @@ export function LineItemsField({
   onChange,
 }: LineItemsFieldProps) {
   const format = useFormat();
+  const taxes = useOrganisationTaxes();
   const [rows, setRows] = useState<LineRow[]>(() => rowsFromValue(values[field], format));
   const [header, setHeader] = useState<HeaderState>(() => headerFromValues(values, format));
   const mapped: Record<string, string> = {};
@@ -47,11 +49,12 @@ export function LineItemsField({
       title={title}
       rows={rows}
       header={header}
+      taxes={taxes}
       disabled={disabled}
       errors={mapped}
       onRowsChange={(next) => {
         setRows(next);
-        onChange({ [field]: rowsToValue(next, format) });
+        onChange({ [field]: rowsToValue(next, format, taxes) });
       }}
       onHeaderChange={(next) => {
         setHeader(next);

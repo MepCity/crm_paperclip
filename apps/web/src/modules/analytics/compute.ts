@@ -351,9 +351,16 @@ const NAME_FIELDS = [
 ];
 /** Account_Name and Product_Name are also references of other modules: the own name comes first. */
 function nameField(module: string, visible: ReadonlySet<string>): string | undefined {
-  const own = { Deals: "Deal_Name", Cases: "Subject", Quotes: "Subject", Invoices: "Subject" }[
-    module
-  ];
+  const own = {
+    Deals: "Deal_Name",
+    Cases: "Subject",
+    Quotes: "Subject",
+    Sales_Orders: "Subject",
+    Purchase_Orders: "Subject",
+    Invoices: "Subject",
+    Vendors: "Vendor_Name",
+    Price_Books: "Price_Book_Name",
+  }[module];
   return [own, ...NAME_FIELDS].find((field) => field && visible.has(field));
 }
 export const LISTED_RECORDS = 2000;

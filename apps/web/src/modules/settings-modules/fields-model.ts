@@ -46,9 +46,13 @@ export const SETTINGS_MODULES = {
   Calls: "Calls",
   Products: "Products",
   Quotes: "Quotes",
+  "Sales Orders": "Sales_Orders",
+  "Purchase Orders": "Purchase_Orders",
   Invoices: "Invoices",
   Campaigns: "Campaigns",
   Cases: "Cases",
+  Vendors: "Vendors",
+  "Price Books": "Price_Books",
   Solutions: "Solutions",
 } as const;
 export type AllowedSettingsModule = (typeof SETTINGS_MODULES)[keyof typeof SETTINGS_MODULES];

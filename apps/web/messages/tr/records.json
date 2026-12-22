@@ -691,7 +691,11 @@
       "Calls": "Aramaları Dışa Aktar",
       "Solutions": "Çözümleri Dışa Aktar",
       "Cases": "Servis Dosyalarını Dışa Aktar",
-      "Products": "Ürünleri Dışa Aktar"
+      "Products": "Ürünleri Dışa Aktar",
+      "Sales_Orders": "Satış Siparişlerini Dışa Aktar",
+      "Purchase_Orders": "Satın Alma Siparişlerini Dışa Aktar",
+      "Vendors": "Tedarikçileri Dışa Aktar",
+      "Price_Books": "Fiyat Listelerini Dışa Aktar"
     },
     "importItem": {
       "Leads": "Müşteri Adaylarını İçe Aktar",
@@ -705,7 +709,11 @@
       "Calls": "Aramaları İçe Aktar",
       "Solutions": "Çözümleri İçe Aktar",
       "Cases": "Servis Dosyalarını İçe Aktar",
-      "Products": "Ürünleri İçe Aktar"
+      "Products": "Ürünleri İçe Aktar",
+      "Sales_Orders": "Satış Siparişlerini İçe Aktar",
+      "Purchase_Orders": "Satın Alma Siparişlerini İçe Aktar",
+      "Vendors": "Tedarikçileri İçe Aktar",
+      "Price_Books": "Fiyat Listelerini İçe Aktar"
     },
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",
@@ -857,7 +865,11 @@
     "subTotal": "Ara Toplam",
     "adjustment": "Düzeltme",
     "grandTotal": "Genel Toplam",
-    "terms": "Şartlar ve Koşullar"
+    "terms": "Şartlar ve Koşullar",
+    "salesOrderNumber": "Sipariş #{number}",
+    "purchaseOrderNumber": "Satın Alma Emri #{number}",
+    "orderDate": "Sipariş Tarihi",
+    "vendorName": "Tedarikçi Adı"
   },
   "salesSummary": {
     "leadConversionTime": "Müşteri Adayı Dönüştürme Süresi: {value}",

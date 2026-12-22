@@ -25,6 +25,7 @@ import {
   openCaseCreateWithDeal,
   openInvoiceCreateWithDeal,
   openQuoteCreateWithDeal,
+  openSalesOrderCreateWithDeal,
 } from "./deals-record-create";
 import { createDealsRelatedLists } from "./deals-related-lists";
 import { DealsSalesSummary } from "./deals-sales-summary";
@@ -100,6 +101,8 @@ export function DealRecordScreen({
         handlers: {
           onCasesNew: () => openCaseCreateWithDeal(orgSlug, record, (path) => router.push(path)),
           onQuotesNew: () => openQuoteCreateWithDeal(orgSlug, record, (path) => router.push(path)),
+          onSalesOrdersNew: () =>
+            openSalesOrderCreateWithDeal(orgSlug, record, (path) => router.push(path)),
           onInvoicesNew: () =>
             openInvoiceCreateWithDeal(orgSlug, record, (path) => router.push(path)),
         },

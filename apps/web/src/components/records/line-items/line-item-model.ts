@@ -6,11 +6,13 @@ import {
   type LineItemTotals,
   MAX_LINE_ITEMS,
 } from "@crm/core/records/line-items";
-import { findTax, type TaxDefinition } from "@crm/core/records/tax";
+import { findTax, headerTaxRates, type TaxDefinition } from "@crm/core/records/tax";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");
+
+export type TaxRates = Readonly<Record<string, number>>;
 
 /** One editable row; numbers stay strings while typing so "1." and "" survive. */
 export interface LineRow {
@@ -23,12 +25,17 @@ export interface LineRow {
   discountMode: "amount" | "percent";
   discountValue: string;
   taxes: string[];
+  /** Rates the stored document was calculated with, by tax name; today's rates otherwise. */
+  rates?: TaxRates;
+  /** The price book the list price comes from; typing a price removes it. */
+  priceBook?: { module: string; id: string; name?: string } | null;
 }
 
 export interface HeaderState {
   discountMode: "amount" | "percent";
   discountValue: string;
   taxes: string[];
+  rates?: TaxRates;
   adjustment: string;
 }
 
@@ -84,7 +91,7 @@ export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] 
   return value.map((entry: Json) => {
     const percent = entry.Discount_Percentage as number | null | undefined;
     const taxes = Array.isArray(entry.Line_Tax)
-      ? (entry.Line_Tax as { name: string }[]).map((tax) => tax.name)
+      ? (entry.Line_Tax as { name: string; percentage?: number }[])
       : [];
     return {
       key: newRowKey(),
@@ -98,27 +105,52 @@ export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] 
         percent !== null && percent !== undefined
           ? numberText(percent, format)
           : optionalText(entry.Discount as number | null, format),
-      taxes,
+      taxes: taxes.map((tax) => tax.name),
+      rates: ratesOf(taxes),
+      priceBook: (entry.Price_Book_Name as LineRow["priceBook"]) ?? null,
     } satisfies LineRow;
   });
 }
 
-function taxEntries(names: readonly string[]): { name: string; percentage: number }[] {
-  return names.flatMap((name) => {
-    const tax = findTax(name);
-    return tax ? [{ name: tax.name, percentage: tax.percentage }] : [];
-  });
+const ratesOf = (taxes: readonly { name: string; percentage?: number }[]): TaxRates =>
+  Object.fromEntries(
+    taxes.flatMap(({ name, percentage }) =>
+      typeof percentage === "number" ? [[name, percentage]] : [],
+    ),
+  );
+
+/** The rate a chosen tax is shown and previewed with; `undefined` until the taxes are loaded. */
+export function rateOf(
+  name: string,
+  rates: TaxRates | undefined,
+  taxes: readonly TaxDefinition[],
+): number | undefined {
+  return rates?.[name] ?? findTax(name, taxes)?.percentage;
 }
 
+const taxEntries = (
+  { taxes: names, rates }: Pick<LineRow, "taxes" | "rates">,
+  taxes: readonly TaxDefinition[],
+): TaxDefinition[] => names.map((name) => ({ name, percentage: rateOf(name, rates, taxes) ?? 0 }));
+
 /** Editable rows → the payload shape sent to the record service (formula values omitted). */
-export function rowsToValue(rows: readonly LineRow[], format: FormatOptions): Json[] {
+export function rowsToValue(
+  rows: readonly LineRow[],
+  format: FormatOptions,
+  taxes: readonly TaxDefinition[],
+): Json[] {
   return rows.map((row) => {
     const entry: Json = {
       Product_Name: row.product,
       Description: row.description === "" ? null : row.description,
       Quantity: parseNumber(row.quantity, format) ?? 0,
       List_Price: parseNumber(row.listPrice, format) ?? 0,
-      Line_Tax: taxEntries(row.taxes),
+      // Only a known rate is written, so that a form drawn again later still takes the real one.
+      Line_Tax: row.taxes.map((name) => {
+        const percentage = rateOf(name, row.rates, taxes);
+        return percentage === undefined ? { name } : { name, percentage };
+      }),
+      Price_Book_Name: row.priceBook ?? null,
     };
     if (row.id) entry.id = row.id;
     const discount = parseNumber(row.discountValue, format) ?? 0;
@@ -146,6 +178,7 @@ export function headerFromValues(
         ? numberText(percent, format)
         : optionalText(discount, format),
     taxes: Array.isArray(values.Header_Tax) ? (values.Header_Tax as string[]) : [],
+    rates: ratesOf((values.Header_Tax_Rates as TaxDefinition[] | undefined) ?? []),
     adjustment: optionalText(values.Adjustment as number | null | undefined, format),
   };
 }
@@ -168,8 +201,13 @@ export interface LiveTotals {
   lines: (LineItemTotals | null)[];
 }
 
-function lineInput(row: LineRow, format: FormatOptions): LineItemInput {
-  const entry = rowsToValue([row], format)[0] as Json;
+/** A row as the calculation takes it. */
+function lineInput(
+  row: LineRow,
+  format: FormatOptions,
+  taxes: readonly TaxDefinition[],
+): LineItemInput {
+  const entry = rowsToValue([row], format, taxes)[0] as Json;
   return {
     Product_Name: row.product ?? { module: "Products", id: "-" },
     Description: entry.Description as string | null,
@@ -177,7 +215,7 @@ function lineInput(row: LineRow, format: FormatOptions): LineItemInput {
     List_Price: entry.List_Price as number,
     Discount: entry.Discount as number,
     Discount_Percentage: entry.Discount_Percentage as number | null,
-    Line_Tax: entry.Line_Tax as { name: string; percentage: number }[],
+    Line_Tax: taxEntries(row, taxes),
   };
 }
 
@@ -186,27 +224,23 @@ export function liveTotals(
   rows: readonly LineRow[],
   header: HeaderState,
   format: FormatOptions,
+  taxes: readonly TaxDefinition[],
 ): LiveTotals {
   const lines = rows.map((row) => {
     try {
-      return computeLineItemTotals([lineInput(row, format)]).lines[0] ?? null;
+      return computeLineItemTotals([lineInput(row, format, taxes)]).lines[0] ?? null;
     } catch {
       return null;
     }
   });
   try {
-    const headerTaxes: TaxDefinition[] = taxEntries(header.taxes);
-    const input = rowsToValue(rows, format) as unknown as LineItemInput[];
     const totals = computeLineItemTotals(
-      input.map((entry, index) => ({
-        ...entry,
-        Product_Name: rows[index]?.product ?? { module: "Products", id: "-" },
-      })),
+      rows.map((row) => lineInput(row, format, taxes)),
       {
         ...(header.discountMode === "percent"
           ? { Discount_Percentage: parseNumber(header.discountValue, format) ?? 0 }
           : { Discount: parseNumber(header.discountValue, format) ?? 0 }),
-        Header_Tax: headerTaxes,
+        Header_Tax: taxEntries(header, taxes),
         Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
     );
@@ -229,6 +263,13 @@ export const LINE_ITEM_HEADER_FIELDS: readonly string[] = [
 /** Internal fields (ADR 0016 §2/§3): not in any layout, but written with the record. */
 export const LINE_ITEM_EXTRA_FIELDS: readonly string[] = ["Discount_Percentage", "Header_Tax"];
 
+/** What an edit form starts with; the rates are only shown, the service keeps its own. */
+export function storedLineItemExtras(
+  source: Readonly<Record<string, unknown>> | undefined,
+): Record<string, never> {
+  return { ...pickLineItemExtras(source), Header_Tax_Rates: headerTaxRates(source) as never };
+}
+
 export function pickLineItemExtras(
   source: Readonly<Record<string, unknown>> | undefined,
 ): Record<string, never> {
@@ -241,7 +282,8 @@ export function pickLineItemExtras(
 
 /**
  * What a clone takes from its source beyond the cloneable fields: the document-level tax, discount
- * mode, discount and adjustment, and the lines without their ids (the clone gets its own rows).
+ * mode, discount and adjustment, and the lines without their ids (the clone gets its own rows)
+ * and without their rates (a new document takes today's).
  */
 export function cloneLineItems(
   source: Readonly<Record<string, unknown>>,
@@ -252,7 +294,13 @@ export function cloneLineItems(
     if (source[name] !== undefined) out[name] = source[name];
   }
   const rows = source[itemsField];
-  if (Array.isArray(rows)) out[itemsField] = rows.map(({ id: _id, ...row }: Json) => row);
+  if (Array.isArray(rows))
+    out[itemsField] = rows.map(({ id: _id, ...row }: Json) => ({
+      ...row,
+      Line_Tax: Array.isArray(row.Line_Tax)
+        ? row.Line_Tax.map((tax: { name: string }) => ({ name: tax.name }))
+        : [],
+    }));
   return out as Record<string, never>;
 }
 
@@ -297,17 +345,14 @@ export function validateLineItems(
   });
   if (Object.keys(errors).length > 0) return errors;
   try {
-    const input = rowsToValue(rows, format) as unknown as LineItemInput[];
+    // The rows carry the rates they were shown with.
     computeLineItemTotals(
-      input.map((entry, index) => ({
-        ...entry,
-        Product_Name: rows[index]?.product ?? { module: "Products", id: "-" },
-      })),
+      rows.map((row) => lineInput(row, format, [])),
       {
         ...(header.discountMode === "percent"
           ? { Discount_Percentage: parseNumber(header.discountValue, format) ?? 0 }
           : { Discount: parseNumber(header.discountValue, format) ?? 0 }),
-        Header_Tax: taxEntries(header.taxes),
+        Header_Tax: taxEntries(header, []),
         Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
     );

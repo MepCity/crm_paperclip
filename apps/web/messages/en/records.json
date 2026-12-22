@@ -691,7 +691,11 @@
       "Calls": "Export Calls",
       "Solutions": "Export Solutions",
       "Cases": "Export Cases",
-      "Products": "Export Products"
+      "Products": "Export Products",
+      "Sales_Orders": "Export Sales Orders",
+      "Purchase_Orders": "Export Purchase Orders",
+      "Vendors": "Export Vendors",
+      "Price_Books": "Export Price Books"
     },
     "importItem": {
       "Leads": "Import Leads",
@@ -705,7 +709,11 @@
       "Calls": "Import Calls",
       "Solutions": "Import Solutions",
       "Cases": "Import Cases",
-      "Products": "Import Products"
+      "Products": "Import Products",
+      "Sales_Orders": "Import Sales Orders",
+      "Purchase_Orders": "Import Purchase Orders",
+      "Vendors": "Import Vendors",
+      "Price_Books": "Import Price Books"
     },
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",
@@ -857,7 +865,11 @@
     "subTotal": "Sub Total",
     "adjustment": "Adjustment",
     "grandTotal": "Grand Total",
-    "terms": "Terms & Conditions"
+    "terms": "Terms & Conditions",
+    "salesOrderNumber": "Sales Order #{number}",
+    "purchaseOrderNumber": "Purchase Order #{number}",
+    "orderDate": "Order Date",
+    "vendorName": "Vendor Name"
   },
   "salesSummary": {
     "leadConversionTime": "Lead Conversion Time: {value}",

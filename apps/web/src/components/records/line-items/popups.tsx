@@ -1,7 +1,7 @@
 "use client";
 
 import { productTaxNames } from "@crm/core/records/line-items";
-import { listOrganisationTaxes, taxLabel } from "@crm/core/records/tax";
+import { type TaxDefinition, taxLabel } from "@crm/core/records/tax";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import type { TaxRates } from "./line-item-model";
 import { formatMoney } from "./money";
 
 interface DraftPopupProps<T> {
@@ -119,6 +120,10 @@ export function DiscountPopup({ label, mode, value, ...rest }: DiscountPopupProp
 export interface TaxPopupProps {
   label: string;
   selected: readonly string[];
+  /** Every tax of the organisation. */
+  taxes: readonly TaxDefinition[];
+  /** Rates of the stored document; they stay as they are when a rate changes later. */
+  rates?: TaxRates;
   amount: number | null;
   disabled?: boolean;
   /** A line's product (`null` before one is chosen); leave out for the document tax. */
@@ -130,7 +135,15 @@ export interface TaxPopupProps {
  * Tax popup: checkboxes and percentages (ADR 0016 §4). A line offers its product's taxes, plus
  * the ones it already carries so they can be removed; the document offers every tax.
  */
-export function TaxPopup({ label, selected, product, onChange, ...rest }: TaxPopupProps) {
+export function TaxPopup({
+  label,
+  selected,
+  product,
+  taxes,
+  rates,
+  onChange,
+  ...rest
+}: TaxPopupProps) {
   return (
     <DraftPopup<readonly string[]>
       label={label}
@@ -139,14 +152,24 @@ export function TaxPopup({ label, selected, product, onChange, ...rest }: TaxPop
       {...rest}
     >
       {(draft, setDraft) => (
-        <TaxChoices product={product} selected={selected} draft={draft} setDraft={setDraft} />
+        <TaxChoices
+          product={product}
+          selected={selected}
+          taxes={taxes}
+          rates={rates}
+          draft={draft}
+          setDraft={setDraft}
+        />
       )}
     </DraftPopup>
   );
 }
 
 /** The taxes of the product; `null` while they load, none when it cannot be read. */
-function useProductTaxes(id: string | undefined): readonly string[] | null {
+function useProductTaxes(
+  id: string | undefined,
+  organisation: readonly TaxDefinition[],
+): readonly string[] | null {
   const service = useOptionalClientRecordService();
   const [taxes, setTaxes] = useState<readonly string[] | null>(null);
   useEffect(() => {
@@ -154,34 +177,44 @@ function useProductTaxes(id: string | undefined): readonly string[] | null {
     let live = true;
     setTaxes(null);
     service.get("Products", id).then(
-      (record) => live && setTaxes(productTaxNames(record.fields as never)),
+      (record) => live && setTaxes(productTaxNames(record.fields as never, organisation)),
       () => live && setTaxes([]),
     );
     return () => {
       live = false;
     };
-  }, [id, service]);
+  }, [id, service, organisation]);
   return taxes;
 }
 
 function TaxChoices({
   product,
   selected,
+  taxes,
+  rates,
   draft,
   setDraft,
 }: {
   product?: { id: string } | null;
   selected: readonly string[];
+  taxes: readonly TaxDefinition[];
+  rates?: TaxRates;
   draft: readonly string[];
   setDraft: (next: readonly string[]) => void;
 }) {
   const t = useUiTranslations();
-  const allowed = useProductTaxes(product?.id);
+  const allowed = useProductTaxes(product?.id, taxes);
   const perLine = product !== undefined;
   if (perLine && allowed === null) return <p className="line-items__menu-note">…</p>;
-  const offered = listOrganisationTaxes().filter(
-    (tax) => !perLine || allowed?.includes(tax.name) || selected.includes(tax.name),
-  );
+  const offered = [
+    ...taxes,
+    // A tax that was removed since stays on the documents that used it.
+    ...selected.flatMap((name) =>
+      taxes.some((tax) => tax.name === name) ? [] : [{ name, percentage: rates?.[name] ?? 0 }],
+    ),
+  ]
+    .filter((tax) => !perLine || allowed?.includes(tax.name) || selected.includes(tax.name))
+    .map((tax) => ({ ...tax, percentage: rates?.[tax.name] ?? tax.percentage }));
   if (offered.length === 0)
     return (
       <p className="line-items__menu-note">

@@ -80,18 +80,38 @@ export function openCaseCreateWithAccountName(
   navigate(moduleCreatePath(orgSlug, "Cases"));
 }
 
-export function openQuoteCreateWithAccountName(
+type DocumentModule = "Quotes" | "Sales_Orders";
+
+/** Every document made from this record starts with the same names. */
+function openDocumentCreate(
+  module: DocumentModule,
   orgSlug: string,
   account: Pick<RecordData, "id" | "fields">,
   navigate: (path: string) => void,
 ): void {
   writeRecordCreatePrefill(orgSlug, {
-    module: "Quotes",
+    module,
     fields: {
       Account_Name: accountNameLookupFromRecord(account.id, account.fields),
     },
   });
-  navigate(moduleCreatePath(orgSlug, "Quotes"));
+  navigate(moduleCreatePath(orgSlug, module));
+}
+
+export function openQuoteCreateWithAccountName(
+  orgSlug: string,
+  account: Pick<RecordData, "id" | "fields">,
+  navigate: (path: string) => void,
+): void {
+  openDocumentCreate("Quotes", orgSlug, account, navigate);
+}
+
+export function openSalesOrderCreateWithAccountName(
+  orgSlug: string,
+  account: Pick<RecordData, "id" | "fields">,
+  navigate: (path: string) => void,
+): void {
+  openDocumentCreate("Sales_Orders", orgSlug, account, navigate);
 }
 
 export function openInvoiceCreateWithAccountName(

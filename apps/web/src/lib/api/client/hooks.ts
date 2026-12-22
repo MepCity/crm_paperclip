@@ -1,6 +1,8 @@
 "use client";
 
 import type {
+  ConversionTarget,
+  ConvertibleModule,
   ConvertLeadInput,
   CurrencyDefinition,
   DeduplicateResult,
@@ -410,20 +412,39 @@ export function useConvertLead() {
   });
 }
 
-export function useConvertQuoteToInvoice() {
+/** Quote to sales order or invoice, sales order to invoice; resolves to the new record's id. */
+export function useConvertDocument(source: ModuleApiName, id: RecordId) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ quoteId }: { quoteId: RecordId }) => {
-      if (!service.convertQuoteToInvoice) throw new Error("Quote conversion is not supported.");
-      return service.convertQuoteToInvoice(quoteId);
+    mutationFn: (target: ConversionTarget) => {
+      if (!service.convertDocument) throw new Error("Document conversion is not supported.");
+      return service.convertDocument(source as ConvertibleModule, id, target);
     },
-    onSuccess: (invoiceId, { quoteId }) => {
-      invalidateModuleLists(queryClient, orgSlug, "Quotes", quoteId);
-      invalidateModuleLists(queryClient, orgSlug, "Invoices", invoiceId);
+    onSuccess: (created, target) => {
+      invalidateModuleLists(queryClient, orgSlug, source, id);
+      invalidateModuleLists(queryClient, orgSlug, target, created);
+      // A sales order raises the demand of its products.
+      if (target === "Sales_Orders") invalidateModuleLists(queryClient, orgSlug, "Products");
+      void queryClient.invalidateQueries({ queryKey: conversionKey(orgSlug, source, id) });
     },
   });
+}
+
+const conversionKey = (orgSlug: string, source: ModuleApiName, id: RecordId) =>
+  ["conversion-targets", orgSlug, source, id] as const;
+
+/** What the document may still be converted to; `undefined` while that is unknown. */
+export function useConversionTargets(source: ModuleApiName, id: RecordId) {
+  const orgSlug = useOrgSlug();
+  const service = useClientRecordService();
+  return useQuery({
+    queryKey: conversionKey(orgSlug, source, id),
+    queryFn: async () => (await service.conversionTargets?.(source as ConvertibleModule, id)) ?? [],
+    enabled: source === "Quotes" || source === "Sales_Orders",
+    staleTime: 0,
+  }).data;
 }
 
 /** Duplicate groups of a module for one to three match fields. */

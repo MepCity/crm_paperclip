@@ -8,11 +8,15 @@ import { dealsScreenDefinition } from "./deals/definition";
 import { invoicesScreenDefinition } from "./invoices/definition";
 import { leadsScreenDefinition } from "./leads/definition";
 import { meetingsScreenDefinition } from "./meetings/definition";
+import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsScreenDefinition } from "./products/definition";
+import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
 import { quotesScreenDefinition } from "./quotes/definition";
+import { salesOrdersScreenDefinition } from "./sales-orders/definition";
 import { solutionsScreenDefinition } from "./solutions/definition";
 import { tasksScreenDefinition } from "./tasks/definition";
 import type { ModuleScreenDefinition } from "./types";
+import { vendorsScreenDefinition } from "./vendors/definition";
 
 /** Module to laterModule key mapping maintained in one single place. */
 export const MODULE_LATER_KEYS: Readonly<Record<string, ModuleKey>> = {
@@ -59,7 +63,11 @@ export function getModuleScreens(): readonly ModuleScreenDefinition[] {
       solutionsScreenDefinition,
       productsScreenDefinition,
       quotesScreenDefinition,
+      salesOrdersScreenDefinition,
+      purchaseOrdersScreenDefinition,
       invoicesScreenDefinition,
+      vendorsScreenDefinition,
+      priceBooksScreenDefinition,
     ];
   }
   return cachedModuleScreens;

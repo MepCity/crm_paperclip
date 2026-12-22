@@ -1,6 +1,7 @@
 import type { FieldValue } from "@crm/core/records";
 import type { FormRules } from "@/components/records/form/form-model";
 import { BILLING_SHIPPING_FORM_RULES } from "@/modules/accounts/accounts-form-rules";
+import { accountAutofill } from "../inventory/autofill";
 
 export const QUOTES_FORM_CREATE_TITLE = "Create Quote";
 export const QUOTES_FORM_EDIT_TITLE = "Edit Quote";
@@ -36,6 +37,7 @@ export const QUOTES_FORM_OMITTED_FIELDS = [
   "nearby_distance__s",
   "Discount_Percentage",
   "Header_Tax",
+  "Header_Tax_Rates",
 ] as const;
 
 /** Spec field order for Quote Information (research/specs/quotes.md section 2). */
@@ -60,6 +62,7 @@ export const quotesFormRules: FormRules = {
     "Quote Information": QUOTES_FORM_INFORMATION_COLUMNS,
   },
   ...BILLING_SHIPPING_FORM_RULES,
+  autofill: accountAutofill,
   omitted: QUOTES_FORM_OMITTED_FIELDS,
   defaultValues: buildQuotesFormDefaults,
 };

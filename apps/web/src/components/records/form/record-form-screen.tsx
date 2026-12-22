@@ -3,6 +3,8 @@
 import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@crm/core/records";
 import { lookupTargetModules } from "@crm/core/records";
+import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Alert } from "@/components/ui/alert";
@@ -22,7 +24,7 @@ import {
   useUserNames,
   useUsers,
 } from "@/lib/api/client/hooks";
-import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { useOptionalClientRecordService, useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
 import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
@@ -34,10 +36,12 @@ import {
 import {
   cloneLineItems,
   headerFromValues,
+  LINE_ITEM_EXTRA_FIELDS,
   LINE_ITEM_HEADER_FIELDS,
   LineItemsField,
   pickLineItemExtras,
   rowsFromValue,
+  storedLineItemExtras,
   validateLineItems,
 } from "../line-items";
 import { type SeriesScope, SeriesScopeDialog } from "../series/series-scope-dialog";
@@ -76,6 +80,7 @@ import { FormRow, type FormRowColumn } from "./form-row";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
 import { FormSection } from "./form-section";
 import { validateRanges, validateRecordForm } from "./form-validation";
+import { PriceRangesField, priceRangeErrors } from "./price-ranges-field";
 import { RECORD_FORM_COPY } from "./record-form-copy";
 import {
   RecordFormClientScriptTab,
@@ -117,6 +122,13 @@ function addressParentForField(
   }
   return undefined;
 }
+
+/** Rows of products; the ranges of a price book are also rows, but not lines of a document. */
+const hasProductLines = (field: FieldDefinition) =>
+  field.dataType === "subform" && field.apiName !== PRICE_RANGES_FIELD;
+
+const isEmptyValue = (value: unknown) =>
+  value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length);
 
 function RecordNotFound() {
   const t = useUiTranslations();
@@ -291,12 +303,12 @@ function LoadedRecordForm({
           ...buildCloneInput(metadata, sourceRecord.fields),
         }
       : undefined;
-  const itemsField = fields.find((field) => field.dataType === "subform")?.apiName;
+  const itemsField = fields.find(hasProductLines)?.apiName;
   const [baseline] = useState(() =>
     intent === "edit"
       ? {
           ...initialFormValues(fields, sourceRecord?.fields),
-          ...pickLineItemExtras(sourceRecord?.fields),
+          ...(itemsField ? storedLineItemExtras(sourceRecord?.fields) : {}),
         }
       : {
           ...initialFormValues(fields, cloneSeed ?? config.createPrefill),
@@ -434,7 +446,7 @@ function LoadedRecordForm({
     return map;
   }, [rules]);
 
-  const subformField = fields.find((field) => field.dataType === "subform");
+  const subformField = fields.find(hasProductLines);
   function headerPayload(current: Record<string, FieldValue | undefined>) {
     return {
       Discount: current.Discount ?? 0,
@@ -481,7 +493,43 @@ function LoadedRecordForm({
       for (const key of Object.keys(writes)) delete next[key];
       return next;
     });
+    void autofill(name, value);
   }
+
+  const service = useOptionalClientRecordService();
+  /** Counts the times the lines were replaced from outside their editor, which then starts over. */
+  const [linesVersion, setLinesVersion] = useState(0);
+  /** Fills what the chosen record offers; `onlyEmpty` leaves every filled field as it is. */
+  async function autofill(name: string, value: FieldValue, onlyEmpty = false) {
+    const fill = rules.autofill?.[name];
+    const ref = value as { module?: string; id?: string } | null;
+    if (!fill || !service || typeof ref !== "object" || !ref?.module || !ref.id) return;
+    const chosen = await service.get(ref.module, ref.id).catch(() => null);
+    if (!chosen) return;
+    const offered = Object.entries(fill(chosen)).filter(([field, next]) => {
+      if (isEmptyValue(next)) return false;
+      if (typeof next === "object" && next && "id" in next && isRestrictedId(next.id)) return false;
+      return byName.has(field) || LINE_ITEM_EXTRA_FIELDS.includes(field);
+    }) as [string, FieldValue][];
+    if (!offered.length) return;
+    setValues((previous) => {
+      // The answer of an earlier choice does not count any more.
+      if ((previous[name] as { id?: string } | null)?.id !== ref.id) return previous;
+      const writes = offered.filter(([field]) => !onlyEmpty || isEmptyValue(previous[field]));
+      return { ...previous, ...Object.fromEntries(writes) };
+    });
+    if (itemsField && offered.some(([field]) => field === itemsField))
+      setLinesVersion((version) => version + 1);
+  }
+  // A create form opened from a record names it already: that counts as choosing it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the form opens
+  useEffect(() => {
+    if (intent !== "create") return;
+    for (const name of Object.keys(rules.autofill ?? {})) {
+      const value = config.createPrefill?.[name];
+      if (value) void autofill(name, value, true);
+    }
+  }, []);
 
   const focusField = config.editIntent?.focus;
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus once when the form first paints
@@ -528,6 +576,9 @@ function LoadedRecordForm({
         checked[key === "" || key.startsWith("[") ? `${subformField.apiName}${key}` : key] =
           message;
     }
+    const ranges = byName.get(PRICE_RANGES_FIELD);
+    if (ranges && !isHidden(PRICE_RANGES_FIELD))
+      Object.assign(checked, priceRangeErrors(values[PRICE_RANGES_FIELD], language));
     if (Object.keys(checked).length === 0) return true;
     errorFocusPending.current = true;
     setErrors(checked);
@@ -619,6 +670,7 @@ function LoadedRecordForm({
         const next = emptyValues();
         setValues(next);
         setLookupModules({});
+        setLinesVersion((version) => version + 1);
         setDirtyBaseline({ ...next });
         config.navigate(config.paths.create);
       } else config.navigate(config.paths.detail(saved.id));
@@ -652,10 +704,26 @@ function LoadedRecordForm({
     );
     const id = `record-form-${field.apiName}`;
     if (subformField && LINE_ITEM_HEADER_FIELDS.includes(field.apiName)) return null;
+    if (field.apiName === PRICE_RANGES_FIELD) {
+      return (
+        <div key={field.apiName} data-form-field={field.apiName} data-form-type="subform">
+          <PriceRangesField
+            key={linesVersion}
+            field={field.apiName}
+            title={field.label}
+            value={values[field.apiName]}
+            disabled={saving}
+            errors={errors}
+            onChange={(next) => change(field.apiName, next)}
+          />
+        </div>
+      );
+    }
     if (field.dataType === "subform") {
       return (
         <div key={field.apiName} data-form-field={field.apiName} data-form-type="subform">
           <LineItemsField
+            key={linesVersion}
             field={field.apiName}
             title={field.label}
             values={values}

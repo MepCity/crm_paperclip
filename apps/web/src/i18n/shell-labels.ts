@@ -71,6 +71,10 @@ const keys: Record<string, keyof typeof english.shell> = {
   Products: "product",
   Quotes: "quote",
   Invoices: "invoice",
+  Vendors: "vendor",
+  Price_Books: "priceBook",
+  Sales_Orders: "salesOrder",
+  Purchase_Orders: "purchaseOrder",
 };
 export function useShellLabel() {
   const t = useUiTranslations();

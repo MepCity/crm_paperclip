@@ -26,11 +26,11 @@ test("products form defaults and titles match specification", () => {
   });
 });
 
-test("products form rules omit vendor name and system fields", () => {
+test("products form rules offer the vendor and omit system fields", () => {
   expect(productsFormRules.owner).toBe("Owner");
   expect(productsFormRules.currencies).toEqual(["Unit_Price", "Commission_Rate"]);
   expect(productsFormRules.labelOverrides).toEqual({ Unit_Price: "List Price" });
-  expect(productsFormRules.omitted).toContain("Vendor_Name");
+  expect(productsFormRules.omitted).not.toContain("Vendor_Name");
   for (const sysField of PRODUCTS_FORM_SYSTEM_FIELDS) {
     expect(productsFormRules.omitted).toContain(sysField);
   }

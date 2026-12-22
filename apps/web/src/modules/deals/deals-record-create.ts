@@ -40,7 +40,11 @@ export function openCaseCreateWithDeal(
   navigate(moduleCreatePath(orgSlug, "Cases"));
 }
 
-export function openQuoteCreateWithDeal(
+type DocumentModule = "Quotes" | "Sales_Orders";
+
+/** Every document made from this record starts with the same names. */
+function openDocumentCreate(
+  module: DocumentModule,
   orgSlug: string,
   deal: Pick<RecordData, "id" | "fields">,
   navigate: (path: string) => void,
@@ -49,7 +53,7 @@ export function openQuoteCreateWithDeal(
   const contact = contactLookupOfDeal(deal.fields);
   const name = deal.fields.Deal_Name;
   writeRecordCreatePrefill(orgSlug, {
-    module: "Quotes",
+    module,
     fields: {
       Deal_Name: {
         module: "Deals",
@@ -60,7 +64,23 @@ export function openQuoteCreateWithDeal(
       ...(contact ? { Contact_Name: contact } : {}),
     },
   });
-  navigate(moduleCreatePath(orgSlug, "Quotes"));
+  navigate(moduleCreatePath(orgSlug, module));
+}
+
+export function openQuoteCreateWithDeal(
+  orgSlug: string,
+  deal: Pick<RecordData, "id" | "fields">,
+  navigate: (path: string) => void,
+): void {
+  openDocumentCreate("Quotes", orgSlug, deal, navigate);
+}
+
+export function openSalesOrderCreateWithDeal(
+  orgSlug: string,
+  deal: Pick<RecordData, "id" | "fields">,
+  navigate: (path: string) => void,
+): void {
+  openDocumentCreate("Sales_Orders", orgSlug, deal, navigate);
 }
 
 export function openInvoiceCreateWithDeal(

@@ -1,5 +1,6 @@
 import type { FormatOptions } from "@crm/core/format";
 import type {
+  ConversionTarget,
   CurrencyDefinition,
   FieldDefinition,
   FieldValue,
@@ -254,7 +255,10 @@ export interface ModuleScreenDefinition {
         save: (input: RecordInput) => Promise<void>;
         navigate: (href: string) => void;
         confirm: (request: HeaderConfirmRequest) => void;
-        convertQuoteToInvoice?: () => Promise<string>;
+        /** Makes the target document; resolves to its id. */
+        convertTo?: (target: ConversionTarget) => Promise<string>;
+        /** What the document may still be converted to; unknown while it loads. */
+        convertTargets?: readonly ConversionTarget[];
       },
     ) => readonly RecordCommand[];
     /** Extra card rendered between the business card and the details card. */

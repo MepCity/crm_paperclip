@@ -31,14 +31,24 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   },
   "POST /crm/v2.2/{module}/actions/duplicate_groups": record("view"),
   "POST /crm/v2.2/{module}/actions/merge": tool("findAndMerge", "edit"),
-  "POST /crm/v2.2/{module}/{recordId}/actions/convert": {
-    allOf: [
-      { moduleList: "convert", module: M },
-      { module: "Leads", action: "edit" },
-    ],
+  // A document only has to be readable; the service checks that its target may be created.
+  "POST /crm/v2.2/{module}/{recordId}/actions/convert": ({ params }) =>
+    ["Quotes", "Sales_Orders"].includes(params?.module ?? "")
+      ? record("view")
+      : {
+          allOf: [
+            { moduleList: "convert", module: M },
+            { module: "Leads", action: "edit" },
+          ],
+        },
+  "GET /crm/v2.2/{module}/{recordId}/actions/convert": record("view"),
+  "GET /crm/v2.2/{module}/{recordId}/price_books": {
+    allOf: [record("view"), { module: "Price_Books", action: "view" }],
   },
   "POST /crm/v2.2/{module}/actions/deduplicate": tool("findAndMerge", "edit"),
   "GET /crm/v2.2/org/currencies": { memberOnly: "Currency list is read by every record form." },
+  "GET /crm/v2.2/org/taxes": { memberOnly: "Tax rates are read by every form with lines." },
+  "PUT /crm/v2.2/org/taxes": { admin: "manageCurrencies" },
   "GET /crm/v2.2/settings/modules/{module}": {
     memberOnly: "Module metadata drives every screen; hidden fields are dropped by the policy.",
   },

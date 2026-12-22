@@ -11,7 +11,7 @@ test("products business card is empty", () => {
   expect(buildProductsBusinessCardFields(meta, record)).toEqual([]);
 });
 
-test("products detail sections omit Vendor_Name and project layout columns", () => {
+test("products detail sections show the vendor and project layout columns", () => {
   const meta = productMetadata([
     productField("Product_Name", {
       views: { view: true, create: true, edit: true, quickCreate: false },
@@ -40,7 +40,7 @@ test("products detail sections omit Vendor_Name and project layout columns", () 
 
   const record = productRecord({
     Product_Name: "Sample",
-    Vendor_Name: "Vendor X",
+    Vendor_Name: { module: "Vendors", id: "1", name: "Vendor X" },
     Unit_Price: 100,
   });
 
@@ -50,10 +50,10 @@ test("products detail sections omit Vendor_Name and project layout columns", () 
   expect(infoSection).toBeDefined();
   if (!infoSection) throw new Error("Missing info section");
   expect(infoSection.title).toBe("Product Information");
-  expect(infoSection.fields).toHaveLength(1);
+  expect(infoSection.fields).toHaveLength(2);
   const firstField = infoSection.fields[0];
   expect(firstField).toBeDefined();
   if (!firstField) throw new Error("Missing first field");
   expect(firstField.field.apiName).toBe("Product_Name");
-  expect(infoSection.fields.some((f) => f.field.apiName === "Vendor_Name")).toBe(false);
+  expect(infoSection.fields.some((f) => f.field.apiName === "Vendor_Name")).toBe(true);
 });

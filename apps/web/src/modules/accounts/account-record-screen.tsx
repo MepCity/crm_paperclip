@@ -21,6 +21,7 @@ import {
   openDealCreateWithAccountName,
   openInvoiceCreateWithAccountName,
   openQuoteCreateWithAccountName,
+  openSalesOrderCreateWithAccountName,
 } from "./accounts-record-create";
 import { createAccountsRelatedLists } from "./accounts-related-lists";
 export type AccountRecordScreenProps = Omit<RecordDetailScreenProps, "buildRelatedLists">;
@@ -94,6 +95,8 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
             openDealCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
           onQuotesNew: () =>
             openQuoteCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
+          onSalesOrdersNew: () =>
+            openSalesOrderCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
           onInvoicesNew: () =>
             openInvoiceCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
         },

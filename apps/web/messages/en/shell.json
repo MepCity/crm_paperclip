@@ -120,5 +120,9 @@
   "profiles": "Profiles",
   "roles": "Roles and Sharing",
   "field-permissions": "Field Permissions",
-  "usersAndControl": "Users and Control"
+  "usersAndControl": "Users and Control",
+  "vendor": "Vendor",
+  "priceBook": "Price Book",
+  "salesOrder": "Sales Order",
+  "purchaseOrder": "Purchase Order"
 }

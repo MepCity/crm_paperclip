@@ -1,10 +1,14 @@
 "use client";
 
 import { productLineDefaults } from "@crm/core/records/line-items";
-import { useMemo } from "react";
+import { priceBookUnitPrice } from "@crm/core/records/price-books";
+import type { TaxDefinition } from "@crm/core/records/tax";
+import { useEffect, useMemo, useRef } from "react";
 import { Icons } from "@/components/ui/icon";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useModulePermission } from "@/lib/access";
+import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import {
   emptyRow,
@@ -18,6 +22,7 @@ import {
 import "./line-items.css";
 import { formatMoney } from "./money";
 import { DiscountPopup, TaxPopup } from "./popups";
+import { PriceBookPicker } from "./price-book-picker";
 import { ProductPicker } from "./product-picker";
 
 export interface LineItemEditorProps {
@@ -25,6 +30,8 @@ export interface LineItemEditorProps {
   title: string;
   rows: readonly LineRow[];
   header: HeaderState;
+  /** Taxes of the organisation. */
+  taxes: readonly TaxDefinition[];
   disabled?: boolean;
   /** Error text keyed `Field`, `[i].Field` as the service returns them. */
   errors?: Readonly<Record<string, string>>;
@@ -38,6 +45,7 @@ export function LineItemEditor({
   title,
   rows,
   header,
+  taxes,
   disabled,
   errors = {},
   onRowsChange,
@@ -45,7 +53,39 @@ export function LineItemEditor({
 }: LineItemEditorProps) {
   const format = useFormat();
   const t = useUiTranslations();
-  const live = useMemo(() => liveTotals(rows, header, format), [rows, header, format]);
+  const service = useOptionalClientRecordService();
+  const mayUseBooks = useModulePermission("Price_Books", "view") && Boolean(service?.priceBooksOf);
+  const live = useMemo(
+    () => liveTotals(rows, header, format, taxes),
+    [rows, header, format, taxes],
+  );
+  const latest = useRef(rows);
+  useEffect(() => {
+    latest.current = rows;
+  }, [rows]);
+  const booksOf = (productId: string) =>
+    service?.priceBooksOf?.(productId) ?? Promise.resolve({ listPrice: null, books: [] });
+
+  /** A price from a price book follows the quantity. The service calculates it again on save. */
+  async function reprice(key: string, productId: string, bookId: string, quantity: string) {
+    const value = parseNumber(quantity, format);
+    if (!value || !(value > 0)) return;
+    const offer = await booksOf(productId).catch(() => null);
+    const book = offer?.books.find((candidate) => candidate.id === bookId);
+    if (!book || offer?.listPrice == null) return;
+    const listPrice = numberText(priceBookUnitPrice(book, offer.listPrice, value), format);
+    // Only when the row still asks for this price; it may have changed while the answer came.
+    onRowsChange(
+      latest.current.map((row) =>
+        row.key === key &&
+        row.quantity === quantity &&
+        row.priceBook?.id === bookId &&
+        row.product?.id === productId
+          ? { ...row, listPrice }
+          : row,
+      ),
+    );
+  }
   const totals = live.totals;
 
   function patch(index: number, change: Partial<LineRow>) {
@@ -132,15 +172,19 @@ export function LineItemEditor({
                     disabled={disabled}
                     invalid={Boolean(rowError(index, "Product_Name"))}
                     onPick={(product) => {
-                      const defaults = productLineDefaults(product, {
-                        Quantity: parseNumber(row.quantity, format) ?? undefined,
-                      });
+                      const defaults = productLineDefaults(
+                        product,
+                        { Quantity: parseNumber(row.quantity, format) ?? undefined },
+                        taxes,
+                      );
                       patch(index, {
                         product: defaults.Product_Name,
                         description: defaults.Description ?? "",
                         listPrice: numberText(defaults.List_Price, format),
                         quantity: numberText(defaults.Quantity, format),
                         taxes: (defaults.Line_Tax ?? []).map((tax) => tax.name),
+                        rates: undefined,
+                        priceBook: null,
                       });
                     }}
                   />
@@ -159,7 +203,12 @@ export function LineItemEditor({
                     aria-invalid={Boolean(rowError(index, "Quantity")) || undefined}
                     disabled={disabled}
                     value={row.quantity}
-                    onChange={(event) => patch(index, { quantity: event.target.value })}
+                    onChange={(event) => {
+                      const quantity = event.target.value;
+                      patch(index, { quantity });
+                      if (row.priceBook && row.product)
+                        void reprice(row.key, row.product.id, row.priceBook.id, quantity);
+                    }}
                   />
                   {rowError(index, "Quantity") && (
                     <p className="line-items__error" role="alert">
@@ -176,8 +225,32 @@ export function LineItemEditor({
                     aria-invalid={Boolean(rowError(index, "List_Price")) || undefined}
                     disabled={disabled}
                     value={row.listPrice}
-                    onChange={(event) => patch(index, { listPrice: event.target.value })}
+                    onChange={(event) =>
+                      patch(index, { listPrice: event.target.value, priceBook: null })
+                    }
                   />
+                  {row.product && mayUseBooks ? (
+                    <PriceBookPicker
+                      label={rowLabel("commerce.priceBooks.choose", index)}
+                      quantity={parseNumber(row.quantity, format) || 1}
+                      disabled={disabled}
+                      load={() => booksOf(row.product?.id ?? "")}
+                      onPick={(book, price) =>
+                        patch(index, {
+                          listPrice: numberText(price, format),
+                          priceBook: { module: "Price_Books", id: book.id, name: book.name },
+                        })
+                      }
+                    />
+                  ) : null}
+                  {row.priceBook ? (
+                    <p className="line-items__menu-note">{row.priceBook.name}</p>
+                  ) : null}
+                  {rowError(index, "Price_Book_Name") && (
+                    <p className="line-items__error" role="alert">
+                      {rowError(index, "Price_Book_Name")}
+                    </p>
+                  )}
                   {rowError(index, "List_Price") && (
                     <p className="line-items__error" role="alert">
                       {rowError(index, "List_Price")}
@@ -208,6 +281,8 @@ export function LineItemEditor({
                   <TaxPopup
                     label={rowLabel("records.print.tax", index)}
                     selected={row.taxes}
+                    taxes={taxes}
+                    rates={row.rates}
                     product={row.product}
                     amount={computed?.Tax ?? null}
                     disabled={disabled}
@@ -289,6 +364,8 @@ export function LineItemEditor({
             <TaxPopup
               label={t("records.print.tax")}
               selected={header.taxes}
+              taxes={taxes}
+              rates={header.rates}
               amount={totals?.Tax ?? null}
               disabled={disabled}
               onChange={(taxes) => onHeaderChange({ ...header, taxes })}

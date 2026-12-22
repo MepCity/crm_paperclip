@@ -2,10 +2,45 @@
 
 import { formatCurrency, formatDate, formatNumber } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { PrintToolbar } from "./print-toolbar";
 import "./print-page.css";
+
+/** What differs between the printed documents; everything else has the same field names. */
+const DOCUMENTS = {
+  Quotes: {
+    items: "Quoted_Items",
+    number: "Quote_Number",
+    heading: "records.print.quoteNumber",
+    dates: { Valid_Till: "records.print.validTill" },
+  },
+  Sales_Orders: {
+    items: "Ordered_Items",
+    number: "SO_Number",
+    heading: "records.print.salesOrderNumber",
+    dates: { Due_Date: "records.print.dueDate" },
+  },
+  Purchase_Orders: {
+    items: "Purchase_Items",
+    number: "PO_Number",
+    heading: "records.print.purchaseOrderNumber",
+    dates: { PO_Date: "records.print.orderDate", Due_Date: "records.print.dueDate" },
+  },
+  Invoices: {
+    items: "Invoiced_Items",
+    number: "Invoice_Number",
+    heading: "records.print.invoiceNumber",
+    dates: { Invoice_Date: "records.print.invoiceDate", Due_Date: "records.print.dueDate" },
+  },
+} as const satisfies Record<
+  string,
+  { items: string; number: string; heading: MessageKey; dates: Record<string, MessageKey> }
+>;
+
+export const isPrintedDocument = (module: string): module is keyof typeof DOCUMENTS =>
+  Object.hasOwn(DOCUMENTS, module);
 
 interface InventoryRecordPrintProps {
   orgSlug: string;
@@ -66,28 +101,24 @@ export function InventoryRecordPrint({
   orgFormat,
 }: InventoryRecordPrintProps) {
   const t = useUiTranslations();
-  const isQuote = definition.apiName === "Quotes";
+  const document = isPrintedDocument(definition.apiName)
+    ? DOCUMENTS[definition.apiName]
+    : DOCUMENTS.Invoices;
   const fields = record.fields;
 
-  const recordNumber = (isQuote ? fields.Quote_Number : fields.Invoice_Number) as
-    | string
-    | undefined;
+  const recordNumber = (fields[document.number] as string | null) ?? undefined;
   const subject = (fields.Subject as string) ?? "";
-  const validTill =
-    isQuote && fields.Valid_Till ? formatDate(fields.Valid_Till as string, orgFormat) : null;
-  const invoiceDate =
-    !isQuote && fields.Invoice_Date ? formatDate(fields.Invoice_Date as string, orgFormat) : null;
-  const dueDate =
-    !isQuote && fields.Due_Date ? formatDate(fields.Due_Date as string, orgFormat) : null;
+  const dates = Object.entries(document.dates).flatMap(([name, label]) =>
+    fields[name] ? [{ label, value: formatDate(fields[name] as string, orgFormat) }] : [],
+  );
 
   const account = referenceName(fields.Account_Name);
   const contact = referenceName(fields.Contact_Name);
+  const vendor = referenceName(fields.Vendor_Name);
   const billing = addressLines(fields, "Billing");
   const shipping = addressLines(fields, "Shipping");
 
-  const rawLines = (isQuote ? fields.Quoted_Items : fields.Invoiced_Items) as
-    | LineItemRow[]
-    | undefined;
+  const rawLines = fields[document.items] as unknown as LineItemRow[] | undefined;
   const lines: LineItemRow[] = Array.isArray(rawLines) ? rawLines : [];
 
   const subTotal = (fields.Sub_Total as number) ?? 0;
@@ -111,37 +142,29 @@ export function InventoryRecordPrint({
         </div>
         <div className="print-page__doc-meta">
           <div className="print-page__doc-num">
-            {t(isQuote ? "records.print.quoteNumber" : "records.print.invoiceNumber", {
-              number: recordNumber ?? record.id,
-            })}
+            {t(document.heading, { number: recordNumber ?? record.id })}
           </div>
-          {validTill && (
-            <div className="mt-1 text-sm text-text-muted">
-              <span className="font-semibold">{t("records.print.validTill")}: </span>
-              {validTill}
+          {dates.map(({ label, value }) => (
+            <div key={label} className="mt-1 text-sm text-text-muted">
+              <span className="font-semibold">{t(label)}: </span>
+              {value}
             </div>
-          )}
-          {invoiceDate && (
-            <div className="mt-1 text-sm text-text-muted">
-              <span className="font-semibold">{t("records.print.invoiceDate")}: </span>
-              {invoiceDate}
-            </div>
-          )}
-          {dueDate && (
-            <div className="text-sm text-text-muted">
-              <span className="font-semibold">{t("records.print.dueDate")}: </span>
-              {dueDate}
-            </div>
-          )}
+          ))}
         </div>
       </div>
 
-      {(account || contact) && (
+      {(account || contact || vendor) && (
         <div className="mb-4 text-sm">
           {account && (
             <div>
               <span className="font-semibold">{t("records.print.accountName")}: </span>
               {account}
+            </div>
+          )}
+          {vendor && (
+            <div>
+              <span className="font-semibold">{t("records.print.vendorName")}: </span>
+              {vendor}
             </div>
           )}
           {contact && (

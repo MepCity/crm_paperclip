@@ -90,14 +90,18 @@ export function openCaseCreateWithContact(
   navigate(moduleCreatePath(orgSlug, "Cases"));
 }
 
-export function openQuoteCreateWithContact(
+type DocumentModule = "Quotes" | "Sales_Orders";
+
+/** Every document made from this record starts with the same names. */
+function openDocumentCreate(
+  module: DocumentModule,
   orgSlug: string,
   contact: Pick<RecordData, "id" | "fields">,
   navigate: (path: string) => void,
 ): void {
   const account = accountLookupOfContact(contact.fields);
   writeRecordCreatePrefill(orgSlug, {
-    module: "Quotes",
+    module,
     fields: {
       Contact_Name: {
         module: "Contacts",
@@ -107,7 +111,23 @@ export function openQuoteCreateWithContact(
       ...(account ? { Account_Name: account } : {}),
     },
   });
-  navigate(moduleCreatePath(orgSlug, "Quotes"));
+  navigate(moduleCreatePath(orgSlug, module));
+}
+
+export function openQuoteCreateWithContact(
+  orgSlug: string,
+  contact: Pick<RecordData, "id" | "fields">,
+  navigate: (path: string) => void,
+): void {
+  openDocumentCreate("Quotes", orgSlug, contact, navigate);
+}
+
+export function openSalesOrderCreateWithContact(
+  orgSlug: string,
+  contact: Pick<RecordData, "id" | "fields">,
+  navigate: (path: string) => void,
+): void {
+  openDocumentCreate("Sales_Orders", orgSlug, contact, navigate);
 }
 
 export function openInvoiceCreateWithContact(
@@ -128,4 +148,23 @@ export function openInvoiceCreateWithContact(
     },
   });
   navigate(moduleCreatePath(orgSlug, "Invoices"));
+}
+
+/** A purchase order names a vendor, not an account. */
+export function openPurchaseOrderCreateWithContact(
+  orgSlug: string,
+  contact: Pick<RecordData, "id" | "fields">,
+  navigate: (path: string) => void,
+): void {
+  writeRecordCreatePrefill(orgSlug, {
+    module: "Purchase_Orders",
+    fields: {
+      Contact_Name: {
+        module: "Contacts",
+        id: contact.id,
+        name: contactDisplayName(contact.fields),
+      },
+    },
+  });
+  navigate(moduleCreatePath(orgSlug, "Purchase_Orders"));
 }

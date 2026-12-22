@@ -50,14 +50,7 @@ const initialFieldLabels = [
   "Vendor Name",
 ];
 
-const fieldModuleKeys: Readonly<Record<string, ModuleKey>> = {
-  "Vendor Name": "P2",
-};
-
 function editor(field: FieldDefinition, input: Input): FilterEditorDefinition | undefined {
-  if (field.apiName === "Vendor_Name") {
-    return undefined;
-  }
   const special =
     field.apiName === "Connected_To__s" ? "multilookup" : field.apiName === "Tag" ? "tag" : null;
   if (
@@ -154,12 +147,10 @@ export function buildProductsFilterGroups(input: Input): readonly FilterGroup[] 
       items: [...initialFieldLabels, ...remaining].map((label, index) => {
         const field = labels.get(label);
         const definition = field ? editor(field, input) : undefined;
-        const laterModule = fieldModuleKeys[label];
         return {
           id: field?.apiName ?? `field-${index}`,
           label,
           ...(definition ? { editor: definition } : { disabled: true }),
-          ...(laterModule ? { laterModule } : {}),
         };
       }),
     },

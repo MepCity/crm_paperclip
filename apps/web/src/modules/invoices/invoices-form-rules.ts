@@ -33,17 +33,16 @@ export const INVOICES_FORM_OMITTED_FIELDS = [
   "Last_Activity_Time",
   "Locked__s",
   "Connected_To__s",
-  "Sales_Order",
   "Tag",
   "nearby_distance__s",
   "Discount_Percentage",
   "Header_Tax",
+  "Header_Tax_Rates",
 ] as const;
 
-/** Spec field order for Invoice Information (research/specs/invoices.md section 2); Sales Order is
- * hidden. */
+/** Spec field order for Invoice Information (research/specs/invoices.md section 2). */
 export const INVOICES_FORM_INFORMATION_COLUMNS = [
-  ["Owner", "Subject", "Invoice_Date", "Due_Date", "Purchase_Order"],
+  ["Owner", "Subject", "Invoice_Date", "Due_Date", "Sales_Order", "Purchase_Order"],
   ["Excise_Duty", "Sales_Commission", "Status", "Account_Name", "Contact_Name", "Deal_Name__s"],
 ] as const;
 

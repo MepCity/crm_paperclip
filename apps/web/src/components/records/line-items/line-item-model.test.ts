@@ -1,4 +1,5 @@
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
+import { organisationTaxes } from "@crm/core/records/tax";
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_HEADER,
@@ -37,6 +38,7 @@ describe("line item model", () => {
         adjustment: "-0,5",
       },
       DOTTED,
+      organisationTaxes,
     );
     // r1: 200-20=180 +36 vat=216; r2: 200-20=180; r3: 50 → sub 446; -10 + -0.5 = 435.5
     expect(live.totals?.Sub_Total).toBe(446);
@@ -45,8 +47,10 @@ describe("line item model", () => {
   });
 
   it("recomputes when a quantity changes", () => {
-    const first = liveTotals([row({})], EMPTY_HEADER, DOTTED).totals?.Grand_Total;
-    const second = liveTotals([row({ quantity: "3" })], EMPTY_HEADER, DOTTED).totals?.Grand_Total;
+    const first = liveTotals([row({})], EMPTY_HEADER, DOTTED, organisationTaxes).totals
+      ?.Grand_Total;
+    const second = liveTotals([row({ quantity: "3" })], EMPTY_HEADER, DOTTED, organisationTaxes)
+      .totals?.Grand_Total;
     expect([first, second]).toEqual([200, 300]);
   });
 
@@ -54,6 +58,7 @@ describe("line item model", () => {
     const value = rowsToValue(
       [row({ discountMode: "percent", discountValue: "5", taxes: ["Vat"] })],
       DOTTED,
+      organisationTaxes,
     );
     expect(value[0]).toMatchObject({ Discount_Percentage: 5, Quantity: 2, List_Price: 100 });
     expect(rowsFromValue(value, DOTTED)[0]).toMatchObject({
@@ -89,8 +94,13 @@ describe("line item model", () => {
     const typed = [row({ quantity: "2.500", listPrice: "12,5", discountValue: "1.250,50" })];
     const header = { ...EMPTY_HEADER, adjustment: "-1.000,25" };
     expect(validateLineItems(typed, header, DOTTED)).toEqual({});
-    expect(rowsToValue(typed, DOTTED)[0]).toMatchObject({ Quantity: 2500, List_Price: 12.5 });
-    expect(liveTotals(typed, header, DOTTED).totals?.Grand_Total).toBe(28_999.25);
+    expect(rowsToValue(typed, DOTTED, organisationTaxes)[0]).toMatchObject({
+      Quantity: 2500,
+      List_Price: 12.5,
+    });
+    expect(liveTotals(typed, header, DOTTED, organisationTaxes).totals?.Grand_Total).toBe(
+      28_999.25,
+    );
   });
 
   it("reports text that is not a number instead of saving another number", () => {
@@ -108,10 +118,14 @@ describe("line item model", () => {
   });
 
   it("shows a stored value so that reading it back gives the same number", () => {
-    const value = rowsToValue([row({ quantity: "1234,5", listPrice: "0,000123456" })], DOTTED);
+    const value = rowsToValue(
+      [row({ quantity: "1234,5", listPrice: "0,000123456" })],
+      DOTTED,
+      organisationTaxes,
+    );
     const again = rowsFromValue(value, DOTTED);
     expect(again[0]).toMatchObject({ quantity: "1234,5", listPrice: "0,000123456" });
-    expect(rowsToValue(again, DOTTED)[0]).toMatchObject({
+    expect(rowsToValue(again, DOTTED, organisationTaxes)[0]).toMatchObject({
       Quantity: 1234.5,
       List_Price: 0.000123456,
     });

@@ -1,5 +1,6 @@
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { relatedRecordsList } from "../inventory/related-lists";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type { RelatedListDefinition, RelatedListRailChromeDefinition } from "../types";
@@ -29,6 +30,7 @@ export const quotesRelatedLists: readonly RelatedListDefinition[] = [
     targetId: "related-list-notes",
     emptyStateText: english.records.chrome.noRecords,
   },
+  relatedRecordsList("Sales_Orders", "Quote_Name", 1.5),
   {
     id: "attachments",
     renderCard: attachmentsCard("Quotes"),

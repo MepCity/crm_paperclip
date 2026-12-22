@@ -13,7 +13,10 @@ export function parentActivitiesBody(
     | "Cases"
     | "Products"
     | "Quotes"
-    | "Invoices",
+    | "Invoices"
+    | "Sales_Orders"
+    | "Purchase_Orders"
+    | "Vendors",
   variant: "open" | "closed",
 ): NonNullable<RelatedListDefinition["renderBody"]> {
   return ({ record, recordPath }) =>

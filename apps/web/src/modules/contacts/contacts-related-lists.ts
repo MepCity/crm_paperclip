@@ -12,6 +12,7 @@ import { WebformUsageCardBody } from "@/components/records/webforms/webform-usag
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
 import { emailsCard } from "../emails/record-card";
+import { relatedRecordsBody } from "../inventory/related-lists";
 import { type CrmTranslate, englishCrm } from "../leads/crm-i18n";
 import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
@@ -27,6 +28,8 @@ export interface ContactsRelatedListHandlers {
   onCasesNew?: () => void;
   onQuotesNew?: () => void;
   onInvoicesNew?: () => void;
+  onSalesOrdersNew?: () => void;
+  onPurchaseOrdersNew?: () => void;
   onAddCampaigns?: () => void;
 }
 
@@ -335,9 +338,10 @@ export function createContactsRelatedLists(
           id: "new-sales-order",
           label: t("records.chrome.new"),
           type: "button",
-          moduleKey: "P2",
+          onAction: handlers.onSalesOrdersNew,
         },
       ],
+      renderBody: relatedRecordsBody("Sales_Orders", "Contact_Name"),
       emptyStateText: t("records.chrome.noRecords"),
     },
     {
@@ -357,9 +361,10 @@ export function createContactsRelatedLists(
           id: "new-purchase-order",
           label: t("records.chrome.new"),
           type: "button",
-          moduleKey: "P2",
+          onAction: handlers.onPurchaseOrdersNew,
         },
       ],
+      renderBody: relatedRecordsBody("Purchase_Orders", "Contact_Name"),
       emptyStateText: t("records.chrome.noRecords"),
     },
     {

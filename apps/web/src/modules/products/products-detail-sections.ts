@@ -10,7 +10,7 @@ export function buildProductsBusinessCardFields(
 }
 
 /**
- * Sections come from the service layout. Vendor_Name is hidden per ADR 0016 §8.
+ * Sections come from the service layout.
  * 1-column sections and Description Information span the full width.
  */
 export function buildProductsDetailSections(
@@ -22,7 +22,6 @@ export function buildProductsDetailSections(
     const fields: DetailFieldEntry[] = [];
     section.columns.forEach((column, index) => {
       for (const name of column) {
-        if (name === "Vendor_Name") continue;
         const field = byName.get(name);
         if (!field?.views.view || !Object.hasOwn(record.fields, name)) continue;
         const timestamp =

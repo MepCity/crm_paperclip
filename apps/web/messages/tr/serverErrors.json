@@ -104,6 +104,21 @@
     "viewSortUnknown": "Görünüm bu alana göre sıralanamaz.",
     "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
     "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
-    "requiredField": "Bu alan zorunludur."
+    "requiredField": "Bu alan zorunludur.",
+    "taxLimit": "En fazla {max} vergi tanımlayabilirsiniz.",
+    "taxName": "En fazla {max} karakterlik bir ad girin.",
+    "taxNameTaken": "Bu vergi adı zaten var.",
+    "taxRate": "0 ile 100 arasında, en fazla 3 ondalıklı bir oran girin.",
+    "taxInUse": "{tax} ürünlerde kullanılıyor. Önce ürünlerden kaldırın.",
+    "priceRangeCount": "1 ile {max} arasında aralık ekleyin.",
+    "priceRangeWhole": "0 veya daha büyük bir tam sayı girin.",
+    "priceRangeOrder": "Bitiş, başlangıçtan küçük olamaz.",
+    "priceRangeDiscount": "Yüzde 0 ile 100 arasında bir indirim girin.",
+    "priceRangeOverlap": "Bu aralık başka bir aralıkla çakışıyor. {start} ile başlatın.",
+    "priceRangeGap": "Bu aralıktan önce boşluk var. {start} ile başlatın.",
+    "priceBookInactive": "Bu fiyat listesi etkin değil.",
+    "priceBookProduct": "Bu fiyat listesi ürünü içermiyor.",
+    "conversionTarget": "Bu kayıt o modüle dönüştürülemez.",
+    "alreadyConverted": "Bu kayıt daha önce dönüştürülmüş."
   }
 }

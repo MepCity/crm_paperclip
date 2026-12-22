@@ -1,6 +1,7 @@
 import type { CustomizationService } from "@crm/core/customization";
 import { errorText, NotFoundError } from "@crm/core/errors";
 import type {
+  ConvertibleModule,
   ConvertLeadInput,
   ConvertLeadResult,
   ConvertTarget,
@@ -11,6 +12,7 @@ import type {
   RecordWriteOptions,
   SearchQuery,
   SortSpec,
+  TaxDefinition,
   ViewUserState,
   ViewUserStateChange,
 } from "@crm/core/records";
@@ -125,6 +127,8 @@ function sourcesOf(value: unknown): Record<string, string> {
   if (Object.values(sources).some((id) => typeof id !== "string")) invalid("sources");
   return sources as Record<string, string>;
 }
+const isConvertible = (module: string): module is ConvertibleModule =>
+  module === "Quotes" || module === "Sales_Orders";
 // Match the existing long-text field limit without narrowing searches to short labels.
 export const MAX_SEARCH_LENGTH = 2000;
 async function restrictions(
@@ -309,9 +313,11 @@ export const operations = {
     async run({ records, afterLeadConvert }, input) {
       const module = moduleOf(input);
       await records.getModule(module);
-      if (module === "Quotes") {
-        if (!records.convertQuoteToInvoice) invalid("module", "Quote conversion is not supported.");
-        return ok({ id: await records.convertQuoteToInvoice(recordIdOf(input)) });
+      if (isConvertible(module)) {
+        const target = input.query.target ?? "Invoices";
+        if (!records.convertDocument) invalid("module", "Document conversion is not supported.");
+        if (target !== "Invoices" && target !== "Sales_Orders") invalid("target");
+        return ok({ id: await records.convertDocument(module, recordIdOf(input), target) });
       }
       if (module !== "Leads") invalid("module", "Only leads can be converted.");
       const body = object(await bodyOf(input), "convert");
@@ -330,6 +336,41 @@ export const operations = {
       const result = await records.convertLead(leadId, request, ...writeOptions(body));
       await afterLeadConvert?.(leadId, result);
       return ok(result);
+    },
+  },
+  conversionTargets: {
+    method: "GET",
+    path: "/crm/v2.2/{module}/{recordId}/actions/convert",
+    async run({ records }, input) {
+      const module = moduleOf(input);
+      if (!isConvertible(module)) return ok({ targets: [] });
+      return ok({
+        targets: (await records.conversionTargets?.(module, recordIdOf(input))) ?? [],
+      });
+    },
+  },
+  priceBooks: {
+    method: "GET",
+    path: "/crm/v2.2/{module}/{recordId}/price_books",
+    async run({ records }, input) {
+      if (moduleOf(input) !== "Products" || !records.priceBooksOf) invalid("module");
+      return ok(await records.priceBooksOf(recordIdOf(input)));
+    },
+  },
+  taxes: {
+    method: "GET",
+    path: "/crm/v2.2/org/taxes",
+    async run({ records }) {
+      return ok({ taxes: (await records.listTaxes?.()) ?? [] });
+    },
+  },
+  saveTaxes: {
+    method: "PUT",
+    path: "/crm/v2.2/org/taxes",
+    async run({ records }, input) {
+      const { taxes } = object(await bodyOf(input), "taxes");
+      if (!Array.isArray(taxes) || !records.saveTaxes) invalid("taxes");
+      return ok({ taxes: await records.saveTaxes(taxes as TaxDefinition[]) });
     },
   },
   deduplicate: {

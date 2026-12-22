@@ -52,6 +52,7 @@ describe("line item views", () => {
           title="Quoted Items"
           rows={[row]}
           header={EMPTY_HEADER}
+          taxes={[]}
           onRowsChange={(next) => calls.push(next)}
           onHeaderChange={() => {}}
         />

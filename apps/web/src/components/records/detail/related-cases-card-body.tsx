@@ -1,6 +1,6 @@
 "use client";
 
-import type { Criteria, RecordData, RecordId } from "@crm/core/records";
+import type { Criteria, ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
@@ -24,8 +24,8 @@ const LIST_PAGE_SIZE = 100;
 const CASES_CARD_COLUMNS = ["Subject", "Case_Number", "Status", "Priority", "Owner"] as const;
 
 export interface RelatedCasesCardBodyProps {
-  /** Solutions lists use the same table over their own module, columns and title. */
-  module?: "Cases" | "Solutions";
+  /** Other modules use the same table with their own columns and title. */
+  module?: ModuleApiName;
   columns?: readonly string[];
   titleField?: string;
   managerRecord: RecordData;
@@ -120,7 +120,7 @@ export function RelatedCasesCardBody({
           <tr className="border-b border-panel-border text-left text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold">
-                {fieldLabels.getFieldLabel("Cases", field)}
+                {fieldLabels.getFieldLabel(module, field)}
               </th>
             ))}
           </tr>

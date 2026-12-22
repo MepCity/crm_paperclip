@@ -111,11 +111,11 @@ test("related lists are limited to features with a backing implementation", () =
   ]);
 });
 
-test("header commands include convert with invoice menu, print preview, and edit", async () => {
+test("header commands include convert with both targets, print preview, and edit", async () => {
   const record: RecordData = { id: "q1", fields: { Subject: "Quote 1" } };
   let confirmedRequest: HeaderConfirmRequest | null = null;
   const navigate = vi.fn();
-  const convertQuoteToInvoice = vi.fn().mockResolvedValue("inv-99");
+  const convertTo = vi.fn().mockResolvedValue("inv-99");
 
   const commands = quotesScreenDefinition.detail.buildHeaderCommands?.(record, {
     editHref: "/crm/test/tab/Quotes/q1/edit",
@@ -126,16 +126,16 @@ test("header commands include convert with invoice menu, print preview, and edit
       confirmedRequest = req;
     },
     save: vi.fn(),
-    convertQuoteToInvoice,
+    convertTo,
+    convertTargets: ["Sales_Orders", "Invoices"],
   });
 
   expect(commands).toBeDefined();
   expect(commands?.map((c) => c.id)).toEqual(["convert", "print-preview", "edit"]);
   const convertCommand = commands?.find((c) => c.id === "convert");
-  expect(convertCommand?.menu).toHaveLength(1);
-  expect(convertCommand?.menu?.[0]?.label).toBe("Invoice");
+  expect(convertCommand?.menu?.map((item) => item.label)).toEqual(["Sales Order", "Invoice"]);
 
-  convertCommand?.menu?.[0]?.onAction();
+  convertCommand?.menu?.[1]?.onAction();
   const request = confirmedRequest as unknown as HeaderConfirmRequest;
   expect(request).toMatchObject({
     title: "Convert Quote",
@@ -143,8 +143,23 @@ test("header commands include convert with invoice menu, print preview, and edit
   });
 
   await request.onConfirm();
-  expect(convertQuoteToInvoice).toHaveBeenCalled();
+  expect(convertTo).toHaveBeenCalledWith("Invoices");
   expect(navigate).toHaveBeenCalledWith("/crm/test/tab/Invoices/inv-99");
+});
+
+test("a quote with nothing left to convert to has no Convert button", () => {
+  const commands = quotesScreenDefinition.detail.buildHeaderCommands?.(
+    { id: "q1", fields: {} },
+    {
+      editHref: "/edit",
+      navigate: vi.fn(),
+      confirm: vi.fn(),
+      save: vi.fn(),
+      convertTo: vi.fn(),
+      convertTargets: [],
+    },
+  );
+  expect(commands?.map((command) => command.id)).toEqual(["edit"]);
 });
 
 test("the More menu names this module, not Accounts", () => {

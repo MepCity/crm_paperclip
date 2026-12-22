@@ -12,10 +12,39 @@
     "conversionFailed": "Dönüştürme başarısız oldu",
     "conversionUnsupported": "Teklif dönüştürme desteklenmiyor.",
     "emptyHeading": "Müşteri tekliflerini yönetin",
-    "emptyDescription": "Teklifler, talep edilen ürünlerin belirli bir süre içinde üzerinde anlaşılan fiyattan teslim edilmesine yönelik anlaşmalardır."
+    "emptyDescription": "Teklifler, talep edilen ürünlerin belirli bir süre içinde üzerinde anlaşılan fiyattan teslim edilmesine yönelik anlaşmalardır.",
+    "convertOrderMessage": "Bu Teklifi Siparişe dönüştürmek istediğinizden emin misiniz?"
   },
   "invoices": {
     "emptyHeading": "Fatura Oluştur",
     "emptyDescription": "Faturalar, teslim anında mal veya hizmetler için satıcı tarafından düzenlenen belgelerdir."
+  },
+  "vendors": {
+    "heading": "Tedarikçilerinizi yönetin",
+    "text": "Tedarikçiler, ürün ve hizmet satın aldığınız firmalardır."
+  },
+  "priceBooks": {
+    "heading": "Fiyat listeleri oluşturun",
+    "text": "Fiyat listesi, satılan miktara göre ürünün liste fiyatından indirim uygular.",
+    "choose": "Fiyat Listesi Seç",
+    "search": "Fiyat listesi ara",
+    "none": "Bu ürün için fiyat listesi bulunamadı.",
+    "remove": "Fiyat listesini kaldır",
+    "from": "Başlangıç Miktarı",
+    "to": "Bitiş Miktarı",
+    "discount": "İndirim (%)",
+    "add": "Ekle",
+    "removeRange": "{n}. aralığı kaldır",
+    "rowField": "{field} {n}"
+  },
+  "salesOrders": {
+    "heading": "Satış siparişlerini yönetin",
+    "text": "Satış siparişleri, müşterinin neyi, hangi fiyata ve ne zamana kadar aldığını onaylar.",
+    "convertTitle": "Siparişi Dönüştür",
+    "convertMessage": "Bu Siparişi Faturaya dönüştürmek istediğinizden emin misiniz?"
+  },
+  "purchaseOrders": {
+    "heading": "Satın alma siparişlerini yönetin",
+    "text": "Satın alma siparişleri, hangi ürünleri hangi fiyata aldığınızı tedarikçiye bildirir."
   }
 }

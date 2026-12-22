@@ -5,14 +5,28 @@ export function orgBasePath(orgSlug: string): string {
   return `${CRM_ORG_PATH_PREFIX}/${encodeURIComponent(orgSlug)}`;
 }
 
+/** Modules whose address differs from their API name. */
+const MODULE_TABS: Readonly<Record<string, string>> = {
+  Events: "Meetings",
+  Price_Books: "PriceBooks",
+  Sales_Orders: "SalesOrders",
+  Purchase_Orders: "PurchaseOrders",
+};
+
+export function moduleTab(moduleApiName: string): string {
+  return MODULE_TABS[moduleApiName] ?? moduleApiName;
+}
+
 export function moduleTabPath(
   orgSlug: string,
   moduleApiName: string,
   ...segments: string[]
 ): string {
-  // Meetings is the only module whose address differs from its API name.
-  const tab = moduleApiName === "Events" ? "Meetings" : moduleApiName;
-  return [orgBasePath(orgSlug), "tab", ...[tab, ...segments].map(encodeURIComponent)].join("/");
+  return [
+    orgBasePath(orgSlug),
+    "tab",
+    ...[moduleTab(moduleApiName), ...segments].map(encodeURIComponent),
+  ].join("/");
 }
 
 export function moduleListDefaultPath(orgSlug: string, moduleApiName: string): string {

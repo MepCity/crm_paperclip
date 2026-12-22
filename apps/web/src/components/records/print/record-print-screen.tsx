@@ -9,7 +9,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import type { ModuleScreenDefinition } from "@/modules/types";
-import { InventoryRecordPrint } from "./inventory-record-print";
+import { InventoryRecordPrint, isPrintedDocument } from "./inventory-record-print";
 import { PrintToolbar } from "./print-toolbar";
 import "./print-page.css";
 
@@ -50,7 +50,7 @@ export function RecordPrintScreen({
     return <div className="print-page" aria-hidden="true" />;
   }
 
-  if (definition.apiName === "Quotes" || definition.apiName === "Invoices") {
+  if (isPrintedDocument(definition.apiName)) {
     return (
       <InventoryRecordPrint
         orgSlug={orgSlug}

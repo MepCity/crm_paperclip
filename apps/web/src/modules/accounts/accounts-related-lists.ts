@@ -10,6 +10,7 @@ import { JourneysCardBody } from "@/components/records/journeys/journeys-card-bo
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
 import { emailsCard } from "../emails/record-card";
+import { relatedRecordsBody } from "../inventory/related-lists";
 import { type CrmTranslate, englishCrm } from "../leads/crm-i18n";
 import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
@@ -34,6 +35,7 @@ export interface AccountsRelatedListHandlers {
   onCasesNew?: () => void;
   onQuotesNew?: () => void;
   onInvoicesNew?: () => void;
+  onSalesOrdersNew?: () => void;
 }
 
 export interface AccountsRelatedListRailDefinition {
@@ -436,9 +438,10 @@ export function createAccountsRelatedLists(
           id: "new-sales-order",
           label: t("records.chrome.new"),
           type: "button",
-          moduleKey: "P2",
+          onAction: handlers.onSalesOrdersNew,
         },
       ],
+      renderBody: relatedRecordsBody("Sales_Orders", "Account_Name"),
       emptyStateText: t("records.chrome.noRecords"),
     },
     {

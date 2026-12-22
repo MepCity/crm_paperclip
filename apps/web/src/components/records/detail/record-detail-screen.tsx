@@ -46,7 +46,8 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import {
-  useConvertQuoteToInvoice,
+  useConversionTargets,
+  useConvertDocument,
   useDeleteRecords,
   useHomeCurrency,
   useModule,
@@ -194,7 +195,8 @@ export function RecordDetailScreen({
   const refreshModuleLists = useRefreshModuleListData(moduleApiName);
   const [series, setSeries] = useState<SeriesInfo | null>(null);
   const [seriesBusy, setSeriesBusy] = useState(false);
-  const convertQuoteToInvoiceMutation = useConvertQuoteToInvoice();
+  const convertDocument = useConvertDocument(moduleApiName, recordId);
+  const convertTargets = useConversionTargets(moduleApiName, recordId);
   const listContext = useModuleListContext(orgSlug, moduleApiName);
   const viewsQueryEnabled = listContext === null;
   const moduleQuery = useModule(moduleApiName);
@@ -748,8 +750,8 @@ export function RecordDetailScreen({
                     setHeaderConfirmError(null);
                     setHeaderConfirm(request);
                   },
-                  convertQuoteToInvoice: () =>
-                    convertQuoteToInvoiceMutation.mutateAsync({ quoteId: recordId }),
+                  convertTo: (target) => convertDocument.mutateAsync(target),
+                  convertTargets,
                 })
               : [
                   ...(rules.headerCommands ?? []),

@@ -120,5 +120,9 @@
   "profiles": "Profiller",
   "roles": "Roller ve Paylaşım",
   "field-permissions": "Alan İzinleri",
-  "usersAndControl": "Kullanıcılar ve Denetim"
+  "usersAndControl": "Kullanıcılar ve Denetim",
+  "vendor": "Tedarikçi",
+  "priceBook": "Fiyat Listesi",
+  "salesOrder": "Sipariş",
+  "purchaseOrder": "Satın Alma Emri"
 }

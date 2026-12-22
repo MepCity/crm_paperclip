@@ -28,6 +28,7 @@ const COLUMNS: Readonly<Record<string, readonly string[]>> = {
   Leads: ["Full_Name", "Company", "Email", "Phone", "Owner"],
   Deals: ["Deal_Name", "Stage", "Amount", "Closing_Date", "Owner"],
   Accounts: ["Account_Name", "Phone", "Website", "Owner"],
+  Price_Books: ["Price_Book_Name", "Active", "Pricing_Model", "Owner"],
 };
 
 export interface LinkedRecordsCardProps {

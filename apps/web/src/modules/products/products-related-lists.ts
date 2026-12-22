@@ -5,6 +5,7 @@ import { RelatedQuotesCardBody } from "@/components/records/detail/related-quote
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { relatedRecordsList } from "../inventory/related-lists";
 import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
@@ -100,14 +101,7 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     ],
     emptyStateText: english.records.chrome.noAttachment,
   },
-  {
-    id: "price-books",
-    title: english.metadata.relatedLists.priceBooks,
-    moduleKey: "P2",
-    order: 4,
-    targetId: "related-list-price-books",
-    emptyStateText: english.records.chrome.noRecords,
-  },
+  linkedRecordsList("Products", "Price_Books", 4),
   {
     id: "open-activities",
     renderBody: parentActivitiesBody("Products", "open"),
@@ -186,6 +180,7 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     targetId: "related-list-quotes",
     emptyStateText: english.records.chrome.noRecords,
   },
+  relatedRecordsList("Sales_Orders", "Ordered_Items.Product_Name", 14.5),
   {
     id: "invoices",
     renderBody: ({ record, recordPath }) =>
