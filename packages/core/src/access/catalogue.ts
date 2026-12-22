@@ -32,6 +32,21 @@ export function isCatalogueModule(value: string): value is ModuleApiName {
   return (MODULE_API_NAMES as readonly string[]).includes(value);
 }
 
+/**
+ * Record-store modules outside the catalogue whose profile gate is their parent module's
+ * (ADR 0017 §4.1). Any other non-catalogue module is denied to non-administrators.
+ */
+export const RECORD_STORE_PARENT_MODULES: Readonly<Record<string, ModuleApiName>> = {
+  DealHistory: "Deals",
+  Contact_Roles: "Deals",
+  Campaign_Members: "Campaigns",
+};
+
+/** The catalogue module whose profile permission covers `module`, or `module` itself. */
+export function profileModuleOf(module: string): string {
+  return RECORD_STORE_PARENT_MODULES[module] ?? module;
+}
+
 /** Never hidden for any profile (ADR 0017 §4.2). */
 export const MANAGED_SYSTEM_FIELDS: readonly string[] = [
   "id",

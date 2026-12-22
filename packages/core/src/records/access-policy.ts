@@ -1,4 +1,4 @@
-import { isCatalogueModule } from "../access/catalogue";
+import { isCatalogueModule, profileModuleOf } from "../access/catalogue";
 import { can, fieldAccess, levelAllows, recordLevel } from "../access/evaluate";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
 import { errorText, ForbiddenError, NotFoundError } from "../errors";
@@ -70,22 +70,12 @@ export interface RecordAccessChecker {
 /** The record store calls Meetings "Events"; the catalogue and snapshot use "Meetings". */
 const catalogueName = (module: string) => (module === "Events" ? "Meetings" : module);
 
-/**
- * Record-store modules outside the catalogue whose profile gate is their parent module's
- * (ADR 0017 §4.1). Any other non-catalogue module is denied to non-administrators.
- */
-const PARENT_MODULE: Readonly<Record<string, string>> = {
-  DealHistory: "Deals",
-  Contact_Roles: "Deals",
-  Campaign_Members: "Campaigns",
-};
-
 /** Profile module-view gate of ADR 0017 §4.1 for a record-store module name (MEP-1516). */
 export function moduleViewAllowed(snapshot: AccessSnapshot, module: string): boolean {
   if (snapshot.profileKind === "administrator") return true;
   if (module === "Notes") return snapshot.permissions.features.notes.view === true;
   if (module === "Attachments") return snapshot.permissions.features.attachments.view === true;
-  const name = PARENT_MODULE[module] ?? catalogueName(module);
+  const name = profileModuleOf(catalogueName(module));
   return isCatalogueModule(name) && can(snapshot, name, "view");
 }
 

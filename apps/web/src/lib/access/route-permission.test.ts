@@ -78,3 +78,33 @@ describe("permissionAllows", () => {
     ).toBe(false);
   });
 });
+
+describe("record-store modules outside the catalogue", () => {
+  const request = (module: string) => ({ params: { module } });
+  const declared = { module: REQUEST_MODULE, action: "view" as const };
+  it("follow their parent module for a standard profile", () => {
+    const std = snapshot("standard");
+    for (const module of ["DealHistory", "Contact_Roles", "Campaign_Members"])
+      expect(permissionAllows(std, declared, request(module))).toBe(true);
+  });
+  it("are refused when the parent module is not viewable", () => {
+    const perms = standardPermissions();
+    perms.modules.Deals = { ...perms.modules.Deals, view: false };
+    perms.modules.Campaigns = { ...perms.modules.Campaigns, view: false };
+    const denied = buildAccessSnapshot({
+      orgId: "o",
+      userId: "u",
+      version: 1,
+      profile: { id: "p", kind: "standard", permissions: perms },
+      fieldRows: [],
+      roles: [{ id: "r", name: "CEO", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: "u", roleId: "r", profileId: "p" }],
+      groupMembers: [],
+      defaults: [],
+      rules: [],
+    });
+    for (const module of ["DealHistory", "Contact_Roles", "Campaign_Members"])
+      expect(permissionAllows(denied, declared, request(module))).toBe(false);
+    expect(permissionAllows(denied, declared, request("Unknown_Module"))).toBe(false);
+  });
+});

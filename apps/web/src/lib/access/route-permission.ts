@@ -5,6 +5,8 @@ import {
   isCatalogueModule,
   type ModuleAction,
   type ProfilePermissions,
+  profileModuleOf,
+  RECORD_STORE_PARENT_MODULES,
 } from "@crm/core/access";
 import { ForbiddenError } from "@crm/core/errors";
 
@@ -99,6 +101,7 @@ export function canonicalModule(value: string): string {
   if (lower === "events") return "Meetings";
   const all = [
     ...CHILD_MODULES,
+    ...Object.keys(RECORD_STORE_PARENT_MODULES),
     "Leads",
     "Contacts",
     "Accounts",
@@ -172,8 +175,10 @@ export function permissionAllows(
           ? f.delete
           : f.create;
   }
-  if (!isCatalogueModule(module)) return false;
-  return can(snapshot, module, permission.action);
+  // Stage history, contact roles and campaign members follow their parent module (ADR 0017 §4.1).
+  const gate = profileModuleOf(module);
+  if (!isCatalogueModule(gate)) return false;
+  return can(snapshot, gate, permission.action);
 }
 
 export function resolveSpec(spec: PermissionSpec, request: PermissionRequest): RoutePermission {
