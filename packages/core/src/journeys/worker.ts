@@ -3,6 +3,7 @@ import { and, eq, lte, sql } from "drizzle-orm";
 import { can, canOnRecord } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { matchesCriteria } from "../approvals/criteria";
+import { dueDateAfter } from "../cadences/delays";
 import { ForbiddenError } from "../errors";
 import {
   type Job,
@@ -296,6 +297,7 @@ export async function executeActionEffect(
           Subject: taskAction.subject,
           Priority: taskAction.priority,
           Status: "Not Started",
+          Due_Date: dueDateAfter(new Date(), taskAction.dueOffsetDays),
           Owner: ownerId,
           ...(isContactOrLead
             ? { Who_Id: { module: instance.recordModule, id: instance.recordId } }
