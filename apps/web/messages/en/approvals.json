@@ -227,5 +227,11 @@
       "reviewFields": "Choose at least one field to review.",
       "updates": "Choose a field and a value for every field update."
     }
+  },
+  "recordNotice": {
+    "waiting": "This record is waiting for approval ({process}).",
+    "approvers": "To be decided by: {names}",
+    "noApprovers": "No approver has been found yet; an administrator has to decide.",
+    "locked": "Only the approvers and administrators can change it until the decision."
   }
 }

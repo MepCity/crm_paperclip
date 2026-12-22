@@ -227,5 +227,11 @@
       "reviewFields": "Gözden geçirilecek en az bir alan seçin.",
       "updates": "Her alan güncellemesi için alan ve değer seçin."
     }
+  },
+  "recordNotice": {
+    "waiting": "Bu kayıt onay bekliyor ({process}).",
+    "approvers": "Karar verecek: {names}",
+    "noApprovers": "Henüz onaylayan bulunamadı; bir yönetici karar vermeli.",
+    "locked": "Karar verilene kadar yalnız onaylayanlar ve yöneticiler değiştirebilir."
   }
 }

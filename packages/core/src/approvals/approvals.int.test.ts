@@ -415,6 +415,32 @@ describe("approval submission and decisions", () => {
     await s.service.assertEditable(s.b, "Deals", ["1"], "update");
   });
 
+  it("tells a record page who decides and what the lock leaves the viewer", async () => {
+    const s = await setup();
+    const process = await makeProcess(s);
+    await s.write(s.b, s.deal("7"));
+    const forSubmitter = await s.service.recordStatus(s.b, "Deals", "7");
+    expect(forSubmitter).toMatchObject({
+      processName: process.name,
+      approvers: [{ id: s.c.userId }],
+      canEdit: false,
+      canDelete: false,
+    });
+    expect(forSubmitter?.approvers[0]?.name).toBeTruthy();
+    expect(await s.service.recordStatus(s.c, "Deals", "7")).toMatchObject({
+      canEdit: true,
+      canDelete: false,
+    });
+    expect(await s.service.recordStatus(s.admin, "Deals", "7")).toMatchObject({
+      canEdit: true,
+      canDelete: true,
+    });
+    expect(await s.service.recordStatus(s.b, "Deals", "other")).toBeNull();
+    const item = await onlyRequest(s, s.c);
+    await s.service.decide(s.c, item.id, "approve");
+    expect(await s.service.recordStatus(s.b, "Deals", "7")).toBeNull();
+  });
+
   it("runs 'any' and 'all' steps, notifies the submitter and applies on-approve updates as the system", async () => {
     const s = await setup();
     await makeProcess(s, {

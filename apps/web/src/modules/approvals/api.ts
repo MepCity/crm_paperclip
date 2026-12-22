@@ -11,6 +11,7 @@ import type {
   HistoryMeta,
   Page,
   ProcessKind,
+  RecordApprovalStatus,
   UpdateProcessInput,
 } from "./types";
 
@@ -160,4 +161,16 @@ export async function reorderProcesses(
       body: { ids },
     }),
   );
+}
+
+export async function fetchRecordApproval(
+  orgSlug: string,
+  module: string,
+  recordId: string,
+): Promise<RecordApprovalStatus | null> {
+  const res = (await apiFetch(
+    orgSlug,
+    `/crm/v2.1/${encodeURIComponent(module)}/${encodeURIComponent(recordId)}/approval`,
+  )) as { approval: RecordApprovalStatus | null } | null;
+  return res?.approval ?? null;
 }

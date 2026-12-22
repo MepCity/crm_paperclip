@@ -49,6 +49,7 @@ import {
   type Page,
   type ProcessKind,
   type ProcessStep,
+  type RecordApprovalStatus,
   type RequestStatus,
   type UserRef,
 } from "./types";
@@ -200,6 +201,48 @@ export class ApprovalService {
       return rows.some((row) => !row.is_approver);
     });
     if (locked) throw new RecordLockedForApprovalError();
+  }
+
+  /**
+   * The open approval of a record, or null. The caller has already checked that the viewer may
+   * read the record; the rights follow the same rule as {@link assertEditable}.
+   */
+  async recordStatus(
+    ctx: OrgContext,
+    module: string,
+    recordId: string,
+  ): Promise<RecordApprovalStatus | null> {
+    return withOrg(ctx, async (tx) => {
+      const request = rowsOf(
+        await tx.execute(
+          sql`SELECT r.id, r.current_step, r.submitted_at, p.name AS process_name
+              FROM approval_requests r
+              JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
+              WHERE r.organization_id = ${ctx.orgId} AND r.kind = 'approval' AND r.status = 'pending'
+                AND r.record_module = ${module} AND r.record_id = ${recordId}
+              LIMIT 1`,
+        ),
+      )[0];
+      if (!request) return null;
+      const approvers = rowsOf(
+        await tx.execute(
+          sql`SELECT a.user_id, u.name FROM approval_request_approvers a
+              JOIN users u ON u.id = a.user_id
+              WHERE a.organization_id = ${ctx.orgId} AND a.request_id = ${String(request.id)}
+                AND a.step = ${Number(request.current_step)} AND a.state = 'pending'
+              ORDER BY u.name, a.user_id`,
+        ),
+      ).map((row) => ({ id: String(row.user_id), name: String(row.name ?? "") }));
+      const admin = ctx.role === "admin";
+      return {
+        requestId: String(request.id),
+        processName: String(request.process_name ?? ""),
+        submittedAt: iso(request.submitted_at),
+        approvers,
+        canEdit: admin || approvers.some((approver) => approver.id === ctx.userId),
+        canDelete: admin,
+      };
+    });
   }
 
   async afterWrite(ctx: OrgContext, event: RecordWriteEvent): Promise<void> {
