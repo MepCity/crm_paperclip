@@ -362,7 +362,7 @@ test.describe("Ads settings and webform attribution", () => {
       "1",
       "1",
       "1",
-      "2,500.00",
+      "2.500,00",
     ]);
     await page.screenshot({ path: join(evidenceDir, "ads-summary-report-1180x703.png") });
 

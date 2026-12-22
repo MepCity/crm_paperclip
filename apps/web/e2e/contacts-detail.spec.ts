@@ -293,11 +293,13 @@ test.describe("Contacts record detail", () => {
     await expect(dialog).toBeVisible();
     const firstDataRow = dialog.locator("tbody tr").first();
     await expect(firstDataRow).toBeVisible();
-    const nameLink = firstDataRow.locator("td").nth(1).getByRole("link");
-    await expect(nameLink).toBeVisible();
-    await expect(nameLink).toHaveAttribute("href", /\/tab\/Accounts\//);
-    const chosenName = (await nameLink.innerText()).trim();
-    await firstDataRow.click();
+    // The name looks like a link but picks: following it would throw the edit away.
+    const nameCell = firstDataRow.locator("td").nth(1);
+    await expect(nameCell).toHaveText(/\S/);
+    await expect(nameCell.getByRole("link")).toHaveCount(0);
+    const chosenName = (await nameCell.innerText()).trim();
+    const chosenId = await firstDataRow.getByRole("radio").inputValue();
+    await nameCell.getByText(chosenName, { exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     const saveMutation = page.waitForResponse(
@@ -310,7 +312,10 @@ test.describe("Contacts record detail", () => {
     await saveMutation;
 
     await expect(accountRow).toContainText(chosenName);
-    await expect(accountRow.getByRole("link", { name: chosenName })).toBeVisible();
+    await expect(accountRow.getByRole("link", { name: chosenName })).toHaveAttribute(
+      "href",
+      new RegExp(`/tab/Accounts/${chosenId}$`),
+    );
     await expect(page.locator("[data-record-header]")).toContainText(chosenName);
     ignoreFailedResponses(pageErrors, [400]);
   });

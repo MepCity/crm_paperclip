@@ -107,9 +107,10 @@ test("Report detail over a module with seeded records displays formatted values"
   const meetingRow = page.getByRole("row").filter({ hasText: "Quarterly Strategy Review" });
   await expect(meetingRow).toBeVisible();
   await expect(meetingRow.getByRole("cell").nth(0)).toHaveText("Quarterly Strategy Review");
-  // The company settings decide pattern, separators and time zone, as on record pages.
-  await expect(meetingRow.getByRole("cell").nth(2)).toHaveText("15.06.2030 9:00 AM");
-  await expect(meetingRow.getByRole("cell").nth(3)).toHaveText("15.06.2030 10:30 AM");
+  // The company settings decide pattern, separators and time zone, as on record pages: the
+  // stored 09:00Z reads 12:00 PM in the organization's default Europe/Istanbul zone.
+  await expect(meetingRow.getByRole("cell").nth(2)).toHaveText("15.06.2030 12:00 PM");
+  await expect(meetingRow.getByRole("cell").nth(3)).toHaveText("15.06.2030 1:30 PM");
   await expect(meetingRow.getByRole("cell").nth(4)).toHaveText("Conference Room Alpha");
 
   // Verify outreach report formatted numbers
@@ -117,7 +118,8 @@ test("Report detail over a module with seeded records displays formatted values"
   const outreachRow = page.getByRole("row").filter({ hasText: "Synthetic Outreach Campaign" });
   await expect(outreachRow).toBeVisible();
   await expect(outreachRow.getByRole("cell").nth(0)).toHaveText("Synthetic Outreach Campaign");
-  await expect(outreachRow.getByRole("cell").nth(1)).toHaveText("2.500");
+  // Whole numbers carry no group sign, as on lists and record pages; money does.
+  await expect(outreachRow.getByRole("cell").nth(1)).toHaveText("2500");
   // Costs and expected answers are not message statistics: untracked metrics stay empty.
   for (let index = 2; index < 9; index++)
     await expect(outreachRow.getByRole("cell").nth(index)).toHaveText("—");

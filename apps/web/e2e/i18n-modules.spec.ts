@@ -1,6 +1,6 @@
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
-import { expect, test } from "./support/test";
+import { expect, ignoreFailedResponses, test } from "./support/test";
 
 test.describe("CRM modules Turkish localization", () => {
   test("renders Leads list, create form, detail, and module empty states in Turkish", async ({
@@ -106,7 +106,7 @@ test.describe("CRM modules Turkish localization", () => {
     await expect(page.getByText("Hiçbir Çözümler bulunamadı.")).toBeVisible();
   });
 
-  test("renders remaining Phase 1 screens in Turkish", async ({ page }) => {
+  test("renders remaining Phase 1 screens in Turkish", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
 
@@ -164,8 +164,15 @@ test.describe("CRM modules Turkish localization", () => {
     await expect(page.getByRole("status")).toHaveText("Kuyruk yönetimi kullanılamıyor.");
     await expect(page.getByText("Bu işlem kullanılamıyor.", { exact: true })).toBeHidden();
 
-    await page.goto(`/crm/${org.slug}/tab/Visits/missing-visit`);
-    await expect(page.getByRole("region", { name: "Ziyaret detayı" })).toBeVisible();
+    // An unknown visit is a real 404 inside the shell, in the user's language.
+    const missing = await page.goto(`/crm/${org.slug}/tab/Visits/missing-visit`);
+    expect(missing?.status()).toBe(404);
+    await expect(
+      page.getByRole("banner").getByRole("heading", { name: "Sayfa bulunamadı", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("İstenen sayfa bulunamadı.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Ana gezinme" })).toBeVisible();
+    ignoreFailedResponses(pageErrors, [404]);
 
     // 7. Visits & Social
     await page.goto(`/crm/${org.slug}/tab/Visits`);
