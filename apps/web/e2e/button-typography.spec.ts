@@ -146,7 +146,8 @@ test("record controls retain measured geometry and never cover the page footer",
       const settledTop = await top.boundingBox();
       const lastCardBox = await lastCard.boundingBox();
       if (!settledTop || !lastCardBox) throw new Error("No layout");
-      expect(settledTop.y).toBeGreaterThanOrEqual(lastCardBox.y + lastCardBox.height);
+      // Boxes come in fractions of a pixel; under half a pixel nothing is covered.
+      expect(settledTop.y).toBeGreaterThan(lastCardBox.y + lastCardBox.height - 0.5);
     }).toPass({ timeout: 15_000 });
     if (module === "Leads")
       await page.screenshot({ path: test.info().outputPath("record-buttons.png") });
