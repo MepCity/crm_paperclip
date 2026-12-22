@@ -1,4 +1,5 @@
-import type { ModuleApiName, RecordService } from "@crm/core/records";
+import { buildAccessSnapshot, standardPermissions } from "@crm/core/access";
+import type { ModuleApiName } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -43,8 +44,25 @@ function wrapper(service: ReturnType<typeof createClientRecordService>) {
   };
 }
 
+let orgId = "";
+function accessOf(userId: string, hidden: string[]) {
+  return buildAccessSnapshot({
+    orgId,
+    userId,
+    version: 1,
+    profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+    fieldRows: hidden.map((field) => ({ module: "Leads", field, access: "hidden" as const })),
+    roles: [{ id: "sales", name: "Satış", parentRoleId: null, shareWithPeers: false }],
+    members: [{ userId, roleId: "sales", profileId: "p" }],
+    groupMembers: [],
+    defaults: [{ module: "Leads", level: "public_read_write_delete" }],
+    rules: [],
+  });
+}
+
 describe("ModuleListScreen Custom View Dialog Integration", () => {
   beforeEach(() => {
+    orgId = crypto.randomUUID();
     resetPreferenceStoreForTests();
     localStorage.clear();
     navigation.params = new URLSearchParams();
@@ -62,7 +80,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const service = createClientRecordService(records, {
       listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
     });
-    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} isAdmin />, {
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
       wrapper: wrapper(service),
     });
     await screen.findByRole("table", { name: "Records" });
@@ -81,7 +99,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
     });
 
-    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} isAdmin />, {
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} />, {
       wrapper: wrapper(service),
     });
 
@@ -101,104 +119,6 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(within(dialog).getByRole("heading", { name: "New Custom View" })).toBeTruthy();
     expect(within(dialog).getByLabelText("Enter Custom View Name")).toBeTruthy();
     expect(within(dialog).getByTestId("sharing-section")).toBeTruthy(); // Admin sees sharing
-  });
-
-  it("opens Edit Current View dialog from ViewTabStrip menu with initial view populated", async () => {
-    const user = userEvent.setup();
-    const customView = {
-      id: "custom-1",
-      name: "My Custom View",
-      systemDefined: false,
-      isDefault: false,
-      columns: ["Full_Name", "Email"],
-      criteria: null,
-      sort: null,
-    };
-    const records = createFixtureRecordService(ctx);
-    const baseService = createClientRecordService(records, {
-      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
-    });
-    const service = {
-      ...baseService,
-      listViewSummaries: async (m: ModuleApiName) => [
-        ...(await records.listViews(m)),
-        { id: customView.id, name: customView.name, systemDefined: false, isDefault: false },
-      ],
-      getView: async (m: ModuleApiName, id: string) =>
-        id === customView.id ? customView : records.getView(m, id),
-      list: async (m: ModuleApiName, q: Parameters<RecordService["list"]>[1]) =>
-        q.viewId === customView.id
-          ? records.list(m, { ...q, viewId: "all-contacts" })
-          : records.list(m, q),
-      count: async (m: ModuleApiName, q: Parameters<RecordService["count"]>[1]) =>
-        q.viewId === customView.id
-          ? records.count(m, { ...q, viewId: "all-contacts" })
-          : records.count(m, q),
-    };
-
-    render(
-      <ModuleListScreen
-        orgSlug={ctx.orgSlug}
-        config={contactsListPageConfig}
-        viewId="custom-1"
-        isAdmin
-      />,
-      {
-        wrapper: wrapper(service),
-      },
-    );
-
-    await screen.findByRole("table", { name: "Records" });
-
-    // Open Custom views menu
-    const viewsBtn = screen.getByRole("button", { name: "Custom views" });
-    await user.click(viewsBtn);
-
-    // Click "Edit Current View"
-    const editItem = await screen.findByRole("menuitem", { name: "Edit Current View" });
-    await user.click(editItem);
-
-    // Verify dialog opens in Edit mode with view populated
-    const dialog = await screen.findByRole("dialog", { name: /^Edit Custom View/ });
-    expect(dialog).toBeTruthy();
-    expect(within(dialog).getByDisplayValue("My Custom View")).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Delete View" })).toBeTruthy();
-  });
-
-  it("member cannot create or edit custom views, preserving existing member flow without regression", async () => {
-    const user = userEvent.setup();
-    const records = createFixtureRecordService(ctx);
-    const service = createClientRecordService(records, {
-      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
-    });
-
-    render(
-      <ModuleListScreen
-        orgSlug={ctx.orgSlug}
-        config={contactsListPageConfig}
-        currentUserId="user-member-1"
-        isAdmin={false}
-        userRole="member"
-      />,
-      { wrapper: wrapper(service) },
-    );
-
-    await screen.findByRole("table", { name: "Records" });
-
-    // Open Custom views menu
-    const viewsBtn = screen.getByRole("button", { name: "Custom views" });
-    await user.click(viewsBtn);
-
-    // Edit Current View is NOT available for members
-    expect(screen.queryByRole("menuitem", { name: "Edit Current View" })).toBeNull();
-
-    // New Custom View has laterModule and does NOT open modal
-    const newViewItem = screen.getByRole("menuitem", { name: /New Custom View/ });
-    expect(newViewItem.getAttribute("aria-disabled")).toBe("true");
-    await user.click(newViewItem);
-
-    expect(screen.queryByRole("dialog", { name: "New Custom View" })).toBeNull();
   });
 
   it("member can view and select shared custom views created on the server", async () => {
@@ -231,8 +151,6 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
         orgSlug={ctx.orgSlug}
         config={contactsListPageConfig}
         currentUserId="user-member-1"
-        isAdmin={false}
-        userRole="member"
       />,
       { wrapper: wrapper(service as unknown as ReturnType<typeof createClientRecordService>) },
     );
@@ -252,76 +170,200 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(navigation.push).toHaveBeenCalledWith(expect.stringContaining("custom-view/shared-1"));
   });
 
-  it("admin saves shared custom view and navigates to the new view", async () => {
-    const user = userEvent.setup();
-    const records = createFixtureRecordService(ctx);
-    const service = createClientRecordService(records, {
-      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
-    });
-
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ revision: "r2", custom_views: [{ id: "new-shared-view" }] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+  /** The list as one signed-in person sees it, against the real record service. */
+  function screenOf(options: { hidden?: string[]; userId?: string; viewId?: string } = {}) {
+    const userId = options.userId ?? ctx.userId;
+    const access = accessOf(userId, options.hidden ?? []);
+    const records = createFixtureRecordService(
+      { ...ctx, orgId, userId },
+      options.userId || options.hidden ? { access: async () => access } : {},
     );
-
-    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} isAdmin />, {
+    const changeViewState = vi.fn(async () => {});
+    const service = createClientRecordService(records, {
+      listUsers: async () => [{ userId: ctx.userId, name: "Ayşe", email: "a@example.test" }],
+      changeViewState,
+      listViewShareSubjects: async () => ({
+        users: [{ id: "rep", name: "Barış" }],
+        roles: [{ id: "sales", name: "Satış" }],
+      }),
+    });
+    const screenProps = { orgSlug: ctx.orgSlug, config: leadsListPageConfig };
+    const shown = render(<ModuleListScreen {...screenProps} viewId={options.viewId} />, {
       wrapper: wrapper(service),
     });
-
+    return { records, changeViewState, ...shown };
+  }
+  const openMenu = async (user: ReturnType<typeof userEvent.setup>, item: string) => {
     await screen.findByRole("table", { name: "Records" });
+    await user.click(screen.getByRole("button", { name: "Custom views" }));
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+  };
 
-    // Open Custom views menu
-    const viewsBtn = screen.getByRole("button", { name: "Custom views" });
-    await user.click(viewsBtn);
+  it("creates a view with a pattern, columns, order and sharing, then edits and deletes it", async () => {
+    const user = userEvent.setup();
+    const { records } = screenOf();
+    await openMenu(user, "New Custom View");
+    const dialog = within(await screen.findByRole("dialog", { name: "New Custom View" }));
+    const save = dialog.getByRole("button", { name: "Save" });
+    await user.click(save);
+    expect(dialog.getByRole("alert").textContent).toBe("Enter a custom view name.");
+    await user.type(dialog.getByLabelText(/Enter Custom View Name/), "Istanbul leads");
 
-    const newViewItem = await screen.findByRole("menuitem", { name: "New Custom View" });
-    await user.click(newViewItem);
+    const add = async (number: number, field: string, value: string) => {
+      await user.click(dialog.getByRole("button", { name: "+ Add condition" }));
+      await user.selectOptions(dialog.getByLabelText(`Field ${number}`), field);
+      if (value) await user.type(dialog.getByLabelText(`Value ${number}`), value);
+    };
+    await add(1, "City", "Istanbul");
+    await add(2, "Company", "Istanbul");
+    await add(3, "Annual_Revenue", "");
+    await user.click(save);
+    expect(dialog.getByRole("alert").textContent).toBe("Complete every condition, or remove it.");
+    await user.type(dialog.getByLabelText("Value 3"), "1000");
+    await user.tab();
 
-    const dialog = await screen.findByRole("dialog", { name: "New Custom View" });
+    await user.click(dialog.getByRole("button", { name: "Change pattern" }));
+    const pattern = dialog.getByLabelText("Criteria pattern");
+    // Conditions and Save wait until the pattern is settled.
+    expect(save.hasAttribute("disabled")).toBe(true);
+    expect(dialog.getByRole("button", { name: "+ Add condition" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    await user.clear(pattern);
+    await user.type(pattern, "(1 or 2) and 4");
+    await user.click(dialog.getByRole("button", { name: "Apply pattern" }));
+    expect(dialog.getByText(/not in the list/)).toBeTruthy();
+    await user.clear(pattern);
+    await user.type(pattern, "(1 or 2) and 3");
+    await user.click(dialog.getByRole("button", { name: "Apply pattern" }));
 
-    // Select "Everyone"
-    const everyoneRadio = within(dialog).getByRole("radio", { name: "Everyone" });
-    await user.click(everyoneRadio);
+    const columns = within(dialog.getByRole("list", { name: "Selected columns" }));
+    await user.click(columns.getAllByRole("button", { name: /^Remove column/ })[0] as HTMLElement);
+    await user.click(
+      within(dialog.getByRole("list", { name: "Available columns" })).getByRole("button", {
+        name: "Address - City",
+      }),
+    );
+    await user.click(columns.getByRole("button", { name: "Move Address - City up" }));
+    await user.selectOptions(dialog.getByLabelText("Sort by"), "City");
+    await user.selectOptions(dialog.getByLabelText("Sort order"), "desc");
+    await user.click(dialog.getByRole("radio", { name: "Selected users and roles" }));
+    await user.click(save);
+    expect(dialog.getByRole("alert").textContent).toBe("Choose at least one user or role.");
+    await user.click(dialog.getByRole("button", { name: "Roles" }));
+    await user.click(await screen.findByRole("option", { name: "Satış" }));
+    await user.keyboard("{Escape}");
+    await user.click(save);
 
-    // Enter name
-    const nameInput = within(dialog).getByLabelText("Enter Custom View Name");
-    await user.type(nameInput, "All Shared View");
-
-    const saveBtn = within(dialog).getByRole("button", { name: "Save" });
-    await user.click(saveBtn);
-
-    // Dialog closes
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "New Custom View" })).toBeNull();
+    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
+    const stored = (await records.listViews("Leads")).find((view) => view.details);
+    expect(stored).toMatchObject({
+      name: "Istanbul leads",
+      criteria: {
+        groupOperator: "and",
+        group: [
+          {
+            groupOperator: "or",
+            group: [
+              { field: "City", comparator: "equal", value: "Istanbul" },
+              { field: "Company", comparator: "equal", value: "Istanbul" },
+            ],
+          },
+          { field: "Annual_Revenue", comparator: "equal", value: 1000 },
+        ],
+      },
+      sort: { field: "City", order: "desc" },
+      details: { sharing: { access: "selected", userIds: [], roleIds: ["sales"] } },
     });
+    expect(stored?.columns.at(-2)).toBe("City");
+    expect(navigation.push).toHaveBeenCalledWith(
+      expect.stringContaining(`custom-view/${stored?.id}`),
+    );
+    cleanup();
 
-    // Navigates to custom view route
-    expect(navigation.push).toHaveBeenCalledWith(expect.stringContaining("custom-view/"));
+    screenOf({ viewId: stored?.id });
+    await screen.findAllByText("Istanbul leads");
+    await user.click(screen.getByRole("button", { name: "Custom views" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit Current View" }));
+    const edit = within(await screen.findByRole("dialog", { name: /^Edit Custom View/ }));
+    // A renamed view keeps its conditions, whatever their nesting.
+    await user.click(edit.getByRole("button", { name: "Remove condition 1" }));
+    await user.clear(edit.getByLabelText(/Enter Custom View Name/));
+    await user.type(edit.getByLabelText(/Enter Custom View Name/), "All leads");
+    await user.click(edit.getByRole("button", { name: "Save" }));
+    expect((await edit.findByRole("alert")).textContent).toBe(
+      "A view with this name already exists.",
+    );
+    await user.type(edit.getByLabelText(/Enter Custom View Name/), " in the state");
+    await user.click(edit.getByRole("button", { name: "Save" }));
+    await waitFor(async () =>
+      expect(await records.getView("Leads", stored?.id ?? "")).toMatchObject({
+        name: "All leads in the state",
+        criteria: { groupOperator: "and", group: [{ field: "Company" }, { value: 1000 }] },
+      }),
+    );
+    navigation.push.mockClear();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Custom views" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete Current View" }));
+    const confirm = within(await screen.findByRole("alertdialog"));
+    await user.click(confirm.getByRole("button", { name: "Delete View" }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledTimes(1));
+    await expect(records.getView("Leads", stored?.id ?? "")).rejects.toThrow();
   });
 
-  it("enables New Custom View when userRole='admin' is passed without explicit isAdmin", async () => {
+  it("clones a ready-made view with the conditions its editor cannot show", async () => {
     const user = userEvent.setup();
-    const records = createFixtureRecordService(ctx);
-    const service = createClientRecordService(records, {
-      listUsers: async () => [{ userId: ctx.userId, name: "Admin", email: "admin@example.test" }],
-    });
-
-    render(
-      <ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} userRole="admin" />,
-      { wrapper: wrapper(service) },
+    const { records } = screenOf({ viewId: "recently-created-leads" });
+    await openMenu(user, "Clone Current View");
+    const dialog = within(await screen.findByRole("dialog", { name: "Clone Custom View" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    expect(dialog.queryByRole("alert")?.textContent).toBeUndefined();
+    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
+    const views = await records.listViews("Leads");
+    const copy = views.find((view) => view.name.endsWith("(copy)"));
+    expect(copy?.criteria).toEqual(
+      views.find((view) => view.id === "recently-created-leads")?.criteria,
     );
+  });
 
+  it("lets the owner change a view that filters by a field they may no longer read", async () => {
+    const user = userEvent.setup();
+    const owner = createFixtureRecordService(
+      { ...ctx, orgId, userId: "rep" },
+      { access: async () => accessOf("rep", []) },
+    );
+    const criteria = { field: "Annual_Revenue", comparator: "greater_than", value: 10 } as const;
+    const { id } = await owner.createView("Leads", {
+      name: "Rich",
+      columns: ["Full_Name"],
+      criteria,
+      sort: null,
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    screenOf({ userId: "rep", hidden: ["Annual_Revenue"], viewId: id });
+    await openMenu(user, "Edit Current View");
+    const dialog = within(await screen.findByRole("dialog", { name: /^Edit Custom View/ }));
+    expect(dialog.getByText(/a field you are not allowed to see/)).toBeTruthy();
+    expect(dialog.queryByText(/Annual Revenue/)).toBeNull();
+    await user.type(dialog.getByLabelText(/Enter Custom View Name/), " ones");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(async () =>
+      expect(await owner.getView("Leads", id)).toMatchObject({ name: "Rich ones", criteria }),
+    );
+  });
+
+  it("opens the user's own default view and remembers which one was used", async () => {
+    const user = userEvent.setup();
+    const { changeViewState } = screenOf();
     await screen.findByRole("table", { name: "Records" });
-
-    const viewsBtn = screen.getByRole("button", { name: "Custom views" });
-    await user.click(viewsBtn);
-
-    const newItem = await screen.findByRole("menuitem", { name: "New Custom View" });
-    expect(newItem.getAttribute("data-later-module")).toBeNull();
-
-    await user.click(newItem);
-    expect(await screen.findByRole("dialog", { name: /^New Custom View/ })).toBeTruthy();
+    expect(changeViewState).toHaveBeenCalledWith("Leads", "all-leads", { used: true });
+    await openMenu(user, "Manage Custom View");
+    const dialog = within(await screen.findByRole("dialog", { name: "Manage Custom Views" }));
+    expect(dialog.queryByRole("button", { name: "Edit All Leads" })).toBeNull();
+    await user.click(dialog.getByRole("checkbox", { name: "Opens by default: My Leads" }));
+    expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { isDefault: true });
+    // The list being read does not change underneath.
+    expect(document.querySelector("[data-view-pill]")?.textContent).toBe("All Leads");
   });
 });

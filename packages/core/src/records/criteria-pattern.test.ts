@@ -5,6 +5,8 @@ import {
   criteriaFromPattern,
   criteriaPattern,
   criteriaRows,
+  patternWithoutRow,
+  patternWithRow,
 } from "./criteria-pattern";
 
 const rows = ["A", "B", "C"].map(
@@ -41,6 +43,15 @@ describe("criteria patterns", () => {
       thrown = error;
     }
     expect((thrown as CriteriaPatternError).reason).toBe(reason);
+  });
+  it("follows added and removed rows", () => {
+    expect(patternWithRow("", 1)).toBe("1");
+    expect(patternWithRow("1", 2)).toBe("(1 and 2)");
+    expect(patternWithRow("(1 or 2)", 3)).toBe("(1 or 2 or 3)");
+    expect(patternWithRow("((1 and 2) or 3)", 4)).toBe("(((1 and 2) or 3) and 4)");
+    expect(patternWithoutRow("((1 and 2) or 3)", 3, 1)).toBe("(1 or 2)");
+    expect(patternWithoutRow("(1 or 2)", 2, 2)).toBe("1");
+    expect(patternWithoutRow("1", 1, 1)).toBe("");
   });
   it("has no pattern without criteria", () => {
     expect(criteriaPattern(null)).toBe("");

@@ -7,6 +7,7 @@ import type {
   ListQuery,
   ListResult,
   ListView,
+  ListViewSummary,
   ModuleApiName,
   ModuleMetadata,
   ModuleReadProjection,
@@ -17,6 +18,7 @@ import type {
   RecordInput,
   RecordService,
   SearchGroup,
+  ViewUserStateChange,
 } from "@crm/core/records";
 import {
   decodeActivitySummaries,
@@ -26,12 +28,14 @@ import {
   decodeModule,
   decodeRecord,
   decodeView,
+  decodeViewSummary,
   encodeActivityFilter,
   encodeCampaignFilter,
   encodeCriteria,
   encodeInput,
   encodeRelatedModules,
   encodeSystemFilters,
+  encodeViewInput,
   invalid,
 } from "@/lib/api/wire/codec";
 import { SchemaRevisionMismatchError, UnexpectedApiError } from "@/lib/api/wire/errors";
@@ -60,6 +64,7 @@ import type {
   WireViewResponse,
   WireViewsResponse,
 } from "@/lib/api/wire/types";
+import type { ShareSubjects } from "@/lib/share-subjects";
 import type { ApiFetchFn } from "./fetch";
 import { apiFetch } from "./fetch";
 
@@ -71,13 +76,20 @@ export type OrgMember = {
   inactive?: boolean;
 };
 
-export type ViewSummary = Pick<ListView, "id" | "name" | "systemDefined" | "isDefault">;
+export type ViewSummary = ListViewSummary;
 
 export type ClientRecordService = RecordService & {
   invalidate?(module: ModuleApiName): void;
   getModuleProjection?(module: ModuleApiName): Promise<ModuleReadProjection>;
   listViewSummaries(module: ModuleApiName): Promise<readonly ViewSummary[]>;
   listUsers(): Promise<readonly OrgMember[]>;
+  /** The user's own favourite, default and last use; absent where nothing can keep them. */
+  changeViewState?(
+    module: ModuleApiName,
+    viewId: string,
+    change: ViewUserStateChange,
+  ): Promise<void>;
+  listViewShareSubjects?(): Promise<ShareSubjects>;
   /** Optional for in-memory screen fixtures; HTTP clients always supply this reader. */
   listHistory?(
     module: ModuleApiName,
@@ -170,12 +182,7 @@ function listQueryParams(query: ListQuery): Record<string, string | undefined> {
 }
 
 function decodeViewSummaries(views: WireViewsResponse["custom_views"]): readonly ViewSummary[] {
-  return views.map((summary) => ({
-    id: summary.id,
-    name: summary.name,
-    systemDefined: summary.system_defined,
-    isDefault: summary.default,
-  }));
+  return views.map(decodeViewSummary);
 }
 
 /** Terminal for this load: React Query must not start another retry pair. */
@@ -416,6 +423,46 @@ export function createHttpRecordService({
       const body = (await request(`${path}${queryString({ module })}`)) as WireViewResponse;
       return decodeView(requiredWire(body.custom_views[0], "View"));
     },
+
+    async createView(module, input) {
+      const body = (await request(
+        `${operationPath(operations.createView)}${queryString({ module })}`,
+        {
+          method: operations.createView.method,
+          body: { custom_views: [encodeViewInput(input)] },
+        },
+      )) as WireViewResponse;
+      return decodeView(requiredWire(body.custom_views[0], "View"));
+    },
+
+    async updateView(module, viewId, input) {
+      const path = operationPath(operations.updateView, { viewId });
+      const body = (await request(`${path}${queryString({ module })}`, {
+        method: operations.updateView.method,
+        body: { custom_views: [encodeViewInput(input)] },
+      })) as WireViewResponse;
+      return decodeView(requiredWire(body.custom_views[0], "View"));
+    },
+
+    async deleteView(module, viewId) {
+      const path = operationPath(operations.deleteView, { viewId });
+      await request(`${path}${queryString({ module })}`, { method: operations.deleteView.method });
+    },
+
+    async changeViewState(module, viewId, change) {
+      const path = operationPath(operations.viewState, { viewId });
+      await request(`${path}${queryString({ module })}`, {
+        method: operations.viewState.method,
+        body: {
+          ...(change.favorite === undefined ? {} : { favorite: change.favorite }),
+          ...(change.isDefault === undefined ? {} : { default: change.isDefault }),
+          ...(change.used ? { used: true } : {}),
+        },
+      });
+    },
+
+    listViewShareSubjects: async () =>
+      (await request(operationPath(operations.viewShareSubjects))) as ShareSubjects,
 
     async list(module: ModuleApiName, query: ListQuery) {
       const metadata = await loadModuleMetadata(module);

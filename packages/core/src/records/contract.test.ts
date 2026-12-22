@@ -48,6 +48,8 @@ describe("record port type boundary", () => {
       "listOrganisationTaxes",
       "lookupTargetModules",
       "organisationTaxes",
+      "patternWithRow",
+      "patternWithoutRow",
       "productLineDefaults",
       "roundMoneyTwoDecimals",
       "taxLabel",

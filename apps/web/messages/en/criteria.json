@@ -35,5 +35,35 @@
     "equal": "is on",
     "less_than": "is before",
     "greater_than": "is after"
+  },
+  "currentUser": "Current user",
+  "keptValue": "a value set by the ready-made view",
+  "date": "A date",
+  "dayChoice": "{label}: day",
+  "pattern": "Criteria pattern",
+  "changePattern": "Change pattern",
+  "patternInput": "Criteria pattern",
+  "patternHint": "For example ((1 and 2) or 3)",
+  "patternSave": "Apply pattern",
+  "patternCancel": "Cancel pattern",
+  "patternErrors": {
+    "syntax": "Check the brackets, and use only and / or between the condition numbers.",
+    "unknown_row": "The pattern uses a condition number that is not in the list.",
+    "unused_row": "The pattern has to use every condition."
+  },
+  "incomplete": "Complete every condition, or remove it.",
+  "days": {
+    "TODAY": "Today",
+    "TOMORROW": "Tomorrow",
+    "YESTERDAY": "Yesterday",
+    "TILL_YESTERDAY": "Till yesterday",
+    "STARTING_TOMORROW": "Starting tomorrow",
+    "THIS_WEEK": "This week",
+    "PREVIOUS_WEEK": "Previous week",
+    "THIS_MONTH": "This month",
+    "PREVIOUS_MONTH": "Previous month",
+    "THIS_YEAR": "This year",
+    "PREVIOUS_YEAR": "Previous year",
+    "NEXT_YEAR": "Next year"
   }
 }

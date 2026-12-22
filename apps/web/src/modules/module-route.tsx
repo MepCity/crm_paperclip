@@ -111,7 +111,6 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
       viewId={typeof printViewId === "string" ? printViewId : route.viewId}
       kind={kind}
       currentUserId={context.userId}
-      userRole={context.role}
       orgName={context.orgName}
       createPrefill={createPrefill}
     />

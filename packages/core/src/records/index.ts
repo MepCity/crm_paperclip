@@ -9,6 +9,8 @@ export {
   criteriaPattern,
   criteriaRows,
   joinedPattern,
+  patternWithoutRow,
+  patternWithRow,
 } from "./criteria-pattern";
 export type * from "./custom-views";
 export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";

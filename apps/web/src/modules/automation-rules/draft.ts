@@ -1,10 +1,9 @@
 import type { RuleAction, RuleBranch } from "@crm/core/automation/model";
 import type { RuleCriteria } from "@crm/core/automation/pattern";
-import type { FieldValue } from "@crm/core/records";
 import {
   type CriteriaRow,
-  needsNoValue,
-  needsRange,
+  leafFromRow,
+  rowFromLeaf,
 } from "@/components/records/criteria/criteria-draft";
 
 /** Rows being edited; `all` ignores them and matches every record. */
@@ -35,16 +34,7 @@ export function conditionDraft(criteria: RuleCriteria | null): ConditionDraft {
   return {
     all: false,
     pattern: criteria.pattern,
-    rows: criteria.rows.map((row, index) => {
-      const [value, valueTo] = (Array.isArray(row.value) ? row.value : [row.value]) as FieldValue[];
-      return {
-        id: index + 1,
-        field: row.field,
-        comparator: row.comparator,
-        value: value ?? null,
-        valueTo: valueTo ?? null,
-      };
-    }),
+    rows: criteria.rows.map((row, index) => rowFromLeaf(row, index + 1)),
   };
 }
 
@@ -52,11 +42,7 @@ export function conditionCriteria({ all, rows, pattern }: ConditionDraft): RuleC
   if (all) return null;
   return {
     pattern,
-    rows: rows.map(({ field, comparator, value, valueTo }) => ({
-      field,
-      comparator,
-      value: needsNoValue(comparator) ? null : needsRange(comparator) ? [value, valueTo] : value,
-    })) as RuleCriteria["rows"],
+    rows: rows.map(leafFromRow),
   };
 }
 

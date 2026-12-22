@@ -305,6 +305,26 @@ describe("views an organization saves", () => {
     ...extra,
   });
 
+  it("copies the conditions of ready-made views, whatever they filter by", async () => {
+    const records = setup().records();
+    for (const module of ["Leads", "Contacts", "Deals", "Events", "Cases"])
+      for (const view of await records.listViews(module)) {
+        const { criteria, columns, sort } = view;
+        const copy = await records.createView(
+          module,
+          input({ name: `${view.name} copy`, criteria, columns, sort }),
+        );
+        expect(copy.criteria).toEqual(criteria);
+      }
+    // Nobody can write such a condition of their own.
+    await expect(
+      records.createView(
+        "Leads",
+        input({ criteria: { field: "Common_Status", comparator: "contains", value: "zz" } }),
+      ),
+    ).rejects.toMatchObject({ code: "validation" });
+  });
+
   it("shares with nobody, everybody or chosen users and roles", async () => {
     const t = setup();
     const rep = t.member("rep", "sales");

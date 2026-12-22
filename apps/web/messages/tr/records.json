@@ -293,7 +293,10 @@
     "openMeetings": "Açık Toplantılar",
     "closedMeetings": "Kapalı Toplantılar",
     "openCalls": "Açık Aramalar",
-    "closedCalls": "Kapalı Aramalar"
+    "closedCalls": "Kapalı Aramalar",
+    "favoriteViews": "Favoriler",
+    "sharedWithMe": "Benimle Paylaşılanlar",
+    "otherUsersViews": "Diğer Kullanıcıların Görünümleri"
   },
   "calls": {
     "schedule": "Çağrı zamanla",

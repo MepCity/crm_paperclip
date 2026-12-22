@@ -18,10 +18,11 @@ import type {
   RecordInput,
   SearchQuery,
   SummaryQuery,
+  ViewUserStateChange,
 } from "@crm/core/records";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { OrgMember } from "./http-record-service";
+import type { OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
 import { useClientRecordService, useOrgSlug } from "./provider";
 import {
@@ -82,6 +83,39 @@ export function useView(module: ModuleApiName, viewId: string, options?: { enabl
     queryFn: () => service.getView(module, viewId),
     enabled: Boolean(viewId) && (options?.enabled ?? true),
   });
+}
+
+/** Saves what the user chose for a view and shows it at once; undefined where it cannot be kept. */
+export function useChangeViewState(module: ModuleApiName) {
+  const orgSlug = useOrgSlug();
+  const service = useClientRecordService();
+  const queryClient = useQueryClient();
+  const { changeViewState } = service;
+  return useMemo(
+    () =>
+      changeViewState
+        ? (viewId: string, change: ViewUserStateChange) => {
+            const key = apiKeys.views(orgSlug, module);
+            queryClient.setQueryData<readonly ViewSummary[]>(key, (views) =>
+              views?.map((view) => {
+                if (view.id !== viewId)
+                  return change.isDefault ? { ...view, userDefault: false } : view;
+                return {
+                  ...view,
+                  ...(change.favorite === undefined ? {} : { favorite: change.favorite }),
+                  ...(change.isDefault === undefined ? {} : { userDefault: change.isDefault }),
+                  ...(change.used ? { lastUsedAt: new Date().toISOString() } : {}),
+                };
+              }),
+            );
+            // The list goes back to what is stored when the change could not be saved.
+            changeViewState(module, viewId, change).catch(() =>
+              queryClient.invalidateQueries({ queryKey: key }),
+            );
+          }
+        : undefined,
+    [changeViewState, module, orgSlug, queryClient],
+  );
 }
 
 export function useRecordList(

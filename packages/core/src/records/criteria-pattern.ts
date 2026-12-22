@@ -71,3 +71,32 @@ export function criteriaFromPattern(rows: readonly CriteriaRow[], pattern: strin
   if (used.size !== rows.length) throw new CriteriaPatternError("unused_row");
   return tree;
 }
+
+const placeholders = (count: number): CriteriaRow[] =>
+  Array.from({ length: count }, (_, index) => ({
+    field: String(index + 1),
+    comparator: "is_empty",
+    value: null,
+  }));
+
+/** The pattern after a row was added at the end: it must apply as well. */
+export function patternWithRow(pattern: string, count: number): string {
+  if (count <= 1) return joinedPattern(count, "and");
+  const flatOr = /\bor\b/i.test(pattern) && !/\band\b/i.test(pattern);
+  const flat = !/\bor\b/i.test(pattern) || flatOr;
+  return flat
+    ? `(${joinedPattern(count, flatOr ? "or" : "and")})`
+    : criteriaPattern(criteriaFromPattern(placeholders(count), `(${pattern}) and ${count}`));
+}
+
+/** The pattern after a numbered row was removed; the others keep how they combine. */
+export function patternWithoutRow(pattern: string, count: number, removed: number): string {
+  const prune = (node: Criteria): Criteria | null => {
+    if (!("group" in node)) return node.field === String(removed) ? null : node;
+    const group = node.group.flatMap((child) => prune(child) ?? []);
+    return group.length > 1
+      ? { groupOperator: node.groupOperator, group }
+      : ((group[0] as Criteria | undefined) ?? null);
+  };
+  return criteriaPattern(prune(criteriaFromPattern(placeholders(count), pattern)));
+}

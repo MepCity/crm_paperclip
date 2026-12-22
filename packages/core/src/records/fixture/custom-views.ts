@@ -68,6 +68,30 @@ function sharingOf(input: ViewSharing | undefined, errors: FieldErrors): ViewSha
   return { access, userIds, roleIds };
 }
 
+/**
+ * Ready-made views filter by a few values that are not fields. A copy of such a view keeps those
+ * conditions exactly as they are; nobody can write one of their own.
+ */
+function withoutReadyMade(
+  criteria: Criteria,
+  fields: ReadonlyMap<string, FieldDefinition>,
+  ready: readonly Extract<Criteria, { field: string }>[],
+): Criteria {
+  if ("group" in criteria) {
+    const group = criteria.group.map((child) => withoutReadyMade(child, fields, ready));
+    return { ...criteria, group };
+  }
+  const kept =
+    !fields.has(criteria.field) &&
+    ready.some(
+      (row) =>
+        row.field === criteria.field &&
+        row.comparator === criteria.comparator &&
+        JSON.stringify(row.value) === JSON.stringify(criteria.value),
+    );
+  return kept ? { groupOperator: "and", group: [] } : criteria;
+}
+
 export function createFixtureCustomViews(
   ctx: OrgContext,
   now: () => Date,
@@ -161,7 +185,14 @@ export function createFixtureCustomViews(
         errors.criteria = [`Send at most ${MAX_VIEW_CRITERIA} criteria.`];
       if (rows.some((row) => viewer.hidden.has(row.field)))
         throw new ForbiddenError(undefined, "field_forbidden");
-      if (criteria && rows.length) validateCriteria(criteria, withLineItemFilterFields(byName));
+      if (criteria && rows.length)
+        validateCriteria(
+          withoutReadyMade(criteria, byName, [
+            ...systemViews.flatMap((view) => criteriaRows(view.criteria)),
+            ...criteriaRows(current?.criteria ?? null),
+          ]),
+          withLineItemFilterFields(byName),
+        );
       else criteria = null;
     }
     const keepsSort = input.sort === null && current?.sort && viewer.hidden.has(current.sort.field);
