@@ -8,6 +8,7 @@ import type {
   OrgContext,
   RecordHistoryEvent,
   RecordHistoryService,
+  RecordReader,
   RecordService,
   TagService,
 } from "@crm/core/records";
@@ -56,7 +57,7 @@ export function recordWriteObserver(
 export function getRecordService(
   ctx: OrgContext,
   rules: { background?: boolean } = {},
-): RecordService & ModuleMetadataReader {
+): RecordService & ModuleMetadataReader & RecordReader {
   return createFixtureRecordService(ctx, {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),

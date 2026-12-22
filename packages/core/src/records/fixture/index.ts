@@ -44,6 +44,7 @@ import type {
   ModuleMetadataReader,
   RecordData,
   RecordInput,
+  RecordReader,
   RecordService,
   RecordWriteOptions,
   RelatedModuleFilter,
@@ -219,7 +220,8 @@ function moduleBundle(module: string): FixtureModuleBundle {
 /** The adapter's full surface: the record port plus the facades sharing its state. */
 export type FixtureRecordService = RecordService &
   Required<Pick<RecordService, "convertQuoteToInvoice" | "atomically">> &
-  ModuleMetadataReader & {
+  ModuleMetadataReader &
+  RecordReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
     /** The checks of an update that need no record, without writing (approval process setup). */
@@ -257,6 +259,7 @@ const FIXTURE_SERVICE_SHAPE = {
   listViews: "call",
   getView: "call",
   list: "call",
+  readAll: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -2228,6 +2231,38 @@ export function createFixtureRecordService(
         moreRecords: start + query.perPage < rows.length,
         sort: applied,
       });
+    },
+    async readAll(module, query) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      const { metadata, views } = bundleFor(module);
+      const known = new Map(metadata.fields.map((field) => [field.apiName, field]));
+      if (query.fields.some((name) => !known.has(name)))
+        throw new ValidationError({ fields: ["Choose known field API names."] });
+      const hidden = (await accessFor())?.hiddenFields(module);
+      const shown = query.fields.filter((name) => !hidden?.has(name));
+      const defaultView = views.find((view) => view.isDefault) ?? views[0];
+      const order = defaultView?.sort ?? DEFAULT_LIST_SORT;
+      const rows = (
+        await matching(
+          module,
+          { viewId: "", ...(query.filters ? { filters: query.filters } : {}) },
+          false,
+        )
+      ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
+      return copy(
+        sortRecords(rows, hidden?.has(order.field) ? DEFAULT_LIST_SORT : order, known).map(
+          (record) => ({
+            id: record.id,
+            fields: Object.fromEntries(
+              shown.map((name) => [
+                name,
+                name === "id" ? record.id : (record.fields[name] ?? null),
+              ]),
+            ),
+          }),
+        ),
+      );
     },
     async count(module, query) {
       assertWebformCanRead();

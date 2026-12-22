@@ -4,6 +4,7 @@ import { isReportNumber } from "@crm/core/definitions/report-fields";
 import { formatNumber } from "@crm/core/format";
 import { useMemo } from "react";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
+import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -24,9 +25,12 @@ export function useReportPresenter(result: ReportResult) {
 export function ReportTable({
   result,
   details = true,
+  rowHref,
 }: {
   result: ReportResult;
   details?: boolean;
+  /** Turns the first cell of a row into a link to its record. */
+  rowHref?: (id: string) => string;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -104,7 +108,13 @@ export function ReportTable({
                           !field || isReportNumber(field) ? "text-right" : ""
                         }`}
                       >
-                        {presenter.cell(field, value) || EMPTY_FIELD_DISPLAY}
+                        {rowHref && index === 0 ? (
+                          <Link href={rowHref(line.row.id)}>
+                            {presenter.cell(field, value) || EMPTY_FIELD_DISPLAY}
+                          </Link>
+                        ) : (
+                          presenter.cell(field, value) || EMPTY_FIELD_DISPLAY
+                        )}
                       </td>
                     );
                   })}

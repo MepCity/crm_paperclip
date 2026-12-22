@@ -22,6 +22,8 @@ export function createReportBackend() {
   let current = members[0] as (typeof members)[number];
   /** Report permissions of the member's profile. */
   const feature = { view: true, manage: true, schedule: true, export: true };
+  /** Dashboard permissions of the member's profile. */
+  const analytics = { view: true, manage: true, export: true };
   const hiddenModules = new Set<string>();
   const context = (): OrgContext => ({
     orgId,
@@ -39,6 +41,7 @@ export function createReportBackend() {
   const snapshot = async () => {
     const permissions = standardPermissions();
     permissions.features.reports = { ...feature };
+    permissions.features.analytics = { ...analytics };
     for (const module of hiddenModules)
       Object.assign(permissions.modules, {
         [module]: { view: false, create: false, edit: false, delete: false },
@@ -68,6 +71,7 @@ export function createReportBackend() {
     snapshot,
     members,
     feature,
+    analytics,
     hiddenModules,
     records: () =>
       createFixtureRecordService(context(), {
