@@ -1,172 +1,206 @@
 "use client";
 
-import type { LayoutDefinition } from "@crm/core/customization";
+import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useSettingsLabel } from "@/i18n/settings-labels";
+import { FieldDialog } from "./field-dialog";
+import { changesOf, draftOf, type FieldDraft, fieldOf, newDraft } from "./field-draft";
 import {
-  type FieldsApiResult,
+  fieldSections,
+  sectionOf,
   sendFieldCommand,
-  withFieldHidden,
   withFieldPlaced,
   withFieldRemoved,
-  withFieldShown,
 } from "./fields-api";
-import {
-  apiNameFromLabel,
-  CUSTOM_FIELD_TYPES,
-  type CustomFieldType,
-  type FieldRow,
-  typeLabel,
-} from "./fields-model";
+import { type FieldRow, typeLabel } from "./fields-model";
 
 export type FieldEditorData = {
   revision: string;
   layout: LayoutDefinition;
-  retired: FieldRow[];
+  /** Every field in use, with all its properties. */
+  fields: CustomizationField[];
+  /** Deleted fields; the records still hold their values. */
+  retired: CustomizationField[];
 };
 
-type Draft = {
-  id: string | null;
-  label: string;
-  dataType: CustomFieldType;
-  required: boolean;
-  readOnly: boolean;
-};
-
-const EMPTY: Draft = { id: null, label: "", dataType: "text", required: false, readOnly: false };
+type Failure = { message: string; stale: boolean };
 
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
 
-export function useFieldEditor(orgSlug: string, module: string, data: FieldEditorData) {
+/**
+ * The commands behind the field dialog, for the field list and the layout editor. A layout being
+ * edited (`draftLayout`) is stored with every field command, so its unsaved moves are kept.
+ */
+export function useFieldDialog(
+  orgSlug: string,
+  module: string,
+  data: FieldEditorData,
+  draftLayout?: { onSaved: () => void },
+) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [error, setError] = useState<{ message: string; stale: boolean } | null>(null);
+  const [draft, setDraft] = useState<FieldDraft | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function run(call: () => Promise<FieldsApiResult>): Promise<boolean> {
-    setBusy(true);
-    const result = await call();
-    setBusy(false);
-    if (result.ok) {
-      setError(null);
-      router.refresh();
-      return true;
-    }
-    setError({ message: result.message, stale: result.stale });
-    return false;
-  }
-
-  const send = (
+  async function send(
     method: "POST" | "PATCH" | "DELETE",
     resource: "fields" | "layouts",
     command: Record<string, unknown>,
-  ) => sendFieldCommand(orgSlug, module, method, resource, data.revision, command);
+  ): Promise<Failure | null> {
+    setBusy(true);
+    const result = await sendFieldCommand(
+      orgSlug,
+      module,
+      method,
+      resource,
+      data.revision,
+      command,
+    );
+    setBusy(false);
+    const failed = result.ok ? null : { message: result.message, stale: result.stale };
+    setFailure(failed);
+    if (!failed) {
+      draftLayout?.onSaved();
+      router.refresh();
+    }
+    return failed;
+  }
+
+  const layoutFor = (id: string, section: string) =>
+    section ? withFieldPlaced(data.layout, id, section) : withFieldRemoved(data.layout, id);
 
   async function save() {
     if (!draft) return;
-    const label = draft.label.trim();
-    if (!label) {
-      setError({ message: "Field label is required.", stale: false });
+    const { field } = draft;
+    if (!field) {
+      const names = [...data.fields, ...data.retired].map((f) => f.apiName);
+      const added = fieldOf(draft, names);
+      const layout =
+        draft.section || draftLayout ? { layout: layoutFor(added.apiName, draft.section) } : {};
+      if (!(await send("POST", "fields", { type: "field.create", field: added, ...layout })))
+        setDraft(null);
       return;
     }
-    const ok = await run(() => {
-      if (draft.id) {
-        return send("PATCH", "fields", {
+    const properties = changesOf(draft, field);
+    const moved = draft.section !== sectionOf(data.layout, field.id);
+    const layout = moved || draftLayout ? { layout: layoutFor(field.id, draft.section) } : {};
+    const failed = Object.keys(properties).length
+      ? await send("PATCH", "fields", {
           type: "field.patch",
-          fieldId: draft.id,
-          properties: { label, required: draft.required, readOnly: draft.readOnly },
-        });
-      }
-      const apiName = apiNameFromLabel(label);
-      return send("POST", "fields", {
-        type: "field.create",
-        field: {
-          apiName,
-          label,
-          dataType: draft.dataType,
-          required: draft.required,
-          readOnly: draft.readOnly,
-          unique: false,
-          massUpdate: true,
-          views: { view: true, create: true, edit: true, quickCreate: false },
-        },
-        layout: withFieldPlaced(data.layout, apiName),
-      });
-    });
-    if (ok) setDraft(null);
+          fieldId: field.id,
+          properties,
+          ...layout,
+        })
+      : moved
+        ? await send("PATCH", "layouts", { type: "layout.patch", ...layout })
+        : null;
+    if (!failed) setDraft(null);
   }
+
+  const open = (next: FieldDraft) => {
+    setFailure(null);
+    setDraft(next);
+  };
+  return {
+    busy,
+    /** A failure of a command sent outside the dialog. */
+    failure: draft ? null : failure,
+    clear: () => setFailure(null),
+    send,
+    add: (section = fieldSections(data.layout)[0]?.id ?? "") => open(newDraft(section, "Accounts")),
+    edit: (field: CustomizationField) => open(draftOf(field, sectionOf(data.layout, field.id))),
+    dialog: draft ? (
+      <FieldDialog
+        module={module}
+        draft={draft}
+        onChange={setDraft}
+        fields={data.fields}
+        layout={data.layout}
+        busy={busy}
+        failure={failure}
+        onSave={save}
+        onRefresh={() => {
+          setFailure(null);
+          router.refresh();
+        }}
+        onClose={() => {
+          setFailure(null);
+          setDraft(null);
+        }}
+      />
+    ) : null,
+  };
+}
+
+export function useFieldEditor(orgSlug: string, module: string, data: FieldEditorData) {
+  const t = useUiTranslations();
+  const copy = useSettingsLabel();
+  const display = useMetadataDisplayAdapter();
+  const editor = useFieldDialog(orgSlug, module, data);
+  const [deleting, setDeleting] = useState<CustomizationField | null>(null);
+  const text = (key: string, values?: Record<string, string>) =>
+    t(`settings.fieldEditor.${key}` as MessageKey, values);
+  const reason = ({ stale, message }: Failure) =>
+    stale ? text("errors.stale") : message || text("errors.save");
 
   const toolbar: ReactNode = (
     <button
       type="button"
-      onClick={() => {
-        setError(null);
-        setDraft(EMPTY);
-      }}
+      onClick={() => editor.add()}
       className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
     >
-      Create and Edit Fields
+      {copy("Create and Edit Fields")}
     </button>
   );
 
   function actions(row: FieldRow): ReactNode {
-    if (!row.id) return null;
-    const id = row.id;
+    const field = data.fields.find((candidate) => candidate.id === row.id);
+    if (!field) return null;
+    const name = row.label;
+    const placed = Boolean(sectionOf(data.layout, field.id));
     return (
       <div className="flex gap-2">
         <button
           type="button"
           className={button}
-          aria-label={`Edit ${row.label}`}
-          onClick={() => {
-            setError(null);
-            setDraft({
-              id,
-              label: row.label,
-              dataType: "text",
-              required: row.required ?? false,
-              readOnly: row.readOnly ?? false,
-            });
-          }}
+          aria-label={text("editField", { field: name })}
+          onClick={() => editor.edit(field)}
         >
-          Edit
+          {t("common.actions.edit")}
         </button>
         <button
           type="button"
           className={button}
-          disabled={busy}
-          aria-label={`${row.placed === false ? "Show" : "Hide"} ${row.label}`}
+          disabled={editor.busy}
+          aria-label={text(placed ? "hideField" : "showField", { field: name })}
           onClick={() =>
-            run(() =>
-              send("PATCH", "layouts", {
-                type: "layout.patch",
-                layout:
-                  row.placed === false
-                    ? withFieldShown(data.layout, id)
-                    : withFieldHidden(data.layout, id),
-              }),
-            )
+            editor.send("PATCH", "layouts", {
+              type: "layout.patch",
+              layout: placed
+                ? withFieldRemoved(data.layout, field.id)
+                : withFieldPlaced(data.layout, field.id),
+            })
           }
         >
-          {row.placed === false ? "Show in layout" : "Hide in layout"}
+          {text(placed ? "hide" : "show")}
         </button>
         {row.custom ? (
           <button
             type="button"
             className={button}
-            disabled={busy}
-            aria-label={`Retire ${row.label}`}
-            onClick={() =>
-              run(() =>
-                send("DELETE", "fields", {
-                  type: "field.retire",
-                  fieldId: id,
-                  layout: withFieldRemoved(data.layout, id),
-                }),
-              )
-            }
+            disabled={editor.busy}
+            aria-label={text("deleteField", { field: name })}
+            onClick={() => {
+              editor.clear();
+              setDeleting(field);
+            }}
           >
-            Retire
+            {text("delete")}
           </button>
         ) : null}
       </div>
@@ -174,39 +208,36 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
   }
 
   const banner: ReactNode =
-    error && !draft ? (
+    editor.failure && !deleting ? (
       <p role="alert" className="mb-3 rounded-md border border-border px-3 py-2 text-sm text-text">
-        {error.message}
+        {reason(editor.failure)}
       </p>
     ) : null;
 
   const retired: ReactNode = data.retired.length ? (
-    <section className="mt-6" aria-label="Retired fields">
-      <h2 className="mb-2 text-sm font-semibold text-text">Retired fields</h2>
+    <section className="mt-6" aria-label={text("deleted")}>
+      <h2 className="text-sm font-semibold text-text">{text("deleted")}</h2>
+      <p className="mb-2 text-sm text-text-muted">{text("deletedHelp")}</p>
       <ul className="divide-y divide-border rounded-lg border border-border">
-        {data.retired.map((r) => (
-          <li key={r.apiName} className="flex items-center justify-between px-4 py-3 text-sm">
+        {data.retired.map((field) => (
+          <li key={field.id} className="flex items-center justify-between px-4 py-3 text-sm">
             <span>
-              {r.label} <span className="text-text-muted">· {r.dataType}</span>
+              {field.label} <span className="text-text-muted">· {copy(typeLabel(field))}</span>
             </span>
             <button
               type="button"
               className={button}
-              disabled={busy}
-              aria-label={`Restore ${r.label}`}
-              onClick={() => {
-                const rid = r.id;
-                if (!rid) return;
-                run(() =>
-                  send("PATCH", "fields", {
-                    type: "field.restore",
-                    fieldId: rid,
-                    layout: withFieldPlaced(data.layout, rid),
-                  }),
-                );
-              }}
+              disabled={editor.busy}
+              aria-label={text("restoreField", { field: field.label })}
+              onClick={() =>
+                editor.send("PATCH", "fields", {
+                  type: "field.restore",
+                  fieldId: field.id,
+                  layout: withFieldPlaced(data.layout, field.id),
+                })
+              }
             >
-              Restore
+              {text("restore")}
             </button>
           </li>
         ))}
@@ -214,83 +245,38 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
     </section>
   ) : null;
 
-  const dialog: ReactNode = draft ? (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={draft.id ? "Edit field" : "New field"}
-        className="w-96 rounded-lg border border-border bg-surface p-5 shadow-lg"
-      >
-        <h2 className="mb-4 text-base font-semibold text-text">
-          {draft.id ? "Edit field" : "New field"}
-        </h2>
-        <label className="mb-3 block text-sm text-text">
-          Field label
-          <input
-            value={draft.label}
-            onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-            className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm"
-          />
-        </label>
-        {draft.id ? null : (
-          <label className="mb-3 block text-sm text-text">
-            Data type
-            <select
-              value={draft.dataType}
-              onChange={(e) => setDraft({ ...draft, dataType: e.target.value as CustomFieldType })}
-              className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm"
-            >
-              {CUSTOM_FIELD_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {typeLabel(t)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="mb-2 flex items-center gap-2 text-sm text-text">
-          <input
-            type="checkbox"
-            checked={draft.required}
-            onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
-          />
-          Required
-        </label>
-        <label className="mb-3 flex items-center gap-2 text-sm text-text">
-          <input
-            type="checkbox"
-            checked={draft.readOnly}
-            onChange={(e) => setDraft({ ...draft, readOnly: e.target.checked })}
-          />
-          Read only
-        </label>
-        {error ? (
-          <p role="alert" className="mb-3 text-sm text-text">
-            {error.message}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          {error?.stale ? (
-            <button type="button" className={button} onClick={() => router.refresh()}>
-              Refresh
-            </button>
-          ) : null}
-          <button type="button" className={button} onClick={() => setDraft(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={save}
-            className="rounded-md bg-primary px-4 py-1 text-sm font-semibold text-primary-text"
-          >
-            Save
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : null;
+  const dialog: ReactNode = (
+    <>
+      {editor.dialog}
+      <ConfirmDialog
+        isOpen={deleting !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          editor.clear();
+          setDeleting(null);
+        }}
+        title={text("deleteTitle", {
+          field: deleting ? display.getFieldLabel(module, deleting) : "",
+        })}
+        message={`${text("deleteMessage")} ${text("deleteUsed")}`}
+        confirmLabel={text("deleteConfirm")}
+        cancelLabel={t("common.actions.cancel")}
+        tone="danger"
+        busy={editor.busy}
+        errorMessage={deleting && editor.failure ? reason(editor.failure) : null}
+        onConfirm={async () => {
+          if (!deleting) return;
+          const failed = await editor.send("DELETE", "fields", {
+            type: "field.retire",
+            fieldId: deleting.id,
+            layout: withFieldRemoved(data.layout, deleting.id),
+          });
+          // The dialog stays open with the reason.
+          if (failed) throw new Error(failed.message);
+        }}
+      />
+    </>
+  );
 
   return { toolbar, actions, banner, retired, dialog };
 }

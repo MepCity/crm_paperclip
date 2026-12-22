@@ -4,6 +4,7 @@ import { emptySnapshot, immutable, invalid, resolveEffectiveModule } from "./res
 import { baselineSchema, parse, patchSchema } from "./schema";
 import type {
   CustomizationAuditEntry,
+  CustomizationField,
   CustomizationPatch,
   CustomizationPort,
   CustomizationRevision,
@@ -167,19 +168,9 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
   }
 
   /** Retired organization-added fields (omitted from effective reads) so admins can restore them. */
-  retiredFields(
-    orgId: string,
-    module: string,
-  ): readonly { id: string; apiName: string; label: string; dataType: string }[] {
+  retiredFields(orgId: string, module: string): readonly CustomizationField[] {
     const snapshot = this.snapshot(orgId, module);
-    return snapshot.fields
-      .filter((field) => field.lifecycle === "retired")
-      .map((field) => ({
-        id: field.id,
-        apiName: field.apiName,
-        label: snapshot.fieldPatches[field.id]?.label ?? field.label,
-        dataType: field.dataType,
-      }));
+    return snapshot.fields.filter((field) => field.lifecycle === "retired");
   }
 
   readEffectiveSync(orgId: string, module: string): EffectiveModuleDefinition {

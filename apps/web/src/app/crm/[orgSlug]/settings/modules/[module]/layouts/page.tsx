@@ -30,6 +30,7 @@ export default async function ModuleLayoutsPage({
         revision: schemaRevision(effective),
         layout,
         fields: effective.fields.filter((f) => f.lifecycle === "active"),
+        retired: [...fixtureCustomizationPort().retiredFields(ctx.orgId, name)],
       };
     }
   }

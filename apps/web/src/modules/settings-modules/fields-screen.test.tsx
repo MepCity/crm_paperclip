@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { FieldsScreen } from "./fields-screen";
 
 const refresh = vi.fn();
@@ -69,20 +70,26 @@ describe("FieldsScreen", () => {
       isDefault: true,
       sections: [{ id: "s", label: "S", columnCount: 2, columns: [["f1"], []], fields: ["f1"] }],
     };
-    const editor = { revision: "r1", layout, retired: [] };
+    const field = {
+      ...{ id: "f1", apiName: "Custom_A", label: "Custom A", dataType: "text" as const },
+      ...{ required: false, readOnly: false, unique: false, massUpdate: true, maxLength: 80 },
+      views: { view: true, create: true, edit: true, quickCreate: false },
+      lifecycle: "active" as const,
+    };
+    const editor = { revision: "r1", layout, fields: [field], retired: [] };
     const editRows = [
       { id: "f1", apiName: "Custom_A", label: "Custom A", dataType: "Single Line", custom: true },
     ];
 
-    it("offers only simple scalar types and sends a revisioned create command", async () => {
+    it("offers every type it can add and sends a revisioned create command", async () => {
       const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
       vi.stubGlobal("fetch", fetchMock);
       render(<FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={editor} />);
       await userEvent.click(screen.getByRole("button", { name: "Create and Edit Fields" }));
       const options = screen.getAllByRole("option").map((o) => o.textContent);
-      expect(options).not.toContain("Pick List");
-      expect(options).not.toContain("Lookup");
-      expect(options).toContain("Single Line");
+      for (const type of ["Single Line", "Percent", "Pick List", "Lookup", "User", "Auto Number"])
+        expect(options).toContain(type);
+      expect(screen.getByRole("option", { name: /Formula/ })).toHaveProperty("disabled", true);
       await userEvent.type(screen.getByLabelText("Field label"), "Fax Note");
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
@@ -126,6 +133,67 @@ describe("FieldsScreen", () => {
       await userEvent.click(screen.getByLabelText("Required"));
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(screen.getByRole("alert").textContent).toContain("Required field must be placed.");
+    });
+
+    it("adds a pick list and a decimal in Turkish, with ordered options and a default", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      const sent = (index: number) => {
+        const call = fetchMock.mock.calls[index] as unknown as [string, RequestInit];
+        return JSON.parse(String(call[1].body)).command.field;
+      };
+      render(
+        <LanguageProvider language="tr">
+          <FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={editor} />
+        </LanguageProvider>,
+      );
+      const add = () => userEvent.click(screen.getByRole("button", { name: /Alan.*Düzenle/ }));
+      await add();
+      await userEvent.selectOptions(screen.getByLabelText("Veri türü"), "Seçim Listesi");
+      await userEvent.type(screen.getByLabelText("Alan etiketi"), "Bölge");
+      await userEvent.type(screen.getByLabelText("Seçenek 1"), "Kuzey");
+      await userEvent.type(screen.getByLabelText("Seçenek 2"), "Güney");
+      await userEvent.click(screen.getByRole("button", { name: "Güney seçeneğini yukarı taşı" }));
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      expect(sent(0)).toMatchObject({
+        apiName: "Bolge",
+        dataType: "picklist",
+        picklist: [
+          { displayValue: "Güney", storedValue: "Güney" },
+          { displayValue: "Kuzey", storedValue: "Kuzey" },
+        ],
+      });
+      await add();
+      await userEvent.selectOptions(screen.getByLabelText("Veri türü"), "Ondalık");
+      await userEvent.type(screen.getByLabelText("Alan etiketi"), "Metraj");
+      await userEvent.type(screen.getByLabelText("Varsayılan değer"), "12,5");
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      expect(sent(1)).toMatchObject({ dataType: "double", decimalPlaces: 2, defaultValue: 12.5 });
+    });
+
+    it("warns what a deletion does, keeps the dialog on a refusal and restores", async () => {
+      const refused = { code: "INVALID_DATA", message: "Used by these views: North." };
+      const fetchMock = vi
+        .fn(async () => Response.json({ revision: "r2" }))
+        .mockResolvedValueOnce(Response.json(refused, { status: 400 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const data = { ...editor, retired: [{ ...field, id: "f2", label: "Old" }] };
+      render(<FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={data} />);
+      await userEvent.click(screen.getByRole("button", { name: "Delete Custom A" }));
+      const dialog = screen.getByRole("alertdialog");
+      expect(dialog.textContent).toContain("values already in the records are kept");
+      expect(fetchMock).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Delete Field" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("Used by these views");
+      await userEvent.click(screen.getByRole("button", { name: "Delete Field" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      await userEvent.click(screen.getByRole("button", { name: "Restore Old" }));
+      const [, init] = fetchMock.mock.calls[2] as unknown as [string, RequestInit];
+      expect(JSON.parse(String(init.body)).command).toMatchObject({
+        type: "field.restore",
+        fieldId: "f2",
+        layout: { sections: [{ fields: ["f1", "f2"] }] },
+      });
     });
   });
 });

@@ -10,6 +10,7 @@
     "./customization/test-fields": "./src/customization/test-fields.ts",
     "./access": "./src/access/index.ts",
     "./access/catalogue": "./src/access/catalogue.ts",
+    "./records/fixture/convert-mapping": "./src/records/fixture/convert-mapping.ts",
     "./records/fixture/metadata-projection": "./src/records/fixture/metadata-projection.ts",
     "./errors": "./src/errors.ts",
     "./feeds": "./src/feeds/index.ts",

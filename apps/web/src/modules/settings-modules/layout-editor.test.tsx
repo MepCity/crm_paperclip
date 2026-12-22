@@ -6,10 +6,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LayoutEditor } from "./layout-editor";
 import { LayoutsScreen } from "./layouts-screen";
 
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 afterEach(() => {
+  refresh.mockClear();
   cleanup();
   vi.restoreAllMocks();
 });
+
+const sectionName = (name: string) => screen.getByLabelText(`Section Name ${name}`);
 
 const mockFields: CustomizationField[] = [
   {
@@ -117,21 +122,21 @@ describe("LayoutEditor Component", () => {
     expect(screen.getByRole("button", { name: "Back to Layouts" })).toBeDefined();
 
     // Section 1
-    expect(screen.getByDisplayValue("Lead Information")).toBeDefined();
+    expect(sectionName("Lead Information")).toBeDefined();
     expect(screen.getByText("First Name")).toBeDefined();
     expect(screen.getByText("Last Name")).toBeDefined();
     expect(screen.getByText("Company")).toBeDefined();
-    expect(screen.getByText("Email")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Hide Email" })).toBeDefined();
 
     // Required badges for Last Name and Company
     const requiredBadges = screen.getAllByText("Required");
     expect(requiredBadges.length).toBeGreaterThanOrEqual(2);
 
     // Section 2
-    expect(screen.getByDisplayValue("Other Details")).toBeDefined();
+    expect(sectionName("Other Details")).toBeDefined();
 
     // Available / Unused fields panel has Annual Revenue
-    expect(screen.getByText("Available Fields")).toBeDefined();
+    expect(screen.getByText("Unused Fields")).toBeDefined();
     expect(screen.getByText("Annual Revenue")).toBeDefined();
     expect(screen.getByRole("button", { name: "Add Annual Revenue to layout" })).toBeDefined();
   });
@@ -215,6 +220,65 @@ describe("LayoutEditor Component", () => {
     expect(screen.getByRole("button", { name: "Hide Annual Revenue" })).toBeDefined();
   });
 
+  it("moves a field to another section and offers no picture section", async () => {
+    const image = {
+      id: "sec-image",
+      label: "Lead Image",
+      columnCount: 1,
+      columns: [[]],
+      fields: [],
+    };
+    render(
+      <LayoutEditor
+        orgSlug="acme"
+        module="Leads"
+        initialLayout={{ ...mockLayout, sections: [image, ...mockLayout.sections] }}
+        fields={mockFields}
+        initialRevision="v1:0"
+        onCancel={vi.fn()}
+      />,
+    );
+    const choice = screen.getByRole("combobox", { name: "Section of Email" });
+    expect([...choice.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "Lead Information",
+      "Other Details",
+    ]);
+    await userEvent.selectOptions(choice, "Other Details");
+    const moved = screen.getByRole("combobox", { name: "Section of Email" });
+    expect(moved.closest("[data-section]")?.getAttribute("data-section")).toBe("sec-other");
+    // An unused field goes to the first section people can see.
+    await userEvent.click(screen.getByRole("button", { name: "Add Annual Revenue to layout" }));
+    const added = screen.getByRole("combobox", { name: "Section of Annual Revenue" });
+    expect(added.closest("[data-section]")?.getAttribute("data-section")).toBe("sec-info");
+  });
+
+  it("stores the unsaved layout together with a field added from the editor", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ revision: "v1:1" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const props = {
+      ...{ orgSlug: "acme", module: "Leads", fields: mockFields, onCancel: vi.fn() },
+    };
+    const view = render(
+      <LayoutEditor {...props} initialLayout={mockLayout} initialRevision="v1:0" />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Hide Email" }));
+    await userEvent.click(screen.getByRole("button", { name: "New Custom Field" }));
+    await userEvent.type(screen.getByLabelText("Field label"), "Region");
+    await userEvent.selectOptions(screen.getByLabelText("Section"), "Other Details");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const { command } = JSON.parse(String(init.body));
+    expect(command.field.apiName).toBe("Region");
+    expect(command.layout.sections.map((s: { fields: string[] }) => s.fields)).toEqual([
+      ["field:First_Name", "field:Last_Name", "field:Company"],
+      ["Region"],
+    ]);
+    // The page reads the stored definition again; the editor continues from it.
+    const stored = { ...mockLayout, sections: mockLayout.sections.slice(0, 1) };
+    view.rerender(<LayoutEditor {...props} initialLayout={stored} initialRevision="v1:1" />);
+    expect(screen.queryByLabelText("Section Name Other Details")).toBeNull();
+  });
+
   it("allows renaming a section and changing column count", async () => {
     render(
       <LayoutEditor
@@ -227,10 +291,10 @@ describe("LayoutEditor Component", () => {
       />,
     );
 
-    const secInput = screen.getByDisplayValue("Lead Information");
+    const secInput = sectionName("Lead Information");
     await userEvent.clear(secInput);
     await userEvent.type(secInput, "Primary Lead Info");
-    expect(screen.getByDisplayValue("Primary Lead Info")).toBeDefined();
+    expect(sectionName("Primary Lead Info")).toBeDefined();
 
     // Change column count to 1
     const oneColBtn = screen.getByRole("button", { name: "Set Primary Lead Info to 1 column" });
@@ -256,12 +320,12 @@ describe("LayoutEditor Component", () => {
     await userEvent.type(nameInput, "Custom Info");
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
-    expect(screen.getByDisplayValue("Custom Info")).toBeDefined();
+    expect(sectionName("Custom Info")).toBeDefined();
 
     // Delete section
     const deleteBtn = screen.getByRole("button", { name: "Delete section Other Details" });
     await userEvent.click(deleteBtn);
-    expect(screen.queryByDisplayValue("Other Details")).toBeNull();
+    expect(screen.queryByLabelText("Section Name Other Details")).toBeNull();
   });
 
   it("saves layout successfully and calls onSaved callback", async () => {
@@ -351,7 +415,7 @@ describe("LayoutEditor Component", () => {
     );
 
     // Rename section
-    const secInput = screen.getByDisplayValue("Lead Information");
+    const secInput = sectionName("Lead Information");
     await userEvent.clear(secInput);
     await userEvent.type(secInput, "My Draft Name");
 
@@ -363,8 +427,11 @@ describe("LayoutEditor Component", () => {
       );
     });
 
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(refresh).toHaveBeenCalled();
+
     // Verify user draft was preserved
-    expect(screen.getByDisplayValue("My Draft Name")).toBeDefined();
+    expect(sectionName("My Draft Name")).toBeDefined();
   });
 });
 
@@ -378,6 +445,7 @@ describe("LayoutsScreen with Editor Integration", () => {
           revision: "v1:0",
           layout: mockLayout,
           fields: mockFields,
+          retired: [],
         }}
       />,
     );

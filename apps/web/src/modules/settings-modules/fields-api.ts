@@ -2,9 +2,16 @@ import type { LayoutDefinition } from "@crm/core/customization";
 
 export type FieldsApiResult =
   | { ok: true; revision: string }
+  /** `message` is what the server said; empty when it gave no reason. */
   | { ok: false; stale: boolean; message: string };
 
 type Command = Record<string, unknown>;
+
+const PATHS = {
+  fields: "/crm/v2.2/settings/fields",
+  layouts: "/crm/v2.1/settings/layouts",
+  mapping: "/crm/v2.2/settings/conversion_mapping",
+};
 
 function detailMessages(details: unknown): string[] {
   if (!details || typeof details !== "object") return [];
@@ -18,13 +25,12 @@ export async function sendFieldCommand(
   orgSlug: string,
   module: string,
   method: "POST" | "PATCH" | "DELETE",
-  resource: "fields" | "layouts",
+  resource: keyof typeof PATHS,
   expectedRevision: string,
   command: Command,
 ): Promise<FieldsApiResult> {
-  const path = resource === "fields" ? "/crm/v2.2/settings/fields" : "/crm/v2.1/settings/layouts";
   try {
-    const res = await fetch(`${path}?module=${encodeURIComponent(module)}`, {
+    const res = await fetch(`${PATHS[resource]}?module=${encodeURIComponent(module)}`, {
       method,
       headers: { "Content-Type": "application/json", "X-CRM-ORG": orgSlug },
       body: JSON.stringify({ expectedRevision, command }),
@@ -37,21 +43,16 @@ export async function sendFieldCommand(
     };
     if (res.ok && typeof body.revision === "string") return { ok: true, revision: body.revision };
     if (body.code === "SCHEMA_REVISION_MISMATCH" || res.status === 409) {
-      return {
-        ok: false,
-        stale: true,
-        message:
-          "The fields changed since this page loaded. Refresh to load the latest definition, then save again; your entries are kept.",
-      };
+      return { ok: false, stale: true, message: "" };
     }
     const extra = detailMessages(body.details).filter((m) => m !== body.message);
     return {
       ok: false,
       stale: false,
-      message: [body.message ?? "The change could not be saved.", ...extra].join(" "),
+      message: [body.message ?? "", ...extra].join(" ").trim(),
     };
   } catch {
-    return { ok: false, stale: false, message: "The change could not be saved." };
+    return { ok: false, stale: false, message: "" };
   }
 }
 
@@ -63,45 +64,20 @@ function shortestColumn(columns: readonly (readonly string[])[]): number {
   return best;
 }
 
-/** Adds an identity to a section's membership and its shortest column. */
-export function withFieldPlaced(
-  layout: LayoutDefinition,
-  value: string,
-  sectionIndex = layout.sections.length - 1,
-): LayoutDefinition {
-  return {
-    ...layout,
-    sections: layout.sections.map((section, i) => {
-      if (i !== sectionIndex) return section;
-      const target = shortestColumn(section.columns);
-      return {
-        ...section,
-        fields: section.fields.includes(value) ? section.fields : [...section.fields, value],
-        columns: section.columns.map((column, c) =>
-          c === target && !column.includes(value) ? [...column, value] : column,
-        ),
-      };
-    }),
-  };
+/** The section holding the record's picture; the record page draws it without its fields. */
+const IMAGE_SECTION = / Image$/;
+
+/** Sections that can take a field, in layout order. */
+export function fieldSections(layout: LayoutDefinition) {
+  return layout.sections.filter((section) => !IMAGE_SECTION.test(section.label));
 }
 
-/** Removes a field from the visible columns; membership stays so it can be shown again. */
-export function withFieldHidden(layout: LayoutDefinition, id: string): LayoutDefinition {
-  return {
-    ...layout,
-    sections: layout.sections.map((section) => ({
-      ...section,
-      columns: section.columns.map((column) => column.filter((v) => v !== id)),
-    })),
-  };
+/** The section a field is drawn in; empty when it is unused. */
+export function sectionOf(layout: LayoutDefinition, id: string): string {
+  return layout.sections.find((s) => s.columns.some((column) => column.includes(id)))?.id ?? "";
 }
 
-export function withFieldShown(layout: LayoutDefinition, id: string): LayoutDefinition {
-  const index = layout.sections.findIndex((s) => s.fields.includes(id));
-  return withFieldPlaced(layout, id, index === -1 ? layout.sections.length - 1 : index);
-}
-
-/** Drops a field from both membership and columns (required before retiring it). */
+/** Drops a field from the layout, which makes it an unused field. */
 export function withFieldRemoved(layout: LayoutDefinition, id: string): LayoutDefinition {
   return {
     ...layout,
@@ -110,5 +86,26 @@ export function withFieldRemoved(layout: LayoutDefinition, id: string): LayoutDe
       fields: section.fields.filter((v) => v !== id),
       columns: section.columns.map((column) => column.filter((v) => v !== id)),
     })),
+  };
+}
+
+/** Places a field at the end of a section's shortest column, and nowhere else. */
+export function withFieldPlaced(
+  layout: LayoutDefinition,
+  id: string,
+  sectionId = fieldSections(layout)[0]?.id,
+): LayoutDefinition {
+  const rest = withFieldRemoved(layout, id);
+  return {
+    ...rest,
+    sections: rest.sections.map((section) => {
+      if (section.id !== sectionId) return section;
+      const target = shortestColumn(section.columns);
+      return {
+        ...section,
+        fields: [...section.fields, id],
+        columns: section.columns.map((column, c) => (c === target ? [...column, id] : column)),
+      };
+    }),
   };
 }

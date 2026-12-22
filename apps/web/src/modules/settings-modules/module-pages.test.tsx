@@ -29,6 +29,7 @@ vi.mock("@/lib/session", () => ({
 
 import ModuleFieldsPage from "@/app/crm/[orgSlug]/settings/modules/[module]/fields/page";
 import ModuleLayoutsPage from "@/app/crm/[orgSlug]/settings/modules/[module]/layouts/page";
+import { SETTINGS_MODULES } from "./fields-model";
 
 afterEach(() => {
   cleanup();
@@ -55,8 +56,21 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
     }
   });
 
+  it("opens the fields and layout of every module with an editor", async () => {
+    for (const mod of Object.values(SETTINGS_MODULES)) {
+      const params = Promise.resolve({ orgSlug: "test-org", module: mod });
+      const fields = render(await ModuleFieldsPage({ params }));
+      const button = screen.getByRole("button", { name: "Create and Edit Fields" });
+      expect(button, mod).toHaveProperty("disabled", false);
+      fields.unmount();
+      const layouts = render(await ModuleLayoutsPage({ params }));
+      expect(screen.getByRole("button", { name: "Customize Layout" }), mod).toBeDefined();
+      layouts.unmount();
+    }
+  });
+
   it("throws notFound for unsupported modules on Fields page", async () => {
-    for (const mod of ["Tasks", "Meetings", "Unknown", "custom_module"]) {
+    for (const mod of ["Attachments", "Meetings", "Unknown", "custom_module"]) {
       await expect(
         ModuleFieldsPage({
           params: Promise.resolve({ orgSlug: "test-org", module: mod }),
@@ -79,7 +93,7 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
   });
 
   it("throws notFound for unsupported modules on Layouts page", async () => {
-    for (const mod of ["Tasks", "Meetings", "Unknown", "invalid"]) {
+    for (const mod of ["Attachments", "Meetings", "Unknown", "invalid"]) {
       await expect(
         ModuleLayoutsPage({
           params: Promise.resolve({ orgSlug: "test-org", module: mod }),

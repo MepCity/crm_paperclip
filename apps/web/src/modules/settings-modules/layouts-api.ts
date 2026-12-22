@@ -1,68 +1,17 @@
 import type { LayoutDefinition } from "@crm/core/customization";
-
-export type LayoutApiResult =
-  | { ok: true; revision: string }
-  | { ok: false; stale: boolean; message: string };
-
-function detailMessages(details: unknown): string[] {
-  if (!details || typeof details !== "object") return [];
-  return Object.values(details as Record<string, unknown>).flatMap((value) =>
-    Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [],
-  );
-}
+import { type FieldsApiResult, sendFieldCommand } from "./fields-api";
 
 /** Sends one revisioned layout patch command to the existing settings route. */
-export async function saveLayout(
+export function saveLayout(
   orgSlug: string,
   module: string,
   expectedRevision: string,
   layout: LayoutDefinition,
-): Promise<LayoutApiResult> {
-  try {
-    const res = await fetch(`/crm/v2.1/settings/layouts?module=${encodeURIComponent(module)}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CRM-ORG": orgSlug,
-      },
-      body: JSON.stringify({
-        expectedRevision,
-        command: {
-          type: "layout.patch",
-          layout,
-        },
-      }),
-    });
-
-    const body = (await res.json().catch(() => ({}))) as {
-      revision?: string;
-      code?: string;
-      message?: string;
-      details?: unknown;
-    };
-
-    if (res.ok && typeof body.revision === "string") {
-      return { ok: true, revision: body.revision };
-    }
-
-    if (body.code === "SCHEMA_REVISION_MISMATCH" || res.status === 409) {
-      return {
-        ok: false,
-        stale: true,
-        message:
-          "The layout changed since this page loaded. Refresh to load the latest definition, then save again; your draft has been kept.",
-      };
-    }
-
-    const extra = detailMessages(body.details).filter((m) => m !== body.message);
-    return {
-      ok: false,
-      stale: false,
-      message: [body.message ?? "The layout could not be saved.", ...extra].join(" "),
-    };
-  } catch {
-    return { ok: false, stale: false, message: "The layout could not be saved." };
-  }
+): Promise<FieldsApiResult> {
+  return sendFieldCommand(orgSlug, module, "PATCH", "layouts", expectedRevision, {
+    type: "layout.patch",
+    layout,
+  });
 }
 
 /** Pure helper to reorder sections in layout */
@@ -217,31 +166,5 @@ export function hideField(layout: LayoutDefinition, fieldId: string): LayoutDefi
       fields: s.fields.filter((id) => id !== fieldId),
       columns: s.columns.map((col) => col.filter((id) => id !== fieldId)),
     })),
-  };
-}
-
-/** Pure helper to place a field in a section's column */
-export function placeField(
-  layout: LayoutDefinition,
-  sectionId: string,
-  columnIndex: number,
-  fieldId: string,
-): LayoutDefinition {
-  // First remove from anywhere else
-  const stripped = hideField(layout, fieldId);
-  return {
-    ...stripped,
-    sections: stripped.sections.map((s) => {
-      if (s.id !== sectionId) return s;
-      const colIdx = Math.min(Math.max(0, columnIndex), s.columns.length - 1);
-      const newColumns = s.columns.map((col, idx) =>
-        idx === colIdx && !col.includes(fieldId) ? [...col, fieldId] : col,
-      );
-      return {
-        ...s,
-        fields: s.fields.includes(fieldId) ? s.fields : [...s.fields, fieldId],
-        columns: newColumns,
-      };
-    }),
   };
 }

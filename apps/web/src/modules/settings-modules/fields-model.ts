@@ -1,4 +1,4 @@
-import type { FieldDataType, ModuleMetadata } from "@crm/core/records";
+import type { FieldDataType, FieldDefinition, ModuleMetadata } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
 import { english } from "@/i18n/catalogs";
 
@@ -9,45 +9,62 @@ export type FieldRow = {
   custom: boolean;
   /** Present when the row comes from the effective definition (editor mode). */
   id?: string;
-  required?: boolean;
-  readOnly?: boolean;
   /** False when the field is hidden from the default layout. */
   placed?: boolean;
 };
 
-/** Simple scalar types a custom field may use; everything else is not selectable. */
-export const CUSTOM_FIELD_TYPES = [
-  "text",
-  "textarea",
-  "email",
-  "phone",
-  "website",
-  "integer",
-  "currency",
-  "double",
-  "bigint",
-  "boolean",
-  "date",
-  "datetime",
-] as const satisfies readonly FieldDataType[];
-export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
-
-export function typeLabel(dataType: string): string {
-  return TYPE_LABELS[dataType as FieldDataType] ?? dataType;
+export function typeLabel(field: Pick<FieldDefinition, "dataType" | "percent">): string {
+  return field.percent ? "Percent" : (TYPE_LABELS[field.dataType] ?? field.dataType);
 }
 
-/** Letter-first API name derived from a display label. */
-export function apiNameFromLabel(label: string): string {
-  const words = label.match(/[A-Za-z0-9]+/g) ?? [];
-  const name = words.map((w) => w[0]?.toUpperCase() + w.slice(1)).join("_");
-  return /^[A-Za-z]/.test(name) ? name : name ? `Custom_${name}` : "";
+/** Letters without a Latin base form of their own; the others lose their accent below. */
+const LATIN: Readonly<Record<string, string>> = { ı: "i", ß: "ss", ø: "o", æ: "ae", ł: "l" };
+
+/** Letter-first API name derived from a display label, different from the names in use. */
+export function apiNameFromLabel(label: string, taken: Iterable<string> = []): string {
+  const latin = label
+    .replace(/[ıßøæł]/g, (letter) => LATIN[letter] ?? letter)
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "");
+  const words = latin.match(/[A-Za-z0-9]+/g) ?? [];
+  const joined = words.map((w) => w[0]?.toUpperCase() + w.slice(1)).join("_");
+  const name = /^[A-Za-z]/.test(joined) ? joined : joined ? `Custom_${joined}` : "Custom_Field";
+  const used = new Set([...taken].map((value) => value.toLowerCase()));
+  let free = name;
+  for (let n = 1; used.has(free.toLowerCase()); n++) free = `${name}${n}`;
+  return free;
 }
 
-export const ALLOWED_SETTINGS_MODULES = ["Leads", "Contacts", "Accounts", "Deals"] as const;
-export type AllowedSettingsModule = (typeof ALLOWED_SETTINGS_MODULES)[number];
+/** Modules whose fields and layout can be edited: menu label to module API name. */
+export const SETTINGS_MODULES = {
+  Leads: "Leads",
+  Contacts: "Contacts",
+  Accounts: "Accounts",
+  Deals: "Deals",
+  Tasks: "Tasks",
+  Meetings: "Events",
+  Calls: "Calls",
+  Products: "Products",
+  Quotes: "Quotes",
+  Invoices: "Invoices",
+  Campaigns: "Campaigns",
+  Cases: "Cases",
+  Solutions: "Solutions",
+} as const;
+export type AllowedSettingsModule = (typeof SETTINGS_MODULES)[keyof typeof SETTINGS_MODULES];
 
 export function isAllowedSettingsModule(name: string): name is AllowedSettingsModule {
-  return (ALLOWED_SETTINGS_MODULES as readonly string[]).includes(name);
+  return (Object.values(SETTINGS_MODULES) as string[]).includes(name);
+}
+
+/** The module a settings menu entry opens; undefined when it has no editor. */
+export function settingsModuleOf(label: string): AllowedSettingsModule | undefined {
+  return (SETTINGS_MODULES as Record<string, AllowedSettingsModule>)[label];
+}
+
+/** The menu label of a module, as used by the settings vocabulary. */
+export function settingsModuleLabel(module: string): string {
+  return Object.entries(SETTINGS_MODULES).find(([, name]) => name === module)?.[0] ?? module;
 }
 
 export const SIDEBAR_MODULES = [
@@ -113,7 +130,7 @@ export function fieldRowsFromMetadata(meta: ModuleMetadata): FieldRow[] {
     .map((f) => ({
       apiName: f.apiName,
       label: f.label,
-      dataType: TYPE_LABELS[f.dataType] ?? f.dataType,
+      dataType: typeLabel(f),
       custom: false,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }));

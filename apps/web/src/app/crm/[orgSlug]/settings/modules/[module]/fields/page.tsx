@@ -38,25 +38,16 @@ export default async function ModuleFieldsPage({
         id: f.id,
         apiName: f.apiName,
         label: f.label,
-        dataType: typeLabel(f.dataType),
+        dataType: typeLabel(f),
         custom: !f.id.startsWith("field:"),
-        required: f.required,
-        readOnly: f.readOnly,
         placed: placed.has(f.id),
       });
       editorRows = effective.fields.filter((f) => f.lifecycle === "active").map(row);
       editor = {
         revision: schemaRevision(effective),
         layout,
-        retired: fixtureCustomizationPort()
-          .retiredFields(ctx.orgId, name)
-          .map((f) => ({
-            id: f.id,
-            apiName: f.apiName,
-            label: f.label,
-            dataType: typeLabel(f.dataType),
-            custom: true,
-          })),
+        fields: effective.fields.filter((f) => f.lifecycle === "active"),
+        retired: [...fixtureCustomizationPort().retiredFields(ctx.orgId, name)],
       };
     }
   }

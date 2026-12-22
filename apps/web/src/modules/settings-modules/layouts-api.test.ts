@@ -1,11 +1,11 @@
 import type { LayoutDefinition } from "@crm/core/customization";
 import { describe, expect, it, vi } from "vitest";
+import { withFieldPlaced } from "./fields-api";
 import {
   addSection,
   hideField,
   moveFieldInColumn,
   moveFieldToColumn,
-  placeField,
   removeSection,
   renameSection,
   reorderSection,
@@ -111,7 +111,7 @@ describe("layouts-api pure layout transforms", () => {
   });
 
   it("places an unplaced field into a section column", () => {
-    const placed = placeField(sampleLayout, "sec-2", 0, "field:Zip_Code");
+    const placed = withFieldPlaced(sampleLayout, "field:Zip_Code", "sec-2");
     expect(placed.sections[1]?.columns[0]).toEqual([
       "field:Street",
       "field:City",
@@ -153,7 +153,6 @@ describe("saveLayout API caller", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.stale).toBe(true);
-      expect(result.message).toContain("changed since this page loaded");
     }
   });
 

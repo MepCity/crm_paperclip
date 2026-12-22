@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
+import { settingsModuleOf } from "@/modules/settings-modules/fields-model";
 import { createAccessClient } from "./api";
 import { errorText, HelpText, Screen, useLoad } from "./shared";
 
@@ -24,16 +25,21 @@ const MODES: { id: Mode; label: string }[] = [
 export function FieldPermissionsScreen({
   orgSlug,
   fieldsByModule,
+  initialModule,
 }: {
   orgSlug: string;
   fieldsByModule: Record<string, FieldInfo[]>;
+  /** The module whose fields the settings were showing. */
+  initialModule?: string;
 }) {
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const [state] = useLoad(api.listProfiles);
-  const [module, setModule] = useState<string>(OWNED_MODULES[0]);
+  const [module, setModule] = useState<string>(
+    OWNED_MODULES.find((name) => name === initialModule) ?? OWNED_MODULES[0],
+  );
   const [profileId, setProfileId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const fieldsHref = `/crm/${orgSlug}/settings/modules/${encodeURIComponent(module)}/fields`;
+  const fieldsHref = `/crm/${orgSlug}/settings/modules/${settingsModuleOf(module)}/fields`;
 
   return (
     <Screen state={state} title="Field Permissions">
