@@ -34,7 +34,7 @@ export function DealCardActions({ orgSlug, deal }: { orgSlug: string; deal: Reco
   const name = (module: ActivityModule) => t(`metadata.modules.${module}.singular`);
   const dealName = String(deal.fields.Deal_Name ?? "");
   return (
-    <div className="record-board-card-actions">
+    <footer className="record-board-card-actions">
       {entries.some((entry) => entry.module === "Tasks") ? (
         <Button
           variant="icon"
@@ -61,6 +61,6 @@ export function DealCardActions({ orgSlug, deal }: { orgSlug: string; deal: Reco
           ))}
         </Menu>
       </MenuTrigger>
-    </div>
+    </footer>
   );
 }

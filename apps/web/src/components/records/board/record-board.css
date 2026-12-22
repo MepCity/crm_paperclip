@@ -81,7 +81,7 @@
   right: 14px;
   color: var(--color-status-terminal-icon);
 }
-.record-board-card > .record-board-card-actions {
+.record-board-card > footer.record-board-card-actions {
   position: absolute;
   bottom: 6px;
   right: 8px;
