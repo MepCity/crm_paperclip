@@ -2,11 +2,12 @@ import { sql } from "drizzle-orm";
 import { NotFoundError, ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
-import type {
-  NotificationItem,
-  NotificationKind,
-  NotificationPage,
-  NotificationSubject,
+import {
+  NOTIFICATION_KINDS,
+  type NotificationItem,
+  type NotificationKind,
+  type NotificationPage,
+  type NotificationSubject,
 } from "./types";
 
 export const NOTIFICATION_PAGE_SIZE = 20;
@@ -68,8 +69,20 @@ export class NotificationService {
 
   async list(
     ctx: OrgContext,
-    params: { cursor?: string | undefined; limit?: number | undefined } = {},
+    params: {
+      cursor?: string | undefined;
+      limit?: number | undefined;
+      /** Only this kind, such as the due `activity_reminder`s of the reminders window. */
+      kind?: string | undefined;
+      /** Only items not opened or dismissed yet. */
+      unread?: boolean | undefined;
+    } = {},
   ): Promise<NotificationPage> {
+    if (
+      params.kind !== undefined &&
+      !(NOTIFICATION_KINDS as readonly string[]).includes(params.kind)
+    )
+      throw new ValidationError({ kind: ["Choose a notification kind."] });
     const limit = Math.min(Math.max(params.limit ?? NOTIFICATION_PAGE_SIZE, 1), 50);
     const after = params.cursor ? decodeCursor(params.cursor) : null;
     return withOrg(ctx, async (tx) => {
@@ -78,6 +91,8 @@ export class NotificationService {
               n.created_at, n.seen_at, n.read_at
             FROM notifications n LEFT JOIN users u ON u.id = n.actor_user_id
             WHERE n.organization_id = ${ctx.orgId} AND n.recipient_user_id = ${ctx.userId}
+              ${params.kind ? sql`AND n.kind = ${params.kind}` : sql``}
+              ${params.unread ? sql`AND n.read_at IS NULL` : sql``}
               ${after ? sql`AND (n.created_at, n.id) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
             ORDER BY n.created_at DESC, n.id DESC LIMIT ${limit + 1}`,
       );
