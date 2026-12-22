@@ -404,6 +404,7 @@ test.describe("webforms public routes and ingestion", () => {
         Referer: `${origin}/f/${publicKey}`,
         "Content-Type": "application/json",
         Accept: "application/json",
+        "Accept-Language": "tr",
       },
       data: {
         _token: tokenVal,

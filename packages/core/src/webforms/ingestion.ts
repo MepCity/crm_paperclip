@@ -262,11 +262,35 @@ export type SubmissionOutcome =
   | "rate_limited"
   | "unavailable";
 
+/** Language-neutral validation issue, so a public page can word it in the visitor's language. */
+export type SubmissionIssueCode =
+  | "required"
+  | "picklist"
+  | "integer"
+  | "number"
+  | "date"
+  | "datetime"
+  | "email"
+  | "boolean"
+  | "tooLong"
+  | "unexpected";
+
+export interface SubmissionIssue {
+  code: SubmissionIssueCode;
+  /** Field API name (or the submitted key for attribution/unexpected keys). */
+  field: string;
+  /** Label as stored on the form version (may be the stock label or one typed by the admin). */
+  label?: string;
+  /** Stock metadata label of the field, when the form field maps to one. */
+  stockLabel?: string;
+}
+
 export interface SubmissionResult {
   outcome: SubmissionOutcome;
   recordId?: string;
   acknowledgement?: WebformSettings["acknowledgement"];
   errors?: Record<string, string[]>;
+  issues?: SubmissionIssue[];
   error?: string;
   rateLimit?: RateLimitCheckResult;
 }
@@ -592,6 +616,11 @@ async function ingest(
     ]);
 
     const fieldErrors: Record<string, string[]> = {};
+    const issues: SubmissionIssue[] = [];
+    const fail = (key: string, message: string, issue: Omit<SubmissionIssue, "field">) => {
+      fieldErrors[key] = [message];
+      issues.push({ field: key, ...issue });
+    };
 
     for (const k of ATTRIBUTION_KEYS) {
       allowedKeys.add(k);
@@ -601,7 +630,7 @@ async function ingest(
       for (const k of ATTRIBUTION_KEYS) {
         const val = input.data[k];
         if (typeof val === "string" && val.length > 255) {
-          fieldErrors[k] = [`${k} değeri çok uzun.`];
+          fail(k, `${k} değeri çok uzun.`, { code: "tooLong", label: k });
         }
       }
     }
@@ -622,6 +651,7 @@ async function ingest(
         return {
           outcome: "invalid",
           errors: { [key]: [`'${key}' beklenmeyen bir alan.`] },
+          issues: [{ code: "unexpected", field: key }],
         };
       }
     }
@@ -641,12 +671,18 @@ async function ingest(
         ? (STOCK_FIELD_TR_LABELS[field.fieldApiName] ?? field.label)
         : field.label;
 
+      const issue = (code: SubmissionIssueCode) => ({
+        code,
+        label: field.label,
+        ...(fieldDef ? { stockLabel: fieldDef.label } : {}),
+      });
+
       const val = input.data[field.fieldApiName];
       const stringVal = typeof val === "string" ? val.trim() : val;
       const isEmpty = stringVal === undefined || stringVal === null || stringVal === "";
 
       if (field.required && isEmpty) {
-        fieldErrors[field.fieldApiName] = [`${fieldLabel} zorunludur.`];
+        fail(field.fieldApiName, `${fieldLabel} zorunludur.`, issue("required"));
       } else if (!isEmpty) {
         if (fieldDef?.picklist) {
           const isAllowed =
@@ -655,7 +691,11 @@ async function ingest(
               (opt) => opt.storedValue === stringVal || opt.displayValue === stringVal,
             );
           if (!isAllowed) {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} için geçerli bir seçenek seçin.`];
+            fail(
+              field.fieldApiName,
+              `${fieldLabel} için geçerli bir seçenek seçin.`,
+              issue("picklist"),
+            );
           } else {
             const match = fieldDef.picklist.find(
               (opt) => opt.storedValue === stringVal || opt.displayValue === stringVal,
@@ -667,7 +707,11 @@ async function ingest(
           if (number !== null && Number.isSafeInteger(number)) {
             sanitizedRecordInput[field.fieldApiName] = number;
           } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tam sayı olmalı.`];
+            fail(
+              field.fieldApiName,
+              `${fieldLabel} geçerli bir tam sayı olmalı.`,
+              issue("integer"),
+            );
           }
         } else if (
           fieldDef?.dataType === "double" ||
@@ -678,28 +722,32 @@ async function ingest(
           if (number !== null) {
             sanitizedRecordInput[field.fieldApiName] = number;
           } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir sayı olmalı.`];
+            fail(field.fieldApiName, `${fieldLabel} geçerli bir sayı olmalı.`, issue("number"));
           }
         } else if (fieldDef?.dataType === "date") {
           const dateStr = String(val).trim();
           if (isValidDateOnly(dateStr)) {
             sanitizedRecordInput[field.fieldApiName] = dateStr;
           } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih olmalı.`];
+            fail(field.fieldApiName, `${fieldLabel} geçerli bir tarih olmalı.`, issue("date"));
           }
         } else if (fieldDef?.dataType === "datetime") {
           const instant = submittedInstant(String(val).trim(), timeZone);
           if (instant) {
             sanitizedRecordInput[field.fieldApiName] = instant;
           } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih ve saat olmalı.`];
+            fail(
+              field.fieldApiName,
+              `${fieldLabel} geçerli bir tarih ve saat olmalı.`,
+              issue("datetime"),
+            );
           }
         } else if (fieldDef?.dataType === "email") {
           const emailStr = String(val).trim();
           if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr)) {
             sanitizedRecordInput[field.fieldApiName] = emailStr;
           } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir e-posta olmalı.`];
+            fail(field.fieldApiName, `${fieldLabel} geçerli bir e-posta olmalı.`, issue("email"));
           }
         } else if (fieldDef?.dataType === "boolean") {
           if (typeof val === "boolean") {
@@ -709,12 +757,16 @@ async function ingest(
           } else if (val === "false" || val === "0" || val === "") {
             sanitizedRecordInput[field.fieldApiName] = false;
           } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir mantıksal değer olmalı.`];
+            fail(
+              field.fieldApiName,
+              `${fieldLabel} geçerli bir mantıksal değer olmalı.`,
+              issue("boolean"),
+            );
           }
         } else {
           const str = typeof val === "string" ? val.trim() : String(val);
           if (fieldDef?.maxLength && str.length > fieldDef.maxLength) {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} değeri çok uzun.`];
+            fail(field.fieldApiName, `${fieldLabel} değeri çok uzun.`, issue("tooLong"));
           } else {
             sanitizedRecordInput[field.fieldApiName] = str;
           }
@@ -747,7 +799,7 @@ async function ingest(
         clientHash,
         payload: null,
       });
-      return { outcome: "invalid", errors: fieldErrors };
+      return { outcome: "invalid", errors: fieldErrors, issues };
     }
 
     // A solved challenge token is single-use. It is consumed only once the input is valid, so a

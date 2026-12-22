@@ -1,1 +1,34 @@
-{}
+{
+  "webform": {
+    "unavailableTitle": "Form Kullanılamıyor",
+    "unavailableBody": "Aradığınız form kullanılamıyor, devre dışı veya mevcut değil.",
+    "rateLimitTitle": "Çok Fazla İstek",
+    "rateLimitBody": "İstek sınırı aşıldı. Lütfen daha sonra tekrar deneyin.",
+    "selectPlaceholder": "-- Seçin --",
+    "verificationCode": "Doğrulama Kodu",
+    "verificationPlaceholder": "Yukarıdaki kodu girin",
+    "submit": "Gönder",
+    "fieldFallback": "Alan",
+    "thankYouDocumentTitle": "Gönderim Alındı",
+    "thankYouTitle": "Teşekkürler",
+    "thankYouMessage": "Gönderiminiz için teşekkür ederiz.",
+    "errorDocumentTitle": "Gönderim Hatası",
+    "errorTitle": "Lütfen aşağıdaki hataları düzeltin:",
+    "goBack": "Geri dön",
+    "validationFailed": "Doğrulama başarısız.",
+    "issues": {
+      "required": "{label} zorunludur.",
+      "picklist": "{label} için geçerli bir seçenek seçin.",
+      "integer": "{label} geçerli bir tam sayı olmalı.",
+      "number": "{label} geçerli bir sayı olmalı.",
+      "date": "{label} geçerli bir tarih olmalı.",
+      "datetime": "{label} geçerli bir tarih ve saat olmalı.",
+      "email": "{label} geçerli bir e-posta olmalı.",
+      "url": "{label} geçerli bir URL olmalı.",
+      "boolean": "{label} geçerli bir mantıksal değer olmalı.",
+      "tooLong": "{label} değeri çok uzun.",
+      "invalid": "{label} geçerli bir değer içermelidir.",
+      "unexpected": "''{label}'' beklenmeyen bir alan."
+    }
+  }
+}

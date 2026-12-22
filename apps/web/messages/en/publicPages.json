@@ -1,1 +1,34 @@
-{}
+{
+  "webform": {
+    "unavailableTitle": "Form Unavailable",
+    "unavailableBody": "The form you are looking for is unavailable, inactive, or does not exist.",
+    "rateLimitTitle": "Too Many Requests",
+    "rateLimitBody": "Rate limit exceeded. Please try again later.",
+    "selectPlaceholder": "-- Select --",
+    "verificationCode": "Verification Code",
+    "verificationPlaceholder": "Enter code above",
+    "submit": "Submit",
+    "fieldFallback": "Field",
+    "thankYouDocumentTitle": "Submission Received",
+    "thankYouTitle": "Thank You",
+    "thankYouMessage": "Thank you for your submission.",
+    "errorDocumentTitle": "Submission Error",
+    "errorTitle": "Please fix the following:",
+    "goBack": "Go back",
+    "validationFailed": "Validation failed.",
+    "issues": {
+      "required": "{label} is required.",
+      "picklist": "Select a valid option for {label}.",
+      "integer": "{label} must be a valid whole number.",
+      "number": "{label} must be a valid number.",
+      "date": "{label} must be a valid date.",
+      "datetime": "{label} must be a valid date and time.",
+      "email": "{label} must be a valid email.",
+      "url": "{label} must be a valid URL.",
+      "boolean": "{label} must be true or false.",
+      "tooLong": "{label} value is too long.",
+      "invalid": "{label} is invalid.",
+      "unexpected": "''{label}'' is not an expected field."
+    }
+  }
+}
