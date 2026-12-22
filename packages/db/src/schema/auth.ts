@@ -3,7 +3,9 @@ import {
   boolean,
   check,
   index,
+  jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -25,6 +27,12 @@ export const users = pgTable(
     uiLanguage: text("ui_language").notNull().default("en"),
     /** Personal override of the organization's time zone; null follows the organization. */
     timeZone: text("time_zone"),
+    /** Personal formats (`packages/core/src/format/personal.ts`); null follows the organization. */
+    dateFormat: text("date_format"),
+    timeFormat: smallint("time_format"),
+    numberFormat: text("number_format"),
+    countryLocale: text("country_locale"),
+    profile: jsonb("profile").$type<Record<string, string>>().notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

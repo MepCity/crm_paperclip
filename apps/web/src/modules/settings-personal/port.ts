@@ -1,28 +1,7 @@
-export type LocaleInformation = {
-  language: string;
-  countryLocale: string;
-  dateFormat: string;
-  timeFormat: string;
-  timeZone: string;
-  distanceUnit: string;
-  numberFormat: string;
-};
+import type { PersonalFormatInput, PersonalSettings, ProfileField } from "@crm/core";
+import type { ActionState } from "@/lib/action";
 
-export type PersonalSettings = {
-  name: string;
-  email: string;
-  profile: string;
-  role: string;
-  organization: string;
-  user: { label: string; value: string }[];
-  address: { label: string; value: string }[];
-  audit: { label: string; value: string }[];
-  teamspaces: string[];
-  locale: LocaleInformation;
-  groups: string[];
-  nameFormat: string;
-  sortOrder: string;
-};
+export type { PersonalFormatInput, PersonalSettings, ProfileField };
 
 export type PersonalSettingsUser = {
   name: string;
@@ -33,6 +12,7 @@ export type PersonalSettingsUser = {
   organization?: string;
 };
 
-export type PersonalSettingsPort = {
-  getPersonalSettings(user: PersonalSettingsUser): Promise<PersonalSettings>;
+export type PersonalSettingsActions = {
+  saveFormat(input: PersonalFormatInput): Promise<ActionState>;
+  saveProfile(input: Partial<Record<ProfileField, string>>): Promise<ActionState>;
 };

@@ -24,12 +24,8 @@ import { TextField, type TextFieldProps } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { ClientRecordService } from "@/lib/api/client/provider";
-import {
-  calendarShapeToDisplayDate,
-  DATE_MASK_PLACEHOLDER,
-  displayDateToModelShape,
-} from "@/lib/records/calendar-date";
 import { renderSlots, slotValues } from "@/lib/records/message-slots";
+import { useDateMask } from "@/lib/records/use-date-mask";
 import {
   isModuleRegistered,
   resolveModuleLaterKey,
@@ -137,7 +133,7 @@ type DateFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
 };
 
 /**
- * A `date` field is typed as `DD.MM.YYYY` while the form model carries `YYYY-MM-DD`, so the entry
+ * A `date` field is typed in the user's date format while the form model carries `YYYY-MM-DD`, so the entry
  * and the model cannot be the same string. What is typed stays visible, including a day that does
  * not exist: the shape is mapped to `YYYY-MM-DD` and `form-validation` rejects the impossible day,
  * instead of the input silently dropping it.
@@ -152,19 +148,20 @@ type DateFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
  */
 export function DateField({ value, onModelChange, ...textField }: DateFieldProps) {
   const [written, setWritten] = useState(value);
-  const [entry, setEntry] = useState(() => calendarShapeToDisplayDate(value));
+  const mask = useDateMask();
+  const [entry, setEntry] = useState(() => mask.toDisplay(value));
   if (written !== value) {
     setWritten(value);
-    setEntry(calendarShapeToDisplayDate(value));
+    setEntry(mask.toDisplay(value));
   }
   return (
     <TextCalendarField
       {...textField}
       type="text"
       value={entry}
-      placeholder={textField.placeholder ?? DATE_MASK_PLACEHOLDER}
+      placeholder={textField.placeholder ?? mask.placeholder}
       onChange={(next) => {
-        const shape = displayDateToModelShape(next);
+        const shape = mask.toModel(next);
         // The empty model comes back as "" (`FieldInput` reads a non-string value as empty).
         setWritten(shape ?? "");
         setEntry(next);

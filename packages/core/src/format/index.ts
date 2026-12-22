@@ -40,6 +40,17 @@ export {
   type OrganizationFormat,
 } from "./organization";
 export {
+  countryFormats,
+  countryOptions,
+  DATE_PATTERNS,
+  isCountryCode,
+  NUMBER_FORMAT_IDS,
+  NUMBER_FORMATS,
+  type NumberFormatId,
+  type PersonalFormat,
+  withPersonalFormat,
+} from "./personal";
+export {
   addDays,
   DEFAULT_ORGANIZATION_TIME_ZONE,
   isRecordDay,
@@ -149,7 +160,7 @@ export function formatDate(
 
 /**
  * Formats an instant for Created By / Modified By detail rows: weekday, day, month,
- * year and 12-hour clock in `options.timeZone`.
+ * year and time of day in `options.timeZone`.
  */
 export function formatRecordAuditDateTime(
   value: Date | string | null | undefined,
@@ -166,12 +177,12 @@ export function formatRecordAuditDateTime(
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
+    hourCycle: options.clock === 24 ? "h23" : "h12",
   });
   const parts = formatter.formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((candidate) => candidate.type === type)?.value ?? "";
-  return `${part("weekday")}, ${part("day")} ${part("month")} ${part("year")} ${part("hour")}:${part("minute")} ${part("dayPeriod")}`;
+  return `${part("weekday")}, ${part("day")} ${part("month")} ${part("year")} ${part("hour")}:${part("minute")} ${part("dayPeriod")}`.trimEnd();
 }
 
 /** Formats an instant as a date and a time of day in `options.timeZone`. */

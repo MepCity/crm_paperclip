@@ -11,7 +11,7 @@ import {
   reportModules,
 } from "@crm/core/definitions/report-relations";
 import { permissionAllows } from "@/lib/access/route-permission";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadUserFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
@@ -101,7 +101,7 @@ export async function mayStoreReport(
 
 const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOptions> => ({
   ownerNames: await userNameMap(ctx),
-  timeZone: (await loadOrganizationFormat(ctx.timeZone)).timeZone,
+  timeZone: (await loadUserFormat(ctx)).timeZone,
   userId: ctx.userId,
   canViewModule: (await reportAccess(ctx)).canViewModule,
   ...(limit ? { limit } : {}),

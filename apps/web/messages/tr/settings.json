@@ -348,5 +348,15 @@
     "choose": "{field} için {target} alanı",
     "saved": "Eşleme kaydedildi.",
     "back": "Müşteri Adayı Alanlarına Dön"
+  },
+  "personal": {
+    "organizationDefault": "Kuruluş varsayılanı ({value})",
+    "noCountry": "Seçilmedi",
+    "countryHelp": "Ülke seçince o ülkede alışılmış tarih, saat ve sayı biçimleri doldurulur; her birini ayrıca değiştirebilirsiniz.",
+    "profileSaveError": "Bilgileriniz kaydedilemedi. Lütfen tekrar deneyin.",
+    "accessibilityUnavailable": "Erişilebilirlik ayarları bu sürümde kullanılamıyor.",
+    "distanceUnavailable": "Kullanılamıyor: henüz hiçbir ekran mesafe göstermiyor",
+    "groupsHelp": "Grup üyelerini yönetici belirler.",
+    "nameFormatUnavailable": "Bu iki seçenek henüz kullanılamıyor: adlar herkese aynı sırayla gösterilir."
   }
 }

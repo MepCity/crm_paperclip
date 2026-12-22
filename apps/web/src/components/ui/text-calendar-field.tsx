@@ -4,7 +4,7 @@ import "./record-input.css";
 import { parseDate } from "@internationalized/date";
 import { useEffect, useId, useRef, useState } from "react";
 import { Calendar, FieldError, Input, Label, Popover, TextField } from "react-aria-components";
-import { calendarShapeToDisplayDate, displayDateToModelShape } from "@/lib/records/calendar-date";
+import { useDateMask } from "@/lib/records/use-date-mask";
 import { CalendarContent } from "./date-picker";
 import type { TextFieldProps } from "./text-field";
 
@@ -18,6 +18,7 @@ export function TextCalendarField({
   placeholder,
   ...props
 }: TextFieldProps) {
+  const mask = useDateMask();
   const input = useRef<HTMLInputElement>(null);
   const calendarId = useId();
   const popover = useRef<HTMLDivElement>(null);
@@ -40,10 +41,10 @@ export function TextCalendarField({
   }, [open]);
   let selected = null;
   try {
-    const shape = displayDateToModelShape(value ?? "");
+    const shape = mask.toModel(value ?? "");
     if (shape) {
       const date = parseDate(shape);
-      if (calendarShapeToDisplayDate(date.toString()) === value) selected = date;
+      if (mask.toDisplay(date.toString()) === value) selected = date;
     }
   } catch {
     /* Invalid and partial entries remain editable and are validated by the form. */
@@ -117,7 +118,7 @@ export function TextCalendarField({
             aria-label={label}
             value={selected}
             onChange={(day) => {
-              onChange?.(calendarShapeToDisplayDate(day.toString()));
+              onChange?.(mask.toDisplay(day.toString()));
               setOpen(false);
               input.current?.focus();
             }}

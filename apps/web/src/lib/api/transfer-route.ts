@@ -2,7 +2,7 @@ import { createTransferService, listMembers, type TransferService } from "@crm/c
 import { can, getAccessSnapshot } from "@crm/core/access";
 import { ForbiddenError } from "@crm/core/errors";
 import { assignOwner, getAutomationRules } from "@/lib/automation";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadUserFormat } from "@/lib/format-settings";
 import { DEFAULT_TIME_ZONE } from "@/lib/locale";
 import { getRecordService } from "@/lib/records";
 import { operationPermission } from "./route-permissions";
@@ -44,7 +44,7 @@ export function getTransferService(): TransferService {
     },
     locale: transferLocale,
     timeZone: (ctx) => ctx.timeZone ?? DEFAULT_TIME_ZONE,
-    numberFormat: (ctx) => loadOrganizationFormat(ctx.timeZone),
+    numberFormat: (ctx) => loadUserFormat(ctx),
     listActors: async (ctx) =>
       (await listMembers(ctx)).map((member) => ({ id: member.userId, name: member.name })),
   });

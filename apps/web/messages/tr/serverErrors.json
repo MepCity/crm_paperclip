@@ -104,6 +104,9 @@
     "viewSortUnknown": "Görünüm bu alana göre sıralanamaz.",
     "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
     "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
-    "requiredField": "Bu alan zorunludur."
+    "requiredField": "Bu alan zorunludur.",
+    "profileTooLong": "En fazla {max} karakter girin.",
+    "profileBirthDate": "Geçmiş bir tarih girin.",
+    "profileWebsite": "Geçerli bir web adresi girin."
   }
 }

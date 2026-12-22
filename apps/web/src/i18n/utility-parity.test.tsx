@@ -18,6 +18,7 @@ import { groupAddressRows } from "@/modules/settings-modules/fields-model";
 import { FieldsScreen } from "@/modules/settings-modules/fields-screen";
 import { SettingsModulesScreen } from "@/modules/settings-modules/settings-modules-screen";
 import { SettingsPersonalScreen } from "@/modules/settings-personal/settings-personal-screen";
+import { personalSettingsProps } from "@/modules/settings-personal/test-props";
 import { render } from "@/test/render";
 import { LanguageProvider } from "./client-provider";
 
@@ -90,8 +91,7 @@ test("personal and currency panels translate headings and complete confirmation 
   const result = tr(
     <SettingsPersonalScreen
       user={{ name: "Test User", email: "test@example.invalid" }}
-      timeZone={{ organization: "Europe/Istanbul", personal: null }}
-      onSaveTimeZone={async () => ({ status: "success" })}
+      {...personalSettingsProps()}
     />,
   );
   expect(await screen.findByRole("region", { name: "Kullanıcı Bilgisi" })).toBeTruthy();

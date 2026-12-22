@@ -12,7 +12,7 @@ import { getPersistentDashboardPort } from "@crm/core/definitions/runtime";
 import { compareText } from "@crm/core/text";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { definitionMetadata, definitionPorts } from "@/lib/definitions/ports";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadUserFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import {
   type ComputeOptions,
@@ -107,7 +107,7 @@ async function computeOptions(
 ): Promise<ComputeOptions> {
   const [ownerNames, format, access] = await Promise.all([
     userNameMap(ctx),
-    loadOrganizationFormat(ctx.timeZone),
+    loadUserFormat(ctx),
     dashboardAccess(ctx),
   ]);
   return {

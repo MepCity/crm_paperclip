@@ -181,6 +181,7 @@ export function CalendarScreen({
 
   const clock = (time: string) => {
     const hour = Number(time.slice(0, 2));
+    if (orgFormat.clock === 24) return `${String(hour).padStart(2, "0")}:${time.slice(3, 5)}`;
     const suffix = hour < 12 ? (language === "tr" ? "ÖÖ" : "AM") : language === "tr" ? "ÖS" : "PM";
     return `${String(hour % 12 || 12).padStart(2, "0")}:${time.slice(3, 5)} ${suffix}`;
   };

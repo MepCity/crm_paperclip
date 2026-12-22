@@ -104,6 +104,9 @@
     "viewSortUnknown": "The view cannot be sorted by this field.",
     "viewSharingMissing": "Choose at least one user or role.",
     "foreignLineTax": "{tax} is not a tax of this product.",
-    "requiredField": "This field is required."
+    "requiredField": "This field is required.",
+    "profileTooLong": "Use at most {max} characters.",
+    "profileBirthDate": "Enter a past date.",
+    "profileWebsite": "Enter a valid web address."
   }
 }

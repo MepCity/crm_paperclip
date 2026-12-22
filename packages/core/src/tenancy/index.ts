@@ -17,6 +17,7 @@ import {
 } from "../errors";
 import { isValidTimeZone } from "../format";
 import { insertOrganization } from "./create-organization";
+import { personalFormatOf } from "./personal-settings";
 import type {
   Invitation,
   InvitationPreview,
@@ -36,6 +37,15 @@ import {
   uuidInput,
 } from "./validation";
 
+export {
+  getPersonalSettings,
+  type PersonalFormatInput,
+  type PersonalSettings,
+  PROFILE_FIELDS,
+  type ProfileField,
+  savePersonalFormat,
+  savePersonalProfile,
+} from "./personal-settings";
 export type {
   Invitation,
   InvitationPreview,
@@ -118,6 +128,9 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
       role: schema.memberships.role,
       accessVersion: schema.accessVersions.version,
       userTimeZone: schema.users.timeZone,
+      dateFormat: schema.users.dateFormat,
+      timeFormat: schema.users.timeFormat,
+      numberFormat: schema.users.numberFormat,
     })
     .from(schema.organizations)
     .innerJoin(schema.memberships, eq(schema.memberships.organizationId, schema.organizations.id))
@@ -136,6 +149,7 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
     timeZone: row.userTimeZone ?? row.org.timeZone,
+    format: personalFormatOf(row),
   };
 }
 

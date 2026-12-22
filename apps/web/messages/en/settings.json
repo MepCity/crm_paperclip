@@ -348,5 +348,15 @@
     "choose": "{target} field for {field}",
     "saved": "The mapping was saved.",
     "back": "Back to Lead Fields"
+  },
+  "personal": {
+    "organizationDefault": "Organization default ({value})",
+    "noCountry": "Not chosen",
+    "countryHelp": "Choosing a country fills in the date, time and number formats usual there; you can still change each one.",
+    "profileSaveError": "Your details could not be saved. Please try again.",
+    "accessibilityUnavailable": "Accessibility settings are not available in this version.",
+    "distanceUnavailable": "Not available: no screen shows distances yet",
+    "groupsHelp": "An administrator decides who belongs to a group.",
+    "nameFormatUnavailable": "These two choices are not available yet: every person sees names in the same order."
   }
 }

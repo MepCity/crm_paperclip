@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { PermissionsProvider } from "@/lib/access";
 import { FormatProvider } from "@/lib/format-context";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadUserFormat } from "@/lib/format-settings";
 import { PreferenceProvider } from "@/lib/preferences";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { getModuleScreens } from "@/modules/registry";
@@ -21,7 +21,7 @@ export default async function OrganizationLayout({
   const org = await requireOrgContext(orgSlug);
   const user = await requireUser(`/crm/${orgSlug}`);
   const organizations = await listOrganizationsForUser(user.id);
-  const format = await loadOrganizationFormat(org.timeZone);
+  const format = await loadUserFormat(org);
   // ADR 0017 §8: one payload per navigation, built from the cached access snapshot.
   const snapshot = await getAccessSnapshot(org);
   const permissions = toClientPermissions(
