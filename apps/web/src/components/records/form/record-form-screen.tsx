@@ -84,6 +84,7 @@ import {
 } from "./record-form-inventory-chrome";
 import { RecordFormShell } from "./record-form-shell";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
+import { type LeaveRequest, useLeaveGuard } from "./use-leave-guard";
 
 type FormIntent = "create" | "edit" | "clone";
 
@@ -325,7 +326,8 @@ function LoadedRecordForm({
   const [schemaChanged, setSchemaChanged] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [unsavedOpen, setUnsavedOpen] = useState(false);
+  const [leaveRequest, setLeaveRequest] = useState<LeaveRequest | null>(null);
+  const leaving = useRef(false);
   const [dirtyBaseline, setDirtyBaseline] = useState(() => ({ ...values }));
   const rootRef = useRef<HTMLDivElement>(null);
   const pickerTrigger = useRef<HTMLElement | null>(null);
@@ -538,12 +540,32 @@ function LoadedRecordForm({
     return !formValuesEqual(fields, values, dirtyBaseline);
   }
 
+  const leaveGuard = useLeaveGuard({
+    isDirty: () => !saving && !writeInFlight.current && isDirty(),
+    ask: (request) => {
+      leaving.current = false;
+      setLeaveRequest(request);
+    },
+    navigate: config.navigate,
+  });
+  const dirtyNow = isDirty();
+  const armLeaveGuard = leaveGuard.arm;
+  useEffect(() => {
+    if (dirtyNow) armLeaveGuard();
+  }, [dirtyNow, armLeaveGuard]);
+
+  /** Navigates away on the form's own behalf, after dropping the Back-button guard entry. */
+  function leaveTo(path: string) {
+    void leaveGuard.release().then(() => config.navigate(path));
+  }
+
   function requestCancel() {
     if (!isDirty()) {
-      config.navigate(config.paths.cancel);
+      leaveTo(config.paths.cancel);
       return;
     }
-    setUnsavedOpen(true);
+    leaving.current = false;
+    setLeaveRequest({ leave: () => leaveTo(config.paths.cancel), stay: () => {} });
   }
 
   async function refreshFields() {
@@ -612,16 +634,14 @@ function LoadedRecordForm({
         }
       }
       if (andNew && rules.followUp && config.paths.createIn) {
-        config.navigate(
-          config.paths.createIn(rules.followUp.module, rules.followUp.params(values)),
-        );
+        leaveTo(config.paths.createIn(rules.followUp.module, rules.followUp.params(values)));
       } else if (andNew) {
         const next = emptyValues();
         setValues(next);
         setLookupModules({});
         setDirtyBaseline({ ...next });
-        config.navigate(config.paths.create);
-      } else config.navigate(config.paths.detail(saved.id));
+        leaveTo(config.paths.create);
+      } else leaveTo(config.paths.detail(saved.id));
     } catch (error) {
       if (isAppError(error) && error.code === "unauthenticated") return;
       const fieldMessages = formSaveFieldErrors(error);
@@ -1082,11 +1102,18 @@ function LoadedRecordForm({
         ) : null}
       </RecordFormShell>
       <UnsavedChangesDialog
-        isOpen={unsavedOpen}
-        onOpenChange={setUnsavedOpen}
+        isOpen={leaveRequest !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          const request = leaveRequest;
+          setLeaveRequest(null);
+          if (request && !leaving.current) request.stay();
+        }}
         onLeave={() => {
-          setUnsavedOpen(false);
-          config.navigate(config.paths.cancel);
+          const request = leaveRequest;
+          leaving.current = true;
+          setLeaveRequest(null);
+          request?.leave();
         }}
       />
       {seriesQuestion ? (
