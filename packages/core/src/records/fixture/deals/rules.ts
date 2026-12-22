@@ -1,6 +1,7 @@
 import { ValidationError } from "../../../errors";
-import type { FieldValue, RecordInput } from "../../contract";
+import type { FieldValue, RecordData, RecordInput } from "../../contract";
 import { roundMoneyTwoDecimals } from "../../rounding";
+import { calendarDays } from "./history";
 import { dealsPicklists } from "./picklists";
 
 function probabilityProvided(input: RecordInput): boolean {
@@ -38,4 +39,25 @@ export function applyDealRules(
   fields.Expected_Revenue = revenue === null ? null : roundMoneyTwoDecimals(revenue);
   if (!previous || previous.Stage !== fields.Stage)
     fields.Stage_Modified_Time = fields.Modified_Time ?? null;
+}
+
+/**
+ * Day counts of the sales summary, derived on every read so existing deals carry them too:
+ * Sales Cycle Duration runs from the deal's creation to its closing date, Overall Sales Duration
+ * adds the time the lead took to convert (none for a deal not created from a lead).
+ */
+export function withSalesDurations(record: RecordData): RecordData {
+  const { Created_Time: created, Closing_Date: closing } = record.fields;
+  if (typeof created !== "string" || typeof closing !== "string") return record;
+  const cycle = Math.max(0, calendarDays(created, closing));
+  if (!Number.isFinite(cycle)) return record;
+  const lead = record.fields.Lead_Conversion_Time;
+  return {
+    ...record,
+    fields: {
+      ...record.fields,
+      Sales_Cycle_Duration: cycle,
+      Overall_Sales_Duration: cycle + (typeof lead === "number" ? lead : 0),
+    },
+  };
 }

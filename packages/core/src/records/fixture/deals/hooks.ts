@@ -1,9 +1,10 @@
 import type { FixtureModuleHooks } from "../hooks";
 import { calendarDays, historyRow } from "./history";
-import { applyDealRules } from "./rules";
+import { applyDealRules, withSalesDurations } from "./rules";
 
 export const dealsHooks: FixtureModuleHooks = {
   applyRules: applyDealRules,
+  readRecord: withSalesDurations,
   afterSeed(ctx) {
     const histories = ctx.moduleStore("DealHistory");
     let seedIndex = 0;
