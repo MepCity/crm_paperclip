@@ -374,6 +374,26 @@ describe("previewImport upload", () => {
     expect(arg.charset).toBe("ISO-8859-1");
   });
 
+  it("passes a Turkish charset and a chosen separator, refuses an unknown one", async () => {
+    const svc = service();
+    const form = new FormData();
+    form.set("file", file("t.csv", "a;b"));
+    form.set("charset", "WINDOWS-1254");
+    form.set("delimiter", "semicolon");
+    await transferOperations.previewImport.run(svc, upload(form));
+    const arg = (svc.previewImport.mock.calls[0] as unknown as unknown[])[2] as {
+      charset: string;
+      delimiter: string;
+    };
+    expect(arg).toMatchObject({ charset: "WINDOWS-1254", delimiter: ";" });
+    const bad = new FormData();
+    bad.set("file", file("t.csv", "a;b"));
+    bad.set("delimiter", "pipe");
+    expect(await fieldErrors(transferOperations.previewImport.run(service(), upload(bad)))).toEqual(
+      { delimiter: ["Choose comma, semicolon or tab."] },
+    );
+  });
+
   it("rejects a non-multipart request", async () => {
     const request = new Request("http://localhost/x", {
       method: "POST",

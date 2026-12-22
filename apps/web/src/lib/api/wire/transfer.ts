@@ -1,5 +1,6 @@
 import type {
   Charset,
+  CsvDelimiter,
   ExportRequest,
   ImportSettings,
   OrgContext,
@@ -14,7 +15,17 @@ export { TRANSFER_MODULES } from "@crm/core/transfer/types";
 export const TRANSFER_FILE_BYTES = 25_000_000;
 /** Allowance for multipart framing around the file bytes. */
 const MULTIPART_OVERHEAD = 64 * 1024;
-const CHARSETS: readonly Charset[] = ["UTF-8", "ISO-8859-1"];
+const CHARSETS: readonly Charset[] = ["UTF-8", "ISO-8859-1", "ISO-8859-9", "WINDOWS-1254"];
+/** Separator names on the wire; omitted means detect from the header line. */
+export const CSV_DELIMITER_NAMES = {
+  comma: ",",
+  semicolon: ";",
+  tab: "\t",
+} as const satisfies Record<string, CsvDelimiter>;
+const DELIMITERS: Readonly<Record<string, CsvDelimiter>> = CSV_DELIMITER_NAMES;
+export function csvDelimiterName(delimiter: CsvDelimiter): keyof typeof CSV_DELIMITER_NAMES {
+  return delimiter === ";" ? "semicolon" : delimiter === "\t" ? "tab" : "comma";
+}
 const BOM = "\uFEFF";
 
 export type TransferInput = {
@@ -93,16 +104,21 @@ async function readUpload(input: TransferInput) {
   const files = entries.filter(([, value]) => typeof value !== "string");
   if (files.length !== 1 || files[0]?.[0] !== "file") invalid("file", "Send exactly one file.");
   for (const [key, value] of entries) {
-    if (typeof value === "string" && key !== "charset") invalid(key, "Unexpected field.");
+    if (typeof value === "string" && key !== "charset" && key !== "delimiter")
+      invalid(key, "Unexpected field.");
   }
   const file = files[0]?.[1] as File;
   const charset = form.get("charset");
   if (charset !== null && !CHARSETS.some((item) => item === charset))
     invalid("charset", "Choose a supported charset.");
+  const delimiterName = form.get("delimiter");
+  const delimiter = typeof delimiterName === "string" ? DELIMITERS[delimiterName] : undefined;
+  if (delimiterName !== null && !delimiter) invalid("delimiter", "Choose comma, semicolon or tab.");
   return {
     name: file.name,
     bytes: new Uint8Array(await file.arrayBuffer()),
     charset: (charset ?? "UTF-8") as Charset,
+    ...(delimiter ? { delimiter } : {}),
   };
 }
 

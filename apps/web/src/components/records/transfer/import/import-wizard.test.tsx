@@ -11,6 +11,7 @@ const preview: ImportPreview = {
   uploadId: "u1",
   fileName: "a.csv",
   charset: "UTF-8",
+  delimiter: ",",
   headers: ["Email"],
   sampleRows: [["a@b.test"]],
   rowCount: 1,
@@ -372,4 +373,23 @@ test("the chosen assignment rule goes with new records, not with an update-only 
     preview.uploadId,
     expect.objectContaining({ assignmentRuleId: "rule-1" }),
   );
+});
+
+test("the detected separator is shown after the preview and can be corrected", async () => {
+  const user = userEvent.setup();
+  const detected = vi.fn().mockResolvedValue({ ...preview, delimiter: ";" });
+  const { full } = setup({ preview: detected });
+  expect(screen.getByRole("button", { name: /Separator/ }).textContent).toContain(
+    "Detect automatically",
+  );
+  await toStep2(user);
+  expect(detected).toHaveBeenLastCalledWith(expect.any(File), "UTF-8");
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  const separator = await screen.findByRole("button", { name: /Separator/ });
+  expect(separator.textContent).toContain("Semicolon (;)");
+  await user.click(separator);
+  await user.click(await screen.findByRole("option", { name: "Tab" }));
+  await user.click(next());
+  await screen.findByText("How should records be handled?");
+  expect(full.preview).toHaveBeenLastCalledWith(expect.any(File), "UTF-8", "\t");
 });

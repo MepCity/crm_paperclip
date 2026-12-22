@@ -71,6 +71,7 @@ export {
 export type {
   Actor,
   Charset,
+  CsvDelimiter,
   ExportJob,
   ExportRequest,
   FieldMapping,

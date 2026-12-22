@@ -1,9 +1,17 @@
-import type { Charset, ImportJob, ImportPreview, ImportSettings, TransferModule } from "@crm/core";
+import type {
+  Charset,
+  CsvDelimiter,
+  ImportJob,
+  ImportPreview,
+  ImportSettings,
+  TransferModule,
+} from "@crm/core";
 import { english, type MessageKey, type MessageValues } from "@/i18n/catalogs";
 
 export type {
   Actor,
   Charset,
+  CsvDelimiter,
   FieldMapping,
   ImportJob,
   ImportMode,
@@ -15,7 +23,8 @@ export type {
 } from "@crm/core";
 
 export interface ImportWizardClient {
-  preview(file: File, charset: Charset): Promise<ImportPreview>;
+  /** Without a delimiter the server detects it and reports it in the preview. */
+  preview(file: File, charset: Charset, delimiter?: CsvDelimiter): Promise<ImportPreview>;
   run(uploadId: string, settings: ImportSettings): Promise<ImportJob>;
   sampleCsvUrl: string;
 }
