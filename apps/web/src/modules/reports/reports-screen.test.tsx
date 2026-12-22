@@ -142,7 +142,7 @@ async function deal(name: string, Amount: number | null, Stage: string) {
 describe("report list", () => {
   it("lists the ready-made reports without invented people or dates, in the user's language", async () => {
     await openList();
-    expect(listed()).toHaveLength(13);
+    expect(listed()).toHaveLength(43);
     const row = screen.getByRole("row", { name: /Weekly outreach overview/ });
     expect(within(row).getAllByRole("cell").at(-1)?.textContent).toBe("-");
     await openList("tr");
@@ -155,7 +155,7 @@ describe("report list", () => {
     await saveReport({ name: "Theirs" });
     backend().signInAs("admin");
     const user = await openList();
-    await user.type(screen.getByRole("textbox", { name: "Search All Reports" }), "account");
+    await user.type(screen.getByRole("textbox", { name: "Search All Reports" }), "account meeting");
     expect(listed()).toEqual(["Account meeting summary"]);
     await user.clear(screen.getByRole("textbox", { name: "Search All Reports" }));
     await choose(user, "All Reports", "My Reports");
@@ -233,8 +233,9 @@ describe("report list", () => {
     backend().hiddenModules.add("Deals");
     await openList();
     expect(screen.queryByRole("button", { name: "Create Report" })).toBeNull();
-    // Reports on a module the profile cannot view are not even named.
-    expect(listed()).toHaveLength(13);
+    // Reports on a module the profile cannot view are not even named, also as a related module.
+    expect(listed()).toHaveLength(36);
+    expect(listed()).not.toContain("Campaign revenue");
     const [stored] = (await backend()
       .ports.reports.list(backend().context())
       .then((result) => (result.ok ? result.value : []))) as { id: string }[];
@@ -261,7 +262,7 @@ describe("report list", () => {
     );
     expect(screen.getByRole("alert").textContent).toBe("Reports could not be loaded.");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(listed()).toHaveLength(13));
+    await waitFor(() => expect(listed()).toHaveLength(43));
   });
 });
 

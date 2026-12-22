@@ -75,6 +75,14 @@
     "Vendors": {
       "singular": "Vendor",
       "plural": "Vendors"
+    },
+    "Campaign_Members": {
+      "singular": "Campaign Member",
+      "plural": "Campaign Members"
+    },
+    "Contact_Roles": {
+      "singular": "Contact Role",
+      "plural": "Contact Roles"
     }
   },
   "fields": {

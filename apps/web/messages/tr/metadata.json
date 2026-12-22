@@ -75,6 +75,14 @@
     "Vendors": {
       "singular": "Tedarikçi",
       "plural": "Tedarikçiler"
+    },
+    "Campaign_Members": {
+      "singular": "Kampanya Üyesi",
+      "plural": "Kampanya Üyeleri"
+    },
+    "Contact_Roles": {
+      "singular": "Kişi Rolü",
+      "plural": "Kişi Rolleri"
     }
   },
   "fields": {

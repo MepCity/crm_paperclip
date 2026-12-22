@@ -19,7 +19,7 @@ async function openReports(page: Page) {
 test("report list: columns, search, categories, folders and favourites", async ({ page }) => {
   const org = await openReports(page);
   const table = page.getByRole("table");
-  await expect(table.getByRole("row")).toHaveCount(14);
+  await expect(table.getByRole("row")).toHaveCount(44);
   for (const name of ["Report Name", "Description", "Folder", "Last Accessed Date", "Created By"])
     await expect(table.getByRole("columnheader", { name })).toBeVisible();
   // Ready-made reports have no creator, and nobody opened one yet.
@@ -39,8 +39,16 @@ test("report list: columns, search, categories, folders and favourites", async (
     "Shared Reports",
     "Scheduled Reports",
     "Recently Deleted",
+    "Campaign Reports",
+    "Case and Solution Reports",
+    "Deal Reports",
+    "Invoice Reports",
+    "Lead Reports",
     "Meeting Reports",
     "Outreach Reports",
+    "Product Reports",
+    "Quote Reports",
+    "Sales Metrics Reports",
   ]);
   await dialog.getByRole("textbox", { name: "Search Folder" }).fill("meeting");
   await dialog.getByRole("option", { name: "Meeting Reports", exact: true }).click();
@@ -100,10 +108,13 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   const report = page.getByRole("region", { name: "Report detail" });
   await expect(report.getByRole("heading", { name: "Pipeline" })).toBeVisible();
   await page.reload();
-  await expect(report.getByText(/^Total — Records: 250/)).toBeVisible();
+  await expect(report.getByText("Grand Total (250)")).toBeVisible();
   // The counts of the first level add up to all records.
   await report.getByRole("button", { name: "Hide Details" }).click();
-  const headers = await report.getByRole("rowheader", { name: /^Stage:/ }).allInnerTexts();
+  // The first cell of a line that also begins a month is the stage.
+  const headers = await report
+    .locator("tr:has(th[scope=rowgroup] + th[scope=rowgroup]) > th:first-child")
+    .allInnerTexts();
   const counts = headers.map((text) => Number(/\((\d+)\)/.exec(text)?.[1]));
   expect(counts.length).toBeGreaterThan(1);
   expect(counts.reduce((sum, count) => sum + count, 0)).toBe(250);

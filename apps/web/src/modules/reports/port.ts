@@ -1,5 +1,6 @@
 import type { ReportAggregate, ReportDateUnit, ReportInput } from "@crm/core/definitions";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import type { SystemFolder } from "./ready-made";
 
 /** One line of the report list, for the person who asks. */
 export interface ReportListItem {
@@ -8,7 +9,7 @@ export interface ReportListItem {
   description: string;
   /** Free text of a saved report; ready-made reports use `systemFolder`. */
   folder: string;
-  systemFolder: "outreach" | "meeting" | null;
+  systemFolder: SystemFolder | null;
   module: string;
   createdBy: { id: string; name: string } | null;
   lastViewedAt: string | null;
