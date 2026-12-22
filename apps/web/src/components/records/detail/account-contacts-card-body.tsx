@@ -4,8 +4,7 @@ import type { Criteria, RecordData, RecordId } from "@crm/core/records";
 import { useMemo } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
-import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/ui/icon";
+import { PhoneCallButton } from "@/components/records/phone-call-button";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -30,6 +29,7 @@ function accountContactsFilter(accountId: RecordId): Criteria {
 
 export function AccountContactsCardBody({
   accountRecord,
+  orgSlug,
   contactRecordPath,
 }: AccountContactsCardBodyProps) {
   const adapter = useMetadataDisplayAdapter();
@@ -133,14 +133,7 @@ export function AccountContactsCardBody({
                     <td key={field.apiName} className="px-2 py-2">
                       <span className="inline-flex items-center gap-1">
                         <span>{value}</span>
-                        <Button
-                          variant="icon"
-                          size="compact"
-                          laterModule="M5"
-                          aria-label={t("recordUi.common.call")}
-                        >
-                          <Icons.phone aria-hidden className="size-3.5" />
-                        </Button>
+                        <PhoneCallButton module="Contacts" record={row} orgSlug={orgSlug} />
                       </span>
                     </td>
                   );

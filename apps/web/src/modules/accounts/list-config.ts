@@ -71,7 +71,7 @@ export const accountsListPageConfig: ModuleListScreenConfig = {
   filterGroups: accountsFilterGroups,
   sortFieldLabels: ACCOUNTS_SORT_FIELD_LABELS,
   pinnedViews: ["All Accounts", "All Locked Accounts"],
-  phoneLaterModule: "M5",
+  phoneCall: true,
   linkWebsite: true,
   badgeColumn: false,
   inventory: {

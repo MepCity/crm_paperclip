@@ -1,16 +1,23 @@
 "use client";
 
 import { type FormatOptions, formatDate } from "@crm/core/format";
-import type { FieldDefinition, ListResult, RecordData, SortSpec } from "@crm/core/records";
+import type {
+  FieldDefinition,
+  ListResult,
+  ModuleApiName,
+  RecordData,
+  SortSpec,
+} from "@crm/core/records";
 import { type ReactNode, useState } from "react";
 import { AlphabetFilter } from "@/components/ui/alphabet-filter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
-import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { PhoneCallButton } from "../phone-call-button";
+import { RowActionsMenu } from "../row-actions-menu";
 import { ActivityRibbon } from "./activity-ribbon";
 import { CellValue } from "./cell-value";
 import { RecordTableFooter, type RecordTableFooterProps } from "./record-table-footer";
@@ -19,7 +26,8 @@ export interface RecordTableProps {
   laterInventory?: boolean;
   badgeColumn?: boolean;
   activitySummaries?: ListResult["activitySummaries"];
-  phoneLaterModule?: ModuleKey;
+  /** Module of the rows; a populated phone cell then offers Call, which logs a call. */
+  phoneCallModule?: ModuleApiName;
   linkWebsite?: boolean;
   /** Columns in screen order. Labels come from the field, not from a module. */
   columns: readonly FieldDefinition[];
@@ -108,7 +116,7 @@ export function RecordTable({
   laterInventory = false,
   badgeColumn = true,
   activitySummaries,
-  phoneLaterModule,
+  phoneCallModule,
   linkWebsite = false,
   columns,
   records,
@@ -289,6 +297,12 @@ export function RecordTable({
                             >
                               <Icons.boardEdit aria-hidden className="h-4 w-4" />
                             </Link>
+                          ) : tool === "ellipsis" ? (
+                            <RowActionsMenu
+                              key={tool}
+                              label={t("recordUi.list.recordActions")}
+                              recordHref={rowHref(record)}
+                            />
                           ) : (
                             <Button
                               key={tool}
@@ -299,7 +313,7 @@ export function RecordTable({
                                   ? t("recordUi.list.editRecord")
                                   : t("recordUi.list.recordActions")
                               }
-                              laterModule={tool === "edit" ? "M6" : undefined}
+                              laterModule="M6"
                             >
                               {tool === "edit" ? (
                                 <Icons.boardEdit aria-hidden className="h-4 w-4" />
@@ -374,18 +388,16 @@ export function RecordTable({
                             relatedToPictogram={relatedToPictogram && field.apiName === "What_Id"}
                           />
                         </div>
-                        {phoneLaterModule &&
+                        {phoneCallModule &&
                         field.dataType === "phone" &&
                         record.fields[field.apiName] ? (
-                          <Button
+                          <PhoneCallButton
+                            module={phoneCallModule}
+                            record={record}
                             variant="ghost"
-                            size="compact"
-                            aria-label={t("recordUi.common.call")}
-                            laterModule={phoneLaterModule}
+                            iconClassName="h-3.5 w-3.5"
                             className="ms-1 inline-flex shrink-0 h-4 w-4 p-0 text-muted hover:text-text"
-                          >
-                            <Icons.phone aria-hidden className="h-3.5 w-3.5" />
-                          </Button>
+                          />
                         ) : null}
                       </div>
                     </td>
