@@ -75,7 +75,7 @@ export function SortPopover({ fields, sort, onApply }: SortPopoverProps) {
         ) : null}
       </Button>
       <Popover
-        title="Sort"
+        title={t("records.list.sort")}
         hideTitle
         offset={SORT_ANCHOR_OFFSET}
         placement="bottom start"
@@ -97,11 +97,11 @@ export function SortPopover({ fields, sort, onApply }: SortPopoverProps) {
           />
           <Select
             variant="sort"
-            label="Order"
+            label={t("recordUi.sort.order")}
             hideLabel
             items={[
-              { id: "asc", label: "Ascending" },
-              { id: "desc", label: "Descending" },
+              { id: "asc", label: t("recordUi.sort.ascending") },
+              { id: "desc", label: t("recordUi.sort.descending") },
             ]}
             value={order}
             onChange={(key) => setOrder(key === "desc" ? "desc" : "asc")}
@@ -115,7 +115,7 @@ export function SortPopover({ fields, sort, onApply }: SortPopoverProps) {
         </div>
         <div className="record-sort-actions">
           <Button variant="secondary" size="toolbar" onPress={() => setOpen(false)}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             size="toolbar"
@@ -125,7 +125,7 @@ export function SortPopover({ fields, sort, onApply }: SortPopoverProps) {
               setOpen(false);
             }}
           >
-            Apply
+            {t("recordUi.sort.apply")}
           </Button>
         </div>
       </Popover>
@@ -143,18 +143,20 @@ function SortByFieldSelect({
   value: string | null;
   onChange: (apiName: string | null) => void;
 }) {
+  const t = useUiTranslations();
   const options: FieldOption[] = [
-    { key: NONE_KEY, label: "None", apiName: null },
+    { key: NONE_KEY, label: t("records.convert.noRole"), apiName: null },
     ...fields.map((field) => ({ key: field.apiName, label: field.label, apiName: field.apiName })),
   ];
   const selectedKey = value ?? NONE_KEY;
-  const selectedLabel = options.find((option) => option.key === selectedKey)?.label ?? "None";
+  const selectedLabel =
+    options.find((option) => option.key === selectedKey)?.label ?? t("records.convert.noRole");
   return (
     <SearchableSelect
       variant="sort"
-      label="Sort By"
-      panelTitle="Sort By fields"
-      searchLabel="Search fields"
+      label={t("recordUi.sort.sortBy")}
+      panelTitle={t("recordUi.sort.sortByFields")}
+      searchLabel={t("records.list.searchFields")}
       valueText={selectedLabel}
       options={options}
       optionKey={(option) => option.key}

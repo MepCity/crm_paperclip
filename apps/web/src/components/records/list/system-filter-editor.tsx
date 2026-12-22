@@ -3,6 +3,8 @@
 import type { RecordActionKind, RelatedActionKind, SystemFiltersValue } from "@crm/core/records";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { Select, SelectItem } from "@/components/ui/select";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { type TimelineTimePreset, timelinePeriod } from "@/lib/api/wire/timelines";
 
 export type SystemEditorKind =
@@ -31,19 +33,19 @@ export function initialSystemFilterDraft(kind: SystemEditorKind): SystemFilterDr
     time: "last7",
   };
 }
-const periods = [
-  { id: "today", label: "Today" },
-  { id: "yesterday", label: "Yesterday" },
-  { id: "last7", label: "Last 7 days" },
-  { id: "last30", label: "Last 30 days" },
+const periods: readonly { id: string; labelKey: MessageKey }[] = [
+  { id: "today", labelKey: "recordUi.periods.today" },
+  { id: "yesterday", labelKey: "recordUi.periods.yesterday" },
+  { id: "last7", labelKey: "recordUi.periods.last7" },
+  { id: "last30", labelKey: "recordUi.periods.last30" },
 ];
-const actionLabels = {
-  created: "Created",
-  updated: "Modified",
-  converted: "Converted",
-  merged: "Merged",
-  added: "Added",
-  deleted: "Deleted",
+const actionLabels: Record<string, MessageKey> = {
+  created: "recordUi.systemFilter.created",
+  updated: "recordUi.systemFilter.modified",
+  converted: "recordUi.systemFilter.converted",
+  merged: "recordUi.systemFilter.merged",
+  added: "recordUi.systemFilter.added",
+  deleted: "recordUi.systemFilter.deleted",
 };
 export function isSystemFilterComplete(
   kind: SystemEditorKind,
@@ -107,14 +109,15 @@ export function SystemFilterEditor({
   onChange: (value: SystemFilterDraft) => void;
   users?: readonly MultiSelectOption[];
 } & SystemEditorOptions) {
+  const t = useUiTranslations();
   const select = (
-    name: string,
+    name: MessageKey,
     selected: string,
     items: readonly MultiSelectOption[],
     change: (value: string) => void,
   ) => (
     <Select
-      label={`${label} ${name}`}
+      label={t("recordUi.systemFilter.control", { label, name: t(name) })}
       hideLabel
       variant="filter"
       items={items}
@@ -132,40 +135,46 @@ export function SystemFilterEditor({
     <div className="filter-editor flex flex-col gap-2 min-w-0">
       {kind === "locked" ? (
         select(
-          "state",
+          "recordUi.systemFilter.state",
           String(value.locked),
           [
-            { id: "true", label: "Locked" },
-            { id: "false", label: "Not locked" },
+            { id: "true", label: t("recordUi.systemFilter.locked") },
+            { id: "false", label: t("recordUi.systemFilter.notLocked") },
           ],
           (locked) => onChange({ ...value, locked: locked === "true" }),
         )
       ) : (
         <>
           {kind === "related_records_action" &&
-            select("module", value.module, relatedModules, (module) =>
+            select("recordUi.systemFilter.module", value.module, relatedModules, (module) =>
               onChange({ ...value, module }),
             )}
           {(kind === "record_action" || kind === "related_records_action") &&
             select(
-              "action",
+              "recordUi.systemFilter.action",
               value.action,
               (kind === "record_action"
                 ? recordActions
                 : (["added", "updated", "deleted"] as const)
-              ).map((id) => ({ id, label: actionLabels[id] })),
+              ).map((id) => ({
+                id,
+                label: t(actionLabels[id] ?? "recordUi.systemFilter.created"),
+              })),
               (action) => onChange({ ...value, action }),
             )}
           <MultiSelect
             variant="users"
-            label={`${label} By`}
-            placeholder="Any user"
+            label={t("recordUi.systemFilter.by", { label })}
+            placeholder={t("recordUi.systemFilter.anyUser")}
             options={users}
             value={value.actorIds}
             onChange={(actorIds) => onChange({ ...value, actorIds })}
           />
-          {select("period", value.time, periods, (time) =>
-            onChange({ ...value, time: time as SystemFilterDraft["time"] }),
+          {select(
+            "recordUi.systemFilter.period",
+            value.time,
+            periods.map((period) => ({ id: period.id, label: t(period.labelKey) })),
+            (time) => onChange({ ...value, time: time as SystemFilterDraft["time"] }),
           )}
         </>
       )}

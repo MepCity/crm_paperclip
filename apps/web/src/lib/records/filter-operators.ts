@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/i18n/catalogs";
+
 /** Observed operators; unobserved controls are deliberately absent. */
 export type FilterValueControl =
   | "text"
@@ -76,7 +78,8 @@ export const operatorsWithoutCriteriaSupport = new Set<FilterOperatorId>([
 
 export interface FilterOperator {
   id: FilterOperatorId;
-  label: string;
+  /** Display text; translate with the UI translator. */
+  labelKey: MessageKey;
   control: FilterValueControl;
 }
 export interface FilterOperatorDefinition {
@@ -84,22 +87,22 @@ export interface FilterOperatorDefinition {
   defaultOperator: FilterOperatorId;
 }
 const empty: readonly FilterOperator[] = [
-  { id: "is_empty", label: "is empty", control: "none" },
-  { id: "is_not_empty", label: "is not empty", control: "none" },
+  { id: "is_empty", labelKey: "recordUi.filterOperators.isEmpty", control: "none" },
+  { id: "is_not_empty", labelKey: "recordUi.filterOperators.isNotEmpty", control: "none" },
 ];
 const text: readonly FilterOperator[] = [
-  { id: "equal", label: "is", control: "text" },
-  { id: "not_equal", label: "isn't", control: "text" },
-  { id: "contains", label: "contains", control: "text" },
-  { id: "not_contains", label: "doesn't contain", control: "text" },
-  { id: "starts_with", label: "starts with", control: "text" },
-  { id: "ends_with", label: "ends with", control: "text" },
+  { id: "equal", labelKey: "recordUi.filterOperators.is", control: "text" },
+  { id: "not_equal", labelKey: "recordUi.filterOperators.isnt", control: "text" },
+  { id: "contains", labelKey: "recordUi.filterOperators.contains", control: "text" },
+  { id: "not_contains", labelKey: "recordUi.filterOperators.notContains", control: "text" },
+  { id: "starts_with", labelKey: "recordUi.filterOperators.startsWith", control: "text" },
+  { id: "ends_with", labelKey: "recordUi.filterOperators.endsWith", control: "text" },
   ...empty,
 ];
 function choices(control: "choices" | "users"): readonly FilterOperator[] {
   return [
-    { id: "equal", label: "is", control },
-    { id: "not_equal", label: "is not", control },
+    { id: "equal", labelKey: "recordUi.filterOperators.is", control },
+    { id: "not_equal", labelKey: "recordUi.filterOperators.isNot", control },
     ...empty,
   ];
 }
@@ -109,33 +112,37 @@ function choices(control: "choices" | "users"): readonly FilterOperator[] {
  * (`packages/core/src/records/README.md` › Calendar dates and record references).
  */
 const calendarOperators: readonly FilterOperator[] = [
-  { id: "age_in", label: "age in", control: "days" },
-  { id: "due_in", label: "due in", control: "days" },
-  { id: "previous", label: "Previous", control: "days" },
-  { id: "next", label: "Next", control: "days" },
-  { id: "on", label: "On", control: "date" },
-  { id: "before", label: "before", control: "date" },
-  { id: "not_between", label: "not between", control: "date_range" },
-  { id: "after", label: "after", control: "date" },
-  { id: "between", label: "between", control: "date_range" },
-  { id: "today", label: "Today", control: "none" },
-  { id: "tomorrow", label: "Tomorrow", control: "none" },
-  { id: "till_yesterday", label: "Till Yesterday", control: "none" },
-  { id: "starting_tomorrow", label: "Starting tomorrow", control: "none" },
-  { id: "yesterday", label: "Yesterday", control: "none" },
-  { id: "this_week", label: "This Week", control: "none" },
-  { id: "this_month", label: "This Month", control: "none" },
-  { id: "previous_week", label: "Previous Week", control: "none" },
-  { id: "previous_month", label: "Previous Month", control: "none" },
-  { id: "this_year", label: "This Year", control: "none" },
-  { id: "current_fy", label: "Current FY", control: "none" },
-  { id: "current_fq", label: "Current FQ", control: "none" },
-  { id: "previous_year", label: "Previous Year", control: "none" },
-  { id: "previous_fy", label: "Previous FY", control: "none" },
-  { id: "previous_fq", label: "Previous FQ", control: "none" },
-  { id: "next_year", label: "Next Year", control: "none" },
-  { id: "next_fy", label: "Next FY", control: "none" },
-  { id: "next_fq", label: "Next FQ", control: "none" },
+  { id: "age_in", labelKey: "recordUi.filterOperators.ageIn", control: "days" },
+  { id: "due_in", labelKey: "recordUi.filterOperators.dueIn", control: "days" },
+  { id: "previous", labelKey: "recordUi.filterOperators.previous", control: "days" },
+  { id: "next", labelKey: "recordUi.filterOperators.next", control: "days" },
+  { id: "on", labelKey: "recordUi.filterOperators.on", control: "date" },
+  { id: "before", labelKey: "recordUi.filterOperators.before", control: "date" },
+  { id: "not_between", labelKey: "recordUi.filterOperators.notBetween", control: "date_range" },
+  { id: "after", labelKey: "recordUi.filterOperators.after", control: "date" },
+  { id: "between", labelKey: "recordUi.filterOperators.between", control: "date_range" },
+  { id: "today", labelKey: "recordUi.filterOperators.today", control: "none" },
+  { id: "tomorrow", labelKey: "recordUi.filterOperators.tomorrow", control: "none" },
+  { id: "till_yesterday", labelKey: "recordUi.filterOperators.tillYesterday", control: "none" },
+  {
+    id: "starting_tomorrow",
+    labelKey: "recordUi.filterOperators.startingTomorrow",
+    control: "none",
+  },
+  { id: "yesterday", labelKey: "recordUi.filterOperators.yesterday", control: "none" },
+  { id: "this_week", labelKey: "recordUi.filterOperators.thisWeek", control: "none" },
+  { id: "this_month", labelKey: "recordUi.filterOperators.thisMonth", control: "none" },
+  { id: "previous_week", labelKey: "recordUi.filterOperators.previousWeek", control: "none" },
+  { id: "previous_month", labelKey: "recordUi.filterOperators.previousMonth", control: "none" },
+  { id: "this_year", labelKey: "recordUi.filterOperators.thisYear", control: "none" },
+  { id: "current_fy", labelKey: "recordUi.filterOperators.currentFy", control: "none" },
+  { id: "current_fq", labelKey: "recordUi.filterOperators.currentFq", control: "none" },
+  { id: "previous_year", labelKey: "recordUi.filterOperators.previousYear", control: "none" },
+  { id: "previous_fy", labelKey: "recordUi.filterOperators.previousFy", control: "none" },
+  { id: "previous_fq", labelKey: "recordUi.filterOperators.previousFq", control: "none" },
+  { id: "next_year", labelKey: "recordUi.filterOperators.nextYear", control: "none" },
+  { id: "next_fy", labelKey: "recordUi.filterOperators.nextFy", control: "none" },
+  { id: "next_fq", labelKey: "recordUi.filterOperators.nextFq", control: "none" },
   ...empty,
 ];
 const catalog = {
@@ -147,30 +154,42 @@ const catalog = {
   picklist: { operators: choices("choices"), defaultOperator: "equal" },
   currency: {
     operators: [
-      { id: "equal", label: "=", control: "number" },
-      { id: "not_equal", label: "!=", control: "number" },
-      { id: "less_than", label: "<", control: "number" },
-      { id: "less_equal", label: "<=", control: "number" },
-      { id: "greater_than", label: ">", control: "number" },
-      { id: "greater_equal", label: ">=", control: "number" },
-      { id: "between", label: "between", control: "range" },
-      { id: "not_between", label: "not between", control: "range" },
+      { id: "equal", labelKey: "recordUi.filterOperators.eq", control: "number" },
+      { id: "not_equal", labelKey: "recordUi.filterOperators.ne", control: "number" },
+      { id: "less_than", labelKey: "recordUi.filterOperators.lt", control: "number" },
+      { id: "less_equal", labelKey: "recordUi.filterOperators.le", control: "number" },
+      { id: "greater_than", labelKey: "recordUi.filterOperators.gt", control: "number" },
+      { id: "greater_equal", labelKey: "recordUi.filterOperators.ge", control: "number" },
+      { id: "between", labelKey: "recordUi.filterOperators.between", control: "range" },
+      { id: "not_between", labelKey: "recordUi.filterOperators.notBetween", control: "range" },
       ...empty,
     ],
     defaultOperator: "equal",
   },
   boolean: {
-    operators: [{ id: "equal", label: "is", control: "state" }],
+    operators: [{ id: "equal", labelKey: "recordUi.filterOperators.is", control: "state" }],
     defaultOperator: "equal",
   },
   ownerlookup: {
     operators: [
-      { id: "equal", label: "is", control: "users" },
-      { id: "not_equal", label: "is not", control: "users" },
+      { id: "equal", labelKey: "recordUi.filterOperators.is", control: "users" },
+      { id: "not_equal", labelKey: "recordUi.filterOperators.isNot", control: "users" },
       ...empty,
-      { id: "belongs_to_role", label: "belongs to Role", control: "role_search" },
-      { id: "not_belongs_to_role", label: "does not belong to Role", control: "role_search" },
-      { id: "belongs_to_group", label: "belongs to Group", control: "role_search" },
+      {
+        id: "belongs_to_role",
+        labelKey: "recordUi.filterOperators.belongsToRole",
+        control: "role_search",
+      },
+      {
+        id: "not_belongs_to_role",
+        labelKey: "recordUi.filterOperators.notBelongsToRole",
+        control: "role_search",
+      },
+      {
+        id: "belongs_to_group",
+        labelKey: "recordUi.filterOperators.belongsToGroup",
+        control: "role_search",
+      },
     ],
     defaultOperator: "equal",
   },
@@ -178,8 +197,8 @@ const catalog = {
   datetime: { operators: calendarOperators, defaultOperator: "age_in" },
   tag: {
     operators: [
-      { id: "equal", label: "is", control: "tag" },
-      { id: "not_equal", label: "is not", control: "tag" },
+      { id: "equal", labelKey: "recordUi.filterOperators.is", control: "tag" },
+      { id: "not_equal", labelKey: "recordUi.filterOperators.isNot", control: "tag" },
       ...empty,
     ],
     defaultOperator: "equal",
@@ -191,7 +210,9 @@ const catalog = {
     defaultOperator: "equal",
   },
   compound_address: {
-    operators: [{ id: "is_nearby", label: "is nearby", control: "address_nearby" }],
+    operators: [
+      { id: "is_nearby", labelKey: "recordUi.filterOperators.isNearby", control: "address_nearby" },
+    ],
     defaultOperator: "is_nearby",
   },
 } as const satisfies Record<string, FilterOperatorDefinition>;

@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
+import { translator } from "@/i18n/catalogs";
 import { filterOperators } from "./filter-operators";
+
+const english = translator("en");
 
 // Independently transcribed from MEP-198 and list-views.md > Filter operators by field type.
 const text = [
@@ -112,7 +115,11 @@ for (const [type, expected] of Object.entries(expectations)) {
     const actual = filterOperators[type as keyof typeof filterOperators];
     expect(actual.defaultOperator).toBe(expected.defaultOperator);
     expect(
-      actual.operators.map((operator) => [operator.id, operator.label, operator.control]),
+      actual.operators.map((operator) => [
+        operator.id,
+        english(operator.labelKey),
+        operator.control,
+      ]),
     ).toEqual(expected.operators);
   });
 }

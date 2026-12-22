@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { translator } from "@/i18n/catalogs";
 import { type FilterFieldType, filterOperators } from "./filter-operators";
+
+const english = translator("en");
 
 /** list-views.md › Value control by operator (observed rows). */
 const valueControlByOperator: {
@@ -37,7 +40,7 @@ describe("value control by operator (spec table)", () => {
   for (const { fieldType, operatorLabel, control } of valueControlByOperator) {
     it(`${fieldType} › ${operatorLabel} → ${control}`, () => {
       const operator = filterOperators[fieldType].operators.find(
-        (row) => row.label === operatorLabel,
+        (row) => english(row.labelKey) === operatorLabel,
       );
       expect(operator?.control).toBe(control);
     });

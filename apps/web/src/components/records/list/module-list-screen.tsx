@@ -744,7 +744,7 @@ function ModuleListScreenLoaded({
         navigate({ ...searchState, page: page - 1 });
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Delete failed.";
+      const message = error instanceof Error ? error.message : t("records.detail.deleteFailed");
       setDeleteError(message);
       throw error;
     }
@@ -894,7 +894,7 @@ function ModuleListScreenLoaded({
           id: "import",
           label: Object.hasOwn(english.records.transfer.importItem, config.pluralLabel)
             ? t(`records.transfer.importItem.${config.pluralLabel}` as MessageKey)
-            : `Import ${config.pluralLabel}`,
+            : t("records.transfer.title", { module: config.pluralLabel }),
           onAction: () => router.push(moduleImportPath(orgSlug, config.module)),
         },
         ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
@@ -911,7 +911,7 @@ function ModuleListScreenLoaded({
   });
   // Only rows that fit the module and the profile are drawn; `false` leaves a row out.
   const selectionActions = [
-    notAvailable("run-macro", "Run Macro"),
+    notAvailable("run-macro", t("records.chrome.runMacro")),
     !isActivity &&
       allow.createTask && {
         id: "create-task",
@@ -927,21 +927,21 @@ function ModuleListScreenLoaded({
     ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) &&
       allow.enrollCadence && {
         id: "cadences",
-        label: "Cadences",
+        label: t("metadata.relatedLists.cadences"),
         onAction: () => setEnrollCadenceOpen(true),
       },
     isPerson && {
       id: "add-to-campaigns",
-      label: "Add to Campaigns",
+      label: t("records.chrome.addCampaigns"),
       onAction: () => setCampaignsOpen(true),
     },
-    isPerson && notAvailable("print-mailing-labels", "Print Mailing Labels"),
-    notAvailable("print-using-canvas", "Print Using Canvas"),
-    !isActivity && notAvailable("mail-merge", "Mail Merge"),
+    isPerson && notAvailable("print-mailing-labels", t("recordUi.list.printMailingLabels")),
+    notAvailable("print-using-canvas", t("records.chrome.printCanvas")),
+    !isActivity && notAvailable("mail-merge", t("records.chrome.mailMerge")),
     isLeads &&
       allow.convert && {
         id: "mass-convert",
-        label: "Mass Convert",
+        label: t("records.chrome.massConvert"),
         onAction: () => setMassConvertOpen(true),
       },
     allow.delete &&
@@ -1289,7 +1289,7 @@ function ModuleListScreenLoaded({
                         laterModule={config.zeroState.importLaterModule}
                         className="inline-flex items-center justify-center h-8 px-4 text-xs font-semibold rounded border border-(--color-panel-border) bg-(--color-surface) text-(--color-text-primary) hover:bg-(--color-surface-hover)"
                       >
-                        {config.zeroState.importLabel ?? "Import"}
+                        {config.zeroState.importLabel ?? t("common.actions.import")}
                       </Link>
                     </div>
                   </div>

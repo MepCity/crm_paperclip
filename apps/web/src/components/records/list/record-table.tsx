@@ -163,7 +163,7 @@ export function RecordTable({
       className="relative flex max-h-full min-h-0 max-w-full flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
     >
       <section
-        aria-label={empty ? "Records" : undefined}
+        aria-label={empty ? t("records.transfer.exportColRecords") : undefined}
         className={`min-h-0 flex-1 overflow-x-auto overflow-y-auto ${
           empty ? "outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" : ""
         }`}
@@ -172,7 +172,10 @@ export function RecordTable({
         tabIndex={empty ? 0 : undefined}
       >
         {/* Separate borders keep the 2px header rule inside each cell box. */}
-        <table className="w-max min-w-full border-separate border-spacing-0" aria-label="Records">
+        <table
+          className="w-max min-w-full border-separate border-spacing-0"
+          aria-label={t("records.transfer.exportColRecords")}
+        >
           <thead>
             <tr data-part="header">
               <td
@@ -192,7 +195,7 @@ export function RecordTable({
                 >
                   <div className="flex h-full items-center justify-end pe-(--size-list-checkbox-inset)">
                     <SelectionBox
-                      label="Select all rows on this page"
+                      label={t("records.list.selectAllRows")}
                       isSelected={allSelected}
                       onChange={changePage}
                     />
@@ -205,7 +208,7 @@ export function RecordTable({
                   data-part="badge"
                   className={`${badgeColumnClass} ${headerBox} sticky left-(--size-list-leading-pair-width) z-30`}
                 >
-                  <span className="sr-only">Badges</span>
+                  <span className="sr-only">{t("recordUi.list.badges")}</span>
                 </th>
               )}
               {columns.map((field) => {
@@ -270,7 +273,7 @@ export function RecordTable({
                               key={tool}
                               variant="ghost"
                               size="compact"
-                              aria-label="Notes"
+                              aria-label={t("metadata.relatedLists.notes")}
                               laterModule="M6"
                             >
                               <Icons.messageSquare aria-hidden className="h-4 w-4" />
@@ -280,7 +283,7 @@ export function RecordTable({
                               key={tool}
                               variant="ghost"
                               size="compact"
-                              aria-label="Edit record"
+                              aria-label={t("recordUi.list.editRecord")}
                               href={rowEditHref(record)}
                               prefetch={false}
                             >
@@ -311,7 +314,7 @@ export function RecordTable({
                   >
                     <div className="flex justify-end pe-(--size-list-checkbox-inset) pt-(--size-list-checkbox-offset)">
                       <SelectionBox
-                        label={selectionLabel(record, linkField)}
+                        label={selectionLabel(record, linkField, t)}
                         isSelected={selected.has(record.id)}
                         onChange={(checked) => changeRow(record.id, checked)}
                       />
@@ -327,7 +330,7 @@ export function RecordTable({
                         <Button
                           variant="ghost"
                           size="compact"
-                          aria-label="Record activity"
+                          aria-label={t("recordUi.list.recordActivity")}
                           laterModule="P3"
                           className="mt-2 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
                         >
@@ -373,7 +376,7 @@ export function RecordTable({
                           <Button
                             variant="ghost"
                             size="compact"
-                            aria-label="Call"
+                            aria-label={t("recordUi.common.call")}
                             laterModule={phoneLaterModule}
                             className="ms-1 inline-flex shrink-0 h-4 w-4 p-0 text-muted hover:text-text"
                           >
@@ -445,8 +448,9 @@ function ColumnOptionsMenu({
   alwaysVisible: boolean;
   onSortChange: (sort: SortSpec) => void;
 }) {
+  const t = useUiTranslations();
   const [open, setOpen] = useState(false);
-  const name = `${label} column options`;
+  const name = t("records.picker.columnOptions", { column: label });
   return (
     <MenuTrigger isOpen={open} onOpenChange={setOpen}>
       <Button
@@ -469,29 +473,33 @@ function ColumnOptionsMenu({
         placement="bottom start"
         onAction={(key) => onSortChange({ field, order: key === "desc" ? "desc" : "asc" })}
       >
-        <MenuItem id="asc" appearance="measured" textValue="Asc">
+        <MenuItem id="asc" appearance="measured" textValue={t("recordUi.list.asc")}>
           <Icons.columnSortAsc
             aria-hidden="true"
             className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
           />
-          Asc
+          {t("recordUi.list.asc")}
         </MenuItem>
-        <MenuItem id="desc" appearance="measured" textValue="Desc">
+        <MenuItem id="desc" appearance="measured" textValue={t("recordUi.list.desc")}>
           <Icons.columnSortDesc
             aria-hidden="true"
             className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
           />
-          Desc
+          {t("recordUi.list.desc")}
         </MenuItem>
       </Menu>
     </MenuTrigger>
   );
 }
 
-function selectionLabel(record: RecordData, linkField: string): string {
+function selectionLabel(
+  record: RecordData,
+  linkField: string,
+  t: ReturnType<typeof useUiTranslations>,
+): string {
   const value = record.fields[linkField];
   const text = typeof value === "string" && value !== "" ? value : record.id;
-  return `Select ${text}`;
+  return t("records.list.selectRow", { text });
 }
 
 function SelectionBox({

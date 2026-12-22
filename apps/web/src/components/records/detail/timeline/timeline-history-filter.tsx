@@ -5,14 +5,16 @@ import { Button } from "react-aria-components";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import type { TimelineFilterOption, TimelineHistoryFilterValue, TimelineTimePreset } from "./types";
 
-const TIME_OPTIONS: { id: TimelineTimePreset; label: string }[] = [
-  { id: "any", label: "Any Time" },
-  { id: "today", label: "Today" },
-  { id: "yesterday", label: "Yesterday" },
-  { id: "last7", label: "Last 7 days" },
-  { id: "last30", label: "Last 30 days" },
+const TIME_OPTIONS: { id: TimelineTimePreset; labelKey: MessageKey }[] = [
+  { id: "any", labelKey: "recordUi.periods.any" },
+  { id: "today", labelKey: "recordUi.periods.today" },
+  { id: "yesterday", labelKey: "recordUi.periods.yesterday" },
+  { id: "last7", labelKey: "recordUi.periods.last7" },
+  { id: "last30", labelKey: "recordUi.periods.last30" },
 ];
 
 type SelectorTone = "checkbox-placeholder" | "user-placeholder" | "value";
@@ -155,7 +157,10 @@ interface TimeSelectProps {
 }
 
 function TimeSelect({ label, value, onChange }: TimeSelectProps) {
-  const triggerLabel = TIME_OPTIONS.find((option) => option.id === value)?.label ?? "Any Time";
+  const t = useUiTranslations();
+  const triggerLabel = t(
+    TIME_OPTIONS.find((option) => option.id === value)?.labelKey ?? "recordUi.periods.any",
+  );
   return (
     <FilterField
       label={label}
@@ -168,7 +173,7 @@ function TimeSelect({ label, value, onChange }: TimeSelectProps) {
             onChange(key as TimelineTimePreset);
           }}
         >
-          {(item) => <MenuItem id={item.id}>{item.label}</MenuItem>}
+          {(item) => <MenuItem id={item.id}>{t(item.labelKey)}</MenuItem>}
         </Menu>
       }
     />

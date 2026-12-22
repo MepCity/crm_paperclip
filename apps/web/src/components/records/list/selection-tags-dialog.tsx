@@ -5,6 +5,7 @@ import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-c
 import { saveRecordTagsAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { Button } from "@/components/ui/button";
 import { TagEntry } from "@/components/ui/tag-entry";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface SelectionTagsDialogProps {
   orgSlug: string;
@@ -22,6 +23,7 @@ export function SelectionTagsDialog({
   onOpenChange,
   onSuccess,
 }: SelectionTagsDialogProps) {
+  const t = useUiTranslations();
   const titleId = useId();
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<string[]>([]);
@@ -55,7 +57,7 @@ export function SelectionTagsDialog({
       onOpenChange(false);
       onSuccess();
     } catch {
-      setError("Unable to update tags. Please try again.");
+      setError(t("recordUi.tags.updateFailed"));
     } finally {
       setBusy(false);
     }
@@ -73,7 +75,7 @@ export function SelectionTagsDialog({
       <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
         <AriaDialog aria-labelledby={titleId} className="outline-none" data-selection-tags-dialog>
           <Heading slot="title" id={titleId} className="mb-4 text-2xl font-bold text-text-strong">
-            Add Tags
+            {t("records.actions.addTags")}
           </Heading>
           {pending.length ? (
             <div className="mb-2 flex flex-wrap gap-1">
@@ -86,7 +88,7 @@ export function SelectionTagsDialog({
                   <Button
                     variant="ghost"
                     size="compact"
-                    aria-label={`Remove pending tag ${name}`}
+                    aria-label={t("recordUi.tags.removePending", { name })}
                     isDisabled={busy}
                     onPress={() => setPending(pending.filter((item) => item !== name))}
                   >
@@ -115,7 +117,7 @@ export function SelectionTagsDialog({
               isDisabled={busy}
               onPress={() => onOpenChange(false)}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button
               size="sm"
@@ -123,7 +125,7 @@ export function SelectionTagsDialog({
               isPending={busy}
               onPress={() => void submit()}
             >
-              Save
+              {t("common.actions.save")}
             </Button>
           </div>
         </AriaDialog>
