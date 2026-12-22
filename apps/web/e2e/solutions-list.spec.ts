@@ -3,6 +3,7 @@ import { moduleListDefaultPath, moduleTagsPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { exerciseSystemFilters } from "./support/system-filters";
 import { expect, test } from "./support/test";
+import { expectViewMenu } from "./support/view-menu";
 
 test("Solutions shell entry, views, columns and sorting", async ({ page }) => {
   await signUpNewUser(page);
@@ -23,7 +24,12 @@ test("Solutions shell entry, views, columns and sorting", async ({ page }) => {
 
   // SL-02 menu
   await list.getByRole("button", { name: "Custom views" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(8);
+  await expectViewMenu(page, [
+    "All Locked Solutions",
+    "All Solutions",
+    "My Solutions",
+    "Unread Solutions",
+  ]);
   await page.getByRole("menuitem", { name: "My Solutions", exact: true }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("My Solutions");
   await expect(list.getByRole("columnheader", { name: "Solution Owner" })).toHaveCount(0);

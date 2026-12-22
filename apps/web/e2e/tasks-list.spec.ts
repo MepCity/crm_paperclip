@@ -4,6 +4,7 @@ import { moduleListDefaultPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { exerciseTouchedFilter } from "./support/touched-filter";
+import { expectViewMenu } from "./support/view-menu";
 
 test("Tasks shell entry, single tab, view menu with search, columns and sorting", async ({
   page,
@@ -43,9 +44,27 @@ test("Tasks shell entry, single tab, view menu with search, columns and sorting"
     /\/tab\/Tasks\/create$/,
   );
 
-  // TL-02, TL-02.1 – TL-02.20: view menu (17 stock views + 5 menu controls)
+  // TL-02, TL-02.1 – TL-02.20: view menu (17 stock views and the menu controls)
   await list.getByRole("button", { name: "Custom views" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(22);
+  await expectViewMenu(page, [
+    "All Locked Tasks",
+    "All Tasks",
+    "Closed Tasks",
+    "My Closed Tasks",
+    "My Next 7 Days + Overdue Tasks",
+    "My Open Tasks",
+    "My Overdue Tasks",
+    "My Tasks",
+    "My Today + Overdue Tasks",
+    "My Today's Tasks",
+    "My Tomorrow's Tasks",
+    "Next 7 Days + Overdue Tasks",
+    "Open Tasks",
+    "Overdue Tasks",
+    "Today + Overdue Tasks",
+    "Today's Tasks",
+    "Tomorrow's Tasks",
+  ]);
   const search = page.getByRole("textbox", { name: "Search views" });
   await expect(search).toBeVisible();
   await search.fill("overdue");

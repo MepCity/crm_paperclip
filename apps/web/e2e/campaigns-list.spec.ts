@@ -3,6 +3,7 @@ import { moduleCreatePath, moduleListDefaultPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { exerciseTouchedFilter } from "./support/touched-filter";
+import { expectViewMenu } from "./support/view-menu";
 
 test("Campaigns shell entry, views, columns and sorting", async ({ page }) => {
   await signUpNewUser(page);
@@ -30,7 +31,12 @@ test("Campaigns shell entry, views, columns and sorting", async ({ page }) => {
 
   // CL-02 menu
   await list.getByRole("button", { name: "Custom views" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(8);
+  await expectViewMenu(page, [
+    "All Active Campaigns",
+    "All Campaigns",
+    "My Active Campaigns",
+    "Unread Campaigns",
+  ]);
   await page.getByRole("menuitem", { name: "All Active Campaigns", exact: true }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("All Active Campaigns");
 

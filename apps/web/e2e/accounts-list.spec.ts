@@ -3,6 +3,7 @@ import { moduleDraftsPath, moduleListDefaultPath, moduleTagsPath } from "./suppo
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { exerciseTouchedFilter } from "./support/touched-filter";
+import { expectViewMenu } from "./support/view-menu";
 
 test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
   await signUpNewUser(page);
@@ -42,7 +43,16 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
 
   // Ellipsis menu (AL-02)
   await list.getByRole("button", { name: "Custom views" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(13);
+  await expectViewMenu(page, [
+    "All Accounts",
+    "All Locked Accounts",
+    "My Accounts",
+    "New Last Week",
+    "New This Week",
+    "Recently Created Accounts",
+    "Recently Modified Accounts",
+    "Unread Accounts",
+  ]);
 
   // Switch to "My Accounts" (AL-02.4)
   await page.getByRole("menuitem", { name: "My Accounts", exact: true }).click();

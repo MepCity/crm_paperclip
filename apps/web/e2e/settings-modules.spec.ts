@@ -28,7 +28,7 @@ test("Leads Fields sub-page opens from the module list and searches", async ({ p
   await page.goto(`/crm/${org.slug}/settings/modules`);
   await page.locator("#main-content").getByRole("link", { name: "Leads", exact: true }).click();
   await expect(page.getByRole("columnheader", { name: "Data Type" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create and Edit Fields" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create and Edit Fields" })).toBeEnabled();
   await page.getByRole("searchbox", { name: "Search Fields or Data Types" }).fill("zzz");
   await expect(page.getByText("No fields found")).toBeVisible();
   await page.getByRole("link", { name: "Back to Modules" }).click();
@@ -90,7 +90,9 @@ test("Contacts Fields and Accounts Layouts open, show correct sidebar selection,
     "aria-selected",
     "true",
   );
-  await expect(page.getByRole("cell", { name: "Account Name" })).toBeVisible();
+  // One row; its last cell holds the buttons that name the field again.
+  await expect(page.getByRole("cell", { name: "Account Name", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Edit Account Name" })).toHaveCount(1);
 
   expect(failed).toEqual([]);
 });

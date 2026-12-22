@@ -3,6 +3,7 @@ import { moduleDraftsPath, moduleListDefaultPath, moduleTagsPath } from "./suppo
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { exerciseTouchedFilter } from "./support/touched-filter";
+import { expectViewMenu } from "./support/view-menu";
 
 test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) => {
   await signUpNewUser(page);
@@ -64,9 +65,21 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
     /\/tab\/Deals\/create$/,
   );
 
-  // Ellipsis menu DL-02 (11 stock views + 4 menu controls = 15 items)
+  // Ellipsis menu DL-02 (11 stock views and the menu controls)
   await list.getByRole("button", { name: "Custom views" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(16);
+  await expectViewMenu(page, [
+    "All Deals",
+    "All Locked Deals",
+    "Closing Next Month",
+    "Closing This Month",
+    "My Deals",
+    "My Deals Closing This Month",
+    "New Last Week",
+    "New This Week",
+    "Recently Created Deals",
+    "Recently Modified Deals",
+    "Unread Deals",
+  ]);
 
   // Switch to "My Deals" (DL-02.5: Owner column is omitted)
   await page.getByRole("menuitem", { name: "My Deals", exact: true }).click();

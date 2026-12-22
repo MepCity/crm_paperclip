@@ -3,6 +3,7 @@ import { moduleDraftsPath, moduleListDefaultPath, moduleTagsPath } from "./suppo
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { exerciseTouchedFilter } from "./support/touched-filter";
+import { expectViewMenu } from "./support/view-menu";
 
 test("Contacts shell, views, sorting, filters, alphabet, paging and record route", async ({
   page,
@@ -21,7 +22,18 @@ test("Contacts shell, views, sorting, filters, alphabet, paging and record route
   await expect(list.getByRole("columnheader", { name: "Account Name", exact: true })).toBeVisible();
   await expect(list.getByRole("columnheader", { name: "Email", exact: true })).toBeVisible();
   await list.getByRole("button", { name: "Custom views" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(15);
+  await expectViewMenu(page, [
+    "All Contacts",
+    "All Locked Contacts",
+    "Mailing Labels",
+    "My Contacts",
+    "New Last Week",
+    "New This Week",
+    "Recently Created Contacts",
+    "Recently Modified Contacts",
+    "Unread Contacts",
+    "Unsubscribed Contacts",
+  ]);
   await page.getByRole("menuitem", { name: "My Contacts", exact: true }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("My Contacts");
   await list.getByRole("button", { name: "Custom views" }).click();

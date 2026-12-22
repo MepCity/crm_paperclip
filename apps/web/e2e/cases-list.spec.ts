@@ -8,6 +8,7 @@ import {
 import { createOrganization } from "./support/org";
 import { exerciseSystemFilters } from "./support/system-filters";
 import { expect, test } from "./support/test";
+import { expectViewMenu } from "./support/view-menu";
 
 test("Cases shell entry, views, columns and sorting", async ({ page }) => {
   await signUpNewUser(page);
@@ -28,7 +29,16 @@ test("Cases shell entry, views, columns and sorting", async ({ page }) => {
 
   // KL-02 menu
   await list.getByRole("button", { name: "Custom views" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(12);
+  await expectViewMenu(page, [
+    "All Cases",
+    "All Locked Cases",
+    "Closed Cases",
+    "Escalated Cases",
+    "My Cases",
+    "Open Cases",
+    "Today's Cases",
+    "Unread Cases",
+  ]);
   await page.getByRole("menuitem", { name: "Escalated Cases", exact: true }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("Escalated Cases");
   await expect(list.getByRole("columnheader", { name: "Case Origin" })).toBeVisible();
