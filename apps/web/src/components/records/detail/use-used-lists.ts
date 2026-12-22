@@ -9,7 +9,8 @@ import { fetchRecordWebformUsage } from "@/modules/webforms/api";
 const SOURCES = {
   "webform-usage": {
     key: "record-webform-usage",
-    fetch: (...args: Parameters<typeof fetchRecordWebformUsage>) => fetchRecordWebformUsage(...args),
+    fetch: (...args: Parameters<typeof fetchRecordWebformUsage>) =>
+      fetchRecordWebformUsage(...args),
     used: (data: unknown) => (data as unknown[]).length > 0,
   },
   journeys: {
