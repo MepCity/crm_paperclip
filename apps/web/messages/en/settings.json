@@ -358,5 +358,30 @@
     "distanceUnavailable": "Not available: no screen shows distances yet",
     "groupsHelp": "An administrator decides who belongs to a group.",
     "nameFormatUnavailable": "These two choices are not available yet: every person sees names in the same order."
+  },
+  "notAvailable": "This page is not available in this CRM yet.",
+  "currencies": {
+    "currency": "Currency",
+    "choose": "Choose a currency",
+    "symbol": "Symbol",
+    "placement": "Symbol position",
+    "before": "Before the amount",
+    "after": "After the amount",
+    "decimals": "Decimal places",
+    "sample": "Example: {amount}",
+    "format": "Format",
+    "rate": "Exchange rate",
+    "rateOf": "What is 1 {code} worth in {home}?",
+    "rateHelp": "The rate applies to records saved from now on. Records saved before keep their rate.",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "home": "Home currency",
+    "add": "Add Currency",
+    "edit": "Edit Currency",
+    "editOf": "Edit {code}",
+    "use": "Use this currency",
+    "homeChangeHelp": "Amounts already in your records are read as {code}; they are not converted.",
+    "recordsHelp": "Leads, accounts, contacts, campaigns and deals with an amount can use any active currency. Quotes, invoices and products stay in the home currency. Totals and reports convert each record at its own rate."
   }
 }

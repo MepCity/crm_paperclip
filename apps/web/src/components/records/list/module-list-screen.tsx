@@ -43,6 +43,7 @@ import {
   panelFiltersToCriteria,
 } from "@/lib/records/filter-criteria";
 import type { AppliedFilter } from "@/lib/records/filter-operators";
+import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
@@ -564,12 +565,12 @@ function ModuleListScreenLoaded({
     () =>
       effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel, {
         users: users.data?.map((user) => ({ id: user.userId, label: user.name })),
-        currencyCode: config.cellCurrencyCode,
+        currencyCode: homeCurrencyCode(orgFormat),
       }),
     [
       config.filterGroups,
       config.linkField,
-      config.cellCurrencyCode,
+      orgFormat,
       linkFieldLabel,
       adaptedFields,
       users.data,
@@ -1308,7 +1309,6 @@ function ModuleListScreenLoaded({
               activitySummaries={config.activityRibbon ? listPage.activitySummaries : undefined}
               phoneLaterModule={config.phoneLaterModule}
               linkWebsite={config.linkWebsite}
-              currencyCode={config.cellCurrencyCode}
               numericDates={config.listVariant === "activities"}
               rowTools={config.rowTools}
               relatedToPictogram={config.relatedToPictogram}

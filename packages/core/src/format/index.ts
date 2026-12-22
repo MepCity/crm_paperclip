@@ -8,6 +8,16 @@
  * Client-safe: this module imports nothing from outside its own directory.
  */
 
+/** How an organization writes the amounts of one currency. */
+export type CurrencyFormat = {
+  symbol: string;
+  prefixSymbol: boolean;
+  decimalPlaces: number;
+  /** Worth of one unit in the home currency. */
+  exchangeRate: number;
+  isActive: boolean;
+};
+
 /** The locale and the time zone a value is rendered in. */
 export type FormatOptions = {
   locale: string;
@@ -21,6 +31,12 @@ export type FormatOptions = {
   clock?: 12 | 24;
   /** Replaces the `Intl` currency symbol, keyed by ISO 4217 code. */
   currencySymbols?: Readonly<Record<string, string>>;
+  /** The organization's own currencies by ISO 4217 code, home currency included. */
+  currencies?: Readonly<Record<string, CurrencyFormat>>;
+  /** ISO code of the home currency; amounts without a currency of their own are in it. */
+  homeCurrency?: string;
+  /** ISO code of the amounts being shown, when they belong to a record with its own currency. */
+  amountCurrency?: string;
   /** Interface language for relative time and UI-dependent date text. */
   language?: string;
 };
@@ -321,6 +337,18 @@ export function formatCurrency(
   options: FormatOptions,
 ): string {
   if (value === null || value === undefined) return "";
+  const own = options.currencies?.[currency];
+  if (own) {
+    const amount = formatNumber(Math.abs(finite(value)), {
+      ...options,
+      minimumFractionDigits: own.decimalPlaces,
+      maximumFractionDigits: own.decimalPlaces,
+    });
+    // A word such as "TL" needs a gap; a sign such as "$" stands at the number.
+    const gap = !own.prefixSymbol || /[\p{L}.]$/u.test(own.symbol) ? " " : "";
+    const text = own.prefixSymbol ? `${own.symbol}${gap}${amount}` : `${amount}${gap}${own.symbol}`;
+    return value < 0 && /[1-9]/.test(amount) ? `-${text}` : text;
+  }
   return withSeparators(
     new Intl.NumberFormat(options.locale, { style: "currency", currency }),
     finite(value),

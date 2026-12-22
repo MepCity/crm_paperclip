@@ -12,6 +12,15 @@ export {
   patternWithoutRow,
   patternWithRow,
 } from "./criteria-pattern";
+export {
+  CURRENCY_FIELD,
+  currencyDecimals,
+  EXCHANGE_RATE_FIELD,
+  homeAmount,
+  isSystemFieldId,
+  type OrganizationCurrency,
+  recordCurrency,
+} from "./currencies";
 export type * from "./custom-views";
 export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";
 export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";

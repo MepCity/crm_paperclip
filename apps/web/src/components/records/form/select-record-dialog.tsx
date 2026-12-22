@@ -45,6 +45,7 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { panelFiltersToCriteria } from "@/lib/records/filter-criteria";
 import type { AppliedFilter } from "@/lib/records/filter-operators";
+import { homeCurrencyCode, recordFormat } from "@/lib/records/record-format";
 import { valueText } from "@/lib/records/value-text";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
@@ -323,7 +324,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
               fields: metadata.fields,
               users: Object.entries(ownerNames ?? {}).map(([userId, name]) => ({ userId, name })),
               linkField,
-              currencyCode: screenDef.listCurrencyCode,
+              currencyCode: homeCurrencyCode(format),
             })
             .filter((group) => group.id === "fields"),
           metadata.fields,
@@ -626,7 +627,12 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
                   {col.field?.dataType === "boolean" ? (
                     <BooleanValue label={col.label} value={record.fields[col.key] ?? null} />
                   ) : (
-                    cellText(record.fields[col.key], col.field, ownerNames, format)
+                    cellText(
+                      record.fields[col.key],
+                      col.field,
+                      ownerNames,
+                      recordFormat(format, record.fields),
+                    )
                   )}
                   {observed && col.field?.dataType === "phone" && record.fields[col.key] ? (
                     <Button

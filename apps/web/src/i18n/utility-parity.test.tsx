@@ -14,6 +14,7 @@ import { RecycleBin } from "@/components/records/recycle-bin/recycle-bin";
 import { ImportHistory } from "@/components/records/transfer/history/import-history";
 import { CompanyDetailsScreen } from "@/modules/settings-company/company-details-screen";
 import { SettingsCurrenciesScreen } from "@/modules/settings-currencies/settings-currencies-screen";
+import { currencySettingsProps } from "@/modules/settings-currencies/test-props";
 import { groupAddressRows } from "@/modules/settings-modules/fields-model";
 import { FieldsScreen } from "@/modules/settings-modules/fields-screen";
 import { SettingsModulesScreen } from "@/modules/settings-modules/settings-modules-screen";
@@ -98,7 +99,7 @@ test("personal and currency panels translate headings and complete confirmation 
   expect(screen.getByRole("tab", { name: "Erişilebilirlik" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Detayları sakla" })).toBeTruthy();
   result.unmount();
-  tr(<SettingsCurrenciesScreen />);
+  tr(<SettingsCurrenciesScreen {...currencySettingsProps()} />);
   expect(await screen.findByTestId("home-currency-panel")).toHaveProperty(
     "textContent",
     expect.stringContaining("Yerel para biriminizi"),

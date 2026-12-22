@@ -107,6 +107,15 @@
     "requiredField": "This field is required.",
     "profileTooLong": "Use at most {max} characters.",
     "profileBirthDate": "Enter a past date.",
-    "profileWebsite": "Enter a valid web address."
+    "profileWebsite": "Enter a valid web address.",
+    "currencyUnknown": "Choose a currency.",
+    "currencySymbol": "Enter a symbol of at most 10 characters.",
+    "currencyRate": "Enter a rate greater than zero.",
+    "currencyDecimals": "Choose between 0 and 4 decimal places.",
+    "homeCurrencyFixed": "The home currency is confirmed and cannot be changed.",
+    "homeCurrencyFirst": "Confirm the home currency first.",
+    "currencyTaken": "This currency has already been added.",
+    "homeCurrencyRate": "The home currency is always active and its rate is always 1.",
+    "currencyInactive": "This currency is not active. Choose another one."
   }
 }

@@ -16,6 +16,7 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
@@ -149,7 +150,7 @@ export function RelatedCasesCardBody({
                       field={field}
                       value={value}
                       ownerNames={ownerNames}
-                      format={orgFormat}
+                      format={recordFormat(orgFormat, row.fields)}
                     />
                   </td>
                 );

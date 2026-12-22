@@ -13,6 +13,8 @@ import { RecordChoice } from "@/components/ui/record-choice";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMassUpdate } from "@/lib/api/client/hooks";
+import { useFormat } from "@/lib/format-context";
+import { activeCurrencies } from "@/lib/records/record-format";
 import "./mass-update-dialog.css";
 
 export interface MassUpdateDialogProps {
@@ -41,6 +43,7 @@ export function MassUpdateDialog({
   onSuccess,
 }: MassUpdateDialogProps) {
   const t = useUiTranslations();
+  const format = useFormat();
   const validationTexts = useValidationTexts();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -186,7 +189,7 @@ export function MassUpdateDialog({
           <div className="mass-update-value-cell">
             {selectedField ? (
               <FieldInput
-                field={selectedField}
+                field={activeCurrencies(selectedField, format)}
                 value={value ?? null}
                 onChange={setValue}
                 errorMessage={fieldError ?? undefined}

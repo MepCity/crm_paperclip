@@ -6,8 +6,9 @@ import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
 import { sanitizeNoteHtml } from "@crm/core/records/note-html";
 import { z } from "zod";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadCurrencyFormats, loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
+import { recordFormat } from "@/lib/records/record-format";
 import { valueText } from "@/lib/records/value-text";
 import { recordName } from "@/server/record-name";
 
@@ -74,7 +75,9 @@ async function mergeValues(
     const [metadata, names, format] = await Promise.all([
       service.getModule(module),
       userNameMap(ctx),
-      loadOrganizationFormat(ctx.timeZone),
+      Promise.all([loadOrganizationFormat(ctx.timeZone), loadCurrencyFormats(ctx)]).then(
+        ([base, currencies]) => recordFormat({ ...base, ...currencies }, record.fields),
+      ),
     ]);
     const people = Object.fromEntries(names);
     const used = usedMergeFields(text);

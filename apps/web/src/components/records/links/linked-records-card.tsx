@@ -14,6 +14,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { recordAllows, useModulePermission } from "@/lib/access";
 import { useModule, useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { LINKS_PAGE_SIZE, useChangeRecordLinks, useRecordLinks } from "./use-record-links";
 
 // Loaded on use: the picker reads the module registry, whose definitions hold this card.
@@ -170,7 +171,7 @@ export function LinkedRecordsCard({
                           field={field}
                           value={row.fields[field.apiName] ?? null}
                           ownerNames={ownerNames}
-                          format={format}
+                          format={recordFormat(format, row.fields)}
                         />
                       )}
                     </td>

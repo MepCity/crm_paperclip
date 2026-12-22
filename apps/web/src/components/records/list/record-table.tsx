@@ -11,6 +11,7 @@ import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { recordFormat } from "@/lib/records/record-format";
 import { ActivityRibbon } from "./activity-ribbon";
 import { CellValue } from "./cell-value";
 import { RecordTableFooter, type RecordTableFooterProps } from "./record-table-footer";
@@ -53,8 +54,6 @@ export interface RecordTableProps {
   /** User id → display name. See `CellValue`. */
   ownerNames?: Readonly<Record<string, string>>;
   format: FormatOptions;
-  /** ISO 4217 code for currency cells; plain number when omitted. */
-  currencyCode?: string;
   /** Activities lists: numeric dates (MEP-590 rows 26, 28, 29). */
   numericDates?: boolean;
   /** Activities list: draw the Related To module pictogram (Meetings). */
@@ -126,7 +125,6 @@ export function RecordTable({
   settings,
   ownerNames,
   format,
-  currencyCode,
   numericDates,
   relatedToPictogram,
   allDayField,
@@ -367,8 +365,7 @@ export function RecordTable({
                             href={field.apiName === linkField ? rowHref(record) : undefined}
                             linkWebsite={linkWebsite}
                             ownerNames={ownerNames}
-                            format={format}
-                            currencyCode={currencyCode}
+                            format={recordFormat(format, record.fields)}
                             numericDates={numericDates}
                             dateOnly={allDayField ? record.fields[allDayField] === true : false}
                             relatedToPictogram={relatedToPictogram && field.apiName === "What_Id"}

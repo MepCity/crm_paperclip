@@ -9,9 +9,7 @@ import {
 } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, HistoryChange } from "@crm/core/records";
 import { translator } from "@/i18n/catalogs";
-
-/** The organization keeps a single currency (ADR 0016 §5). */
-const HOME_CURRENCY_CODE = "TRY";
+import { amountCurrencyCode } from "./record-format";
 
 /** The text of a value as lists and reports show it; null when it is empty. */
 export function valueText(
@@ -60,7 +58,7 @@ export function valueText(
   }
 
   if (field.dataType === "currency" && typeof value === "number") {
-    return formatCurrency(value, options?.currencyCode ?? HOME_CURRENCY_CODE, format);
+    return formatCurrency(value, options?.currencyCode ?? amountCurrencyCode(format), format);
   }
 
   // Integers and decimals carry no group sign in the reference; money always does.

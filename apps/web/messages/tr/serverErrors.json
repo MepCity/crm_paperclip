@@ -107,6 +107,15 @@
     "requiredField": "Bu alan zorunludur.",
     "profileTooLong": "En fazla {max} karakter girin.",
     "profileBirthDate": "Geçmiş bir tarih girin.",
-    "profileWebsite": "Geçerli bir web adresi girin."
+    "profileWebsite": "Geçerli bir web adresi girin.",
+    "currencyUnknown": "Bir para birimi seçin.",
+    "currencySymbol": "En fazla 10 karakterlik bir simge girin.",
+    "currencyRate": "Sıfırdan büyük bir kur girin.",
+    "currencyDecimals": "0 ile 4 arasında ondalık basamak seçin.",
+    "homeCurrencyFixed": "Yerel para birimi onaylandı ve değiştirilemez.",
+    "homeCurrencyFirst": "Önce yerel para birimini onaylayın.",
+    "currencyTaken": "Bu para birimi zaten eklenmiş.",
+    "homeCurrencyRate": "Yerel para birimi her zaman etkindir ve kuru her zaman 1'dir.",
+    "currencyInactive": "Bu para birimi etkin değil. Başka birini seçin."
   }
 }

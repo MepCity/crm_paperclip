@@ -2,6 +2,7 @@
 
 import type { FeedComment, FeedItem } from "@crm/core/feeds";
 import { formatDateTime } from "@crm/core/format";
+import { CURRENCY_FIELD } from "@crm/core/records";
 import Link from "next/link";
 import { useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { changeText } from "@/lib/records/value-text";
 import { FeedComposer } from "./feed-composer";
 
@@ -30,6 +32,10 @@ export function FeedItemCard(props: FeedItemCardProps) {
   const { item, orgSlug, currentUserId, onLike, onComment, onDelete, onDeleteComment } = props;
   const t = useUiTranslations();
   const format = useFormat();
+  const amounts =
+    item.type === "event" && item.currency
+      ? recordFormat(format, { [CURRENCY_FIELD]: item.currency })
+      : format;
   const [open, setOpen] = useState(item.commentCount > 0);
   const [busy, setBusy] = useState(false);
   const actor = item.type === "post" ? item.author : item.actor;
@@ -86,8 +92,8 @@ export function FeedItemCard(props: FeedItemCardProps) {
             <li key={c.apiName}>
               {t("feeds.changedField", {
                 field: c.label,
-                from: changeText(c, "old", format) ?? t("feeds.emptyValue"),
-                to: changeText(c, "new", format) ?? t("feeds.emptyValue"),
+                from: changeText(c, "old", amounts) ?? t("feeds.emptyValue"),
+                to: changeText(c, "new", amounts) ?? t("feeds.emptyValue"),
               })}
             </li>
           ))}

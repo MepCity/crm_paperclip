@@ -173,7 +173,9 @@ export function ReportTable({
                   : [
                       ...line.row.values.map((value, index) => {
                         const field = columns[index]?.field ?? null;
-                        const text = presenter.cell(field, value) || EMPTY_FIELD_DISPLAY;
+                        const text =
+                          presenter.cell(field, value, line.row.currencies?.[index]) ||
+                          EMPTY_FIELD_DISPLAY;
                         return cellOf(
                           String(index),
                           rowHref && index === 0 ? (

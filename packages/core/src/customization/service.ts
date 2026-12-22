@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type AccessLoader, adminPermitted } from "../access-gate";
 import { ForbiddenError, SchemaStaleError } from "../errors";
 import { conversionFits } from "../records/conversion-fit";
+import { isSystemFieldId } from "../records/currencies";
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
@@ -84,6 +85,15 @@ export class CustomizationService {
     const current = await this.metadata.readEffective(this.context.orgId, module);
     if (expectedRevision !== schemaRevision(current))
       throw new SchemaStaleError(schemaRevision(current));
+    if (
+      "fieldId" in command &&
+      isSystemFieldId(command.fieldId) &&
+      !(
+        command.type === "field.patch" &&
+        Object.keys(command.properties).every((name) => ["label", "tooltip"].includes(name))
+      )
+    )
+      throw refusal("customization", "The server keeps this field.", "fieldProtected");
     const patch: CustomizationPatch = {};
     const targetIds: string[] = [];
     const setLayout = (layout: LayoutDefinition) => {

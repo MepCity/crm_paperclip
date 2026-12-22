@@ -11,6 +11,7 @@ import { viewWithApiNames } from "../../customization/resolver";
 import type { CustomizationPort, ModuleBaseline } from "../../customization/types";
 import { errorText, NotFoundError } from "../../errors";
 import type { Criteria, ModuleReadProjection } from "../contract";
+import { isSystemFieldId } from "../currencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { viewUsesField } from "./custom-views";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
@@ -220,7 +221,7 @@ export async function readFixtureModuleProjection(
       .filter((field) => field.lifecycle === "active")
       .map(({ lifecycle: _, ...field }) => ({
         ...field,
-        custom: !baselineIds.has(field.id),
+        custom: !baselineIds.has(field.id) && !isSystemFieldId(field.id),
       }));
     const apiNames = new Map(fields.map((field) => [field.id, field.apiName]));
     const apiName = (id: string) => {

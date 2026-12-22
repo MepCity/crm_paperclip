@@ -10,6 +10,8 @@ import {
   moduleListDefaultPath,
   moduleRecordPath,
 } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
+import { homeCurrencyCode } from "@/lib/records/record-format";
 import { type TagCatalogClient, TagCatalogProvider } from "@/lib/records/tags";
 import type { ModuleScreenDefinition } from "./types";
 
@@ -37,6 +39,7 @@ export function ModuleListClient({
   const listConfig = definition.list;
   const module = useModule(definition.apiName);
   const users = useUsers();
+  const orgFormat = useFormat();
   const config = useMemo(() => {
     const fields = module.data?.fields;
     if (!fields?.length || users.data === undefined) return listConfig;
@@ -55,10 +58,10 @@ export function ModuleListClient({
         fields,
         users: users.data,
         linkField: listConfig.linkField,
-        currencyCode: definition.listCurrencyCode,
+        currencyCode: homeCurrencyCode(orgFormat),
       }),
     };
-  }, [module.data?.fields, users.data, definition, listConfig]);
+  }, [module.data?.fields, users.data, definition, listConfig, orgFormat]);
 
   if (module.isError) throw module.error;
   if (users.isError) throw users.error;

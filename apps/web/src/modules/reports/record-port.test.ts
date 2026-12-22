@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type ReportInput, validateReportDefinition } from "@crm/core/definitions";
 import { reportFieldNames } from "@crm/core/definitions/report-relations";
 import type { RecordInput } from "@crm/core/records";
+import { CurrencyService } from "@crm/core/records/currency-service";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it } from "vitest";
 import english from "../../../messages/en/reports.json";
@@ -78,7 +79,7 @@ function setup(instant = "2026-03-15T12:00:00Z") {
     if (!report) throw new Error("Unknown report");
     return executeReport(scoped, { ...report.input, id: report.id }, options, report);
   };
-  return { scoped, create, deal, run, runReady };
+  return { ctx, options, scoped, create, deal, run, runReady };
 }
 /** The same service as a person sees it whose profile hides one field. */
 function without(service: ReportSource, hidden: string): ReportSource {
@@ -391,4 +392,39 @@ describe("ready-made reports", () => {
       }
     }
   });
+});
+
+it("shows each amount in its own currency and adds them up in the home currency", async () => {
+  const { ctx, deal, scoped, options } = setup();
+  const currencies = new CurrencyService(ctx);
+  const look = { prefixSymbol: true, decimalPlaces: 2 };
+  await currencies.confirmHome({ isoCode: "TRY", symbol: "TL", ...look });
+  await currencies.add({
+    isoCode: "USD",
+    symbol: "$",
+    ...look,
+    exchangeRate: 40,
+    isActive: true,
+  });
+  await deal("lira", { Amount: 100 });
+  await deal("dollar", { Amount: 10, Currency: "USD" });
+  // A new rate is for new records only.
+  await currencies.update("USD", { exchangeRate: 50 });
+  await deal("later dollar", { Amount: 1, Currency: "USD" });
+  const result = await executeReport(
+    scoped,
+    {
+      ...base,
+      sort: { field: "Deal_Name", direction: "asc" },
+      aggregates: [{ field: "Amount", function: "sum" }],
+    },
+    options,
+  );
+  expect(result.rows.map((row) => [row.values[1], row.currencies?.[1]])).toEqual([
+    [10, "USD"],
+    [1, "USD"],
+    [100, "TRY"],
+  ]);
+  expect(result.totals).toEqual([550]);
+  expect(result.currency).toBe("TRY");
 });

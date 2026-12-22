@@ -1,7 +1,7 @@
 import { type AdsSummary, aggregateAdsSummary } from "@crm/core/ads";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "@crm/core/format";
-import type { OrgContext } from "@crm/core/records";
+import { homeAmount, type OrgContext } from "@crm/core/records";
 import { getAds, getAttribution } from "./ads";
 import { getRecordService } from "./records";
 
@@ -52,7 +52,7 @@ export async function loadAdsSummary(
       // Record-level access: records the user cannot read (or deleted ones) are not counted.
       const record = await records.get(row.recordModule, row.recordId);
       if (row.recordModule === "Deals")
-        dealAmounts.set(row.recordId, amountOf(record.fields.Amount));
+        dealAmounts.set(row.recordId, homeAmount(record.fields, amountOf(record.fields.Amount)));
       visible.push(row);
     } catch (error) {
       if (!(error instanceof NotFoundError || error instanceof ForbiddenError)) throw error;

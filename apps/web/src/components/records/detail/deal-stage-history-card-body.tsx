@@ -6,8 +6,15 @@ import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { useModule, useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
+import {
+  useModule,
+  useRecord,
+  useRecordList,
+  useUserNames,
+  useViews,
+} from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
@@ -35,6 +42,8 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
   const fieldLabels = useMetadataDisplayAdapter();
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
+  // The history is kept in the currency of its deal.
+  const deal = useRecord("Deals", dealId);
   const moduleQuery = useModule("DealHistory");
   const viewsQuery = useViews("DealHistory");
   const defaultViewId = useMemo(
@@ -107,7 +116,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
                     <FieldValueView
                       field={field}
                       value={value}
-                      format={orgFormat}
+                      format={recordFormat(orgFormat, deal.data?.fields)}
                       ownerNames={ownerNames}
                     />
                   </td>

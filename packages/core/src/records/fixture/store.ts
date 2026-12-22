@@ -3,6 +3,7 @@ import type { InMemorySchemaCoordinator } from "../../customization/coordinator"
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
+import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
 import type {
   RecordMoves,
@@ -47,6 +48,8 @@ export interface RecordState {
   /** Fields, layouts, labels and conversion mapping of the organization, by module. */
   customization: ReadonlyMap<string, StoredCustomization>;
   views: ReadonlyMap<string, CustomView>;
+  /** By ISO code; empty until the home currency is confirmed. */
+  currencies: ReadonlyMap<string, StoredCurrency>;
   /** Many-to-many relations between records of two modules. */
   links: RecordLinks;
   events: Map<string, PendingWrites>;
@@ -179,6 +182,12 @@ export class FixtureStore {
   }
   set views(value) {
     this.current.views = value;
+  }
+  get currencies() {
+    return this.current.currencies;
+  }
+  set currencies(value) {
+    this.current.currencies = value;
   }
   get links() {
     return this.current.links;
