@@ -122,7 +122,9 @@ describe("EmailsRecordCard component", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.history.pushState({}, "", "/crm/test-org/tab/Contacts/c-1");
     const draftCalls = () =>
-      fetchMock.mock.calls.filter((call) => String((call as unknown[])[0]).includes("/mail/drafts"));
+      fetchMock.mock.calls.filter((call) =>
+        String((call as unknown[])[0]).includes("/mail/drafts"),
+      );
     try {
       render(<EmailsRecordCard parentModule="Contacts" recordId="c-1" />);
       await act(async () => {});
