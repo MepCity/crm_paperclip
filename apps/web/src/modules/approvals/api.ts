@@ -40,6 +40,12 @@ export async function fetchQueue(
     scope?: "mine" | "all";
     cursor?: string;
     limit?: number;
+    record?: string;
+    process?: string;
+    submitter?: string;
+    from?: string;
+    to?: string;
+    sort?: string;
   },
   signal?: AbortSignal,
 ): Promise<Page<ApprovalListItem>> {

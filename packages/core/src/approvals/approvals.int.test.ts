@@ -285,6 +285,48 @@ describe("setup choices and queue filters", () => {
       s.service.listQueue(s.c, { type: "approval", status: "waiting_review" }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
+
+  it("filters the approvals tab by record, process, requester and time, and sorts it", async () => {
+    const s = await setup();
+    const big = await makeProcess(s, { name: "Big check" });
+    await s.write(s.b, s.deal("1", { Deal_Name: "beta 50%" }));
+    await s.write(s.d, s.deal("2", { Deal_Name: "Alpha" }));
+    await s.write(s.b, s.deal("3", { Deal_Name: "gamma" }));
+    const labels = async (params: Record<string, string | number>) =>
+      (await s.service.listQueue(s.c, { type: "approval", ...params })).items.map(
+        (item) => item.recordLabel,
+      );
+    expect(await labels({})).toEqual(["gamma", "Alpha", "beta 50%"]);
+    expect(await labels({ sort: "submitted_asc" })).toEqual(["beta 50%", "Alpha", "gamma"]);
+    expect(await labels({ sort: "record_asc" })).toEqual(["Alpha", "beta 50%", "gamma"]);
+    expect(await labels({ sort: "record_desc" })).toEqual(["gamma", "beta 50%", "Alpha"]);
+    // Name sort pages with its own cursor.
+    const first = await s.service.listQueue(s.c, {
+      type: "approval",
+      sort: "record_asc",
+      limit: 2,
+    });
+    expect(first.items.map((item) => item.recordLabel)).toEqual(["Alpha", "beta 50%"]);
+    const second = await s.service.listQueue(s.c, {
+      type: "approval",
+      sort: "record_asc",
+      limit: 2,
+      cursor: first.nextCursor ?? "",
+    });
+    expect(second.items.map((item) => item.recordLabel)).toEqual(["gamma"]);
+    // `%` is a literal, not a wildcard.
+    expect(await labels({ record: "50%" })).toEqual(["beta 50%"]);
+    expect(await labels({ record: "%" })).toEqual(["beta 50%"]);
+    expect(await labels({ record: "ALP" })).toEqual(["Alpha"]);
+    expect(await labels({ process: big.name.slice(0, 3) })).toHaveLength(3);
+    expect(await labels({ process: "nothing like it" })).toEqual([]);
+    expect(await labels({ submitter: s.d.userId })).toEqual(["Alpha"]);
+    expect(await labels({ from: new Date(Date.now() + 60_000).toISOString() })).toEqual([]);
+    expect(await labels({ to: new Date(Date.now() + 60_000).toISOString() })).toHaveLength(3);
+    await expect(labels({ sort: "owner" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(labels({ from: "yesterday" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(labels({ submitter: "x" })).rejects.toBeInstanceOf(ValidationError);
+  });
 });
 
 describe("requests of deleted, restored and converted records", () => {

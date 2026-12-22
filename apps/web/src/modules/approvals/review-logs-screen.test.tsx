@@ -68,4 +68,17 @@ describe("ReviewLogsScreen", () => {
     expect(screen.getByText("Zeynep Kaya")).toBeTruthy();
     expect(screen.getByText("Veriler doğrulandı")).toBeTruthy();
   });
+
+  it("shows the approval history when asked for it", async () => {
+    render(<ReviewLogsScreen orgSlug="test-org" type="approval" />);
+    expect(screen.getByRole("heading", { name: "Approval History" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to approvals" })).toBeTruthy();
+    await waitFor(() => {
+      expect(api.fetchHistoryMeta).toHaveBeenCalledWith("test-org", "approval");
+      expect(api.fetchHistory).toHaveBeenCalledWith(
+        "test-org",
+        expect.objectContaining({ type: "approval" }),
+      );
+    });
+  });
 });
