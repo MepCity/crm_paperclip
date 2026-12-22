@@ -4,6 +4,7 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PermissionsProvider } from "@/lib/access";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import type { ClientRecordService } from "@/lib/api/client/http-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -55,6 +56,27 @@ describe("LeadConvertScreen", () => {
         "Convert User",
       ),
     );
+  });
+
+  it("links the conversion mapping to its settings page", async () => {
+    await renderScreen();
+    expect(
+      screen.getByRole("link", { name: "Lead Conversion Mapping" }).getAttribute("href"),
+    ).toBe(`/crm/${ctx.orgSlug}/settings/modules/Leads/conversion-mapping`);
+  });
+
+  it("offers no mapping link to a member who may not customise modules", async () => {
+    render(
+      <PermissionsProvider
+        permissions={{ admin: { moduleCustomization: false }, modules: {} } as never}
+      >
+        <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+          <LeadConvertScreen orgSlug={ctx.orgSlug} recordId={leadId} />
+        </ApiProvider>
+      </PermissionsProvider>,
+    );
+    await screen.findByRole("heading", { name: "Convert Lead" });
+    expect(screen.queryByRole("link", { name: "Lead Conversion Mapping" })).toBeNull();
   });
 
   it("expands the deal fields with the company as deal name and validates required ones", async () => {

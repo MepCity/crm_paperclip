@@ -22,6 +22,8 @@ import { RadioGroup } from "@/components/ui/radio-group";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
+import { Link } from "@/components/ui/link";
+import { useAdminPermission } from "@/lib/access";
 import { useUiTranslations } from "@/i18n/client-provider";
 import {
   useConvertLead,
@@ -159,6 +161,7 @@ function TargetChoice({
 
 export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; recordId: string }) {
   const t = useUiTranslations();
+  const mayMapFields = useAdminPermission("moduleCustomization");
   const router = useRouter();
   const lead = useRecord("Leads", recordId);
   const dealModule = useModule("Deals");
@@ -512,7 +515,15 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
       </div>
       <aside className="mt-[52px] w-[300px] shrink-0 border-l border-panel-border px-4 py-2">
         <h2 className="text-md font-semibold">{t("records.convert.quickLinks")}</h2>
-        <p className="mt-3 text-md text-text-muted">{t("records.convert.conversionMapping")}</p>
+        {mayMapFields ? (
+          <Link
+            href={`/crm/${orgSlug}/settings/modules/Leads/conversion-mapping`}
+            variant="body"
+            className="mt-3 block text-md text-primary hover:underline"
+          >
+            {t("records.convert.conversionMapping")}
+          </Link>
+        ) : null}
         <Button variant="ghost" laterModule="P3" className="mt-2">
           <Icons.help aria-hidden className="size-4" />
           {t("shell.help")}
