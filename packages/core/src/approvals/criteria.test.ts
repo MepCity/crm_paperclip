@@ -40,7 +40,7 @@ describe("approval criteria", () => {
   });
 
   it("compares date-times by the day in the organization's zone", () => {
-    const on = (values: Record<string, unknown>, value: string, timeZone?: string) =>
+    const on = (values: Record<string, string | boolean>, value: string, timeZone?: string) =>
       matchesCondition(
         values,
         { kind: "criteria", criteria: { field: "Start_DateTime", comparator: "equal", value } },
