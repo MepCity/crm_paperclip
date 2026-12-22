@@ -309,6 +309,8 @@
     "unknownPerson": "Unknown"
   },
   "kanban": {
+    "newTask": "New task for {name}",
+    "addActivity": "Add activity for {name}",
     "settingsTitle": "Kanban View - Settings",
     "viewName": "Kanban View Name",
     "categorize": "Categorize By",

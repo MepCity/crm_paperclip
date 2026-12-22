@@ -19,6 +19,8 @@ export interface BoardCard {
     fieldKey?: string;
   }[];
   iconLink?: { href: string; label: string; icon: ReactNode; laterModule?: ModuleKey };
+  /** Module-owned controls drawn in the card's bottom corner. */
+  actions?: ReactNode;
 }
 export interface BoardColumn {
   key: string;
@@ -218,6 +220,7 @@ export function RecordBoard({
                           )}
                         </div>
                       ))}
+                      {card.actions}
                       {card.iconLink ? (
                         <Link
                           href={card.iconLink.href}
