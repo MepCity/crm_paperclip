@@ -101,7 +101,9 @@
     "fieldRequired": "{field} cannot be empty.",
     "fieldInvalid": "Please enter a valid {field}.",
     "invalidField": "Invalid value for {field}.",
-    "multiselectNone": "-None-"
+    "multiselectNone": "-None-",
+    "help": "Help",
+    "searchUsers": "Search Users"
   },
   "notes": {
     "addNote": "Add a note",

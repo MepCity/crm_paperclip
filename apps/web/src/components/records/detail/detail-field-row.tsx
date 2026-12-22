@@ -118,7 +118,7 @@ export function DetailFieldRow({
       data-detail-wrapped={wrappedValue ? "true" : undefined}
       data-detail-wrapped-link={wrappedLink ? "true" : undefined}
     >
-      <div className="detail-field-label">{adapter.getNamedLabel(field.label)}</div>
+      <div className="detail-field-label">{adapter.getNamedLabel(field.label, field.custom)}</div>
       <div className="detail-field-value-wrap" ref={valueWrapRef}>
         {editing && inline ? (
           <InlineFieldEditor

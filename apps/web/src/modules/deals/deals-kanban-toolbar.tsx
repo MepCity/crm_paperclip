@@ -45,6 +45,7 @@ export function DealsKanbanToolbar() {
         .map((f) => ({
           apiName: f.apiName,
           label: f.label,
+          custom: f.custom,
           ...(f.apiName === "Deal_Name" ? { required: true } : {}),
         })),
     };

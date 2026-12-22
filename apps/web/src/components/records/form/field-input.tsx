@@ -361,6 +361,10 @@ export function FieldInput({
               <span role="img" className="record-input-end" aria-label="Locked">
                 <Icons.lock className="record-input-end-icon" aria-hidden />
               </span>
+            ) : field.percent ? (
+              <span className="record-input-end" aria-hidden>
+                %
+              </span>
             ) : field.dataType === "currency" && currencyHelp ? (
               <PopoverTrigger>
                 <Button
@@ -434,10 +438,14 @@ export function FieldInput({
       }));
       return (
         <MultiSelect
+          id={controlId}
           label={field.label}
+          showLabel={!hideLabel}
           placeholder={t("records.form.multiselectNone")}
           options={opts}
           value={selected}
+          disabled={common.isDisabled}
+          errorMessage={errorMessage}
           onChange={(next) => onChange(next.length === 0 ? null : next)}
         />
       );
@@ -460,7 +468,7 @@ export function FieldInput({
           options={ownerOptions}
           searchable
           owner
-          searchLabel={searchLabel ?? "Search Users"}
+          searchLabel={searchLabel ?? t("records.form.searchUsers")}
           disabled={common.isDisabled}
           required={field.required}
           errorMessage={errorMessage}

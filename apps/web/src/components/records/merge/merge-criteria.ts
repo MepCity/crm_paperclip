@@ -1,3 +1,4 @@
+import { type FormatOptions, formatNumberInput, parseNumberInput } from "@crm/core/format";
 import type {
   Comparator,
   Criteria,
@@ -5,6 +6,9 @@ import type {
   FieldValue,
   RecordData,
 } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
+import { calendarShapeToDisplayDate } from "@/lib/records/calendar-date";
+import { displayDateToIso } from "@/lib/records/filter-date-input";
 
 export type MergeGroupOperator = "and" | "or";
 
@@ -22,10 +26,20 @@ export function comparatorForField(field: FieldDefinition): Comparator {
   return "equal";
 }
 
-export function fieldValueToCriterionString(value: FieldValue | undefined): string {
+/** The value of a record as a person would type it. */
+export function fieldValueToCriterionString(
+  value: FieldValue | undefined,
+  field: FieldDefinition,
+  format: FormatOptions,
+): string {
+  if (field.dataType === "date" && typeof value === "string")
+    return calendarShapeToDisplayDate(value);
+  if (typeof value === "number") return formatNumberInput(value, format);
+  if (field.dataType === "picklist")
+    return field.picklist?.find((option) => option.storedValue === value)?.displayValue ?? "";
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "boolean") return String(value);
   if (typeof value === "object" && "name" in value && typeof value.name === "string") {
     return value.name;
   }
@@ -35,25 +49,56 @@ export function fieldValueToCriterionString(value: FieldValue | undefined): stri
 export function initialCriterionRows(
   fields: readonly FieldDefinition[],
   source: RecordData,
+  format: FormatOptions,
 ): MergeCriterionRow[] {
   return fields.map((field, index) => ({
     id: `criterion-${index}`,
     fieldApiName: field.apiName,
     comparator: comparatorForField(field),
-    value: fieldValueToCriterionString(source.fields[field.apiName]),
+    value: fieldValueToCriterionString(source.fields[field.apiName], field, format),
   }));
+}
+
+/** Typed text as the value the field stores; other text stays and the search refuses it. */
+function criterionValue(field: FieldDefinition | undefined, text: string, format: FormatOptions) {
+  switch (field?.dataType) {
+    case "integer":
+    case "bigint":
+    case "double":
+    case "currency": {
+      const number = parseNumberInput(text, format);
+      return number.kind === "number" ? number.value : text;
+    }
+    case "date":
+      return displayDateToIso(text) ?? text;
+    case "picklist":
+      return (
+        field.picklist?.find(
+          (option) =>
+            foldCase(option.displayValue) === foldCase(text) || option.storedValue === text,
+        )?.storedValue ?? text
+      );
+    default:
+      return text;
+  }
 }
 
 export function buildMergeSearchCriteria(
   rows: readonly MergeCriterionRow[],
   groupOperator: MergeGroupOperator,
+  fields: readonly FieldDefinition[],
+  format: FormatOptions,
 ): Criteria | undefined {
   const active = rows.filter((row) => row.value.trim().length > 0);
   if (active.length === 0) return undefined;
   const group: Criteria[] = active.map((row) => ({
     field: row.fieldApiName,
     comparator: row.comparator,
-    value: row.value.trim(),
+    value: criterionValue(
+      fields.find((field) => field.apiName === row.fieldApiName),
+      row.value.trim(),
+      format,
+    ),
   }));
   if (group.length === 1) return group[0];
   return { groupOperator, group };

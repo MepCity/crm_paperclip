@@ -63,8 +63,11 @@ export function valueText(
   }
 
   // Integers and decimals carry no group sign in the reference; money always does.
-  if ((field.dataType === "integer" || field.dataType === "double") && typeof value === "number")
-    return formatNumberInput(value, format);
+  if ((field.dataType === "integer" || field.dataType === "double") && typeof value === "number") {
+    const number = formatNumberInput(value, format);
+    if (!field.percent) return number;
+    return format.language === "tr" ? `%${number}` : `${number}%`;
+  }
 
   if (typeof value === "string") return value;
   // Text-only surfaces (boards, search results); lists and detail draw a checkbox instead.

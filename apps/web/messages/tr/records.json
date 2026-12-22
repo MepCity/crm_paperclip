@@ -101,7 +101,9 @@
     "fieldRequired": "{field} boş bırakılamaz.",
     "fieldInvalid": "Lütfen geçerli bir {field} girin.",
     "invalidField": "{field} için geçersiz değer.",
-    "multiselectNone": "-Yok-"
+    "multiselectNone": "-Yok-",
+    "help": "Yardım",
+    "searchUsers": "Kullanıcı ara"
   },
   "notes": {
     "addNote": "Bir not ekleyin",

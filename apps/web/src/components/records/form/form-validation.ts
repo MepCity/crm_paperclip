@@ -85,7 +85,7 @@ function validateField(
   if (field.dataType === "bigint") {
     // A record-array field (Meeting participants) carries its own list shape.
     if (field.acceptsJsonArray && Array.isArray(normalized)) return undefined;
-    if (typeof normalized !== "string" || !/^\d+$/.test(normalized))
+    if (typeof normalized !== "string" || !/^-?\d+$/.test(normalized))
       return validationFormatMessage(label);
   }
 

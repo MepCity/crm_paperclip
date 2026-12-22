@@ -546,8 +546,18 @@ function ModuleListScreenLoaded({
 
   const filterGroups = useMemo(
     () =>
-      effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel),
-    [config.filterGroups, config.linkField, linkFieldLabel, adaptedFields],
+      effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel, {
+        users: users.data?.map((user) => ({ id: user.userId, label: user.name })),
+        currencyCode: config.cellCurrencyCode,
+      }),
+    [
+      config.filterGroups,
+      config.linkField,
+      config.cellCurrencyCode,
+      linkFieldLabel,
+      adaptedFields,
+      users.data,
+    ],
   );
 
   const massUpdateFields = useMemo(

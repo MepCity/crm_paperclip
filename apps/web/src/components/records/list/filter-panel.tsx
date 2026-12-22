@@ -54,6 +54,8 @@ import {
 export interface FilterItem {
   id: string;
   label: string;
+  /** The organization named this field; its label is never translated. */
+  custom?: boolean;
   disabled?: boolean;
   editor?: FilterEditorDefinition;
   systemEditor?: "activities" | "campaigns" | SystemEditorKind;
@@ -257,7 +259,7 @@ export function FilterPanel({
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>
-        foldCase(adapter.getNamedLabel(item.label)).includes(foldCase(query)),
+        foldCase(adapter.getNamedLabel(item.label, item.custom)).includes(foldCase(query)),
       ),
     }))
     .filter((group) => group.items.length > 0);
@@ -323,7 +325,7 @@ export function FilterPanel({
                       <Checkbox
                         align="first-line"
                         variant="filter"
-                        label={adapter.getNamedLabel(item.label)}
+                        label={adapter.getNamedLabel(item.label, item.custom)}
                         labelClassName="w-(--size-list-filter-label-width)"
                         isDisabled={
                           item.disabled ||
@@ -378,7 +380,7 @@ export function FilterPanel({
                       {selectedIds.includes(item.id) && isSystemItem(item) && (
                         <SystemFilterEditor
                           kind={item.systemEditor as SystemEditorKind}
-                          label={adapter.getNamedLabel(item.label)}
+                          label={adapter.getNamedLabel(item.label, item.custom)}
                           value={
                             systemDrafts[item.id] ??
                             initialSystemFilterDraft(item.systemEditor as SystemEditorKind)
@@ -392,7 +394,7 @@ export function FilterPanel({
                       )}
                       {selectedIds.includes(item.id) && item.relatedModule && (
                         <RelatedModuleFilterEditor
-                          label={adapter.getNamedLabel(item.label)}
+                          label={adapter.getNamedLabel(item.label, item.custom)}
                           config={item.relatedModule}
                           draft={relatedDrafts[item.id] ?? initialRelatedModuleDraft()}
                           onChange={(draft) =>
@@ -403,7 +405,7 @@ export function FilterPanel({
                       )}
                       {selectedIds.includes(item.id) && item.editor && (
                         <FilterEditor
-                          label={adapter.getNamedLabel(item.label)}
+                          label={adapter.getNamedLabel(item.label, item.custom)}
                           editor={item.editor}
                           draft={drafts[item.id] ?? initialFilterDraft(item.editor)}
                           onChange={(draft) =>

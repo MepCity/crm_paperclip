@@ -14,7 +14,8 @@ export interface MetadataDisplayAdapter {
     moduleApiName: string,
     field: { apiName: string; label: string; custom?: boolean },
   ): string;
-  getNamedLabel(label: string): string;
+  /** `custom`: a name the organization typed, which is shown as it is. */
+  getNamedLabel(label: string, custom?: boolean): string;
   getRelatedListTitle(id: string, fallbackTitle: string): string;
   getLayoutSectionLabel(moduleApiName: string, sectionTitle: string): string;
   getPicklistOptionLabel(
@@ -58,7 +59,8 @@ export function createMetadataDisplayAdapter(
     return fallback ?? builtIn?.plural ?? moduleApiName;
   }
 
-  function getNamedLabel(label: string): string {
+  function getNamedLabel(label: string, custom?: boolean): string {
+    if (custom) return label;
     const labelKey = Object.entries(english.metadata.fields).find(
       ([, value]) => value === label,
     )?.[0];

@@ -1,14 +1,35 @@
 import type { FieldDefinition } from "@crm/core/records";
 import type { ModuleMergeDefinition } from "@/modules/types";
 
+/** Kinds one typed value can be compared with. */
+const COMPARABLE: ReadonlySet<FieldDefinition["dataType"]> = new Set([
+  "text",
+  "textarea",
+  "email",
+  "phone",
+  "website",
+  "autonumber",
+  "lookup",
+  "picklist",
+  "integer",
+  "bigint",
+  "double",
+  "currency",
+  "date",
+]);
+
+/** The module's own criteria first, then the fields the organization added. */
 export function resolveMergeCriterionFields(
   merge: ModuleMergeDefinition,
   fields: readonly FieldDefinition[],
 ): FieldDefinition[] {
   const byName = new Map(fields.map((field) => [field.apiName, field]));
-  return merge.criterionFields
-    .map((apiName) => byName.get(apiName))
-    .filter((field): field is FieldDefinition => field !== undefined);
+  return [
+    ...merge.criterionFields
+      .map((apiName) => byName.get(apiName))
+      .filter((field): field is FieldDefinition => field !== undefined),
+    ...fields.filter((field) => field.custom && COMPARABLE.has(field.dataType)),
+  ];
 }
 
 export function resolveMatchingTableColumns(

@@ -32,5 +32,9 @@ export function resolveSortFieldLabels(
     if (!field) continue;
     options.push({ apiName: field.apiName, label });
   }
+  // The labels name the fields every organization has; the ones it added follow them.
+  for (const field of fields)
+    if (field.custom && field.views.view && !field.acceptsJsonArray)
+      options.push({ apiName: field.apiName, label: field.label });
   return options;
 }

@@ -1,4 +1,5 @@
 import type { FieldDefinition } from "@crm/core/records";
+import type { MultiSelectOption } from "@/components/ui/multi-select";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
 import type { FilterEditorDefinition } from "./filter-editor";
 import type { FilterGroup, FilterItem } from "./filter-panel";
@@ -9,6 +10,8 @@ export function effectiveFilterGroups(
   fields: readonly FieldDefinition[],
   linkField: string,
   linkLabel: string,
+  /** Choices of user fields, and the sign of money fields, that no module lists by name. */
+  choices: { users?: readonly MultiSelectOption[]; currencyCode?: string } = {},
 ): FilterGroup[] {
   const visible = fields.filter((field) => field.views.view);
   return groups.map((group) => {
@@ -23,13 +26,15 @@ export function effectiveFilterGroups(
       );
       if (!field) return [];
       used.add(field.apiName);
-      return [{ ...item, id: field.apiName, label: field.label }];
+      return [{ ...item, id: field.apiName, label: field.label, custom: field.custom }];
     });
     for (const field of visible) {
       if (used.has(field.apiName)) continue;
       let editor: FilterEditorDefinition | undefined;
       if (Object.hasOwn(filterOperators, field.dataType)) {
         editor = { fieldType: field.dataType as FilterFieldType };
+        if (field.dataType === "ownerlookup") editor.options = choices.users ?? [];
+        if (field.dataType === "currency") editor.currencyCode = choices.currencyCode;
         if (field.picklist)
           editor.options = field.picklist.map((option) => ({
             id: option.storedValue,
@@ -39,6 +44,7 @@ export function effectiveFilterGroups(
       items.push({
         id: field.apiName,
         label: field.label,
+        custom: field.custom,
         ...(editor ? { editor } : { disabled: true }),
       });
     }

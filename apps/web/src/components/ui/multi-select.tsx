@@ -2,7 +2,7 @@
 
 import { foldCase } from "@crm/core/text";
 import "./filter-control.css";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
 import { Icons } from "./icon";
 import { Popover, PopoverTrigger } from "./popover";
@@ -24,6 +24,12 @@ export interface MultiSelectProps {
   value: readonly string[];
   onChange: (value: string[]) => void;
   statusMessage?: string;
+  /** The rest is for a multiple choice that is a field of a record form. */
+  id?: string;
+  /** Draws the label above the control; otherwise it only names it. */
+  showLabel?: boolean;
+  disabled?: boolean;
+  errorMessage?: string;
 }
 /** A locally searchable multiple choice list; it never loads options. */
 export function MultiSelect({
@@ -34,7 +40,12 @@ export function MultiSelect({
   value,
   onChange,
   statusMessage,
+  id,
+  showLabel,
+  disabled,
+  errorMessage,
 }: MultiSelectProps) {
+  const errorId = useId();
   const [query, setQuery] = useState("");
   const visible = options.filter((option) =>
     foldCase(`${option.label} ${option.detail ?? ""}`).includes(foldCase(query)),
@@ -43,10 +54,13 @@ export function MultiSelect({
     .filter((option) => value.includes(option.id))
     .map((option) => option.label)
     .join(", ");
-  return (
+  const control = (
     <PopoverTrigger onOpenChange={() => setQuery("")}>
       <Button
-        aria-label={label}
+        id={id}
+        aria-label={selectedLabel && id ? `${label}: ${selectedLabel}` : label}
+        aria-describedby={errorMessage ? errorId : undefined}
+        isDisabled={disabled}
         data-empty={value.length === 0 || undefined}
         className="filter-multi-trigger"
       >
@@ -138,5 +152,21 @@ export function MultiSelect({
         </ListBox>
       </Popover>
     </PopoverTrigger>
+  );
+  if (!showLabel && !errorMessage) return control;
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {showLabel && (
+        <span aria-hidden className="record-label text-md">
+          {label}
+        </span>
+      )}
+      {control}
+      {errorMessage && (
+        <p id={errorId} className="record-form-validation-error">
+          {errorMessage}
+        </p>
+      )}
+    </div>
   );
 }

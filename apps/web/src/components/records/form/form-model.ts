@@ -5,6 +5,7 @@ import type {
   RecordData,
   RecordInput,
 } from "@crm/core/records";
+import { fieldDefaultValue } from "@crm/core/records";
 
 export type FormMode = "create" | "edit";
 export interface FormSectionModel {
@@ -138,6 +139,19 @@ export function initialFormValues(
 ): Record<string, FieldValue> {
   return Object.fromEntries(
     fields.map((field) => [field.apiName, normalizeFormValue(field, values[field.apiName])]),
+  );
+}
+
+/** What a new record starts with where its fields carry a default value. */
+export function defaultFormValues(
+  fields: readonly FieldDefinition[],
+  timeZone: string,
+): RecordInput {
+  const now = new Date();
+  return Object.fromEntries(
+    fields
+      .filter((field) => field.defaultValue !== undefined && !field.readOnly)
+      .map((field) => [field.apiName, fieldDefaultValue(field, now, timeZone)]),
   );
 }
 

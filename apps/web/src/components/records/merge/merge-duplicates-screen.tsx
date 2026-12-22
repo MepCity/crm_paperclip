@@ -118,8 +118,14 @@ export function MergeDuplicatesScreen({
 
   useEffect(() => {
     if (!sourceQuery.data || criterionFields.length === 0) return;
-    setCriteriaRows(initialCriterionRows(criterionFields, sourceQuery.data));
-  }, [sourceQuery.data, criterionFields]);
+    setCriteriaRows(
+      initialCriterionRows(
+        criterionFields.filter((field) => !field.custom),
+        sourceQuery.data,
+        orgFormat,
+      ),
+    );
+  }, [sourceQuery.data, criterionFields, orgFormat]);
 
   const listQuery = useMemo(
     () => ({
@@ -160,7 +166,12 @@ export function MergeDuplicatesScreen({
 
   const runSearch = useCallback(() => {
     if (!mergeDefinition || criterionFields.length === 0) return;
-    const criteria = buildMergeSearchCriteria(criteriaRows, groupOperator);
+    const criteria = buildMergeSearchCriteria(
+      criteriaRows,
+      groupOperator,
+      criterionFields,
+      orgFormat,
+    );
     setAppliedCriteria(criteria);
     setHasSearched(true);
     setSearchPage(1);
@@ -172,7 +183,8 @@ export function MergeDuplicatesScreen({
     groupOperator,
     recordId,
     mergeDefinition,
-    criterionFields.length,
+    criterionFields,
+    orgFormat,
     sourceQuery.data,
   ]);
 
@@ -427,6 +439,11 @@ export function MergeDuplicatesScreen({
                                 ...item,
                                 fieldApiName: key,
                                 comparator: comparatorForField(nextField),
+                                value: fieldValueToCriterionString(
+                                  sourceQuery.data.fields[key],
+                                  nextField,
+                                  orgFormat,
+                                ),
                               }
                             : item,
                         ),
@@ -501,7 +518,11 @@ export function MergeDuplicatesScreen({
                     id: `criterion-${rows.length}`,
                     fieldApiName: unused.apiName,
                     comparator: comparatorForField(unused),
-                    value: fieldValueToCriterionString(sourceQuery.data.fields[unused.apiName]),
+                    value: fieldValueToCriterionString(
+                      sourceQuery.data.fields[unused.apiName],
+                      unused,
+                      orgFormat,
+                    ),
                   },
                 ]);
               }}

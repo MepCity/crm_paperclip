@@ -57,6 +57,7 @@ import {
   addressRulesList,
   applySectionColumnOverrides,
   buildFormModel,
+  defaultFormValues,
   type FormMode,
   type FormRules,
   formFields,
@@ -264,6 +265,7 @@ function LoadedRecordForm({
       : rules.defaultValues;
   const emptyValues = () => {
     const started = initialFormValues(fields, {
+      ...defaultFormValues(fields, orgFormat.timeZone),
       [rules.owner]: currentUserId,
       ...ruleDefaults,
       ...config.createPrefill,
@@ -632,6 +634,7 @@ function LoadedRecordForm({
       return null;
     const label = adapter.getNamedLabel(
       rules.labelOverrides?.[field.apiName] ?? (parent ? addressLabel(field, parent) : field.label),
+      field.custom,
     );
     const id = `record-form-${field.apiName}`;
     if (subformField && LINE_ITEM_HEADER_FIELDS.includes(field.apiName)) return null;
@@ -883,6 +886,7 @@ function LoadedRecordForm({
                 ))
               : label
           }
+          hint={field.tooltip}
           controlId={id}
           column={column}
           required={isRequired(field)}
