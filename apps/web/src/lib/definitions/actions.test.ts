@@ -8,7 +8,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { permissionAllows, type RoutePermission } from "@/lib/access/route-permission";
 import { addOrganizationAddress, reportFields, runReport, saveReport } from "./actions";
 
-const { requireContext, permission, ports, create, update, add } = vi.hoisted(() => ({
+const { requireContext, permission, ports, create, update, add, mayStore } = vi.hoisted(() => ({
+  mayStore: vi.fn(),
   requireContext: vi.fn(),
   permission: vi.fn(),
   ports: vi.fn(),
@@ -18,7 +19,17 @@ const { requireContext, permission, ports, create, update, add } = vi.hoisted(()
 }));
 vi.mock("@/lib/session", () => ({ requireOrgContext: requireContext }));
 vi.mock("@/lib/access/action-guard", () => ({ requireActionPermission: permission }));
-vi.mock("./ports", () => ({ definitionPorts: ports, definitionMetadata: vi.fn() }));
+vi.mock("./ports", async () => {
+  const { fixtureCustomizationPort } = await import(
+    "@crm/core/records/fixture/metadata-projection"
+  );
+  return { definitionPorts: ports, definitionMetadata: () => fixtureCustomizationPort() };
+});
+// The rule itself is tested with real records and profiles in related-reports.test.tsx.
+vi.mock("./reports", async (original) => ({
+  ...(await original<object>()),
+  mayStoreReport: mayStore,
+}));
 const ctx = { orgId: "server-tenant", userId: "server-actor", role: "admin" };
 const input = {
   module: "Leads",
@@ -35,6 +46,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   requireContext.mockResolvedValue(ctx);
   permission.mockResolvedValue(undefined);
+  mayStore.mockResolvedValue(true);
   ports.mockResolvedValue({
     reports: { create, update },
     organizationAddresses: { add },
@@ -48,9 +60,21 @@ it("resolves the session tenant for each write and retains idempotency / CAS opt
   expect(create).toHaveBeenCalledWith(ctx, input, { idempotencyKey: "retry" });
   await saveReport("selected-org", input, { id: "existing", expectedRevision: 7 });
   expect(update).toHaveBeenCalledWith(ctx, { ...input, id: "existing" }, { expectedRevision: 7 });
+  expect(mayStore.mock.calls.map(([context, , id]) => [context, id])).toEqual([
+    [ctx, undefined],
+    [ctx, "existing"],
+  ]);
   const address = { displayName: "Support", address: "support@example.test" };
   await addOrganizationAddress("selected-org", address, "address-retry");
   expect(add).toHaveBeenCalledWith(ctx, address, { idempotencyKey: "address-retry" });
+});
+it("stores nothing when the report names what its author may not see", async () => {
+  mayStore.mockResolvedValue(false);
+  expect(await saveReport("selected-org", input, { idempotencyKey: "retry" })).toEqual({
+    ok: false,
+    error: { code: "forbidden" },
+  });
+  expect(create).not.toHaveBeenCalled();
 });
 it("fails closed on unavailable persistence and preserves typed authorization failures", async () => {
   ports.mockRejectedValue(new Error("private database details"));
