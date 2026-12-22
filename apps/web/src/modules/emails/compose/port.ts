@@ -1,8 +1,10 @@
 import type { ComposeMail } from "../../../../../../packages/core/src/mail/outbox";
 
 export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & { body: string };
+/** Without a connected account there is no mailbox to name; the server then refuses. */
+export type UnconnectedMailInput = Omit<ComposeMailInput, "mailboxId" | "from">;
 export interface MailComposePort {
-  send(input: ComposeMailInput): Promise<{ id: string }>;
+  send(input: ComposeMailInput | UnconnectedMailInput): Promise<{ id: string }>;
 }
 export type ComposeMailbox = { id: string; address: string; name?: string };
 

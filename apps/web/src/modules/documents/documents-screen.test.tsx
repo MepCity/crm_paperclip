@@ -1,122 +1,277 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { NotFoundError } from "@crm/core/errors";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearToasts, ToastProvider } from "@/components/ui/toast";
 import { DocumentsScreen } from "./documents-screen";
-import { fixtureDocumentsPort } from "./fixture-port";
+import { createFixtureDocumentsPort } from "./fixture-port";
 import type { DocumentItem, DocumentsPort } from "./port";
 
-afterEach(cleanup);
+let port: DocumentsPort;
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  port = createFixtureDocumentsPort();
+});
+afterEach(() => {
+  cleanup();
+  clearToasts();
+});
 
-function rowNames() {
-  return within(screen.getByRole("list", { name: "Documents" }))
-    .getAllByRole("listitem")
-    .map((li) => li.textContent ?? "");
+const show = (folder?: string, given = port) => {
+  if (folder) window.history.replaceState(null, "", `/?folder=${folder}`);
+  return render(
+    <ToastProvider>
+      <DocumentsScreen port={given} orgSlug="acme" />
+    </ToastProvider>,
+  );
+};
+const list = () => screen.getByRole("list", { name: "Documents" });
+const names = () =>
+  within(list())
+    .queryAllByRole("checkbox")
+    .map((box) => box.closest("li")?.querySelector("button")?.textContent);
+const file = (name: string, content = "content") => new File([content], name);
+const choose = (files: File[]) =>
+  fireEvent.change(screen.getByTestId("document-input"), { target: { files } });
+
+async function rowAction(name: string, action: string) {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: `More actions for ${name}` }));
+  await user.click(await screen.findByRole("menuitem", { name: action }));
 }
 
 describe("DocumentsScreen", () => {
-  it("lists My Folders contents newest first", async () => {
-    render(<DocumentsScreen />);
+  it("opens a team folder newest first and sorts by the header and the menu", async () => {
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Workspace Files" }));
+    show();
+    await user.click(await screen.findByRole("button", { name: "Projects" }));
     await screen.findByText("Contracts");
-    const rows = rowNames();
-    expect(rows[0]).toContain("Contracts");
-    expect(rows[2]).toContain("Proposals");
-    expect(screen.getByText("Last Modified")).toBeTruthy();
+    expect(names()).toEqual(["Contracts", "Price list.pdf", "Proposals"]);
+    await user.click(screen.getByRole("button", { name: "Name" }));
+    await waitFor(() => expect(names()).toEqual(["Contracts", "Price list.pdf", "Proposals"]));
+    await user.click(screen.getByRole("button", { name: "Sort" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Name (Z–A)" }));
+    await waitFor(() => expect(names()).toEqual(["Proposals", "Price list.pdf", "Contracts"]));
   });
 
-  it("switches to a team folder and shows its lock", async () => {
+  it("filters by type and says when nothing matches", async () => {
     const user = userEvent.setup();
-    render(<DocumentsScreen />);
-    await user.click(await screen.findByRole("button", { name: /Sales Team/ }));
+    show("team-projects");
+    await screen.findByText("Contracts");
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "PDF" }));
+    await user.keyboard("{Escape}");
+    expect(names()).toEqual(["Price list.pdf"]);
+    await user.click(screen.getByRole("button", { name: "Filter, 1 active" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "PDF" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Images" }));
+    await user.keyboard("{Escape}");
+    expect(await screen.findByText("No item matches the filter.")).toBeTruthy();
+  });
+
+  it("keeps the open folder in the address and goes back through the path", async () => {
+    const user = userEvent.setup();
+    show("team-projects");
+    await user.click(await screen.findByRole("button", { name: "Proposals" }));
+    await screen.findByText("Draft proposal.docx");
+    expect(window.location.search).toBe("?folder=f1");
+    await user.click(screen.getByRole("button", { name: "Archive" }));
+    await screen.findByText("No items available.");
+    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(crumb.textContent).toContain("ProjectsProposalsArchive");
+    await user.click(within(crumb).getByRole("button", { name: "Projects" }));
+    await screen.findByText("Contracts");
+    await user.click(within(crumb).getByRole("button", { name: "Sub folders" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Proposals" }));
+    await screen.findByText("Draft proposal.docx");
+  });
+
+  it("offers a reader no way to change a read-only folder", async () => {
+    const user = userEvent.setup();
+    show("team-sales");
     await screen.findByText("Quarterly targets.xlsx");
     expect(screen.getByLabelText("Locked")).toBeTruthy();
-    expect(screen.queryByText("Contracts")).toBeNull();
-  });
-
-  it("enters a folder and updates the breadcrumb", async () => {
-    const user = userEvent.setup();
-    render(<DocumentsScreen />);
-    await user.click(await screen.findByRole("button", { name: "Workspace Files" }));
-    await user.click(await screen.findByRole("button", { name: "Proposals" }));
-    await screen.findByText("Draft proposal.docx");
-    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(crumb.textContent).toContain("Proposals");
-    await user.click(within(crumb).getByRole("button", { name: "My Folders" }));
-    await within(screen.getByRole("list", { name: "Documents" })).findByText("Workspace Files");
-  });
-
-  it("shows the empty state in an empty folder and returns through the breadcrumb", async () => {
-    const user = userEvent.setup();
-    render(<DocumentsScreen />);
-    await user.click(await screen.findByRole("button", { name: "Workspace Files" }));
-    await user.click(await screen.findByRole("button", { name: "Proposals" }));
-    await user.click(await screen.findByRole("button", { name: "Archive" }));
-    await screen.findByText("No items available.");
-    expect(screen.queryByText("Last Modified")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Select all" })).toBeNull();
-    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(crumb.textContent).toContain("Archive");
-    await user.click(within(crumb).getByRole("button", { name: "Proposals" }));
-    await screen.findByText("Draft proposal.docx");
-    expect(screen.queryByText("No items available.")).toBeNull();
-  });
-
-  it("shows disabled select-all and row actions; breadcrumb arrow is inert", async () => {
-    const user = userEvent.setup();
-    render(<DocumentsScreen />);
-    await user.click(await screen.findByRole("button", { name: "Workspace Files" }));
-    await screen.findByText("Contracts");
-    expect((screen.getByRole("button", { name: "Select all" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "More actions for Quarterly targets.xlsx" }),
     );
-    expect(screen.getAllByRole("button", { name: "More actions" }).length).toBe(3);
-    await user.click(screen.getByRole("button", { name: "Sub folders" }));
-    expect(screen.queryByRole("menu")).toBeNull();
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Open",
+      "Download",
+      "Versions",
+      "Details",
+    ]);
   });
 
-  it("shows an error state when folders fail to load", async () => {
-    const port = { ...fixtureDocumentsPort, listFolders: () => Promise.reject(new Error("x")) };
-    render(<DocumentsScreen port={port} />);
-    expect((await screen.findByRole("alert")).textContent).toContain("could not be loaded");
+  it("creates team folders and folders, renames, trashes and restores", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole("button", { name: "Add team folder" }));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), "Şantiye");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await screen.findByText("No items available.");
+    expect(screen.getByRole("button", { name: "Şantiye" }).getAttribute("aria-current")).toBe(
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "New folder" }));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), "Photos{Enter}");
+    await waitFor(() => expect(names()).toEqual(["Photos"]));
+
+    await rowAction("Photos", "Rename");
+    const input = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(input);
+    await user.type(input, "Pictures{Enter}");
+    await waitFor(() => expect(names()).toEqual(["Pictures"]));
+
+    await rowAction("Pictures", "Move to Trash");
+    await screen.findByText("No items available.");
+    await user.click(screen.getByRole("button", { name: "Trash" }));
+    await rowAction("Pictures", "Restore");
+    await user.click(screen.getByRole("button", { name: "Şantiye" }));
+    await waitFor(() => expect(names()).toEqual(["Pictures"]));
   });
 
-  it("shows an error state and no rows when items fail to load", async () => {
-    const port = { ...fixtureDocumentsPort, listItems: () => Promise.reject(new Error("x")) };
-    render(<DocumentsScreen port={port} />);
+  it("uploads several files, refuses bad ones and asks about a taken name", async () => {
+    const user = userEvent.setup();
+    const upload = vi.spyOn(port, "upload");
+    show("team-projects");
+    await screen.findByText("Contracts");
+    choose([file("plan.pdf"), file("page.html"), file("empty.txt", ""), file("Price list.pdf")]);
+    const uploads = await screen.findByRole("list", { name: "Uploads" });
+    await waitFor(() => expect(names()).toContain("plan.pdf"));
+    expect(within(uploads).getByText(/This file type is not allowed/)).toBeTruthy();
+    expect(within(uploads).getByText("The file is empty.")).toBeTruthy();
+    await user.click(await within(uploads).findByRole("button", { name: "Keep both" }));
+    await waitFor(() => expect(names()).toContain("Copy of Price list.pdf"));
+    expect(upload.mock.calls.map(([, sent, choice]) => [sent.name, choice])).toEqual([
+      ["plan.pdf", "fail"],
+      ["Price list.pdf", "fail"],
+      ["Price list.pdf", "rename"],
+    ]);
+  });
+
+  it("shows a failed upload with its reason and tries it again", async () => {
+    const user = userEvent.setup();
+    const upload = vi.spyOn(port, "upload").mockRejectedValueOnce(new Error("network"));
+    show("team-projects");
+    await screen.findByText("Contracts");
+    choose([file("plan.pdf")]);
+    expect(await screen.findByText("The upload was interrupted. Nothing was saved.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(names()).toContain("plan.pdf"));
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes dropped files, but not into a read-only folder", async () => {
+    const upload = vi.spyOn(port, "upload");
+    const view = show("team-projects");
+    await screen.findByText("Contracts");
+    const data = { files: [file("dropped.pdf")], types: ["Files"] };
+    fireEvent.drop(screen.getByRole("main"), { dataTransfer: data });
+    await waitFor(() => expect(names()).toContain("dropped.pdf"));
+    view.unmount();
+    show("team-sales");
+    await screen.findByText("Quarterly targets.xlsx");
+    fireEvent.drop(screen.getByRole("main"), { dataTransfer: data });
+    expect(await screen.findByText("You cannot add items to this folder.")).toBeTruthy();
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves selected items and shares one with a person", async () => {
+    const user = userEvent.setup();
+    const move = vi.spyOn(port, "move");
+    const setShares = vi.spyOn(port, "setShares");
+    show("team-projects");
+    await screen.findByText("Contracts");
+    await user.click(screen.getByRole("checkbox", { name: "Select Price list.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Move" }));
+    const dialog = await screen.findByRole("dialog", { name: "Move “Price list.pdf”" });
+    const confirm = within(dialog).getByRole("button", { name: "Move here" });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    await user.click(await within(dialog).findByRole("button", { name: "Projects" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Contracts" }));
+    await user.click(confirm);
+    await waitFor(() => expect(names()).toEqual(["Contracts", "Proposals"]));
+    expect(move).toHaveBeenCalledWith("d1", "f2");
+
+    await rowAction("Contracts", "Share");
+    const share = await screen.findByRole("dialog", { name: "Share “Contracts”" });
+    await user.click(await within(share).findByRole("button", { name: /Add people or roles/ }));
+    await user.click(await screen.findByRole("option", { name: "Sam Lee" }));
+    await user.click(await within(share).findByRole("button", { name: /Access of Sam Lee/ }));
+    await user.click(await screen.findByRole("option", { name: "Can edit" }));
+    await user.click(within(share).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(setShares).toHaveBeenCalledWith("f2", [{ type: "user", id: "u2", level: "edit" }]),
+    );
+  });
+
+  it("shows details and versions, and restores an older version", async () => {
+    const user = userEvent.setup();
+    const restore = vi.spyOn(port, "restoreVersion");
+    show("team-projects");
+    await screen.findByText("Contracts");
+    await rowAction("Price list.pdf", "Versions");
+    const panel = await screen.findByRole("region", { name: "Details" });
+    await within(panel).findByText("Version 1 · Current");
+    expect(within(panel).getByText("Projects")).toBeTruthy();
+    fireEvent.change(within(panel).getByTestId("new-version-input"), {
+      target: { files: [file("newer.pdf")] },
+    });
+    await within(panel).findByText("Version 2 · Current");
+    await user.click(within(panel).getByRole("button", { name: "Restore" }));
+    await within(panel).findByText("Version 3 · Current");
+    expect(restore).toHaveBeenCalledWith("d1", "d1-v1");
+  });
+
+  it("previews text as text and never as markup", async () => {
+    const user = userEvent.setup();
+    const markup = "<img src=x onerror=alert(1)>";
+    port.search = async () => [
+      { ...(await port.getDetails("d1")), id: "t1", name: "notes.txt" } as DocumentItem,
+    ];
+    port.readContent = async () =>
+      ({ size: 5, slice: () => ({ text: async () => markup }) }) as never;
+    show();
+    await user.type(await screen.findByRole("searchbox", { name: "Search" }), "notes");
+    await user.click(await screen.findByRole("button", { name: "notes.txt" }));
+    const dialog = await screen.findByRole("dialog", { name: "notes.txt" });
+    expect(await within(dialog).findByText(markup)).toBeTruthy();
+    expect(dialog.querySelector("img")).toBeNull();
+  });
+
+  it("says when a folder is missing or cannot be loaded, without old rows", async () => {
+    show("nope");
+    expect((await screen.findByRole("alert")).textContent).toContain("not shared with you");
+    cleanup();
+    const broken = { ...port, listItems: () => Promise.reject(new Error("x")) };
+    show("team-projects", broken);
     expect((await screen.findByRole("alert")).textContent).toContain("could not be loaded");
-    expect(
-      within(screen.getByRole("list", { name: "Documents" })).queryAllByRole("listitem"),
-    ).toHaveLength(0);
+    expect(names()).toEqual([]);
+    cleanup();
+    show("team-projects", { ...port, listFolders: () => Promise.reject(new NotFoundError()) });
+    expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
   it("ignores a late response of a previous folder", async () => {
-    let releaseA: (rows: readonly DocumentItem[]) => void = () => {};
-    const port: DocumentsPort = {
-      ...fixtureDocumentsPort,
+    const user = userEvent.setup();
+    let release: (rows: readonly DocumentItem[]) => void = () => {};
+    const slow: DocumentsPort = {
+      ...port,
       listItems: (id, sort) =>
         id === "my"
           ? new Promise((resolve) => {
-              releaseA = resolve;
+              release = resolve;
             })
-          : fixtureDocumentsPort.listItems(id, sort),
+          : port.listItems(id, sort),
     };
-    const user = userEvent.setup();
-    render(<DocumentsScreen port={port} />);
+    show(undefined, slow);
     await user.click(await screen.findByRole("button", { name: /Sales Team/ }));
     await screen.findByText("Quarterly targets.xlsx");
-    releaseA([
-      {
-        id: "late",
-        name: "Late row",
-        kind: "file",
-        uploadedBy: "a",
-        modifiedBy: "b",
-        modifiedAt: "2026-01-01T00:00:00Z",
-        parentId: "my",
-      },
-    ]);
+    release([{ ...(await port.getDetails("d1")), name: "Late row" }]);
     await Promise.resolve();
     expect(screen.queryByText("Late row")).toBeNull();
   });

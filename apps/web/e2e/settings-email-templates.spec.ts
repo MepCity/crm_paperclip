@@ -2,7 +2,7 @@ import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
-test("Email templates settings screen opens, displays rows, filters by search, and has no console or network errors", async ({
+test("Email templates settings screen opens without sample rows and has no console or network errors", async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -39,30 +39,15 @@ test("Email templates settings screen opens, displays rows, filters by search, a
   await expect(page.getByRole("columnheader", { name: "Last Used" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Stats" })).toBeVisible();
 
-  // 4. Rows are visible
-  await expect(page.getByRole("button", { name: "Big Deal Alert" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Lead Welcome Notice" })).toBeVisible();
-
-  // 5. Search filtering
-  const searchInput = page.getByRole("searchbox", { name: "Search Template" });
-  await searchInput.fill("welcome");
-  await expect(page.getByRole("button", { name: "Lead Welcome Notice" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Big Deal Alert" })).toHaveCount(0);
-
-  // 6. Search with no match shows empty state
-  await searchInput.fill("nonexistent-template-query");
+  // 4. A new organization has no templates
   await expect(page.getByText("No records to display.")).toBeVisible();
 
-  // 7. Clear search restores rows
-  await searchInput.clear();
-  await expect(page.getByRole("button", { name: "Big Deal Alert" })).toBeVisible();
-
-  // 8. Assert no 4xx or 5xx responses or console errors
+  // 5. Assert no 4xx or 5xx responses or console errors
   expect(failedResponses).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });
 
-test("email template create opens module, gallery, full-page editor and both save options", async ({
+test("email template create opens module, gallery, full-page editor and stores the template", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 2048, height: 1163 });
@@ -98,7 +83,12 @@ test("email template create opens module, gallery, full-page editor and both sav
   await expect(page.getByRole("menuitem", { name: "Save now", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Save as draft" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("template-editor-save.png") });
-  await page.keyboard.press("Escape");
+  await page.getByRole("menuitem", { name: "Save now", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Team welcome", exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Team welcome", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Template body" })).toHaveText("Hello team");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Templates" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search Template" }).fill("nothing like it");
+  await expect(page.getByText("No records to display.")).toBeVisible();
 });

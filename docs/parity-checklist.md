@@ -244,7 +244,7 @@ remain authoritative.
 
 | Inventory | Implementation | Verification |
 | --- | --- | --- |
-| D-01–D-09, D-32–D-35 | Shared record header and tab row; Account subtitle links to Account detail (D-03, MEP-343); Contacts add-tags row; Send Email as primary later-module command (M10); prev/next from list context | `e2e/contacts-detail.spec.ts` |
+| D-01–D-09, D-32–D-35 | Shared record header and tab row; Account subtitle links to Account detail (D-03, MEP-343); Contacts add-tags row; Send Email opens the compose window; prev/next from list context | `e2e/contacts-detail.spec.ts` |
 | D-07.1–D-07.15 | Contacts More Options menu; Clone and Delete handlers | Contacts detail e2e; shared menu tests |
 | D-36–D-51 | Business card and Contact Information with phone call icons (D-37, D-41); balanced two-column Contact Information layout (MEP-388); active Account Name link (D-39) and inline edit via Choose Account picker (MEP-343); Timeline History filter; upcoming actions (M12, inert) | Contacts module tests; contacts detail e2e. Timeline panel and filter walked in MEP-355; **history rows: e2e "Timeline History shows a row after an inline edit" checks the v9 stream after saving and after reload (MEP-1027)** |
 | D-10–D-31, D-52–D-95 (rail/cards) | Contacts related-list definitions; Open and Closed Activities cards without count badges until M5 activity data (D-30, D-31); M2 Reporting Contacts data card; Deals rail row active (D-14, MEP-415) | Related-list component tests; contacts detail e2e. **Reporting Contacts manager filter (MEP-380): covered by e2e "Reporting Contacts filters by manager id, not by a shared Full Name"** (not walked in MEP-355; card not reopened after the fix landed) |
@@ -365,7 +365,7 @@ and the reference captures.
 
 | Inventory | Implementation | Verification |
 | --- | --- | --- |
-| AD-01–AD-09, AD-32–AD-35, AD-99 | Shared record header; building placeholder (M6), Website link; Send Email as primary later-module command (M10, MEP-394); Last Update on the tab row with clock icon (MEP-394); prev/next from list context | `e2e/accounts-detail.spec.ts`; `accounts-last-update.test.ts` |
+| AD-01–AD-09, AD-32–AD-35, AD-99 | Shared record header; building placeholder (M6), Website link; Send Email opens the compose window; Last Update on the tab row with clock icon (MEP-394); prev/next from list context | `e2e/accounts-detail.spec.ts`; `accounts-last-update.test.ts` |
 | AD-07.1–AD-07.13 | Accounts More Options menu (no Run Macro / Enroll to Cadence); Clone and Delete; Find and Merge Duplicates opens the shared merge flow (MEP-393, after MEP-384 walk) | Accounts detail e2e; `accounts-record-more-options.test.ts` |
 | AD-37–AD-41, AD-100, AD-103–AD-104 | Business card, Contacts summary, details; call icons (M5, inert) | Accounts detail e2e; detail section tests |
 | AD-159–AD-162 | Timeline History only; filter and upcoming actions (M12, inert) | Accounts detail e2e. **Populated history rows: e2e "Timeline History shows a row after an inline edit" checks the v9 stream after saving and after reload (MEP-875).** |
@@ -794,8 +794,8 @@ Interim rules: Reschedule Call (CD-05) and Down arrow (CD-05.1) render without h
 
 Edit uses the registered shared Meetings form route. Inline editing in detail sections and
 Last Update reuse Deals rules; the business card is static. Add Tags is M6; the existing
-menu retains Share/Create Button as M11 and Print Preview as M6. Conversations, Send Email
-and Email are M10. Export Meeting and participant Add have no handlers. Relation panel
+menu retains Share/Create Button as M11 and Print Preview as M6. Conversations and
+the Email link are M10; Send Email opens the compose window. Export Meeting and participant Add have no handlers. Relation panel
 counts and data loading follow Tasks; Meetings/Calls counts remain the existing zero fallback.
 Offscreen details and Timeline use the shared metadata-driven presentation. History reads the v9 event stream (MEP-875); seeded records can have no history.
 
@@ -891,7 +891,7 @@ Open question: note edit/delete produce no separate Timeline event; a deleted no
 | Inventory | Behaviour | Tests |
 | --- | --- | --- |
 | AT-01 | Attachments entry in the Related List rail scrolls the card (`related-list-attachments`) into view on Leads, Contacts, Accounts and Deals | `record-attachments.spec.ts` |
-| AT-02 – AT-06 | Attach button opens the source menu (Upload File, Documents inert, Other Cloud Drives, Link (URL)); chevron flips while open | `attachments-card.test.tsx`; `record-attachments.spec.ts` |
+| AT-02 – AT-06 | Attach button opens the source menu (Upload File, Documents, Other Cloud Drives, Link (URL)); chevron flips while open | `attachments-card.test.tsx`; `record-attachments.spec.ts` |
 | AT-07 – AT-09 | Attach From Link dialog attaches an http(s) URL; invalid URL keeps the dialog open | `attach-link-dialog.test.tsx`; `record-attachments.spec.ts` |
 | AT-10 – AT-21 | Other Cloud Drives dialog shows the disconnected state only; no provider is connected | `cloud-drives-dialog.test.tsx` |
 | AT-22 | Notes paperclip stays with the Notes card (not part of this issue) | — |
@@ -902,8 +902,8 @@ files upload one by one under one `X-Upload-Batch`; 413 / 415 show "File size ex
 / "This file type is not supported." in the row; download is a browser download through an
 authenticated request; delete asks for confirmation and is permanent; Timeline History shows
 "Attachment added: <name>" (from the stored row) and "Attachment deleted: <name>" (kept only for
-the browser session, attributed to "You", because a deleted row leaves no record); Documents is
-inert (M9); Leads card sits after Closed Activities (order 3, as on the other modules).
+the browser session, attributed to "You", because a deleted row leaves no record); Documents
+attaches a copy of the current version (M9); Leads card sits after Closed Activities (order 3, as on the other modules).
 
 ### Module 5 gate
 
@@ -1474,8 +1474,8 @@ customization and Phase 3 controls.
 ## Module 9 — Documents
 
 Specs: `research/specs/documents.md` (MEP-922/MEP-928), `research/specs/documents-write-flows.md`
-(MEP-927). ADR 0008 records the storage and access architecture; its open
-questions U1–U13 gate the write flows. Implemented issues on `main`: MEP-930
+(MEP-927). ADR 0008 records the storage and access architecture; Addendum B
+describes what is built, including the choices the reference does not answer. Implemented issues on `main`: MEP-930
 (read-only main screen), MEP-989 (core service and types), MEP-995 (HTTP routes
 and port), MEP-996 (folder empty state, D18–D21 controls, HTTP port wiring),
 MEP-1022 (ADR 0008 Addendum A — read capability source).
@@ -1486,47 +1486,29 @@ MEP-1022 (ADR 0008 Addendum A — read capability source).
 | --- | --- | --- | --- |
 | D-01 | Shell entry: Documents registered after Deals in the Sales group; navigation route `/tab/Documents` resolves | `documents.md` › H17, Metadata | `shell.test.tsx`; `nav.ts`; `documents-main.spec.ts` |
 | D-02 | Main screen layout: narrow folder pane (My Folders highlighted, Team Folders disclosure and one entry with lock glyph, external file-service link D5) beside the embedded listing | `documents.md` › Layout and fields, D1–D5 | `documents-screen.tsx`; `documents-screen.test.tsx`; `documents-main.spec.ts` |
-| D-03 | Listing header: breadcrumb (D6–D8), sort (D9), filter (D10) and list-view (D11) utility icons; Name / Last Modified columns with descending sort indicator; column-management icon (D14) | `documents.md` › D6–D14, Actions, filters, views | `documents-screen.tsx`; `documents-main.spec.ts` |
+| D-03 | Listing header: breadcrumb with sub-folder menu (D6–D8), sort (D9), type filter (D10), list / compact / thumbnail view (D11), column choice (D14); Name and Last Modified sort from the header | `documents.md` › D6–D14 | `documents-screen.tsx`; `documents-screen.test.tsx` |
 | D-04 | Populated root: one folder row with folder icon, name, uploader byline and modification date/modifier; select-all (D18) and row more-actions (D19) exposed in frame ARIA | `documents.md` › D15, D18–D19 (MEP-928 frame evidence) | `documents-screen.tsx`; `documents-screen.test.tsx` |
 | D-05 | Existing-folder navigation: clicking the folder row opens a child breadcrumb (D20–D21) and renders the empty-folder illustration with heading "No items available."; Name/Last Modified header and D18/D19 absent in empty state; Sort/Filter/List and Details/assistant strip remain | `documents.md` › MEP-928 completed continuation | `documents-screen.tsx`; `documents-main.spec.ts` |
-| D-06 | Right utility strip: Details (D16, `key_infopanel`) and assistant (D17) drawn; not toggled | `documents.md` › D16–D17, MEP-928 icon reconciliation | `documents-screen.tsx` |
-| D-07 | Documents core service: `DocumentsService` types (`DocumentFolder`, `DocumentFile`, `DocumentSpace`), read methods and fixture adapter | `documents.md` › Metadata; ADR 0008 §1–§2 | `packages/core/src/documents/service.ts`; `documents.test.ts` (MEP-989) |
-| D-08 | HTTP read routes: `GET /api/crm/v2.2/documents/folders`, `/folders/[id]/items`, `/items/[id]`; access-gated by session org and role | ADR 0008 §5 option B; `documents-write-flows.md` › Access and folder flows | `apps/web/src/server/documents/routes.test.ts`; `access.test.ts`; `apps/web/src/lib/documents/http-port.test.ts` (MEP-995) |
+| D-06 | Right utility strip: Details (D16) opens a panel with type, location, size, people, access and versions; assistant (D17) is disabled | `documents.md` › D16–D17 | `details-panel.tsx`; `documents-screen.test.tsx` |
+| D-07 | Documents core service on PostgreSQL and the private blob store | ADR 0008 Addendum B | `packages/core/src/documents/documents.int.test.ts` |
+| D-08 | HTTP routes under `/crm/v2.2/documents` | ADR 0008 Addendum B | `apps/web/src/server/documents/routes.int.test.ts`; `apps/web/src/lib/documents/http-port.test.ts` |
 | D-09 | ADR 0008 Addendum A accepted: read capability source and tenant route wiring confirmed; U2 group/role precedence gates write flows, not reads | ADR 0008 Addendum A (MEP-1022) | `docs/adr/0008-documents-storage.md` |
 
 Open research (not defects): D4 team-folder entry has no safe unique exported selector and was not navigated (U2). D6 persistence unknown; not toggled. D11/D14 options, header sort cycle and reset remain unverified (U10). D16 exact content and persistence unproven (U11). Populated file rows, file detail, preview and format support are not observed (U5).
 
-### Write flows — open / deferred (ADR 0008 U1–U13)
+### Write flows
 
-All write operations are gated on unresolved ADR 0008 questions. Each flow
-below carries the relevant U-number(s). None is implemented; all are
-**open / deferred** pending CTO gate decisions on U1–U13.
-
-| Flow | ADR 0008 gate | Spec section |
+| Flow | State | Tests |
 | --- | --- | --- |
-| Team-folder creation, association/removal and member editor (D3 plus) | U1 name rules; U2 lock/member/role-precedence | `documents-write-flows.md` › Create, edit and associate team folders |
-| Subfolder creation and upload sources (+ New, Upload files, cloud import) | U1 name/duplicate; U3 sources and plan limits; U4 same-name handling | `documents-write-flows.md` › Ordinary subfolders and upload sources |
-| File preview and download | U5 preview limits, unsupported/oversize errors | `documents-write-flows.md` › Preview and download |
-| File versioning and check-out / check-in | U6 retention, numbering, checkout authority | `documents-write-flows.md` › Versions and check-out |
-| File / folder rename and move | U7 embedded rename sequence, move collision/cycle | `documents-write-flows.md` › Rename and move |
-| Move to Trash, restore and permanent deletion | U8 active retention policy, restore collisions | `documents-write-flows.md` › Trash, restore, unlink and permanent deletion |
-| Internal and external file/folder sharing | U9 link types, validation, revocation | `documents-write-flows.md` › Sharing and links |
-| Sort / filter / view preference persistence (D9, D10, D11) | U10 view state persistence and column options | `documents-write-flows.md` › Sorting, filtering, view and Details |
-| Details pane (D16) content and persistence | U11 file/folder/no-selection contents | `documents-write-flows.md` › Sorting, filtering, view and Details |
-| Attach > Documents picker on record detail | U12 picker contract, attachment/document identity and lifecycle | `documents-write-flows.md` › Relationship to record attachments; ADR 0008 §4 (still Proposed) |
-| All flows: literal validation, success/error text, empty/loading/partial/permission states | U13 wording and UI | `documents-write-flows.md` › Validation, success and errors |
-
-**Attach > Documents source** on record detail (AT-02 in M6 Attachments card) is
-drawn inert (`laterModule="M9"`) and stays disconnected until U12 is decided;
-see ADR 0008 §4 (Proposed, not accepted).
-
-### Module 9 gate
-
-Module gate is **not complete**. The read-only scope (rows D-01–D-09 above) is
-implemented and QA-verified as part of MEP-930/MEP-995/MEP-996. All write flows
-(upload, new folder, rename, move, Trash, share, versions, record-attach) are
-deferred pending CTO resolution of ADR 0008 open questions U1–U13. The gate
-will not be marked complete until those flows are implemented and QA-verified.
+| Team folders and subfolders: create, rename | Done | `documents.int.test.ts`; `documents-screen.test.tsx` |
+| Upload by button and drag and drop, several files, 100 MB each, progress, retry, taken names | Done | `documents.int.test.ts`; `documents-screen.test.tsx`; `upload.test.ts`; `documents-main.spec.ts` |
+| Preview of images, PDF and text; download | Done; other types download only | `documents-screen.test.tsx`; `documents-main.spec.ts` |
+| New version, history, download and restore of a version | Done | `documents.int.test.ts`; `documents-main.spec.ts` |
+| Move, Trash, restore, permanent deletion | Done | `documents.int.test.ts`; `documents-main.spec.ts` |
+| Sharing with users and roles (view, edit, full access) | Done | `documents.int.test.ts`; `routes.int.test.ts` |
+| Search by name | Done | `documents.int.test.ts` |
+| Attach > Documents on record detail; attachments of own records in My Folders | Done | `attach-document-dialog.test.tsx`; `routes.int.test.ts`; `documents-main.spec.ts` |
+| Links and external sharing, check-out, comments, cloud import, stored sort / view choice | Open | — |
 
 ## Module 10 — Email and calendar
 
@@ -1545,11 +1527,11 @@ persistence readiness; it does not certify full operational parity.
 | --- | --- | --- | --- |
 | EC-01 | Emails tab: folder navigation, conversation list, search and loading, empty, disconnected and error states | `email-inbox.md` › Layout, Flows and empty/error states | MEP-1050 (screen), MEP-1155 (HTTP loader); `apps/web/e2e/emails-inbox.spec.ts`. Reference inbox access was denied; this is the documented/fixture implementation, not a captured populated-inbox match. |
 | EC-02 | Message/conversation reader with participant details, message body and action entry points | `email-message.md` › Layout, Control inventory, Flows and empty/error states | MEP-1050; `apps/web/e2e/emails-inbox.spec.ts`. Documentation baseline; exact reply quoting and provider results remain open. |
-| EC-03 | Shared compose window with recipient, subject and body inputs; HTTP adapter and authenticated mailbox selection | `email-message.md` › Fields, Actions; write-only register W1–W4 | MEP-1094 (window), MEP-1093 (authorized process-local write routes), MEP-1219 (mailbox selector); `modules/emails/compose/mail-compose.test.tsx` and `http-port.test.ts` under `apps/web/src/`. Queue acceptance does not mean delivery. |
-| EC-04 | Emails related card on Leads, Contacts, Accounts and Deals: Mails/Drafts/Scheduled scope, empty states and record-scoped mail reads | `email-record-detail.md` › Control inventory, Fields and metadata, Flows and empty/error states | MEP-1049 (card), MEP-1106 (loader), MEP-1108 (record reads), MEP-1143 / MEP-1218 (port wiring continuation), MEP-1232 (scope and guard coverage); `apps/web/e2e/record-emails-card.spec.ts`. Automatic address matching does not include Deals. |
+| EC-03 | Shared compose window with recipient, subject and body inputs; HTTP adapter and authenticated mailbox selection | `email-message.md` › Fields, Actions; write-only register W1–W4 | MEP-1094 (window), MEP-1093 (authorized process-local write routes), MEP-1219 (mailbox selector); `modules/emails/compose/mail-compose.test.tsx` and `http-port.test.ts` under `apps/web/src/`. Queue acceptance does not mean delivery. The body is formatted, templates can be inserted, and what is written is saved by itself as a draft (ADR 0009 Addendum A). Without a connected account Send says so and keeps the draft. |
+| EC-04 | Emails related card on Leads, Contacts, Accounts and Deals: Mails/Drafts/Scheduled scope, empty states and record-scoped mail reads | `email-record-detail.md` › Control inventory, Fields and metadata, Flows and empty/error states | MEP-1049 (card), MEP-1106 (loader), MEP-1108 (record reads), MEP-1143 / MEP-1218 (port wiring continuation), MEP-1232 (scope and guard coverage); `apps/web/e2e/record-emails-card.spec.ts`. Automatic address matching does not include Deals. Drafts lists the reader's own drafts about the record and reopens them. |
 | EC-05 | Native Events calendar in Day, Week and Month views, date navigation and event presentation | `calendar.md` › Layout, Control inventory, Documented views | MEP-1062 (views), MEP-1170 (range filtering and slot prefill), under MEP-1036; `apps/web/e2e/calendar.spec.ts`. Day resting evidence and documented alternative views are distinguished in the spec; external sync is not claimed. |
 | EC-06 | Read-only email settings pages with resting controls and explicit setup/access gaps | `email-settings.md` › Final disposition — MEP-1160 accepted scope closure | MEP-1187; `apps/web/e2e/settings-email.spec.ts`. Scope includes Compose, sharing, organization addresses, custom fields, Parser access-gap and BCC resting surfaces; mailbox setup stays disabled; unobserved pages and settings writes remain gaps. |
-| EC-07 | Email templates list, folders, module selector, list controls and later-module entries | `email-templates.md` › Layout, Control inventory, Flows and states | MEP-1080; `apps/web/e2e/settings-email-templates.spec.ts`. Template authoring and saved preferences are not delivered by this list. |
+| EC-07 | Email templates list, folders, module selector, list controls and later-module entries | `email-templates.md` › Layout, Control inventory, Flows and states | MEP-1080; `apps/web/e2e/settings-email-templates.spec.ts`. Create, edit, clone, move, favorite, share and delete are stored (ADR 0009 Addendum A). Associated Templates lists the templates chosen in cadence email steps. Attachments, columns, images, folder order and statistics are not built. |
 | EC-08 | Calendar Booking settings entry and business-hours prerequisite dialog | `calendar-settings.md` › Layout and observed prerequisite, Implementation boundary and gate questions | MEP-1121 (MEP-1036 child); `apps/web/e2e/settings-calendar-booking.spec.ts`. The prerequisite is delivered; booking administration and public reservations are not certified. |
 
 ### Write flows and operational readiness — open / deferred
@@ -1561,12 +1543,12 @@ is absent. W-numbers refer to `research/module-10-write-only-flows.md`.
 
 | Flow / gap | Open decision or delivery boundary | Spec / evidence |
 | --- | --- | --- |
-| Durable mailbox, message, draft, outbox and calendar storage; migrations and RLS | ADR 0002 record-storage decision remains separate; accepted ADR 0012 foundation does not implement any mail migration or adapter. Domain persistence and runtime-role verification still require reviewed implementation under MEP-1036. | ADR 0009 trust boundary; ADR 0012 §§2–7; `apps/web/src/server/mail/README.md` (process-local state) |
+| Durable mailbox, message, outbox and calendar storage; migrations and RLS (drafts and templates are stored since migration 0025) | ADR 0002 record-storage decision remains separate; accepted ADR 0012 foundation does not implement any mail migration or adapter. Domain persistence and runtime-role verification still require reviewed implementation under MEP-1036. | ADR 0009 trust boundary; ADR 0012 §§2–7; `apps/web/src/server/mail/README.md` (process-local state) |
 | Live Gmail smoke and any reference write observation | ADR 0009 Q12: final action list and test window require board approval through MEP-1239; no live check or reference write is authorized by this checklist. Q13/Q14 safety conditions and the strict read-only rule remain in force. | ADR 0009 › Topic 8, Board questions; `email-calendar-rule-check.md`; W7/W8 and N1–N4 |
-| Actual send, receive, draft lifecycle, scheduled delivery, reply/reply-all/forward and attachment transfer | MEP-1093/MEP-1219 provide staging routes and selection only; durable outbox, connected-account provisioning, sender/worker wiring and provider delivery remain open under MEP-1036. Literal validation, quote format and result states remain research gaps. | W1–W4, W7/W8, W18; `email-message.md`; mail HTTP adapter README |
+| Actual send, receive, scheduled delivery, reply/reply-all/forward and attachment transfer | MEP-1093/MEP-1219 provide staging routes and selection only; durable outbox, connected-account provisioning, sender/worker wiring and provider delivery remain open under MEP-1036. Literal validation, quote format and result states remain research gaps. | W1–W4, W7/W8, W18; `email-message.md`; mail HTTP adapter README |
 | Invitation delivery, RSVP, recurring-event write UI, drag/resize and external calendar synchronization | ADR 0009 calendar direction and W5/W6/W10/W17 do not certify these end-to-end flows; MEP-1062 delivers native views. Provider conflicts, deletion propagation and reference-specific RSVP vocabulary remain open at MEP-1239. | `calendar.md` › Open questions; `calendar-settings.md` › Documented scope and access gaps |
 | Settings changes: signatures, mailbox connection, sharing preferences, organization addresses, custom fields, parser, BCC configuration, deliverability, tracking and unsubscribe | MEP-1187 is read-only UI. MEP-1160 closes further R5 capture scope with accepted gaps; it does not supply missing settings forms, saves or effects. BCC page-load side effects remain an explicit uncertainty. | `email-settings.md` › Final disposition; write-only register R5 and W7/W8/W12/W14/W15/W19 |
-| Template create/edit/clone/delete, merge-field editor/preview, attachments, folder sharing, favorites and reorder persistence | MEP-1080 delivers the list only; W9/N4 and R7 observation limits remain open for MEP-1239. | `email-templates.md` › Open questions; write-only register §9 |
+| Template attachments, layouts, sharing of whole folders and folder order | Templates themselves are stored (EC-07); W9/N4 and R7 observation limits remain open for MEP-1239. | `email-templates.md` › Open questions; write-only register §9 |
 | Business/personal hours, calendar defaults, meeting-provider setup, booking create/edit/publish and public reservations | MEP-1043 accepts documentation-only R6 closure; MEP-1121 delivers the prerequisite only. Post-configuration screens, defaults and validation remain gaps for MEP-1239. | `calendar-settings.md` › Implementation boundary and gate questions; write-only register R6 |
 | Notify Email (CSV-09), tracking/bounce/unsubscribe results, mass email/mail merge and complete record-link/sharing behaviour | ADR 0009 and W11–W15/W19 retain the missing integrated flows and reference result-state questions. MEP-1093 supplies bounded manual link/sharing routes, not full UI/provider parity. Workflow-triggered mail W16 belongs to M12. | Write-only register W11–W16/W19; `email-record-detail.md` › Open questions and gate handoff |
 

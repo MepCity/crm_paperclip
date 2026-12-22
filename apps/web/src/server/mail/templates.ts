@@ -1,0 +1,167 @@
+import { listMembers, type OrgContext, userNameMap } from "@crm/core";
+import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
+import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
+import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
+import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import { isAllDayValue } from "@crm/core/records/activities";
+import { sanitizeNoteHtml } from "@crm/core/records/note-html";
+import { z } from "zod";
+import { loadOrganizationFormat } from "@/lib/format-settings";
+import { getRecordService } from "@/lib/records";
+import { valueText } from "@/lib/records/value-text";
+import { recordName } from "@/server/record-name";
+
+export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx);
+
+/** The person who writes the message. */
+export const SENDER = "Users";
+export const SENDER_FIELDS = ["Name", "Email"] as const;
+const PREVIEW_RECORDS = 50;
+
+/** Values that are not text a person would put in a message. */
+const NOT_TEXT = new Set(["subform", "profileimage", "multireminder", "ALARM", "RRULE"]);
+const isMergeField = (field: FieldDefinition) =>
+  !field.apiName.startsWith("$") && !field.acceptsJsonArray && !NOT_TEXT.has(field.dataType);
+
+export async function listMergeFields(ctx: OrgContext, module: string) {
+  if (!(EMAIL_TEMPLATE_MODULES as readonly string[]).includes(module)) throw new NotFoundError();
+  const metadata = await getRecordService(ctx).getModule(module);
+  return metadata.fields
+    .filter(isMergeField)
+    .map((field) => ({ module, name: field.apiName, label: field.label }));
+}
+
+/**
+ * The current name of a linked record. A lookup keeps the name of its record also for people who
+ * may not open that record, so a message must not take it from there.
+ */
+async function linkedName(
+  service: ReturnType<typeof getRecordService>,
+  field: FieldDefinition,
+  value: FieldValue,
+): Promise<string> {
+  if (typeof value !== "object" || value === null || !("id" in value)) return "";
+  const module = ("module" in value && value.module) || field.lookup?.module;
+  if (typeof value.id !== "string" || typeof module !== "string") return "";
+  try {
+    return recordName(module, await service.get(module, value.id), "");
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ForbiddenError) return "";
+    throw error;
+  }
+}
+
+/**
+ * Values the reader may see. The record service already leaves out hidden records and fields;
+ * those merge fields become empty. Without a record, the record's fields stay as written.
+ */
+async function mergeValues(
+  ctx: OrgContext,
+  module: string,
+  recordId: string | null,
+  /** The subject and body: only the fields they use are read. */
+  text: string,
+): Promise<{ values: MergeValues; name: string | null }> {
+  const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
+  const sender: Record<string, string> = { Name: me?.name ?? "", Email: me?.email ?? "" };
+  const texts = new Map<string, string>();
+  let name: string | null = null;
+  if (recordId !== null) {
+    const service = getRecordService(ctx);
+    const record = await service.get(module, recordId);
+    const [metadata, names, format] = await Promise.all([
+      service.getModule(module),
+      userNameMap(ctx),
+      loadOrganizationFormat(ctx.timeZone),
+    ]);
+    const people = Object.fromEntries(names);
+    const used = usedMergeFields(text);
+    for (const field of metadata.fields.filter(isMergeField)) {
+      const value = record.fields[field.apiName];
+      if (value === undefined || !used.has(`${module}.${field.apiName}`)) continue;
+      if (field.dataType === "lookup" || (typeof value === "object" && !Array.isArray(value))) {
+        texts.set(field.apiName, await linkedName(service, field, value));
+        continue;
+      }
+      const audit = field.apiName === "Created_By" || field.apiName === "Modified_By";
+      const shown =
+        (audit || field.dataType === "ownerlookup") && typeof value === "string"
+          ? (people[value] ?? "")
+          : valueText(field, value, people, format, {
+              dateOnly: isAllDayValue(record, field.apiName),
+            });
+      texts.set(field.apiName, shown ?? "");
+    }
+    name = recordName(module, record);
+  }
+  return {
+    name,
+    values: (source, field) => {
+      if (source === SENDER) return sender[field] ?? "";
+      if (recordId === null) return undefined;
+      return source === module ? (texts.get(field) ?? "") : "";
+    },
+  };
+}
+
+/** The template filled from the record, ready to edit in the compose window. */
+export async function renderTemplate(
+  ctx: OrgContext,
+  id: string,
+  target: { module: string; recordId: string } | null,
+) {
+  const store = getTemplateStore(ctx);
+  const template = await store.get(id);
+  if (target && target.module !== template.module) {
+    throw new ValidationError({ module: ["This template belongs to another module."] });
+  }
+  const { values } = await mergeValues(
+    ctx,
+    template.module,
+    target?.recordId ?? null,
+    `${template.subject}\n${template.bodyHtml}`,
+  );
+  await store.markUsed(id);
+  return {
+    subject: mergeLine(template.subject, values),
+    // Cleaned again: a value may have become part of a link address.
+    bodyHtml: sanitizeNoteHtml(mergeHtml(template.bodyHtml, values)),
+  };
+}
+
+const previewSchema = z.object({
+  module: z.enum(EMAIL_TEMPLATE_MODULES),
+  subject: z.string().max(998),
+  bodyHtml: emailBodySchema,
+  recordId: z.string().min(1).max(100).nullable().default(null),
+});
+
+/** Unsaved text shown with a real record: the given one, or the newest the reader can open. */
+export async function previewTemplate(ctx: OrgContext, input: unknown) {
+  const { module, subject, bodyHtml, recordId } = parseInput(previewSchema, input);
+  const service = getRecordService(ctx);
+  const view = (await service.listViews(module)).find((entry) => entry.isDefault);
+  const newest = view
+    ? await service.list(module, {
+        viewId: view.id,
+        page: 1,
+        perPage: PREVIEW_RECORDS,
+        sort: { field: "Created_Time", order: "desc" },
+      })
+    : { records: [] };
+  const records = newest.records.map((record) => ({
+    id: record.id,
+    name: recordName(module, record),
+  }));
+  const chosen = recordId ?? records[0]?.id ?? null;
+  const { values, name } = await mergeValues(ctx, module, chosen, `${subject}\n${bodyHtml}`);
+  if (chosen && name && !records.some((record) => record.id === chosen)) {
+    records.unshift({ id: chosen, name });
+  }
+  return {
+    subject: mergeLine(subject, values),
+    bodyHtml: sanitizeNoteHtml(mergeHtml(bodyHtml, values)),
+    recordId: chosen,
+    records,
+  };
+}

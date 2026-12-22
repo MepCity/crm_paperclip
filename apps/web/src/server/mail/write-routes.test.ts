@@ -292,8 +292,11 @@ describe("mail write HTTP routes", () => {
     const second = await mailWriteSource.create(context);
     expect(first.repository).toBe(second.repository);
     const seed = await createMailSeed(context, { includeMessages: true });
-    const message = (await seed.repository.read(context.orgId)).messages[0];
-    if (!message) throw new Error("Missing test message");
+    const { messages, mailboxes, threads } = await seed.repository.read(context.orgId);
+    const [message, mailbox, thread] = [messages[0], mailboxes[0], threads[0]];
+    if (!message || !mailbox || !thread) throw new Error("Missing test message");
+    await first.repository.createMailbox(mailbox);
+    await first.repository.putThread(thread);
     await first.repository.upsertMessage(message);
     await first.repository.setShared(context.orgId, "message-demo-1", true);
     const reader = await mailReadSource.create(context);

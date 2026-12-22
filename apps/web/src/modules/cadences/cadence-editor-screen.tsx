@@ -12,6 +12,8 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { createHttpTemplatesPort } from "@/modules/email-templates/http-port";
+import type { EmailTemplateItem } from "@/modules/email-templates/port";
 import {
   activateCadence,
   deactivateCadence,
@@ -57,6 +59,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
   const [stepDelayUnit, setStepDelayUnit] = useState<"minutes" | "hours" | "days">("days");
   // Step specific fields
   const [emailTemplateId, setEmailTemplateId] = useState("");
+  const [templates, setTemplates] = useState<readonly EmailTemplateItem[] | null>(null);
   const [emailName, setEmailName] = useState("");
   const [taskSubject, setTaskSubject] = useState("");
   const [taskDueOffset, setTaskDueOffset] = useState<DecimalValue>(0);
@@ -89,6 +92,29 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    let live = true;
+    createHttpTemplatesPort(orgSlug)
+      .list()
+      .then(
+        (result) => live && setTemplates(result.templates),
+        // Without the list the stored choice still shows and can be kept.
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [orgSlug]);
+  /** Name of a chosen template; one that was deleted or is not shared with the reader has none. */
+  const templateName = (id: string) =>
+    templates === null
+      ? ""
+      : (templates.find((row) => row.id === id)?.name ?? t("modules.cadences.editor.templateGone"));
+
+  const choices = (templates ?? []).filter(
+    (row) => row.status === "active" && row.module === cadence?.module,
+  );
 
   const moduleNameMap: Record<CadenceModule, string> = {
     Leads: t("shell.leads"),
@@ -530,7 +556,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {step.kind === "email"
                           ? step.templateId
-                            ? `${t("modules.cadences.editor.template")}: ${step.templateId}`
+                            ? `${t("modules.cadences.editor.template")}: ${templateName(step.templateId)}`
                             : ""
                           : step.kind === "task"
                             ? `${t("modules.cadences.editor.priority")}: ${step.priority} · +${step.dueOffsetDays} ${t("modules.cadences.editor.delayDays")}`
@@ -764,15 +790,23 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
                     >
                       {t("modules.cadences.editor.template")}
                     </label>
-                    <input
+                    <select
                       id="step-email-template"
-                      type="text"
                       className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-                      placeholder={t("modules.cadences.editor.template")}
                       value={emailTemplateId}
                       onChange={(e) => setEmailTemplateId(e.target.value)}
                       data-testid="step-email-template-input"
-                    />
+                    >
+                      <option value="">{t("modules.cadences.editor.noTemplate")}</option>
+                      {emailTemplateId && !choices.some((row) => row.id === emailTemplateId) ? (
+                        <option value={emailTemplateId}>{templateName(emailTemplateId)}</option>
+                      ) : null}
+                      {choices.map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </>
               )}

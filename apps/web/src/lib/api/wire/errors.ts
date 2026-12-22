@@ -42,6 +42,7 @@ const STATUS_BY_CODE = {
   export_too_large: 400,
   field_not_allowed: 400,
   not_undoable: 400,
+  mail_not_connected: 409,
 } as const satisfies Record<ErrorCode, number>;
 
 /** Wire-only code. It is not a member of `ErrorCode`. */
@@ -82,6 +83,7 @@ const WIRE_CODES = {
   export_too_large: "export_too_large",
   field_not_allowed: "field_not_allowed",
   not_undoable: "not_undoable",
+  mail_not_connected: "mail_not_connected",
 } as const;
 export type WireErrorCode =
   | (typeof WIRE_CODES)[ErrorCode]

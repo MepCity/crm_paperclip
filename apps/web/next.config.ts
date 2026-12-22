@@ -29,6 +29,16 @@ const config: NextConfig = {
         ],
       },
       {
+        // Stored files are data: even if one were opened as a page, it could run nothing.
+        source: "/crm/v2.2/documents/items/:id/content",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "sandbox; default-src 'none'; frame-ancestors 'none'",
+          },
+        ],
+      },
+      {
         source: "/portal/:path*",
         headers: [
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },

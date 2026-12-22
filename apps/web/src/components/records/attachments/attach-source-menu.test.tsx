@@ -30,10 +30,6 @@ test("AttachSourceMenu opens menu, flips chevron, displays sources in order", as
     "Link (URL)",
   ]);
 
-  const docItem = screen.getByRole("menuitem", { name: "Documents" });
-  expect(docItem.getAttribute("data-later-module")).toBe("M9");
-  expect(docItem.getAttribute("aria-disabled")).toBe("true");
-
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   expect(btn.querySelector("[data-chevron=down]")).toBeTruthy();
@@ -48,6 +44,11 @@ test("AttachSourceMenu triggers onAttach for active items", async () => {
   await user.click(screen.getByRole("button", { name: "Attach" }));
   await user.click(screen.getByRole("menuitem", { name: "Upload File" }));
   expect(onAttach).toHaveBeenCalledWith("upload");
+
+  // Documents
+  await user.click(screen.getByRole("button", { name: "Attach" }));
+  await user.click(screen.getByRole("menuitem", { name: "Documents" }));
+  expect(onAttach).toHaveBeenCalledWith("documents");
 
   // Other Cloud Drives
   await user.click(screen.getByRole("button", { name: "Attach" }));
