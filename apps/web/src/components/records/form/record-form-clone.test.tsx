@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { callsFormRules } from "@/modules/calls/calls-form-rules";
 import { invoicesFormRules } from "@/modules/invoices/invoices-form-rules";
 import { quotesFormRules } from "@/modules/quotes/quotes-form-rules";
 import { render } from "@/test/render";
@@ -97,3 +98,59 @@ test.each([
   },
   30_000,
 );
+
+test("cloning a call keeps an owner and tells the server which record is cloned", async () => {
+  const ctx = {
+    orgId: "form-clone-call",
+    orgSlug: "form-clone",
+    orgName: "Form Clone",
+    userId: "form-author",
+    role: "admin" as const,
+  };
+  const fixture = createFixtureRecordService(ctx, { listMemberIds: async () => [ctx.userId] });
+  const source = await fixture.create("Calls", {
+    Owner: ctx.userId,
+    Subject: "Clone source",
+    Call_Type: "Outbound",
+    Outgoing_Call_Status: "Scheduled",
+    Call_Start_Time: "2027-01-05T10:00:00Z",
+    Who_Id: { module: "Leads", id: await firstLead(fixture) },
+  });
+  const service = createClientRecordService(fixture, {
+    listUsers: async () => [{ userId: ctx.userId, name: "Form Author", email: "a@example.test" }],
+  });
+  // What a reader who cannot see the lead receives.
+  vi.spyOn(service, "get").mockResolvedValue({
+    ...source,
+    fields: {
+      ...source.fields,
+      Who_Id: { module: "Leads", id: "restricted:hidden", name: "No access" },
+    },
+  });
+  const create = vi.spyOn(service, "create");
+  render(
+    <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+      <RecordFormScreen
+        config={{
+          module: "Calls",
+          rules: callsFormRules,
+          variant: "activity",
+          paths: { detail: (id) => `detail:${id}`, create: "create", cancel: "origin" },
+          navigate: vi.fn(),
+        }}
+        currentUserId={ctx.userId}
+        cloneSourceId={source.id}
+      />
+    </ApiProvider>,
+  );
+  await screen.findByRole("heading", { name: "Clone Call" });
+  await userEvent.setup().click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+  expect(create.mock.calls[0]?.[1]).toMatchObject({ Owner: ctx.userId });
+  expect(create.mock.calls[0]?.[2]).toEqual({ cloneFrom: source.id });
+});
+
+async function firstLead(fixture: ReturnType<typeof createFixtureRecordService>) {
+  const view = (await fixture.listViews("Leads"))[0]?.id ?? "";
+  return (await fixture.list("Leads", { viewId: view, page: 1, perPage: 10 })).records[0]?.id ?? "";
+}

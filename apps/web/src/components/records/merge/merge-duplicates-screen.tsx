@@ -43,7 +43,7 @@ import {
   type MergeCriterionRow,
   type MergeGroupOperator,
 } from "./merge-criteria";
-import { buildMergeValues, defaultFieldChoices, fieldValueKey } from "./merge-field-selection";
+import { buildMergeSources, defaultFieldChoices, fieldValueKey } from "./merge-field-selection";
 import { MergeMatchingTable } from "./merge-matching-table";
 import "./merge-duplicates.css";
 
@@ -259,12 +259,13 @@ export function MergeDuplicatesScreen({
   const confirmMerge = useCallback(async () => {
     setMergeError(null);
     const fields = moduleQuery.data?.fields ?? [];
-    const values = buildMergeValues(fields, compareRecords, fieldChoices);
+    const sources = buildMergeSources(fields, compareRecords, fieldChoices, masterId);
     try {
       const merged = await mergeMutation.mutateAsync({
         masterId,
         duplicateIds,
-        values,
+        values: {},
+        sources,
       });
       setConfirmOpen(false);
       toast({ variant: "success", title: MERGE_SUCCESS_TITLE, message: MERGE_SUCCESS_MESSAGE });

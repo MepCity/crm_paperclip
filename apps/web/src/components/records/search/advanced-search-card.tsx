@@ -1,6 +1,7 @@
 "use client";
 
 import type { FieldDefinition, ModuleApiName, RecordData } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -201,6 +202,12 @@ export function AdvancedSearchCard({
                         fieldDef?.lookup?.module ??
                         (col === "Account_Name" ? "Accounts" : "Contacts");
                       const targetScreen = resolveModuleScreenByApiName(targetModule);
+                      if (isRestrictedId(ref.id))
+                        return (
+                          <td key={col} className="px-3 py-2.5 whitespace-nowrap">
+                            {ref.name}
+                          </td>
+                        );
                       if (targetScreen) {
                         return (
                           <td key={col} className="px-3 py-2.5 whitespace-nowrap">

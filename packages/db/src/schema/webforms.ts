@@ -14,7 +14,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { memberships, organizations } from "./tenancy";
+import { users } from "./auth";
+import { organizations } from "./tenancy";
 
 const id = () => uuid("id").default(sql`uuidv7()`).notNull();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -37,12 +38,12 @@ export const webforms = pgTable(
   (table) => [
     primaryKey({ columns: [table.organizationId, table.id] }),
     foreignKey({
-      columns: [table.organizationId, table.createdBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.createdBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     foreignKey({
-      columns: [table.organizationId, table.updatedBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.updatedBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("webforms_org_lower_name_idx").on(table.organizationId, sql`lower(${table.name})`),
     check("webforms_module_check", sql`${table.module} in ('Leads', 'Contacts', 'Cases')`),
@@ -71,8 +72,8 @@ export const webformVersions = pgTable(
       foreignColumns: [webforms.organizationId, webforms.id],
     }).onDelete("cascade"),
     foreignKey({
-      columns: [table.organizationId, table.publishedBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.publishedBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("webform_versions_org_form_number_idx").on(
       table.organizationId,
@@ -209,12 +210,12 @@ export const webformAutoResponseRules = pgTable(
   (table) => [
     primaryKey({ columns: [table.organizationId, table.id] }),
     foreignKey({
-      columns: [table.organizationId, table.createdBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.createdBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     foreignKey({
-      columns: [table.organizationId, table.updatedBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.updatedBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     index("webform_auto_response_rules_org_pos_idx").on(
       table.organizationId,

@@ -9,6 +9,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { users } from "./auth";
 import { memberships } from "./tenancy";
 
 const id = () => uuid("id").default(sql`uuidv7()`).notNull();
@@ -29,8 +30,8 @@ export const feedPosts = pgTable(
   (table) => [
     primaryKey({ columns: [table.organizationId, table.id] }),
     foreignKey({
-      columns: [table.organizationId, table.authorUserId],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.authorUserId],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     check(
       "feed_posts_body_check",
@@ -65,8 +66,8 @@ export const feedComments = pgTable(
       foreignColumns: [feedPosts.organizationId, feedPosts.id],
     }).onDelete("cascade"),
     foreignKey({
-      columns: [table.organizationId, table.authorUserId],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.authorUserId],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     check(
       "feed_comments_body_check",

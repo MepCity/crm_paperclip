@@ -8,6 +8,7 @@ import {
   removeMember,
   revokeInvitation,
 } from "@crm/core";
+import { isAppError } from "@crm/core/errors";
 import { revalidatePath } from "next/cache";
 import type { InvitationActionState } from "@/components/members/invitation-state";
 import { requireActionPermission } from "@/lib/access/action-guard";
@@ -65,7 +66,10 @@ export async function removeMemberAction(
     await requireActionPermission(org, { admin: "userManagement" });
     await removeMember(org, { userId });
   } catch (error) {
-    return toActionState(error);
+    if (isAppError(error)) return toActionState(error);
+    // Never fail silently: an unexpected refusal (a database constraint) is still reported.
+    console.error("Removing a member failed", error);
+    return { status: "error", message: "This member could not be removed." };
   }
   revalidateMembers(orgSlug);
   return { status: "success" };

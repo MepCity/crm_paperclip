@@ -1,9 +1,15 @@
 import type { FieldDefinition, FieldValue, RecordData, RecordId } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
+
+const isHiddenLink = (value: FieldValue) =>
+  typeof value === "object" && value !== null && "id" in value && isRestrictedId(value.id);
 
 export function valuesConflict(values: readonly FieldValue[]): boolean {
   const keys = values.map(fieldValueKey);
   const nonEmpty = keys.filter((key) => key !== "");
   if (nonEmpty.length <= 1) return false;
+  // Two links the user cannot see may differ although they read the same.
+  if (values.some(isHiddenLink)) return true;
   return new Set(nonEmpty).size > 1;
 }
 
@@ -44,23 +50,25 @@ export function comparisonFields(
   });
 }
 
-export function buildMergeValues(
+/**
+ * Which record each field not kept from the master comes from. Only ids travel: the server copies
+ * the stored values, so links the user cannot see are taken over too.
+ */
+export function buildMergeSources(
   fields: readonly FieldDefinition[],
   records: readonly RecordData[],
   choices: Readonly<Record<string, RecordId>>,
-): Record<string, FieldValue> {
+  masterId: RecordId,
+): Record<string, RecordId> {
   const byId = new Map(records.map((record) => [record.id, record]));
-  const values: Record<string, FieldValue> = {};
+  const sources: Record<string, RecordId> = {};
   for (const field of fields) {
     if (!isMergeValueSelectable(field)) continue;
     const sourceId = choices[field.apiName];
-    if (!sourceId) continue;
-    const record = byId.get(sourceId);
-    if (!record) continue;
-    const value = record.fields[field.apiName];
-    if (value !== undefined) values[field.apiName] = value;
+    if (!sourceId || sourceId === masterId) continue;
+    if (byId.get(sourceId)?.fields[field.apiName] !== undefined) sources[field.apiName] = sourceId;
   }
-  return values;
+  return sources;
 }
 
 export function defaultFieldChoices(

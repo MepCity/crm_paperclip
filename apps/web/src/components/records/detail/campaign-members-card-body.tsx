@@ -7,6 +7,7 @@ import type {
   ModuleRecordReference,
   RecordData,
 } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
@@ -165,13 +166,17 @@ export function CampaignMembersCardBody({
             return (
               <tr key={row.id} className="border-b border-panel-border last:border-b-0">
                 <td className="px-2 py-2">
-                  <Link
-                    href={recordPath(targetModule, memberRef.id)}
-                    variant="body"
-                    className="text-primary hover:underline"
-                  >
-                    {memberName}
-                  </Link>
+                  {isRestrictedId(memberRef.id) ? (
+                    memberRef.name
+                  ) : (
+                    <Link
+                      href={recordPath(targetModule, memberRef.id)}
+                      variant="body"
+                      className="text-primary hover:underline"
+                    >
+                      {memberName}
+                    </Link>
+                  )}
                 </td>
                 <td className="px-2 py-2 text-text">{memberStatus ?? "—"}</td>
                 <td className="px-2 py-2">
