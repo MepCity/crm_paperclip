@@ -49,7 +49,7 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
-it("lists the converted lead's note on the account once Show all Notes is ticked", async () => {
+it("shows the converted lead's note on the account at once, and one edit or delete covers both pages", async () => {
   const user = userEvent.setup();
   const account = await service.get("Accounts", accountId);
   render(
@@ -60,11 +60,14 @@ it("lists the converted lead's note on the account once Show all Notes is ticked
     />,
     { wrapper },
   );
-  const all = await screen.findByRole("checkbox", { name: "Show all Notes" });
-  expect(screen.queryByText("written on the lead")).toBeNull();
-  await user.click(all);
-  expect(await screen.findByText("written on the lead")).toBeTruthy();
+  expect(await screen.findAllByText("written on the lead")).toHaveLength(1);
   expect(screen.getByRole("link", { name: /Contacts: Roll/ })).toBeTruthy();
+  await user.click(screen.getByRole("checkbox", { name: "Show all Notes" }));
+  await waitFor(() => expect(screen.queryByText("written on the lead")).toBeNull());
+  const stored = await service.list("Notes", { viewId: "all-notes", page: 1, perPage: 100 });
+  expect(
+    stored.records.filter((note) => note.fields.Note_Content === "written on the lead"),
+  ).toHaveLength(1);
 });
 
 it("counts the activities of the account's deals", async () => {

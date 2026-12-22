@@ -991,12 +991,11 @@
       "columns": [
         "Subject",
         "Quote_Stage",
-        "Account_Name",
-        "Contact_Name",
-        "Deal_Name",
         "Grand_Total",
-        "Owner",
-        "Created_Time"
+        "Deal_Name",
+        "Contact_Name",
+        "Account_Name",
+        "Owner"
       ],
       "criteria": {
         "field": "Locked__s",
@@ -1013,12 +1012,11 @@
       "columns": [
         "Subject",
         "Quote_Stage",
-        "Account_Name",
-        "Contact_Name",
-        "Deal_Name",
         "Grand_Total",
-        "Owner",
-        "Created_Time"
+        "Deal_Name",
+        "Contact_Name",
+        "Account_Name",
+        "Owner"
       ],
       "criteria": null,
       "sort": null
@@ -1031,11 +1029,10 @@
       "columns": [
         "Subject",
         "Quote_Stage",
-        "Account_Name",
-        "Contact_Name",
-        "Deal_Name",
         "Grand_Total",
-        "Created_Time"
+        "Deal_Name",
+        "Contact_Name",
+        "Account_Name"
       ],
       "criteria": {
         "field": "Owner",

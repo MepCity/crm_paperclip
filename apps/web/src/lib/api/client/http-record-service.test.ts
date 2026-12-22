@@ -270,8 +270,8 @@ describe("HTTP record service", () => {
         email: "member@example.test",
       })),
     );
-    expectRequest("/crm/v9/users?type=ActiveUsers&page=1&per_page=200");
-    expectRequest("/crm/v9/users?type=ActiveUsers&page=2&per_page=200");
+    expectRequest("/crm/v9/users?type=AllUsers&page=1&per_page=200");
+    expectRequest("/crm/v9/users?type=AllUsers&page=2&per_page=200");
   });
 
   it("sends list restrictions and maps pagination, projection and activity summaries", async () => {

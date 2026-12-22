@@ -42,6 +42,7 @@ function setup(timeZone = "Europe/Istanbul", instant = "2026-03-15T12:00:00Z") {
     create(
       "Campaigns",
       {
+        Type: "Conference",
         Campaign_Name: "Sample Campaign",
         Num_sent: "100",
         Expected_Response: "5",
@@ -105,8 +106,8 @@ describe("record-backed ReportsPort", () => {
 
   it("enforces tenant and permission scoping so unreadable records never appear", async () => {
     const { campaign, meeting, port } = setup();
-    await campaign({ Campaign_Name: "Visible Campaign" }, true);
-    await campaign({ Campaign_Name: "Hidden Campaign" }, false);
+    await campaign({ Type: "Conference", Campaign_Name: "Visible Campaign" }, true);
+    await campaign({ Type: "Conference", Campaign_Name: "Hidden Campaign" }, false);
     await meeting({ Event_Title: "Visible Meeting" }, true);
     await meeting({ Event_Title: "Hidden Meeting" }, false);
 
@@ -122,7 +123,10 @@ describe("record-backed ReportsPort", () => {
   it("pages over more than 100 records and aggregates all into report rows", async () => {
     const { campaign, port } = setup();
     for (let i = 1; i <= 105; i++) {
-      await campaign({ Campaign_Name: `Campaign ${i}`, Num_sent: String(i) }, true);
+      await campaign(
+        { Type: "Conference", Campaign_Name: `Campaign ${i}`, Num_sent: String(i) },
+        true,
+      );
     }
     const report = await port.getReport("sample-report-1");
     expect(report?.rows).toHaveLength(105);

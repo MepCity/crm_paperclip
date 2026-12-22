@@ -44,6 +44,7 @@ export {
   getInvitationPreview,
   type Invitation,
   type InvitationPreview,
+  listFormerMembers,
   listInvitations,
   listMembers,
   listOrganizationsForUser,
@@ -51,11 +52,13 @@ export {
   type Organization,
   type OrgContext,
   type OrgRole,
+  organizationOwner,
   removeMember,
   requireOrgContext,
   revokeInvitation,
   systemOrgContext,
   type Transaction,
+  userNameMap,
   withOrg,
 } from "./tenancy";
 export type {

@@ -251,6 +251,55 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
   });
 }
 
+/** The member an organization was created by; null for organizations stored without one. */
+export async function organizationOwner(orgId: string): Promise<string | null> {
+  const [org] = await getDb()
+    .select({ ownerUserId: schema.organizations.ownerUserId })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  return org?.ownerUserId ?? null;
+}
+
+/**
+ * People who were members and have left: they accepted an invitation and hold no membership.
+ * Their records, history and deletions still name them, so names must stay resolvable.
+ */
+export async function listFormerMembers(
+  ctx: OrgContext,
+): Promise<{ userId: string; name: string; email: string }[]> {
+  return withOrg(ctx, async (tx) => {
+    await requireCurrentMember(tx, ctx);
+    return tx
+      .selectDistinct({
+        userId: schema.users.id,
+        name: schema.users.name,
+        email: schema.users.email,
+      })
+      .from(schema.invitations)
+      .innerJoin(schema.users, eq(schema.users.email, schema.invitations.email))
+      .leftJoin(
+        schema.memberships,
+        and(
+          eq(schema.memberships.organizationId, schema.invitations.organizationId),
+          eq(schema.memberships.userId, schema.users.id),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.invitations.organizationId, ctx.orgId),
+          sql`${schema.invitations.acceptedAt} is not null`,
+          isNull(schema.memberships.userId),
+        ),
+      );
+  });
+}
+
+/** User id → display name for current and former members: the one resolver for showing people. */
+export async function userNameMap(ctx: OrgContext): Promise<Map<string, string>> {
+  const [former, current] = await Promise.all([listFormerMembers(ctx), listMembers(ctx)]);
+  return new Map([...former, ...current].map((user) => [user.userId, user.name]));
+}
+
 const memberChangeInput = z.object({ userId: uuidInput, role: roleInput });
 const memberIdInput = z.object({ userId: uuidInput });
 

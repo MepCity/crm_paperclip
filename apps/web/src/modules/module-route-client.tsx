@@ -64,6 +64,7 @@ interface ModuleRouteProps {
   recordId?: string;
   currentUserId: string;
   userRole?: "admin" | "member";
+  orgName?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
 }
 
@@ -91,6 +92,7 @@ function ModuleRoute({
   recordId,
   currentUserId,
   userRole,
+  orgName = "",
   createPrefill,
 }: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
@@ -135,7 +137,14 @@ function ModuleRoute({
   if (kind === "print-list")
     return <ListPrintScreen orgSlug={orgSlug} viewId={viewId} definition={definition} />;
   if (kind === "print" && recordId)
-    return <RecordPrintScreen orgSlug={orgSlug} recordId={recordId} definition={definition} />;
+    return (
+      <RecordPrintScreen
+        orgSlug={orgSlug}
+        orgName={orgName}
+        recordId={recordId}
+        definition={definition}
+      />
+    );
   if (kind === "deduplicate")
     return <DedupConflictRoute orgSlug={orgSlug} definition={definition} />;
   if (kind === "convert" && recordId)

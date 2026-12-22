@@ -3,7 +3,14 @@
 import type { FieldDefinition, ListQuery } from "@crm/core/records";
 import { useEffect, useMemo, useState } from "react";
 import { CellValue } from "@/components/records/list/cell-value";
-import { useModule, useRecordList, useUsers, useView, useViews } from "@/lib/api/client/hooks";
+import {
+  useModule,
+  useRecordList,
+  useUserNames,
+  useUsers,
+  useView,
+  useViews,
+} from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { readPrintListQuery } from "./print-list-handoff";
@@ -46,11 +53,7 @@ export function ListPrintScreen({
     { enabled: query !== null },
   );
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of usersQuery.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [usersQuery.data]);
+  const ownerNames = useUserNames();
 
   if (viewsQuery.isError) throw viewsQuery.error;
   if (viewQuery.isError) throw viewQuery.error;

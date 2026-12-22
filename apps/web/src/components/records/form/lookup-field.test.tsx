@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { type FormEvent, useState } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createClientRecordService } from "@/lib/api/client/client-record-service";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { FieldInput } from "./field-input";
 import { validateRecordForm } from "./form-validation";
 
@@ -91,6 +93,41 @@ test("keeps unmatched text, says so and fails form validation", async () => {
   expect(validateRecordForm([field], { Account_Name: current }, (f) => f.label)).toEqual({
     Account_Name: "Choose an existing record for Account Name.",
   });
+});
+
+test("makes a new record from the picker and selects it, keeping the outer form", async () => {
+  const user = userEvent.setup();
+  const outerSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+  render(
+    <ApiProvider
+      orgSlug="lookup"
+      service={createClientRecordService(service, { listUsers: async () => [] })}
+    >
+      <form onSubmit={outerSubmit}>
+        <input aria-label="Other field" defaultValue="" />
+        <Harness />
+      </form>
+    </ApiProvider>,
+  );
+  await user.type(screen.getByRole("textbox", { name: "Other field" }), "unsaved");
+  await user.type(entry(), "Brand New");
+  await user.click(screen.getByRole("button", { name: "Open Account Name lookup" }));
+  await user.click(await screen.findByRole("button", { name: "New Account" }));
+  const dialog = await screen.findByRole("dialog", { name: "Create Account" });
+  const name = within(dialog).getByRole<HTMLInputElement>("textbox", { name: "Account Name" });
+  expect(name.value).toBe("Brand New");
+  await user.clear(name);
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(within(dialog).getByText(/Account Name.*(empty|required)/)).toBeTruthy();
+  await user.type(name, "Brand New{Enter}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(current).toMatchObject({ module: "Accounts", name: "Brand New" });
+  const id = (current as { id: string }).id;
+  expect((await service.get("Accounts", id)).fields.Account_Name).toBe("Brand New");
+  expect(outerSubmit).not.toHaveBeenCalled();
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Other field" }).value).toBe(
+    "unsaved",
+  );
 });
 
 test("does not guess between two records with the same name", async () => {

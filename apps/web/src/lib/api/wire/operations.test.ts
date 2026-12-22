@@ -538,7 +538,13 @@ it.each([
     "Case_Number",
     30,
   ],
-  ["Solutions", { Solution_Title: "Wire solution" }, "Solution_Title", "Solution_Number", 20],
+  [
+    "Solutions",
+    { Solution_Title: "Wire solution", Question: "Q", Answer: "A" },
+    "Solution_Title",
+    "Solution_Number",
+    20,
+  ],
 ] as const)(
   "serves %s through the generic metadata and CRUD operations",
   async (module, row, title, number, fieldCount) => {

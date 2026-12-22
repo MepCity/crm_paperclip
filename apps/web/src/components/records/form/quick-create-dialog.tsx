@@ -1,0 +1,170 @@
+"use client";
+
+import type {
+  FieldDefinition,
+  FieldValue,
+  ModuleApiName,
+  ModuleMetadata,
+  RecordData,
+} from "@crm/core/records";
+import { useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useCreateRecord, useUsers } from "@/lib/api/client/hooks";
+import { FieldInput } from "./field-input";
+import { formPayload, initialFormValues } from "./form-model";
+import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
+import { validateRecordForm } from "./form-validation";
+
+/** The layout's quick-create fields plus whatever else a save would be refused without. */
+export function quickCreateFields(metadata: ModuleMetadata): FieldDefinition[] {
+  return metadata.fields.filter(
+    (field) =>
+      !field.readOnly &&
+      field.dataType !== "ownerlookup" &&
+      (field.views.quickCreate || (field.required && field.views.create)),
+  );
+}
+
+/** Records that need line items cannot be made from a few fields. */
+export function canQuickCreate(metadata: ModuleMetadata): boolean {
+  const fields = quickCreateFields(metadata);
+  return fields.length > 0 && fields.every((field) => field.dataType !== "subform");
+}
+
+function startValues(
+  metadata: ModuleMetadata,
+  nameField: string,
+  typed: string,
+): Record<string, FieldValue> {
+  const text = typed.trim();
+  if (!text) return {};
+  if (nameField !== "Full_Name") return { [nameField]: text };
+  const parts = text.split(/\s+/);
+  const last = parts.pop() ?? "";
+  const hasFirst = metadata.fields.some((field) => field.apiName === "First_Name");
+  return hasFirst && parts.length
+    ? { First_Name: parts.join(" "), Last_Name: last }
+    : { Last_Name: text };
+}
+
+/** Creates a record from inside a record picker, so the form that opened it stays as it is. */
+export function QuickCreateDialog({
+  module,
+  metadata: rawMetadata,
+  nameField,
+  initialName,
+  onCreated,
+  onCancel,
+}: {
+  module: ModuleApiName;
+  metadata: ModuleMetadata;
+  nameField: string;
+  initialName: string;
+  onCreated: (record: RecordData) => void;
+  onCancel: () => void;
+}) {
+  const t = useUiTranslations();
+  const metadata = useMetadataDisplayAdapter().adaptModule(rawMetadata);
+  const fields = quickCreateFields(metadata);
+  const users = useUsers();
+  const create = useCreateRecord(module);
+  const titleId = useId();
+  const saving = useRef(false);
+  const [values, setValues] = useState<Record<string, FieldValue>>(() =>
+    initialFormValues(fields, startValues(metadata, nameField, initialName)),
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [banner, setBanner] = useState<string | null>(null);
+
+  const save = async () => {
+    if (saving.current) return;
+    const invalid = validateRecordForm(
+      fields,
+      values,
+      (field) => field.label,
+      (label) => t("records.form.fieldRequired", { field: label }),
+    );
+    setErrors(invalid);
+    setBanner(null);
+    if (Object.keys(invalid).length) return;
+    saving.current = true;
+    try {
+      onCreated(await create.mutateAsync(formPayload(fields, values)));
+    } catch (error) {
+      const byField = formSaveFieldErrors(error) ?? {};
+      setErrors(byField);
+      const hidden = Object.entries(byField)
+        .filter(([name]) => !fields.some((field) => field.apiName === name))
+        .map(([, message]) => message);
+      setBanner(formSaveBannerMessage(error) ?? (hidden.join(" ") || null));
+    } finally {
+      saving.current = false;
+    }
+  };
+
+  return (
+    <TopAlignedModal
+      isOpen
+      isDismissable={false}
+      aria-labelledby={titleId}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      {/* React submits bubble through portals: this form must not submit the one behind it. */}
+      <form
+        noValidate
+        className="flex max-h-dvh flex-col gap-4 overflow-y-auto px-8 py-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void save();
+        }}
+      >
+        <h2 id={titleId} className="text-xl font-bold text-text-strong">
+          {t("records.form.createTitle", { module: metadata.singularLabel })}
+        </h2>
+        {banner ? (
+          <p role="alert" className="text-md text-danger">
+            {banner}
+          </p>
+        ) : null}
+        <div className="flex max-w-[480px] flex-col gap-4">
+          {fields.map((field) => (
+            <FieldInput
+              key={field.apiName}
+              field={field}
+              value={values[field.apiName] ?? null}
+              users={users.data?.map((user) => ({
+                id: user.userId,
+                name: user.name,
+                email: user.email,
+              }))}
+              errorMessage={errors[field.apiName]}
+              onChange={(value) => {
+                setValues((current) => ({ ...current, [field.apiName]: value }));
+                setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
+              }}
+            />
+          ))}
+        </div>
+        <div className="flex justify-end gap-3">
+          <Button
+            variant="secondary"
+            size="record"
+            isDisabled={create.isPending}
+            onPress={onCancel}
+          >
+            {t("common.actions.cancel")}
+          </Button>
+          <Button type="submit" size="record" isPending={create.isPending}>
+            {t("common.actions.save")}
+          </Button>
+        </div>
+      </form>
+    </TopAlignedModal>
+  );
+}

@@ -450,6 +450,7 @@ export const campaignsRecordServiceContractModule: RecordServiceContractModuleDe
   pluralLabel: "Campaigns",
   expectedFieldCount: 21,
   buildMinimalValidInput: (extra = {}) => ({
+    Type: "Conference",
     Campaign_Name: "Contract Campaign",
     Description: "Contract marker",
     ...extra,
@@ -519,6 +520,8 @@ export const solutionsRecordServiceContractModule: RecordServiceContractModuleDe
   pluralLabel: "Solutions",
   expectedFieldCount: 20,
   buildMinimalValidInput: (extra = {}) => ({
+    Question: "Example question",
+    Answer: "Example answer",
     Solution_Title: "Example solution",
     ...extra,
   }),
@@ -575,6 +578,7 @@ export const quotesRecordServiceContractModule: RecordServiceContractModuleDefin
   pluralLabel: "Quotes",
   expectedFieldCount: 50,
   buildMinimalValidInput: (extra = {}) => ({
+    Account_Name: { module: "Accounts", id: "500000000000000000" },
     Subject: "Example quote",
     Quoted_Items: [sampleLine],
     ...extra,
@@ -602,6 +606,7 @@ export const invoicesRecordServiceContractModule: RecordServiceContractModuleDef
   pluralLabel: "Invoices",
   expectedFieldCount: 53,
   buildMinimalValidInput: (extra = {}) => ({
+    Account_Name: { module: "Accounts", id: "500000000000000000" },
     Subject: "Example invoice",
     Invoiced_Items: [sampleLine],
     ...extra,

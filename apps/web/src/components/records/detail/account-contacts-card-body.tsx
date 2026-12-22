@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { useModule, useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useModule, useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 
 const LIST_PAGE_SIZE = 100;
@@ -31,6 +31,7 @@ export function AccountContactsCardBody({
 }: AccountContactsCardBodyProps) {
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
+  const ownerNames = useUserNames();
   const moduleQuery = useModule("Contacts");
   const viewsQuery = useViews("Contacts");
   const defaultViewId = useMemo(
@@ -134,7 +135,12 @@ export function AccountContactsCardBody({
                 }
                 return (
                   <td key={field.apiName} className="px-2 py-2 text-text">
-                    <FieldValueView field={field} value={value} format={orgFormat} />
+                    <FieldValueView
+                      field={field}
+                      value={value}
+                      ownerNames={ownerNames}
+                      format={orgFormat}
+                    />
                   </td>
                 );
               })}

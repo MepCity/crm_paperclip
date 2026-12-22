@@ -643,8 +643,12 @@ Closing QA: MEP-453 (Deals form, record detail, stage transitions, earlier modul
   contact and gain the deal, or the account without one; campaign memberships and email links move to
   the contact; tags are copied to every target. A match is offered by company, email or full name, and
   a contact with the same email is preselected because contact emails are unique. A converted lead is
-  read-only and opens its contact. The account's Notes card lists its contacts' and deals' notes with
-  "Show all Notes". Files, tags, closed activities and the preselection have no reference evidence.
+  read-only and opens its contact. The account's Notes card lists its contacts' and deals' notes too; the
+  reference's "Show all Notes" check box is there and starts ticked, so a carried-over note is seen
+  at once and is still stored once. Files, tags, closed activities, the ticked box and the preselection have no reference evidence.
+- **New record from a picker:** "New <record>" opens the quick-create fields plus the required ones,
+  prefilled with the searched text, and selects the saved record. Quotes and invoices need line items
+  and offer no such button.
 - **Leads converted deal:** generic lookup display resolves the registered Deals route; seeded Leads records carry no converted references.
 
 **Interim rules**

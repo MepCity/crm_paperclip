@@ -16,13 +16,14 @@ export interface DeletionManifest {
   graph: readonly { module: string; id: string }[];
 }
 interface Dependencies {
+  userNames?: () => Promise<ReadonlyMap<string, string>>;
   context: OrgContext;
   now: () => Date;
   modules: () => Map<string, FixtureModuleStore>;
   manifests: () => Map<string, DeletionManifest>;
   moduleStore: (module: string) => FixtureModuleStore;
   bundle: (module: string) => FixtureModuleBundle;
-  atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T;
+  atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T | Promise<T>;
   validate: (module: string, record: RecordData) => void;
   validateOwners: (records: readonly RecordData[]) => Promise<void>;
   /** Access decisions of ADR 0017 §7.3; `undefined` = system actor (legacy admin rule). */
@@ -127,7 +128,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     admin();
     const selected = selection(ids);
     if (!selected.length) return;
-    atomic({ module: selected[0]?.entry.module ?? "", mechanism: "purge" }, () => {
+    return atomic({ module: selected[0]?.entry.module ?? "", mechanism: "purge" }, () => {
       const files: RecordData[] = [];
       for (const manifest of selected) {
         for (const ref of manifest.graph) {
@@ -177,6 +178,8 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         throw new ValidationError({ query: ["Choose valid search values."] });
       const range = deletedOnRange(query.deletedOn);
       const actorContains = query.deletedByContains?.toLowerCase();
+      const names = (await deps.userNames?.()) ?? new Map<string, string>();
+      const nameOf = (userId: string) => names.get(userId);
       const entries = [...manifests().values()]
         .filter(visible)
         .map((item) => item.entry)
@@ -186,13 +189,16 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             (!query.name || entry.name.toLowerCase().includes(query.name.toLowerCase())) &&
             (!query.deletedBy || entry.deletedBy === query.deletedBy) &&
             (actorContains === undefined ||
-              entry.deletedBy.toLowerCase().includes(actorContains)) &&
+              (nameOf(entry.deletedBy) ?? entry.deletedBy).toLowerCase().includes(actorContains)) &&
             (!range ||
               (Date.parse(entry.deletedAt) >= range[0] && Date.parse(entry.deletedAt) < range[1])),
         )
         .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt) || a.id.localeCompare(b.id));
       return structuredClone({
-        entries: entries.slice((page - 1) * perPage, page * perPage),
+        entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => {
+          const deletedByName = nameOf(entry.deletedBy);
+          return deletedByName === undefined ? entry : { ...entry, deletedByName };
+        }),
         total: entries.length,
       });
     },
@@ -216,7 +222,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       );
       // Membership resolution can yield. Re-resolve visibility, expiry and graph at commit.
       const current = selection(ids);
-      atomic({ module: current[0]?.entry.module ?? "", mechanism: "restore" }, () => {
+      await atomic({ module: current[0]?.entry.module ?? "", mechanism: "restore" }, () => {
         const restored: { module: string; record: RecordData }[] = [];
         for (const manifest of current) {
           for (const ref of manifest.graph) {
@@ -281,12 +287,12 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     },
     async purge(ids) {
       await refresh();
-      purge(ids);
+      await purge(ids);
     },
     async empty() {
       await refresh();
       admin();
-      purge([...manifests().values()].filter(visible).map((item) => item.entry.id));
+      await purge([...manifests().values()].filter(visible).map((item) => item.entry.id));
     },
   };
 }

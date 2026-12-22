@@ -1,4 +1,4 @@
-import { type FormatOptions, formatDateTime, formatNumber } from "@crm/core/format";
+import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import type { RecordData, RecordService } from "@crm/core/records";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { EMAIL_REPORT_HEADINGS } from "./fixture-port";
@@ -347,7 +347,11 @@ export function createRecordReportsPort(
 export async function executeReport(
   service: RecordService,
   input: import("@crm/core/definitions").ReportInput & { id?: string },
-  options: { now?: () => Date; format?: FormatOptions } = {},
+  options: {
+    now?: () => Date;
+    format?: FormatOptions;
+    ownerNames?: ReadonlyMap<string, string>;
+  } = {},
 ): Promise<ReportDetail> {
   const metadata = await service.getModule(input.module);
   const fields = new Map(metadata.fields.map((field) => [field.apiName, field]));
@@ -369,7 +373,9 @@ export async function executeReport(
         if (value === null || value === undefined || value === "") return "-";
         const field = fields.get(name);
         if (typeof value === "number") return formatNumber(value, format);
-        if (field?.dataType === "date") return String(value);
+        if (field?.dataType === "date") return formatDate(String(value), format);
+        if (field?.dataType === "ownerlookup")
+          return options.ownerNames?.get(String(value)) ?? String(value);
         if (field?.dataType === "datetime") return formatDateTime(String(value), format);
         if (typeof value === "object") return "name" in value ? String(value.name) : "-";
         return String(value);

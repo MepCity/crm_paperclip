@@ -208,7 +208,7 @@ describe("convertLead related data", () => {
       End_DateTime: to,
       Participants: [{ type: "lead", id: lead.id, name: "Related", email: null }],
     });
-    const campaign = await service.create("Campaigns", { Campaign_Name: "Fair" });
+    const campaign = await service.create("Campaigns", { Campaign_Name: "Fair", Type: "Email" });
     const member = await service.create("Campaign_Members", {
       Campaign: ref("Campaigns", campaign.id),
       Lead: who,

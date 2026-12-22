@@ -13,7 +13,7 @@ import {
   useDeleteRecords,
   useRecordList,
   useUpdateRecord,
-  useUsers,
+  useUserNames,
   useViews,
 } from "@/lib/api/client/hooks";
 import { referenceCriteria } from "@/lib/records/parent-activities";
@@ -127,13 +127,13 @@ function NotesPageLoader({
 export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesCardBodyProps) {
   const copy = useUtilityLabel();
   const views = useViews("Notes");
-  const users = useUsers();
+  const userNames = useUserNames();
   const viewId = useMemo(
     () => views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id ?? null,
     [views.data],
   );
   // An account can also list the notes of its contacts and deals.
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(true);
   const rollUpFrom = parentModule === "Accounts" && showAll ? parentRecord.id : null;
   const contacts = useAccountChildren("Contacts", rollUpFrom);
   const deals = useAccountChildren("Deals", rollUpFrom);
@@ -226,7 +226,6 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
   const hasMore =
     pageCount === 1 ? page1MoreRecords : Boolean(extraPages.get(pageCount)?.moreRecords);
   const items = useMemo<NoteListItem[]>(() => {
-    const names = new Map((users.data ?? []).map((member) => [member.userId, member.name]));
     const label = parentLabel(parentModule, parentRecord);
     const href = recordPath(parentModule, parentRecord.id);
     return records.map((record) => {
@@ -238,7 +237,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
       const name =
         by && typeof by === "object" && "name" in by && typeof by.name === "string"
           ? by.name
-          : ((id && names.get(id)) ?? "");
+          : ((id && userNames[id]) ?? "");
       return {
         id: record.id,
         title: text(record.fields.Note_Title),
@@ -254,7 +253,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         canDelete: true,
       };
     });
-  }, [records, users.data, parentModule, parentRecord, recordPath, uploadErrors, parents]);
+  }, [records, userNames, parentModule, parentRecord, recordPath, uploadErrors, parents]);
 
   const fail = useCallback((e: unknown) => {
     setError(e instanceof Error && e.message ? e.message : "Unable to save the note.");

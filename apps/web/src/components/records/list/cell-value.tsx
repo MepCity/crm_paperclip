@@ -6,6 +6,7 @@ import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { BooleanValue } from "../boolean-value";
 import { formatFieldValue } from "../field-format";
 
 export interface CellValueProps {
@@ -75,6 +76,7 @@ function CellContent({
 }: CellValueProps) {
   const contextOrgSlug = useOptionalOrgSlug();
   const effectiveOrgSlug = orgSlug ?? contextOrgSlug ?? undefined;
+  if (field.dataType === "boolean") return <BooleanValue label={field.label} value={value} />;
   // List cells retain the id fallback for references without a display name.
   if (
     field.dataType === "lookup" &&

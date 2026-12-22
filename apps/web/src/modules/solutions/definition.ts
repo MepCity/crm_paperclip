@@ -52,7 +52,7 @@ export const solutionsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isSolutionInlineEditable,
     lastUpdate: formatSolutionsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildAccountsRecordMoreMenuGroups,
+    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Solution"),
     deleteTitle: SOLUTIONS_DELETE_CONFIRM_TITLE,
     deleteMessage: SOLUTIONS_DELETE_CONFIRM_MESSAGE,
     relatedLists: solutionsRelatedLists,

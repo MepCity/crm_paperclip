@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   useAllRecordPages: vi.fn(),
   useUsers: vi.fn(),
   useAccountChildren: () => noChildren,
+  useUserNames: vi.fn(),
 }));
 const noChildren = vi.hoisted(() => []);
 vi.mock("@/lib/api/client/hooks", () => api);
@@ -47,6 +48,9 @@ beforeEach(() => {
     return { ...list, data: list.data?.records };
   });
   api.useUsers.mockImplementation(() => users);
+  api.useUserNames.mockImplementation(() =>
+    Object.fromEntries((users.data ?? []).map((user) => [user.userId, user.name])),
+  );
 });
 
 afterEach(() => {

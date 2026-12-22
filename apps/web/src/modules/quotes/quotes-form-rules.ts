@@ -1,5 +1,6 @@
 import type { FieldValue } from "@crm/core/records";
 import type { FormRules } from "@/components/records/form/form-model";
+import { BILLING_SHIPPING_FORM_RULES } from "@/modules/accounts/accounts-form-rules";
 
 export const QUOTES_FORM_CREATE_TITLE = "Create Quote";
 export const QUOTES_FORM_EDIT_TITLE = "Edit Quote";
@@ -55,10 +56,10 @@ export function buildQuotesFormDefaults(): Record<string, FieldValue> {
 export const quotesFormRules: FormRules = {
   owner: "Owner",
   initialFocus: "Owner",
-  requiredFields: ["Subject", "Account_Name"],
   fallbackColumns: {
     "Quote Information": QUOTES_FORM_INFORMATION_COLUMNS,
   },
+  ...BILLING_SHIPPING_FORM_RULES,
   omitted: QUOTES_FORM_OMITTED_FIELDS,
   defaultValues: buildQuotesFormDefaults,
 };

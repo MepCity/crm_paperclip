@@ -1,9 +1,10 @@
-import { listMembers } from "@crm/core";
+import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   ModuleMetadataReader,
   OrgContext,
+  RecordHistoryEvent,
   RecordHistoryService,
   RecordService,
   TagService,
@@ -33,13 +34,44 @@ export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadat
   });
 }
 
+const USER_FIELD_TYPES = new Set(["ownerlookup"]);
+
+/** Puts people's names where history stored their ids (actor and user-field changes). */
+export function withUserNames(
+  event: RecordHistoryEvent,
+  names: ReadonlyMap<string, string>,
+): RecordHistoryEvent {
+  const named = (value: unknown, fallback: string | null) =>
+    typeof value === "string" ? (names.get(value) ?? fallback) : fallback;
+  return {
+    ...event,
+    actor: { ...event.actor, name: names.get(event.actor.id) ?? event.actor.name },
+    changes: event.changes.map((change) =>
+      USER_FIELD_TYPES.has(change.dataType)
+        ? {
+            ...change,
+            oldDisplay: named(change.old, change.oldDisplay),
+            newDisplay: named(change.new, change.newDisplay),
+          }
+        : change,
+    ),
+  };
+}
+
 /** Read-only record history facade sharing the tenant's record state. */
 export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
-  return createFixtureRecordHistoryService(ctx, {
+  const history = createFixtureRecordHistoryService(ctx, {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
+  return {
+    async list(module, recordId, query) {
+      const page = await history.list(module, recordId, query);
+      const names = await userNameMap(ctx);
+      return { ...page, events: page.events.map((event) => withUserNames(event, names)) };
+    },
+  };
 }
 
 export function getTagService(ctx: OrgContext): TagService {

@@ -7,6 +7,16 @@ import { ItemDetailPanel } from "./item-detail-panel";
 import type { ApprovalDetail } from "./types";
 
 vi.mock("@/lib/api/client/hooks", () => ({
+  useUserNames: () => ({ "usr-1": "Ali Yılmaz", "usr-2": "Zeynep Kaya" }),
+  useModule: () => ({
+    data: {
+      fields: [
+        { apiName: "Deal_Name", label: "Deal Name", dataType: "text" },
+        { apiName: "Amount", label: "Amount", dataType: "currency" },
+        { apiName: "Owner", label: "Deal Owner", dataType: "ownerlookup" },
+      ],
+    },
+  }),
   useUsers: () => ({
     data: [
       { userId: "usr-1", name: "Ali Yılmaz", email: "ali@example.com" },

@@ -29,12 +29,14 @@ import { RecordChoice } from "@/components/ui/record-choice";
 import { TableRadio, TableRadioGroup } from "@/components/ui/table-radio";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useModulePermission } from "@/lib/access";
 import {
   type ClientRecordService,
   useOptionalClientRecordService,
 } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import "./select-record-dialog.css";
 
 interface CommonSelectRecordDialogProps {
@@ -146,6 +148,9 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   const service = recordService ?? clientService;
 
   const [module, setModule] = useState<ModuleApiName>(initialModule);
+  const mayCreate = useModulePermission(module, "create");
+  const [creating, setCreating] = useState(false);
+  const [reload, setReload] = useState(0);
   const [draftId, setDraftId] = useState<string>(selectedId ?? "");
   const [search, setSearch] = useState<string>(initialSearch.trim());
   const [page, setPage] = useState<number>(1);
@@ -190,6 +195,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   }, [module, service]);
 
   // 2. Load records whenever viewId, search, or page changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` asks for the same page again
   useEffect(() => {
     if (!service || !defaultView) return;
     let active = true;
@@ -228,7 +234,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     return () => {
       active = false;
     };
-  }, [module, service, defaultView, search, page]);
+  }, [module, service, defaultView, search, page, reload]);
 
   // Determine columns
   const linkField =
@@ -275,6 +281,25 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     ? effectiveSearchLabel
     : (searchPlaceholder ?? `Search ${pluralLabel}`);
   const newRecordLabel = `New ${singularLabel}`;
+  const canCreate =
+    mayCreate && clientService !== null && metadata !== null && canQuickCreate(metadata);
+  const created = (record: RecordData) => {
+    const reference = {
+      module,
+      id: record.id,
+      name: formatCellText(record.fields[linkField]) || record.id,
+    };
+    setCreating(false);
+    if (props.selection !== "multiple") {
+      props.onDone(reference);
+      return;
+    }
+    setSelected((previous) => new Map(previous).set(record.id, reference));
+    // Reload from the first page, where the new record can be seen.
+    setSearch("");
+    setPage(1);
+    setReload((count) => count + 1);
+  };
 
   const summaryRecord =
     records.find((r) => r.id === draftId) ?? records.find((r) => r.id === selectedId);
@@ -527,6 +552,18 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     </table>
   );
 
+  if (creating && metadata)
+    return (
+      <QuickCreateDialog
+        module={module}
+        metadata={metadata}
+        nameField={linkField}
+        initialName={search}
+        onCreated={created}
+        onCancel={() => setCreating(false)}
+      />
+    );
+
   return (
     <TopAlignedModal
       isOpen
@@ -596,12 +633,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             autoFocus
           />
         </div>
-        {observed ? (
-          <Button variant="secondary" size="md" className="select-record-new">
-            <Icons.plus aria-hidden className="h-(--size-menu-icon) w-(--size-menu-icon)" />
-            {newRecordLabel}
-          </Button>
-        ) : (
+        {observed ? null : (
           <div className="select-user-summary" aria-live="polite">
             {multiple ? (
               <span>{selected.size} selected</span>
@@ -616,6 +648,18 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             )}
           </div>
         )}
+        {canCreate ? (
+          <Button
+            variant="secondary"
+            size="md"
+            className="select-record-new"
+            isDisabled={isSubmitting}
+            onPress={() => setCreating(true)}
+          >
+            <Icons.plus aria-hidden className="h-(--size-menu-icon) w-(--size-menu-icon)" />
+            {newRecordLabel}
+          </Button>
+        ) : null}
       </div>
 
       <div className="select-user-table-wrap select-record-table-wrap">

@@ -4,7 +4,7 @@ import { ArrowLeft, HelpCircle, MoreHorizontal, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useSettingsLabel } from "@/i18n/settings-labels";
-import { MODULE_TABS, SIDEBAR_MODULES } from "./fields-model";
+import { isAllowedSettingsModule, MODULE_TABS, SIDEBAR_MODULES } from "./fields-model";
 import { LayoutEditor } from "./layout-editor";
 import { defaultLayoutRow, type LayoutEditorData, type LayoutRow } from "./layouts-model";
 
@@ -70,13 +70,17 @@ export function LayoutsScreen({
                   >
                     {copy(m)}
                   </span>
-                ) : (
+                ) : isAllowedSettingsModule(m) ? (
                   <Link
                     href={`/crm/${orgSlug}/settings/modules/${encodeURIComponent(m)}/layouts`}
                     className="block px-2 py-2 text-sm text-text-muted hover:text-text"
                   >
                     {copy(m)}
                   </Link>
+                ) : (
+                  <span aria-disabled="true" className="block px-2 py-2 text-sm text-text-muted/60">
+                    {copy(m)}
+                  </span>
                 )}
               </li>
             ))}

@@ -374,8 +374,8 @@ test("observed chrome paints the unexercised picker controls without handlers", 
     expect(screen.getByRole("radio", { name: "Alice Smith" })).toBeTruthy();
   });
 
-  // AF-11.3, AF-11.4, AF-11.13: their actions were never exercised in the reference capture.
-  for (const name of ["New Contact", "Table columns", "Filter"]) {
+  // AF-11.4, AF-11.13: their actions were never exercised in the reference capture.
+  for (const name of ["Table columns", "Filter"]) {
     await user.click(screen.getByRole("button", { name }));
   }
   expect(onDone).not.toHaveBeenCalled();

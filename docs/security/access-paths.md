@@ -184,7 +184,7 @@ Today almost nothing is gated on the client; `role` reaches the UI only as `isAd
 
 ## Findings to carry into ADR 0017
 1. Authorization today is membership + a two-value org role; only members management, customization writes and (stub) documents consult the role.
-2. Records are fixture/in-memory; the engine must be written as a decorator over `RecordService` and the query compiler, not as RLS, until a database record store exists.
+2. Records are queried in memory (stored since ADR 0020); the engine must be written as a decorator over `RecordService` and the query compiler, not as RLS, until a database record store exists.
 3. Every list/count/summarize/search/export/report path must share the row filter, or owner/sharing rules leak through aggregates.
 4. Bypass services listed in section 3 must be moved behind the engine in the same change.
 5. Shared-view writes, tag catalogue, recycle bin and dashboard/report actions are privileged operations with no admin check today.

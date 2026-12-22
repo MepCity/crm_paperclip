@@ -487,7 +487,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
       </div>
       <aside className="mt-[52px] w-[300px] shrink-0 border-l border-panel-border px-4 py-2">
         <h2 className="text-md font-semibold">{t("records.convert.quickLinks")}</h2>
-        <p className="mt-3 text-md text-primary">{t("records.convert.conversionMapping")}</p>
+        <p className="mt-3 text-md text-text-muted">{t("records.convert.conversionMapping")}</p>
         <Button variant="ghost" laterModule="P3" className="mt-2">
           <Icons.help aria-hidden className="size-4" />
           {t("shell.help")}

@@ -6,7 +6,7 @@ import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { useModule, useRecordList, useUsers, useViews } from "@/lib/api/client/hooks";
+import { useModule, useRecordList, useUserNames, useUsers, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 
 const LIST_PAGE_SIZE = 100;
@@ -51,11 +51,7 @@ export function CampaignChildCampaignsCardBody({
     () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
     [moduleQuery.data?.fields],
   );
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of usersQuery.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [usersQuery.data]);
+  const ownerNames = useUserNames();
   const rows = list.data?.records ?? [];
 
   if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading || usersQuery.isLoading) {

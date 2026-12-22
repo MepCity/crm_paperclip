@@ -7,6 +7,8 @@ export interface RecycleBinEntry {
   recordId: RecordId;
   name: string;
   deletedBy: string;
+  /** Display name of `deletedBy`; absent when the service has no user directory. */
+  deletedByName?: string;
   deletedAt: string;
   expiresAt: string;
 }
