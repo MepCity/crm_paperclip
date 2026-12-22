@@ -33,11 +33,13 @@ test("Company Details opens from settings with read-only controls and menu desti
   }
   await settingsNav.getByRole("link", { name: "Company Details", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/company-details$`));
-  await expect(main.getByRole("heading", { name: "Example Company" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: org.name })).toBeVisible();
   await expect(main.getByText("Time Zone", { exact: true })).toBeVisible();
   await expect(main.getByText("(GMT +3:00) Europe/Istanbul")).toBeVisible();
   await expect(main.getByRole("heading", { name: "Team Licenses" })).toBeVisible();
-  for (const name of ["Edit organization details", "Edit access URL", "Get Team User License"]) {
+  // A6-10: the organization's own details, editable by its administrator.
+  await expect(main.getByRole("button", { name: "Edit organization details" })).toBeEnabled();
+  for (const name of ["Edit access URL", "Get Team User License"]) {
     await expect(main.getByRole("button", { name })).toBeDisabled();
   }
   await expect(main.getByRole("button", { name: "Edit time zone" })).toBeEnabled();
@@ -48,5 +50,5 @@ test("Company Details opens from settings with read-only controls and menu desti
       .getByRole("link", { name: "Currencies" }),
   ).toHaveAttribute("href", `/crm/${org.slug}/settings/currencies`);
   await page.reload();
-  await expect(main.getByRole("heading", { name: "Example Company" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: org.name })).toBeVisible();
 });

@@ -2,9 +2,9 @@ import { PageTitle } from "@/components/shell/page-title";
 import { Link } from "@/components/ui/link";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function WebformsHelpPage({
   params,

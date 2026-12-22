@@ -13,6 +13,12 @@ export const GET = apiRoute(
       scope: query.scope,
       cursor: query.cursor,
       limit: pageLimit(query.limit),
+      record: query.record,
+      process: query.process,
+      submitter: query.submitter,
+      from: query.from,
+      to: query.to,
+      sort: query.sort,
     }),
   {
     permission: {

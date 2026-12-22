@@ -30,7 +30,7 @@ function project(family: DefinitionFamily, r: Record<string, unknown>): Definiti
       ...base,
       displayName: String(r.display_name),
       address: String(r.address_normalized),
-      status: "unverified",
+      status: r.status === "verified" ? "verified" : "unverified",
       createdBy: String(r.created_by),
       createdAt: stamp(r.created_at),
     };

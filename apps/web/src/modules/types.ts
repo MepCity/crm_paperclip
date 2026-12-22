@@ -146,6 +146,8 @@ export interface StatusRibbonSectionProps {
   field: FieldDefinition;
   value: string | null;
   onValueChange: (value: string | null | undefined) => void;
+  /** The viewer may not change the record (record access or a pending approval). */
+  readOnly?: boolean;
 }
 
 export type ModuleRecordDetailPaths = {

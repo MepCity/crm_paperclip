@@ -5,7 +5,7 @@ import { titleMetadata } from "@/lib/page-language";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { parseWorkqueuePeriod } from "@/modules/workqueue/periods";
-import { isQueueId, loadQueues } from "@/modules/workqueue/queues";
+import { isQueueId, loadQueue, loadQueueCounts, type QueueData } from "@/modules/workqueue/queues";
 import { Workqueue } from "@/modules/workqueue/workqueue";
 
 export const generateMetadata = titleMetadata("shell.workqueue");
@@ -24,20 +24,21 @@ export default async function WorkqueuePage({
   const period = parseWorkqueuePeriod(periodParam);
   const requested = Number(pageParam ?? 1);
   const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
-  let queues: Awaited<ReturnType<typeof loadQueues>> = [];
-  let accessDenied = false;
-  try {
-    queues = await loadQueues(
-      getRecordService(ctx),
-      getRecordHistoryService(ctx),
-      page,
-      new Date(),
-      { period, timeZone: ctx.timeZone ?? "UTC" },
-    );
-  } catch (error) {
-    if (isAppError(error) && error.code === "forbidden") accessDenied = true;
-    else throw error;
-  }
+  const selected = isQueueId(queue) ? queue : "tasks";
+  const service = getRecordService(ctx);
+  const history = getRecordHistoryService(ctx);
+  const now = new Date();
+  const options = { period, timeZone: ctx.timeZone ?? "UTC" };
+  // Only the chosen queue is read; the others are counted, each on its own.
+  const [counts, opened] = await Promise.all([
+    loadQueueCounts(service, history, now, options),
+    loadQueue(service, history, selected, page, now, options).catch((error: unknown) => {
+      if (isAppError(error) && error.code === "forbidden") return null;
+      throw error;
+    }),
+  ]);
+  const queues: QueueData[] = opened ? [opened] : [];
+  const accessDenied = opened === null;
   const t = await getUiTranslations();
   return (
     <>
@@ -51,9 +52,10 @@ export default async function WorkqueuePage({
         }}
         accessDenied={accessDenied}
         queues={queues}
+        counts={counts}
         page={page}
         period={period}
-        queue={isQueueId(queue) ? queue : "tasks"}
+        queue={selected}
       />
     </>
   );

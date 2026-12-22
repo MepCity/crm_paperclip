@@ -41,3 +41,7 @@ test("Campaign Information follows the spec two-column order", () => {
     "Expected_Response",
   ]);
 });
+
+test("the form refuses an end date before the start date (A5-26)", () => {
+  expect(campaignsFormRules.ranges).toEqual([{ start: "Start_Date", end: "End_Date" }]);
+});

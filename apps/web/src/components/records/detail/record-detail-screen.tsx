@@ -71,6 +71,10 @@ import {
 } from "@/lib/records/record-list-context";
 import { recordNeighborsOnPage } from "@/lib/records/record-neighbors";
 import { openActivityCreate } from "@/modules/activity-add-new";
+import {
+  RecordApprovalNotice,
+  useRecordApproval,
+} from "@/modules/approvals/record-approval-notice";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
@@ -201,6 +205,7 @@ export function RecordDetailScreen({
   const viewsQueryEnabled = listContext === null;
   const moduleQuery = useModule(moduleApiName);
   const recordQuery = useRecord(moduleApiName, recordId);
+  const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -431,8 +436,16 @@ export function RecordDetailScreen({
   // ADR 0017 §8: profile ∧ `$access`; hidden, not disabled. No provider = nothing gated.
   const moduleFlags = permissions?.modules[moduleApiName];
   const recordAccess = (displayRecord as { $access?: RecordAccess }).$access;
-  const canEdit = (moduleFlags?.edit ?? true) && recordAllows(recordAccess, "edit");
-  const canDelete = (moduleFlags?.delete ?? true) && recordAllows(recordAccess, "delete");
+  // ADR 0018 §5: a pending approval leaves edit to approvers and administrators, delete to
+  // administrators; the controls the lock would refuse are not offered.
+  const canEdit =
+    (moduleFlags?.edit ?? true) &&
+    recordAllows(recordAccess, "edit") &&
+    (approval?.canEdit ?? true);
+  const canDelete =
+    (moduleFlags?.delete ?? true) &&
+    recordAllows(recordAccess, "delete") &&
+    (approval?.canDelete ?? true);
   const canCreate = moduleFlags?.create ?? true;
   const canChangeOwner = (moduleFlags?.changeOwner ?? true) && canEdit;
   const canConvert = (moduleFlags?.convert ?? true) && canEdit;
@@ -495,6 +508,7 @@ export function RecordDetailScreen({
               : null
           }
         >
+          {approval ? <RecordApprovalNotice approval={approval} /> : null}
           {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
           {statusField && StatusSection ? (
             <StatusSection
@@ -503,6 +517,7 @@ export function RecordDetailScreen({
               field={statusField}
               value={displayStatus}
               onValueChange={setStatusOverride}
+              readOnly={!canEdit}
             />
           ) : null}
           <InlineEditProvider

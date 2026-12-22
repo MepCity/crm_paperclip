@@ -20,7 +20,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import type { ActionState } from "@/lib/action";
 import { fixtureCompanyDetailsPort } from "./fixture-port";
-import type { CompanyDetails, CompanyDetailsPort } from "./port";
+import type { CompanyDetails, CompanyDetailsInput, CompanyDetailsPort } from "./port";
 
 const tabs = [
   "Company Details",
@@ -37,18 +37,30 @@ export function CompanyDetailsScreen({
   timeZone,
   onSaveTimeZone,
   port = fixtureCompanyDetailsPort,
+  details: stored,
+  onSaveDetails,
 }: {
   orgSlug: string;
   /** The organization's stored zone. */
   timeZone: string;
   onSaveTimeZone(timeZone: string): Promise<ActionState>;
   port?: CompanyDetailsPort;
+  /** The organization's stored details (A6-10); without them the port is read. */
+  details?: CompanyDetails;
+  /** Saves the name and contact data; without it the identity pencil stays disabled. */
+  onSaveDetails?(input: CompanyDetailsInput): Promise<ActionState>;
 }) {
   const copy = useSettingsLabel();
-  const [details, setDetails] = useState<CompanyDetails | null>(null);
+  const router = useRouter();
+  const [details, setDetails] = useState<CompanyDetails | null>(stored ?? null);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   useEffect(() => {
+    if (stored) {
+      setDetails(stored);
+      return;
+    }
     let live = true;
     setDetails(null);
     setError(false);
@@ -64,7 +76,7 @@ export function CompanyDetailsScreen({
     return () => {
       live = false;
     };
-  }, [port]);
+  }, [port, stored]);
 
   async function copyAccessUrl() {
     if (!details) return;
@@ -109,7 +121,20 @@ export function CompanyDetailsScreen({
         </p>
       ) : (
         <div className="space-y-10 p-8 text-md">
-          <section aria-label={copy("Organization identity")} className="flex gap-8">
+          {editing && onSaveDetails ? (
+            <CompanyDetailsForm
+              details={details}
+              onSave={onSaveDetails}
+              onDone={(saved) => {
+                setEditing(false);
+                if (saved) router.refresh();
+              }}
+            />
+          ) : null}
+          <section
+            aria-label={copy("Organization identity")}
+            className={`flex gap-8 ${editing ? "hidden" : ""}`}
+          >
             <div
               aria-hidden="true"
               className="flex size-24 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-text-muted"
@@ -119,7 +144,10 @@ export function CompanyDetailsScreen({
             <div className="min-w-0">
               <div className="flex items-center gap-3">
                 <h2 className="break-words text-lg font-semibold">{details.name}</h2>
-                <EditButton label={copy("Edit organization details")} />
+                <EditButton
+                  label={copy("Edit organization details")}
+                  onPress={onSaveDetails ? () => setEditing(true) : undefined}
+                />
               </div>
               <p className="mt-1 text-text-muted">
                 {copy("Org ID")}: <span className="text-text">{details.displayId}</span>
@@ -274,9 +302,102 @@ function TimeZoneSetting({
   );
 }
 
-function EditButton({ label }: { label: string }) {
+const FIELDS = [
+  ["email", "Email", "email"],
+  ["phone", "Phone", "tel"],
+  ["mobile", "Mobile", "tel"],
+  ["fax", "Fax", "tel"],
+  ["website", "Website", "url"],
+  ["address", "Address", "text"],
+] as const;
+
+/** Name and contact data of the organization; the server checks and stores them (A6-10). */
+function CompanyDetailsForm({
+  details,
+  onSave,
+  onDone,
+}: {
+  details: CompanyDetails;
+  onSave(input: CompanyDetailsInput): Promise<ActionState>;
+  onDone(saved: boolean): void;
+}) {
+  const copy = useSettingsLabel();
+  const t = useUiTranslations();
+  const [draft, setDraft] = useState<CompanyDetailsInput>({
+    name: details.name,
+    email: details.email ?? "",
+    phone: details.phone ?? "",
+    mobile: details.mobile ?? "",
+    fax: details.fax ?? "",
+    website: details.website ?? "",
+    address: details.address ?? "",
+  });
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; fields: Record<string, string[]> }>();
+  async function save() {
+    setPending(true);
+    setFailure(undefined);
+    const result = await onSave(draft).catch(() => null);
+    setPending(false);
+    if (result?.status === "success") onDone(true);
+    else
+      setFailure({
+        message: result?.status === "error" ? result.message : t("settings.saveError"),
+        fields: result?.status === "error" ? (result.fieldErrors ?? {}) : {},
+      });
+  }
+  const field = (key: keyof CompanyDetailsInput, label: string, type: string) => (
+    <label key={key} className="flex flex-col gap-1 text-sm font-semibold text-text">
+      {label}
+      <input
+        type={type}
+        name={key}
+        value={draft[key] ?? ""}
+        disabled={pending}
+        aria-invalid={failure?.fields[key] ? true : undefined}
+        onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
+        className="rounded-md border border-control-border bg-surface px-3 py-2 text-md font-normal"
+      />
+      {failure?.fields[key]?.map((message) => (
+        <span key={message} className="text-sm font-normal text-danger">
+          {message}
+        </span>
+      ))}
+    </label>
+  );
   return (
-    <Button variant="icon" aria-label={label} isDisabled>
+    <form
+      aria-label={copy("Edit organization details")}
+      className="grid max-w-2xl grid-cols-1 gap-4 md:grid-cols-2"
+      // The server checks every field and names what is wrong, in the interface language.
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      {field("name", t("settings.companyDetails.name"), "text")}
+      {FIELDS.map(([key, label, type]) => field(key, copy(label), type))}
+      {failure ? (
+        <p role="alert" className="text-sm text-danger md:col-span-2">
+          {failure.message}
+        </p>
+      ) : null}
+      <div className="flex gap-3 md:col-span-2">
+        <Button type="submit" isPending={pending}>
+          {t("common.actions.save")}
+        </Button>
+        <Button variant="secondary" isDisabled={pending} onPress={() => onDone(false)}>
+          {t("common.actions.cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function EditButton({ label, onPress }: { label: string; onPress?: () => void }) {
+  return (
+    <Button variant="icon" aria-label={label} isDisabled={!onPress} onPress={onPress}>
       <Pencil aria-hidden="true" className="size-4" />
     </Button>
   );

@@ -156,6 +156,18 @@ export type ApproverOptions = {
   groups: UserRef[];
 };
 
+/** The open approval of one record as its page shows it (ADR 0018 §5). */
+export type RecordApprovalStatus = {
+  requestId: string;
+  processName: string;
+  submittedAt: string;
+  /** Who still has to decide the current step. */
+  approvers: UserRef[];
+  /** What the lock leaves the viewer: administrators and current approvers may edit. */
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
 export type ApprovalListItem = {
   id: string;
   kind: ProcessKind;

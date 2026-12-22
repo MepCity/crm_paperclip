@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { supportsListPrint, supportsRecordPrint } from "@/components/records/print/print-modules";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { PageTitle } from "@/components/shell/page-title";
+import type { MessageKey } from "@/i18n/catalogs";
 import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
+import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { resolveCreatePrefillParams } from "./create-prefill-params";
@@ -30,9 +32,15 @@ export function requireModuleScreen(tab: string) {
   return definition;
 }
 
+/** Catalog key of a module page's tab title: the module's plural name. */
+export function moduleTitleKey(apiName: string): MessageKey {
+  return `metadata.modules.${apiName}.plural` as MessageKey;
+}
+
 export async function modulePageMetadata({ params }: RouteProps) {
   const { moduleTab } = await params;
-  return { title: requireModuleScreen(moduleTab).pageTitle };
+  const definition = requireModuleScreen(moduleTab);
+  return titleMetadata(moduleTitleKey(definition.apiName), definition.pageTitle)();
 }
 
 /**

@@ -9,8 +9,9 @@ import {
 import { formatDate } from "@crm/core/format";
 import { PageTitle } from "@/components/shell/page-title";
 import { loadOrganizationFormat } from "@/lib/format-settings";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { shellPageTitle } from "@/lib/shell-page-title";
 import { UsersScreen } from "@/modules/settings-access/users-screen";
 import {
   changeMemberRoleAction,
@@ -18,7 +19,7 @@ import {
   removeMemberAction,
 } from "../members/actions";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function UsersSettingsPage({
   params,

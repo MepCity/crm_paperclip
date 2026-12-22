@@ -1,6 +1,8 @@
 import { Alert } from "@/components/ui/alert";
 import { Link } from "@/components/ui/link";
-import { pageTranslations } from "@/lib/page-language";
+import { pageTranslations, titleMetadata } from "@/lib/page-language";
+
+export const generateMetadata = titleMetadata("shell.pageNotFound");
 
 export default async function NotFound() {
   const t = await pageTranslations();

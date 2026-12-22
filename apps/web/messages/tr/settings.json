@@ -348,5 +348,8 @@
     "choose": "{field} için {target} alanı",
     "saved": "Eşleme kaydedildi.",
     "back": "Müşteri Adayı Alanlarına Dön"
+  },
+  "companyDetails": {
+    "name": "Şirket Adı"
   }
 }

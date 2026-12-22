@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { markOrganizationAddressVerified } from "@crm/core/testing";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { assertNoPageErrors, expect, ignoreFailedResponses, test } from "./support/test";
@@ -25,6 +26,11 @@ test.describe("Portals Setup Member Screens (ADR 0019a §6)", () => {
       .fill("support@mepcity.test");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // A6-13: the page says plainly that the address cannot send until a provider verifies it.
+    await expect(
+      page.getByText("Not verified. An address can be verified only once"),
+    ).toBeVisible();
+    await markOrganizationAddressVerified(org.slug, "support@mepcity.test");
 
     // 1. Navigate to Portals settings
     await page.goto(`/crm/${org.slug}/settings/portals`);

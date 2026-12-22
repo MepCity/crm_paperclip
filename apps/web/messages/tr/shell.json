@@ -120,5 +120,15 @@
   "profiles": "Profiller",
   "roles": "Roller ve Paylaşım",
   "field-permissions": "Alan İzinleri",
-  "usersAndControl": "Kullanıcılar ve Denetim"
+  "usersAndControl": "Kullanıcılar ve Denetim",
+  "remindersWindow": {
+    "title": "Anımsatıcılar",
+    "minimise": "Küçült",
+    "expand": "Genişlet",
+    "close": "Kapat",
+    "dismiss": "Sonlandır",
+    "dismissNamed": "Sonlandır: {title}",
+    "empty": "Zamanı gelen anımsatıcı yok.",
+    "dismissFailed": "Anımsatıcı sonlandırılamadı. Yeniden deneyin."
+  }
 }

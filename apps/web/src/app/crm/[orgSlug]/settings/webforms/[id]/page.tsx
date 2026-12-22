@@ -2,11 +2,11 @@ import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireFound } from "@/lib/access/require-found";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { getWebforms } from "@/lib/webforms";
 import { WebformBuilderScreen } from "@/modules/webforms/webform-builder-screen";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function WebformDetailPage({
   params,

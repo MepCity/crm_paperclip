@@ -257,4 +257,54 @@ describe("MyJobsScreen", () => {
       expect.any(AbortSignal),
     );
   });
+
+  it("gives the Approvals tab its filter panel, sort and history link", async () => {
+    const user = userEvent.setup();
+    render(<MyJobsScreen orgSlug="test-org" />);
+    expect(screen.queryByRole("link", { name: "Approval History" })).toBeNull();
+    expect(screen.queryByTestId("approval-filter-panel")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: /Approvals/ }));
+
+    expect(screen.getByRole("link", { name: "Approval History" }).getAttribute("href")).toBe(
+      "/crm/test-org/tab/Approvals/history?type=approval",
+    );
+    const panel = screen.getByTestId("approval-filter-panel");
+    expect(panel.textContent).toContain("Submitted On");
+    expect(panel.textContent).toContain("Approval Process Name");
+    expect(panel.textContent).toContain("Requester Name");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "record_asc");
+    expect(api.fetchQueue).toHaveBeenLastCalledWith(
+      "test-org",
+      expect.objectContaining({ type: "approval", sort: "record_asc" }),
+      expect.any(AbortSignal),
+    );
+
+    await user.type(screen.getByLabelText("Record Name"), "Mega");
+    await user.type(screen.getByLabelText("Approval Process Name"), "Satış");
+    await user.selectOptions(screen.getByLabelText("Requester Name"), "u2");
+    // Typing alone asks nothing; Apply does.
+    expect(api.fetchQueue).not.toHaveBeenLastCalledWith(
+      "test-org",
+      expect.objectContaining({ record: "Mega" }),
+      expect.any(AbortSignal),
+    );
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(api.fetchQueue).toHaveBeenLastCalledWith(
+      "test-org",
+      expect.objectContaining({
+        type: "approval",
+        record: "Mega",
+        process: "Satış",
+        submitter: "u2",
+        sort: "record_asc",
+      }),
+      expect.any(AbortSignal),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    const last = vi.mocked(api.fetchQueue).mock.lastCall?.[1];
+    expect(last?.record).toBeUndefined();
+    expect(last?.submitter).toBeUndefined();
+  });
 });

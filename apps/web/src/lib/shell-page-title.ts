@@ -1,22 +1,21 @@
-import type { Metadata } from "next";
+import { english } from "@/i18n/catalogs";
 import { getModuleScreens } from "@/modules/registry";
 
-/** Toolbar titles shared by PageTitle and route metadata. */
+/**
+ * English toolbar titles that `PageTitle` translates; browser tab titles come from
+ * `titleMetadata` in `page-language.ts`.
+ */
 export const shellPageTitle = {
-  home: "Home",
-  settings: "Settings",
-  myJobs: "My Jobs",
-  recycleBin: "Recycle Bin",
+  home: english.shell.home,
+  settings: english.shell.settings,
+  myJobs: english.shell["my-jobs"],
+  recycleBin: english.shell["recycle-bin"],
   ...Object.fromEntries(
     getModuleScreens().map((definition) => [definition.navigation.id, definition.pageTitle]),
   ),
-  loading: "Loading",
-  pageNotFound: "Page not found",
-  somethingWentWrong: "Something went wrong",
+  loading: english.shell.loading,
+  pageNotFound: english.shell.pageNotFound,
+  somethingWentWrong: english.shell.somethingWentWrong,
 } as const;
 
 export type ShellPageTitle = (typeof shellPageTitle)[keyof typeof shellPageTitle];
-
-export function shellPageMetadata(title: ShellPageTitle): Metadata {
-  return { title };
-}

@@ -203,8 +203,9 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(ths.nth(1)).toContainText("Due Date");
   await expect(ths.nth(2)).toContainText("Status");
   await expect(ths.nth(3)).toContainText("Priority");
-  await expect(page.getByRole("columnheader", { name: "Related To" })).toHaveCount(0);
-  await expect(page.getByRole("columnheader", { name: "Contact Name" })).toHaveCount(0);
+  // A3-15: the Tasks queue shows the lookups of its view.
+  await expect(page.getByRole("columnheader", { name: "Related To" })).toHaveCount(1);
+  await expect(page.getByRole("columnheader", { name: "Contact Name" })).toHaveCount(1);
 
   // WD03 & WD08: Activity edit/delete/complete and record field updates/email/convert stay unavailable
   await expect(table.locator("input[type='checkbox']")).toHaveCount(0);
@@ -292,8 +293,9 @@ test("Workqueue keeps developer controls hidden and aligns queue labels, icons a
     .locator(".workqueue-label");
   await expect(longLabel).toHaveCSS("white-space", "nowrap");
   await expect(longLabel).toHaveCSS("text-overflow", "ellipsis");
-  await expect(page.getByRole("columnheader", { name: "Related To" })).toHaveCount(0);
-  await expect(page.getByRole("columnheader", { name: "Contact Name" })).toHaveCount(0);
+  // A3-15: the Tasks queue shows the lookups of its view.
+  await expect(page.getByRole("columnheader", { name: "Related To" })).toHaveCount(1);
+  await expect(page.getByRole("columnheader", { name: "Contact Name" })).toHaveCount(1);
   await expect(page.getByRole("columnheader", { name: "Priority", exact: true })).toBeVisible();
   await expect(page.getByText(/^Late by \d+ days?$/).first()).toBeVisible();
   if (process.env.WORKQUEUE_SCREENSHOT_DIR) {

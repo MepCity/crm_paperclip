@@ -1,10 +1,15 @@
 import type { FeedItem } from "@crm/core/feeds";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { textToFeedHtml } from "./feed-composer";
 import { FeedItemCard } from "./feed-item-card";
+
+vi.mock("./feed-composer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./feed-composer")>()),
+  FeedComposer: () => null,
+}));
 
 afterEach(cleanup);
 
@@ -41,6 +46,40 @@ describe("FeedItemCard", () => {
     expect(screen.getByText("Ada")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Like" }));
     await waitFor(() => expect(h.onLike).toHaveBeenCalledWith(post, true));
+  });
+
+  test("asks before deleting a post and deletes only on yes (A5-28)", async () => {
+    const h = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Delete this post?")).toBeTruthy();
+    expect(h.onDelete).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(h.onDelete).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    await waitFor(() => expect(h.onDelete).toHaveBeenCalledWith(post));
+  });
+
+  test("asks before deleting a comment", async () => {
+    const comment = {
+      id: "c1",
+      author: { id: "u1", name: "Ada" },
+      body: "<p>First</p>",
+      createdAt: "2026-01-01T11:00:00.000Z",
+      editedAt: null,
+      likeCount: 0,
+      likedByMe: false,
+    };
+    const h = setup({ ...post, commentCount: 1, comments: [comment] } as FeedItem);
+    const deletes = screen.getAllByRole("button", { name: "Delete" });
+    await userEvent.click(deletes[deletes.length - 1] as HTMLElement);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Delete this comment?")).toBeTruthy();
+    expect(h.onDeleteComment).not.toHaveBeenCalled();
   });
 
   test("only the author sees delete", () => {

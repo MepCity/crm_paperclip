@@ -1,11 +1,12 @@
 import { PageTitle } from "@/components/shell/page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { shellPageTitle } from "@/lib/shell-page-title";
 import { RolesScreen } from "@/modules/settings-access/roles-screen";
 import { TabbedSettingsPage } from "@/modules/settings-access/settings-tabs";
 import { AccessPage } from "@/server/access/page-gate";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function RolesPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;

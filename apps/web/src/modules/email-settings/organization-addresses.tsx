@@ -124,12 +124,18 @@ export function OrganizationAddresses({
                 <td className="p-3">{row.displayName}</td>
                 <td className="p-3">{row.address}</td>
                 <td className="p-3">
-                  <span className="text-accent-orange">
-                    {t("modules.definitionWrites.unverified")}
-                  </span>
-                  <p className="mt-1 text-sm text-text-muted">
-                    {t("modules.definitionWrites.verificationPending")}
-                  </p>
+                  {row.status === "verified" ? (
+                    <span>{t("modules.definitionWrites.verified")}</span>
+                  ) : (
+                    <>
+                      <span className="text-accent-orange">
+                        {t("modules.definitionWrites.unverified")}
+                      </span>
+                      <p className="mt-1 text-sm text-text-muted">
+                        {t("modules.definitionWrites.verificationPending")}
+                      </p>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}

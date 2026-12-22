@@ -3,11 +3,11 @@ import { getUiTranslations } from "@/i18n/request";
 import { requireFound } from "@/lib/access/require-found";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { getWebforms } from "@/lib/webforms";
 import { WebformAnalyticsScreen } from "@/modules/webforms/webform-analytics-screen";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function WebformAnalyticsPage({
   params,

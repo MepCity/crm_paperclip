@@ -49,6 +49,7 @@ import {
   type Page,
   type ProcessKind,
   type ProcessStep,
+  type RecordApprovalStatus,
   type RequestStatus,
   type UserRef,
 } from "./types";
@@ -138,6 +139,35 @@ function listItem(row: Row): ApprovalListItem {
   };
 }
 
+export const QUEUE_SORTS = [
+  "submitted_desc",
+  "submitted_asc",
+  "record_asc",
+  "record_desc",
+] as const;
+type QueueSort = (typeof QUEUE_SORTS)[number];
+
+function encodeNameCursor(label: string, id: string): string {
+  return Buffer.from(JSON.stringify(["n", label, id])).toString("base64url");
+}
+
+function decodeNameCursor(cursor: string): [string, string] {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (
+      Array.isArray(parsed) &&
+      parsed[0] === "n" &&
+      typeof parsed[1] === "string" &&
+      typeof parsed[2] === "string" &&
+      isUuid(parsed[2])
+    )
+      return [parsed[1], parsed[2]];
+  } catch {
+    // Falls through to the validation error.
+  }
+  throw new ValidationError({ cursor: ["The page cursor is not valid."] });
+}
+
 /** Id of the action a record write leaves behind; the same for a repeated delivery. */
 function submissionId(event: RecordWriteEvent): string | null {
   return event.eventId ? derivedId("approval", event.eventId) : null;
@@ -200,6 +230,48 @@ export class ApprovalService {
       return rows.some((row) => !row.is_approver);
     });
     if (locked) throw new RecordLockedForApprovalError();
+  }
+
+  /**
+   * The open approval of a record, or null. The caller has already checked that the viewer may
+   * read the record; the rights follow the same rule as {@link assertEditable}.
+   */
+  async recordStatus(
+    ctx: OrgContext,
+    module: string,
+    recordId: string,
+  ): Promise<RecordApprovalStatus | null> {
+    return withOrg(ctx, async (tx) => {
+      const request = rowsOf(
+        await tx.execute(
+          sql`SELECT r.id, r.current_step, r.submitted_at, p.name AS process_name
+              FROM approval_requests r
+              JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
+              WHERE r.organization_id = ${ctx.orgId} AND r.kind = 'approval' AND r.status = 'pending'
+                AND r.record_module = ${module} AND r.record_id = ${recordId}
+              LIMIT 1`,
+        ),
+      )[0];
+      if (!request) return null;
+      const approvers = rowsOf(
+        await tx.execute(
+          sql`SELECT a.user_id, u.name FROM approval_request_approvers a
+              JOIN users u ON u.id = a.user_id
+              WHERE a.organization_id = ${ctx.orgId} AND a.request_id = ${String(request.id)}
+                AND a.step = ${Number(request.current_step)} AND a.state = 'pending'
+              ORDER BY u.name, a.user_id`,
+        ),
+      ).map((row) => ({ id: String(row.user_id), name: String(row.name ?? "") }));
+      const admin = ctx.role === "admin";
+      return {
+        requestId: String(request.id),
+        processName: String(request.process_name ?? ""),
+        submittedAt: iso(request.submitted_at),
+        approvers,
+        canEdit: admin || approvers.some((approver) => approver.id === ctx.userId),
+        canDelete: admin,
+      };
+    });
   }
 
   async afterWrite(ctx: OrgContext, event: RecordWriteEvent): Promise<void> {
@@ -644,6 +716,13 @@ export class ApprovalService {
       scope?: string | undefined;
       cursor?: string | undefined;
       limit?: number | undefined;
+      /** Queue filters of the approvals tab: name parts, the requester and a submit window. */
+      record?: string | undefined;
+      process?: string | undefined;
+      submitter?: string | undefined;
+      from?: string | undefined;
+      to?: string | undefined;
+      sort?: string | undefined;
     },
   ): Promise<Page<ApprovalListItem>> {
     if (params.type === "blueprint" || params.type === "image_validation")
@@ -661,7 +740,32 @@ export class ApprovalService {
     if (scope !== "mine" && scope !== "all")
       throw new ValidationError({ scope: ["Choose mine or all."] });
     const limit = Math.min(Math.max(params.limit ?? APPROVAL_PAGE_SIZE, 1), 50);
-    const after = params.cursor ? decodeCursor(params.cursor) : null;
+    const sort = (params.sort ?? "submitted_desc") as QueueSort;
+    if (!QUEUE_SORTS.includes(sort))
+      throw new ValidationError({ sort: [`Choose one of ${QUEUE_SORTS.join(", ")}.`] });
+    const byName = sort === "record_asc" || sort === "record_desc";
+    const descending = sort === "submitted_desc" || sort === "record_desc";
+    const after = params.cursor
+      ? byName
+        ? decodeNameCursor(params.cursor)
+        : decodeCursor(params.cursor)
+      : null;
+    const when = (value: string | undefined, name: string) => {
+      if (!value) return null;
+      if (Number.isNaN(Date.parse(value)))
+        throw new ValidationError({ [name]: ["Enter a valid date and time."] });
+      return new Date(value).toISOString();
+    };
+    const from = when(params.from, "from");
+    const to = when(params.to, "to");
+    if (params.submitter && !isUuid(params.submitter))
+      throw new ValidationError({ submitter: ["Choose a user of this organization."] });
+    const contains = (value: string | undefined) =>
+      value?.trim() ? `%${value.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+    const recordLike = contains(params.record);
+    const processLike = contains(params.process);
+    const key = byName ? sql`lower(r.record_label)` : sql`r.submitted_at`;
+    const direction = descending ? sql`DESC` : sql`ASC`;
     return withOrg(ctx, async (tx) => {
       if (scope === "all" && !(await isAdmin(tx, ctx))) throw new ForbiddenError();
       const mine = sql`EXISTS (SELECT 1 FROM approval_request_approvers a
@@ -674,8 +778,19 @@ export class ApprovalService {
                 AND ${exact ? sql`r.status = ${status}` : status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
                 AND ${scope === "mine" ? mine : sql`true`}
                 ${params.module ? sql`AND r.record_module = ${params.module}` : sql``}
-                ${after ? sql`AND (r.submitted_at, r.id) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
-              ORDER BY r.submitted_at DESC, r.id DESC LIMIT ${limit + 1}`,
+                ${recordLike ? sql`AND r.record_label ILIKE ${recordLike}` : sql``}
+                ${processLike ? sql`AND p.name ILIKE ${processLike}` : sql``}
+                ${params.submitter ? sql`AND r.submitter_user_id = ${params.submitter}::uuid` : sql``}
+                ${from ? sql`AND r.submitted_at >= ${from}::timestamptz` : sql``}
+                ${to ? sql`AND r.submitted_at < ${to}::timestamptz` : sql``}
+                ${
+                  after
+                    ? descending
+                      ? sql`AND (${key}, r.id) < (${byName ? sql`${after[0]}` : sql`${after[0]}::timestamptz`}, ${after[1]}::uuid)`
+                      : sql`AND (${key}, r.id) > (${byName ? sql`${after[0]}` : sql`${after[0]}::timestamptz`}, ${after[1]}::uuid)`
+                    : sql``
+                }
+              ORDER BY ${key} ${direction}, r.id ${direction} LIMIT ${limit + 1}`,
         ),
       );
       const page = rows.slice(0, limit);
@@ -684,7 +799,9 @@ export class ApprovalService {
         items: page.map(listItem),
         nextCursor:
           rows.length > limit && last
-            ? encodeCursor(iso(last.submitted_at), String(last.id))
+            ? byName
+              ? encodeNameCursor(String(last.record_label ?? "").toLowerCase(), String(last.id))
+              : encodeCursor(iso(last.submitted_at), String(last.id))
             : null,
       };
     });

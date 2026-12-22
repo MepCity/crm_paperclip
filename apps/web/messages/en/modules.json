@@ -227,7 +227,12 @@
     "attachmentFailed": "The attachment could not be stored or read. Please try again.",
     "recipientsOf": "{field} recipients",
     "noRecipient": "(No recipient)",
-    "noSubject": "(No subject)"
+    "noSubject": "(No subject)",
+    "noSubjectTitle": "Send this message without a subject?",
+    "noBodyTitle": "Send this message without any text?",
+    "emptyTitle": "Send this message without a subject and text?",
+    "emptyMessage": "You can add them now or send the message as it is.",
+    "sendAnyway": "Send anyway"
   },
   "calendar": {
     "calendar": "Calendar",
@@ -1165,7 +1170,7 @@
     "validation": "Check the required fields and filter values.",
     "error": "The request could not be completed. Try again.",
     "unverified": "Unverified",
-    "verificationPending": "Verification is pending. No verification email has been sent.",
+    "verificationPending": "Not verified. An address can be verified only once a mail provider is connected, so no mail is sent from it.",
     "builder": "Report Builder",
     "run": "Run",
     "columns": "Columns",
@@ -1178,7 +1183,8 @@
     "remove": "Remove",
     "backToRules": "Back to Assignment Rules",
     "noFallback": "No default recipient is configured.",
-    "complexFilter": "This report uses nested conditions that this editor cannot change. Your saved filters are preserved."
+    "complexFilter": "This report uses nested conditions that this editor cannot change. Your saved filters are preserved.",
+    "verified": "Verified"
   },
   "webforms": {
     "title": "Webforms",

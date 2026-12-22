@@ -44,6 +44,7 @@ export function Workqueue({
   orgSlug,
   user,
   queues,
+  counts = {},
   page,
   queue = "tasks",
   period = DEFAULT_WORKQUEUE_PERIOD,
@@ -51,7 +52,10 @@ export function Workqueue({
   accessDenied?: boolean;
   orgSlug: string;
   user: { id: string; name: string; role: string };
+  /** The loaded queues; the page loads only the chosen one. */
   queues: readonly QueueData[];
+  /** Counts of every queue, loaded separately; null when the reader may not open that queue. */
+  counts?: Partial<Record<QueueId, number | null>>;
   page: number;
   /** The queue named by the address, so that a reload and the back button keep it. */
   queue?: QueueId;
@@ -96,30 +100,24 @@ export function Workqueue({
     Lowest: "modules.workqueue.values.lowest",
   } as const;
   const columns =
-    data?.columns
-      .map((field) => {
-        const adapted = display.adaptField(definition.module, field);
-        if (definition.module !== "Tasks" || !["Status", "Priority"].includes(field.apiName))
-          return adapted;
-        return {
-          ...adapted,
-          picklist: field.picklist?.map((option) => ({
-            ...option,
-            displayValue:
-              option.storedValue === "Waiting on someone else" &&
-              option.displayValue === "Waiting for input"
-                ? t("modules.workqueue.values.waitingForInput")
-                : option.displayValue === option.storedValue && option.storedValue in valueKeys
-                  ? t(valueKeys[option.storedValue as keyof typeof valueKeys])
-                  : option.displayValue,
-          })),
-        };
-      })
-      .filter(
-        (field) =>
-          selected !== "tasks" ||
-          ["Subject", "Due_Date", "Status", "Priority"].includes(field.apiName),
-      ) ?? [];
+    data?.columns.map((field) => {
+      const adapted = display.adaptField(definition.module, field);
+      if (definition.module !== "Tasks" || !["Status", "Priority"].includes(field.apiName))
+        return adapted;
+      return {
+        ...adapted,
+        picklist: field.picklist?.map((option) => ({
+          ...option,
+          displayValue:
+            option.storedValue === "Waiting on someone else" &&
+            option.displayValue === "Waiting for input"
+              ? t("modules.workqueue.values.waitingForInput")
+              : option.displayValue === option.storedValue && option.storedValue in valueKeys
+                ? t(valueKeys[option.storedValue as keyof typeof valueKeys])
+                : option.displayValue,
+        })),
+      };
+    }) ?? [];
   const base = `/crm/${orgSlug}/workqueue`;
   const periodParam = workqueuePeriodParam(period);
   const periodQuery = periodParam === DEFAULT_WORKQUEUE_PERIOD ? "" : `&period=${periodParam}`;
@@ -153,9 +151,10 @@ export function Workqueue({
   function select(id: QueueId) {
     setSelected(id);
     const href = `${base}?queue=${id}${periodQuery}`;
-    // Page 1 of every queue is already loaded: only the address changes, at once, so that a reload
-    // right after the choice opens the chosen queue.
-    if (page === 1) window.history.replaceState(null, "", href);
+    // A queue already loaded on page 1 only changes the address, at once, so that a reload right
+    // after the choice opens it; any other queue is read when chosen.
+    if (page === 1 && queues.some((loaded) => loaded.id === id))
+      window.history.replaceState(null, "", href);
     else startTransition(() => router.replace(href, { scroll: false }));
   }
   return (
@@ -244,6 +243,7 @@ export function Workqueue({
           <QueueButtons
             section="My Open Activity"
             queues={queues}
+            counts={counts}
             selected={selected}
             onSelect={select}
             selectedRef={selectedQueueRef}
@@ -311,6 +311,7 @@ export function Workqueue({
                 <QueueButtons
                   section={section}
                   queues={queues}
+                  counts={counts}
                   selected={selected}
                   onSelect={select}
                   selectedRef={selectedQueueRef}
@@ -598,6 +599,7 @@ function getQueueLabel(
 function QueueButtons({
   section,
   queues,
+  counts,
   selected,
   onSelect,
   selectedRef,
@@ -605,6 +607,7 @@ function QueueButtons({
 }: {
   section: string;
   queues: readonly QueueData[];
+  counts: Partial<Record<QueueId, number | null>>;
   selected: QueueId;
   onSelect: (id: QueueId) => void;
   selectedRef?: Ref<HTMLButtonElement>;
@@ -614,7 +617,8 @@ function QueueButtons({
     .filter((queue) => queue.section === section)
     .map((queue) => {
       const isSelected = selected === queue.id;
-      const count = queues.find((data) => data.id === queue.id)?.count ?? 0;
+      const loaded = queues.find((data) => data.id === queue.id)?.count;
+      const count = loaded ?? counts[queue.id] ?? 0;
       const label = t ? getQueueLabel(queue.id, t) : queue.label;
       return (
         <Button

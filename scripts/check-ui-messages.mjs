@@ -54,8 +54,63 @@ export function scanSource(source, file = "fixture.tsx") {
     return null;
   };
 
+  // A text cut into literal pieces and glued back (`["Feed", "s"].join("")`, `"Fee" + "ds"`,
+  // `${"Feed"}s`) is still a fixed user-facing text; it belongs in the catalogs.
+  const splitText = (node) => {
+    if (!node) return null;
+    if (node.type === "StringLiteral") return node.value;
+    if (node.type === "TemplateLiteral") {
+      let text = node.quasis[0].value.raw;
+      for (let index = 0; index < node.expressions.length; index += 1) {
+        const part = splitText(node.expressions[index]);
+        if (part === null) return null;
+        text += part + node.quasis[index + 1].value.raw;
+      }
+      return text;
+    }
+    if (node.type === "BinaryExpression" && node.operator === "+") {
+      const left = splitText(node.left);
+      const right = left === null ? null : splitText(node.right);
+      return right === null ? null : left + right;
+    }
+    if (
+      node.type === "CallExpression" &&
+      node.callee?.type === "MemberExpression" &&
+      node.callee.property?.type === "Identifier" &&
+      node.callee.property.name === "join" &&
+      node.callee.object?.type === "ArrayExpression" &&
+      node.callee.object.elements.length > 1 &&
+      node.arguments.length <= 1
+    ) {
+      const separator = node.arguments.length ? splitText(node.arguments[0]) : ",";
+      if (separator === null) return null;
+      const parts = node.callee.object.elements.map((element) =>
+        element?.type === "StringLiteral" ? element.value : null,
+      );
+      return parts.includes(null) ? null : parts.join(separator);
+    }
+    return null;
+  };
+  const isSplit = (node) =>
+    (node.type === "TemplateLiteral" && node.expressions.length > 0) ||
+    (node.type === "BinaryExpression" && node.operator === "+") ||
+    node.type === "CallExpression";
+
   function walk(node) {
     if (!node || typeof node !== "object") return;
+
+    if (isSplit(node)) {
+      const text = splitText(node);
+      // Class lists, paths and keys glued from pieces are not texts a person reads.
+      if (
+        text !== null &&
+        /[A-Z\u00c0-\u00de][a-z\u00df-\u024f]/u.test(text) &&
+        !/[[\]{}=]/.test(text)
+      ) {
+        add(node, text);
+        return;
+      }
+    }
 
     if (node.type === "JSXText") {
       add(node, node.value);

@@ -1,10 +1,11 @@
 import { ImportHistoryScreen } from "@/components/records/transfer/transfer-screens";
 import { PageTitle } from "@/components/shell/page-title";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { shellPageTitle } from "@/lib/shell-page-title";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function ImportHistoryPage({
   params,

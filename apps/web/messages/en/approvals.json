@@ -84,7 +84,24 @@
     "allStatuses": "All Statuses",
     "logs": "Review Logs",
     "noApprovals": "No pending approvals",
-    "noReviews": "No records waiting for review"
+    "noReviews": "No records waiting for review",
+    "approvalHistory": "Approval History",
+    "filter": {
+      "title": "Filter Approvals by",
+      "from": "From",
+      "to": "To",
+      "process": "Approval Process Name",
+      "requester": "Requester Name",
+      "apply": "Apply",
+      "clear": "Clear"
+    },
+    "sort": {
+      "label": "Sort by",
+      "submitted_desc": "Submitted On: newest first",
+      "submitted_asc": "Submitted On: oldest first",
+      "record_asc": "Record Name: A to Z",
+      "record_desc": "Record Name: Z to A"
+    }
   },
   "logs": {
     "title": "Review History",
@@ -99,7 +116,9 @@
       "yesterday": "Yesterday",
       "last7": "Last 7 Days",
       "last30": "Last 30 Days"
-    }
+    },
+    "approvalTitle": "Approval History",
+    "approvalBack": "Back to approvals"
   },
   "detail": {
     "title": "Approval Details",
@@ -227,5 +246,11 @@
       "reviewFields": "Choose at least one field to review.",
       "updates": "Choose a field and a value for every field update."
     }
+  },
+  "recordNotice": {
+    "waiting": "This record is waiting for approval ({process}).",
+    "approvers": "To be decided by: {names}",
+    "noApprovers": "No approver has been found yet; an administrator has to decide.",
+    "locked": "Only the approvers and administrators can change it until the decision."
   }
 }

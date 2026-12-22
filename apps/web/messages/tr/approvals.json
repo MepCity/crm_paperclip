@@ -84,7 +84,24 @@
     "allStatuses": "Tüm Durum",
     "logs": "Gözden Geçirme Günlükleri",
     "noApprovals": "Bekleyen onay yok",
-    "noReviews": "İnceleme Bekleyen Kayıt Yok"
+    "noReviews": "İnceleme Bekleyen Kayıt Yok",
+    "approvalHistory": "Onay Geçmişi",
+    "filter": {
+      "title": "Onayları şuna göre süz",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "process": "Onay İşlemi Adı",
+      "requester": "İstek Sahibi Adı",
+      "apply": "Uygula",
+      "clear": "Temizle"
+    },
+    "sort": {
+      "label": "Sırala",
+      "submitted_desc": "Gönderme tarihi: en yeni önce",
+      "submitted_asc": "Gönderme tarihi: en eski önce",
+      "record_asc": "Kayıt Adı: A'dan Z'ye",
+      "record_desc": "Kayıt Adı: Z'den A'ya"
+    }
   },
   "logs": {
     "title": "Gözden Geçirme Geçmişi",
@@ -99,7 +116,9 @@
       "yesterday": "Dün",
       "last7": "Son 7 Gün",
       "last30": "Son 30 Gün"
-    }
+    },
+    "approvalTitle": "Onay Geçmişi",
+    "approvalBack": "Onaylara dön"
   },
   "detail": {
     "title": "Onay Detayı",
@@ -227,5 +246,11 @@
       "reviewFields": "Gözden geçirilecek en az bir alan seçin.",
       "updates": "Her alan güncellemesi için alan ve değer seçin."
     }
+  },
+  "recordNotice": {
+    "waiting": "Bu kayıt onay bekliyor ({process}).",
+    "approvers": "Karar verecek: {names}",
+    "noApprovers": "Henüz onaylayan bulunamadı; bir yönetici karar vermeli.",
+    "locked": "Karar verilene kadar yalnız onaylayanlar ve yöneticiler değiştirebilir."
   }
 }

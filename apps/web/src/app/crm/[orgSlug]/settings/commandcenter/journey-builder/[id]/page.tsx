@@ -3,10 +3,10 @@ import { getUiTranslations } from "@/i18n/request";
 import { requireFound } from "@/lib/access/require-found";
 import { requireFeatureView } from "@/lib/access/settings-gate";
 import { getJourneys } from "@/lib/journeys";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { JourneyCanvasEditorScreen } from "@/modules/journeys/journey-canvas-editor-screen";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function JourneyCanvasPage({
   params,

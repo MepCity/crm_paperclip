@@ -15,11 +15,13 @@ import type { ApprovalHistoryItem, HistoryMeta } from "./types";
 
 interface ReviewLogsScreenProps {
   orgSlug: string;
+  /** Which history: the review logs (default) or the approval history of the approvals tab. */
+  type?: "approval" | "review";
 }
 
 const TIME_RANGES = ["today", "yesterday", "last7", "last30"] as const;
 
-export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
+export function ReviewLogsScreen({ orgSlug, type = "review" }: ReviewLogsScreenProps) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
@@ -49,10 +51,10 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
   const [timeOpen, setTimeOpen] = useState(false);
 
   useEffect(() => {
-    fetchHistoryMeta(orgSlug, "review")
+    fetchHistoryMeta(orgSlug, type)
       .then(setMeta)
       .catch(() => {});
-  }, [orgSlug]);
+  }, [orgSlug, type]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `t` only words the failure.
   const loadHistory = useCallback(
@@ -89,7 +91,7 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
         setError(null);
         const { from, to } = calculateDates(timeFilter);
         const res = await fetchHistory(orgSlug, {
-          type: "review",
+          type,
           module: moduleFilter || undefined,
           user: userFilter || undefined,
           action: actionFilter || undefined,
@@ -108,7 +110,7 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
         if (request === latest.current) setLoading(false);
       }
     },
-    [orgSlug, timeFilter, moduleFilter, userFilter, actionFilter, timeZone],
+    [orgSlug, type, timeFilter, moduleFilter, userFilter, actionFilter, timeZone],
   );
 
   useEffect(() => {
@@ -187,13 +189,13 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
     <div className="flex flex-col gap-5 px-8 py-6" data-testid="review-logs-screen">
       <div className="flex items-center justify-between">
         <h1 className="text-[28px] font-bold leading-tight text-text">
-          {t("approvals.logs.title")}
+          {type === "approval" ? t("approvals.logs.approvalTitle") : t("approvals.logs.title")}
         </h1>
         <Link
           href={`/crm/${orgSlug}/tab/Approvals`}
           className="text-base font-normal text-primary hover:underline"
         >
-          {t("approvals.logs.back")}
+          {type === "approval" ? t("approvals.logs.approvalBack") : t("approvals.logs.back")}
         </Link>
       </div>
 

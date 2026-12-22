@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { childRecordLevel } from "../../access/evaluate";
 import { ATTACHMENT_PARENT_MODULES } from "../../attachments/modules";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
+import { refusalText } from "../../customization/refusals";
 import { viewWithApiNames } from "../../customization/resolver";
 import type { EffectiveModuleDefinition } from "../../customization/types";
 import {
@@ -54,6 +55,7 @@ import type {
   RecordWriteOptions,
   RelatedModuleFilter,
 } from "../contract";
+import type { ViewSharing } from "../custom-views";
 import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
@@ -253,6 +255,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   now?: () => Date;
   /** Live membership source; defaults to authorized contexts opened in this fixture org. */
   listMemberIds?: () => Promise<readonly string[]>;
+  /** The organization's role ids; a view is shared only with roles that exist (P22 #5). */
+  listRoleIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
   /** Approval lock and submission observer (ADR 0018 §5). Omitted for system writes. */
@@ -586,6 +590,18 @@ export function createFixtureRecordService(
     },
     state,
   );
+  /** P22 #5: a view is shared only with members and roles of this organization. */
+  const assertSharingSubjects = async (sharing: ViewSharing | undefined) => {
+    if (sharing?.access !== "selected") return;
+    const members = new Set(
+      options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds],
+    );
+    const roles = options?.listRoleIds ? new Set(await options.listRoleIds()) : null;
+    const unknown =
+      (sharing.userIds ?? []).some((id: string) => !members.has(id)) ||
+      (roles !== null && (sharing.roleIds ?? []).some((id: string) => !roles.has(id)));
+    if (unknown) throw new ValidationError({ sharing: [refusalText("viewSharingUnknown")] });
+  };
   const viewViewer = (module: string, acc: RecordAccessChecker | undefined): ViewViewer =>
     acc
       ? {
@@ -2563,11 +2579,15 @@ export function createFixtureRecordService(
     },
     async createView(module, input) {
       assertWebformCanMutate();
-      return customViews.create(module, input, viewViewer(module, await accessFor()));
+      const viewer = viewViewer(module, await accessFor());
+      await assertSharingSubjects(input.sharing);
+      return customViews.create(module, input, viewer);
     },
     async updateView(module, id, input) {
       assertWebformCanMutate();
-      return customViews.update(module, id, input, viewViewer(module, await accessFor()));
+      const viewer = viewViewer(module, await accessFor());
+      await assertSharingSubjects(input.sharing);
+      return customViews.update(module, id, input, viewer);
     },
     async deleteView(module, id) {
       assertWebformCanMutate();

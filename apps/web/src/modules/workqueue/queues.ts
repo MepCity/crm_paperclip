@@ -1,3 +1,4 @@
+import { isAppError } from "@crm/core/errors";
 import type {
   Criteria,
   FieldDefinition,
@@ -31,7 +32,6 @@ export const queueDefinitions = [
     module: "Tasks",
     view: "my-open-tasks",
     linkField: "Subject",
-    columns: ["Subject", "Due_Date", "Status", "Priority", "What_Id", "Who_Id"],
   },
   {
     id: "meetings",
@@ -112,7 +112,6 @@ export const queueDefinitions = [
   module: ModuleApiName;
   view: string;
   linkField: string;
-  columns?: readonly string[];
 }[];
 
 export type QueueId = (typeof queueDefinitions)[number]["id"];
@@ -308,53 +307,115 @@ async function loadActivityQueue(
   };
 }
 
-/** Existing service reads keep this page GET-only, including refresh and paging. */
+type QueueDefinition = (typeof queueDefinitions)[number];
+
+/** A queue is a module plus one of its stored views; its columns are the view's. */
+type ModuleBundle = Promise<
+  [Awaited<ReturnType<RecordService["getModule"]>>, Awaited<ReturnType<RecordService["listViews"]>>]
+>;
+
+async function queueView(
+  service: RecordService,
+  queue: QueueDefinition,
+  bundles?: Map<string, ModuleBundle>,
+) {
+  let bundle = bundles?.get(queue.module);
+  if (!bundle) {
+    bundle = Promise.all([service.getModule(queue.module), service.listViews(queue.module)]);
+    bundles?.set(queue.module, bundle);
+  }
+  const [metadata, views] = await bundle;
+  const view = views.find((view) => view.id === queue.view);
+  if (!view) throw new Error(`Queue view is unavailable: ${queue.view}`);
+  return { metadata, view };
+}
+
+/** Keep ownership explicit even when the selected view already supplies it. */
+const OWNER: Criteria = { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } };
+
+async function readQueue(
+  service: RecordService,
+  history: RecordHistoryService,
+  queue: QueueDefinition,
+  viewId: string,
+  page: number,
+  now: Date,
+  { period = DEFAULT_WORKQUEUE_PERIOD, timeZone = "UTC" }: LoadQueueOptions,
+  countOnly = false,
+): Promise<{ result: ListResult | null; count: number }> {
+  const query = { viewId, page, perPage: PAGE_SIZE, filters: OWNER };
+  if (ACTIVITY_QUEUES.has(queue.id))
+    return loadActivityQueue(service, queue, viewId, page, OWNER, period, now, timeZone);
+  if (queue.id === "recent-leads" || queue.id === "recent-contacts")
+    return loadRecentlyAssigned(service, history, queue.module, query, now);
+  if (countOnly) return { result: null, count: await service.count(queue.module, query) };
+  return {
+    result: await service.list(queue.module, query),
+    count: await service.count(queue.module, query),
+  };
+}
+
+/** The one queue the reader opened: its rows, columns and count. Existing reads keep it GET-only. */
+export async function loadQueue(
+  service: RecordService,
+  history: RecordHistoryService,
+  id: QueueId,
+  page: number,
+  now = new Date(),
+  options: LoadQueueOptions = {},
+  bundles?: Map<string, ModuleBundle>,
+): Promise<QueueData> {
+  const queue = queueDefinitions.find((definition) => definition.id === id);
+  if (!queue) throw new Error(`Unknown queue: ${id}`);
+  const { metadata, view } = await queueView(service, queue, bundles);
+  const { result, count } = await readQueue(service, history, queue, view.id, page, now, options);
+  if (!result) throw new Error("Queue rows are unavailable.");
+  const columns = view.columns.flatMap((name) => {
+    const field = metadata.fields.find((field) => field.apiName === name);
+    return field ? [field] : [];
+  });
+  return { id: queue.id, columns, result, count };
+}
+
+/**
+ * The count of every queue, each on its own: a queue the reader may not open (no module access)
+ * is null and the others still count.
+ */
+export async function loadQueueCounts(
+  service: RecordService,
+  history: RecordHistoryService,
+  now = new Date(),
+  options: LoadQueueOptions = {},
+): Promise<Partial<Record<QueueId, number | null>>> {
+  const bundles = new Map<string, ModuleBundle>();
+  const entries = await Promise.all(
+    queueDefinitions.map(async (queue) => {
+      try {
+        const { view } = await queueView(service, queue, bundles);
+        const { count } = await readQueue(service, history, queue, view.id, 1, now, options, true);
+        return [queue.id, count] as const;
+      } catch (error) {
+        if (isAppError(error) && (error.code === "forbidden" || error.code === "not_found"))
+          return [queue.id, null] as const;
+        throw error;
+      }
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+/** Every queue at once (tests and tools); the page loads one queue and the counts. */
 export async function loadQueues(
   service: RecordService,
   history: RecordHistoryService,
   page: number,
   now = new Date(),
-  { period = DEFAULT_WORKQUEUE_PERIOD, timeZone = "UTC" }: LoadQueueOptions = {},
+  options: LoadQueueOptions = {},
 ): Promise<QueueData[]> {
-  const modules = [...new Set(queueDefinitions.map((queue) => queue.module))];
-  const bundles = new Map(
-    await Promise.all(
-      modules.map(
-        async (module) =>
-          [
-            module,
-            { metadata: await service.getModule(module), views: await service.listViews(module) },
-          ] as const,
-      ),
-    ),
-  );
+  const bundles = new Map<string, ModuleBundle>();
   return Promise.all(
-    queueDefinitions.map(async (queue) => {
-      const bundle = bundles.get(queue.module);
-      if (!bundle) throw new Error("Queue metadata is unavailable.");
-      const view = bundle.views.find((view) => view.id === queue.view);
-      if (!view) throw new Error(`Queue view is unavailable: ${queue.view}`);
-      // Keep ownership explicit even when the selected view already supplies it.
-      const owner: Criteria = {
-        field: "Owner",
-        comparator: "equal",
-        value: { token: "CURRENTUSER" },
-      };
-      const query = { viewId: view.id, page, perPage: PAGE_SIZE, filters: owner };
-      const { result, count } = ACTIVITY_QUEUES.has(queue.id)
-        ? await loadActivityQueue(service, queue, view.id, page, owner, period, now, timeZone)
-        : queue.id === "recent-leads" || queue.id === "recent-contacts"
-          ? await loadRecentlyAssigned(service, history, queue.module, query, now)
-          : {
-              result: await service.list(queue.module, query),
-              count: await service.count(queue.module, query),
-            };
-      const names = "columns" in queue ? queue.columns : view.columns;
-      const columns = names.flatMap((name) => {
-        const field = bundle.metadata.fields.find((field) => field.apiName === name);
-        return field ? [field] : [];
-      });
-      return { id: queue.id, columns, result, count };
-    }),
+    queueDefinitions.map((queue) =>
+      loadQueue(service, history, queue.id, page, now, options, bundles),
+    ),
   );
 }

@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getAutomationRules } from "@/lib/automation";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
+import { shellPageTitle } from "@/lib/shell-page-title";
 import { loadChoices } from "@/modules/automation-rules/load";
 import { WorkflowEditor } from "@/modules/automation-rules/workflow-editor";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function WorkflowRulePage({
   params,

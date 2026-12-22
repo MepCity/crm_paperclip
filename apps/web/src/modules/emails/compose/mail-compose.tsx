@@ -149,7 +149,9 @@ function ComposeWindow({
   const [uploading, setUploading] = useState<{ name: string; share: number } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [dialog, setDialog] = useState<"template" | "discard" | "unsaved" | null>(null);
+  const [dialog, setDialog] = useState<
+    "template" | "discard" | "unsaved" | "noSubject" | "noBody" | "empty" | null
+  >(null);
   const busy = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const editor = useRef<RichTextEditorHandle>(null);
@@ -174,7 +176,8 @@ function ComposeWindow({
     else setDialog("unsaved");
   }
 
-  async function send() {
+  /** `confirmed`: the user already agreed to send without a subject or text (A5-12). */
+  async function send(confirmed = false) {
     if (busy.current) return;
     const { to, cc, bcc, subject, bodyHtml } = latest.current;
     const parsed = [to, cc, bcc].map(parseRecipientList);
@@ -185,6 +188,12 @@ function ComposeWindow({
     const count = parsed.reduce((total, field) => total + field.recipients.length, 0);
     if (!count || count > 100) {
       setError(count ? t("modules.emails.recipientLimit") : t("modules.emails.requireRecipient"));
+      return;
+    }
+    const noSubject = !subject.trim();
+    const noBody = !htmlToPlainText(bodyHtml).trim() && files.length === 0;
+    if (!confirmed && (noSubject || noBody)) {
+      setDialog(noSubject && noBody ? "empty" : noSubject ? "noSubject" : "noBody");
       return;
     }
     busy.current = true;
@@ -540,6 +549,26 @@ function ComposeWindow({
           module={about?.module}
           onSelect={insertTemplate}
           onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === "noSubject" || dialog === "noBody" || dialog === "empty" ? (
+        <ConfirmDialog
+          isOpen
+          onOpenChange={(open) => !open && setDialog(null)}
+          title={t(
+            dialog === "empty"
+              ? "modules.emails.emptyTitle"
+              : dialog === "noSubject"
+                ? "modules.emails.noSubjectTitle"
+                : "modules.emails.noBodyTitle",
+          )}
+          message={t("modules.emails.emptyMessage")}
+          confirmLabel={t("modules.emails.sendAnyway")}
+          cancelLabel={t("modules.emails.keepEditing")}
+          onConfirm={() => {
+            setDialog(null);
+            void send(true);
+          }}
         />
       ) : null}
       {dialog === "discard" || dialog === "unsaved" ? (

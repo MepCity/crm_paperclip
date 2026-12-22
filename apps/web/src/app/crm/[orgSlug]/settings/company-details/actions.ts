@@ -1,6 +1,10 @@
 "use server";
 
-import { setOrganizationTimeZone } from "@crm/core";
+import {
+  type CompanyDetailsInput,
+  setOrganizationCompanyDetails,
+  setOrganizationTimeZone,
+} from "@crm/core";
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
@@ -24,6 +28,23 @@ export async function saveOrganizationTimeZoneAction(
     .zoneChanged(org.orgId)
     .catch((error) => console.error("Date rules were not moved to the new time zone", error));
   // Every screen of the organization shows times, so all of them are stale now.
+  revalidatePath(`/crm/${orgSlug}`, "layout");
+  return { status: "success" };
+}
+
+/** Saves the organization's own name and contact data (A6-10); administrators only. */
+export async function saveCompanyDetailsAction(
+  orgSlug: string,
+  input: CompanyDetailsInput,
+): Promise<ActionState> {
+  const org = await requireOrgContext(orgSlug);
+  try {
+    await requireActionPermission(org, { admin: "userManagement" });
+    await setOrganizationCompanyDetails(org, input);
+  } catch (error) {
+    return await actionErrorState(error);
+  }
+  // The name shows in the organization switcher and the shell of every page.
   revalidatePath(`/crm/${orgSlug}`, "layout");
   return { status: "success" };
 }

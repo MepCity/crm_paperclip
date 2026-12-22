@@ -1,10 +1,42 @@
 import { randomUUID } from "node:crypto";
+import { ForbiddenError } from "@crm/core/errors";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it, vi } from "vitest";
 import { parseWorkqueuePeriod, periodDays } from "./periods";
-import { loadQueues, queueDefinitions } from "./queues";
+import { loadQueue, loadQueueCounts, loadQueues, queueDefinitions } from "./queues";
 
 describe("workqueue read model", () => {
+  it("reads only the chosen queue and counts the others on their own", async () => {
+    const service = createFixtureRecordService(
+      {
+        orgId: randomUUID(),
+        orgSlug: "queue-split",
+        orgName: "Queue split",
+        userId: "queue-user",
+        role: "member",
+      },
+      { listMemberIds: async () => ["queue-user"] },
+    );
+    await service.create("Leads", { Last_Name: "Split", Company: "Split Co" });
+    const list = vi.spyOn(service, "list");
+    const leads = await loadQueue(service, service.history, "leads", 1);
+    expect(leads.result.records.map((record) => record.fields.Last_Name)).toContain("Split");
+    expect(new Set(list.mock.calls.map(([module]) => module))).toEqual(new Set(["Leads"]));
+    // A queue the reader may not open counts as null; the rest still count.
+    const count = service.count.bind(service);
+    vi.spyOn(service, "count").mockImplementation(async (module, query) => {
+      if (module === "Campaigns") throw new ForbiddenError();
+      return count(module, query);
+    });
+    list.mockClear();
+    const counts = await loadQueueCounts(service, service.history);
+    expect(counts.campaigns).toBeNull();
+    // Plain queues are counted without reading their rows.
+    expect(list.mock.calls.some(([module]) => module === "Deals")).toBe(false);
+    expect(counts.leads).toBe(leads.count);
+    expect(counts.deals).toBe((await loadQueue(service, service.history, "deals", 1)).count);
+  });
+
   it("uses matching counts and pages and keeps Tasks owned, open and due", async () => {
     const service = createFixtureRecordService(
       {

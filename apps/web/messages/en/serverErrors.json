@@ -108,6 +108,10 @@
     "invalidEmail": "Enter a valid e-mail address.",
     "coordinateRange": "Enter a value between -{limit} and {limit}.",
     "parentAccountLoop": "An account cannot be its own parent or the parent of its parent accounts.",
-    "duplicateProductName": "A product with this name already exists."
+    "duplicateProductName": "A product with this name already exists.",
+    "campaignEndBeforeStart": "The end date cannot be before the start date.",
+    "portalSenderNotVerified": "No verified sender address is configured for this organization. An address added in email settings can be verified only once a mail provider is connected.",
+    "portalSenderMissing": "No verified sender address is configured for portal mails.",
+    "viewSharingUnknown": "Share the view only with users and roles of this organization."
   }
 }

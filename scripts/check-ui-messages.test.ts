@@ -16,6 +16,22 @@ describe("UI message AST guard", () => {
       ),
     ).toEqual([]);
   });
+  it("catches texts cut into literal pieces and glued back", () => {
+    for (const source of [
+      `export const FEEDS_LABEL = ["Feed", "s"].join("");`,
+      `const title = "Fee" + "ds";`,
+      ["const title = `$", "{'Feed'}s`;"].join(""),
+      `const label = ["Record", "Name"].join(" ");`,
+    ])
+      expect(scanSource(source), source).toHaveLength(1);
+  });
+  it("ignores glued class lists, paths and pieces with values", () => {
+    expect(
+      scanSource(
+        `const a = ["box-border w-[calc(var(--x)/2)]", "px-3"].join(" "); const b = "/crm/" + "x"; const c = ["Hello", name].join(" "); const d = \`\${count} items\`;`,
+      ),
+    ).toEqual([]);
+  });
   it("rejects new and stale exemptions including moving a literal", () => {
     const before = scanSource(`const x = <p>Hello</p>`);
     const after = scanSource(`\nconst x = <p>Hello</p>`);
