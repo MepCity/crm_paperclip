@@ -227,7 +227,12 @@
     "attachmentFailed": "Ek kaydedilemedi veya okunamadı. Lütfen tekrar deneyin.",
     "recipientsOf": "{field} alıcıları",
     "noRecipient": "(Alıcı yok)",
-    "noSubject": "(Konu yok)"
+    "noSubject": "(Konu yok)",
+    "noSubjectTitle": "Bu ileti konu olmadan gönderilsin mi?",
+    "noBodyTitle": "Bu ileti metin olmadan gönderilsin mi?",
+    "emptyTitle": "Bu ileti konu ve metin olmadan gönderilsin mi?",
+    "emptyMessage": "Şimdi ekleyebilir ya da iletiyi olduğu gibi gönderebilirsiniz.",
+    "sendAnyway": "Yine de gönder"
   },
   "calendar": {
     "calendar": "Takvim",

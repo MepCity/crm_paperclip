@@ -227,7 +227,12 @@
     "attachmentFailed": "The attachment could not be stored or read. Please try again.",
     "recipientsOf": "{field} recipients",
     "noRecipient": "(No recipient)",
-    "noSubject": "(No subject)"
+    "noSubject": "(No subject)",
+    "noSubjectTitle": "Send this message without a subject?",
+    "noBodyTitle": "Send this message without any text?",
+    "emptyTitle": "Send this message without a subject and text?",
+    "emptyMessage": "You can add them now or send the message as it is.",
+    "sendAnyway": "Send anyway"
   },
   "calendar": {
     "calendar": "Calendar",
