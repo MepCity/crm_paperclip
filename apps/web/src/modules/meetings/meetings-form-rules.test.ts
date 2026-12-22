@@ -22,6 +22,7 @@ test("create defaults: From is the next full hour, To one hour later, venue and 
   expect(defaults.All_day).toBe(false);
   expect(defaults.Meeting_Venue__s).toBe("Client location");
   expect(defaults.Event_Title).toBe("New Meeting");
+  expect(defaults.Remind_At).toEqual([{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" }]);
 });
 
 test("rules: Host is Owner, From/To range, All day, participants and inert Repeat", () => {

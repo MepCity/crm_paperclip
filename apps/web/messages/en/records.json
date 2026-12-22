@@ -368,6 +368,7 @@
     "P1D": "1 day before",
     "P2D": "2 days before",
     "none": "None",
+    "numbered": "{label} {number}",
     "channel": "Delivery channel",
     "channels": {
       "EMAIL": "Email",
@@ -709,6 +710,7 @@
     "detailsCounts": "Counts"
   },
   "reminder": {
+    "mailHint": "No mail account is connected: the reminder arrives as a pop-up, not by email.",
     "when": "Remind",
     "time": "Time",
     "repeat": "Repeat reminder",

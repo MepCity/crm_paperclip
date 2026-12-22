@@ -833,6 +833,7 @@ function LoadedRecordForm({
           dateOnly={Boolean(
             rules.allDay?.fields.includes(field.apiName) && values[rules.allDay.flag] === true,
           )}
+          dueDate={typeof values.Due_Date === "string" ? values.Due_Date : null}
           participantModules={rules.participantModules?.[field.apiName]}
           laterModule={rules.laterModuleFields?.[field.apiName]}
           currencyPrefix={

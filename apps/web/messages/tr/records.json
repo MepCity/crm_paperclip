@@ -368,6 +368,7 @@
     "P1D": "1 gün önce",
     "P2D": "2 gün önce",
     "none": "Hiçbiri",
+    "numbered": "{label} {number}",
     "channel": "Bildirim kanalı",
     "channels": {
       "EMAIL": "E-posta",
@@ -709,6 +710,7 @@
     "detailsCounts": "Sayılar"
   },
   "reminder": {
+    "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",
     "when": "Hatırlat",
     "time": "Saat",
     "repeat": "Hatırlatmayı yinele",
