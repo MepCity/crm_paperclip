@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PortalAcceptPage from "@/app/portal/[slug]/accept/page";
+import PortalNewCasePage from "@/app/portal/[slug]/Cases/new/page";
 import PortalLoginPage from "@/app/portal/[slug]/login/page";
 import PortalResetPage from "@/app/portal/[slug]/reset/page";
 import { PortalContext } from "@/modules/external-portal/portal-context";
@@ -263,6 +264,46 @@ describe("External Portal Components", () => {
         expect(screen.getByTestId("portal-reset-success").textContent).toContain(
           "If an account exists for this email, we have sent a link to reset the password.",
         );
+      });
+    });
+  });
+
+  describe("PortalNewCasePage", () => {
+    it("neither shows nor sends a field the user type can only read", async () => {
+      const userType = sampleSession.userType;
+      if (!userType?.modules.Cases) throw new Error("No Cases config");
+      mockCreatePortalRecord.mockResolvedValueOnce({ id: "case-1" });
+      renderWithPortalContext(<PortalNewCasePage />, {
+        ...sampleSession,
+        userType: {
+          ...userType,
+          modules: {
+            Cases: {
+              ...userType.modules.Cases,
+              fields: [
+                { apiName: "Subject", mode: "edit" },
+                { apiName: "Description", mode: "edit" },
+                { apiName: "Priority", mode: "read" },
+              ],
+            },
+          },
+        },
+      });
+
+      expect(screen.queryByTestId("portal-case-priority")).toBeNull();
+      fireEvent.change(screen.getByTestId("portal-case-subject"), {
+        target: { value: "Printer" },
+      });
+      fireEvent.change(screen.getByTestId("portal-case-description"), {
+        target: { value: "It is on fire" },
+      });
+      fireEvent.click(screen.getByTestId("portal-case-submit"));
+
+      await waitFor(() => {
+        expect(mockCreatePortalRecord).toHaveBeenCalledWith("customer-portal", "Cases", {
+          Subject: "Printer",
+          Description: "It is on fire",
+        });
       });
     });
   });
