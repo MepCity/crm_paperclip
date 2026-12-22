@@ -437,8 +437,16 @@ function matchesEqual(
       const parsed = typeof value === "string" ? Date.parse(value) : NaN;
       return Number.isFinite(parsed) && parsed >= bounds[0] && parsed < bounds[1];
     }
-    if (expected.token === "CATEGORY")
-      return categoryStoredValues(field, expected.name).some((stored) => value === stored);
+    if (expected.token === "CATEGORY") {
+      const { name } = expected;
+      return (
+        categoryStoredValues(field, name).some((stored) => value === stored) ||
+        // Deal stages carry their category, so added and renamed stages count too.
+        (fields.get(field)?.picklist ?? []).some(
+          (option) => option.storedValue === value && option.stage?.category === name,
+        )
+      );
+    }
     return false;
   }
   const fieldDef = fields.get(field);
