@@ -7,6 +7,8 @@ export const NOTIFICATION_KINDS = [
   "approval_decided",
   "review_assigned",
   "review_decided",
+  "webform_submission",
+  "workflow_rule",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

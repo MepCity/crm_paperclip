@@ -1,0 +1,221 @@
+import { sql } from "drizzle-orm";
+import { rowsOf } from "../approvals/shared";
+import { isAppError } from "../errors";
+import { getNotificationService } from "../notifications";
+import type { FieldValue, RecordData } from "../records/contract";
+import type { OrgContext, Transaction } from "../tenancy/types";
+import { pickOwner } from "./assignment";
+import { automationTx } from "./database";
+import {
+  type AssignmentRecipient,
+  type AutomationModule,
+  type RuleAction,
+  type RuleRecipient,
+  type RunAction,
+  TASK_PARENT_FIELD,
+} from "./model";
+import { expandPeople, peopleNames } from "./people";
+import { mergeFields, type RuleRecordsFactory, sameFieldValue } from "./records";
+import type { StoredRun } from "./rows";
+import { shift } from "./time";
+import { BlockedAddressError, type WebhookSender } from "./webhook";
+
+export type StepResult = Pick<RunAction, "state" | "reason" | "detail"> & {
+  /** Stored together with the result, so it happens exactly once. */
+  also?: (tx: Transaction) => Promise<void>;
+};
+
+interface Step {
+  ctx: OrgContext;
+  run: StoredRun;
+  index: number;
+  action: RuleAction;
+  record: RecordData;
+  /** The record is gone; `record` is how it looked. */
+  deleted: boolean;
+  records: ReturnType<RuleRecordsFactory>;
+  timeZone: string;
+  now: Date;
+  webhook: WebhookSender;
+  /** Notes that a call that cannot be repeated is about to leave. */
+  beforeSend: () => Promise<void>;
+}
+
+const ownerOf = (record: RecordData): string | null => {
+  const owner = record.fields.Owner;
+  return typeof owner === "string" && owner ? owner : null;
+};
+
+async function update(step: Step, input: Record<string, FieldValue>): Promise<StepResult> {
+  const { records, run, record } = step;
+  const changes = Object.entries(input).some(
+    ([field, value]) => !sameFieldValue(record.fields[field], value),
+  );
+  if (!changes) return { state: "done", reason: "already_set" };
+  await records.update(run.module, record.id, input);
+  return { state: "done" };
+}
+
+function recipientsOf(step: Step, recipients: readonly RuleRecipient[]): AssignmentRecipient[] {
+  return recipients.flatMap((recipient): AssignmentRecipient[] => {
+    if (recipient.kind === "record_owner") {
+      const owner = ownerOf(step.record);
+      return owner ? [{ kind: "user", id: owner }] : [];
+    }
+    if (recipient.kind === "trigger_user") return [{ kind: "user", id: step.run.actorUserId }];
+    return [recipient];
+  });
+}
+
+async function createTask(
+  step: Step,
+  action: Extract<RuleAction, { kind: "create_task" }>,
+): Promise<StepResult> {
+  const { records, run, record, deleted, timeZone, now } = step;
+  const parentField = deleted ? undefined : TASK_PARENT_FIELD[run.module as AutomationModule];
+  const due =
+    action.dueInDays === null
+      ? null
+      : new Date(shift(now.getTime(), action.dueInDays, "days", timeZone));
+  await records.create(
+    "Tasks",
+    {
+      Subject: mergeFields(action.subject, record.fields).slice(0, 255),
+      Owner: action.ownerId ?? ownerOf(record) ?? run.actorUserId,
+      ...(due ? { Due_Date: new Intl.DateTimeFormat("en-CA", { timeZone }).format(due) } : {}),
+      ...(action.priority ? { Priority: action.priority } : {}),
+      ...(action.status ? { Status: action.status } : {}),
+      ...(action.description
+        ? { Description: mergeFields(action.description, record.fields) }
+        : {}),
+      ...(parentField ? { [parentField]: { module: run.module, id: record.id } } : {}),
+    },
+    { idempotencyKey: `automation:${run.id}:${step.index}` },
+  );
+  return { state: "done" };
+}
+
+async function addTags(step: Step, names: readonly string[]): Promise<StepResult> {
+  const { records, run, record } = step;
+  await records.assertUnlocked(run.module, record.id);
+  const ids: string[] = [];
+  for (const name of names) {
+    const find = async () =>
+      (await records.tags.listTags(run.module)).find(
+        (tag) => tag.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+      );
+    let tag = await find();
+    if (!tag)
+      try {
+        tag = await records.tags.createTag(run.module, { name });
+      } catch (error) {
+        // Another run may have made the same tag just now.
+        tag = isAppError(error) ? await find() : undefined;
+        if (!tag) throw error;
+      }
+    ids.push(tag.id);
+  }
+  await records.tags.addTags(run.module, record.id, ids);
+  return { state: "done" };
+}
+
+async function assignOwner(
+  step: Step,
+  to: Extract<RuleAction, { kind: "assign_owner" }>["to"],
+): Promise<StepResult> {
+  if (to.kind === "user") return update(step, { Owner: to.id });
+  const { ctx, records, run, record, now } = step;
+  const pick = await pickOwner(ctx.orgId, {
+    module: run.module,
+    ruleId: to.id,
+    fields: record.fields,
+    definitions: (await records.getModule(run.module)).fields,
+    userId: run.actorUserId,
+    now,
+  });
+  if (!pick) return { state: "skipped", reason: "no_match" };
+  try {
+    return await update(step, { Owner: pick.userId });
+  } catch (error) {
+    await pick.release();
+    throw error;
+  }
+}
+
+async function callWebhook(
+  step: Step,
+  action: Extract<RuleAction, { kind: "webhook" }>,
+): Promise<StepResult> {
+  const { ctx, run, record } = step;
+  const enabled = await automationTx(ctx.orgId, async (tx) =>
+    rowsOf(
+      await tx.execute(sql`SELECT webhooks_enabled FROM automation_settings
+        WHERE organization_id = ${ctx.orgId}`),
+    ).some((row) => row.webhooks_enabled === true),
+  );
+  if (!enabled) return { state: "not_sent", reason: "delivery_off", detail: action.url };
+  await step.beforeSend();
+  try {
+    const { status } = await step.webhook({
+      method: action.method,
+      url: action.url,
+      payload: {
+        module: run.module,
+        id: record.id,
+        ...Object.fromEntries(action.fields.map((name) => [name, record.fields[name] ?? null])),
+      },
+    });
+    return status >= 200 && status < 300
+      ? { state: "done", detail: `HTTP ${status}` }
+      : { state: "failed", reason: "error", detail: `HTTP ${status}` };
+  } catch (error) {
+    if (error instanceof BlockedAddressError)
+      return { state: "failed", reason: "blocked_address", detail: action.url };
+    throw error;
+  }
+}
+
+/** Does one action. What it throws is logged on the run; the record itself is never undone. */
+export async function runAction(step: Step): Promise<StepResult> {
+  const { action, ctx, run, record } = step;
+  switch (action.kind) {
+    case "field_update":
+      return update(step, { [action.field]: action.value });
+    case "assign_owner":
+      return assignOwner(step, action.to);
+    case "create_task":
+      return createTask(step, action);
+    case "add_tags":
+      return addTags(step, action.tags);
+    case "webhook":
+      return callWebhook(step, action);
+    case "notification":
+    case "email": {
+      const { people, names } = await automationTx(ctx.orgId, async (tx) => {
+        const people = await expandPeople(tx, ctx.orgId, recipientsOf(step, action.recipients));
+        return { people, names: [...(await peopleNames(tx, people)).values()].join(", ") };
+      });
+      if (!people.length) return { state: "skipped", reason: "no_recipient" };
+      // There is no outgoing mail account: say so instead of pretending.
+      if (action.kind === "email")
+        return { state: "not_sent", reason: "no_mail_account", detail: names };
+      return {
+        state: "done",
+        detail: names,
+        also: async (tx) => {
+          await getNotificationService().notify(tx, ctx.orgId, {
+            recipients: people,
+            kind: "workflow_rule",
+            subject: {
+              ruleName: run.ruleName,
+              message: mergeFields(action.message, record.fields).slice(0, 1000),
+              ...(step.deleted ? {} : { recordModule: run.module, recordId: record.id }),
+              recordName: run.recordLabel,
+            },
+            actorUserId: null,
+          });
+        },
+      };
+    }
+  }
+}

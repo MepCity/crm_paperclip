@@ -1,0 +1,724 @@
+import { randomUUID } from "node:crypto";
+import { type SQL, sql } from "drizzle-orm";
+import { isUuid, rowsOf } from "../approvals/shared";
+import { isAppError } from "../errors";
+import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
+import { matches } from "../records/fixture/query";
+import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
+import { outsideOrg, systemOrgContext } from "../tenancy";
+import type { OrgContext } from "../tenancy/types";
+import { allView } from "../transfer/import";
+import { runAction, type StepResult } from "./actions";
+import { automationTx } from "./database";
+import {
+  criteriaTree,
+  type RunAction,
+  type RunReason,
+  type RunStatus,
+  type RunTrigger,
+  type ScheduledActions,
+  type StoredWorkflowRule,
+} from "./model";
+import { changedFields, type RuleRecordsFactory, sameFieldValue } from "./records";
+import { runRow, type StoredRun, workflowRow } from "./rows";
+import { fieldInstant, nextDateRun, shift } from "./time";
+import { postgresTimers, type Timer, type TimerPort } from "./timers";
+import { sendWebhook, type WebhookSender } from "./webhook";
+
+export interface AutomationEngineOptions {
+  records: RuleRecordsFactory;
+  timers?: TimerPort;
+  webhook?: WebhookSender;
+  now?: () => Date;
+  /** Zone of calendar days and times of day in rules. */
+  timeZone: string;
+}
+
+/** The rules that led to a write, oldest first; empty for a person's own write. */
+interface Chain {
+  rootId: string;
+  path: readonly string[];
+}
+
+/** One thing that happened to one record. */
+interface Occurrence {
+  key: string;
+  module: string;
+  record: RecordData;
+  label: string;
+  /** The kinds this event can start; `edit` and `field` need the changed fields. */
+  event: "create" | "edit" | "delete" | "note";
+  changed: ReadonlySet<string>;
+  actorUserId: string;
+  chain: Chain;
+}
+
+/** Rules may trigger each other this deep, and one original change may start this many runs. */
+export const MAX_CHAIN = 8;
+export const MAX_RUNS_PER_CHANGE = 100;
+const LEASE_MS = 5 * 60_000;
+/** A date that has just passed still counts, for example "at the due time" set to now. */
+const GRACE_MS = 5 * 60_000;
+
+const dateKey = (ruleId: string, recordId: string) => `date:${ruleId}:${recordId}`;
+const runKey = (runId: string) => `run:${runId}`;
+
+export class AutomationEngine {
+  private readonly timers: TimerPort;
+  private readonly background = new Set<Promise<void>>();
+  /** Records about to be deleted, read before they are gone. */
+  private readonly doomed = new Map<string, RecordData>();
+
+  constructor(private readonly options: AutomationEngineOptions) {
+    this.timers = options.timers ?? postgresTimers;
+  }
+
+  private now(): Date {
+    return this.options.now?.() ?? new Date();
+  }
+
+  /**
+   * Reacts to committed writes. `background` answers the writer before the actions ran; the runs
+   * are stored first, so none is lost.
+   */
+  observer(
+    ctx: OrgContext,
+    { chain, background = false }: { chain?: Chain; background?: boolean } = {},
+  ): RecordWriteObserver {
+    const newChain = (): Chain => chain ?? { rootId: randomUUID(), path: [] };
+    return {
+      assertEditable: async ({ module, ids, operation }) => {
+        if (operation === "delete") await outsideOrg(() => this.remember(ctx, module, ids));
+      },
+      afterWrite: (event) => outsideOrg(() => this.afterWrite(ctx, event, newChain(), background)),
+      afterDelete: ({ module, ids }) =>
+        outsideOrg(async () => {
+          for (const id of ids) await this.afterDelete(ctx, module, id, newChain(), background);
+        }),
+    };
+  }
+
+  private async afterDelete(
+    ctx: OrgContext,
+    module: string,
+    id: string,
+    chain: Chain,
+    background: boolean,
+  ) {
+    const key = `${ctx.orgId}:${module}:${id}`;
+    const record = this.doomed.get(key);
+    this.doomed.delete(key);
+    if (!record) return;
+    await this.handle(
+      ctx,
+      {
+        key: `delete:${module}:${id}:${record.fields.Modified_Time ?? ""}`,
+        module,
+        record,
+        label: labelOf(record),
+        event: "delete",
+        changed: new Set(),
+        actorUserId: ctx.userId,
+        chain,
+      },
+      background,
+    );
+  }
+
+  private async remember(ctx: OrgContext, module: string, ids: readonly string[]) {
+    const [rule] = await this.rules(
+      ctx.orgId,
+      sql`module = ${module} AND trigger->>'kind' = 'record' AND trigger->>'on' = 'delete'`,
+    );
+    if (!rule) return;
+    const records = this.options.records(ctx, null);
+    for (const id of ids) {
+      // A refused delete leaves its copy behind; the oldest ones make room.
+      if (this.doomed.size > 5_000) this.doomed.delete(this.doomed.keys().next().value as string);
+      try {
+        this.doomed.set(`${ctx.orgId}:${module}:${id}`, await records.get(module, id));
+      } catch (error) {
+        if (!isAppError(error)) throw error;
+      }
+    }
+  }
+
+  private async afterWrite(
+    ctx: OrgContext,
+    event: RecordWriteEvent,
+    chain: Chain,
+    background: boolean,
+  ): Promise<void> {
+    const key = event.eventId ?? randomUUID();
+    const base = { key, actorUserId: ctx.userId, chain };
+    if (event.module === "Notes") {
+      const parent = event.record.fields.Parent_Id as { module?: string; id?: string } | null;
+      if (event.kind !== "create" || !parent?.module || !parent.id) return;
+      if (!(await this.rules(ctx.orgId, sql`module = ${parent.module}`)).length) return;
+      const record = await this.options.records(ctx, null).get(parent.module, parent.id);
+      await this.handle(
+        ctx,
+        {
+          ...base,
+          module: parent.module,
+          record,
+          label: labelOf(record),
+          event: "note",
+          changed: new Set(),
+        },
+        background,
+      );
+      return;
+    }
+    const rules = await this.rules(ctx.orgId, sql`module = ${event.module}`);
+    const open = event.kind === "edit" ? await this.openRuns(ctx.orgId, event) : [];
+    if (!rules.length && !open.length) return;
+    const { fields } = await this.options.records(ctx, null).getModule(event.module);
+    const changed =
+      event.kind === "edit"
+        ? changedFields(fields, event.previous?.fields ?? {}, event.record.fields)
+        : new Set<string>();
+    if (event.kind === "edit" && changed.size === 0) return;
+    await this.moveScheduled(ctx.orgId, open, event.record, changed);
+    await this.scheduleDates(ctx.orgId, rules, [event.record]);
+    await this.handle(
+      ctx,
+      {
+        ...base,
+        module: event.module,
+        record: event.record,
+        label: event.label || labelOf(event.record),
+        event: event.kind,
+        changed,
+      },
+      background,
+      rules,
+      fields,
+    );
+  }
+
+  /** Stores a run for every rule this occurrence starts, then does them in rule order. */
+  private async handle(
+    ctx: OrgContext,
+    occurrence: Occurrence,
+    background: boolean,
+    knownRules?: readonly StoredWorkflowRule[],
+    knownFields?: readonly FieldDefinition[],
+  ): Promise<void> {
+    const { module, record } = occurrence;
+    const rules = (knownRules ?? (await this.rules(ctx.orgId, sql`module = ${module}`))).filter(
+      (rule) => triggerOf(rule, occurrence) !== null && !occurrence.chain.path.includes(rule.id),
+    );
+    if (!rules.length) return;
+    const definitions =
+      knownFields ?? (await this.options.records(ctx, null).getModule(module)).fields;
+    // All rules see the record as this change left it, whatever the first of them does to it.
+    const stored: string[] = [];
+    for (const rule of rules) {
+      const branch = this.matchingBranch(rule, record, definitions, occurrence.actorUserId);
+      if (branch === -1) continue;
+      stored.push(...(await this.store(ctx.orgId, rule, branch, occurrence)));
+    }
+    if (!stored.length) return;
+    if (background) this.inBackground(() => this.runAll(ctx, stored));
+    else await this.runAll(ctx, stored);
+  }
+
+  private async runAll(ctx: OrgContext, runIds: readonly string[]) {
+    for (const id of runIds) await this.run(ctx, id);
+  }
+
+  private inBackground(work: () => Promise<void>) {
+    const job: Promise<void> = this.lastJob
+      .then(work)
+      .catch((error) => console.error("Automation run failed", error))
+      .finally(() => this.background.delete(job));
+    this.lastJob = job;
+    this.background.add(job);
+  }
+  /** Background work runs one after the other, so a large import cannot flood the database. */
+  private lastJob: Promise<void> = Promise.resolve();
+
+  /** Resolves when no background work is left. */
+  async idle(): Promise<void> {
+    while (this.background.size) await Promise.all(this.background);
+  }
+
+  private async rules(orgId: string, where: SQL): Promise<StoredWorkflowRule[]> {
+    return automationTx(orgId, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT * FROM workflow_rules
+          WHERE organization_id = ${orgId} AND active AND ${where} ORDER BY position, id`),
+      ).map(workflowRow),
+    );
+  }
+
+  /** Index of the first condition the record meets, or -1. */
+  private matchingBranch(
+    rule: StoredWorkflowRule,
+    record: RecordData,
+    definitions: readonly FieldDefinition[],
+    userId: string,
+  ): number {
+    const fields = new Map(definitions.map((field) => [field.apiName, field]));
+    return rule.branches.findIndex(({ criteria }) => {
+      const tree = criteriaTree(criteria);
+      return !tree || matches(record, tree, { userId, now: this.now() }, fields);
+    });
+  }
+
+  /** Returns the ids of the runs to do now; scheduled ones get a timer. */
+  private async store(
+    orgId: string,
+    rule: StoredWorkflowRule,
+    branchIndex: number,
+    occurrence: Occurrence,
+  ): Promise<string[]> {
+    const branch = rule.branches[branchIndex] as StoredWorkflowRule["branches"][number];
+    const { record, chain } = occurrence;
+    const trigger = triggerOf(rule, occurrence) ?? "date";
+    const snapshot = occurrence.event === "delete" ? JSON.stringify(record.fields) : null;
+    const now = this.now();
+    const timers: Timer[] = [];
+    const runs = await automationTx(orgId, async (tx) => {
+      if ("repeat" in rule.trigger && !rule.trigger.repeat && trigger !== "create") {
+        // Serialise per rule and record, or two edits at once would both be the first.
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${rule.id}:${record.id}`}, 0))`,
+        );
+        const earlier = await tx.execute(sql`SELECT 1 FROM automation_runs
+          WHERE organization_id = ${orgId} AND rule_id = ${rule.id} AND record_id = ${record.id}
+            AND trigger <> 'create' AND event_key NOT LIKE ${`${occurrence.key}%`} LIMIT 1`);
+        if (earlier.rows.length) return [];
+      }
+      const count = Number(
+        rowsOf(
+          await tx.execute(sql`SELECT count(*) AS count FROM automation_runs
+            WHERE organization_id = ${orgId} AND root_id = ${chain.rootId}`),
+        )[0]?.count,
+      );
+      if (count > MAX_RUNS_PER_CHANGE) return [];
+      const stopped = chain.path.length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE;
+      const insert = async (
+        actions: readonly RunAction["action"][],
+        scheduled: ScheduledActions | null,
+      ): Promise<string | null> => {
+        const due = scheduled ? this.dueAt(scheduled, record, now) : null;
+        const status: RunStatus = stopped ? "skipped" : scheduled ? "scheduled" : "pending";
+        const reason: RunReason | null = stopped
+          ? "loop_limit"
+          : scheduled && !due
+            ? "date_empty"
+            : null;
+        const inserted = rowsOf(
+          await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, rule_id,
+              rule_name, module, record_id, record_label, trigger, branch, status, reason, actions,
+              snapshot, scheduled_id, due_at, actor_user_id, root_id, path, created_at, finished_at)
+            VALUES (${orgId}, ${scheduled ? `${occurrence.key}:${scheduled.id}` : occurrence.key},
+              ${rule.id}, ${rule.name}, ${occurrence.module}, ${record.id}, ${occurrence.label},
+              ${trigger}, ${branchIndex}, ${status}, ${reason},
+              ${JSON.stringify(actions.map((action) => ({ action, state: "pending" })))}::jsonb,
+              ${snapshot}::jsonb, ${scheduled?.id ?? null},
+              ${due?.toISOString() ?? null}::timestamptz, ${occurrence.actorUserId},
+              ${chain.rootId}, ${JSON.stringify([...chain.path, rule.id])}::jsonb,
+              ${now.toISOString()}::timestamptz,
+              ${stopped ? now.toISOString() : null}::timestamptz)
+            ON CONFLICT (organization_id, event_key, rule_id) DO NOTHING RETURNING id`),
+        )[0]?.id as string | undefined;
+        if (inserted && due && !stopped)
+          timers.push({ key: runKey(inserted), runAt: due, payload: { runId: inserted } });
+        return inserted && status === "pending" ? inserted : null;
+      };
+      const immediate = branch.actions.length ? await insert(branch.actions, null) : null;
+      for (const scheduled of branch.scheduled) await insert(scheduled.actions, scheduled);
+      return immediate ? [immediate] : [];
+    });
+    if (timers.length) await this.timers.schedule(orgId, timers);
+    return runs;
+  }
+
+  private dueAt(scheduled: ScheduledActions, record: RecordData, from: Date): Date | null {
+    const base =
+      scheduled.from === "trigger"
+        ? from.getTime()
+        : fieldInstant(record.fields[scheduled.from], this.options.timeZone);
+    if (base === null) return null;
+    const amount = scheduled.direction === "before" ? -scheduled.amount : scheduled.amount;
+    return new Date(shift(base, amount, scheduled.unit, this.options.timeZone));
+  }
+
+  private async openRuns(orgId: string, event: RecordWriteEvent): Promise<StoredRun[]> {
+    return automationTx(orgId, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT * FROM automation_runs
+          WHERE organization_id = ${orgId} AND status = 'scheduled'
+            AND module = ${event.module} AND record_id = ${event.record.id}`),
+      ).map(runRow),
+    );
+  }
+
+  private async timingOf(orgId: string, run: StoredRun): Promise<ScheduledActions | null> {
+    const [rule] = await this.rules(orgId, sql`id = ${run.ruleId}`);
+    return rule?.branches[run.branch]?.scheduled.find(({ id }) => id === run.scheduledId) ?? null;
+  }
+
+  /** Follows the date fields that scheduled actions count from. */
+  private async moveScheduled(
+    orgId: string,
+    runs: readonly StoredRun[],
+    record: RecordData,
+    changed: ReadonlySet<string>,
+  ) {
+    for (const run of runs) {
+      const timing = await this.timingOf(orgId, run);
+      if (!timing || !changed.has(timing.from)) continue;
+      await this.reschedule(orgId, run, this.dueAt(timing, record, this.now()));
+    }
+  }
+
+  private async reschedule(orgId: string, run: StoredRun, due: Date | null) {
+    await automationTx(orgId, (tx) =>
+      tx.execute(sql`UPDATE automation_runs SET status = 'scheduled', claimed_until = NULL,
+          due_at = ${due?.toISOString() ?? null}::timestamptz, reason = ${due ? null : "date_empty"}
+        WHERE organization_id = ${orgId} AND id = ${run.id} AND finished_at IS NULL`),
+    );
+    if (due)
+      await this.timers.schedule(orgId, [
+        { key: runKey(run.id), runAt: due, payload: { runId: run.id } },
+      ]);
+    else await this.timers.cancel(orgId, [runKey(run.id)]);
+  }
+
+  /** Puts the next run of date rules on the clock for these records. */
+  private async scheduleDates(
+    orgId: string,
+    rules: readonly StoredWorkflowRule[],
+    records: readonly RecordData[],
+    from = this.now().getTime() - GRACE_MS,
+  ) {
+    const timers: Timer[] = [];
+    const cancelled: string[] = [];
+    for (const rule of rules) {
+      if (rule.trigger.kind !== "date") continue;
+      for (const record of records) {
+        const value = record.fields[rule.trigger.field];
+        const due = nextDateRun(rule.trigger, value, from, this.options.timeZone);
+        const key = dateKey(rule.id, record.id);
+        if (due === null) cancelled.push(key);
+        else
+          timers.push({
+            key,
+            runAt: new Date(due),
+            payload: {
+              ruleId: rule.id,
+              module: rule.module,
+              recordId: record.id,
+              dueAt: new Date(due).toISOString(),
+            },
+          });
+      }
+    }
+    await this.timers.schedule(orgId, timers);
+    await this.timers.cancel(orgId, cancelled);
+  }
+
+  /** Called when a date rule was saved or switched on: only dates still to come count. */
+  async scheduleExisting(ctx: OrgContext, ruleId: string): Promise<void> {
+    const rules = await this.rules(ctx.orgId, sql`id = ${ruleId}`);
+    const [rule] = rules;
+    if (rule?.trigger.kind !== "date") return;
+    const records = this.options.records(ctx, null);
+    const view = await allView(records, rule.module);
+    for (let page = 1; ; page++) {
+      const result = await records.list(rule.module, { viewId: view.id, page, perPage: 100 });
+      await this.scheduleDates(ctx.orgId, rules, result.records, this.now().getTime());
+      if (!result.moreRecords) return;
+    }
+  }
+
+  /** One round of time-based work and of runs a stopped server left behind. */
+  async tick(orgId: string): Promise<void> {
+    const now = this.now();
+    await this.timers.runDue(orgId, now, (timer) => this.onTimer(orgId, timer));
+    const waiting = await automationTx(orgId, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT * FROM automation_runs WHERE organization_id = ${orgId}
+          AND ((status = 'pending' AND created_at < ${new Date(now.getTime() - 60_000).toISOString()}::timestamptz
+              AND (claimed_until IS NULL OR claimed_until < ${now.toISOString()}::timestamptz))
+            OR (status = 'scheduled' AND due_at < ${new Date(now.getTime() - GRACE_MS).toISOString()}::timestamptz))
+          ORDER BY created_at LIMIT 100`),
+      ).map(runRow),
+    );
+    // Background work of this process is about to do its own runs.
+    if (this.background.size) return;
+    for (const run of waiting)
+      if (run.status === "pending")
+        await this.run(systemOrgContext(orgId, run.actorUserId), run.id);
+      else await this.onScheduled(orgId, run.id);
+  }
+
+  private async onTimer(orgId: string, { payload }: Timer): Promise<void> {
+    if (payload.runId) await this.onScheduled(orgId, payload.runId);
+    else if (payload.ruleId && payload.recordId && payload.dueAt)
+      await this.onDate(orgId, payload as { ruleId: string; recordId: string; dueAt: string });
+  }
+
+  private async onDate(
+    orgId: string,
+    { ruleId, recordId, dueAt }: { ruleId: string; recordId: string; dueAt: string },
+  ) {
+    if (!isUuid(ruleId)) return;
+    const [rule] = await this.rules(orgId, sql`id = ${ruleId}`);
+    if (rule?.trigger.kind !== "date") return;
+    const ctx = systemOrgContext(orgId, rule.updatedBy);
+    const records = this.options.records(ctx, null);
+    const record = await gone(records.get(rule.module, recordId));
+    if (!record) return;
+    const due = Date.parse(dueAt);
+    const value = record.fields[rule.trigger.field];
+    if (nextDateRun(rule.trigger, value, due, this.options.timeZone) === due) {
+      const { fields } = await records.getModule(rule.module);
+      const branch = this.matchingBranch(rule, record, fields, rule.updatedBy);
+      if (branch !== -1) {
+        const runs = await this.store(orgId, rule, branch, {
+          key: `date:${recordId}:${dueAt}`,
+          module: rule.module,
+          record,
+          label: labelOf(record),
+          event: "edit",
+          changed: new Set(),
+          actorUserId: rule.updatedBy,
+          chain: { rootId: randomUUID(), path: [] },
+        });
+        await this.runAll(ctx, runs);
+      }
+    }
+    await this.scheduleDates(orgId, [rule], [record], due + 1);
+  }
+
+  private async onScheduled(orgId: string, runId: string) {
+    const run = await this.load(orgId, runId);
+    if (run?.status !== "scheduled") return;
+    const ctx = systemOrgContext(orgId, run.actorUserId);
+    const timing = await this.timingOf(orgId, run);
+    if (!timing) return this.close(orgId, run, "skipped", "rule_off");
+    const records = this.options.records(ctx, null);
+    const record = await gone(records.get(run.module, run.recordId));
+    if (!record) return this.close(orgId, run, "skipped", "record_gone");
+    const now = this.now();
+    if (timing.from !== "trigger") {
+      const due = this.dueAt(timing, record, now);
+      if (!due || due > now) return this.reschedule(orgId, run, due);
+    }
+    const [rule] = await this.rules(orgId, sql`id = ${run.ruleId}`);
+    const { fields } = await records.getModule(run.module);
+    if (!rule || this.matchingBranch(rule, record, fields, run.actorUserId) !== run.branch)
+      return this.close(orgId, run, "skipped", "no_match");
+    await automationTx(orgId, (tx) =>
+      tx.execute(sql`UPDATE automation_runs SET status = 'pending'
+        WHERE organization_id = ${orgId} AND id = ${run.id} AND status = 'scheduled'`),
+    );
+    await this.run(ctx, run.id);
+  }
+
+  private async load(orgId: string, runId: string): Promise<StoredRun | null> {
+    if (!isUuid(runId)) return null;
+    const [row] = await automationTx(orgId, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT * FROM automation_runs
+          WHERE organization_id = ${orgId} AND id = ${runId}`),
+      ),
+    );
+    return row ? runRow(row) : null;
+  }
+
+  private async close(
+    orgId: string,
+    run: StoredRun,
+    status: RunStatus,
+    reason: RunReason | null,
+  ): Promise<void> {
+    await automationTx(orgId, (tx) =>
+      tx.execute(sql`UPDATE automation_runs SET status = ${status}, reason = ${reason},
+          actions = ${JSON.stringify(run.actions)}::jsonb, claimed_until = NULL,
+          finished_at = ${this.now().toISOString()}::timestamptz
+        WHERE organization_id = ${orgId} AND id = ${run.id}`),
+    );
+  }
+
+  /** Does the actions of one run. Whoever claims it first does it; a second caller does nothing. */
+  private async run(ctx: OrgContext, runId: string): Promise<void> {
+    const { orgId } = ctx;
+    const now = this.now();
+    const claimed = await automationTx(orgId, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`UPDATE automation_runs
+          SET claimed_until = ${new Date(now.getTime() + LEASE_MS).toISOString()}::timestamptz
+          WHERE organization_id = ${orgId} AND id = ${runId} AND status = 'pending'
+            AND (claimed_until IS NULL OR claimed_until < ${now.toISOString()}::timestamptz)
+          RETURNING *`),
+      ),
+    );
+    if (!claimed[0]) return;
+    const run = runRow(claimed[0]);
+    try {
+      await this.perform({ ...ctx, userId: run.actorUserId }, run);
+    } catch (error) {
+      // Only the log could not be written; the lease lets the next round finish the run.
+      console.error("Automation run failed", error);
+    }
+  }
+
+  private async perform(ctx: OrgContext, run: StoredRun): Promise<void> {
+    const { orgId } = ctx;
+    const observer = this.observer(ctx, { chain: { rootId: run.rootId, path: run.path } });
+    const records = this.options.records(ctx, { name: run.ruleName, observer });
+    const snapshot = run.snapshot as Record<string, FieldValue> | null;
+    const save = (extra?: Parameters<typeof automationTx<void>>[1]) =>
+      automationTx(orgId, async (tx) => {
+        await extra?.(tx);
+        await tx.execute(sql`UPDATE automation_runs SET actions = ${JSON.stringify(run.actions)}::jsonb
+          WHERE organization_id = ${orgId} AND id = ${run.id}`);
+      });
+    await this.updateTogether(run, records);
+    await save();
+    for (const [index, step] of run.actions.entries()) {
+      if (step.state === "started") {
+        // The server stopped after the call was sent or just before; a second call is worse.
+        Object.assign(step, { state: "failed", reason: "interrupted" });
+        continue;
+      }
+      if (step.state !== "pending") continue;
+      let result: StepResult;
+      try {
+        const record = snapshot
+          ? { id: run.recordId, fields: snapshot }
+          : await gone(records.get(run.module, run.recordId));
+        result = record
+          ? await runAction({
+              ctx,
+              run,
+              index,
+              action: step.action,
+              record,
+              deleted: snapshot !== null,
+              records,
+              timeZone: this.options.timeZone,
+              now: this.now(),
+              webhook: this.options.webhook ?? sendWebhook,
+              beforeSend: () => {
+                step.state = "started";
+                return save();
+              },
+            })
+          : { state: "skipped", reason: "record_gone" };
+        const { also, ...outcome } = result;
+        Object.assign(step, outcome);
+        await save(also);
+      } catch (error) {
+        // The record is safe already: note the failure and go on with the next action.
+        Object.assign(step, failureOf(error));
+        await save();
+      }
+    }
+    const states = run.actions.map((step) => step.state);
+    const status: RunStatus = states.includes("failed")
+      ? "failed"
+      : states.includes("not_sent")
+        ? "not_sent"
+        : states.includes("done")
+          ? "done"
+          : "skipped";
+    await this.close(orgId, run, status, null);
+  }
+
+  /**
+   * Writes the field updates a run starts with as one change, so other rules see one edit. When
+   * they are refused together, the caller tries each alone and one bad value stops only itself.
+   */
+  private async updateTogether(run: StoredRun, records: ReturnType<RuleRecordsFactory>) {
+    const leading = run.actions.slice(
+      0,
+      run.actions.findIndex((step) => step.action.kind !== "field_update") >>> 0,
+    );
+    if (leading.length < 2 || leading.some((step) => step.state !== "pending")) return;
+    const input = Object.fromEntries(
+      leading.flatMap(({ action }) =>
+        action.kind === "field_update" ? [[action.field, action.value]] : [],
+      ),
+    );
+    try {
+      const record = await records.get(run.module, run.recordId);
+      if (Object.entries(input).some(([f, value]) => !sameFieldValue(record.fields[f], value)))
+        await records.update(run.module, run.recordId, input);
+      for (const step of leading) step.state = "done";
+    } catch (error) {
+      if (!isAppError(error)) throw error;
+    }
+  }
+}
+
+function failureOf(error: unknown): Pick<RunAction, "state" | "reason" | "detail"> {
+  if (isAppError(error) && error.code.startsWith("record_locked"))
+    return { state: "failed", reason: "approval_lock" };
+  const fieldErrors = (error as { fieldErrors?: Record<string, string[]> }).fieldErrors;
+  const detail = fieldErrors
+    ? Object.entries(fieldErrors)
+        .map(([field, messages]) => `${field}: ${messages.join(" ")}`)
+        .join("; ")
+    : error instanceof Error
+      ? error.message
+      : String(error);
+  return { state: "failed", reason: "error", detail: detail.slice(0, 500) };
+}
+
+async function gone<T>(read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (error) {
+    if (isAppError(error) && error.code === "not_found") return null;
+    throw error;
+  }
+}
+
+const NAME_FIELDS = [
+  "Full_Name",
+  "Deal_Name",
+  "Account_Name",
+  "Subject",
+  "Event_Title",
+  "Product_Name",
+  "Campaign_Name",
+  "Solution_Title",
+];
+const labelOf = (record: RecordData): string => {
+  for (const name of NAME_FIELDS) {
+    const value = record.fields[name];
+    if (typeof value === "string" && value) return value;
+  }
+  return record.id;
+};
+
+/** What about this event starts the rule; null when it does not. */
+function triggerOf(rule: StoredWorkflowRule, occurrence: Occurrence): RunTrigger | null {
+  const { trigger } = rule;
+  const { event, changed, record } = occurrence;
+  if (trigger.kind === "note") return event === "note" ? "note" : null;
+  if (trigger.kind === "record") {
+    if (event === "delete") return trigger.on === "delete" ? "delete" : null;
+    if (event === "create")
+      return trigger.on === "create" || trigger.on === "create_or_edit" ? "create" : null;
+    if (event === "edit" && changed.size > 0)
+      return trigger.on === "edit" || trigger.on === "create_or_edit" ? "edit" : null;
+    return null;
+  }
+  if (trigger.kind === "field") {
+    if (event !== "edit") return null;
+    const hit = ({ field, to }: (typeof trigger.fields)[number]) =>
+      changed.has(field) && (to === undefined || sameFieldValue(record.fields[field], to));
+    return (trigger.match === "all" ? trigger.fields.every(hit) : trigger.fields.some(hit))
+      ? "field"
+      : null;
+  }
+  return null;
+}

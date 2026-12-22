@@ -99,6 +99,16 @@ export const recordStoreTableContracts: readonly TableContract[] = [
   { name: "record_store_entries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Workflow and assignment rules with their execution log (ADR 0013). */
+export const automationTableContracts: readonly TableContract[] = [
+  { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "assignment_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "automation_timers", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 const identityTables = new Set([
   "users",
   "accounts",
@@ -170,6 +180,7 @@ export async function assertRuntimeCatalog(
     ...adsTableContracts,
     ...portalTableContracts,
     ...recordStoreTableContracts,
+    ...automationTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];
   const contracts = new Map(tables.map((table) => [table.name, table]));

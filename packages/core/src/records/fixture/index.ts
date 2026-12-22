@@ -1048,7 +1048,9 @@ export function createFixtureRecordService(
                 }
               : portalActor
                 ? { id: portalActor.identityId, name: options?.actorName ?? "Portal user" }
-                : { id: ctx.userId, name: options?.actorName ?? ctx.userId },
+                : options?.source === "automation"
+                  ? { id: "system", name: options.actorName ?? "System" }
+                  : { id: ctx.userId, name: options?.actorName ?? ctx.userId },
         source:
           options?.actor?.kind === "webform"
             ? ("webform" as const)

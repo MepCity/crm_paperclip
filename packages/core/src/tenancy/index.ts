@@ -191,6 +191,14 @@ export async function withOrg<T>(
   });
 }
 
+/**
+ * Runs `work` outside the caller's organisation transaction, for follow-up work that must see only
+ * committed data and must not hold the caller's connection busy (automation rules).
+ */
+export function outsideOrg<T>(work: () => Promise<T>): Promise<T> {
+  return orgFrames.exit(work);
+}
+
 async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
   const [row] = await tx
     .select({ role: schema.memberships.role })

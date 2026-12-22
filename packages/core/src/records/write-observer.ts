@@ -2,6 +2,11 @@ import type { RecordData } from "./contract";
 
 /** A committed user write on one record. */
 export interface RecordWriteEvent {
+  /**
+   * Identifies this write across deliveries (ADR 0020 §7). After a crash the same event arrives
+   * again, so whatever an observer stores for it must be derived from or checked by this id.
+   */
+  eventId?: string;
   module: string;
   kind: "create" | "edit";
   record: RecordData;

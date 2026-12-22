@@ -1,6 +1,13 @@
 import type { FieldDataType, FieldValue, JsonObject } from "./contract";
 
-export type HistorySource = "manual" | "api" | "import" | "webform" | "cadence" | "portal";
+export type HistorySource =
+  | "manual"
+  | "api"
+  | "import"
+  | "webform"
+  | "cadence"
+  | "portal"
+  | "automation";
 export type HistoryEventKind =
   | "record_created"
   | "fields_updated"
