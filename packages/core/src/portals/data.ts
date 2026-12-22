@@ -82,6 +82,13 @@ export interface PortalRecordBody {
 export interface PortalDataDeps {
   /** Automation and approval observers (ADR 0013), the same chain member writes use. */
   writeObserver?: (ctx: OrgContext) => RecordWriteObserver | undefined;
+  /** The owner an assignment rule chooses (ADR 0013); without it the portal's creator owns cases. */
+  assignOwner?: (
+    orgId: string,
+    module: string,
+    ruleId: string,
+    fields: RecordInput,
+  ) => Promise<{ userId: string } | null>;
   schema?: InMemorySchemaCoordinator;
   now?: () => Date;
 }
@@ -408,11 +415,18 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
     if (Object.keys(errors).length) throw new PortalInvalid(errors);
   };
 
-  const caseOwner = async (principal: PortalDataPrincipal, view: UserTypeView) => {
+  const caseOwner = async (
+    principal: PortalDataPrincipal,
+    view: UserTypeView,
+    input: RecordInput,
+  ) => {
     const members = await listMemberIds(principal.orgId)();
     const owner = view.settings.caseOwner;
-    // ADR 0013 assignment rules are not resolvable from a portal request yet: fallback.
     if (owner?.kind === "user" && members.includes(owner.userId)) return owner.userId;
+    if (owner?.kind === "assignment_rule") {
+      const assigned = await deps.assignOwner?.(principal.orgId, "Cases", owner.ruleId, input);
+      if (assigned && members.includes(assigned.userId)) return assigned.userId;
+    }
     return view.portalCreator;
   };
 
@@ -482,7 +496,7 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
         const records = recordsFor(principal, view);
         const created = await records.create(m, {
           ...(input as RecordInput),
-          Owner: await caseOwner(principal, view),
+          Owner: await caseOwner(principal, view, input as RecordInput),
         });
         return { status: 201, data: { data: one(records, view, m, created.id) } };
       });

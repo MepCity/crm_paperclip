@@ -220,6 +220,20 @@ export interface SubmissionInput {
   ip: string;
   now?: Date;
   queue?: JobQueue;
+  /** Automation rules (ADR 0013); without it the form's creator owns rule-assigned records. */
+  automation?: WebformAutomation;
+}
+
+export interface WebformAutomation {
+  /** The owner an assignment rule chooses, or null when it chooses nobody. */
+  assignOwner(
+    orgId: string,
+    module: string,
+    ruleId: string,
+    fields: RecordData["fields"],
+  ): Promise<{ userId: string; release(): Promise<void> } | null>;
+  /** The submission and its record are stored. `userId` made the form. */
+  recordCreated(orgId: string, module: string, recordId: string, userId: string): Promise<void>;
 }
 
 export type SubmissionOutcome =
@@ -327,6 +341,29 @@ export function resolveLocation(params: {
 }
 
 export async function submitWebform(input: SubmissionInput): Promise<SubmissionResult> {
+  let stored: { orgId: string; module: string; userId: string } | undefined;
+  const result = await ingest(input, (record) => {
+    stored = record;
+  });
+  if (stored && result.recordId)
+    try {
+      // After the commit: a rule must not act on a submission that is rolled back, nor undo one.
+      await input.automation?.recordCreated(
+        stored.orgId,
+        stored.module,
+        result.recordId,
+        stored.userId,
+      );
+    } catch (error) {
+      console.error("Webform automation failed", error);
+    }
+  return result;
+}
+
+async function ingest(
+  input: SubmissionInput,
+  onStored: (record: { orgId: string; module: string; userId: string }) => void,
+): Promise<SubmissionResult> {
   const now = input.now ?? new Date();
   const day = now.toISOString().slice(0, 10);
   const clientHash = computeClientHash(input.ip);
@@ -827,6 +864,7 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
     // 8. Create record via Bounded Principal ActorRef (§3.1, §3.8)
     // Resolve owner
     let ownerId = form.createdBy;
+    let assigned: Awaited<ReturnType<WebformAutomation["assignOwner"]>> = null;
     if (activeVersion.settings.ownerKind === "user" && activeVersion.settings.ownerRef?.trim()) {
       const [memberRow] = await tx
         .select({ userId: dbSchema.memberships.userId })
@@ -839,8 +877,16 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
         );
       if (memberRow) ownerId = memberRow.userId;
     } else if (activeVersion.settings.ownerKind === "assignment_rule") {
-      // Fallback creator if assignment rule cannot resolve user
-      ownerId = form.createdBy;
+      // The form's creator stays the owner when the rule chooses nobody.
+      if (activeVersion.settings.ownerRef)
+        assigned =
+          (await input.automation?.assignOwner(
+            orgId,
+            form.module,
+            activeVersion.settings.ownerRef,
+            sanitizedRecordInput as RecordData["fields"],
+          )) ?? null;
+      if (assigned) ownerId = assigned.userId;
     }
 
     const allVersionFields = new Set<string>([
@@ -873,6 +919,7 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
     try {
       createdRecord = await recordService.create(form.module, createPayload);
     } catch (err) {
+      await assigned?.release();
       if (err instanceof ConflictError) {
         await incrementStats("duplicatePendingApproval", submissionLocation);
         await tx.insert(dbSchema.webformSubmissions).values({
@@ -1118,6 +1165,7 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
       notificationState = "failed";
     }
 
+    onStored({ orgId, module: form.module, userId: form.createdBy });
     return {
       outcome: "accepted",
       recordId: createdRecord.id,

@@ -128,7 +128,9 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         ...parsed,
         at: clock().getTime(),
       });
+      const assignmentRules = await deps.assignmentRules?.(ctx, module);
       return copy({
+        ...(assignmentRules?.length ? { assignmentRules } : {}),
         uploadId,
         fileName: file.name,
         charset: file.charset,
