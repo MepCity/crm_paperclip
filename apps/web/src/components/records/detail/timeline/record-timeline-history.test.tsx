@@ -189,19 +189,25 @@ describe("record Timeline History", () => {
     );
   });
 
-  it("does not treat automation-only sources as all sources", async () => {
+  it("asks for what workflow rules did, and names the rule", async () => {
     const { list, renderHistory } = setup();
     const user = userEvent.setup();
-    list.mockResolvedValue(page([event("field")]));
     renderHistory();
-    await screen.findByText("Account Site changed from — to Site");
+    await screen.findByText("No logs found");
+    list.mockResolvedValue(
+      page([{ ...event("field"), source: "automation", actor: { id: "system", name: "Welcome" } }]),
+    );
     await user.click(screen.getByRole("button", { name: "History filter" }));
     await user.click(screen.getByRole("button", { name: /Sources/ }));
     await user.click(screen.getByRole("checkbox", { name: "Workflow Rules" }));
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Apply Filter" }));
-    await screen.findByText("No logs found");
-    expect(list).toHaveBeenCalledTimes(1);
+    await screen.findByText(/by Welcome/);
+    expect(list).toHaveBeenLastCalledWith("Accounts", "record", {
+      perPage: 25,
+      pageToken: null,
+      sources: ["automation"],
+    });
   });
 
   it("refetches the active history after saving a record", async () => {

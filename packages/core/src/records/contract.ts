@@ -133,6 +133,14 @@ export interface ModuleMetadataReader {
   getModuleProjection(module: ModuleApiName): Promise<ModuleReadProjection>;
 }
 
+/** Everything a reader may see of one module in a single pass, for reports and dashboards. */
+export interface RecordReader {
+  readAll(
+    module: ModuleApiName,
+    query: { filters?: Criteria; fields: readonly string[] },
+  ): Promise<readonly RecordData[]>;
+}
+
 export interface RecordData {
   id: RecordId;
   /** Keys are field API names, including owner and creation/modification fields. */

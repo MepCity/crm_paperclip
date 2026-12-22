@@ -19,7 +19,7 @@ export function installApplicationRecordPersistence(): void {
       repository,
       demoRecords: demoRecordsEnabled(process.env),
       firstUser: async (ctx) => (await organizationOwner(ctx.orgId)) ?? ctx.userId,
-      writeObserver: recordWriteObserver,
+      writeObserver: (actor, origin) => recordWriteObserver(actor, origin),
     }),
   );
   // Not awaited: requests are served meanwhile and open their organization themselves.

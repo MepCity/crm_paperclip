@@ -75,21 +75,16 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await shot("07-workflow-list");
   await page.getByRole("button", { name: "Yeni Kural Oluştur", exact: true }).click();
   await shot("08-workflow-create");
-  await page.getByRole("button", { name: /Modül/ }).click();
-  await page.getByRole("option", { name: "Müşteri Adayları", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Modül", exact: true })
+    .selectOption({ label: "Müşteri Adayları" });
   await page.getByRole("textbox", { name: "Kural Adı", exact: true }).fill("Routing draft");
   await page.getByRole("button", { name: "Sonraki", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: /Bu iş akışı kuralını şuna göre yürütün/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Kural neye göre çalışsın" })).toBeVisible();
   await shot("09-workflow-when");
   await page.goto(`${root}/settings/assignment-rules`);
   await expect(page.getByRole("heading", { name: "Atama Kuralları", exact: true })).toBeVisible();
-  await expect(
-    page.getByText(
-      "Atama Kuralları, belirtilen kriterlere dayalı olarak kullanıcılara kayıtları otomatik olarak atamaya yardımcı olur.",
-    ),
-  ).toBeVisible();
   await shot("10-assignment-list");
   await page.getByRole("button", { name: "Atama Kuralı Oluştur", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

@@ -40,6 +40,8 @@
   "bellComment": "{actor} commented on your post",
   "bellLike": "{actor} liked your post",
   "bellFollowedUpdate": "{actor} updated a record you follow",
+  "bellWorkflowRule": "Workflow rule {rule}: {record}",
+  "bellWebformSubmission": "A web form was submitted",
   "bellEmpty": "No new notifications",
   "bellError": "Notifications could not be loaded",
   "bellUnavailable": "This item is no longer available",

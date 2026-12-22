@@ -6,22 +6,15 @@ import {
 import { ForbiddenError } from "@crm/core/errors";
 import { beforeEach, expect, it, vi } from "vitest";
 import { permissionAllows, type RoutePermission } from "@/lib/access/route-permission";
-import {
-  addOrganizationAddress,
-  createAssignment,
-  reportFields,
-  runReport,
-  saveReport,
-} from "./actions";
+import { addOrganizationAddress, reportFields, runReport, saveReport } from "./actions";
 
-const { requireContext, permission, ports, create, update, add, shell } = vi.hoisted(() => ({
+const { requireContext, permission, ports, create, update, add } = vi.hoisted(() => ({
   requireContext: vi.fn(),
   permission: vi.fn(),
   ports: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   add: vi.fn(),
-  shell: vi.fn(),
 }));
 vi.mock("@/lib/session", () => ({ requireOrgContext: requireContext }));
 vi.mock("@/lib/access/action-guard", () => ({ requireActionPermission: permission }));
@@ -45,9 +38,8 @@ beforeEach(() => {
   ports.mockResolvedValue({
     reports: { create, update },
     organizationAddresses: { add },
-    automation: { createAssignmentShell: shell },
   });
-  for (const fn of [create, update, add, shell])
+  for (const fn of [create, update, add])
     fn.mockResolvedValue({ ok: true, value: { id: "saved" } });
 });
 it("resolves the session tenant for each write and retains idempotency / CAS options", async () => {
@@ -59,9 +51,6 @@ it("resolves the session tenant for each write and retains idempotency / CAS opt
   const address = { displayName: "Support", address: "support@example.test" };
   await addOrganizationAddress("selected-org", address, "address-retry");
   expect(add).toHaveBeenCalledWith(ctx, address, { idempotencyKey: "address-retry" });
-  const assignment = { module: "Leads", name: "Shell", description: "" };
-  await createAssignment("selected-org", assignment, "shell-retry");
-  expect(shell).toHaveBeenCalledWith(ctx, assignment, { idempotencyKey: "shell-retry" });
 });
 it("fails closed on unavailable persistence and preserves typed authorization failures", async () => {
   ports.mockRejectedValue(new Error("private database details"));
@@ -81,22 +70,15 @@ it("fails closed on unavailable persistence and preserves typed authorization fa
 });
 it("does not access persistence when membership authentication fails", async () => {
   requireContext.mockRejectedValue(new Error("Unauthenticated"));
-  await expect(
-    createAssignment("foreign-org", { module: "Leads", name: "Shell", description: "" }, "retry"),
-  ).rejects.toThrow("Unauthenticated");
+  await expect(saveReport("foreign-org", input, { idempotencyKey: "retry" })).rejects.toThrow(
+    "Unauthenticated",
+  );
   expect(ports).not.toHaveBeenCalled();
 });
 it("checks the profile permission of each action before touching persistence", async () => {
   permission.mockRejectedValue(new ForbiddenError(undefined, "permission_denied"));
   const denied = { ok: false, error: { code: "forbidden" } };
   expect(await saveReport("selected-org", input, { idempotencyKey: "retry" })).toEqual(denied);
-  expect(
-    await createAssignment(
-      "selected-org",
-      { module: "Leads", name: "Shell", description: "" },
-      "k",
-    ),
-  ).toEqual(denied);
   expect(
     await addOrganizationAddress(
       "selected-org",
@@ -109,7 +91,6 @@ it("checks the profile permission of each action before touching persistence", a
   expect(ports).not.toHaveBeenCalled();
   expect(permission.mock.calls.map(([, declared]) => declared)).toEqual([
     { feature: "reports", action: "manage" },
-    { admin: "manageAutomation" },
     { admin: "emailSettings" },
     {
       allOf: [

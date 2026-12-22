@@ -4,6 +4,7 @@ import { setOrganizationTimeZone } from "@crm/core";
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { type ActionState, toActionState } from "@/lib/action";
+import { getAutomation } from "@/lib/automation";
 import { requireOrgContext } from "@/lib/session";
 
 export async function saveOrganizationTimeZoneAction(
@@ -17,6 +18,10 @@ export async function saveOrganizationTimeZoneAction(
   } catch (error) {
     return toActionState(error);
   }
+  // The zone is saved; date rules that could not be moved still check it when they are due.
+  await getAutomation()
+    .zoneChanged(org.orgId)
+    .catch((error) => console.error("Date rules were not moved to the new time zone", error));
   // Every screen of the organization shows times, so all of them are stale now.
   revalidatePath(`/crm/${orgSlug}`, "layout");
   return { status: "success" };

@@ -1,6 +1,7 @@
 import { createTransferService, listMembers, type TransferService } from "@crm/core";
 import { can, getAccessSnapshot } from "@crm/core/access";
 import { ForbiddenError } from "@crm/core/errors";
+import { assignOwner, getAutomationRules } from "@/lib/automation";
 import { loadOrganizationFormat } from "@/lib/format-settings";
 import { DEFAULT_TIME_ZONE } from "@/lib/locale";
 import { getRecordService } from "@/lib/records";
@@ -14,7 +15,9 @@ const globalForTransfer = globalThis as { __crmTransferService?: TransferService
 /** One process-local service: import and export history lives in its memory. */
 export function getTransferService(): TransferService {
   globalForTransfer.__crmTransferService ??= createTransferService({
-    records: getRecordService,
+    records: (ctx) => getRecordService(ctx, { background: true }),
+    assignOwner,
+    assignmentRules: (ctx, module) => getAutomationRules().activeAssignments(ctx, module),
     // Profile gate of ADR 0017 §7 (import/export module lists + module actions).
     authorize: async (ctx, module, action) => {
       const members = await listMembers(ctx);

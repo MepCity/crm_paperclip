@@ -1,7 +1,12 @@
 "use client";
 
 import type { FormatOptions } from "@crm/core/format";
-import type { FieldDefinition, RecordHistoryEvent, RecordHistoryQuery } from "@crm/core/records";
+import type {
+  FieldDefinition,
+  HistorySource,
+  RecordHistoryEvent,
+  RecordHistoryQuery,
+} from "@crm/core/records";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -20,6 +25,13 @@ const MODULE_NAMES: Record<string, string> = {
   calls: "Calls",
   meetings: "Events",
   emails: "Emails",
+};
+/** Filter choices with server events. */
+const SOURCES: Partial<Record<string, HistorySource>> = {
+  manual: "manual",
+  api: "api",
+  import: "import",
+  workflow: "automation",
 };
 const RECORD_LABELS: Record<string, string> = {
   Leads: "Lead",
@@ -124,23 +136,19 @@ export function RecordTimelineHistory({
     ).values(),
   ];
   function apply(value: TimelineHistoryFilterValue) {
+    const sources = value.sourceIds.flatMap((id) => SOURCES[id] ?? []);
     const filters = encodeTimelineFilters(
       {
         modules: value.moduleIds.map((id) => MODULE_NAMES[id] ?? id),
         userId: value.userId,
         time: value.time,
-        sources: value.sourceIds.filter((id): id is "manual" | "api" | "import" =>
-          ["manual", "api", "import"].includes(id),
-        ),
+        sources,
       },
       new Date(),
       props.format.timeZone,
     );
-    // Automation sources have no server events yet; an automation-only selection is empty.
-    setEmptySource(
-      value.sourceIds.length > 0 &&
-        !value.sourceIds.some((id) => ["manual", "api", "import"].includes(id)),
-    );
+    // Sources without server events yet: a selection of only those is empty.
+    setEmptySource(value.sourceIds.length > 0 && sources.length === 0);
     const params = new URLSearchParams({ per_page: "25" });
     if (filters) params.set("filters", filters);
     setQuery(decodeTimelineQuery(params));
