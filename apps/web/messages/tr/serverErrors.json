@@ -117,6 +117,8 @@
     "homeCurrencyFirst": "Önce yerel para birimini onaylayın.",
     "currencyTaken": "Bu para birimi zaten eklenmiş.",
     "homeCurrencyRate": "Yerel para birimi her zaman etkindir ve kuru her zaman 1'dir.",
-    "currencyInactive": "Bu para birimi etkin değil. Başka birini seçin."
+    "currencyInactive": "Bu para birimi etkin değil. Başka birini seçin.",
+    "signatureNameTaken": "Bu adda bir imzanız zaten var.",
+    "signatureLimit": "En fazla {max} imza tutabilirsiniz."
   }
 }

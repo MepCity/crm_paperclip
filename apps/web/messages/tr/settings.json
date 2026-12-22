@@ -407,5 +407,15 @@
     "rename": "Yeniden adlandır",
     "fixed": "Bu modül her zaman açıktır.",
     "noCreate": "Yeni modül oluşturma bu CRM'de henüz yok."
+  },
+  "signatures": {
+    "title": "E-posta imzaları",
+    "default": "Varsayılan",
+    "edit": "{name} imzasını düzenle",
+    "remove": "{name} imzasını sil",
+    "removeMessage": "Yazılmış iletilerdeki imza değişmez.",
+    "none": "Henüz imzanız yok.",
+    "help": "Varsayılan imza yazdığınız her yeni iletiye eklenir. İmzalarınızı yalnızca siz görür ve kullanırsınız.",
+    "useByDefault": "Yeni iletilere ekle"
   }
 }

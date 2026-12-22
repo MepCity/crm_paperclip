@@ -227,7 +227,9 @@
     "attachmentFailed": "The attachment could not be stored or read. Please try again.",
     "recipientsOf": "{field} recipients",
     "noRecipient": "(No recipient)",
-    "noSubject": "(No subject)"
+    "noSubject": "(No subject)",
+    "signature": "Signature",
+    "noSignature": "No signature"
   },
   "calendar": {
     "calendar": "Calendar",
@@ -1039,7 +1041,13 @@
     "private": "Private",
     "all": "All",
     "active": "Active",
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "fontUnavailable": "Not available: messages are sent as plain text, without a font.",
+    "noMailAccount": "No mail account is connected. Connecting one needs a mail provider that this CRM is not set up with yet.",
+    "fromHelp": "Messages leave from this account; answers come back to it.",
+    "sharingUnavailable": "Sharing starts to matter once people connect their own mail accounts, which is not available in this CRM yet.",
+    "customUnavailable": "This choice cannot be changed in this CRM yet.",
+    "accountUnavailable": "Not available: connecting a personal mail account needs a mail provider set up for this CRM."
   },
   "templates": {
     "templates": "Templates",

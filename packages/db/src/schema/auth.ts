@@ -33,6 +33,10 @@ export const users = pgTable(
     numberFormat: text("number_format"),
     countryLocale: text("country_locale"),
     profile: jsonb("profile").$type<Record<string, string>>().notNull().default({}),
+    mailSignatures: jsonb("mail_signatures")
+      .$type<{ id: string; name: string; bodyHtml: string; isDefault: boolean }[]>()
+      .notNull()
+      .default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

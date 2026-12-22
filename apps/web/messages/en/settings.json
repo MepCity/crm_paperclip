@@ -407,5 +407,15 @@
     "rename": "Rename",
     "fixed": "This module is always on.",
     "noCreate": "Creating modules is not available in this CRM yet."
+  },
+  "signatures": {
+    "title": "Email signatures",
+    "default": "Default",
+    "edit": "Edit signature {name}",
+    "remove": "Delete signature {name}",
+    "removeMessage": "Messages already written keep it.",
+    "none": "You have no signature yet.",
+    "help": "The default signature is added to every new message you write. Only you see and use your signatures.",
+    "useByDefault": "Add to new messages"
   }
 }

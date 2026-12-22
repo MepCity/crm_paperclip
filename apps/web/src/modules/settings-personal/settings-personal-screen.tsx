@@ -1,5 +1,6 @@
 "use client";
 
+import type { MailSignature } from "@crm/core";
 import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import { ChevronDown, ChevronUp, Pencil, User } from "lucide-react";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { timeZoneLabel } from "@/components/ui/time-zone-select";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
+import { SignaturesEditor } from "@/modules/email-settings/signatures-editor";
 import { LANGUAGE_NAMES, LocaleEditor } from "./locale-editor";
 import type { PersonalSettings, PersonalSettingsActions, PersonalSettingsUser } from "./port";
 import { ProfileEditor } from "./profile-editor";
@@ -53,6 +55,7 @@ function Rows({ rows }: { rows: Row[] }) {
 export function SettingsPersonalScreen({
   user,
   settings,
+  signatures,
   organizationFormat,
   actions,
   roleHref,
@@ -60,6 +63,7 @@ export function SettingsPersonalScreen({
 }: {
   user: PersonalSettingsUser;
   settings: PersonalSettings;
+  signatures: readonly MailSignature[];
   /** The organization's own formats, shown as the default of each choice. */
   organizationFormat: FormatOptions;
   actions: PersonalSettingsActions;
@@ -269,6 +273,9 @@ export function SettingsPersonalScreen({
                 ))}
               </dl>
             )}
+          </Section>
+          <Section title={t("settings.signatures.title")}>
+            <SignaturesEditor signatures={signatures} actions={actions.signatures} />
           </Section>
           <Section title={copy("Groups")}>
             <p className="text-sm text-muted-foreground">

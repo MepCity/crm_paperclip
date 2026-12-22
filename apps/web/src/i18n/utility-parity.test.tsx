@@ -12,6 +12,8 @@ import { RecordFormClientScriptTab } from "@/components/records/form/record-form
 import { NoteComposer } from "@/components/records/notes/note-composer";
 import { RecycleBin } from "@/components/records/recycle-bin/recycle-bin";
 import { ImportHistory } from "@/components/records/transfer/history/import-history";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import { CompanyDetailsScreen } from "@/modules/settings-company/company-details-screen";
 import { SettingsCurrenciesScreen } from "@/modules/settings-currencies/settings-currencies-screen";
 import { currencySettingsProps } from "@/modules/settings-currencies/test-props";
@@ -165,10 +167,12 @@ test("shared record chrome uses Turkish labels for activities, footer and client
 
 test("module dates and company identity labels use the selected language", async () => {
   const result = tr(
-    <SettingsModulesScreen
-      orgSlug="test-org"
-      modules={[{ apiName: "Leads", label: "Leads", lastModifiedAt: "2026-10-14T09:00:00.000Z" }]}
-    />,
+    <FormatProvider format={{ ...DEFAULT_FORMAT, datePattern: "dd.MM.yyyy" }}>
+      <SettingsModulesScreen
+        orgSlug="test-org"
+        modules={[{ apiName: "Leads", label: "Leads", lastModifiedAt: "2026-10-14T09:00:00.000Z" }]}
+      />
+    </FormatProvider>,
   );
   expect(await screen.findByText("14.10.2026")).toBeTruthy();
   expect(screen.queryByText(/Oct 14/)).toBeNull();

@@ -33,9 +33,14 @@ export function personalSettingsProps(change: Partial<PersonalSettings> = {}) {
   const actions: PersonalSettingsActions = {
     saveFormat: async () => ({ status: "success" }),
     saveProfile: async () => ({ status: "success" }),
+    signatures: {
+      save: async () => ({ status: "success" }),
+      remove: async () => ({ status: "success" }),
+    },
   };
   return {
     settings,
+    signatures: [],
     actions,
     organizationFormat: formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT),
   };

@@ -117,6 +117,8 @@
     "homeCurrencyFirst": "Confirm the home currency first.",
     "currencyTaken": "This currency has already been added.",
     "homeCurrencyRate": "The home currency is always active and its rate is always 1.",
-    "currencyInactive": "This currency is not active. Choose another one."
+    "currencyInactive": "This currency is not active. Choose another one.",
+    "signatureNameTaken": "You already have a signature with this name.",
+    "signatureLimit": "You can keep at most {max} signatures."
   }
 }

@@ -203,7 +203,7 @@ SSR/hydration. Phrase-specific dates such as overdue text use ICU messages with
 computed day counts; do not split “Late by N days” into fragments.
 
 Country Locale and the personal number, date, clock and time-zone rows override the
-organization values for that person only (`user_locale_settings`, `loadUserFormat`).
+organization values for that person only (columns of `users`, `loadUserFormat`).
 No language switch changes them, nor currency codes, exchange rates, precision,
 stored UTC timestamps, ISO date-only values or numeric payloads: a Turkish
 number/date convention is chosen in the format rows, not inferred from Language.

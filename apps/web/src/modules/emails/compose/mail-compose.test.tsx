@@ -5,7 +5,12 @@ import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-po
 import { render } from "@/test/render";
 import { createMemoryDraftsPort, type MailDraftsPort } from "./drafts-port";
 import { MailCompose } from "./mail-compose";
-import { type ComposeMailbox, fixtureComposeMailboxes, type MailComposePort } from "./port";
+import {
+  type ComposeMailbox,
+  type ComposeSignature,
+  fixtureComposeMailboxes,
+  type MailComposePort,
+} from "./port";
 
 afterEach(cleanup);
 function setup(
@@ -16,6 +21,7 @@ function setup(
     draftId?: string;
     record?: { module: string; id: string };
     templates?: ReturnType<typeof createFixtureTemplatesPort>;
+    signatures?: () => Promise<ComposeSignature[]>;
   } = {},
 ) {
   const onClose = vi.fn();
@@ -344,4 +350,38 @@ test("Enter in an address or subject box does not submit the message", () => {
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Enter" }),
   ).toBe(true);
   expect(port.send).not.toHaveBeenCalled();
+});
+
+const signatures = async (): Promise<ComposeSignature[]> => [
+  { id: "a", name: "Work", bodyHtml: "<b>Ada</b> Sales", isDefault: true },
+  { id: "b", name: "Short", bodyHtml: "A.", isDefault: false },
+];
+
+test("a new message starts with the default signature, which alone is no draft", async () => {
+  const save = vi.fn(createMemoryDraftsPort().save);
+  const { onClose } = setup(undefined, {
+    signatures,
+    drafts: { ...createMemoryDraftsPort(), save },
+  });
+  await waitFor(() => expect(message().textContent).toBe("Ada Sales"));
+  fireEvent.change(screen.getByRole("combobox", { name: "Signature" }), { target: { value: "b" } });
+  expect(message().textContent).toBe("A.");
+  fireEvent.change(screen.getByRole("combobox", { name: "Signature" }), { target: { value: "" } });
+  expect(message().textContent).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(save).not.toHaveBeenCalled();
+});
+
+test("another signature never replaces written words, and a stored draft gets none", async () => {
+  const { drafts, view } = setup(undefined, { signatures });
+  await waitFor(() => expect(message().textContent).toBe("Ada Sales"));
+  fill("Message", "<div>Hello</div>");
+  fireEvent.change(screen.getByRole("combobox", { name: "Signature" }), { target: { value: "b" } });
+  expect(message().textContent).toBe("HelloA.");
+  view.unmount();
+  await drafts.save("kept", { to: "", cc: "", bcc: "", subject: "", bodyHtml: "", record: null });
+  setup(undefined, { signatures, drafts, draftId: "kept" });
+  await screen.findByRole("combobox", { name: "Signature" });
+  expect(message().textContent).toBe("");
 });

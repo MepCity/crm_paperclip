@@ -1,8 +1,11 @@
 "use server";
 
 import {
+  deleteMailSignature,
+  type MailSignatureInput,
   type PersonalFormatInput,
   type ProfileField,
+  saveMailSignature,
   savePersonalFormat,
   savePersonalProfile,
 } from "@crm/core";
@@ -42,4 +45,17 @@ export async function savePersonalProfileAction(
 ): Promise<ActionState> {
   declareActionExempt("memberOnly", "Changes only the signed-in user's own name and details.");
   return save(orgSlug, (userId) => savePersonalProfile(userId, input));
+}
+
+export async function saveSignatureAction(
+  orgSlug: string,
+  input: MailSignatureInput,
+): Promise<ActionState> {
+  declareActionExempt("memberOnly", "Changes only the signed-in user's own signatures.");
+  return save(orgSlug, (userId) => saveMailSignature(userId, input));
+}
+
+export async function deleteSignatureAction(orgSlug: string, id: string): Promise<ActionState> {
+  declareActionExempt("memberOnly", "Changes only the signed-in user's own signatures.");
+  return save(orgSlug, (userId) => deleteMailSignature(userId, id));
 }

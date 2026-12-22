@@ -46,6 +46,13 @@ export {
   savePersonalFormat,
   savePersonalProfile,
 } from "./personal-settings";
+export {
+  deleteMailSignature,
+  listMailSignatures,
+  type MailSignature,
+  type MailSignatureInput,
+  saveMailSignature,
+} from "./signatures";
 export type {
   Invitation,
   InvitationPreview,
