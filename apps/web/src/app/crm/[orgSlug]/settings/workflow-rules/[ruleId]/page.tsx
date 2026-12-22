@@ -1,5 +1,5 @@
 import { AUTOMATION_MODULES } from "@crm/core/automation";
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
@@ -37,7 +37,7 @@ export default async function WorkflowRulePage({
   const rule = await getAutomationRules()
     .getWorkflow(ctx, ruleId)
     .catch((error) => {
-      if (error instanceof NotFoundError) notFound();
+      if (isAppError(error) && error.code === "not_found") notFound();
       throw error;
     });
   const [choices, runs] = await Promise.all([
@@ -47,14 +47,7 @@ export default async function WorkflowRulePage({
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <WorkflowEditor
-        // A saved change starts the editor again from what was stored.
-        key={rule.revision}
-        orgSlug={orgSlug}
-        choices={choices}
-        rule={rule}
-        runs={runs}
-      />
+      <WorkflowEditor key={rule.id} orgSlug={orgSlug} choices={choices} rule={rule} runs={runs} />
     </>
   );
 }

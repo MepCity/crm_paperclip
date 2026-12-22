@@ -2,7 +2,7 @@
 
 import type { RuleKind } from "@crm/core/automation";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -43,7 +43,10 @@ export function RuleFrame({
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
   const [result, setResult] = useState<RuleResult<unknown> | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [calling, setSaving] = useState(false);
+  // Saving again needs the revision that the refreshed page brings.
+  const [refreshing, refresh] = useTransition();
+  const saving = calling || refreshing;
   const [deleting, setDeleting] = useState(false);
   const list = `/crm/${orgSlug}/settings/${kind}-rules`;
   const run = async <T,>(work: () => Promise<RuleResult<T>>, done: (value: T) => void) => {
@@ -58,14 +61,14 @@ export function RuleFrame({
     <section className="min-h-screen space-y-6 rounded-lg border border-border bg-surface p-6 shadow-xs">
       <Link href={list}>{t("automation.back")}</Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-text">
+        <h2 className="text-xl font-semibold text-text">
           {existing
             ? head.name
             : t(kind === "workflow" ? "automation.newWorkflow" : "automation.newAssignment")}
           <span className="ml-3 text-md font-normal text-text-muted">
             {display.getModulePlural(module)}
           </span>
-        </h1>
+        </h2>
         <div className="flex items-center gap-3">
           {existing && (
             <>
@@ -99,7 +102,7 @@ export function RuleFrame({
             isDisabled={saving}
             onPress={() =>
               run(onSave, (id) => {
-                if (existing) router.refresh();
+                if (existing) refresh(() => router.refresh());
                 else router.replace(`${list}/${id}`);
               })
             }

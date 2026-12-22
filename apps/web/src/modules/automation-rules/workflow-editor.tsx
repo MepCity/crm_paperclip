@@ -169,7 +169,7 @@ export function WorkflowEditor({
       }
     >
       <section aria-label={t("automation.when.title")} className={cardClass}>
-        <h2 className="text-lg font-semibold text-text">{t("automation.when.title")}</h2>
+        <h3 className="text-lg font-semibold text-text">{t("automation.when.title")}</h3>
         <TriggerEditor trigger={trigger} choices={choices} onChange={setTrigger} />
       </section>
       {branches.map((branch, index) => {
@@ -178,7 +178,7 @@ export function WorkflowEditor({
         return (
           <section key={branch.key} aria-label={title} className={cardClass}>
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-text">{title}</h2>
+              <h3 className="text-lg font-semibold text-text">{title}</h3>
               {branches.length > 1 && (
                 <Button
                   variant="ghost"

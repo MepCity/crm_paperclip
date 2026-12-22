@@ -85,7 +85,7 @@ export function AssignmentEditor({
             className="space-y-4 rounded-lg border border-border p-5"
           >
             <div className="flex items-center gap-2">
-              <h2 className="grow text-lg font-semibold text-text">{title}</h2>
+              <h3 className="grow text-lg font-semibold text-text">{title}</h3>
               <Button
                 variant="ghost"
                 isDisabled={index === 0}

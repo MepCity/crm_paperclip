@@ -72,7 +72,10 @@ const shared = globalThis as {
 
 function automation() {
   if (!shared.__crmAutomation) {
-    const engine = new AutomationEngine({ records: ruleRecords, timeZone: DEFAULT_TIME_ZONE });
+    const engine = new AutomationEngine({
+      records: ruleRecords,
+      timeZone: async () => DEFAULT_TIME_ZONE,
+    });
     shared.__crmAutomation = {
       engine,
       rules: new AutomationRules({

@@ -70,7 +70,7 @@ async function setup() {
       records: ruleRecords,
       webhook,
       now: () => clock,
-      timeZone: IST,
+      timeZone: async () => IST,
     });
     return {
       engine,

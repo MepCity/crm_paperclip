@@ -7,7 +7,7 @@ import type {
   RuleKind,
   WorkflowRuleInput,
 } from "@crm/core/automation";
-import { ConflictError, ForbiddenError, isAppError, ValidationError } from "@crm/core/errors";
+import { isAppError, type ValidationError } from "@crm/core/errors";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { getAutomationRules } from "@/lib/automation";
 import { requireOrgContext } from "@/lib/session";
@@ -22,11 +22,14 @@ async function managed<T>(
     await requireActionPermission(ctx, { admin: "manageAutomation" });
     return { ok: true, value: await work(ctx) };
   } catch (error) {
-    if (error instanceof ValidationError)
-      return { ok: false, code: "invalid", fields: error.fieldErrors };
-    if (error instanceof ConflictError) return { ok: false, code: "conflict" };
-    if (error instanceof ForbiddenError) return { ok: false, code: "forbidden" };
-    if (!isAppError(error)) console.error("Automation rule change failed", error);
+    // By code: the rules may have been set up by another copy of the error classes.
+    if (isAppError(error)) {
+      if (error.code === "validation")
+        return { ok: false, code: "invalid", fields: (error as ValidationError).fieldErrors };
+      if (error.code === "conflict") return { ok: false, code: "conflict" };
+      if (["forbidden", "permission_denied"].includes(error.code))
+        return { ok: false, code: "forbidden" };
+    } else console.error("Automation rule change failed", error);
     return { ok: false, code: "error" };
   }
 }

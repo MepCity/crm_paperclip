@@ -401,9 +401,9 @@ export function RuleList({
       aria-label={t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
       className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <h1 className="text-xl font-semibold text-text">
+      <h2 className="text-xl font-semibold text-text">
         {t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
-      </h1>
+      </h2>
       <p className="text-md text-text-muted">
         {t(workflow ? "automation.workflowIntro" : "automation.assignmentIntro")}
       </p>

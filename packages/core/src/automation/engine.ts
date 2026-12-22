@@ -31,7 +31,8 @@ export interface AutomationEngineOptions {
   webhook?: WebhookSender;
   now?: () => Date;
   /** Zone of calendar days and times of day in rules. */
-  timeZone: string;
+  /** The zone the organization counts days in. */
+  timeZone: (orgId: string) => Promise<string>;
 }
 
 /** The rules that led to a write, oldest first; empty for a person's own write. */
@@ -303,7 +304,7 @@ export class AutomationEngine {
         actions: readonly RunAction["action"][],
         scheduled: ScheduledActions | null,
       ): Promise<string | null> => {
-        const due = scheduled ? this.dueAt(scheduled, record, now) : null;
+        const due = scheduled ? await this.dueAt(orgId, scheduled, record, now) : null;
         const status: RunStatus = stopped ? "skipped" : scheduled ? "scheduled" : "pending";
         const reason: RunReason | null = stopped
           ? "loop_limit"
@@ -337,14 +338,20 @@ export class AutomationEngine {
     return runs;
   }
 
-  private dueAt(scheduled: ScheduledActions, record: RecordData, from: Date): Date | null {
+  private async dueAt(
+    orgId: string,
+    scheduled: ScheduledActions,
+    record: RecordData,
+    from: Date,
+  ): Promise<Date | null> {
+    const zone = await this.options.timeZone(orgId);
     const base =
       scheduled.from === "trigger"
         ? from.getTime()
-        : fieldInstant(record.fields[scheduled.from], this.options.timeZone);
+        : fieldInstant(record.fields[scheduled.from], zone);
     if (base === null) return null;
     const amount = scheduled.direction === "before" ? -scheduled.amount : scheduled.amount;
-    return new Date(shift(base, amount, scheduled.unit, this.options.timeZone));
+    return new Date(shift(base, amount, scheduled.unit, zone));
   }
 
   private async openRuns(orgId: string, event: RecordWriteEvent): Promise<StoredRun[]> {
@@ -372,7 +379,7 @@ export class AutomationEngine {
     for (const run of runs) {
       const timing = await this.timingOf(orgId, run);
       if (!timing || !changed.has(timing.from)) continue;
-      await this.reschedule(orgId, run, this.dueAt(timing, record, this.now()));
+      await this.reschedule(orgId, run, await this.dueAt(orgId, timing, record, this.now()));
     }
   }
 
@@ -396,13 +403,15 @@ export class AutomationEngine {
     records: readonly RecordData[],
     from = this.now().getTime() - GRACE_MS,
   ) {
+    if (!rules.some((rule) => rule.trigger.kind === "date")) return;
+    const zone = await this.options.timeZone(orgId);
     const timers: Timer[] = [];
     const cancelled: string[] = [];
     for (const rule of rules) {
       if (rule.trigger.kind !== "date") continue;
       for (const record of records) {
         const value = record.fields[rule.trigger.field];
-        const due = nextDateRun(rule.trigger, value, from, this.options.timeZone);
+        const due = nextDateRun(rule.trigger, value, from, zone);
         const key = dateKey(rule.id, record.id);
         if (due === null) cancelled.push(key);
         else
@@ -476,7 +485,7 @@ export class AutomationEngine {
     if (!record) return;
     const due = Date.parse(dueAt);
     const value = record.fields[rule.trigger.field];
-    if (nextDateRun(rule.trigger, value, due, this.options.timeZone) === due) {
+    if (nextDateRun(rule.trigger, value, due, await this.options.timeZone(orgId)) === due) {
       const { fields } = await records.getModule(rule.module);
       const branch = this.matchingBranch(rule, record, fields, rule.updatedBy);
       if (branch !== -1) {
@@ -507,7 +516,7 @@ export class AutomationEngine {
     if (!record) return this.close(orgId, run, "skipped", "record_gone");
     const now = this.now();
     if (timing.from !== "trigger") {
-      const due = this.dueAt(timing, record, now);
+      const due = await this.dueAt(orgId, timing, record, now);
       if (!due || due > now) return this.reschedule(orgId, run, due);
     }
     const [rule] = await this.rules(orgId, sql`id = ${run.ruleId}`);
@@ -603,7 +612,7 @@ export class AutomationEngine {
               record,
               deleted: snapshot !== null,
               records,
-              timeZone: this.options.timeZone,
+              timeZone: await this.options.timeZone(ctx.orgId),
               now: this.now(),
               webhook: this.options.webhook ?? sendWebhook,
               beforeSend: () => {

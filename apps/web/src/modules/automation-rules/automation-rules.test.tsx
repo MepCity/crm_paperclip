@@ -1,0 +1,355 @@
+import type { StoredWorkflowRule } from "@crm/core/automation/model";
+import type { FieldDefinition } from "@crm/core/records";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
+import { render } from "@/test/render";
+import { AssignmentEditor } from "./assignment-editor";
+import { RuleList } from "./rule-list";
+import type { EditorChoices } from "./types";
+import { WorkflowEditor } from "./workflow-editor";
+
+const { router, actions } = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+  actions: {
+    saveWorkflowRule: vi.fn(),
+    saveAssignmentRule: vi.fn(),
+    setRuleActive: vi.fn(),
+    deleteRule: vi.fn(),
+    cloneRule: vi.fn(),
+    reorderRules: vi.fn(),
+    setWebhookDelivery: vi.fn(),
+    loadRuns: vi.fn(),
+  },
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("./actions", () => actions);
+
+const field = (apiName: string, dataType: string, more: Partial<FieldDefinition> = {}) =>
+  ({
+    apiName,
+    label: apiName.replaceAll("_", " "),
+    dataType,
+    required: false,
+    readOnly: false,
+    views: { create: true, edit: true, quickCreate: true, detail: true },
+    ...more,
+  }) as unknown as FieldDefinition;
+const choices: EditorChoices = {
+  module: "Leads",
+  fields: [
+    field("Last_Name", "text"),
+    field("City", "text"),
+    field("Annual_Revenue", "currency"),
+    field("Lead_Status", "picklist", {
+      picklist: [
+        { storedValue: "New", displayValue: "New" },
+        { storedValue: "Contacted", displayValue: "Contacted" },
+      ] as never,
+    }),
+    field("Created_Time", "datetime", { readOnly: true }),
+  ],
+  users: [
+    { id: "ada", name: "Ada" },
+    { id: "grace", name: "Grace" },
+  ],
+  roles: [{ id: "sales", name: "Sales" }],
+  groups: [],
+  assignmentRules: [{ id: "web", name: "Web leads" }],
+  taskFields: [],
+};
+const rule = (id: string, values: Partial<StoredWorkflowRule> = {}): StoredWorkflowRule => ({
+  id,
+  revision: 3,
+  module: "Leads",
+  name: `Rule ${id}`,
+  description: "",
+  active: true,
+  position: 1,
+  trigger: { kind: "record", on: "create", repeat: true },
+  branches: [
+    {
+      criteria: null,
+      actions: [{ kind: "field_update", field: "City", value: "Bursa" }],
+      scheduled: [],
+    },
+  ],
+  createdBy: "ada",
+  createdAt: "2026-12-01T09:00:00.000Z",
+  updatedBy: "ada",
+  updatedAt: "2026-12-01T21:30:00.000Z",
+  ...values,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const action of Object.values(actions)) action.mockResolvedValue({ ok: true, value: "id" });
+});
+afterEach(cleanup);
+
+it("builds a rule by clicking and sends exactly what was entered", async () => {
+  const user = userEvent.setup();
+  render(
+    <WorkflowEditor orgSlug="acme" choices={choices} start={{ name: "Hot", description: "" }} />,
+  );
+  await user.selectOptions(screen.getByLabelText("Execute this rule based on"), "field");
+  await user.selectOptions(screen.getByLabelText("Changed field 1"), "Lead_Status");
+  await user.selectOptions(screen.getByLabelText("How field 1 changes"), "value");
+  await user.selectOptions(screen.getByLabelText("New value of field 1"), "Contacted");
+
+  const condition = within(screen.getByRole("region", { name: "Condition 1" }));
+  await user.click(condition.getByLabelText("Records matching certain conditions"));
+  await user.click(condition.getByRole("button", { name: "+ Add condition" }));
+  await user.selectOptions(condition.getByLabelText("Field 1"), "City");
+  await user.type(condition.getByLabelText("Value 1"), "Bursa");
+  await user.selectOptions(condition.getByLabelText("Field 2"), "Lead_Status");
+  await user.selectOptions(condition.getByLabelText("Value 2"), "New");
+  await user.clear(condition.getByLabelText("Criteria pattern"));
+  await user.type(condition.getByLabelText("Criteria pattern"), "1 or 2");
+
+  await user.selectOptions(condition.getByLabelText("Instant actions: + Add action"), "add_tags");
+  await user.type(condition.getByLabelText("Tags, separated by commas"), "Hot, VIP,");
+  await user.selectOptions(
+    condition.getByLabelText("Instant actions: + Add action"),
+    "assign_owner",
+  );
+  await user.selectOptions(condition.getByLabelText("New owner"), "rule:web");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(actions.saveWorkflowRule).toHaveBeenCalledWith(
+    "acme",
+    {
+      module: "Leads",
+      name: "Hot",
+      description: "",
+      active: true,
+      trigger: {
+        kind: "field",
+        match: "any",
+        fields: [{ field: "Lead_Status", to: "Contacted" }],
+        repeat: true,
+      },
+      branches: [
+        {
+          criteria: {
+            rows: [
+              { field: "City", comparator: "equal", value: "Bursa" },
+              { field: "Lead_Status", comparator: "equal", value: "New" },
+            ],
+            pattern: "1 or 2",
+          },
+          actions: [
+            { kind: "add_tags", tags: ["Hot", "VIP"] },
+            { kind: "assign_owner", to: { kind: "rule", id: "web" } },
+          ],
+          scheduled: [],
+        },
+      ],
+    },
+    undefined,
+  );
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith("/crm/acme/settings/workflow-rules/id"),
+  );
+});
+
+it("takes a Turkish number and offers only writable fields to a field update", async () => {
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider language="tr">
+      <FormatProvider format={{ ...DEFAULT_FORMAT, locale: "tr-TR" }}>
+        <WorkflowEditor
+          orgSlug="acme"
+          choices={choices}
+          start={{ name: "Ciro", description: "" }}
+        />
+      </FormatProvider>
+    </LanguageProvider>,
+  );
+  await user.selectOptions(
+    screen.getByLabelText("Anında yapılacaklar: + Eylem ekle"),
+    "field_update",
+  );
+  const target = screen.getByLabelText("Alan");
+  expect(within(target).queryByRole("option", { name: /Created|Oluştur/ })).toBeNull();
+  await user.selectOptions(target, "Annual_Revenue");
+  await user.type(screen.getByLabelText("Değer"), "1.234,5");
+  await user.tab();
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  expect(actions.saveWorkflowRule.mock.calls[0]?.[1].branches[0].actions).toEqual([
+    { kind: "field_update", field: "Annual_Revenue", value: 1234.5 },
+  ]);
+});
+
+it("offers a deleted record only what does not need it", async () => {
+  const user = userEvent.setup();
+  render(
+    <WorkflowEditor orgSlug="acme" choices={choices} start={{ name: "x", description: "" }} />,
+  );
+  await user.selectOptions(screen.getByLabelText("Record action"), "delete");
+  const offered = within(screen.getByLabelText("Instant actions: + Add action"))
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+  expect(offered).toEqual([
+    "+ Add action",
+    "Create task",
+    "In-app notification",
+    "Email notification",
+    "Webhook",
+  ]);
+  expect(screen.queryByText("Scheduled actions")).toBeNull();
+});
+
+it("says where a refused rule is wrong and keeps what was typed", async () => {
+  const user = userEvent.setup();
+  actions.saveWorkflowRule.mockResolvedValue({
+    ok: false,
+    code: "invalid",
+    fields: {
+      "branches.0.criteria": ["pattern_mixed"],
+      "branches.1.scheduled.0.actions.2": ["required"],
+    },
+  });
+  render(<WorkflowEditor orgSlug="acme" choices={choices} rule={rule("a")} />);
+  const name = screen.getByLabelText("Rule Name");
+  await user.clear(name);
+  await user.type(name, "Changed");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Condition 1, Criteria pattern: the pattern must use");
+  expect(alert.textContent).toContain(
+    "Condition 2, Scheduled actions 1, Action 3: this cannot be empty",
+  );
+  expect((name as HTMLInputElement).value).toBe("Changed");
+  expect(actions.saveWorkflowRule.mock.calls[0]?.[2]).toEqual({ id: "a", revision: 3 });
+});
+
+it("shows in the log what was not sent, and why", async () => {
+  render(
+    <FormatProvider format={DEFAULT_FORMAT}>
+      <WorkflowEditor
+        orgSlug="acme"
+        choices={choices}
+        rule={rule("a")}
+        runs={[
+          {
+            id: "run",
+            ruleId: "a",
+            ruleName: "Rule a",
+            module: "Leads",
+            recordId: "7",
+            recordLabel: "Yılmaz",
+            trigger: "create",
+            branch: 0,
+            status: "not_sent",
+            reason: null,
+            actions: [
+              {
+                action: { kind: "email", recipients: [], subject: "Hi", body: "" },
+                state: "not_sent",
+                reason: "no_mail_account",
+                detail: "Ada",
+              },
+            ],
+            scheduled: false,
+            dueAt: null,
+            createdAt: "2026-12-01T21:30:00.000Z",
+            finishedAt: "2026-12-01T21:30:00.000Z",
+          },
+        ]}
+      />
+    </FormatProvider>,
+  );
+  const log = within(screen.getByRole("region", { name: "Execution log" }));
+  expect(log.getByText(/no mail account is connected: Ada/)).toBeTruthy();
+  // 21:30 UTC is already the next day in Istanbul.
+  expect(log.getByText(/2.*12:30/)).toBeTruthy();
+  expect(log.getByRole("link", { name: "Yılmaz" }).getAttribute("href")).toContain("/Leads/7");
+});
+
+it("switches, clones, reorders and deletes from the list", async () => {
+  const user = userEvent.setup();
+  render(
+    <RuleList
+      orgSlug="acme"
+      kind="workflow"
+      rules={[rule("a"), rule("b"), rule("c", { module: "Deals" })]}
+      users={choices.users}
+      webhooks={{ enabled: false, canChange: false }}
+    />,
+  );
+  await user.click(screen.getByRole("switch", { name: "Rule a is active" }));
+  expect(actions.setRuleActive).toHaveBeenCalledWith("acme", "workflow", "a", false);
+  await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  await user.click(screen.getByRole("button", { name: "Clone Rule b" }));
+  expect(actions.cloneRule).toHaveBeenCalledWith("acme", "workflow", "b", "Copy of Rule b");
+  expect(screen.getByRole<HTMLInputElement>("switch", { name: "Send webhooks" }).disabled).toBe(
+    true,
+  );
+
+  expect(screen.getByRole("button", { name: "Reorder Rules" }).hasAttribute("disabled")).toBe(true);
+  await user.selectOptions(screen.getByLabelText("Module"), "Leads");
+  expect(screen.queryByText("Rule c")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Reorder Rules" }));
+  await user.click(screen.getByRole("button", { name: "Move Rule b up" }));
+  await user.click(screen.getByRole("button", { name: "Save order" }));
+  expect(actions.reorderRules).toHaveBeenCalledWith("acme", "Leads", ["b", "a"]);
+
+  await user.click(await screen.findByRole("button", { name: "Delete Rule a" }));
+  expect(actions.deleteRule).not.toHaveBeenCalled();
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+  );
+  expect(actions.deleteRule).toHaveBeenCalledWith("acme", "workflow", "a");
+});
+
+it("asks for module and name before the editor opens", async () => {
+  const user = userEvent.setup();
+  render(<RuleList orgSlug="acme" kind="assignment" rules={[]} users={[]} />);
+  await user.click(screen.getByRole("button", { name: "Create Assignment Rule" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(true);
+  await user.selectOptions(dialog.getByLabelText("Module"), "Deals");
+  await user.type(dialog.getByLabelText("Rule Name"), "Big & new");
+  await user.click(dialog.getByRole("button", { name: "Next" }));
+  expect(router.push).toHaveBeenCalledWith(
+    "/crm/acme/settings/assignment-rules/new?module=Deals&name=Big+%26+new&description=",
+  );
+});
+
+it("sends assignment entries in the order shown", async () => {
+  const user = userEvent.setup();
+  render(
+    <AssignmentEditor orgSlug="acme" choices={choices} start={{ name: "Web", description: "" }} />,
+  );
+  const entry = (count: number) =>
+    within(screen.getByRole("region", { name: `Rule entry ${count}` }));
+  await user.selectOptions(entry(1).getByLabelText("Assign to: Add recipient"), "role:sales");
+  await user.click(screen.getByRole("button", { name: "+ Add rule entry" }));
+  await user.click(entry(2).getByLabelText("Records matching certain conditions"));
+  await user.selectOptions(entry(2).getByLabelText("Field 1"), "City");
+  await user.type(entry(2).getByLabelText("Value 1"), "Bursa");
+  await user.selectOptions(entry(2).getByLabelText("Assign to: Add recipient"), "user:ada");
+  await user.selectOptions(entry(2).getByLabelText("Assign to: Add recipient"), "user:grace");
+  await user.click(screen.getByRole("button", { name: "Move entry 2 up" }));
+  await user.selectOptions(screen.getByLabelText(/Default owner/), "grace");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  const [, input] = actions.saveAssignmentRule.mock.calls[0] ?? [];
+  expect(input).toMatchObject({
+    module: "Leads",
+    defaultOwnerId: "grace",
+    entries: [
+      {
+        criteria: { rows: [{ field: "City", value: "Bursa" }], pattern: "1" },
+        recipients: [
+          { kind: "user", id: "ada" },
+          { kind: "user", id: "grace" },
+        ],
+      },
+      { criteria: null, recipients: [{ kind: "role", id: "sales" }] },
+    ],
+  });
+});

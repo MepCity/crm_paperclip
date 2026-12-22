@@ -1,5 +1,5 @@
 import { AUTOMATION_MODULES } from "@crm/core/automation";
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
@@ -37,14 +37,14 @@ export default async function AssignmentRulePage({
   const rule = await getAutomationRules()
     .getAssignment(ctx, ruleId)
     .catch((error) => {
-      if (error instanceof NotFoundError) notFound();
+      if (isAppError(error) && error.code === "not_found") notFound();
       throw error;
     });
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
       <AssignmentEditor
-        key={rule.revision}
+        key={rule.id}
         orgSlug={orgSlug}
         choices={await loadChoices(ctx, rule.module)}
         rule={rule}
