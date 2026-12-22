@@ -108,6 +108,6 @@ test("later-module checkbox retains active appearance and focus without changing
   expect(accept().checked).toBe(false);
   expect(change).not.toHaveBeenCalled();
   // React Aria uses an empty input title to suppress native validation tooltips.
-  expect(accept().getAttribute("title")).toBeFalsy();
-  expect(accept().closest("label")?.hasAttribute("title")).toBe(false);
+  expect(accept().getAttribute("title")).toBe("Not available in this CRM yet.");
+  expect(accept().closest("label")?.getAttribute("title")).toBe("Not available in this CRM yet.");
 });

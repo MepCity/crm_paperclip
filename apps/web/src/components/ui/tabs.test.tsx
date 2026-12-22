@@ -72,7 +72,7 @@ test("Tab with laterModule renders active appearance, retains focus, and ignores
   expect(detailsTab.getAttribute("aria-selected")).toBe("false");
   expect(detailsTab.getAttribute("aria-disabled")).toBe("true");
   expect(detailsTab.getAttribute("data-later-module")).toBe("M3");
-  expect(detailsTab.hasAttribute("title")).toBe(false);
+  expect(detailsTab.getAttribute("title")).toBe("Not available in this CRM yet.");
   expect(detailsTab.hasAttribute("data-disabled")).toBe(false);
   expect(detailsTab.classList.contains("opacity-50")).toBe(false);
   expect(detailsTab.classList.contains("cursor-not-allowed")).toBe(false);

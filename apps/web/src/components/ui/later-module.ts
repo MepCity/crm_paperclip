@@ -56,6 +56,8 @@ export interface UseLaterModuleOptions {
    * arrows can still navigate between menu rows.
    */
   blockSubmenuArrows?: boolean;
+  /** A more precise reason than "not available yet", such as a missing permission. */
+  reason?: string;
 }
 
 const BLOCKED_EVENT_TYPES = [
@@ -170,7 +172,8 @@ export function useLaterModule<E extends HTMLElement = HTMLElement>(
   options?: UseLaterModuleOptions,
 ) {
   const cleanupRef = useRef<(() => void) | null>(null);
-  const reason = useLaterModuleReason();
+  const defaultReason = useLaterModuleReason();
+  const reason = options?.reason ?? defaultReason;
 
   return useCallback(
     (node: E | null) => {

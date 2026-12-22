@@ -18,6 +18,8 @@ export interface ImportWizardClient {
   preview(file: File, charset: Charset): Promise<ImportPreview>;
   run(uploadId: string, settings: ImportSettings): Promise<ImportJob>;
   sampleCsvUrl: string;
+  /** Creates single line fields with these labels; absent when the user may not customize. */
+  createFields?(labels: string[]): Promise<{ apiName: string; label: string }[]>;
 }
 
 export interface ImportWizardProps {

@@ -715,7 +715,15 @@
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",
     "undoFailed": "İçe aktarma geri alınamadı.",
-    "detailsCounts": "Sayılar"
+    "detailsCounts": "Sayılar",
+    "createFieldsTitle": "Yeni Alanlar Oluştur",
+    "createFieldsHint": "Seçilen her sütun bu modülde yeni bir tek satır alanı olur ve ona eşlenir. Yöneticiler alanları daha sonra Modüller ve Alanlar'da değiştirebilir veya yerleştirebilir.",
+    "createFieldsNone": "Bütün sütunlar zaten eşlendi.",
+    "createFieldFor": "{column} için alan oluştur",
+    "createFieldsSubmit": "Oluştur",
+    "createFieldsFailed": "Alanlar oluşturulamadı: {reason}",
+    "createFieldsDone": "{count, plural, one {# alan oluşturuldu ve eşlendi.} other {# alan oluşturuldu ve eşlendi.}}",
+    "createFieldsNotAllowed": "Alanları yalnız modülleri özelleştirebilen kullanıcılar oluşturabilir."
   },
   "reminder": {
     "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",

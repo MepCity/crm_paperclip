@@ -48,6 +48,20 @@ export function ImportWizard({
   const [runError, setRunError] = useState<string | null>(null);
   const [job, setJob] = useState<ImportJob | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [createdFields, setCreatedFields] = useState<
+    { apiName: string; label: string; required: boolean; type: string }[]
+  >([]);
+  const createFields = client.createFields;
+  const onCreateFields = createFields
+    ? async (columns: { column: number; header: string }[]) => {
+        const made = await createFields(columns.map((column) => column.header.trim()));
+        setCreatedFields((current) => [
+          ...current,
+          ...made.map((field) => ({ ...field, required: false, type: "text" })),
+        ]);
+        return made.map((field, index) => ({ ...field, column: columns[index]?.column ?? -1 }));
+      }
+    : undefined;
   const onValidity = useCallback((valid: boolean) => setMappingValid(valid), []);
 
   async function next() {
@@ -114,6 +128,7 @@ export function ImportWizard({
   const mappingFields = preview
     ? [
         ...preview.fields,
+        ...createdFields,
         ...(recordIdLabel
           ? [{ apiName: "id", label: recordIdLabel, required: false, type: "text" }]
           : []),
@@ -176,6 +191,7 @@ export function ImportWizard({
             onDefaultsChange={setDefaults}
             requireAllRequired={mode !== "update"}
             onValidityChange={onValidity}
+            onCreateFields={onCreateFields}
           />
         ) : null}
         {runError ? (
