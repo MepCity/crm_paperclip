@@ -9,6 +9,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access";
 import { createCadence, fetchCadences } from "./api";
 import type { CadenceAudience, CadenceModule, CadenceSummary } from "./types";
 
@@ -18,6 +19,7 @@ interface CadencesListScreenProps {
 
 export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
   const t = useUiTranslations();
+  const permissions = usePermissions();
   const router = useRouter();
 
   const [cadences, setCadences] = useState<CadenceSummary[]>([]);
@@ -152,6 +154,14 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
           />
         </div>
 
+        {(permissions?.admin.manageAutomation ?? true) ? (
+          <Link
+            href={`/crm/${orgSlug}/settings/automation-jobs`}
+            className="text-sm text-primary hover:underline sm:ml-auto"
+          >
+            {t("modules.cadences.jobs.link")}
+          </Link>
+        ) : null}
         <Button
           variant="primary"
           onClick={handleOpenCreateDialog}

@@ -1,9 +1,11 @@
 "use client";
 
+import { formatNumber } from "@crm/core/format";
 import Link from "next/link";
 import { useState } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import {
   type ActivityRow,
   type ActivityType,
@@ -186,6 +188,7 @@ function OpenActivities({ orgSlug, empty }: { orgSlug: string; empty: boolean })
 
 export function HomePreviewCards({ empty, orgSlug }: { empty: boolean; orgSlug: string }) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const total = dealStages.reduce((sum, s) => sum + s.count, 0);
   return (
     <div
@@ -250,7 +253,7 @@ export function HomePreviewCards({ empty, orgSlug }: { empty: boolean; orgSlug: 
                   <tr key={s.stage}>
                     <td className="py-1">{s.stage}</td>
                     <td>{s.count}</td>
-                    <td>{s.amount.toLocaleString("en-US")}</td>
+                    <td>{formatNumber(s.amount, orgFormat)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -26,12 +26,38 @@ export type FormatOptions = {
 };
 
 export {
+  formatNumberInput,
+  type NumberSeparators,
+  numberSeparators,
+  type ParsedNumber,
+  parseNumberInput,
+} from "./number-input";
+export {
   type DatePattern,
   DOTTED_DAY_FIRST_FORMAT,
   FormatSettingError,
   formatOptionsFromOrganization,
   type OrganizationFormat,
 } from "./organization";
+export {
+  addDays,
+  DEFAULT_ORGANIZATION_TIME_ZONE,
+  isRecordDay,
+  isRecordInstant,
+  isValidTimeZone,
+  MAX_RECORD_YEAR,
+  MIN_RECORD_YEAR,
+  startOfZonedDay,
+  toRecordInstant,
+  wallClockAsUtc,
+  wallClockToInstant,
+  zonedDateTime,
+  zonedDateTimeToInstant,
+  zonedDay,
+  zonedDayRange,
+  zoneOffsetLabel,
+  zoneOffsetMinutes,
+} from "./zone";
 
 /** A calendar day, `"YYYY-MM-DD"`: no time of day and no time zone. */
 export type CalendarDate = string;
@@ -78,7 +104,7 @@ function patternParts(value: Date, timeZone: string) {
   }).formatToParts(value);
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((candidate) => candidate.type === type)?.value ?? "";
-  return { day: get("day"), month: get("month"), year: get("year") };
+  return { day: get("day"), month: get("month"), year: get("year").padStart(4, "0") };
 }
 
 /** The time of day as `h:mm AM` or `HH:mm`. */
@@ -113,10 +139,12 @@ export function formatDate(
     }
     return render(options.locale, "UTC", { dateStyle: "medium" }, day);
   }
+  const date = instant(value);
+  if (date === undefined) return unreadable(value);
   if (options.datePattern !== undefined) {
-    return renderDatePattern(options.datePattern, patternParts(instant(value), options.timeZone));
+    return renderDatePattern(options.datePattern, patternParts(date, options.timeZone));
   }
-  return render(options.locale, options.timeZone, { dateStyle: "medium" }, instant(value));
+  return render(options.locale, options.timeZone, { dateStyle: "medium" }, date);
 }
 
 /**
@@ -128,6 +156,8 @@ export function formatRecordAuditDateTime(
   options: FormatOptions,
 ): string {
   if (value === null || value === undefined) return "";
+  const date = instant(value);
+  if (date === undefined) return unreadable(value);
   const formatter = new Intl.DateTimeFormat(options.locale, {
     timeZone: options.timeZone,
     weekday: "short",
@@ -138,7 +168,7 @@ export function formatRecordAuditDateTime(
     minute: "2-digit",
     hour12: true,
   });
-  const parts = formatter.formatToParts(instant(value));
+  const parts = formatter.formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((candidate) => candidate.type === type)?.value ?? "";
   return `${part("weekday")}, ${part("day")} ${part("month")} ${part("year")} ${part("hour")}:${part("minute")} ${part("dayPeriod")}`;
@@ -150,8 +180,9 @@ export function formatDateTime(
   options: FormatOptions,
 ): string {
   if (value === null || value === undefined) return "";
+  const date = instant(value);
+  if (date === undefined) return unreadable(value);
   if (options.datePattern !== undefined || options.clock !== undefined) {
-    const date = instant(value);
     const day =
       options.datePattern === undefined
         ? render(options.locale, options.timeZone, { dateStyle: "medium" }, date)
@@ -162,7 +193,7 @@ export function formatDateTime(
     options.locale,
     options.timeZone,
     { dateStyle: "medium", timeStyle: "short" },
-    instant(value),
+    date,
   );
 }
 
@@ -189,17 +220,10 @@ export function formatNumericDate(
 ): string {
   if (value === null || value === undefined) return "";
   const day = typeof value === "string" ? calendarDay(value) : undefined;
-  if (options.datePattern !== undefined) {
-    return day === undefined
-      ? renderDatePattern(options.datePattern, patternParts(instant(value), options.timeZone))
-      : renderDatePattern(options.datePattern, patternParts(new Date(day), "UTC"));
-  }
-  const part = numericParts(
-    day === undefined ? options : { ...options, timeZone: "UTC" },
-    false,
-    day === undefined ? instant(value) : new Date(day),
-  );
-  return `${part("day")}.${part("month")}.${part("year")}`;
+  const date = day === undefined ? instant(value) : new Date(day);
+  if (date === undefined) return unreadable(value);
+  const timeZone = day === undefined ? options.timeZone : "UTC";
+  return renderDatePattern(options.datePattern ?? "dd.MM.yyyy", patternParts(date, timeZone));
 }
 
 /** `dd.mm.yyyy h:mm AM` in `options.timeZone` (Activities list cells). */
@@ -208,15 +232,16 @@ export function formatNumericDateTime(
   options: FormatOptions,
 ): string {
   if (value === null || value === undefined) return "";
+  const date = instant(value);
+  if (date === undefined) return unreadable(value);
   if (options.datePattern !== undefined || options.clock !== undefined) {
-    const date = instant(value);
     const day = renderDatePattern(
       options.datePattern ?? "dd.MM.yyyy",
       patternParts(date, options.timeZone),
     );
     return `${day} ${clockTime(date, options.timeZone, options.clock ?? 12, options.language)}`;
   }
-  const part = numericParts(options, true, instant(value));
+  const part = numericParts(options, true, date);
   return `${part("day")}.${part("month")}.${part("year")} ${part("hour")}:${part("minute")} ${part("dayPeriod").toUpperCase()}`;
 }
 
@@ -226,9 +251,11 @@ export function formatTime(
   options: FormatOptions,
 ): string {
   if (value === null || value === undefined) return "";
+  const date = instant(value);
+  if (date === undefined) return unreadable(value);
   if (options.clock !== undefined)
-    return clockTime(instant(value), options.timeZone, options.clock, options.language);
-  return render(options.locale, options.timeZone, { timeStyle: "short" }, instant(value));
+    return clockTime(date, options.timeZone, options.clock, options.language);
+  return render(options.locale, options.timeZone, { timeStyle: "short" }, date);
 }
 
 /**
@@ -243,7 +270,10 @@ export function formatRelativeTime(
   now: Date,
   options: FormatOptions,
 ): string {
-  const difference = instant(value).getTime() - instant(now).getTime();
+  const date = instant(value);
+  if (date === undefined) return unreadable(value);
+  if (Number.isNaN(now.getTime())) throw new RangeError("`now` is not a date");
+  const difference = date.getTime() - now.getTime();
   const locale = options.language ?? options.locale;
   const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
@@ -347,34 +377,36 @@ function render(
 }
 
 /**
- * The instant a `Date` or an ISO 8601 timestamp stands for. Throws a `RangeError` for anything
- * that is not one, including a timestamp without a zone designator.
+ * The instant a `Date` or an ISO 8601 timestamp stands for, or `undefined` for anything that is
+ * not one, including a timestamp without a zone designator or on a day that does not exist.
  */
-function instant(value: Date | string): Date {
-  const date = typeof value === "string" && TIMESTAMP.test(value) ? new Date(value) : value;
-  if (typeof date === "string" || Number.isNaN(date.getTime())) {
-    throw new RangeError(`Not a date: ${String(value)}`);
+function instant(value: Date | string): Date | undefined {
+  if (typeof value === "string") {
+    if (!TIMESTAMP.test(value) || calendarDay(value.slice(0, 10)) === undefined) return undefined;
+    return instant(new Date(value));
   }
-  return date;
+  return Number.isNaN(value.getTime()) ? undefined : value;
+}
+
+/**
+ * What is shown for a stored value that is not a date: the stored text itself. One odd value
+ * must not take the page down, and the reader has to see it to correct it.
+ */
+function unreadable(value: Date | string): string {
+  return typeof value === "string" ? value : "";
 }
 
 /**
  * A `"YYYY-MM-DD"` string as milliseconds since the epoch at UTC midnight, or `undefined` when
- * `value` is not a calendar day.
+ * `value` is not a calendar day. ISO parsing keeps the years 0001 to 0099, `Date.UTC` does not.
  */
 function calendarDay(value: string): number | undefined {
   if (!CALENDAR_DAY.test(value)) return undefined;
-
-  const timestamp = Date.UTC(
-    Number(value.slice(0, 4)),
-    Number(value.slice(5, 7)) - 1,
-    Number(value.slice(8, 10)),
-  );
-  // `Date.UTC` rolls an impossible day over into the next month, so read the day back.
-  if (new Date(timestamp).toISOString().slice(0, 10) !== value) {
-    throw new RangeError(`Not a calendar day: ${value}`);
-  }
-  return timestamp;
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  // An impossible day may roll over into the next month, so read the day back.
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
+    ? timestamp
+    : undefined;
 }
 
 function finite(value: number): number {

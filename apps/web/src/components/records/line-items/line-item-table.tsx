@@ -1,3 +1,8 @@
+"use client";
+
+import { formatNumberInput } from "@crm/core/format";
+import { LINE_ITEM_DECIMALS } from "@crm/core/records/line-items";
+import { useFormat } from "@/lib/format-context";
 import { formatMoney } from "./money";
 import "./line-items.css";
 
@@ -19,6 +24,7 @@ const num = (value: unknown): number | null => (typeof value === "number" ? valu
 
 /** Read-only variant for detail pages. Server values are shown as stored. */
 export function LineItemTable({ title, items, totals }: LineItemTableProps) {
+  const format = useFormat();
   return (
     <div className="line-items line-items--readonly" data-testid="line-item-table">
       <table className="line-items__table" aria-label={title}>
@@ -43,12 +49,14 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
               <td className="line-items__col-product">
                 {(item.Product_Name as { name?: string } | null)?.name ?? ""}
               </td>
-              <td className="line-items__num">{String(item.Quantity ?? "")}</td>
-              <td className="line-items__num">{formatMoney(num(item.List_Price))}</td>
-              <td className="line-items__num">{formatMoney(num(item.Total))}</td>
-              <td className="line-items__num">{formatMoney(num(item.Discount))}</td>
-              <td className="line-items__num">{formatMoney(num(item.Tax))}</td>
-              <td className="line-items__num">{formatMoney(num(item.Net_Total))}</td>
+              <td className="line-items__num">{formatNumberInput(num(item.Quantity), format)}</td>
+              <td className="line-items__num">
+                {formatMoney(num(item.List_Price), format, LINE_ITEM_DECIMALS)}
+              </td>
+              <td className="line-items__num">{formatMoney(num(item.Total), format)}</td>
+              <td className="line-items__num">{formatMoney(num(item.Discount), format)}</td>
+              <td className="line-items__num">{formatMoney(num(item.Tax), format)}</td>
+              <td className="line-items__num">{formatMoney(num(item.Net_Total), format)}</td>
             </tr>
           ))}
         </tbody>
@@ -56,23 +64,23 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
       <dl className="line-items__totals" aria-label="Totals">
         <div>
           <dt>Sub Total {UNIT}</dt>
-          <dd data-total="sub">{formatMoney(num(totals.Sub_Total))}</dd>
+          <dd data-total="sub">{formatMoney(num(totals.Sub_Total), format)}</dd>
         </div>
         <div>
           <dt>Discount {UNIT}</dt>
-          <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0)}</dd>
+          <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
         </div>
         <div>
           <dt>Tax {UNIT}</dt>
-          <dd data-total="tax">{formatMoney(num(totals.Tax) ?? 0)}</dd>
+          <dd data-total="tax">{formatMoney(num(totals.Tax) ?? 0, format)}</dd>
         </div>
         <div>
           <dt>Adjustment {UNIT}</dt>
-          <dd data-total="adjustment">{formatMoney(num(totals.Adjustment) ?? 0)}</dd>
+          <dd data-total="adjustment">{formatMoney(num(totals.Adjustment) ?? 0, format)}</dd>
         </div>
         <div className="line-items__grand">
           <dt>Grand Total {UNIT}</dt>
-          <dd data-total="grand">{formatMoney(num(totals.Grand_Total))}</dd>
+          <dd data-total="grand">{formatMoney(num(totals.Grand_Total), format)}</dd>
         </div>
       </dl>
     </div>

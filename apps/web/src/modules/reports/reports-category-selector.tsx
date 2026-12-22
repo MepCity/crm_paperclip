@@ -5,77 +5,97 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
-import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import type { ReportListItem } from "./port";
 
-export interface CategoryOption {
-  id: string;
-  name: string;
+export const REPORT_CATEGORIES = [
+  { id: "all", labelKey: "modules.reports.allReports" },
+  { id: "mine", labelKey: "modules.reports.myReports" },
+  { id: "favorites", labelKey: "modules.reports.favorites" },
+  { id: "recent", labelKey: "modules.reports.recentlyViewed" },
+  { id: "shared", labelKey: "modules.reports.sharedReports" },
+  { id: "scheduled", labelKey: "modules.reports.scheduledReports" },
+  { id: "deleted", labelKey: "modules.reports.recentlyDeleted" },
+] as const satisfies readonly { id: string; labelKey: MessageKey }[];
+type CategoryId = (typeof REPORT_CATEGORIES)[number]["id"];
+
+/** A fixed category, or one folder by its key. */
+export type ReportChoice = { category: CategoryId } | { folder: string };
+
+/** Ready-made folders and typed folder names never share a key. */
+export const folderKey = (item: Pick<ReportListItem, "folder" | "systemFolder">) =>
+  item.systemFolder ? `system:${item.systemFolder}` : item.folder ? `own:${item.folder}` : null;
+
+/** Reports of one choice; "recently viewed" starts with the last one. */
+export function reportsOf(
+  items: readonly ReportListItem[],
+  choice: ReportChoice,
+  userId: string,
+): readonly ReportListItem[] {
+  if ("folder" in choice)
+    return items.filter((item) => !item.deleted && folderKey(item) === choice.folder);
+  if (choice.category === "deleted") return items.filter((item) => item.deleted);
+  const present = items.filter((item) => !item.deleted);
+  switch (choice.category) {
+    case "mine":
+      return present.filter((item) => item.createdBy?.id === userId);
+    case "favorites":
+      return present.filter((item) => item.favorite);
+    case "recent":
+      return present
+        .filter((item) => item.lastViewedAt)
+        .sort((a, b) => (b.lastViewedAt ?? "").localeCompare(a.lastViewedAt ?? ""));
+    case "shared":
+      // Saved reports are visible to the whole organization: "shared" are the ones of others.
+      return present.filter((item) => item.createdBy && item.createdBy.id !== userId);
+    case "scheduled":
+      return [];
+    default:
+      return present;
+  }
 }
 
-export const REPORT_CATEGORIES: readonly CategoryOption[] = [
-  { id: "all", name: "All Reports" },
-  { id: "mine", name: "My Reports" },
-  { id: "favorites", name: "Favorites" },
-  { id: "recent", name: "Recently Viewed" },
-  { id: "shared", name: "Shared Reports" },
-  { id: "scheduled", name: "Scheduled Reports" },
-  { id: "deleted", name: "Recently Deleted" },
-] as const;
-
-export const SYNTHETIC_REPORT_FOLDER: CategoryOption = {
-  id: "account-and-contact",
-  name: "Account and Contact Reports",
-};
-
-export function ReportsCategorySelector() {
+export function ReportsCategorySelector({
+  folders,
+  value,
+  onChange,
+}: {
+  folders: readonly { key: string; label: string }[];
+  value: ReportChoice;
+  onChange: (choice: ReportChoice) => void;
+}) {
   const t = useUiTranslations();
   const [isOpen, setIsOpen] = useState(false);
-  // search semantics unobserved (R3 U3): R09 accepts text but does not filter
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const categoryName = (id: string, fallback: string) => {
-    switch (id) {
-      case "all":
-        return t("modules.reports.allReports");
-      case "mine":
-        return t("modules.reports.myReports");
-      case "favorites":
-        return t("modules.reports.favorites");
-      case "recent":
-        return t("modules.reports.recentlyViewed");
-      case "shared":
-        return t("modules.reports.sharedReports");
-      case "scheduled":
-        return t("modules.reports.scheduledReports");
-      case "deleted":
-        return t("modules.reports.recentlyDeleted");
-      case "account-and-contact":
-        return t("modules.reports.accountAndContact");
-      default:
-        return fallback;
-    }
-  };
-
-  const handleSelect = (_categoryId: string) => {
-    // selection semantics unobserved (R3 U2): clicking R11–R17 closes panel and keeps All Reports
-    setIsOpen(false);
-  };
+  const [query, setQuery] = useState("");
+  const options: { key: string; label: string; choice: ReportChoice; selected: boolean }[] = [
+    ...REPORT_CATEGORIES.map((category) => ({
+      key: category.id,
+      label: t(category.labelKey),
+      choice: { category: category.id },
+      selected: "category" in value && value.category === category.id,
+    })),
+    ...folders.map((folder) => ({
+      key: folder.key,
+      label: folder.label,
+      choice: { folder: folder.key },
+      selected: "folder" in value && value.folder === folder.key,
+    })),
+  ];
+  const current = options.find((option) => option.selected)?.label ?? "";
+  const needle = query.trim().toLocaleLowerCase();
+  const visible = options.filter((option) => option.label.toLocaleLowerCase().includes(needle));
 
   return (
     <PopoverTrigger
       isOpen={isOpen}
       onOpenChange={(next) => {
-        if (next) setSearchQuery("");
+        if (next) setQuery("");
         setIsOpen(next);
       }}
     >
-      <Button
-        variant="recordSelector"
-        aria-label={t("modules.reports.allReports")}
-        className="gap-4"
-      >
-        {t("modules.reports.allReports")} <Icons.chevronDown className="size-4" aria-hidden />
+      <Button variant="recordSelector" aria-label={current} className="gap-4">
+        {current} <Icons.chevronDown className="size-4" aria-hidden />
       </Button>
       <Popover
         title={t("modules.reports.reports")}
@@ -85,7 +105,6 @@ export function ReportsCategorySelector() {
         className="w-80 overflow-hidden rounded-md border border-border bg-surface shadow-lg"
         contentClassName="!p-0 flex flex-col"
       >
-        {/* R09: Search Folder textbox */}
         <div className="border-b border-border p-2.5">
           <TextField
             label={t("modules.reports.searchFolder")}
@@ -93,106 +112,40 @@ export function ReportsCategorySelector() {
             hideLabel
             variant="filter-search"
             size="fill"
-            value={searchQuery}
-            onChange={setSearchQuery}
+            value={query}
+            onChange={setQuery}
           />
         </div>
-
-        {/* Categories listbox */}
         <div
           role="listbox"
           aria-label={t("modules.reports.reportFolders")}
-          className="max-h-60 overflow-y-auto py-1"
+          className="max-h-80 overflow-y-auto py-1"
         >
-          {REPORT_CATEGORIES.map((category) => {
-            const isSelected = category.id === "all";
-            const name = categoryName(category.id, category.name);
-            return (
-              <button
-                key={category.id}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                data-selected={isSelected ? "true" : undefined}
-                onClick={() => handleSelect(category.id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm cursor-pointer outline-none transition-colors ${
-                  isSelected
-                    ? "bg-surface-selected font-semibold text-text hover:bg-surface-selected/80"
-                    : "font-normal text-text hover:bg-surface-hover focus-visible:bg-surface-hover"
-                }`}
-              >
-                {isSelected ? (
-                  <Icons.check className="size-4 shrink-0 text-primary" aria-hidden />
-                ) : (
-                  <span className="size-4 shrink-0" aria-hidden />
-                )}
-                <span className="truncate">{name}</span>
-              </button>
-            );
-          })}
-
-          {/* Divider between standard categories and folders */}
-          <hr className="my-1 border-border" />
-
-          {/* R17: One synthetic report-folder option */}
-          <button
-            type="button"
-            role="option"
-            aria-selected={false}
-            onClick={() => handleSelect(SYNTHETIC_REPORT_FOLDER.id)}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-normal text-text cursor-pointer outline-none transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover"
-          >
-            <span className="size-4 shrink-0" aria-hidden />
-            <span className="truncate">
-              {categoryName(SYNTHETIC_REPORT_FOLDER.id, SYNTHETIC_REPORT_FOLDER.name)}
-            </span>
-          </button>
-        </div>
-
-        {/* Footer */}
-        <div className="border-t border-border bg-surface p-2 flex flex-col gap-1">
-          {/* R18: Manage Folders button with gear icon, disabled with tooltip */}
-          <TooltipTrigger delay={0} closeDelay={0}>
-            <Button
-              variant="ghost"
-              aria-disabled="true"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
+          {visible.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              role="option"
+              aria-selected={option.selected}
+              data-selected={option.selected ? "true" : undefined}
+              onClick={() => {
+                onChange(option.choice);
+                setIsOpen(false);
               }}
-              className="flex w-full items-center justify-start gap-2.5 px-3 py-2 text-left text-sm text-text-muted cursor-not-allowed"
-              aria-label={t("modules.reports.manageFolders")}
+              className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm text-text outline-none transition-colors ${
+                option.selected
+                  ? "bg-surface-selected font-semibold hover:bg-surface-selected/80"
+                  : "font-normal hover:bg-surface-hover focus-visible:bg-surface-hover"
+              } ${option.key === folders[0]?.key ? "border-t border-border" : ""}`}
             >
-              <Icons.settings className="size-4 shrink-0" aria-hidden />
-              <span>{t("modules.reports.manageFolders")}</span>
-            </Button>
-            <Tooltip>{t("modules.reports.notAvailableYet")}</Tooltip>
-          </TooltipTrigger>
-
-          {/* R19: Integration entry (two-line label + icon, neutral text "Advanced analytics"), disabled with tooltip */}
-          <TooltipTrigger delay={0} closeDelay={0}>
-            <Button
-              variant="ghost"
-              aria-disabled="true"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-              className="flex w-full items-center justify-start gap-2.5 px-3 py-2 text-left text-sm text-text-muted cursor-not-allowed"
-              aria-label={t("modules.reports.advancedAnalytics")}
-            >
-              <Icons.barChart className="size-4 shrink-0 text-text-muted" aria-hidden />
-              <div className="flex flex-col text-left leading-tight">
-                <span className="text-xs font-semibold text-text">
-                  {t("modules.reports.advancedAnalytics")}
-                </span>
-                <span className="text-[11px] text-text-muted">
-                  {t("modules.reports.advancedAnalyticsSub")}
-                </span>
-              </div>
-            </Button>
-            <Tooltip>{t("modules.reports.notAvailableYet")}</Tooltip>
-          </TooltipTrigger>
+              {option.selected ? (
+                <Icons.check className="size-4 shrink-0 text-primary" aria-hidden />
+              ) : (
+                <span className="size-4 shrink-0" aria-hidden />
+              )}
+              <span className="truncate">{option.label}</span>
+            </button>
+          ))}
         </div>
       </Popover>
     </PopoverTrigger>

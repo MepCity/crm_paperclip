@@ -21,6 +21,7 @@ export function getApprovals(): ApprovalService {
     systemRecords: (ctx: OrgContext) =>
       createFixtureRecordService(ctx, {
         system: true,
+        source: "automation",
         schema: getCustomizationCoordinator(),
         listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
       }),

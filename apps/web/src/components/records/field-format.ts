@@ -1,16 +1,8 @@
-import {
-  type FormatOptions,
-  formatCurrency,
-  formatDate,
-  formatDateTime,
-  formatNumber,
-  formatNumericDate,
-  formatNumericDateTime,
-  formatRecordAuditDateTime,
-} from "@crm/core/format";
+import { type FormatOptions, formatRecordAuditDateTime } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, ModuleRecordReference } from "@crm/core/records";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { valueText } from "@/lib/records/value-text";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 
 export const EMPTY_FIELD_DISPLAY = "—";
@@ -60,7 +52,7 @@ export function formatFieldValue(
     orgSlug?: string;
     /** Activities list cells: zero-padded `dd.mm.yyyy` dates and 12-hour times. */
     numericDates?: boolean;
-    /** With `numericDates`, datetime cells show only the date (all-day events). */
+    /** A datetime shows only its day, the same one in every zone (all-day events). */
     dateOnly?: boolean;
   },
 ): FieldFormattedValue {
@@ -119,73 +111,6 @@ export function formatFieldValue(
 
 export function isAuditField(field: FieldDefinition): boolean {
   return field.apiName === "Created_By" || field.apiName === "Modified_By";
-}
-
-function valueText(
-  field: FieldDefinition,
-  value: FieldValue,
-  ownerNames: Readonly<Record<string, string>>,
-  format: FormatOptions,
-  options?: {
-    currencyCode?: string;
-    numericDates?: boolean;
-    dateOnly?: boolean;
-  },
-): string | null {
-  if (value === null || value === "") return null;
-
-  if (field.dataType === "ownerlookup" && typeof value === "string") {
-    return ownerNames[value] ?? value;
-  }
-
-  if (field.dataType === "date" && typeof value === "string") {
-    return options?.numericDates ? formatNumericDate(value, format) : formatDate(value, format);
-  }
-
-  if (field.dataType === "datetime" && typeof value === "string") {
-    if (options?.numericDates) {
-      return options.dateOnly
-        ? formatNumericDate(value, format)
-        : formatNumericDateTime(value, format);
-    }
-    return formatDateTime(value, format);
-  }
-
-  if (field.dataType === "picklist" && typeof value === "string") {
-    const option = field.picklist?.find((candidate) => candidate.storedValue === value);
-    return option?.displayValue ?? value;
-  }
-
-  if (field.dataType === "multiselectpicklist" && Array.isArray(value)) {
-    if (value.length === 0) return null;
-    return value
-      .map((item) => {
-        const option = field.picklist?.find((candidate) => candidate.storedValue === item);
-        return option?.displayValue ?? String(item);
-      })
-      .join(", ");
-  }
-
-  if (field.dataType === "currency" && typeof value === "number") {
-    if (options?.currencyCode) {
-      return formatCurrency(value, options.currencyCode, format);
-    }
-    return formatNumber(value, format);
-  }
-
-  if (typeof value === "string") return value;
-  // Text-only surfaces (boards, search results); lists and detail draw a checkbox instead.
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (typeof value === "number") return String(value);
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof value.id === "string"
-  ) {
-    return "name" in value && typeof value.name === "string" && value.name ? value.name : value.id;
-  }
-  return null;
 }
 
 function mailHref(value: string): string | null {

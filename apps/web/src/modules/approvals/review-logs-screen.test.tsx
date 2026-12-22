@@ -49,9 +49,9 @@ describe("ReviewLogsScreen", () => {
   it("renders back link, filter buttons and history records", async () => {
     render(<ReviewLogsScreen orgSlug="test-org" />);
 
-    expect(screen.getByText("Gözden Geçirme Geçmişi")).toBeTruthy();
+    expect(screen.getByText("Review History")).toBeTruthy();
 
-    const backLink = screen.getByRole("link", { name: "Gözden geçirilecek kayıtlara dön" });
+    const backLink = screen.getByRole("link", { name: "Back to records to review" });
     expect(backLink.getAttribute("href")).toBe("/crm/test-org/tab/Approvals");
 
     expect(backLink.querySelector("svg")).toBeNull();
@@ -63,8 +63,8 @@ describe("ReviewLogsScreen", () => {
     // Verify record in table
     expect(screen.getByText("Satış Sözleşmesi 2026")).toBeTruthy();
     expect(screen.getByText("İnceleme Süreci")).toBeTruthy();
-    expect(screen.getByText("Adım 1")).toBeTruthy();
-    expect(screen.getByText("Onaylandı")).toBeTruthy();
+    expect(screen.getByText("Step 1")).toBeTruthy();
+    expect(screen.getByText("Approved")).toBeTruthy();
     expect(screen.getByText("Zeynep Kaya")).toBeTruthy();
     expect(screen.getByText("Veriler doğrulandı")).toBeTruthy();
   });

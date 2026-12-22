@@ -1,0 +1,273 @@
+"use client";
+
+import {
+  parseRepeat,
+  REPEAT_FREQUENCIES,
+  type Repeat,
+  repeatValue,
+} from "@crm/core/activity-automation/values";
+import { useState } from "react";
+import { RecordChoice } from "@/components/ui/record-choice";
+import { Switch } from "@/components/ui/switch";
+import { TextCalendarField } from "@/components/ui/text-calendar-field";
+import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { WEEKDAYS, weekdayName } from "@/lib/records/automation-text";
+import {
+  calendarShapeToDisplayDate,
+  DATE_MASK_PLACEHOLDER,
+  displayDateToModelShape,
+  isCalendarDate,
+} from "@/lib/records/calendar-date";
+import type { ActivityFieldInputProps } from "./reminder-input";
+
+const DEFAULT_REPEAT: Repeat = {
+  frequency: "DAILY",
+  interval: 1,
+  weekdays: [],
+  monthly: null,
+  end: { kind: "never" },
+};
+const NTH = ["1", "2", "3", "4", "-1"] as const;
+
+/** A whole number from 1; what is typed stays visible until the field is left. */
+function CountInput({
+  id,
+  label,
+  value,
+  max,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  max: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <TextField
+      id={id}
+      label={label}
+      inputMode="numeric"
+      value={draft ?? String(value)}
+      isDisabled={disabled}
+      onChange={(next) => {
+        setDraft(next);
+        const count = /^\d+$/.test(next.trim()) ? Number(next) : 0;
+        if (count >= 1 && count <= max) onChange(count);
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
+/** Repeat of a task or a meeting. The rule starts at the activity's own date. */
+export function RepeatInput({
+  id = "repeat",
+  label,
+  hideLabel,
+  variant,
+  value,
+  onChange,
+  disabled,
+}: ActivityFieldInputProps) {
+  const t = useUiTranslations();
+  const on = typeof value === "object" && value !== null;
+  const repeat = parseRepeat(value) ?? DEFAULT_REPEAT;
+  const { end, monthly } = repeat;
+  const [untilDraft, setUntilDraft] = useState<string | null>(null);
+  const write = (next: Partial<Repeat>) => onChange(repeatValue({ ...repeat, ...next }));
+  const monthlyKind =
+    monthly?.kind === "weekday"
+      ? "weekday"
+      : monthly?.kind === "day"
+        ? monthly.day === -1
+          ? "last"
+          : "day"
+        : "same";
+  const nth = monthly?.kind === "weekday" ? monthly.value.slice(0, -2) : "1";
+  const nthDay = monthly?.kind === "weekday" ? monthly.value.slice(-2) : "MO";
+  const weekdayOptions = WEEKDAYS.map((day) => ({ value: day, label: weekdayName(day, t) }));
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-repeat-input>
+      <Switch
+        label={label}
+        hideLabel={hideLabel}
+        variant={variant}
+        aria-label={label}
+        isSelected={on}
+        isDisabled={disabled}
+        onChange={(next) => onChange(next ? repeatValue(DEFAULT_REPEAT) : null)}
+      />
+      {on ? (
+        <>
+          <RecordChoice
+            id={`${id}-frequency`}
+            label={t("records.repeat.frequency")}
+            value={repeat.frequency}
+            disabled={disabled}
+            options={REPEAT_FREQUENCIES.map((item) => ({
+              value: item,
+              label: t(`records.repeat.frequencies.${item}`),
+            }))}
+            onChange={(next) => {
+              const frequency = REPEAT_FREQUENCIES.find((item) => item === next);
+              if (frequency) write({ frequency, weekdays: [], monthly: null });
+            }}
+          />
+          <CountInput
+            id={`${id}-interval`}
+            label={t(`records.repeat.interval.${repeat.frequency}`)}
+            value={repeat.interval}
+            max={99}
+            disabled={disabled}
+            onChange={(interval) => write({ interval })}
+          />
+          {repeat.frequency === "WEEKLY" ? (
+            <fieldset className="flex flex-wrap gap-1" disabled={disabled}>
+              <legend className="mb-1 text-sm">{t("records.repeat.onDays")}</legend>
+              {WEEKDAYS.map((day) => {
+                const selected = repeat.weekdays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={selected}
+                    className={`rounded-md border px-2 py-1 text-sm ${selected ? "border-primary bg-primary text-white" : "border-border"}`}
+                    onClick={() =>
+                      write({
+                        weekdays: WEEKDAYS.filter((item) =>
+                          item === day ? !selected : repeat.weekdays.includes(item),
+                        ),
+                      })
+                    }
+                  >
+                    {weekdayName(day, t)}
+                  </button>
+                );
+              })}
+            </fieldset>
+          ) : null}
+          {repeat.frequency === "MONTHLY" ? (
+            <>
+              <RecordChoice
+                id={`${id}-monthly`}
+                label={t("records.repeat.onDays")}
+                value={monthlyKind}
+                disabled={disabled}
+                options={(["same", "day", "last", "weekday"] as const).map((item) => ({
+                  value: item,
+                  label: t(`records.repeat.monthly.${item}`),
+                }))}
+                onChange={(next) =>
+                  write({
+                    monthly:
+                      next === "day"
+                        ? { kind: "day", day: 1 }
+                        : next === "last"
+                          ? { kind: "day", day: -1 }
+                          : next === "weekday"
+                            ? { kind: "weekday", value: "1MO" }
+                            : null,
+                  })
+                }
+              />
+              {monthly?.kind === "day" && monthly.day > 0 ? (
+                <CountInput
+                  id={`${id}-day`}
+                  label={t("records.repeat.monthly.day")}
+                  value={monthly.day}
+                  max={31}
+                  disabled={disabled}
+                  onChange={(day) => write({ monthly: { kind: "day", day } })}
+                />
+              ) : null}
+              {monthly?.kind === "weekday" ? (
+                <>
+                  <RecordChoice
+                    id={`${id}-nth`}
+                    label={t("records.repeat.nthLabel")}
+                    value={nth}
+                    disabled={disabled}
+                    options={NTH.map((item) => ({
+                      value: item,
+                      label: t(`records.repeat.nth.${item}`),
+                    }))}
+                    onChange={(next) =>
+                      next && write({ monthly: { kind: "weekday", value: `${next}${nthDay}` } })
+                    }
+                  />
+                  <RecordChoice
+                    id={`${id}-nth-day`}
+                    label={t("records.repeat.weekday")}
+                    value={nthDay}
+                    disabled={disabled}
+                    options={weekdayOptions}
+                    onChange={(next) =>
+                      next && write({ monthly: { kind: "weekday", value: `${nth}${next}` } })
+                    }
+                  />
+                </>
+              ) : null}
+            </>
+          ) : null}
+          <RecordChoice
+            id={`${id}-end`}
+            label={t("records.repeat.ends")}
+            value={end.kind}
+            disabled={disabled}
+            options={(["never", "count", "until"] as const).map((item) => ({
+              value: item,
+              label: t(`records.repeat.end.${item}`),
+            }))}
+            onChange={(next) => {
+              setUntilDraft(null);
+              if (next === "until") {
+                // Always a complete date, so that the rule never means something else than it shows.
+                const date = new Date();
+                date.setMonth(date.getMonth() + 1);
+                write({ end: { kind: "until", date: date.toLocaleDateString("sv-SE") } });
+              }
+              if (next === "count") write({ end: { kind: "count", count: 10 } });
+              if (next === "never") write({ end: { kind: "never" } });
+            }}
+          />
+          {end.kind === "count" ? (
+            <CountInput
+              id={`${id}-count`}
+              label={t("records.repeat.countLabel")}
+              value={end.count}
+              max={999}
+              disabled={disabled}
+              onChange={(count) => write({ end: { kind: "count", count } })}
+            />
+          ) : null}
+          {end.kind === "until" ? (
+            <TextCalendarField
+              id={`${id}-until`}
+              label={t("records.repeat.untilLabel")}
+              type="text"
+              name={`${id}-until`}
+              placeholder={DATE_MASK_PLACEHOLDER}
+              value={untilDraft ?? calendarShapeToDisplayDate(end.date)}
+              onBlur={() => setUntilDraft(null)}
+              isDisabled={disabled}
+              validationBehavior="aria"
+              onChange={(next) => {
+                setUntilDraft(next);
+                const date = displayDateToModelShape(next);
+                if (date && isCalendarDate(date)) {
+                  write({ end: { kind: "until", date } });
+                  setUntilDraft(null);
+                }
+              }}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -35,6 +35,9 @@ tags, history, the recycle bin and attachment metadata.
      visible and before the organization's next write, for all records of the commit in one
      transaction. When it fails, a second commit takes everything back except the id counters: an
      id is never given out twice.
+   - Closing the requests of deleted, merged and converted records and reopening those of
+     restored ones is part of `submit` too. It follows the order of the commits, so a delete that
+     is delivered late cannot close a request that a restore has reopened.
    - If that second commit fails as well, the records stay stored but locked, the caller is told
      so, and submission is repeated until it succeeds.
    - `afterWrite` and `afterDelete` run once the write is visible, never refuse it, and are

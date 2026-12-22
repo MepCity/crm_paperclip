@@ -3,6 +3,7 @@ import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-
 import { RelatedInvoicesCardBody } from "@/components/records/detail/related-invoices-card-body";
 import { RelatedQuotesCardBody } from "@/components/records/detail/related-quotes-card-body";
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { linkedRecordsList } from "../linked-records-list";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
@@ -127,11 +128,11 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
             caseRecordPath: (id) => recordPath("Cases", id),
           })
         : undefined,
-    title: "Cases",
+    title: english.metadata.relatedLists.cases,
     moduleKey: "M2",
     order: 12,
     targetId: "related-list-cases",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "solutions",
@@ -146,11 +147,11 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
             caseRecordPath: (id) => recordPath("Solutions", id),
           })
         : undefined,
-    title: "Solutions",
+    title: english.metadata.relatedLists.solutions,
     moduleKey: "M2",
     order: 13,
     targetId: "related-list-solutions",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "quotes",

@@ -819,8 +819,12 @@ hour later and Host the signed-in user; All day hides the time entries and store
 UTC midnight; no provider choice (Online adds no field), Location is always shown;
 Participants Add opens the existing record picker for Contacts or Leads, at most 50, rows can
 be removed, no invitation is sent; Reminder and Participants Reminder are selects (At start,
-5/10/15/30 minutes, 1/2 hours, 1/2 days before) that only store the value; Repeat is drawn
-in place as a `laterModule="P3"` toggle (open question for the board); Save opens the record,
+5/10/15/30 minutes, 1/2 hours, 1/2 days before). The host's reminder arrives as an in-app
+notification at its time; an email reminder says that no email was sent while no mail account is
+connected. Participants Reminder reaches
+participants who are members in the app; contacts and leads are reached by email only. Repeat is set on create and makes the
+next occurrences as records; edit and delete ask "only this one" or "this and the later ones".
+Save opens the record,
 Cancel creates nothing. The record's Participants Add opens the same picker and writes the
 list. Provider and the audit, check-in and tag fields are not drawn.
 
@@ -1018,7 +1022,7 @@ and is unchanged; `import-wizard.test.tsx` pins it.
   spacing. State / province fields (billing, shipping, mailing, other, lead) accept free text. Created Time
   and Modified Time can be mapped; ISO 8601 (space or T separator, optional zone),
   `DD/MM/YYYY HH:mm` and `DD.MM.YYYY HH:mm` are converted to UTC; zone-free values are
-  interpreted as UTC. They are kept as the record's timestamps; an invalid value is cleared with a
+  read in the importing user's time zone. They are kept as the record's timestamps; an invalid value is cleared with a
   warning. Created By and Modified By stay system-managed and cannot be mapped.
 - **Third CSV round:** composite billing/shipping/mailing/other and lead address headers accept
   Turkish source wording, including `Açık Adres`, `Eyalet / İl` and `Ülke / Bölge`.
@@ -1032,8 +1036,8 @@ and is unchanged; `import-wizard.test.tsx` pins it.
 - **Fourth CSV round:** date-time values (every import module, including Created Time and
   Modified Time) accept ISO 8601 with `Z` or an offset (taken as given) and zone-free
   `YYYY-MM-DD HH:mm(:ss)` / `T` variants, `DD/MM/YYYY` and `DD.MM.YYYY` (read as wall-clock time in the
-  importing user's zone). No per-user zone setting exists yet, so the default is `Europe/Istanbul`
-  (`DEFAULT_TIME_ZONE`); DST is resolved per date. This replaces the earlier UTC reading of zone-free
+  importing user's zone). That is the personal time zone, else the organization's (default
+  `Europe/Istanbul`); DST is resolved per date. This replaces the earlier UTC reading of zone-free
   Created/Modified Time. Tasks, Meetings and Calls auto-map the contact column (`İrtibat Adı`, Who_Id)
   and the related-to column (`İlgilisi`, What_Id); both resolve by id first, then by name (contacts
   salutation-insensitive, related records across the target modules, narrowed by the related account
@@ -1706,6 +1710,20 @@ Analytics metadata update was blocked on entry. No guard was relaxed and no
 reference mutation is evidenced. U1–U7 remain research questions rather than
 approved product behaviour. First recommended implementation slice is the
 observed read-only Reports list only, pending UI Lead review.
+
+### Module 13 — Working reports
+
+The Reports list and report pages are functional: search, categories, folders,
+favourites and last views per person, clone, delete and restore; reports on all
+14 record modules with nested groups, summaries, sorting and conditions; CSV and
+spreadsheet export "as shown" or "details only". Known gaps:
+
+- Scheduled report mails do not exist; the category is shown and stays empty.
+- Per-message metrics (opened, clicked, bounced, replied, …) are not recorded.
+  Ready-made outreach reports leave these columns empty and say so.
+- Records hold no currency of their own; amounts are in the home currency.
+- Joined modules and matrix reports are not offered. Sharing is organization-wide:
+  "Shared Reports" lists the reports other people created.
 
 ### Module 13 — R2 evidence audit and accepted access gaps (MEP-1224)
 

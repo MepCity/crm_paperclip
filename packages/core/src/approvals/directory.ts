@@ -6,6 +6,8 @@ import { isUuid, rowsOf } from "./shared";
 
 /** Resolves approver groups and the record owner's manager (ADR 0017 access data). */
 export interface ApproverDirectory {
+  /** Users who hold one of these organisation roles. */
+  roleMembers(tx: Transaction, orgId: string, roleIds: readonly string[]): Promise<string[]>;
   groupMembers(tx: Transaction, orgId: string, groupIds: readonly string[]): Promise<string[]>;
   ownerManagers(tx: Transaction, orgId: string, ownerId: string | null): Promise<string[]>;
 }
@@ -47,6 +49,12 @@ async function usersByRole(tx: Transaction, orgId: string): Promise<Map<string, 
  * the approval service keeps such a request pending instead of approving it.
  */
 export const accessApproverDirectory: ApproverDirectory = {
+  async roleMembers(tx, orgId, roleIds) {
+    const ids = new Set(roleIds.filter(isUuid).map((id) => id.toLowerCase()));
+    if (ids.size === 0) return [];
+    const byRole = await usersByRole(tx, orgId);
+    return [...byRole].flatMap(([roleId, users]) => (ids.has(roleId) ? users : []));
+  },
   async groupMembers(tx, orgId, groupIds) {
     const ids = groupIds.filter(isUuid);
     if (ids.length === 0) return [];

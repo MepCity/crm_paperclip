@@ -11,14 +11,13 @@ import type {
 } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FieldInput } from "@/components/records/form/field-input";
+import { DateField, FieldInput } from "@/components/records/form/field-input";
 import { validationLookupMessage } from "@/components/records/form/form-validation";
 import { SelectUserDialog } from "@/components/records/form/select-user-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { Icons } from "@/components/ui/icon";
-import { NumberField } from "@/components/ui/number-field";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
@@ -26,6 +25,7 @@ import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useConvertLead, useModule, useRecord, useUsers } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { isCalendarDate } from "@/lib/records/calendar-date";
 import { ConvertedLeadNotice } from "./converted-lead-notice";
 import { type LeadMatch, useLeadMatches } from "./lead-matches";
 
@@ -35,7 +35,7 @@ const asReference = (value: FieldValue): ModuleRecordReference | null =>
   value && typeof value === "object" && "module" in value && "id" in value
     ? (value as ModuleRecordReference)
     : null;
-type DealErrors = Partial<Record<"Deal_Name" | "Closing_Date" | "Stage", string>>;
+type DealErrors = Partial<Record<"Amount" | "Deal_Name" | "Closing_Date" | "Stage", string>>;
 
 const lookupField = (module: ModuleApiName, label: string, required = true): FieldDefinition => ({
   apiName: `convert-${module}`,
@@ -167,7 +167,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const [pickedOwner, setPickedOwner] = useState<string | null>(null);
   const [ownerPickerOpen, setOwnerPickerOpen] = useState(false);
   const [withDeal, setWithDeal] = useState(false);
-  const [amount, setAmount] = useState<number | null>(null);
+  const [amount, setAmount] = useState<DecimalValue>(null);
   const [dealName, setDealName] = useState<string | null>(null);
   const [closingDate, setClosingDate] = useState<string | null>(null);
   const [stage, setStage] = useState<string | null>(null);
@@ -243,7 +243,15 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
     const nextDealErrors: DealErrors = {};
     if (withDeal) {
       if (!effectiveDealName.trim()) nextDealErrors.Deal_Name = "Deal Name is required.";
+      if (typeof amount === "string")
+        nextDealErrors.Amount = t("records.form.fieldInvalid", {
+          field: t("records.convert.amount"),
+        });
       if (!closingDate) nextDealErrors.Closing_Date = "Closing Date is required.";
+      else if (!isCalendarDate(closingDate))
+        nextDealErrors.Closing_Date = t("records.form.fieldInvalid", {
+          field: t("records.convert.closingDate"),
+        });
       if (!effectiveStage) nextDealErrors.Stage = "Stage is required.";
     }
     const campaignError =
@@ -376,11 +384,14 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
           />
           {withDeal ? (
             <div data-convert-deal className="flex w-[600px] flex-col gap-4">
-              <NumberField
+              <DecimalField
                 label={t("records.convert.amount")}
                 prefix="TL"
-                value={amount ?? Number.NaN}
-                onChange={(value) => setAmount(Number.isNaN(value) ? null : value)}
+                value={amount}
+                onChange={setAmount}
+                maximumFractionDigits={2}
+                errorMessage={dealErrors.Amount}
+                isInvalid={Boolean(dealErrors.Amount)}
               />
               <TextField
                 label={t("records.convert.dealName")}
@@ -390,11 +401,11 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
                 errorMessage={dealErrors.Deal_Name}
                 isInvalid={Boolean(dealErrors.Deal_Name)}
               />
-              <DatePicker
+              <DateField
                 label={t("records.convert.closingDate")}
                 isRequired
-                value={closingDate}
-                onChange={setClosingDate}
+                value={closingDate ?? ""}
+                onModelChange={setClosingDate}
                 errorMessage={dealErrors.Closing_Date}
                 isInvalid={Boolean(dealErrors.Closing_Date)}
               />

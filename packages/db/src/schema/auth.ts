@@ -23,6 +23,8 @@ export const users = pgTable(
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text("image"),
     uiLanguage: text("ui_language").notNull().default("en"),
+    /** Personal override of the organization's time zone; null follows the organization. */
+    timeZone: text("time_zone"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

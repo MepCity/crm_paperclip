@@ -99,7 +99,8 @@ test("integer keeps a typed decimal so Save can report it", async () => {
   await user.type(input, "12.5");
   await user.tab();
   expect((input as HTMLInputElement).value).toBe("12.5");
-  expect(change).toHaveBeenLastCalledWith(12.5);
+  expect(change).toHaveBeenLastCalledWith("12.5");
+  expect(screen.getByText("Please enter a valid Example.")).toBeTruthy();
 });
 test("number limits stop the entry at the business bounds", async () => {
   const user = userEvent.setup();
@@ -923,4 +924,63 @@ test("participants reminder keeps the single offset control observed in the refe
   );
   expect(screen.getByRole("button", { name: "Example" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Delivery channel" })).toBeNull();
+});
+
+const DOTTED = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+
+test.each([
+  ["integer", "2.500", 2500, "2500"],
+  ["integer", "12.345.678", 12345678, "12345678"],
+  ["double", "2.500,50", 2500.5, "2500,5"],
+  ["double", "12.5", 12.5, "12,5"],
+  ["currency", "2.500", 2500, "2500"],
+  ["currency", "2.500,50", 2500.5, "2500,5"],
+  ["currency", "12,5", 12.5, "12,5"],
+  ["currency", "-1.000,25", -1000.25, "-1000,25"],
+] as const)("%s reads %s in the organization notation", async (type, typed, value, shown) => {
+  const user = userEvent.setup();
+  for (const entry of ["type", "paste"] as const) {
+    const change = vi.fn();
+    render(
+      <FormatProvider format={DOTTED}>
+        <Controlled type={type} onChange={change} />
+      </FormatProvider>,
+    );
+    const input = screen.getByRole("textbox", { name: "Example" }) as HTMLInputElement;
+    await user.click(input);
+    await (entry === "type" ? user.type(input, typed) : user.paste(typed));
+    expect(change).toHaveBeenLastCalledWith(value);
+    await user.tab();
+    expect(input.value).toBe(shown);
+    // Re-editing the shown value keeps the number.
+    await user.type(input, "{End} ");
+    expect(change).toHaveBeenLastCalledWith(value);
+    cleanup();
+  }
+});
+
+test.each(["1.23.4", "abc", "1,2,3", "12x", "1,234"])(
+  "a money field keeps %s as an error, never as another number",
+  async (typed) => {
+    const user = userEvent.setup();
+    const change = vi.fn();
+    render(
+      <FormatProvider format={DOTTED}>
+        <Controlled type="currency" onChange={change} />
+      </FormatProvider>,
+    );
+    const input = screen.getByRole("textbox", { name: "Example" }) as HTMLInputElement;
+    await user.type(input, typed);
+    await user.tab();
+    expect(input.value).toBe(typed);
+    expect(change).toHaveBeenLastCalledWith(typed);
+    expect(screen.getByText("Please enter a valid Example.")).toBeTruthy();
+  },
+);
+
+test("a read-only number is announced as read-only", () => {
+  render(<Controlled type="currency" field={{ ...field("currency"), readOnly: true }} />);
+  expect(screen.getByRole("textbox", { name: "Example" }).getAttribute("aria-readonly")).toBe(
+    "true",
+  );
 });

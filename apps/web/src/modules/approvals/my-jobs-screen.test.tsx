@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
@@ -46,6 +46,7 @@ describe("MyJobsScreen", () => {
               recordId: "deal-appr-1",
               recordLabel: "Mega Deal 2026",
               module: "Deals",
+              reviewFieldCount: 0,
               processId: "proc-appr-1",
               processName: "Satış Onayı",
               step: 1,
@@ -66,6 +67,7 @@ describe("MyJobsScreen", () => {
             recordId: "deal-1",
             recordLabel: "Büyük Satış Anlaşması",
             module: "Deals",
+            reviewFieldCount: 3,
             processId: "proc-1",
             processName: "Büyük Fırsat Doğrulama",
             step: 1,
@@ -84,23 +86,23 @@ describe("MyJobsScreen", () => {
     cleanup();
   });
 
-  it("renders 4 tabs with counts and defaults to İncelemeler", async () => {
+  it("renders 4 tabs with counts and defaults to Reviews", async () => {
     render(<MyJobsScreen orgSlug="test-org" />);
 
     await waitFor(() => {
       expect(api.fetchApprovalCounts).toHaveBeenCalledWith("test-org");
-      expect(api.fetchQueue).toHaveBeenCalledWith("test-org", {
-        type: "review",
-        status: undefined,
-        module: undefined,
-      });
+      expect(api.fetchQueue).toHaveBeenCalledWith(
+        "test-org",
+        expect.objectContaining({ type: "review" }),
+        expect.any(AbortSignal),
+      );
     });
 
     // Check tabs
-    expect(screen.getByRole("tab", { name: /Şema Geçişleri/ })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /onaylar/i })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /İncelemeler/ })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /Görüntü Doğrulamaları/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Blueprint/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Approvals/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Reviews/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Image Validation/ })).toBeTruthy();
 
     // Check count badges
     expect(screen.getByText("2")).toBeTruthy(); // approval count
@@ -114,65 +116,145 @@ describe("MyJobsScreen", () => {
     const user = userEvent.setup();
     render(<MyJobsScreen orgSlug="test-org" />);
 
-    expect(screen.getByRole("link", { name: "Gözden Geçirme Günlükleri" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /İncelemeler/ }).className).toContain("font-bold");
+    expect(screen.getByRole("link", { name: "Review Logs" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Reviews/ }).className).toContain("font-bold");
 
-    await user.click(screen.getByRole("tab", { name: /onaylar/i }));
-    expect(screen.queryByRole("link", { name: "Gözden Geçirme Günlükleri" })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: /Approvals/ }));
+    expect(screen.queryByRole("link", { name: "Review Logs" })).toBeNull();
   });
 
   it("status menu has a search box, left check mark and no placeholder", async () => {
     const user = userEvent.setup();
     render(<MyJobsScreen orgSlug="test-org" />);
 
-    await user.click(screen.getByRole("button", { name: /Tüm Durum/ }));
-    const search = screen.getByRole("textbox", { name: "Ara" });
+    await user.click(screen.getByRole("button", { name: /All Statuses/ }));
+    const search = screen.getByRole("textbox", { name: "Search" });
     expect(search.getAttribute("placeholder")).toBeNull();
-    await user.type(search, "Reddedildi");
-    expect(screen.getByRole("button", { name: "Reddedildi" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "İnceleme Sürüyor" })).toBeNull();
+    await user.type(search, "Approved");
+    expect(screen.getByRole("button", { name: "Approved" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "In review" })).toBeNull();
   });
 
   it("switches to Blueprint tab and shows empty state", async () => {
     const user = userEvent.setup();
     render(<MyJobsScreen orgSlug="test-org" />);
 
-    const blueprintTab = screen.getByRole("tab", { name: /Şema Geçişleri/ });
+    const blueprintTab = screen.getByRole("tab", { name: /Blueprint/ });
     await user.click(blueprintTab);
 
-    expect(screen.getByText("Şema")).toBeTruthy();
-    expect(screen.getByText("Bekleyen onay yok")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Blueprint" })).toBeTruthy();
+    expect(screen.getByText("No pending approvals")).toBeTruthy();
   });
 
   it("switches to Vision tab and shows empty state", async () => {
     const user = userEvent.setup();
     render(<MyJobsScreen orgSlug="test-org" />);
 
-    const visionTab = screen.getByRole("tab", { name: /Görüntü Doğrulamaları/ });
+    const visionTab = screen.getByRole("tab", { name: /Image Validation/ });
     await user.click(visionTab);
 
-    expect(screen.getByText("Bekleyen Resim Sayısı")).toBeTruthy();
-    expect(screen.getByText("Bekleyen onay yok")).toBeTruthy();
+    expect(screen.getByText("Pending Images")).toBeTruthy();
+    expect(screen.getByText("No pending approvals")).toBeTruthy();
   });
 
-  it("switches to Onaylar tab and displays approval columns", async () => {
+  it("switches to the Approvals tab and displays approval columns", async () => {
     const user = userEvent.setup();
 
     render(<MyJobsScreen orgSlug="test-org" />);
 
-    const approvalTab = screen.getByRole("tab", { name: /onaylar/i });
+    const approvalTab = screen.getByRole("tab", { name: /Approvals/ });
     await user.click(approvalTab);
 
     await waitFor(() => {
-      expect(api.fetchQueue).toHaveBeenCalledWith("test-org", {
-        type: "approval",
-        status: undefined,
-        module: undefined,
-      });
+      expect(api.fetchQueue).toHaveBeenCalledWith(
+        "test-org",
+        expect.objectContaining({ type: "approval" }),
+        expect.any(AbortSignal),
+      );
     });
 
     expect(screen.getByText("Mega Deal 2026")).toBeTruthy();
     expect(screen.getByText("Satış Onayı")).toBeTruthy();
     expect(screen.getByText("1. Yönetici Adımı")).toBeTruthy();
+  });
+
+  it("ignores the slow answer of a tab the user already left", async () => {
+    const user = userEvent.setup();
+    const answers: Record<string, (label: string) => void> = {};
+    vi.mocked(api.fetchQueue).mockImplementation(
+      (_org, query) =>
+        new Promise((resolve) => {
+          answers[query?.type ?? ""] = (label) =>
+            resolve({
+              items: [
+                {
+                  id: label,
+                  kind: query?.type === "approval" ? "approval" : "review",
+                  recordId: label,
+                  recordLabel: label,
+                  module: "Deals",
+                  processId: "p",
+                  processName: "Process",
+                  reviewFieldCount: 1,
+                  step: 1,
+                  stepName: "Step",
+                  status: "pending",
+                  submitter: { id: "u", name: "User" },
+                  submittedAt: "2026-11-05T08:00:00Z",
+                },
+              ],
+              nextCursor: null,
+            });
+        }),
+    );
+    render(<MyJobsScreen orgSlug="test-org" />);
+    await user.click(screen.getByRole("tab", { name: /Approvals/ }));
+    await act(async () => answers.approval?.("Approval row"));
+    await act(async () => answers.review?.("Late review row"));
+    expect(screen.getByText("Approval row")).toBeTruthy();
+    expect(screen.queryByText("Late review row")).toBeNull();
+  });
+
+  it("adds the next page of a long queue and stops at its end", async () => {
+    const user = userEvent.setup();
+    const row = (id: string) => ({
+      id,
+      kind: "approval" as const,
+      recordId: id,
+      recordLabel: `Deal ${id}`,
+      module: "Deals",
+      processId: "p",
+      processName: "Process",
+      reviewFieldCount: 0,
+      step: 1,
+      stepName: "Step",
+      status: "pending" as const,
+      submitter: { id: "u", name: "User" },
+      submittedAt: "2026-11-05T08:00:00Z",
+    });
+    vi.mocked(api.fetchQueue).mockImplementation(async (_org, query) =>
+      query?.cursor === "after-1"
+        ? { items: [row("2")], nextCursor: null }
+        : { items: [row("1")], nextCursor: "after-1" },
+    );
+    render(<MyJobsScreen orgSlug="test-org" />);
+    await user.click(screen.getByRole("tab", { name: /Approvals/ }));
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Deal 2")).toBeTruthy();
+    expect(screen.getByText("Deal 1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("lets only an administrator list everybody's requests", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<MyJobsScreen orgSlug="test-org" />);
+    expect(screen.queryByLabelText("Show")).toBeNull();
+    rerender(<MyJobsScreen orgSlug="test-org" isAdmin />);
+    await user.selectOptions(screen.getByLabelText("Show"), "all");
+    expect(api.fetchQueue).toHaveBeenLastCalledWith(
+      "test-org",
+      expect.objectContaining({ scope: "all" }),
+      expect.any(AbortSignal),
+    );
   });
 });

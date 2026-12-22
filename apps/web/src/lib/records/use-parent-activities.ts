@@ -7,7 +7,7 @@ import type {
   ModuleRecordReference,
   RecordData,
 } from "@crm/core/records";
-import { activityState } from "@crm/core/records/activities";
+import { activityState, storedInstant } from "@crm/core/records/activities";
 import { useEffect, useMemo, useState } from "react";
 import {
   useAccountChildren,
@@ -86,16 +86,19 @@ export function useParentActivities(
   const isLoading = parts.some((part) => part.isLoading) || users.isLoading;
   const isError = parts.some((part) => part.isError);
 
+  const orgFormat = useFormat();
+  const { timeZone } = orgFormat;
   const [now, setNow] = useState(() => new Date());
   const nextBoundary = useMemo(() => {
     let next = Number.POSITIVE_INFINITY;
     for (const record of meetings.records) {
       const end = record.fields.End_DateTime;
-      const time = typeof end === "string" ? Date.parse(end) : Number.NaN;
+      const time =
+        typeof end === "string" ? storedInstant(record, "End_DateTime", end, timeZone) : Number.NaN;
       if (time > now.getTime() && time < next) next = time;
     }
     return next;
-  }, [meetings.records, now]);
+  }, [meetings.records, now, timeZone]);
   useEffect(() => {
     if (!Number.isFinite(nextBoundary)) return;
     const delay = Math.min(Math.max(nextBoundary - Date.now(), 0) + 50, 2 ** 31 - 1);
@@ -103,7 +106,6 @@ export function useParentActivities(
     return () => clearTimeout(timer);
   }, [nextBoundary]);
 
-  const orgFormat = useFormat();
   return useMemo(() => {
     const records = { task: tasks.records, meeting: meetings.records, call: calls.records };
     const build = (variant: ActivityVariant) =>
@@ -111,7 +113,8 @@ export function useParentActivities(
         records,
         variant,
         now,
-        classify: (kind, record, now) => activityState(MODULE_BY_KIND[kind], record, now),
+        classify: (kind, record, now) =>
+          activityState(MODULE_BY_KIND[kind], record, now, orgFormat.timeZone),
         recordPath: (kind, id) => recordPath(MODULE_BY_KIND[kind], id),
         formatDate: (iso) => formatDate(iso, orgFormat),
         formatDateTime: (iso) => formatDateTime(iso, orgFormat),

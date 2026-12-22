@@ -23,7 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { formatFieldValue } from "@/components/records/field-format";
+import { BooleanValue } from "@/components/records/boolean-value";
 import { effectiveFilterGroups } from "@/components/records/list/effective-fields";
 import { FilterPanel } from "@/components/records/list/filter-panel";
 import { ManageColumnsDialog } from "@/components/records/search/manage-columns-dialog";
@@ -44,6 +44,7 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { panelFiltersToCriteria } from "@/lib/records/filter-criteria";
 import type { AppliedFilter } from "@/lib/records/filter-operators";
+import { valueText } from "@/lib/records/value-text";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import "./select-record-dialog.css";
@@ -120,8 +121,7 @@ function cellText(
   if (!text || !field) return text;
   if (field.dataType === "ownerlookup") return ownerNames?.[text] ?? text;
   if (!["integer", "double", "currency", "date", "datetime"].includes(field.dataType)) return text;
-  const formatted = formatFieldValue(field, value ?? null, ownerNames ?? {}, format);
-  return formatted.kind === "text" ? formatted.text : text;
+  return valueText(field, value ?? null, {}, format) ?? "";
 }
 
 export function SelectRecordDialog(props: SelectRecordDialogProps) {
@@ -613,7 +613,11 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
               </td>
               {otherCols.map((col) => (
                 <td key={col.key}>
-                  {cellText(record.fields[col.key], col.field, ownerNames, format)}
+                  {col.field?.dataType === "boolean" ? (
+                    <BooleanValue label={col.label} value={record.fields[col.key] ?? null} />
+                  ) : (
+                    cellText(record.fields[col.key], col.field, ownerNames, format)
+                  )}
                   {observed && col.field?.dataType === "phone" && record.fields[col.key] ? (
                     <Button
                       aria-label="Phone"

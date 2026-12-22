@@ -1,8 +1,9 @@
 "use client";
 
-import type { FieldValue } from "@crm/core/records";
-import { useCallback, useEffect, useState } from "react";
-import { formatFieldValue } from "@/components/records/field-format";
+import { type FormatOptions, formatDateTime } from "@crm/core/format";
+import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import { useEffect, useState } from "react";
+import { EMPTY_FIELD_DISPLAY, formatFieldValue } from "@/components/records/field-format";
 import {
   SelectUserDialog,
   type SelectUserRecord,
@@ -13,10 +14,22 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { TextArea } from "@/components/ui/text-area";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
-import type { ActionKind, ApprovalDetail, RequestStatus } from "./types";
+import { errorText } from "./error-text";
+import type { ApprovalDetail, ApproverState, RequestStatus } from "./types";
+
+const OPEN_STATUSES = new Set<RequestStatus>([
+  "pending",
+  "waiting_review",
+  "in_review",
+  "waiting_rereview",
+]);
+const recordTab = (module: string) => resolveModuleScreenByApiName(module)?.tab ?? module;
 
 interface ItemDetailPanelProps {
   orgSlug: string;
@@ -25,71 +38,79 @@ interface ItemDetailPanelProps {
   onDecided: () => void;
 }
 
-const statusLabels: Record<RequestStatus, { label: string; className: string }> = {
-  pending: { label: "Bekliyor", className: "bg-amber-100 text-amber-800 border-amber-300" },
-  approved: { label: "Onaylandı", className: "bg-emerald-100 text-emerald-800 border-emerald-300" },
-  rejected: { label: "Reddedildi", className: "bg-rose-100 text-rose-800 border-rose-300" },
-  recalled: { label: "Geri Alındı", className: "bg-zinc-100 text-zinc-800 border-zinc-300" },
-  waiting_review: {
-    label: "Gözden Geçirme Bekliyor",
-    className: "bg-blue-100 text-blue-800 border-blue-300",
-  },
-  in_review: {
-    label: "İnceleme Sürüyor",
-    className: "bg-indigo-100 text-indigo-800 border-indigo-300",
-  },
-  waiting_rereview: {
-    label: "Yeniden Gözden Geçirme Bekliyor",
-    className: "bg-amber-100 text-amber-800 border-amber-300",
-  },
+const statusClasses: Record<RequestStatus, string> = {
+  pending: "bg-amber-100 text-amber-800 border-amber-300",
+  approved: "bg-emerald-100 text-emerald-800 border-emerald-300",
+  rejected: "bg-rose-100 text-rose-800 border-rose-300",
+  recalled: "bg-zinc-100 text-zinc-800 border-zinc-300",
+  waiting_review: "bg-blue-100 text-blue-800 border-blue-300",
+  in_review: "bg-indigo-100 text-indigo-800 border-indigo-300",
+  waiting_rereview: "bg-amber-100 text-amber-800 border-amber-300",
+};
+const approverClasses: Record<ApproverState, string> = {
+  pending: "bg-amber-100 text-amber-800",
+  approved: "bg-emerald-100 text-emerald-800",
+  rejected: "bg-rose-100 text-rose-800",
+  delegated: "bg-purple-100 text-purple-800",
+  skipped: "bg-zinc-100 text-zinc-800",
 };
 
-const actionLabels: Record<ActionKind, { label: string; icon: keyof typeof Icons }> = {
-  submitted: { label: "Onaya Gönderildi", icon: "activity" },
-  approved: { label: "Onaylandı", icon: "check" },
-  rejected: { label: "Reddedildi", icon: "close" },
-  delegated: { label: "Yetki Devredildi", icon: "userPlus" },
-  recalled: { label: "Geri Alındı", icon: "history" },
-  auto_approved: { label: "Otomatik Onaylandı", icon: "checkSquare" },
-};
-
-/** The record's values under their field labels, with people shown by name. */
-function RecordFieldsPreview({
-  module,
-  fields,
-}: {
-  module: string;
-  fields: Readonly<Record<string, unknown>>;
-}) {
-  const definition = useModule(module);
-  const names = useUserNames();
+/** The card fields the approver may see, in the module's own labels and formats. */
+function RecordFields({ record }: { record: NonNullable<ApprovalDetail["record"]> }) {
+  const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
   const format = useFormat();
-  const byName = new Map((definition.data?.fields ?? []).map((field) => [field.apiName, field]));
-  const text = (name: string, value: FieldValue): string => {
-    const field = byName.get(name);
-    if (!field) return "-";
-    const formatted = formatFieldValue(field, value, names, format);
-    if (formatted.kind === "link") return formatted.link.text;
-    if (formatted.kind === "audit") return formatted.name;
-    return formatted.kind === "empty" ? "-" : formatted.text;
-  };
-  if (!definition.data) return null;
+  const owners = useUserNames();
+  // An approver without access to the module has no metadata: names and plain values remain.
+  const { data: module } = useModule(record.module);
+  const entries = Object.entries(record.fields);
+  if (entries.length === 0) return null;
   return (
-    <div className="grid grid-cols-2 gap-2 text-xs">
-      {Object.entries(fields)
-        .filter(([name]) => byName.has(name))
-        .slice(0, 8)
-        .map(([name, value]) => (
-          <div key={name} className="truncate">
-            <span className="text-text-muted">{byName.get(name)?.label}: </span>
-            <span className="font-semibold text-text">{text(name, value as FieldValue)}</span>
-          </div>
-        ))}
+    <div className="mt-3 border-t border-border/50 pt-3">
+      <span className="mb-2 block text-xs font-semibold text-text-muted">
+        {t("approvals.detail.fields")}
+      </span>
+      <dl className="grid grid-cols-2 gap-2 text-sm">
+        {entries.map(([name, value]) => {
+          const field = module?.fields.find((candidate) => candidate.apiName === name);
+          return (
+            <div key={name} className="min-w-0">
+              <dt className="text-text-muted">
+                {field ? display.getFieldLabel(record.module, field) : name.replaceAll("_", " ")}
+              </dt>
+              <dd className="truncate font-semibold text-text">
+                {fieldText(field, value as FieldValue, owners, format)}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
     </div>
   );
 }
 
+function fieldText(
+  field: FieldDefinition | undefined,
+  value: FieldValue,
+  owners: Readonly<Record<string, string>>,
+  format: FormatOptions,
+): string {
+  if (value === null || value === undefined || value === "") return EMPTY_FIELD_DISPLAY;
+  if (field) {
+    const shown = formatFieldValue(field, value, owners, format);
+    if (shown.kind === "empty") return EMPTY_FIELD_DISPLAY;
+    if (shown.kind === "link") return shown.link.text;
+    return shown.kind === "audit" ? shown.name : shown.text;
+  }
+  if (typeof value === "string") return owners[value] ?? value;
+  if (typeof value === "object" && "name" in value) return String(value.name);
+  return typeof value === "object" ? EMPTY_FIELD_DISPLAY : String(value);
+}
+
 export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: ItemDetailPanelProps) {
+  const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
+  const format = useFormat();
   const [detail, setDetail] = useState<ApprovalDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -108,22 +129,21 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
 
   const { data: users = [] } = useUsers();
 
-  const loadDetail = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await fetchApprovalDetail(orgSlug, approvalId);
-      setDetail(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Onay detayı yüklenemedi.");
-    } finally {
-      setLoading(false);
-    }
-  }, [orgSlug, approvalId]);
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `t` only words the failure.
   useEffect(() => {
-    loadDetail();
-  }, [loadDetail]);
+    // Clicking through rows quickly must not show an earlier row's answer.
+    let current = true;
+    setDetail(null);
+    setLoading(true);
+    setError(null);
+    fetchApprovalDetail(orgSlug, approvalId)
+      .then((result) => current && setDetail(result))
+      .catch((err) => current && setError(errorText(err, t("approvals.loadError"))))
+      .finally(() => current && setLoading(false));
+    return () => {
+      current = false;
+    };
+  }, [orgSlug, approvalId]);
 
   const handleApprove = async () => {
     try {
@@ -135,7 +155,9 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       setApproveComment("");
       onDecided();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Onaylama başarısız oldu.");
+      // The panel shows the reason; an open dialog would hide it.
+      setApproveDialogOpen(false);
+      setError(errorText(err, t("approvals.saveError")));
     } finally {
       setSubmitting(false);
     }
@@ -144,7 +166,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
   const handleReject = async () => {
     const trimmed = rejectComment.trim();
     if (!trimmed) {
-      setRejectError("Reddetme gerekçesi belirtilmelidir.");
+      setRejectError(t("approvals.detail.rejectRequired"));
       return;
     }
     try {
@@ -155,7 +177,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       setRejectComment("");
       onDecided();
     } catch (err) {
-      setRejectError(err instanceof Error ? err.message : "Reddetme başarısız oldu.");
+      setRejectError(errorText(err, t("approvals.saveError")));
     } finally {
       setSubmitting(false);
     }
@@ -168,7 +190,9 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       setDelegateDialogOpen(false);
       onDecided();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Yetki devri başarısız oldu.");
+      // The panel shows the reason; an open dialog would hide it.
+      setDelegateDialogOpen(false);
+      setError(errorText(err, t("approvals.saveError")));
     } finally {
       setSubmitting(false);
     }
@@ -181,7 +205,9 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       setRecallConfirmOpen(false);
       onDecided();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Geri alma başarısız oldu.");
+      // The panel shows the reason; an open dialog would hide it.
+      setRecallConfirmOpen(false);
+      setError(errorText(err, t("approvals.saveError")));
     } finally {
       setSubmitting(false);
     }
@@ -198,28 +224,28 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       <section
         className="fixed inset-y-0 right-0 z-40 flex w-full max-w-xl flex-col bg-surface shadow-2xl border-l border-border"
         data-testid="item-detail-panel"
-        aria-label="Onay Detayı"
+        aria-label={t("approvals.detail.title")}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-semibold text-text">
-              {detail ? detail.request.recordLabel || detail.request.processName : "Onay Detayı"}
+              {detail
+                ? detail.request.recordLabel || detail.request.processName
+                : t("approvals.detail.title")}
             </h2>
             {detail && (
               <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                  statusLabels[detail.request.status]?.className ?? "bg-surface-secondary text-text"
-                }`}
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusClasses[detail.request.status]}`}
               >
-                {statusLabels[detail.request.status]?.label ?? detail.request.status}
+                {t(`approvals.status.${detail.request.status}`)}
               </span>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label={t("approvals.close")}
             className="rounded-md p-1.5 text-text-muted hover:bg-surface-secondary hover:text-text transition-colors"
           >
             <Icons.close className="size-5" />
@@ -231,7 +257,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
           {loading && (
             <div className="flex items-center justify-center py-12 text-text-muted">
               <Icons.spinner className="size-6 animate-spin mr-2" />
-              <span>Yükleniyor...</span>
+              <span>{t("approvals.loading")}</span>
             </div>
           )}
 
@@ -247,63 +273,69 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
               <div className="rounded-lg border border-border bg-surface-secondary/40 p-4 space-y-3">
                 <div className="flex items-baseline justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                    {detail.request.module}
+                    {display.getModuleSingular(detail.request.module)}
                   </span>
-                  <Link
-                    href={`/crm/${orgSlug}/${detail.request.module}/${detail.request.recordId}`}
-                    className="text-xs text-primary hover:underline font-semibold"
-                  >
-                    Kayıt Sayfasına Git →
-                  </Link>
+                  {detail.record ? (
+                    <Link
+                      href={`/crm/${orgSlug}/tab/${encodeURIComponent(recordTab(detail.request.module))}/${encodeURIComponent(detail.request.recordId)}`}
+                      className="text-sm font-semibold text-primary hover:underline"
+                    >
+                      {t("approvals.detail.openRecord")}
+                    </Link>
+                  ) : (
+                    <span className="text-sm text-text-muted">{t("approvals.detail.deleted")}</span>
+                  )}
                 </div>
                 <div className="text-base font-semibold text-text">
                   {detail.record?.label || detail.request.recordLabel}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-sm pt-2 border-t border-border/50">
                   <div>
-                    <span className="text-xs text-text-muted block">Gönderen:</span>
+                    <span className="text-xs text-text-muted block">
+                      {t("approvals.columns.submittedBy")}
+                    </span>
                     <span className="font-semibold text-text">{detail.request.submitter.name}</span>
                   </div>
                   <div>
-                    <span className="text-xs text-text-muted block">Gönderme Tarihi:</span>
+                    <span className="text-xs text-text-muted block">
+                      {t("approvals.columns.submittedAt")}
+                    </span>
                     <span className="font-semibold text-text">
-                      {new Date(detail.request.submittedAt).toLocaleString("tr-TR")}
+                      {formatDateTime(detail.request.submittedAt, format)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-xs text-text-muted block">İşlem:</span>
+                    <span className="text-xs text-text-muted block">
+                      {t("approvals.detail.process")}
+                    </span>
                     <span className="font-semibold text-text">{detail.request.processName}</span>
                   </div>
                   <div>
-                    <span className="text-xs text-text-muted block">Mevcut Adım:</span>
+                    <span className="text-xs text-text-muted block">
+                      {t("approvals.detail.currentStep")}
+                    </span>
                     <span className="font-semibold text-text">
-                      {detail.request.step} / {detail.request.stepCount} ({detail.request.stepName})
+                      {t("approvals.detail.stepOf", {
+                        step: detail.request.step,
+                        count: detail.request.stepCount,
+                        name: detail.request.stepName,
+                      })}
                     </span>
                   </div>
                 </div>
 
-                {/* Record Fields Preview */}
-                {detail.record?.fields && Object.keys(detail.record.fields).length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-border/50">
-                    <span className="text-xs font-semibold text-text-muted block mb-2">
-                      Kayıt Bilgileri
-                    </span>
-                    <RecordFieldsPreview
-                      module={detail.request.module}
-                      fields={detail.record.fields}
-                    />
-                  </div>
-                )}
+                {detail.record && <RecordFields record={detail.record} />}
               </div>
 
               {/* Step Progress Card */}
               <div className="rounded-lg border border-border p-4 space-y-4">
-                <h3 className="text-sm font-semibold text-text">Onay Adımları</h3>
+                <h3 className="text-sm font-semibold text-text">{t("approvals.detail.steps")}</h3>
                 <div className="space-y-4">
                   {detail.steps.map((st) => {
                     const isCurrent =
-                      st.step === detail.request.step && detail.request.status === "pending";
-                    const isPast = st.step < detail.request.step;
+                      st.step === detail.request.step && OPEN_STATUSES.has(detail.request.status);
+                    const isPast =
+                      st.step < detail.request.step || detail.request.status === "approved";
                     return (
                       <div
                         key={st.step}
@@ -332,13 +364,18 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                           </div>
                           <span className="text-xs text-text-muted">
                             {st.rule === "any"
-                              ? "Herhangi biri onaylarsa"
-                              : "Tüm onaylayanlar onaylamalı"}
+                              ? t("approvals.detail.ruleAny")
+                              : t("approvals.detail.ruleAll")}
                           </span>
                         </div>
 
                         {/* Approvers list */}
                         <div className="mt-2 space-y-1.5 pl-8">
+                          {isCurrent && st.approvers.length === 0 && (
+                            <p className="text-xs text-text-muted">
+                              {t("approvals.detail.noApprovers")}
+                            </p>
+                          )}
                           {st.approvers.map((appr) => (
                             <div
                               key={appr.id}
@@ -346,23 +383,9 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                             >
                               <span className="text-text font-semibold">{appr.name}</span>
                               <span
-                                className={`rounded px-1.5 py-0.5 font-semibold ${
-                                  appr.state === "approved"
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : appr.state === "rejected"
-                                      ? "bg-rose-100 text-rose-800"
-                                      : appr.state === "delegated"
-                                        ? "bg-purple-100 text-purple-800"
-                                        : "bg-amber-100 text-amber-800"
-                                }`}
+                                className={`rounded px-1.5 py-0.5 font-semibold ${approverClasses[appr.state]}`}
                               >
-                                {appr.state === "approved"
-                                  ? "Onaylandı"
-                                  : appr.state === "rejected"
-                                    ? "Reddedildi"
-                                    : appr.state === "delegated"
-                                      ? "Yetki Devredildi"
-                                      : "Bekliyor"}
+                                {t(`approvals.approverState.${appr.state}`)}
                               </span>
                             </div>
                           ))}
@@ -375,29 +398,28 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
 
               {/* History Timeline */}
               <div className="rounded-lg border border-border p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-text">Geçmiş Eylemler</h3>
+                <h3 className="text-sm font-semibold text-text">{t("approvals.detail.history")}</h3>
                 {detail.actions.length === 0 ? (
-                  <p className="text-xs text-text-muted">Henüz bir eylem gerçekleştirilmedi.</p>
+                  <p className="text-xs text-text-muted">{t("approvals.detail.noHistory")}</p>
                 ) : (
                   <div className="space-y-3 border-l-2 border-border pl-4 ml-2">
                     {detail.actions.map((act) => {
-                      const meta = actionLabels[act.action] ?? {
-                        label: act.action,
-                        icon: "activity",
-                      };
                       return (
                         <div key={act.id} className="relative text-xs space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-text">{meta.label}</span>
-                            <span className="text-text-muted">— {act.actor?.name ?? "Sistem"}</span>
+                            <span className="font-semibold text-text">
+                              {t(`approvals.action.${act.action}`)}
+                            </span>
+                            <span className="text-text-muted">
+                              — {act.actor?.name ?? t("approvals.system")}
+                            </span>
                             <span className="text-text-muted/70">
-                              {new Date(act.actedAt).toLocaleString("tr-TR")}
+                              {formatDateTime(act.actedAt, format)}
                             </span>
                           </div>
                           {act.target && (
                             <p className="text-text-muted">
-                              Hedef:{" "}
-                              <span className="text-text font-semibold">{act.target.name}</span>
+                              {t("approvals.detail.target", { name: act.target.name })}
                             </p>
                           )}
                           {act.comment && (
@@ -424,7 +446,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                 onPress={() => setRecallConfirmOpen(true)}
                 isDisabled={submitting}
               >
-                Geri Al
+                {t("approvals.detail.recall")}
               </Button>
             )}
             {detail.permissions.canDecide && (
@@ -434,7 +456,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                   onPress={() => setDelegateDialogOpen(true)}
                   isDisabled={submitting}
                 >
-                  Yetki Devret
+                  {t("approvals.detail.delegate")}
                 </Button>
                 <Button
                   variant="danger"
@@ -445,7 +467,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                   }}
                   isDisabled={submitting}
                 >
-                  Reddet
+                  {t("approvals.detail.reject")}
                 </Button>
                 <Button
                   variant="primary"
@@ -455,7 +477,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                   }}
                   isDisabled={submitting}
                 >
-                  Onayla
+                  {t("approvals.detail.approve")}
                 </Button>
               </>
             )}
@@ -472,23 +494,21 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       >
         <div className="p-6 space-y-4">
           <h3 id="approve-modal-title" className="text-lg font-semibold text-text">
-            Onayı Onayla
+            {t("approvals.detail.approveTitle")}
           </h3>
-          <p className="text-sm text-text-muted">
-            Bu kaydı onaylamak üzeresiniz. İsteğe bağlı bir yorum ekleyebilirsiniz:
-          </p>
+          <p className="text-sm text-text-muted">{t("approvals.detail.approveText")}</p>
           <TextArea
-            label="Yorum (isteğe bağlı)"
+            label={t("approvals.detail.approveComment")}
             value={approveComment}
             onChange={setApproveComment}
             rows={3}
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onPress={() => setApproveDialogOpen(false)}>
-              İptal
+              {t("approvals.cancel")}
             </Button>
             <Button variant="primary" onPress={handleApprove} isDisabled={submitting}>
-              {submitting ? "Onaylanıyor..." : "Onayla"}
+              {t("approvals.detail.approve")}
             </Button>
           </div>
         </div>
@@ -503,13 +523,11 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       >
         <div className="p-6 space-y-4">
           <h3 id="reject-modal-title" className="text-lg font-semibold text-danger">
-            Talebi Reddet
+            {t("approvals.detail.rejectTitle")}
           </h3>
-          <p className="text-sm text-text-muted">
-            Bu kaydı reddetmek için bir gerekçe belirtmeniz zorunludur:
-          </p>
+          <p className="text-sm text-text-muted">{t("approvals.detail.rejectText")}</p>
           <TextArea
-            label="Reddetme Sebebi"
+            label={t("approvals.detail.rejectComment")}
             value={rejectComment}
             onChange={(val) => {
               setRejectComment(val);
@@ -522,10 +540,10 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onPress={() => setRejectDialogOpen(false)}>
-              İptal
+              {t("approvals.cancel")}
             </Button>
             <Button variant="danger" onPress={handleReject} isDisabled={submitting}>
-              {submitting ? "Reddediliyor..." : "Reddet"}
+              {t("approvals.detail.reject")}
             </Button>
           </div>
         </div>
@@ -534,18 +552,18 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       {/* Delegate User Dialog */}
       {delegateDialogOpen && (
         <SelectUserDialog
-          title="Yetki Devret"
-          searchLabel="Kullanıcı ara"
-          searchPlaceholder="Kullanıcı ara..."
-          selectedUserLabel="Seçilen kullanıcı"
-          selectColumnLabel="Seç"
-          columnUserName="Kullanıcı Adı"
-          columnAvatarLabel="Avatar"
-          columnRole="Rol"
-          columnEmail="E-posta"
-          columnProfile="Profil"
-          cancelLabel="İptal"
-          doneLabel="Yetki Devret"
+          title={t("approvals.detail.delegate")}
+          searchLabel={t("approvals.detail.searchUser")}
+          searchPlaceholder={t("approvals.detail.searchUser")}
+          selectedUserLabel={t("approvals.detail.selectedUser")}
+          selectColumnLabel={t("approvals.detail.select")}
+          columnUserName={t("approvals.detail.userName")}
+          columnAvatarLabel={t("approvals.detail.avatar")}
+          columnRole={t("approvals.detail.role")}
+          columnEmail={t("approvals.detail.email")}
+          columnProfile={t("approvals.detail.profile")}
+          cancelLabel={t("approvals.cancel")}
+          doneLabel={t("approvals.detail.delegate")}
           users={mappedUsers}
           selectedId=""
           onDone={handleDelegate}
@@ -556,10 +574,10 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       <ConfirmDialog
         isOpen={recallConfirmOpen}
         onOpenChange={setRecallConfirmOpen}
-        title="Onay Talebini Geri Al"
-        message="Bu onay talebini geri almak istediğinizden emin misiniz?"
-        confirmLabel="Geri Al"
-        cancelLabel="İptal"
+        title={t("approvals.detail.recallTitle")}
+        message={t("approvals.detail.recallText")}
+        confirmLabel={t("approvals.detail.recall")}
+        cancelLabel={t("approvals.cancel")}
         tone="danger"
         busy={submitting}
         onConfirm={handleRecall}

@@ -39,7 +39,7 @@ export default async function UsersSettingsPage({
         listGroups(org),
       ]).catch(() => null)
     : null;
-  const orgFormat = await loadOrganizationFormat();
+  const orgFormat = await loadOrganizationFormat(org.timeZone);
 
   const groupsByUser: Record<string, string[]> = {};
   for (const group of accessData?.[3] ?? []) {

@@ -1,5 +1,10 @@
 import { signUpNewUser } from "./support/auth";
-import { moduleDraftsPath, moduleListDefaultPath, moduleTagsPath } from "./support/crm-paths";
+import {
+  moduleDraftsPath,
+  moduleListDefaultPath,
+  moduleSubmissionsPath,
+  moduleTagsPath,
+} from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { exerciseSystemFilters } from "./support/system-filters";
 import { expect, test } from "./support/test";
@@ -119,6 +124,11 @@ test("Cases Actions menu and later-module controls stay inert", async ({ page })
   ]);
   await page.getByRole("menuitem", { name: "Manage Tags", exact: true }).click({ force: true });
   await expect(page).toHaveURL(moduleTagsPath(org.slug, "Cases"));
+  await page.goBack();
+  await list.getByRole("button", { name: "Actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Approve Cases", exact: true }).click();
+  await expect(page).toHaveURL(moduleSubmissionsPath(org.slug, "Cases"));
+  await expect(page.getByText("No submissions are waiting.")).toBeVisible();
 });
 
 test("Cases applies and clears all five system filters with matching list/count requests", async ({

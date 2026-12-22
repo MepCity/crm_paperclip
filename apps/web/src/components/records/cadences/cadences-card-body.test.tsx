@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CadencesCardBody, isCadenceSupported } from "./cadences-card-body";
@@ -30,6 +30,33 @@ vi.mock("@/modules/cadences/api", () => ({
           generation: 1,
           nextStepId: "step-2",
           nextDueAt: "2026-11-10T10:00:00.000Z",
+          steps: [
+            {
+              stepId: "step-0",
+              kind: "task",
+              name: "Prepare",
+              run: {
+                outcome: "completed",
+                outcomeReason: null,
+                createdModule: "Tasks",
+                createdRecordId: "77",
+                executedAt: "2026-11-09T10:00:00.000Z",
+              },
+            },
+            {
+              stepId: "step-1",
+              kind: "email",
+              name: "Intro",
+              run: {
+                outcome: "skipped",
+                outcomeReason: "no_mail_account",
+                createdModule: null,
+                createdRecordId: null,
+                executedAt: "2026-11-09T10:00:00.000Z",
+              },
+            },
+            { stepId: "step-2", kind: "call", name: "Follow up", run: null },
+          ],
         },
       ];
     }
@@ -142,6 +169,19 @@ describe("CadencesCardBody & Guard", () => {
     });
   });
 
+  it("tells what each step did and never calls an unsent email done", async () => {
+    renderWithClient(<CadencesCardBody module="Leads" recordId="rec-active" />);
+    const steps = within(await screen.findByTestId("cadence-steps-enr-1")).getAllByRole("listitem");
+    expect(steps[0]?.textContent).toContain("Prepare — Done");
+    expect(
+      within(steps[0] as HTMLElement)
+        .getByRole("link")
+        .getAttribute("href"),
+    ).toContain("77");
+    expect(steps[1]?.textContent).toContain("Intro — Not sent · No mail account");
+    expect(steps[2]?.textContent).toContain("Follow up — Due");
+  });
+
   it("renders paused enrollment with resume and unenroll action buttons", async () => {
     renderWithClient(<CadencesCardBody module="Contacts" recordId="rec-paused" />);
     const table = await screen.findByTestId("cadences-related-table");
@@ -162,7 +202,7 @@ describe("CadencesCardBody & Guard", () => {
     const table = await screen.findByTestId("cadences-related-table");
     expect(table).toBeDefined();
     expect(screen.getByText("Exited Sequence")).toBeDefined();
-    expect(screen.getByText("Exited (reply)")).toBeDefined();
+    expect(screen.getByText("Exited (Reply received)")).toBeDefined();
 
     expect(screen.queryByTestId("cadence-pause-enr-3")).toBeNull();
     expect(screen.queryByTestId("cadence-resume-enr-3")).toBeNull();

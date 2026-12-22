@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DecimalInput } from "@/components/ui/decimal-field";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -887,18 +888,20 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                   {selectedState.deadline && (
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <div>
-                        <input
-                          type="number"
-                          min="1"
-                          aria-label="Deadline amount"
+                        <DecimalInput
+                          label={t("modules.journeys.editor.deadlineAmount")}
+                          required
+                          minValue={1}
+                          maximumFractionDigits={0}
+                          aria-label={t("modules.journeys.editor.deadlineAmount")}
                           className="w-full px-2.5 py-1 text-xs bg-background border border-border rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-primary text-foreground"
                           value={selectedState.deadline.amount}
-                          onChange={(e) => {
+                          onChange={(amount) => {
                             if (!selectedState.deadline) return;
                             handleUpdateSelectedState({
                               deadline: {
                                 ...selectedState.deadline,
-                                amount: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                amount: typeof amount === "number" ? amount : Number.NaN,
                               },
                             });
                           }}
@@ -1028,16 +1031,23 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                               </div>
                               <div className="grid grid-cols-2 gap-2">
                                 <div>
-                                  <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                    Due Offset (Days)
-                                    <input
-                                      type="number"
-                                      min="0"
+                                  <label
+                                    htmlFor={`due-offset-${act.id}`}
+                                    className="block text-[11px] text-muted-foreground mb-0.5"
+                                  >
+                                    {t("modules.journeys.editor.dueOffsetDays")}
+                                    <DecimalInput
+                                      id={`due-offset-${act.id}`}
+                                      label={t("modules.journeys.editor.dueOffsetDays")}
+                                      required
+                                      minValue={0}
+                                      maximumFractionDigits={0}
                                       className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
                                       value={act.dueOffsetDays}
-                                      onChange={(e) =>
+                                      onChange={(days) =>
                                         handleUpdateActionInSelectedState(act.id, {
-                                          dueOffsetDays: parseInt(e.target.value, 10) || 0,
+                                          dueOffsetDays:
+                                            typeof days === "number" ? days : Number.NaN,
                                         })
                                       }
                                     />

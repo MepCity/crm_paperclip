@@ -1146,6 +1146,7 @@ function ModuleListScreenLoaded({
         {filterOpen ? (
           <FilterPanel
             key={viewId}
+            timeZone={orgFormat.timeZone}
             title={filterTitle}
             searchLabel={t("records.filter.searchChoices")}
             searchPlaceholder={t("common.actions.search")}

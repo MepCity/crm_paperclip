@@ -81,7 +81,7 @@ type ActionState =
 
 - The UI is in English, the language of the labels in the reference CRM metadata that seeds our module and field labels. There is one locale and no localization library; static strings are written in the components.
 - Dates, times, numbers and currency amounts are never formatted inline. They go through `@crm/core/format`, which wraps `Intl` and takes the locale and time zone as arguments.
-- Until organization and user locale settings exist, the web app passes the constants from `apps/web/src/lib/locale.ts` (`en-US`, `Europe/Istanbul`). Timestamps are stored in UTC (ADR 0001).
+- The time zone is an organization setting (`organizations.time_zone`, default `Europe/Istanbul`) that a user may override (`users.time_zone`); the web app passes it to every formatter. The number and date notation is still the constant organization format. Timestamps are stored in UTC (ADR 0001).
 
 ### 7. Tests
 
@@ -125,4 +125,4 @@ In the accessibility scan a text that stays below AA is left out by excluding th
 - React Aria Components is a large dependency on every interactive screen. It is confined to `components/ui`.
 - A second UI language means extracting strings from every component.
 - jsdom does not lay out. Overlay positioning and visual defects are caught only in the gallery and the end-to-end run.
-- The locale and time zone are constants until the settings screens are specified.
+- The locale is a constant until its settings screen is specified; the time zone is stored.

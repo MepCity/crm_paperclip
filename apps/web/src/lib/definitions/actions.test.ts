@@ -33,7 +33,10 @@ const input = {
   description: "",
   columns: ["Last_Name"],
   criteria: null,
-  grouping: null,
+  grouping: [],
+  aggregates: [],
+  sort: null,
+  folder: "",
 } as const;
 beforeEach(() => {
   vi.clearAllMocks();
@@ -108,7 +111,12 @@ it("checks the profile permission of each action before touching persistence", a
     { feature: "reports", action: "manage" },
     { admin: "manageAutomation" },
     { admin: "emailSettings" },
-    { feature: "reports", action: "manage" },
+    {
+      allOf: [
+        { feature: "reports", action: "manage" },
+        { module: "Leads", action: "view" },
+      ],
+    },
     {
       allOf: [
         { feature: "reports", action: "view" },

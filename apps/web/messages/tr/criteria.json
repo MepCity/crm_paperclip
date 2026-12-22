@@ -1,0 +1,39 @@
+{
+  "match": "Koşul eşleşmesi",
+  "all": "Tüm koşullar",
+  "any": "Herhangi bir koşul",
+  "condition": "{count}. koşul",
+  "field": "{count}. alan",
+  "operator": "{count}. operatör",
+  "value": "{count}. değer",
+  "from": "{count}. başlangıç",
+  "to": "{count}. bitiş",
+  "selectField": "Alan seçin",
+  "selectValue": "Değer seçin",
+  "remove": "Kaldır",
+  "removeRow": "{count}. koşulu kaldır",
+  "add": "+ Koşul ekle",
+  "yes": "Evet",
+  "no": "Hayır",
+  "operators": {
+    "equal": "eşittir",
+    "not_equal": "eşit değildir",
+    "contains": "içerir",
+    "not_contains": "içermez",
+    "starts_with": "ile başlar",
+    "ends_with": "ile biter",
+    "less_than": "küçüktür",
+    "less_equal": "küçük veya eşittir",
+    "greater_than": "büyüktür",
+    "greater_equal": "büyük veya eşittir",
+    "between": "arasındadır",
+    "not_between": "arasında değildir",
+    "is_empty": "boştur",
+    "is_not_empty": "boş değildir"
+  },
+  "dayOperators": {
+    "equal": "günüdür",
+    "less_than": "öncesindedir",
+    "greater_than": "sonrasındadır"
+  }
+}

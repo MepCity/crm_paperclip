@@ -1,4 +1,5 @@
 import { ValidationError } from "../errors";
+import { addDays, startOfZonedDay, zonedDay } from "../format";
 import type {
   ActivityFilterValue,
   ActivityKind,
@@ -46,15 +47,39 @@ export function activityLinkIds(module: ModuleApiName, record: RecordData): stri
   return [...ids];
 }
 
+const ALL_DAY_FIELDS = new Set(["Start_DateTime", "End_DateTime"]);
+
+/** An all-day event keeps its day as UTC midnight, so the day reads the same in every zone. */
+export function isAllDayValue(record: RecordData, field: string): boolean {
+  return record.fields.All_day === true && ALL_DAY_FIELDS.has(field);
+}
+
+/** The instant a stored date-time stands for; an all-day event spans whole days of the zone. */
+export function storedInstant(
+  record: RecordData,
+  field: string,
+  value: string,
+  timeZone: string,
+): number {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed) || !isAllDayValue(record, field)) return parsed;
+  const day = new Date(parsed).toISOString().slice(0, 10);
+  return startOfZonedDay(field === "End_DateTime" ? addDays(day, 1) : day, timeZone);
+}
+
 export function activityState(
   module: ModuleApiName,
   record: RecordData,
   now: Date,
+  timeZone = "UTC",
 ): "open" | "closed" {
   if (module === "Tasks") return record.fields.Status === "Completed" ? "closed" : "open";
   if (module === "Events") {
     const end = record.fields.End_DateTime;
-    return typeof end === "string" && Date.parse(end) > now.getTime() ? "open" : "closed";
+    return typeof end === "string" &&
+      storedInstant(record, "End_DateTime", end, timeZone) > now.getTime()
+      ? "open"
+      : "closed";
   }
   if (module === "Calls") {
     return ["Scheduled", "Overdue"].includes(String(record.fields.Outgoing_Call_Status ?? ""))
@@ -66,7 +91,8 @@ export function activityState(
 export function activityDate(module: ModuleApiName, record: RecordData): string | null {
   const rule = activityRules[module];
   const value = rule ? record.fields[rule.dateField] : null;
-  return typeof value === "string" && value !== "" ? value : null;
+  if (typeof value !== "string" || value === "") return null;
+  return isAllDayValue(record, rule?.dateField ?? "") ? value.slice(0, 10) : value;
 }
 export function validateActivityFilter(value: unknown): asserts value is ActivityFilterValue {
   const fail = (): never => {
@@ -97,28 +123,31 @@ export function matchesActivityFilter(
   activities: readonly LinkedActivity[],
   filter: ActivityFilterValue,
   now: Date,
+  timeZone = "UTC",
 ): boolean {
   if (filter.choice === "without_any_activity") return activities.length === 0;
   if (filter.choice === "without_open_activity")
     return !activities.some((activity) => activity.state === "open");
   if (filter.choice === "activity_done")
     return activities.some((activity) => activity.state === "closed");
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const day = 86_400_000;
+  const today = zonedDay(now, timeZone);
   return activities.some((activity) => {
     if (activity.state !== "open" || activity.date === null) return false;
-    const date = Date.parse(activity.date);
+    // A date without a clock (task, all-day meeting) is that day in every zone.
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(activity.date)
+      ? activity.date
+      : zonedDay(new Date(activity.date), timeZone);
     if (filter.choice === "overdue") return date < today;
     if (filter.choice !== "activity_due") return false;
     switch (filter.range) {
       case "today":
-        return date >= today && date < today + day;
+        return date === today;
       case "tomorrow":
-        return date >= today + day && date < today + 2 * day;
+        return date === addDays(today, 1);
       case "next_7_days":
-        return date >= today + day && date < today + 8 * day;
+        return date > today && date <= addDays(today, 7);
       case "today_overdue":
-        return date < today + day;
+        return date <= today;
       default:
         return false;
     }

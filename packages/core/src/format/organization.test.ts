@@ -14,7 +14,7 @@ import {
 
 const base = { locale: "en-US", timeZone: "UTC" };
 const org = (over: Record<string, unknown> = {}) =>
-  formatOptionsFromOrganization({ ...DOTTED_DAY_FIRST_FORMAT, ...over });
+  formatOptionsFromOrganization({ ...DOTTED_DAY_FIRST_FORMAT, timeZone: "UTC", ...over });
 
 describe("defaults stay unchanged without explicit settings", () => {
   it("renders the plain Intl output", () => {

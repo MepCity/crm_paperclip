@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
-import { and, count, desc, eq, gte, ilike, inArray, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, lt, lte, sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { RecordData } from "../records";
 import { derivedId } from "../records/derived-id";
 import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
-import { withOrg } from "../tenancy";
+import { getOrganizationTimeZone, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { computeDueAt } from "./delays";
 import {
@@ -37,7 +38,14 @@ import {
   validateJourneyForPublish,
   validateUpdateJourneyDraft,
 } from "./validation";
-import { executeActionEffect, executeJourneyTransition, type JourneysWorkerDeps } from "./worker";
+import {
+  addJourneyDateWaits,
+  addJourneyDueAction,
+  executeActionEffect,
+  executeJourneyTransition,
+  type JourneysWorkerDeps,
+  scheduleJourneyDueAction,
+} from "./worker";
 
 function normalizeTriggerKind(trigger: JourneyTrigger): string {
   if (typeof trigger === "string") return trigger;
@@ -616,6 +624,41 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
             and(eq(schema.journeys.organizationId, ctx.orgId), eq(schema.journeys.id, journeyId)),
           );
 
+        // Deactivation moved the instances to a new generation; their open waits follow it, or
+        // every delay and deadline would be lost. Overdue ones run now.
+        const waiting = await tx
+          .select({ due: schema.journeyDueActions, generation: schema.journeyInstances.generation })
+          .from(schema.journeyDueActions)
+          .innerJoin(
+            schema.journeyInstances,
+            and(
+              eq(schema.journeyInstances.organizationId, schema.journeyDueActions.organizationId),
+              eq(schema.journeyInstances.id, schema.journeyDueActions.instanceId),
+            ),
+          )
+          .where(
+            and(
+              eq(schema.journeyDueActions.organizationId, ctx.orgId),
+              eq(schema.journeyInstances.journeyId, journeyId),
+              eq(schema.journeyInstances.status, "active"),
+              eq(schema.journeyInstances.currentStateId, schema.journeyDueActions.stateId),
+              sql`${schema.journeyDueActions.outcome} IS NULL`,
+              sql`${schema.journeyDueActions.generation} < ${schema.journeyInstances.generation}`,
+            ),
+          );
+        for (const { due, generation } of waiting) {
+          await tx
+            .update(schema.journeyDueActions)
+            .set({ generation })
+            .where(
+              and(
+                eq(schema.journeyDueActions.organizationId, ctx.orgId),
+                eq(schema.journeyDueActions.id, due.id),
+              ),
+            );
+          await scheduleJourneyDueAction(resolvedDeps.jobQueue, { ...due, generation });
+        }
+
         invalidateCache(ctx.orgId);
         return getJourneyInternal(tx, ctx.orgId, journeyId);
       });
@@ -909,27 +952,13 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           eq(schema.journeyInstances.journeyId, journeyId),
         ];
 
-        let startDate: Date | null = null;
-        let endDate: Date | null = null;
-
-        if (options?.startDate) {
-          const d = new Date(options.startDate);
-          if (!Number.isNaN(d.getTime())) {
-            startDate = d;
-            instanceConditions.push(gte(schema.journeyInstances.createdAt, startDate));
-          }
-        }
-        if (options?.endDate) {
-          const d = new Date(options.endDate);
-          if (!Number.isNaN(d.getTime())) {
-            if (options.endDate.length === 10) {
-              endDate = new Date(`${options.endDate}T23:59:59.999Z`);
-            } else {
-              endDate = d;
-            }
-            instanceConditions.push(lte(schema.journeyInstances.createdAt, endDate));
-          }
-        }
+        const { from, before } = zonedDayRange(
+          options?.startDate,
+          options?.endDate,
+          ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
+        );
+        if (from) instanceConditions.push(gte(schema.journeyInstances.createdAt, from));
+        if (before) instanceConditions.push(lt(schema.journeyInstances.createdAt, before));
 
         const instances = await tx
           .select()
@@ -947,11 +976,11 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               sql`, `,
             )})`,
           ];
-          if (startDate) {
-            runConditions.push(gte(schema.journeyTransitionRuns.executedAt, startDate));
+          if (from) {
+            runConditions.push(gte(schema.journeyTransitionRuns.executedAt, from));
           }
-          if (endDate) {
-            runConditions.push(lte(schema.journeyTransitionRuns.executedAt, endDate));
+          if (before) {
+            runConditions.push(lt(schema.journeyTransitionRuns.executedAt, before));
           }
 
           transitionRuns = await tx
@@ -1170,6 +1199,8 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
       const activeJourneys = await getActiveJourneysForModule(ctx, input.module);
       if (activeJourneys.length === 0) return [];
 
+      const now = resolvedDeps.now?.() ?? new Date();
+      const timeZone = resolvedDeps.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
       const recordCreatedTransitions: { instanceId: string; transitionId: string }[] = [];
 
       const instanceIds = await withOrg(ctx, async (tx) => {
@@ -1247,9 +1278,8 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           const startState = states.find((s) => s.isStart) ?? states[0];
           if (!startState) continue;
 
-          const now = new Date();
           const deadlineAt = startState.deadline
-            ? computeDueAt(now, startState.deadline, resolvedDeps?.timeZone ?? "UTC")
+            ? computeDueAt(now, startState.deadline, timeZone)
             : null;
 
           const [newInstance] = await tx
@@ -1274,17 +1304,14 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
 
           // Schedule deadline if any
           if (deadlineAt) {
-            await tx
-              .insert(schema.journeyDueActions)
-              .values({
-                organizationId: ctx.orgId,
-                instanceId: newInstance.id,
-                stateId: startState.id,
-                actionId: "__deadline__",
-                dueAt: deadlineAt,
-                generation: 1,
-              })
-              .onConflictDoNothing();
+            await addJourneyDueAction(tx, resolvedDeps.jobQueue, {
+              organizationId: ctx.orgId,
+              instanceId: newInstance.id,
+              stateId: startState.id,
+              actionId: "__deadline__",
+              dueAt: deadlineAt,
+              generation: 1,
+            });
           }
 
           const ownerId =
@@ -1299,22 +1326,20 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               action.timing === "immediate" ||
               (typeof action.timing === "object" && action.timing.type === "immediate");
 
-            const dueAt = isImmediate
-              ? now
-              : computeDueAt(now, action.timing, resolvedDeps?.timeZone ?? "UTC");
+            const dueAt = isImmediate ? now : computeDueAt(now, action.timing, timeZone);
 
-            const [dueRow] = await tx
-              .insert(schema.journeyDueActions)
-              .values({
+            const dueRow = await addJourneyDueAction(
+              tx,
+              isImmediate ? undefined : resolvedDeps.jobQueue,
+              {
                 organizationId: ctx.orgId,
                 instanceId: newInstance.id,
                 stateId: startState.id,
                 actionId: action.id,
                 dueAt,
                 generation: 1,
-              })
-              .onConflictDoNothing()
-              .returning();
+              },
+            );
 
             if (isImmediate && dueRow) {
               const effectResult = await executeActionEffect(
@@ -1331,7 +1356,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
                 .set({
                   outcome: effectResult.outcome,
                   outcomeReason: effectResult.outcomeReason ?? null,
-                  executedAt: new Date(),
+                  executedAt: now,
                 })
                 .where(
                   and(
@@ -1341,6 +1366,16 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
                 );
             }
           }
+
+          await addJourneyDateWaits(tx, resolvedDeps, {
+            organizationId: ctx.orgId,
+            instanceId: newInstance.id,
+            stateId: startState.id,
+            generation: 1,
+            transitions,
+            record: input.record,
+            timeZone,
+          });
 
           // Check if any transition from startState is triggered by record_created
           const recordCreatedTransition = transitions.find(

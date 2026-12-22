@@ -3,6 +3,7 @@
 import { listOrganisationTaxes, taxLabel } from "@crm/core/records/tax";
 import { Button as AriaButton } from "react-aria-components";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { useFormat } from "@/lib/format-context";
 import { formatMoney } from "./money";
 
 export interface DiscountPopupProps {
@@ -24,10 +25,11 @@ export function DiscountPopup({
   disabled,
   onChange,
 }: DiscountPopupProps) {
+  const format = useFormat();
   return (
     <PopoverTrigger>
       <AriaButton className="line-items__popup-trigger" isDisabled={disabled} aria-label={label}>
-        {formatMoney(amount ?? 0)}
+        {formatMoney(amount ?? 0, format)}
       </AriaButton>
       <Popover title={label} placement="bottom end" contentClassName="line-items__popup">
         <div role="radiogroup" aria-label={`${label} type`} className="line-items__popup-modes">
@@ -66,10 +68,11 @@ export interface TaxPopupProps {
 
 /** Tax popup: organisation taxes with checkboxes and percentages (ADR 0016 §4). */
 export function TaxPopup({ label, selected, amount, disabled, onChange }: TaxPopupProps) {
+  const format = useFormat();
   return (
     <PopoverTrigger>
       <AriaButton className="line-items__popup-trigger" isDisabled={disabled} aria-label={label}>
-        {formatMoney(amount ?? 0)}
+        {formatMoney(amount ?? 0, format)}
       </AriaButton>
       <Popover title={label} placement="bottom end" contentClassName="line-items__popup">
         <ul className="line-items__tax-list">

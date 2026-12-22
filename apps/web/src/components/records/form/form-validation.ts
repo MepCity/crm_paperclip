@@ -1,3 +1,5 @@
+import { isUnfinishedAlarm, parseAlarm, repeatRule } from "@crm/core/activity-automation/values";
+import { isRecordInstant } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { normalizeFormValue, textValue } from "./form-model";
@@ -67,13 +69,15 @@ function validateField(
   }
 
   if (field.dataType === "datetime") {
-    if (typeof normalized !== "string" || !Number.isFinite(Date.parse(normalized)))
+    if (typeof normalized !== "string" || !isRecordInstant(normalized))
       return validationFormatMessage(label);
   }
 
+  if (field.dataType === "ALARM" && isUnfinishedAlarm(value)) return validationFormatMessage(label);
+
+  // A numeric input hands over the typed text while it is not a number the field accepts.
   if (field.dataType === "integer") {
-    if (typeof value === "number" && !Number.isInteger(value))
-      return validationFormatMessage(label);
+    if (!Number.isInteger(normalized)) return validationFormatMessage(label);
   }
 
   // A long integer stays digit text in the form, so anything else that was typed — a letter, a
@@ -86,7 +90,7 @@ function validateField(
   }
 
   if (field.dataType === "double" || field.dataType === "currency") {
-    if (typeof value === "number" && !Number.isFinite(value)) return validationFormatMessage(label);
+    if (!Number.isFinite(normalized)) return validationFormatMessage(label);
   }
 
   return undefined;
@@ -102,6 +106,19 @@ export function validateRecordForm(
   for (const field of fields) {
     const message = validateField(field, values[field.apiName], resolveLabel(field), formatEmpty);
     if (message) errors[field.apiName] = message;
+  }
+  // A repeat, and a reminder counted from the due date, mean nothing without that date.
+  const due = fields.find((field) => field.apiName === "Due_Date" && !skippedField(field));
+  if (due && !errors.Due_Date && !values.Due_Date) {
+    const needsDate = fields.some(({ apiName, dataType }) => {
+      const value = values[apiName];
+      if (dataType === "RRULE") return repeatRule(value) !== null;
+      return dataType === "ALARM" && parseAlarm(value)?.trigger.kind === "days";
+    });
+    if (needsDate) {
+      const label = resolveLabel(due);
+      errors.Due_Date = formatEmpty ? formatEmpty(label) : validationEmptyMessage(label);
+    }
   }
   return errors;
 }

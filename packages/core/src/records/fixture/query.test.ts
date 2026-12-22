@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../../errors";
-import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
+import type { Comparator, Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
 import { matches, validateCriteria } from "./query";
 
 const runtime = { now: new Date("2026-01-05T12:00:00.000Z"), userId: "test-owner" };
@@ -157,5 +157,107 @@ describe("inventory text filters", () => {
     validateCriteria(criterion, fields);
     expect(matches(record("Solution_Number", "SOL-1002"), criterion, runtime, fields)).toBe(true);
     expect(matches(record("Solution_Number", "SOL-2001"), criterion, runtime, fields)).toBe(false);
+  });
+});
+
+describe("days of the reader's time zone", () => {
+  const fields = new Map<string, FieldDefinition>(
+    (
+      [
+        ["Start_DateTime", "datetime"],
+        ["End_DateTime", "datetime"],
+        ["Closing_Date", "date"],
+        ["All_day", "boolean"],
+      ] as const
+    ).map(([apiName, dataType]) => [
+      apiName,
+      {
+        apiName,
+        label: apiName,
+        dataType,
+        required: false,
+        readOnly: false,
+        massUpdate: false,
+        unique: false,
+        views: { view: true, create: true, edit: true, quickCreate: false },
+      },
+    ]),
+  );
+  const holds = (
+    values: Record<string, FieldValue>,
+    criterion: Criteria,
+    now: string,
+    timeZone: string,
+  ) => {
+    validateCriteria(criterion, fields);
+    return matches(
+      { id: "1", fields: values },
+      criterion,
+      { userId: "u", now: new Date(now), timeZone },
+      fields,
+    );
+  };
+  const today = (field: string): Criteria => ({
+    field,
+    comparator: "equal",
+    value: { token: "TODAY" },
+  });
+
+  it.each([
+    // 00:30 on 2 June in Istanbul is still 1 June in UTC.
+    ["Europe/Istanbul", "2026-06-01T21:30:00Z", "2026-06-02T10:00:00Z", true],
+    ["Europe/Istanbul", "2026-06-01T20:30:00Z", "2026-06-02T10:00:00Z", false],
+    // 22:15 on 1 January in New York is already 2 January in UTC.
+    ["America/New_York", "2026-01-02T03:15:00Z", "2026-01-01T17:00:00Z", true],
+    ["America/New_York", "2026-01-02T05:15:00Z", "2026-01-01T17:00:00Z", false],
+    // The 25-hour day: 23:30 EST belongs to it.
+    ["America/New_York", "2026-11-02T04:30:00Z", "2026-11-01T16:00:00Z", true],
+  ])("today in %s: %s seen at %s", (zone, start, now, expected) => {
+    expect(holds({ Start_DateTime: start }, today("Start_DateTime"), now, zone)).toBe(expected);
+  });
+
+  it("compares a date field with today's date in the zone", () => {
+    const now = "2026-06-01T21:30:00Z";
+    const deal = { Closing_Date: "2026-06-02" };
+    expect(holds(deal, today("Closing_Date"), now, "Europe/Istanbul")).toBe(true);
+    expect(holds(deal, today("Closing_Date"), now, "America/New_York")).toBe(false);
+  });
+
+  it("filters a date-time by the zone's day: on, not on, before, after and between", () => {
+    const row = { Start_DateTime: "2026-06-01T21:30:00Z" };
+    const check = (comparator: Comparator, value: string | string[]) =>
+      holds(
+        row,
+        { field: "Start_DateTime", comparator, value },
+        "2026-06-10T10:00:00Z",
+        "Europe/Istanbul",
+      );
+    expect(check("equal", "2026-06-02")).toBe(true);
+    expect(check("equal", "2026-06-01")).toBe(false);
+    expect(check("not_equal", "2026-06-01")).toBe(true);
+    expect(check("less_than", "2026-06-02")).toBe(false);
+    expect(check("greater_than", "2026-06-01")).toBe(true);
+    expect(check("between", ["2026-06-02", "2026-06-03"])).toBe(true);
+    expect(check("between", ["2026-05-01", "2026-06-01"])).toBe(false);
+  });
+
+  it("keeps an all-day event on its day in every zone and lets it last until that day ends", () => {
+    const event = {
+      All_day: true,
+      Start_DateTime: "2026-06-02T00:00:00.000Z",
+      End_DateTime: "2026-06-02T23:59:59.000Z",
+    };
+    for (const zone of ["Europe/Istanbul", "America/New_York", "UTC"]) {
+      expect(holds(event, today("Start_DateTime"), "2026-06-02T15:00:00Z", zone)).toBe(true);
+      expect(holds(event, today("End_DateTime"), "2026-06-02T15:00:00Z", zone)).toBe(true);
+    }
+    const over: Criteria = {
+      field: "End_DateTime",
+      comparator: "less_than",
+      value: { token: "CURRENTTIME" },
+    };
+    // 23:00 on 2 June in New York.
+    expect(holds(event, over, "2026-06-03T03:00:00Z", "America/New_York")).toBe(false);
+    expect(holds(event, over, "2026-06-03T04:00:01Z", "America/New_York")).toBe(true);
   });
 });

@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
 import { ValidationError } from "../errors";
+import {
+  DEFAULT_ORGANIZATION_TIME_ZONE,
+  DOTTED_DAY_FIRST_FORMAT,
+  formatDate,
+  formatDateTime,
+  formatOptionsFromOrganization,
+  zoneOffsetLabel,
+} from "../format";
 import type { ComposeMail } from "../mail/outbox";
 import { buildInvitation } from "./ics";
 import { type MeetingInvitationSource, meetingToInvitation } from "./meeting-invitation";
@@ -15,6 +23,8 @@ export interface InvitationMailInput {
   method: "REQUEST" | "CANCEL";
   sequence: number;
   now?: Date;
+  /** Zone the times are written in: the organization's, since the invitee's is unknown. */
+  timeZone?: string;
 }
 
 export interface InvitationMailResult {
@@ -25,19 +35,16 @@ export interface InvitationMailResult {
   calendarPart: { contentType: string; filename: "invite.ics"; content: string };
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const dateTime = (d: Date) =>
-  `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-const day = (d: Date) => dateTime(d).slice(0, 10);
-
-function whenText(m: MeetingInvitationSource): string {
+function whenText(m: MeetingInvitationSource, timeZone: string): string {
+  const format = { ...formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT), timeZone };
   if (m.allDay) {
-    const last = new Date(m.end.getTime() - 86_400_000);
-    return day(last) === day(m.start)
-      ? `${day(m.start)} (all day)`
-      : `${day(m.start)} to ${day(last)} (all day)`;
+    // All-day meetings are stored as days in UTC; the last day ends just before `end`.
+    const first = formatDate(m.start.toISOString().slice(0, 10), format);
+    const last = formatDate(new Date(m.end.getTime() - 1).toISOString().slice(0, 10), format);
+    return first === last ? `${first} (all day)` : `${first} to ${last} (all day)`;
   }
-  return `${dateTime(m.start)} to ${dateTime(m.end)} UTC`;
+  const zone = `${zoneOffsetLabel(timeZone, m.start)} ${timeZone}`;
+  return `${formatDateTime(m.start, format)} to ${formatDateTime(m.end, format)} (${zone})`;
 }
 
 /** Deterministic, queue-safe key from (meeting id, UID, sequence, method). */
@@ -70,7 +77,7 @@ export function buildInvitationMail(input: InvitationMailInput): InvitationMailR
       ? `This meeting has been cancelled: ${meeting.title}`
       : `You are invited: ${meeting.title}`,
     "",
-    `When: ${whenText(meeting)}`,
+    `When: ${whenText(meeting, input.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE)}`,
   ];
   if (meeting.location) lines.push(`Where: ${meeting.location}`);
   if (meeting.description && !cancelled) lines.push("", meeting.description);

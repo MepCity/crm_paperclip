@@ -84,10 +84,6 @@ function sortDate(kind: ActivityKind, record: RecordData): string | null {
   return text(record.fields[apiName]);
 }
 
-function sameDay(a: string, b: string): boolean {
-  return a.slice(0, 10) === b.slice(0, 10);
-}
-
 function dateText(
   kind: ActivityKind,
   record: RecordData,
@@ -99,12 +95,13 @@ function dateText(
   if (kind === "call") return input.formatDateTime(start);
   const end = text(record.fields.End_DateTime);
   if (record.fields.All_day === true) {
-    const first = input.formatDate(start);
-    if (!end || sameDay(start, end)) return first;
-    return `${first} – ${input.formatDate(end)}`;
+    // The stored day, without a clock: it reads the same in every zone.
+    const first = input.formatDate(start.slice(0, 10));
+    const last = end ? input.formatDate(end.slice(0, 10)) : first;
+    return first === last ? first : `${first} – ${last}`;
   }
   if (!end) return input.formatDateTime(start);
-  if (sameDay(start, end)) {
+  if (input.formatDate(start) === input.formatDate(end)) {
     const startText = input.formatDateTime(start);
     const endText = input.formatDateTime(end);
     // Same day: the end side shows the time only (the part after the date).

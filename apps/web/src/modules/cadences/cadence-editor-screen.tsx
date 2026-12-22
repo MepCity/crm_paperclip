@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DecimalInput, type DecimalValue } from "@/components/ui/decimal-field";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
@@ -52,13 +53,13 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
   const [stepModalOpen, setStepModalOpen] = useState(false);
   const [editingStepIndex, setEditingStepIndex] = useState<number | null>(null);
   const [stepKind, setStepKind] = useState<"email" | "task" | "call">("email");
-  const [stepDelayAmount, setStepDelayAmount] = useState<number>(0);
+  const [stepDelayAmount, setStepDelayAmount] = useState<DecimalValue>(0);
   const [stepDelayUnit, setStepDelayUnit] = useState<"minutes" | "hours" | "days">("days");
   // Step specific fields
   const [emailTemplateId, setEmailTemplateId] = useState("");
   const [emailName, setEmailName] = useState("");
   const [taskSubject, setTaskSubject] = useState("");
-  const [taskDueOffset, setTaskDueOffset] = useState<number>(0);
+  const [taskDueOffset, setTaskDueOffset] = useState<DecimalValue>(0);
   const [taskPriority, setTaskPriority] = useState<
     "High" | "Highest" | "Normal" | "Low" | "Lowest"
   >("Normal");
@@ -134,8 +135,12 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
   };
 
   const handleSaveStep = () => {
+    // Text that is not a whole number shows its error next to the input and is never saved.
+    if (typeof stepDelayAmount !== "number") return;
+    const dueOffsetDays = typeof taskDueOffset === "number" ? taskDueOffset : null;
+    if (stepKind === "task" && dueOffsetDays === null) return;
     const delay: CadenceStepDelay = {
-      amount: Math.max(0, stepDelayAmount),
+      amount: stepDelayAmount,
       unit: stepDelayUnit,
     };
 
@@ -159,7 +164,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
         kind: "task",
         delay,
         subject: taskSubject.trim() || t("modules.cadences.editor.stepTask"),
-        dueOffsetDays: Math.max(0, taskDueOffset),
+        dueOffsetDays: dueOffsetDays ?? 0,
         priority: taskPriority,
       };
     } else {
@@ -695,13 +700,15 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
                   >
                     {t("modules.cadences.editor.delayLabel")}
                   </label>
-                  <input
+                  <DecimalInput
                     id="step-delay-amount"
-                    type="number"
-                    min="0"
+                    label={t("modules.cadences.editor.delayLabel")}
+                    required
+                    minValue={0}
+                    maximumFractionDigits={0}
                     className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
                     value={stepDelayAmount}
-                    onChange={(e) => setStepDelayAmount(Number(e.target.value) || 0)}
+                    onChange={setStepDelayAmount}
                     data-testid="step-delay-amount-input"
                   />
                 </div>
@@ -800,13 +807,15 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
                       >
                         {t("modules.cadences.editor.dueOffset")}
                       </label>
-                      <input
+                      <DecimalInput
                         id="step-task-due-offset"
-                        type="number"
-                        min="0"
+                        label={t("modules.cadences.editor.dueOffset")}
+                        required
+                        minValue={0}
+                        maximumFractionDigits={0}
                         className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
                         value={taskDueOffset}
-                        onChange={(e) => setTaskDueOffset(Number(e.target.value) || 0)}
+                        onChange={setTaskDueOffset}
                         data-testid="step-task-due-offset-input"
                       />
                     </div>
