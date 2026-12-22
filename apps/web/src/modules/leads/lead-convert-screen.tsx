@@ -23,7 +23,13 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useConvertLead, useModule, useRecord, useUsers } from "@/lib/api/client/hooks";
+import {
+  useConvertLead,
+  useModule,
+  useRecord,
+  useUserNames,
+  useUsers,
+} from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { ConvertedLeadNotice } from "./converted-lead-notice";
@@ -71,6 +77,7 @@ function TargetChoice({
   existingError?: string;
 }) {
   const t = useUiTranslations();
+  const ownerNames = useUserNames();
   const [expanded, setExpanded] = useState(false);
   const label =
     module === "Accounts"
@@ -142,6 +149,7 @@ function TargetChoice({
             value={existing}
             onChange={onExisting}
             errorMessage={existingError}
+            lookupOwnerNames={ownerNames}
           />
         </div>
       )}
@@ -156,6 +164,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const dealModule = useModule("Deals");
   const roleModule = useModule("Contact_Roles");
   const users = useUsers();
+  const ownerNames = useUserNames();
   const matches = useLeadMatches(lead.data);
   const convert = useConvertLead();
   const [accountMode, setAccountMode] = useState<Mode>("new");
@@ -426,6 +435,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
               </Select>
               <FieldInput
                 field={lookupField("Campaigns", campaignLabel, false)}
+                lookupOwnerNames={ownerNames}
                 value={campaign}
                 onChange={(value) => {
                   setCampaign(value);

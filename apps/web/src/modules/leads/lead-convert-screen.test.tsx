@@ -160,4 +160,16 @@ describe("LeadConvertScreen", () => {
     expect((await screen.findAllByText("Boom")).length).toBeGreaterThan(0);
     expect(navigation.push).not.toHaveBeenCalled();
   });
+
+  it("names the owner, not the user id, in the existing account picker", async () => {
+    const user = userEvent.setup();
+    await service.create("Accounts", { Account_Name: "Picker Owned Co", Owner: ctx.userId });
+    await renderScreen();
+    await user.click(screen.getByRole("button", { name: /Create New Account:/ }));
+    await user.click(screen.getAllByRole("radio", { name: /Choose existing/ })[0] as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: /Open .* lookup/ }));
+    const row = await screen.findByRole("row", { name: /Picker Owned Co/ });
+    expect(row.textContent).toContain("Convert User");
+    expect(row.textContent).not.toContain(ctx.userId);
+  });
 });
