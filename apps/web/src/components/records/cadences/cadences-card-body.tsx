@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import { useOrgSlug } from "@/lib/api/client/provider";
+import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import {
   fetchRecordCadences,
@@ -16,11 +17,84 @@ import {
   resumeEnrollment,
   unenrollRecord,
 } from "@/modules/cadences/api";
+import { reasonLabel } from "@/modules/cadences/reason-label";
 import type { RecordCadenceEnrollmentItem } from "@/modules/cadences/types";
 
 export interface CadencesCardBodyProps {
   module: string;
   recordId: string;
+}
+
+type StepProgress = NonNullable<RecordCadenceEnrollmentItem["steps"]>[number];
+
+/** What each step did: an email without a mail account reads "not sent", never "done". */
+function CadenceStepHistory({
+  item,
+  orgSlug,
+}: {
+  item: RecordCadenceEnrollmentItem;
+  orgSlug: string;
+}) {
+  const t = useUiTranslations();
+  const format = useFormat();
+  function status({ run, stepId, kind }: StepProgress): string | null {
+    if (!run) {
+      if (item.status !== "active" || stepId !== item.nextStepId || !item.nextDueAt)
+        return item.status === "active" || item.status === "paused"
+          ? t("modules.cadences.recordRelated.stepWaiting")
+          : null;
+      return t("modules.cadences.recordRelated.stepNext", {
+        date: formatDateTime(item.nextDueAt, format),
+      });
+    }
+    const outcome =
+      run.outcome === "completed"
+        ? t("modules.cadences.recordRelated.stepDone")
+        : run.outcome === "failed"
+          ? t("modules.cadences.recordRelated.stepFailed")
+          : kind === "email"
+            ? t("modules.cadences.recordRelated.stepEmailNotSent")
+            : t("modules.cadences.recordRelated.stepSkipped");
+    return [
+      outcome,
+      run.outcomeReason && run.outcome !== "completed" ? reasonLabel(run.outcomeReason, t) : null,
+      formatDateTime(run.executedAt, format),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const kinds = {
+    email: t("modules.cadences.editor.stepEmail"),
+    task: t("modules.cadences.editor.stepTask"),
+    call: t("modules.cadences.editor.stepCall"),
+  };
+  return (
+    <ol
+      className="mt-1 flex flex-col gap-0.5 font-normal text-muted-foreground"
+      aria-label={t("modules.cadences.recordRelated.steps")}
+      data-testid={`cadence-steps-${item.id}`}
+    >
+      {item.steps?.map((step, index) => (
+        <li key={step.stepId}>
+          {index + 1}. {kinds[step.kind]}: {step.name}
+          {status(step) ? ` — ${status(step)}` : ""}
+          {step.run?.createdModule && step.run.createdRecordId ? (
+            <>
+              {" "}
+              <Link
+                href={moduleRecordPath(orgSlug, step.run.createdModule, step.run.createdRecordId)}
+                className="text-primary hover:underline"
+              >
+                {step.run.createdModule === "Calls"
+                  ? t("modules.cadences.recordRelated.openCall")
+                  : t("modules.cadences.recordRelated.openTask")}
+              </Link>
+            </>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export const CADENCES_RELATED_TITLE = "Cadences";
@@ -147,6 +221,7 @@ export function CadencesCardBody({ module, recordId }: CadencesCardBodyProps) {
                 >
                   {item.cadenceName}
                 </Link>
+                <CadenceStepHistory item={item} orgSlug={orgSlug} />
               </td>
               <td className="py-2.5 font-mono text-muted-foreground">
                 {formatDateTime(item.recordStartDate, orgFormat)}
@@ -164,7 +239,9 @@ export function CadencesCardBody({ module, recordId }: CadencesCardBodyProps) {
                   }
                 >
                   {statusLabels[item.status] ?? item.status}
-                  {item.status === "exited" && item.reason ? ` (${item.reason})` : ""}
+                  {(item.status === "exited" || item.status === "stopped") && item.reason
+                    ? ` (${reasonLabel(item.reason, t)})`
+                    : ""}
                 </Badge>
               </td>
               <td className="py-2.5 text-right">

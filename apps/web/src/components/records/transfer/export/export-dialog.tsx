@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,9 +71,7 @@ function ExportForm({
   const picked = mode === "include" ? included : excluded;
   const setPicked = mode === "include" ? setIncluded : setExcluded;
   const limit = mode === "include" ? MAX_INCLUDED_FIELDS : MAX_EXCLUDED_FIELDS;
-  const visible = fields.filter((field) =>
-    field.label.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const visible = fields.filter((field) => foldCase(field.label).includes(foldCase(query.trim())));
   const canExport = mode !== "include" || included.length > 0;
 
   function toggle(apiName: string, on: boolean) {

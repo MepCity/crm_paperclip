@@ -1,5 +1,6 @@
 import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { activityWriteObserver } from "@crm/core/activity-automation";
 import { decidedIn } from "@crm/core/automation";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
@@ -21,8 +22,10 @@ import {
   type WriteOrigin,
 } from "@crm/core/records/write-observer";
 
+import { activityAutomation } from "@/server/automation/records";
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
+import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 
@@ -44,6 +47,8 @@ export function recordWriteObserver(
     getJourneys().writeObserver(ctx),
     portalContactDeleteObserver(ctx),
     automation,
+    getCadences().writeObserver(ctx),
+    activityWriteObserver(ctx, activityAutomation),
   );
 }
 

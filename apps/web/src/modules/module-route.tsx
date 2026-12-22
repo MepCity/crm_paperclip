@@ -1,7 +1,9 @@
-import { notFound } from "next/navigation";
+import { ForbiddenError, NotFoundError } from "@crm/core/errors";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { supportsListPrint, supportsRecordPrint } from "@/components/records/print/print-modules";
 import { PageTitle } from "@/components/shell/page-title";
+import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { resolveCreatePrefillParams } from "./create-prefill-params";
@@ -32,6 +34,53 @@ export async function modulePageMetadata({ params }: RouteProps) {
   return { title: requireModuleScreen(moduleTab).pageTitle };
 }
 
+/**
+ * Turns a missing record or view into a real 404 response. It has to run before the page
+ * streams anything, so no `loading.tsx` may sit above the module routes. A forbidden read is
+ * left to the client screen, which draws the access message.
+ */
+async function requireExisting(read: () => Promise<unknown>) {
+  try {
+    await read();
+  } catch (error) {
+    if (error instanceof NotFoundError) notFound();
+    if (!(error instanceof ForbiddenError)) throw error;
+  }
+}
+
+/** The view and record count a bare module address resolves to. */
+async function readModuleEntry(props: RouteProps) {
+  const { orgSlug, moduleTab } = await props.params;
+  const definition = requireModuleScreen(moduleTab);
+  const records = getRecordService(await requireOrgContext(orgSlug));
+  try {
+    const views = await records.listViews(definition.apiName);
+    const viewId = (views.find((view) => view.isDefault) ?? views[0])?.id;
+    if (!viewId) return { orgSlug, tab: definition.tab, viewId: null, empty: false };
+    const empty = (await records.count(definition.apiName, { viewId })) === 0;
+    return { orgSlug, tab: definition.tab, viewId, empty };
+  } catch (error) {
+    if (!(error instanceof ForbiddenError)) throw error;
+    return { orgSlug, tab: definition.tab, viewId: null, empty: false };
+  }
+}
+
+/** `/tab/<Module>` opens the default view, or the begin page of a module without records. */
+export async function moduleIndexPage(props: RouteProps): Promise<never> {
+  const { orgSlug, tab, viewId, empty } = await readModuleEntry(props);
+  if (!viewId) redirect(moduleTabPath(orgSlug, tab, "list"));
+  redirect(
+    empty ? moduleTabPath(orgSlug, tab, "begin") : moduleListCustomPath(orgSlug, tab, viewId),
+  );
+}
+
+/** The begin page is the default list with its empty state; it leaves once records exist. */
+export async function moduleBeginPage(props: RouteProps) {
+  const { orgSlug, tab, viewId, empty } = await readModuleEntry(props);
+  if (viewId && !empty) redirect(moduleListCustomPath(orgSlug, tab, viewId));
+  return renderModuleRoute(props, "list");
+}
+
 async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
   const route = await props.params;
   const definition = requireModuleScreen(route.moduleTab);
@@ -43,6 +92,11 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
   const printViewId =
     kind === "print-list" && props.searchParams ? (await props.searchParams).viewId : undefined;
   const context = await requireOrgContext(route.orgSlug);
+  const { recordId, viewId } = route;
+  if (recordId)
+    await requireExisting(() => getRecordService(context).get(definition.apiName, recordId));
+  if (viewId)
+    await requireExisting(() => getRecordService(context).getView(definition.apiName, viewId));
   const createPrefill =
     kind === "create" && props.searchParams
       ? await resolveCreatePrefillParams(

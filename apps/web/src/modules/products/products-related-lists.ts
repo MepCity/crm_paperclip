@@ -4,6 +4,8 @@ import { RelatedInvoicesCardBody } from "@/components/records/detail/related-inv
 import { RelatedQuotesCardBody } from "@/components/records/detail/related-quotes-card-body";
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
+import { attachmentsCard } from "../attachments-card";
+import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
   RelatedListActivityColumnDefinition,
@@ -72,18 +74,22 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
   },
   {
     id: "notes",
+    renderBody: notesCardBody("Products"),
     title: "Notes",
     moduleKey: "M2",
     order: 2,
     targetId: "related-list-notes",
+    railAction: { id: "notes-add", label: "Add", onAction: openNotesComposer },
     emptyStateText: "No records found",
   },
   {
     id: "attachments",
+    renderCard: attachmentsCard("Products"),
     title: "Attachments",
     moduleKey: "M8",
     order: 3,
     targetId: "related-list-attachments",
+    upperControls: [{ id: "attach", label: "Attach", type: "split-button" }],
     emptyStateText: "No Attachment",
   },
   {

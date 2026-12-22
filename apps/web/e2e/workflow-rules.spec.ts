@@ -49,3 +49,10 @@ test("a workflow rule built by clicking acts on a new record", async ({ page }) 
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No rules yet.")).toBeVisible();
 });
+
+test("an unknown workflow rule is a real 404", async ({ page }) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const missing = await page.request.get(`/crm/${org.slug}/settings/workflow-rules/missing-rule`);
+  expect(missing.status()).toBe(404);
+});

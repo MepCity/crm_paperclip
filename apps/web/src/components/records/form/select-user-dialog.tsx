@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { type CSSProperties, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TableRadio, TableRadioGroup } from "@/components/ui/table-radio";
@@ -36,9 +37,9 @@ export interface SelectUserDialogProps {
 }
 
 function matchesSearch(user: SelectUserRecord, query: string): boolean {
-  const needle = query.trim().toLowerCase();
+  const needle = foldCase(query.trim());
   if (!needle) return true;
-  return user.name.toLowerCase().includes(needle) || user.email.toLowerCase().includes(needle);
+  return foldCase(user.name).includes(needle) || foldCase(user.email).includes(needle);
 }
 
 export function SelectUserDialog({

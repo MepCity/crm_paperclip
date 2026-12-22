@@ -1,6 +1,7 @@
 "use client";
 
 import type { FieldDefinition } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
 import { useId, useMemo, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
@@ -42,10 +43,10 @@ export function ManageColumnsDialog({
   }
 
   const filteredFields = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldCase(search.trim());
     if (!q) return allFields;
     return allFields.filter(
-      (f) => f.label.toLowerCase().includes(q) || f.apiName.toLowerCase().includes(q),
+      (f) => foldCase(f.label).includes(q) || foldCase(f.apiName).includes(q),
     );
   }, [allFields, search]);
 

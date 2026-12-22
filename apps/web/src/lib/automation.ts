@@ -1,4 +1,5 @@
 import { getDb, listMembers, systemOrgContext } from "@crm/core";
+import { activityWriteObserver } from "@crm/core/activity-automation";
 import {
   AutomationEngine,
   AutomationRules,
@@ -12,7 +13,9 @@ import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/recor
 import type { WebformAutomation } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 
+import { activityAutomation } from "@/server/automation/records";
 import { getApprovals } from "./approvals";
+import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 
@@ -35,6 +38,8 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
           writeObserver: combineWriteObservers(
             { ...approvals.writeObserver(ctx, rule.decided), assertEditable: lock },
             getJourneys().writeObserver(ctx),
+            getCadences().writeObserver(ctx),
+            activityWriteObserver(ctx, activityAutomation),
             rule.observer,
           ),
         }

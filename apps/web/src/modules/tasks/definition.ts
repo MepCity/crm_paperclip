@@ -1,5 +1,6 @@
 import { Icons } from "@/components/ui/icon";
 import { ActivitySidePanel } from "../activity-detail";
+import { activityRelatedLists } from "../activity-related-lists";
 import { isDealInlineEditable } from "../deals/deals-inline-edit";
 import { formatDealsLastUpdateLabel } from "../deals/deals-last-update";
 import type { ModuleScreenDefinition } from "../types";
@@ -45,7 +46,6 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
     portraitAppearance: "inline",
     portraitIcon: Icons.checkSquare,
     recordNavigation: true,
-    addTags: { label: "Add Tags", laterModule: "M5" },
     buildHeaderCommands: (record, { editHref, save }) => [
       ...(isCloseTaskButtonVisible(record)
         ? [
@@ -68,6 +68,7 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
     deleteTitle: TASKS_DELETE_CONFIRM_TITLE,
     deleteMessage: TASKS_DELETE_CONFIRM_MESSAGE,
     SidePanel: ActivitySidePanel,
+    relatedLists: activityRelatedLists("Tasks"),
     timeline: {
       subtabs: TASKS_TIMELINE_SUBTABS,
       modules: TASKS_TIMELINE_MODULE_OPTIONS,

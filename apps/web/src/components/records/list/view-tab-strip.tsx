@@ -1,5 +1,6 @@
 "use client";
 import type { ListView } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -28,9 +29,9 @@ export function ViewTabStrip({ viewName, views, onViewChange, pinnedViews, searc
   const itemNewProps = onNewView ? { onAction: onNewView } : { laterModule: "M11" as const };
   // biome-ignore format: preserve line numbers
   const mgrProps = onManageViews ? { onAction: onManageViews } : { laterModule: "M11" as const };
-  const needle = query.trim().toLowerCase();
+  const needle = foldCase(query.trim());
   const visibleViews = needle
-    ? views?.filter((view) => view.name.toLowerCase().includes(needle))
+    ? views?.filter((view) => foldCase(view.name).includes(needle))
     : views;
   const showCreatedGroup = !hideEmptyCreatedGroup || visibleViews?.some((view) => view.systemDefined === false && view.isDefault === false);
   return (

@@ -1863,7 +1863,8 @@ describe("cadences backend integration", () => {
       stepKind: "task",
       stepName: "Follow-up Call/Task",
       executed: 0,
-      enteredCount: 1,
+      // The skipped email still handed its enrollment to this step.
+      enteredCount: 2,
       completedCount: 0,
       conversionRate: 0,
     });

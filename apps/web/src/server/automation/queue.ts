@@ -1,0 +1,14 @@
+import { activityJobDefinitions } from "@crm/core/activity-automation";
+import { cadenceJobDefinitions } from "@crm/core/cadences";
+import { JobCatalog, PostgresJobQueue } from "@crm/core/jobs";
+import { journeyJobDefinitions } from "@crm/core/journeys";
+
+/** Every kind of work the application's worker runs. */
+export const jobCatalog = new JobCatalog([
+  ...cadenceJobDefinitions,
+  ...journeyJobDefinitions,
+  ...activityJobDefinitions,
+]);
+
+/** The one durable queue; requests write to it and the worker reads from it. */
+export const jobQueue = new PostgresJobQueue(jobCatalog);

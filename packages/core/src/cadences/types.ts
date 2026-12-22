@@ -193,7 +193,21 @@ export interface CadenceStepRun {
   generation: number;
   outcome: "completed" | "skipped" | "failed";
   outcomeReason: string | null;
+  /** The task or call the step made. */
+  createdModule: string | null;
+  createdRecordId: string | null;
   executedAt: string;
+}
+
+/** One step of an enrollment's version with what happened to it so far. */
+export interface CadenceStepProgress {
+  stepId: string;
+  kind: CadenceStep["kind"];
+  name: string;
+  run: Pick<
+    CadenceStepRun,
+    "outcome" | "outcomeReason" | "createdModule" | "createdRecordId" | "executedAt"
+  > | null;
 }
 
 export const enrollRecordSchema = z.object({
@@ -222,6 +236,7 @@ export interface RecordCadenceEnrollmentItem {
   generation: number;
   nextStepId: string | null;
   nextDueAt: string | null;
+  steps: readonly CadenceStepProgress[];
 }
 
 export interface CadenceReportSummary {

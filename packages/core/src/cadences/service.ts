@@ -3,12 +3,16 @@ import { and, count, desc, eq, gte, ilike, inArray, lt, ne, sql } from "drizzle-
 import type { AccessSnapshot } from "../access/types";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
+import type { JobQueue } from "../jobs";
 import type { RecordService } from "../records";
+import { activityState } from "../records/activities";
 import { assertRecordEditable } from "../records/record-guard";
-import { withOrg } from "../tenancy";
+import type { RecordWriteObserver } from "../records/write-observer";
+import { getOrganizationTimeZone, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { computeDueAt } from "./delays";
 import {
+  CADENCE_MODULES,
   type Cadence,
   type CadenceAudience,
   type CadenceDetail,
@@ -38,6 +42,7 @@ import {
   validateStepsForPublish,
   validateUpdateCadenceDraft,
 } from "./validation";
+import { scheduleCadenceStep } from "./worker";
 
 type Tx = Parameters<Parameters<typeof withOrg>[1]>[0];
 
@@ -106,8 +111,30 @@ function mapStepRun(row: typeof schema.cadenceStepRuns.$inferSelect): CadenceSte
     generation: row.generation,
     outcome: row.outcome as CadenceStepRun["outcome"],
     outcomeReason: row.outcomeReason,
+    createdModule: row.createdModule,
+    createdRecordId: row.createdRecordId,
     executedAt: row.executedAt.toISOString(),
   };
+}
+
+/** Ids of the step runs whose task or call is done. A deleted or hidden activity does not count. */
+async function closedActivities(
+  records: Pick<RecordService, "get"> | undefined,
+  runs: readonly (typeof schema.cadenceStepRuns.$inferSelect)[],
+  now: Date,
+): Promise<Set<string>> {
+  const closed = new Set<string>();
+  if (!records) return closed;
+  for (const { id, createdModule, createdRecordId } of runs) {
+    if (!createdModule || !createdRecordId) continue;
+    try {
+      const activity = await records.get(createdModule, createdRecordId);
+      if (activityState(createdModule, activity, now) === "closed") closed.add(id);
+    } catch (error) {
+      if (!(error instanceof NotFoundError || error instanceof ForbiddenError)) throw error;
+    }
+  }
+  return closed;
 }
 
 /** Caller access for enrollment actions; absent = system actor (workers, tests). */
@@ -171,7 +198,14 @@ async function getCadenceInternal(
   };
 }
 
-export function createCadenceService() {
+export interface CadenceServiceDeps {
+  /** Without a queue enrollments wait for `sweepDueEnrollments`. */
+  jobQueue?: JobQueue;
+  now?: () => Date;
+}
+
+export function createCadenceService(deps: CadenceServiceDeps = {}) {
+  const clock = () => deps.now?.() ?? new Date();
   return {
     async listCadences(ctx: OrgContext, filters?: CadenceFilters): Promise<CadenceSummary[]> {
       return withOrg(ctx, async (tx) => {
@@ -316,7 +350,7 @@ export function createCadenceService() {
           .update(schema.cadences)
           .set({
             draftVersionId: createdVersion.id,
-            updatedAt: new Date(),
+            updatedAt: clock(),
           })
           .where(
             and(
@@ -432,7 +466,7 @@ export function createCadenceService() {
             name: input.name ?? cadence.name,
             description: input.description !== undefined ? input.description : cadence.description,
             draftVersionId,
-            updatedAt: new Date(),
+            updatedAt: clock(),
             updatedBy: ctx.userId,
           })
           .where(
@@ -499,7 +533,7 @@ export function createCadenceService() {
                 generation: sql`${schema.cadenceEnrollments.generation} + 1`,
                 nextStepId: null,
                 nextDueAt: null,
-                updatedAt: new Date(),
+                updatedAt: clock(),
               })
               .where(
                 and(
@@ -528,7 +562,7 @@ export function createCadenceService() {
           .update(schema.cadenceVersions)
           .set({
             state: "published",
-            publishedAt: new Date(),
+            publishedAt: clock(),
             publishedBy: ctx.userId,
           })
           .where(
@@ -545,7 +579,7 @@ export function createCadenceService() {
             status: "active",
             publishedVersionId: draft.id,
             draftVersionId: null,
-            updatedAt: new Date(),
+            updatedAt: clock(),
             updatedBy: ctx.userId,
           })
           .where(
@@ -576,12 +610,25 @@ export function createCadenceService() {
           .update(schema.cadences)
           .set({
             status: "active",
-            updatedAt: new Date(),
+            updatedAt: clock(),
             updatedBy: ctx.userId,
           })
           .where(
             and(eq(schema.cadences.organizationId, ctx.orgId), eq(schema.cadences.id, cadenceId)),
           );
+
+        // Deactivation ended the queued jobs; the waiting steps get new ones. Overdue ones run now.
+        const waiting = await tx
+          .select()
+          .from(schema.cadenceEnrollments)
+          .where(
+            and(
+              eq(schema.cadenceEnrollments.organizationId, ctx.orgId),
+              eq(schema.cadenceEnrollments.cadenceId, cadenceId),
+              eq(schema.cadenceEnrollments.state, "active"),
+            ),
+          );
+        for (const enrollment of waiting) await scheduleCadenceStep(deps.jobQueue, enrollment);
 
         return getCadenceInternal(tx, ctx.orgId, cadenceId);
       });
@@ -601,7 +648,7 @@ export function createCadenceService() {
           .update(schema.cadences)
           .set({
             status: "inactive",
-            updatedAt: new Date(),
+            updatedAt: clock(),
             updatedBy: ctx.userId,
           })
           .where(
@@ -613,7 +660,7 @@ export function createCadenceService() {
           .update(schema.cadenceEnrollments)
           .set({
             generation: sql`${schema.cadenceEnrollments.generation} + 1`,
-            updatedAt: new Date(),
+            updatedAt: clock(),
           })
           .where(
             and(
@@ -673,6 +720,7 @@ export function createCadenceService() {
       },
     ): Promise<CadenceEnrollment> {
       const input = enrollRecordSchema.parse(rawInput);
+      const timeZone = options?.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
 
       return withOrg(ctx, async (tx) => {
         const [cadence] = await tx
@@ -745,9 +793,7 @@ export function createCadenceService() {
 
         const steps = (version?.steps as CadenceStep[]) ?? [];
         const firstStep = steps[0];
-        const nextDueAt = firstStep
-          ? computeDueAt(new Date(), firstStep.delay, options?.timeZone ?? "UTC")
-          : null;
+        const nextDueAt = firstStep ? computeDueAt(clock(), firstStep.delay, timeZone) : null;
 
         const [enrollment] = await tx
           .insert(schema.cadenceEnrollments)
@@ -766,6 +812,7 @@ export function createCadenceService() {
           .returning();
 
         if (!enrollment) throw new Error("Failed to enroll record");
+        await scheduleCadenceStep(deps.jobQueue, enrollment);
         return mapEnrollment(enrollment);
       });
     },
@@ -837,7 +884,7 @@ export function createCadenceService() {
           .set({
             state: "paused",
             generation: sql`${schema.cadenceEnrollments.generation} + 1`,
-            updatedAt: new Date(),
+            updatedAt: clock(),
           })
           .where(
             and(
@@ -882,7 +929,7 @@ export function createCadenceService() {
           .set({
             state: "active",
             generation: sql`${schema.cadenceEnrollments.generation} + 1`,
-            updatedAt: new Date(),
+            updatedAt: clock(),
           })
           .where(
             and(
@@ -893,6 +940,7 @@ export function createCadenceService() {
           .returning();
 
         if (!updated) throw new Error("Failed to resume enrollment");
+        await scheduleCadenceStep(deps.jobQueue, updated);
         return mapEnrollment(updated);
       });
     },
@@ -928,7 +976,7 @@ export function createCadenceService() {
             generation: sql`${schema.cadenceEnrollments.generation} + 1`,
             nextStepId: null,
             nextDueAt: null,
-            updatedAt: new Date(),
+            updatedAt: clock(),
           })
           .where(
             and(
@@ -1038,6 +1086,7 @@ export function createCadenceService() {
             nextStepId: schema.cadenceEnrollments.nextStepId,
             nextDueAt: schema.cadenceEnrollments.nextDueAt,
             createdAt: schema.cadenceEnrollments.createdAt,
+            versionSteps: schema.cadenceVersions.steps,
           })
           .from(schema.cadenceEnrollments)
           .innerJoin(
@@ -1045,6 +1094,13 @@ export function createCadenceService() {
             and(
               eq(schema.cadences.organizationId, schema.cadenceEnrollments.organizationId),
               eq(schema.cadences.id, schema.cadenceEnrollments.cadenceId),
+            ),
+          )
+          .innerJoin(
+            schema.cadenceVersions,
+            and(
+              eq(schema.cadenceVersions.organizationId, schema.cadenceEnrollments.organizationId),
+              eq(schema.cadenceVersions.id, schema.cadenceEnrollments.versionId),
             ),
           )
           .where(
@@ -1055,6 +1111,25 @@ export function createCadenceService() {
             ),
           )
           .orderBy(desc(schema.cadenceEnrollments.createdAt));
+
+        const runs = rows.length
+          ? await tx
+              .select()
+              .from(schema.cadenceStepRuns)
+              .where(
+                and(
+                  eq(schema.cadenceStepRuns.organizationId, ctx.orgId),
+                  inArray(
+                    schema.cadenceStepRuns.enrollmentId,
+                    rows.map((row) => row.id),
+                  ),
+                ),
+              )
+              .orderBy(schema.cadenceStepRuns.executedAt)
+          : [];
+        const lastRun = new Map(
+          runs.map((run) => [`${run.enrollmentId}:${run.stepId}`, mapStepRun(run)]),
+        );
 
         return rows.map((r) => ({
           id: r.id,
@@ -1068,6 +1143,12 @@ export function createCadenceService() {
           generation: r.generation,
           nextStepId: r.nextStepId,
           nextDueAt: r.nextDueAt ? r.nextDueAt.toISOString() : null,
+          steps: ((r.versionSteps as CadenceStep[]) ?? []).map((step) => ({
+            stepId: step.id,
+            kind: step.kind,
+            name: step.kind === "email" ? (step.name ?? "") : step.subject,
+            run: lastRun.get(`${r.id}:${step.id}`) ?? null,
+          })),
         }));
       });
     },
@@ -1075,7 +1156,12 @@ export function createCadenceService() {
     async getCadenceReport(
       ctx: OrgContext,
       cadenceId: string,
-      options?: { startDate?: string; endDate?: string },
+      options?: {
+        startDate?: string;
+        endDate?: string;
+        /** Reads the created tasks and calls to count the completed ones. */
+        recordService?: Pick<RecordService, "get">;
+      },
     ): Promise<CadenceReportData> {
       return withOrg(ctx, async (tx) => {
         const [cadenceRow] = await tx
@@ -1166,6 +1252,7 @@ export function createCadenceService() {
           runsByStep.set(run.stepId, list);
         }
 
+        const closed = await closedActivities(options?.recordService, stepRuns, clock());
         const stepMetrics: CadenceStepMetric[] = [];
         let previousCompletedCount = summary.enrolled;
 
@@ -1195,7 +1282,8 @@ export function createCadenceService() {
           const completedCount = executed;
           const conversionRate =
             enteredCount > 0 ? Math.round((completedCount / enteredCount) * 100) : 0;
-          previousCompletedCount = completedCount;
+          // A skipped step still hands the enrollment to the next one.
+          previousCompletedCount = executed + skipped;
 
           let stepName = "";
           let delayText = "";
@@ -1220,7 +1308,9 @@ export function createCadenceService() {
               if (
                 enr &&
                 enr.state === "exited" &&
-                (enr.reason === "reply" || enr.reason === "on_reply")
+                ["reply", "on_reply", "exit_rule:reply", "exit_rule:on_reply"].includes(
+                  enr.reason ?? "",
+                )
               ) {
                 replyCount++;
               }
@@ -1229,11 +1319,11 @@ export function createCadenceService() {
           } else if (step.kind === "task") {
             stepName = step.subject || "Task follow-up";
             tasksCreated = executed;
-            tasksCompleted = executed;
+            tasksCompleted = runs.filter((run) => closed.has(run.id)).length;
           } else if (step.kind === "call") {
             stepName = step.subject || "Call follow-up";
             callsCreated = executed;
-            callsCompleted = executed;
+            callsCompleted = runs.filter((run) => closed.has(run.id)).length;
           }
 
           stepMetrics.push({
@@ -1275,31 +1365,59 @@ export function createCadenceService() {
       });
     },
 
-    async handleRecordDeleted(
+    /** Ends every running enrollment of a record: it was deleted or, for a lead, converted. */
+    async exitRecordEnrollments(
       ctx: OrgContext,
       recordModule: CadenceModule,
-      recordId: string,
+      recordIds: readonly string[],
+      reason: "record_deleted" | "lead_converted",
     ): Promise<void> {
+      if (recordIds.length === 0) return;
       return withOrg(ctx, async (tx) => {
         await tx
           .update(schema.cadenceEnrollments)
           .set({
             state: "exited",
-            reason: "record_deleted",
+            reason,
             generation: sql`${schema.cadenceEnrollments.generation} + 1`,
             nextStepId: null,
             nextDueAt: null,
-            updatedAt: new Date(),
+            updatedAt: clock(),
           })
           .where(
             and(
               eq(schema.cadenceEnrollments.organizationId, ctx.orgId),
               eq(schema.cadenceEnrollments.recordModule, recordModule),
-              eq(schema.cadenceEnrollments.recordId, recordId),
+              inArray(schema.cadenceEnrollments.recordId, [...recordIds]),
               inArray(schema.cadenceEnrollments.state, ["active", "paused"]),
             ),
           );
       });
+    },
+
+    async handleRecordDeleted(
+      ctx: OrgContext,
+      recordModule: CadenceModule,
+      recordId: string,
+    ): Promise<void> {
+      return this.exitRecordEnrollments(ctx, recordModule, [recordId], "record_deleted");
+    },
+
+    /** Follows record writes: a deleted record or a converted lead leaves its cadences. */
+    writeObserver(ctx: OrgContext): RecordWriteObserver {
+      const followed = (module: string): module is CadenceModule =>
+        (CADENCE_MODULES as readonly string[]).includes(module);
+      return {
+        assertEditable: async () => {},
+        afterWrite: async ({ module, record }) => {
+          if (module === "Leads" && record.fields.Converted__s === true)
+            await this.exitRecordEnrollments(ctx, module, [record.id], "lead_converted");
+        },
+        afterDelete: async ({ module, ids }) => {
+          if (followed(module))
+            await this.exitRecordEnrollments(ctx, module, ids, "record_deleted");
+        },
+      };
     },
 
     publish(ctx: OrgContext, cadenceId: string) {

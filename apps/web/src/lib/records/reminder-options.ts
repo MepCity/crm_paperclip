@@ -1,6 +1,6 @@
 import type { FieldValue } from "@crm/core/records";
 
-/** Provisional (D5): offsets before the start; only the chosen value is stored, nothing is sent. */
+/** Offsets before the start of a meeting. The background worker delivers what is stored. */
 export const REMINDER_OFFSETS = [
   { id: "PT0M", label: "At start" },
   { id: "PT5M", label: "5 minutes before" },
@@ -13,7 +13,7 @@ export const REMINDER_OFFSETS = [
   { id: "P2D", label: "2 days before" },
 ] as const;
 
-export const REMINDER_CHANNELS = ["EMAIL"] as const;
+export const REMINDER_CHANNELS = ["EMAIL", "POPUP", "EMAILANDPOPUP"] as const;
 
 /** Preserve channels and offsets from older records, including unfamiliar values. */
 function firstAlarm(value: FieldValue | undefined): { index: number; alarm: string } | null {

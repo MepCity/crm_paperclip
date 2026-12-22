@@ -298,15 +298,15 @@ Tasks Timeline retains the right relation panel. The observed history is empty; 
 
 ## Related-list cards
 
-Meetings adds the visible Participants card (MD-47): no counter or columns in the empty state. Notes/Attachments and lower cards remain subject to the same offscreen limit as Tasks. Calls has no visible Participants card. Both types have no rail for the authorized card-navigation step; no extra card capture was attempted. The person/Deal Summary/Open Activities regions reuse TD-50–TD-70 with the exceptions listed in the respective detail inventory.
+Meetings adds the visible Participants card (MD-47): no counter or columns in the empty state. Notes and Attachments are present in the accessibility tree of the captures; the lower cards remain subject to the same offscreen limit as Tasks. Calls has no visible Participants card. Both types have no rail for the authorized card-navigation step; no extra card capture was attempted. The person/Deal Summary/Open Activities regions reuse TD-50–TD-70 with the exceptions listed in the respective detail inventory.
 
 
 No related-list rail is painted, so the authorized card-navigation step is skipped. Offscreen card content is not inferred from controls.json. The right-panel summary regions are described separately in Layout and TD-50–TD-70.
 
 | Order | Card title | Module | Counter | Upper controls | Column headers | Empty state | Ref | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Notes | M6 | not observed | not observed | not observed | not observed | AD-107–AD-109 are shared candidates, not an observed match | metadata (activities.md); offscreen |
-| 3 | Attachments | M6 | not observed | not observed | not observed | not observed | AD-110 is a shared candidate, not an observed match | metadata (activities.md); offscreen |
+| 1 | Notes | M6 | none | none | none | "Add a note" box | AD-107–AD-109 | `m5d-task-main`, `m5e-meeting-main`, `m5e-call-main` |
+| 3 | Attachments (not on Calls) | M6 | none | Attach | none | No Attachment | AD-110 | `m5d-task-main`, `m5e-meeting-main` |
 | 4 | Checklists | ? | not observed | not observed | not observed | not observed | new, visual inventory pending | metadata (activities.md); offscreen |
 | 5 | Locking Information | ? | not observed | not observed | not observed | not observed | new, visual inventory pending | metadata (activities.md); offscreen |
 

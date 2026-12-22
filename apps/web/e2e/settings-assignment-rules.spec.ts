@@ -42,3 +42,10 @@ test("an assignment rule is built, kept, switched off and offered to imports", a
   await expect(page.getByRole("switch", { name: "Share leads is active" })).not.toBeChecked();
   await expect(await offered()).toHaveCount(0);
 });
+
+test("an unknown assignment rule is a real 404", async ({ page }) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const missing = await page.request.get(`/crm/${org.slug}/settings/assignment-rules/missing-rule`);
+  expect(missing.status()).toBe(404);
+});

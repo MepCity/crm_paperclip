@@ -44,5 +44,10 @@
   "bellWebformSubmission": "Bir web formu gönderildi",
   "bellEmpty": "Yeni bildirim yok",
   "bellError": "Bildirimler yüklenemedi",
-  "bellUnavailable": "Bu öğe artık kullanılamıyor"
+  "bellUnavailable": "Bu öğe artık kullanılamıyor",
+  "bellReminder": "Hatırlatma: {title}",
+  "bellReminderNoTitle": "Hatırlatma",
+  "bellEmailNotSent": "E-posta gönderilmedi: bağlı bir posta hesabı yok",
+  "bellJourney": "Journey: {title}",
+  "bellJourneyNoTitle": "Bir journey size bildirim gönderdi"
 }

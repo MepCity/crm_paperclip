@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { fetchCadenceReport } from "./api";
+import { reasonLabel } from "./reason-label";
 import type { CadenceReportData } from "./types";
 
 export interface CadenceReportScreenProps {
@@ -336,7 +337,12 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
                     <th className="pb-2 font-semibold">
                       {t("modules.cadences.reports.colSkipped") || "Skipped"}
                     </th>
-                    <th className="pb-2 font-semibold text-right">Details</th>
+                    <th className="pb-2 font-semibold">
+                      {t("modules.cadences.reports.colFailed")}
+                    </th>
+                    <th className="pb-2 font-semibold text-right">
+                      {t("modules.cadences.reports.colDetails")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -376,31 +382,38 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
                           <div className="text-[11px] text-muted-foreground mt-0.5">
                             {Object.entries(step.skippedReasons).map(([r, c]) => (
                               <span key={r} className="inline-block mr-1">
-                                {r}: {c}
+                                {reasonLabel(r, t)}: {c}
                               </span>
                             ))}
                           </div>
                         )}
                       </td>
+                      <td className="py-2.5 font-mono" data-testid={`metric-failed-${step.stepId}`}>
+                        <span className={step.failed > 0 ? "text-danger" : "text-muted-foreground"}>
+                          {step.failed}
+                        </span>
+                      </td>
                       <td className="py-2.5 text-right font-mono text-muted-foreground">
                         {step.stepKind === "email" && (
                           <span>
                             {t("modules.cadences.reports.colEmails") || "Emails Sent"}:{" "}
-                            {step.emailsSent ?? 0} |{" "}
-                            {t("modules.cadences.reports.colReplies") || "Replies"}:{" "}
-                            {step.replies ?? 0}
+                            {step.emailsSent ?? 0} | {t("modules.cadences.reports.emailsNotSent")}:{" "}
+                            {step.skipped} | {t("modules.cadences.reports.colReplies") || "Replies"}
+                            : {step.replies ?? 0}
                           </span>
                         )}
                         {step.stepKind === "task" && (
                           <span>
                             {t("modules.cadences.reports.colTasks") || "Tasks Created"}:{" "}
-                            {step.tasksCreated ?? 0} | Completed: {step.tasksCompleted ?? 0}
+                            {step.tasksCreated ?? 0} | {t("modules.cadences.reports.colCompleted")}:{" "}
+                            {step.tasksCompleted ?? 0}
                           </span>
                         )}
                         {step.stepKind === "call" && (
                           <span>
                             {t("modules.cadences.reports.colCalls") || "Calls Created"}:{" "}
-                            {step.callsCreated ?? 0} | Completed: {step.callsCompleted ?? 0}
+                            {step.callsCreated ?? 0} | {t("modules.cadences.reports.colCompleted")}:{" "}
+                            {step.callsCompleted ?? 0}
                           </span>
                         )}
                       </td>

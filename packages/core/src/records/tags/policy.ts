@@ -1,4 +1,5 @@
 import { ValidationError } from "../../errors";
+import { compareText } from "../../text";
 
 // T1: interim, pending MEP-629. Trim names; NFC + lowercase defines uniqueness.
 export const TAG_NAME_MAX_LENGTH = 50;
@@ -23,4 +24,4 @@ export const tagMembership = (ids: readonly string[]): Set<string> => new Set(id
 export const TAG_MANAGEMENT_POLICY = "module_write";
 // T4/T5: interim, pending MEP-629. Resolve stable IDs; name order; empty jsonarray is null.
 export const compareTags = (a: { name: string; id: string }, b: { name: string; id: string }) =>
-  a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  compareText(a.name, b.name) || a.id.localeCompare(b.id);

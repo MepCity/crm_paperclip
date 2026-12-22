@@ -26,6 +26,8 @@ describe("crm-paths", () => {
     expect(moduleRecordPath("acme", "Leads", "lead-1")).toBe("/crm/acme/tab/Leads/lead-1");
     expect(moduleRecordEditPath("acme", "Leads", "lead-1")).toBe("/crm/acme/tab/Leads/lead-1/edit");
     expect(moduleCreatePath("acme", "Leads")).toBe("/crm/acme/tab/Leads/create");
+    expect(moduleTagsPath("acme", "Events")).toBe("/crm/acme/tab/Meetings/tags");
+    expect(moduleRecordPath("acme", "Events", "m-1")).toBe("/crm/acme/tab/Meetings/m-1");
     expect(moduleTagsPath("acme", "Leads")).toBe("/crm/acme/tab/Leads/tags");
     expect(moduleDraftsPath("acme", "Leads")).toBe("/crm/acme/tab/Leads/drafts");
   });

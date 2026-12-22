@@ -291,7 +291,9 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
   // Print View
   const print = page.getByRole("menuitem", { name: "Print View", exact: true });
   await expect(print.locator("svg")).toBeVisible();
-  await print.click();
+  // Deals has no list print: the row is dimmed instead of closing the menu without an effect.
+  await expect(print).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(page.url()).toBe(before);
 

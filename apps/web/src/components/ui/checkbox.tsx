@@ -16,12 +16,14 @@ const FORM_VALUE = "true";
 const styles = {
   field: "flex flex-col gap-1",
   fieldWrap: "flex w-full min-w-0 flex-col gap-1",
+  // `relative` contains the visually hidden input: unpositioned, it lands on <body> and
+  // stretches the document past the viewport from inside any scroll container.
   button:
-    "flex w-fit cursor-default items-center gap-2 rounded-sm outline-none " +
+    "relative flex w-fit cursor-default items-center gap-2 rounded-sm outline-none " +
     "data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
   buttonFirstLine:
-    "flex w-full min-w-0 cursor-default items-start gap-(--size-checkbox-label-gap) rounded-sm outline-none " +
+    "relative flex w-full min-w-0 cursor-default items-start gap-(--size-checkbox-label-gap) rounded-sm outline-none " +
     "data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
   box: "flex shrink-0 items-center justify-center rounded-sm",

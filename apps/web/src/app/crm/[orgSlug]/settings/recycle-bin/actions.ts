@@ -7,7 +7,7 @@ import type {
   BinReadResult,
   BinSearch,
 } from "@/components/records/recycle-bin/contracts";
-import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
+import { requireActionPermission } from "@/lib/access/action-guard";
 import { toActionState } from "@/lib/action";
 import { getRecycleBinService } from "@/lib/recycle-bin";
 import { requireOrgContext } from "@/lib/session";

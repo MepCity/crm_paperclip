@@ -1351,7 +1351,16 @@
       "actionPause": "Pause",
       "actionResume": "Resume",
       "actionUnenroll": "Unenroll",
-      "enroll": "Enroll"
+      "enroll": "Enroll",
+      "steps": "Steps",
+      "stepDone": "Done",
+      "stepSkipped": "Skipped",
+      "stepEmailNotSent": "Not sent",
+      "stepFailed": "Failed",
+      "stepNext": "Due {date}",
+      "stepWaiting": "Waiting",
+      "openTask": "Open task",
+      "openCall": "Open call"
     },
     "reports": {
       "title": "Cadence Reports",
@@ -1381,7 +1390,53 @@
       "colReplies": "Replies",
       "colTasks": "Tasks Created",
       "colCalls": "Calls Created",
-      "noMetrics": "No execution metrics recorded for this period."
+      "noMetrics": "No execution metrics recorded for this period.",
+      "colFailed": "Failed",
+      "colDetails": "Details",
+      "colCompleted": "Completed",
+      "emailsNotSent": "Not sent"
+    },
+    "reasons": {
+      "manual_unenroll": "Unenrolled by a user",
+      "reply": "Reply received",
+      "meeting_booked": "Meeting booked",
+      "field_condition": "Field condition met",
+      "record_deleted": "Record deleted",
+      "record_missing": "Record no longer exists",
+      "lead_converted": "Lead converted",
+      "step_failed": "A step failed",
+      "no_mail_account": "No mail account",
+      "missing_email": "No email address",
+      "missing_mailbox_address": "No sender address",
+      "actor_lost_access": "The enrolling user lost access",
+      "other": "Other"
+    },
+    "jobs": {
+      "title": "Scheduled work",
+      "description": "Cadence steps, journey delays, reminders and repeating activities waiting for their time, and those that failed.",
+      "waiting": "Waiting",
+      "running": "Running",
+      "failed": "Failed",
+      "noFailures": "No failures.",
+      "colWork": "Work",
+      "colReason": "Reason",
+      "colAttempts": "Attempts",
+      "colTime": "Failed at",
+      "link": "Scheduled work",
+      "loadError": "The scheduled work could not be loaded.",
+      "kinds": {
+        "cadence_step": "Cadence step",
+        "journey_action": "Journey action",
+        "activity_reminder": "Reminder",
+        "activity_series": "Repeating activity",
+        "other": "Other"
+      },
+      "errors": {
+        "transient": "A temporary fault repeated until the limit",
+        "lease_expired": "The server stopped during the work",
+        "delivery_unknown": "It is not known whether the work was done",
+        "other": "Unexpected error"
+      }
     }
   },
   "journeys": {

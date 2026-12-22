@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate, formatDateTime } from "@crm/core/format";
 import type { NotificationItem, NotificationPage } from "@crm/core/notifications";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
 
 const BASE = "/crm/v2.2/notifications";
 const POLL_MS = 30_000;
@@ -19,7 +21,17 @@ const KIND_KEYS = {
   post_like: "feeds.bellLike",
   followed_update: "feeds.bellFollowedUpdate",
   webform_submission: "feeds.bellWebformSubmission",
+  journey_notification: "feeds.bellJourney",
+  activity_reminder: "feeds.bellReminder",
 } as const;
+
+/** Kinds whose text quotes the subject, when the subject has nothing to quote. */
+const UNTITLED_KEYS: Partial<
+  Record<string, "feeds.bellJourneyNoTitle" | "feeds.bellReminderNoTitle">
+> = {
+  journey_notification: "feeds.bellJourneyNoTitle",
+  activity_reminder: "feeds.bellReminderNoTitle",
+};
 
 function targetHref(orgSlug: string, item: NotificationItem): string | null {
   const { recordModule, recordId } = item.subject;
@@ -32,6 +44,7 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
 /** Top-bar bell: unseen badge polled every 30 s while the tab is visible; list opens in a popover. */
 export function NotificationBell({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
+  const format = useFormat();
   const router = useRouter();
   const [unseen, setUnseen] = useState(0);
   const [items, setItems] = useState<NotificationItem[] | null>(null);
@@ -110,7 +123,14 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
             {items.map((item) => {
               const known = item.kind in KIND_KEYS;
               const href = targetHref(orgSlug, item);
-              const key = known ? KIND_KEYS[item.kind as keyof typeof KIND_KEYS] : null;
+              const kind = item.kind as keyof typeof KIND_KEYS;
+              const title = item.subject[kind === "journey_notification" ? "message" : "title"];
+              const key = known
+                ? title
+                  ? KIND_KEYS[kind]
+                  : (UNTITLED_KEYS[kind] ?? KIND_KEYS[kind])
+                : null;
+              const startsAt = item.subject.startsAt;
               return (
                 <li key={item.id}>
                   <button
@@ -119,7 +139,10 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                     className={`w-full rounded-md px-2 py-2 text-left text-md hover:bg-surface-hover ${item.readAt ? "text-text-muted" : "font-semibold text-text"}`}
                   >
                     {key
-                      ? t(key, { actor: item.actor?.name ?? "" })
+                      ? t(key, {
+                          actor: item.actor?.name ?? "",
+                          title: typeof title === "string" ? title : "",
+                        })
                       : item.kind === "workflow_rule"
                         ? String(item.subject.message ?? "")
                         : item.kind}
@@ -129,6 +152,18 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                           rule: String(item.subject.ruleName ?? ""),
                           record: String(item.subject.recordName ?? ""),
                         })}
+                      </span>
+                    ) : null}
+                    {typeof startsAt === "string" ? (
+                      <span className="block text-sm font-normal text-text-muted">
+                        {/^\d{4}-\d{2}-\d{2}$/.test(startsAt)
+                          ? formatDate(startsAt, format)
+                          : formatDateTime(startsAt, format)}
+                      </span>
+                    ) : null}
+                    {item.subject.emailNotSent === true ? (
+                      <span className="block text-sm font-normal text-text-muted">
+                        {t("feeds.bellEmailNotSent")}
                       </span>
                     ) : null}
                     {href ? null : (

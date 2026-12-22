@@ -1,5 +1,6 @@
 import { apiRoute } from "@/lib/api/server";
 import { getCadences } from "@/lib/cadences";
+import { getRecordService } from "@/lib/records";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ export const GET = apiRoute<{ id: string }>(
     const endDate = url.searchParams.get("endDate") || undefined;
 
     const report = await getCadences().getCadenceReport(ctx, params.id, {
+      recordService: getRecordService(ctx),
       startDate,
       endDate,
     });

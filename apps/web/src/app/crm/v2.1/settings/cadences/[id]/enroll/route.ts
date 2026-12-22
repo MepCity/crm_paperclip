@@ -1,5 +1,5 @@
 import { getAccessSnapshot } from "@crm/core/access";
-import type { CadenceModule } from "@crm/core/cadences";
+import { CADENCE_MODULES } from "@crm/core/cadences";
 import { z } from "zod";
 import { apiRoute } from "@/lib/api/server";
 import { parseBody } from "@/lib/api/wire/chat";
@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 
 const enrollPayloadSchema = z.union([
   z.object({
-    recordModule: z.enum(["Leads", "Contacts", "Deals"]),
+    recordModule: z.enum(CADENCE_MODULES),
     recordId: z.string().min(1),
   }),
   z.object({
-    recordModule: z.enum(["Leads", "Contacts", "Deals"]),
+    recordModule: z.enum(CADENCE_MODULES),
     recordIds: z.array(z.string().min(1)).min(1),
   }),
 ]);
@@ -30,7 +30,7 @@ export const POST = apiRoute<{ id: string }>(
         ctx,
         {
           cadenceId: params.id,
-          recordModule: input.recordModule as CadenceModule,
+          recordModule: input.recordModule,
           recordIds: input.recordIds,
         },
         { accessSnapshot, recordService },
@@ -42,7 +42,7 @@ export const POST = apiRoute<{ id: string }>(
       ctx,
       {
         cadenceId: params.id,
-        recordModule: input.recordModule as CadenceModule,
+        recordModule: input.recordModule,
         recordId: input.recordId,
       },
       { accessSnapshot, recordService },

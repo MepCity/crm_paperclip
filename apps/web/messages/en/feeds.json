@@ -44,5 +44,10 @@
   "bellWebformSubmission": "A web form was submitted",
   "bellEmpty": "No new notifications",
   "bellError": "Notifications could not be loaded",
-  "bellUnavailable": "This item is no longer available"
+  "bellUnavailable": "This item is no longer available",
+  "bellReminder": "Reminder: {title}",
+  "bellReminderNoTitle": "Reminder",
+  "bellEmailNotSent": "The email was not sent: no mail account is connected",
+  "bellJourney": "Journey: {title}",
+  "bellJourneyNoTitle": "A journey sent you a notification"
 }

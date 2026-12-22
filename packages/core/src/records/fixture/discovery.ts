@@ -4,6 +4,7 @@ import {
   RecordLockedForApprovalError,
   ValidationError,
 } from "../../errors";
+import { containsText, foldCase } from "../../text";
 import type { DuplicateGroup, FieldDefinition, RecordData } from "../contract";
 
 const searchableTypes = new Set([
@@ -39,7 +40,7 @@ export function matchesGlobalSearch(
     (field) =>
       !field.acceptsJsonArray &&
       (nameField ? field.apiName === nameField : searchableTypes.has(field.dataType)) &&
-      searchableText(record.fields[field.apiName]).toLowerCase().includes(text),
+      containsText(searchableText(record.fields[field.apiName]), text),
   );
 }
 
@@ -48,7 +49,7 @@ export function duplicateKey(value: unknown): string | null {
   if (Array.isArray(value)) return JSON.stringify(value.map(duplicateKey).sort());
   if (typeof value === "object" && "id" in value && "module" in value)
     return JSON.stringify([value.module, value.id]);
-  return String(value).toLowerCase();
+  return foldCase(String(value));
 }
 
 /** Opaque JSON equality keeps array order and scalar types, ignoring object key order. */

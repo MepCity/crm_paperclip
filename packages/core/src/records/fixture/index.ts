@@ -2082,7 +2082,7 @@ export function createFixtureRecordService(
             matchesGlobalSearch(
               record,
               bundle.metadata.fields,
-              query.text.trim().toLowerCase(),
+              query.text.trim(),
               query.scope === "nameOrTags" ? bundle.displayNameField : undefined,
             ),
           ),

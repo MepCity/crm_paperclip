@@ -95,7 +95,8 @@ CREATE TABLE automation_settings (
 ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check;
 ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN (
   'mention', 'post_comment', 'post_like', 'followed_update', 'approval_assigned',
-  'approval_decided', 'review_assigned', 'review_decided', 'webform_submission', 'workflow_rule'
+  'approval_decided', 'review_assigned', 'review_decided', 'webform_submission', 'workflow_rule',
+  'journey_notification', 'activity_reminder'
 ));
 
 ALTER TABLE workflow_rules OWNER TO crm_owner;
