@@ -9,6 +9,8 @@ const NAME_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Campaigns: ["Campaign_Name"],
   Solutions: ["Solution_Title"],
   Products: ["Product_Name"],
+  Vendors: ["Vendor_Name"],
+  Price_Books: ["Price_Book_Name"],
   Events: ["Event_Title", "Subject"],
 };
 
