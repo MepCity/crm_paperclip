@@ -46,14 +46,83 @@
   box-shadow: inset 0 0 0 1px var(--color-focus-ring);
 }
 .calendar-grid {
-  overflow: auto;
-  max-height: calc(100dvh - 15rem);
+  overflow-x: auto;
 }
-.calendar-grid table {
+.calendar-time-grid,
+.calendar-month-grid {
   min-width: 36rem;
 }
-.calendar-grid table[aria-label^="day"] {
+.calendar-time-grid[aria-label^="day"] {
   min-width: 20rem;
+}
+.calendar-time-scroll {
+  max-height: calc(100dvh - 20rem);
+  min-height: 16rem;
+}
+/* Many all-day items scroll inside their row instead of pushing the schedule away. */
+.calendar-all-day-row {
+  max-height: 6.5rem;
+  overflow-y: auto;
+}
+.calendar-all-day-label {
+  color: var(--color-success-text);
+}
+.calendar-item {
+  background: var(--color-primary-subtle);
+  border-left: 3px solid var(--color-primary);
+  color: var(--color-text);
+  cursor: grab;
+  touch-action: none;
+}
+.calendar-item--call {
+  border-left-color: var(--color-success);
+}
+.calendar-item--task {
+  border-left-color: var(--color-warning);
+}
+.calendar-item--overdue {
+  border-left-color: var(--color-danger);
+}
+.calendar-item--done {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.calendar-item--locked {
+  cursor: not-allowed;
+}
+.calendar-item[data-dragging] {
+  opacity: 0.75;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+  z-index: 40;
+}
+.calendar-off-hours {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-border) 45%, transparent) 0 2px,
+    transparent 2px 8px
+  );
+}
+.calendar-now-line {
+  border-top: 2px solid var(--color-danger);
+}
+.calendar-now-label {
+  background: var(--color-danger);
+}
+.calendar-overdue {
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+}
+.calendar-notice--error {
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+  color: var(--color-danger);
+}
+.calendar-notice--success {
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
+}
+.calendar-month-today {
+  background: var(--color-primary);
+  color: var(--color-surface);
 }
 @media (max-width: 48rem) {
   .calendar-sidebar {

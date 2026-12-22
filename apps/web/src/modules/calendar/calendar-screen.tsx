@@ -1,82 +1,398 @@
 "use client";
 
 import { zonedDay } from "@crm/core/format";
+import type { FieldValue } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { monthDays } from "@/components/calendar/calendar-date";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { saveCalendarPreferencesAction } from "@/app/crm/[orgSlug]/calendar/actions";
+import { addDays, monthDays, wallMinute } from "@/components/calendar/calendar-date";
+import {
+  type CalendarMove,
+  type CalendarSelection,
+  shiftWall,
+} from "@/components/calendar/calendar-interactions";
 import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid";
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid";
+import type { CalendarEvent } from "@/components/calendar/layout-timed-events";
+import {
+  type SeriesScope,
+  SeriesScopeDialog,
+} from "@/components/records/series/series-scope-dialog";
+import {
+  applyToSeries,
+  deleteSeriesFromHere,
+  fetchSeries,
+} from "@/components/records/series/use-series";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Popover } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useClientRecordService } from "@/lib/api/client/provider";
-import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
+import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { type CalendarView, loadCalendarEvents, shiftDate, visibleRange } from "./calendar-model";
+import { MeetingInformationDialog } from "@/modules/meetings/meeting-information-dialog";
+import {
+  CALENDAR_KINDS,
+  CALENDAR_MODULE,
+  CALENDAR_TAB,
+  type CalendarItem,
+  type CalendarKind,
+  type CalendarLocation,
+  type CalendarPreferences,
+  type CalendarView,
+  calendarSearch,
+  loadCalendarItems,
+  loadOverdueItems,
+  movePatch,
+  selectionValues,
+  shiftDate,
+  undoPatch,
+  visibleRange,
+  wallTime,
+} from "./calendar-model";
+import { minuteOfTime } from "./preferences";
 import "./calendar.css";
+
+/** The reference shows at most this many overdue activities and "50+" beyond. */
+const OVERDUE_SHOWN = 50;
+const KIND_ICON = { meeting: Icons.calendar, call: Icons.phone, task: Icons.task } as const;
+
+type Notice = { tone: "success" | "error"; text: string; undo?: () => void };
+type Anchor = { item: CalendarItem; ref: RefObject<HTMLElement | null> };
 
 export function CalendarScreen({
   orgSlug,
   userId,
-  initialDate,
+  initialLocation,
+  initialPreferences,
 }: {
   orgSlug: string;
   userId: string;
-  initialDate?: string;
+  initialLocation: CalendarLocation;
+  initialPreferences: CalendarPreferences;
 }) {
   const router = useRouter();
   const service = useClientRecordService();
+  const queryClient = useQueryClient();
   const t = useUiTranslations();
   const language = useUiLanguage();
   const orgFormat = useFormat();
-  const today = () => zonedDay(new Date(), orgFormat.timeZone);
-  const [date, setDate] = useState(initialDate ?? today);
-  const [view, setView] = useState<CalendarView>("day");
-  const [mine, setMine] = useState(true);
+  const timeZone = orgFormat.timeZone;
+  const locale = orgFormat.language ?? orgFormat.locale;
+  const [location, setLocation] = useState(initialLocation);
+  const { view, date, mine, kinds } = location;
+  const [preferences, setPreferences] = useState(initialPreferences);
+  const weekStartsOn = preferences.weekStartsOn;
   const [miniDate, setMiniDate] = useState(date);
   const [search, setSearch] = useState("");
-  const range = visibleRange(date, view);
-  const events = useQuery({
-    queryKey: ["calendar", orgSlug, userId, mine, range.start, range.end, orgFormat.timeZone],
-    queryFn: () =>
-      loadCalendarEvents(service, range, orgFormat.timeZone, mine ? userId : undefined),
-  });
+  const [nowWall, setNowWall] = useState(() => wallTime(Date.now(), timeZone));
+  const today = nowWall.slice(0, 10);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [opened, setOpened] = useState<Anchor | null>(null);
+  const [dayList, setDayList] = useState<{
+    day: string;
+    ref: RefObject<HTMLElement | null>;
+  } | null>(null);
+  const [overdueOpen, setOverdueOpen] = useState(false);
+  const overdueRef = useRef<HTMLButtonElement>(null);
+  const [draft, setDraft] = useState<Record<string, FieldValue> | null>(null);
+  const [seriesQuestion, setSeriesQuestion] = useState<
+    | { action: "edit"; item: CalendarItem; patch: Record<string, FieldValue> }
+    | { action: "delete"; item: CalendarItem }
+    | null
+  >(null);
+  const [deleting, setDeleting] = useState<CalendarItem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  /** Where a saved move put an item, shown until the calendar is read again. */
+  const [moved, setMoved] = useState<Record<string, { start: string; end: string }>>({});
+
+  useEffect(() => {
+    const tick = () => setNowWall(wallTime(Date.now(), timeZone));
+    tick();
+    const timer = setInterval(tick, 30_000);
+    return () => clearInterval(timer);
+  }, [timeZone]);
+
+  // The address keeps view, date, calendar and types: a reload or Back shows the same calendar.
+  useEffect(() => {
+    const next = calendarSearch(location);
+    if (window.location.search !== next)
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${next}`);
+  }, [location]);
+
+  const update = (patch: Partial<CalendarLocation>) =>
+    setLocation((current) => ({ ...current, ...patch }));
   const selectDate = (value: string) => {
-    setDate(value);
+    update({ date: value });
     setMiniDate(value);
   };
   const openDay = (value: string) => {
     selectDate(value);
-    setView("day");
+    update({ view: "day" });
   };
+
+  const range = visibleRange(date, view, weekStartsOn);
+  const itemsKey = [
+    "calendar",
+    orgSlug,
+    userId,
+    "items",
+    mine,
+    kinds.join(),
+    range.start,
+    range.end,
+    timeZone,
+  ];
+  const items = useQuery({
+    queryKey: itemsKey,
+    queryFn: () => loadCalendarItems(service, range, timeZone, { mine, kinds }),
+  });
+  const overdue = useQuery({
+    queryKey: ["calendar", orgSlug, userId, "overdue", mine, kinds.join(), today, timeZone],
+    queryFn: () => loadOverdueItems(service, timeZone, { mine, kinds }),
+  });
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["calendar", orgSlug, userId] });
+    setMoved({});
+  };
+
+  const byId = useMemo(
+    () => new Map((items.data ?? []).map((item) => [item.id, item])),
+    [items.data],
+  );
+  const shown = useMemo(
+    () =>
+      (items.data ?? []).map((item) => (moved[item.id] ? { ...item, ...moved[item.id] } : item)),
+    [items.data, moved],
+  );
+
+  const clock = (time: string) => {
+    const hour = Number(time.slice(0, 2));
+    const suffix = hour < 12 ? (language === "tr" ? "ÖÖ" : "AM") : language === "tr" ? "ÖS" : "PM";
+    return `${String(hour % 12 || 12).padStart(2, "0")}:${time.slice(3, 5)} ${suffix}`;
+  };
+  const dayName = (value: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${value}T12:00:00Z`).toLocaleDateString(locale, { ...options, timeZone: "UTC" });
+  const kindLabel = (kind: CalendarKind) => t(`modules.calendar.kinds.${kind}`);
+  const titleOf = (item: CalendarItem) => item.title || kindLabel(item.kind);
+  const whenOf = (item: CalendarItem) =>
+    item.allDay
+      ? `${dayName(item.start.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}, ${t("modules.calendar.allDayItem")}`
+      : `${dayName(item.start.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}, ${t(
+          "modules.calendar.timeRange",
+          { start: clock(item.start.slice(11)), end: clock(item.end.slice(11)) },
+        )}`;
+  const itemOf = (event: CalendarEvent) => byId.get(event.id);
+  const renderEvent = (event: CalendarEvent): ReactNode => {
+    const item = itemOf(event);
+    if (!item) return event.title;
+    const Icon = KIND_ICON[item.kind];
+    return (
+      <span className="flex min-w-0 items-center gap-1">
+        <Icon aria-hidden className="size-3 shrink-0" />
+        {!item.allDay && (
+          <span className="shrink-0 font-semibold">{clock(event.start.slice(11))}</span>
+        )}
+        <span className="truncate">{titleOf(item)}</span>
+      </span>
+    );
+  };
+  const eventLabel = (event: CalendarEvent) => {
+    const item = itemOf(event);
+    if (!item) return event.title;
+    return t("modules.calendar.itemLabel", {
+      kind: kindLabel(item.kind),
+      title: titleOf(item),
+      time: whenOf({ ...item, start: event.start, end: event.end }),
+    });
+  };
+  const eventClassName = (event: CalendarEvent) => {
+    const item = itemOf(event);
+    if (!item) return "";
+    return `calendar-item--${item.kind}${item.done ? " calendar-item--done" : ""}${item.overdue ? " calendar-item--overdue" : ""}${item.locked ? " calendar-item--locked" : ""}`;
+  };
+  const openItem = (event: CalendarEvent, target: HTMLElement) => {
+    const item = itemOf(event) ?? overdue.data?.find((entry) => entry.id === event.id);
+    if (item) setOpened({ item, ref: { current: target } });
+  };
+
+  // Creating: a picked range opens the meeting window with it, in the reader's zone.
+  const select = (selection: CalendarSelection) => setDraft(selectionValues(selection, timeZone));
+
+  const failure = (error: unknown) => {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === "record_locked" || code === "record_locked_for_approval" || code === "forbidden")
+      return t("modules.calendar.lockedRefused");
+    const reason = error instanceof Error ? error.message : "";
+    return t("modules.calendar.saveFailed", { reason });
+  };
+
+  /** Saves a move after checking nobody changed the record since it was drawn. */
+  async function saveMove(
+    item: CalendarItem,
+    patch: Record<string, FieldValue>,
+    scope: SeriesScope,
+    displayed?: { start: string; end: string },
+  ) {
+    const module = CALENDAR_MODULE[item.kind];
+    if (displayed) setMoved((current) => ({ ...current, [item.id]: displayed }));
+    try {
+      const fresh = await service.get(module, item.recordId);
+      if (item.modifiedTime && fresh.fields.Modified_Time !== item.modifiedTime) {
+        setNotice({ tone: "error", text: t("modules.calendar.conflict") });
+        await refresh();
+        return;
+      }
+      await service.update(module, item.recordId, patch);
+      if (scope === "later")
+        await applyToSeries(orgSlug, module, item.recordId, Object.keys(patch));
+      const undo =
+        scope === "this"
+          ? async () => {
+              setNotice(null);
+              try {
+                await service.update(module, item.recordId, undoPatch(item, patch));
+                setNotice({ tone: "success", text: t("modules.calendar.undone") });
+              } catch (error) {
+                setNotice({ tone: "error", text: failure(error) });
+              }
+              await refresh();
+            }
+          : undefined;
+      setNotice({
+        tone: "success",
+        text: t("modules.calendar.moved", { title: titleOf(item) }),
+        undo,
+      });
+    } catch (error) {
+      setNotice({ tone: "error", text: failure(error) });
+    }
+    await refresh();
+  }
+
+  async function move(event: CalendarEvent, change: CalendarMove) {
+    const item = itemOf(event);
+    if (!item) return;
+    const patch = movePatch(item, change, timeZone);
+    if (!patch) return;
+    if (item.locked) {
+      setNotice({ tone: "error", text: t("modules.calendar.lockedRefused") });
+      return;
+    }
+    const displayed =
+      change.kind === "days"
+        ? {
+            start: `${addDays(item.start.slice(0, 10), change.days)}${item.start.slice(10)}`,
+            end: `${addDays(item.end.slice(0, 10), change.days)}${item.end.slice(10)}`,
+          }
+        : {
+            start: change.start,
+            end:
+              change.end ?? shiftWall(item.end, wallMinute(change.start) - wallMinute(item.start)),
+          };
+    if (item.recurring) {
+      const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId).catch(
+        () => null,
+      );
+      if (series?.upcoming) {
+        setMoved((current) => ({ ...current, [item.id]: displayed }));
+        setSeriesQuestion({ action: "edit", item, patch });
+        return;
+      }
+    }
+    await saveMove(item, patch, "this", displayed);
+  }
+
+  async function remove(item: CalendarItem, scope: SeriesScope) {
+    setBusy(true);
+    try {
+      if (scope === "later")
+        await deleteSeriesFromHere(orgSlug, CALENDAR_MODULE[item.kind], item.recordId);
+      else await service.delete(CALENDAR_MODULE[item.kind], [item.recordId]);
+      setNotice({ tone: "success", text: t("modules.calendar.deleted", { title: titleOf(item) }) });
+    } catch (error) {
+      setNotice({ tone: "error", text: failure(error) });
+    } finally {
+      setBusy(false);
+      setDeleting(null);
+      setSeriesQuestion(null);
+      setOpened(null);
+      await refresh();
+    }
+  }
+  async function askDelete(item: CalendarItem) {
+    setOpened(null);
+    const series = item.recurring
+      ? await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId).catch(() => null)
+      : null;
+    if (series?.upcoming) setSeriesQuestion({ action: "delete", item });
+    else setDeleting(item);
+  }
+  async function complete(item: CalendarItem) {
+    setOpened(null);
+    if (item.kind === "call") {
+      // Completing a call asks for its duration and outcome: the call's own form does that.
+      router.push(
+        `${moduleRecordEditPath(orgSlug, CALENDAR_TAB.call, item.recordId)}?intent=complete`,
+      );
+      return;
+    }
+    try {
+      await service.update(CALENDAR_MODULE[item.kind], item.recordId, { Status: "Completed" });
+      setNotice({
+        tone: "success",
+        text: t("modules.calendar.completed", { title: titleOf(item) }),
+      });
+    } catch (error) {
+      setNotice({ tone: "error", text: failure(error) });
+    }
+    await refresh();
+  }
+
   const calendarName = mine ? t("modules.calendar.myCalendar") : t("modules.calendar.allUsers");
   const viewName = (v: CalendarView) =>
     orgFormat.language === "tr" ? (v === "day" ? "gün" : v === "week" ? "hafta" : "ay") : v;
-  const label = (value: string, options: Intl.DateTimeFormatOptions) =>
-    new Date(`${value}T12:00:00`).toLocaleDateString(
-      orgFormat.language ?? orgFormat.locale,
-      options,
-    );
-
-  const weekdays = useMemo(() => {
-    const loc = orgFormat.language ?? orgFormat.locale;
-    const fmt = new Intl.DateTimeFormat(loc, { weekday: "short" });
-    return [5, 6, 7, 8, 9, 10, 11].map((d) => fmt.format(new Date(1970, 0, d)));
-  }, [orgFormat]);
-
+  const weekdayNames = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+    return [4, 5, 6, 7, 8, 9, 10].map((d) => fmt.format(new Date(Date.UTC(1970, 0, d))));
+  }, [locale]);
+  const allDayCount = shown.filter(
+    (item) => item.allDay && item.start < `${range.end}T00:00` && item.end > `${range.start}T00:00`,
+  ).length;
+  const overdueCount = overdue.data?.length ?? 0;
+  const workingHours = {
+    days: preferences.workDays,
+    start: minuteOfTime(preferences.workStart),
+    end: preferences.workEnd === "24:00" ? 1440 : minuteOfTime(preferences.workEnd),
+  };
+  const nowMinute = minuteOfTime(nowWall.slice(11));
   const gridProps = {
     date,
-    events: events.data ?? [],
-    weekStartsOn: 1,
-    onEventClick: (event: { id: string }) =>
-      router.push(moduleRecordPath(orgSlug, "Meetings", event.id)),
+    events: shown,
+    weekStartsOn,
+    renderEvent,
+    eventLabel,
+    eventClassName,
+    onEventClick: openItem,
+    onMove: (event: CalendarEvent, change: CalendarMove) => void move(event, change),
+    onSelect: select,
     onDayClick: openDay,
-    onSlotClick: () => router.push(moduleCreatePath(orgSlug, "Meetings")),
   };
+  const dayItems = dayList
+    ? shown
+        .filter(
+          (item) => item.start.slice(0, 10) <= dayList.day && item.end > `${dayList.day}T00:00`,
+        )
+        .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || a.start.localeCompare(b.start))
+    : [];
+
   return (
     <div className="calendar-screen">
       <aside aria-label={t("modules.calendar.calendars")} className="calendar-sidebar">
@@ -101,14 +417,14 @@ export function CalendarScreen({
               variant="ghost"
               className="mx-3 justify-start text-inherit"
               aria-pressed={calendarName === item.label}
-              onPress={() => setMine(item.key === "mine")}
+              onPress={() => update({ mine: item.key === "mine" })}
             >
               {item.label}
             </Button>
           ))}
         <div className="calendar-mini">
           <div className="flex items-center justify-between">
-            <span>{label(miniDate, { month: "long", year: "numeric" })}</span>
+            <span>{dayName(miniDate, { month: "long", year: "numeric" })}</span>
             <Button
               variant="ghost"
               aria-label={t("modules.calendar.previousMonth")}
@@ -125,17 +441,18 @@ export function CalendarScreen({
             </Button>
           </div>
           <div className="grid grid-cols-7 text-center text-xs">
-            {weekdays.map((day) => (
-              <span key={day}>{day}</span>
-            ))}
-            {monthDays(miniDate, 1)
+            {[0, 1, 2, 3, 4, 5, 6].map((offset) => {
+              const weekday = (weekStartsOn + offset) % 7;
+              return <span key={weekday}>{weekdayNames[weekday]}</span>;
+            })}
+            {monthDays(miniDate, weekStartsOn)
               .flat()
               .map((day) => (
                 <Button
                   key={day}
                   variant="ghost"
                   size="sm"
-                  className="text-inherit"
+                  className={`text-inherit ${day.slice(0, 7) !== miniDate.slice(0, 7) ? "opacity-60" : ""} ${day === today ? "font-bold underline" : ""}`}
                   aria-label={t("modules.calendar.selectDate", { date: day })}
                   aria-pressed={day === date}
                   onPress={() => selectDate(day)}
@@ -158,7 +475,7 @@ export function CalendarScreen({
                 key={value}
                 variant="ghost"
                 aria-pressed={view === value}
-                onPress={() => setView(value)}
+                onPress={() => update({ view: value })}
               >
                 {t(`modules.calendar.${value}`)}
               </Button>
@@ -171,7 +488,22 @@ export function CalendarScreen({
             </Button>
             <Menu
               aria-label={t("modules.calendar.createMenu")}
-              onAction={(key) => router.push(moduleCreatePath(orgSlug, String(key)))}
+              onAction={(key) => {
+                if (key === "Meetings")
+                  setDraft(
+                    date === today
+                      ? {}
+                      : selectionValues(
+                          {
+                            allDay: false,
+                            start: `${date}T${preferences.workStart}`,
+                            end: `${date}T${String(Math.min(23, Number(preferences.workStart.slice(0, 2)) + 1)).padStart(2, "0")}${preferences.workStart.slice(2)}`,
+                          },
+                          timeZone,
+                        ),
+                  );
+                else router.push(moduleCreatePath(orgSlug, String(key)));
+              }}
             >
               <MenuItem id="Meetings">{t("shell.meeting")}</MenuItem>
               <MenuItem id="Calls">{t("shell.call")}</MenuItem>
@@ -180,22 +512,58 @@ export function CalendarScreen({
               </MenuItem>
             </Menu>
           </MenuTrigger>
-        </div>
-        <div className="flex items-center justify-end gap-3 px-4 py-2">
-          <span className="rounded bg-danger px-2 py-1 text-sm text-white">
-            {t("modules.calendar.overdueEvents")}
-          </span>
-          <details className="relative">
-            <summary className="cursor-pointer">{t("modules.calendar.options")}</summary>
-            <div className="absolute right-0 z-10 rounded border border-border bg-surface p-3">
-              <Button
-                variant="ghost"
-                onPress={() => router.push(`/crm/${orgSlug}/settings/calendar-booking`)}
-              >
-                {t("shell.calendar-booking")}
-              </Button>
-            </div>
-          </details>
+          <div className="relative">
+            <Button
+              variant="secondary"
+              aria-expanded={optionsOpen}
+              onPress={() => setOptionsOpen((open) => !open)}
+            >
+              {t("modules.calendar.options")}
+              <Icons.chevronDown className="ml-2 size-4" aria-hidden />
+            </Button>
+            {optionsOpen && (
+              <div className="absolute right-0 z-40 mt-1 flex w-64 flex-col gap-1 rounded border border-border bg-surface p-3 shadow-lg">
+                <fieldset className="mb-2">
+                  <legend className="mb-1 text-sm font-semibold">
+                    {t("modules.calendar.activityTypes")}
+                  </legend>
+                  {CALENDAR_KINDS.map((kind) => (
+                    <label key={kind} className="flex items-center gap-2 py-0.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={kinds.includes(kind)}
+                        onChange={(event) =>
+                          update({
+                            kinds: CALENDAR_KINDS.filter((k) =>
+                              k === kind ? event.target.checked : kinds.includes(k),
+                            ),
+                          })
+                        }
+                      />
+                      {t(`modules.calendar.kindsPlural.${kind}`)}
+                    </label>
+                  ))}
+                </fieldset>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  onPress={() => {
+                    setOptionsOpen(false);
+                    setSettingsOpen(true);
+                  }}
+                >
+                  {t("modules.calendar.settings")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  onPress={() => router.push(`/crm/${orgSlug}/settings/calendar-booking`)}
+                >
+                  {t("shell.calendar-booking")}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
         <div className="calendar-date-strip">
           <TextField
@@ -204,19 +572,23 @@ export function CalendarScreen({
             type="date"
             value={date}
             onChange={(value) => {
-              if (value) selectDate(value);
+              if (/^\d{4}-\d{2}-\d{2}$/.test(value)) selectDate(value);
             }}
           />
           <span className="text-lg">
-            {label(
-              date,
-              view === "month"
-                ? { month: "long", year: "numeric" }
-                : { day: "numeric", month: "short", year: "numeric", weekday: "long" },
-            )}
+            {view === "month"
+              ? dayName(date, { month: "long", year: "numeric" })
+              : view === "week"
+                ? `${dayName(range.start, { day: "numeric", month: "short" })} – ${dayName(addDays(range.end, -1), { day: "numeric", month: "short", year: "numeric" })}`
+                : dayName(date, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    weekday: "long",
+                  })}
           </span>
           <div className="ml-auto flex gap-2">
-            <Button variant="secondary" onPress={() => selectDate(today())}>
+            <Button variant="secondary" onPress={() => selectDate(zonedDay(new Date(), timeZone))}>
               {t("modules.calendar.today")}
             </Button>
             <Button
@@ -235,52 +607,372 @@ export function CalendarScreen({
             </Button>
           </div>
         </div>
-        {events.isPending ? (
+        {notice && (
+          <div
+            role={notice.tone === "error" ? "alert" : "status"}
+            className={`calendar-notice calendar-notice--${notice.tone} mx-4 mt-2 flex items-center gap-3 rounded px-3 py-2 text-sm`}
+          >
+            <span>{notice.text}</span>
+            {notice.undo && (
+              <Button variant="secondary" size="sm" onPress={notice.undo}>
+                {t("modules.calendar.undo")}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              aria-label={t("modules.calendar.close")}
+              onPress={() => setNotice(null)}
+            >
+              <Icons.close aria-hidden className="size-4" />
+            </Button>
+          </div>
+        )}
+        {overdueCount > 0 && (
+          <div className="px-4 pt-2">
+            <button
+              ref={overdueRef}
+              type="button"
+              className="calendar-overdue w-full rounded px-3 py-1.5 text-left text-sm"
+              aria-expanded={overdueOpen}
+              onClick={() => setOverdueOpen((open) => !open)}
+            >
+              <Icons.error aria-hidden className="mr-1 inline size-4" />
+              {overdueCount > OVERDUE_SHOWN
+                ? t("modules.calendar.overdueMore")
+                : t("modules.calendar.overdueActivities", { count: overdueCount })}
+            </button>
+            <Popover
+              triggerRef={overdueRef}
+              isOpen={overdueOpen}
+              onOpenChange={setOverdueOpen}
+              placement="bottom start"
+              title={t("modules.calendar.overdueActivities", { count: overdueCount })}
+            >
+              <ul className="max-h-80 w-96 overflow-auto">
+                {(overdue.data ?? []).slice(0, OVERDUE_SHOWN).map((item) => {
+                  const Icon = KIND_ICON[item.kind];
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-bg"
+                        onClick={(event) => {
+                          setOverdueOpen(false);
+                          openItem(item, event.currentTarget);
+                        }}
+                      >
+                        <Icon aria-hidden className="size-4 shrink-0" />
+                        <span className="truncate font-medium">{titleOf(item)}</span>
+                        <span className="ml-auto shrink-0 text-xs text-danger">{whenOf(item)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Popover>
+          </div>
+        )}
+        {items.isPending ? (
           <p role="status" className="p-4">
             {t("modules.calendar.loading")}
           </p>
-        ) : events.isError ? (
+        ) : items.isError ? (
           <div role="alert" className="p-4">
             {t("modules.calendar.error")}{" "}
-            <Button
-              variant="secondary"
-              onPress={() => {
-                void events.refetch();
-              }}
-            >
+            <Button variant="secondary" onPress={() => void items.refetch()}>
               {t("modules.calendar.retry")}
             </Button>
           </div>
         ) : (
           <>
-            {events.data.length === 0 && (
+            {items.data.length === 0 && (
               <p role="status" className="px-4 py-2 text-sm text-text-muted">
                 {t("modules.calendar.noEvents")}
               </p>
             )}
             <div className="calendar-grid">
               {view === "month" ? (
-                <CalendarMonthGrid {...gridProps} />
+                <CalendarMonthGrid
+                  {...gridProps}
+                  today={today}
+                  weekdayNames={weekdayNames}
+                  onMoreClick={(day, target) => setDayList({ day, ref: { current: target } })}
+                />
               ) : (
                 <CalendarTimeGrid
                   {...gridProps}
                   view={view}
-                  slotMinutes={60}
-                  dayLabel={(value) =>
-                    new Date(`${value}T12:00:00`).toLocaleDateString(
-                      language === "tr" ? "tr-TR" : "en-US",
-                      { day: "numeric", weekday: "long" },
-                    )
+                  now={nowWall}
+                  nowLabel={clock(nowWall.slice(11))}
+                  workingHours={workingHours}
+                  allDayLabel={t("modules.calendar.allDayCount", { count: allDayCount })}
+                  canResize={(event) => itemOf(event)?.kind === "meeting" && !event.allDay}
+                  scrollToMinute={
+                    today >= range.start && today < range.end ? nowMinute : workingHours.start
                   }
-                  timeLabel={(minute) =>
-                    `${String(Math.floor(minute / 60) % 12 || 12).padStart(2, "0")}:00 ${minute < 720 ? (language === "tr" ? "ÖÖ" : "AM") : language === "tr" ? "ÖS" : "PM"}`
-                  }
+                  dayLabel={(value) => dayName(value, { day: "numeric", weekday: "long" })}
+                  timeLabel={(minute) => clock(`${String(minute / 60).padStart(2, "0")}:00`)}
                 />
               )}
             </div>
           </>
         )}
       </section>
+      {opened && (
+        <Popover
+          triggerRef={opened.ref as RefObject<HTMLElement>}
+          isOpen
+          onOpenChange={(open) => {
+            if (!open) setOpened(null);
+          }}
+          placement="bottom start"
+          title={titleOf(opened.item)}
+        >
+          <div className="flex w-72 flex-col gap-2 text-sm">
+            <p className="flex items-center gap-2 text-text-muted">
+              {(() => {
+                const Icon = KIND_ICON[opened.item.kind];
+                return <Icon aria-hidden className="size-4" />;
+              })()}
+              {kindLabel(opened.item.kind)}
+            </p>
+            <p className={opened.item.overdue ? "text-danger" : undefined}>{whenOf(opened.item)}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button
+                variant="primary"
+                size="sm"
+                onPress={() =>
+                  router.push(
+                    moduleRecordPath(orgSlug, CALENDAR_TAB[opened.item.kind], opened.item.recordId),
+                  )
+                }
+              >
+                {t("modules.calendar.open")}
+              </Button>
+              {!opened.item.readOnly && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onPress={() =>
+                    router.push(
+                      moduleRecordEditPath(
+                        orgSlug,
+                        CALENDAR_TAB[opened.item.kind],
+                        opened.item.recordId,
+                      ),
+                    )
+                  }
+                >
+                  {t("modules.calendar.edit")}
+                </Button>
+              )}
+              {opened.item.kind !== "meeting" && !opened.item.done && !opened.item.locked && (
+                <Button variant="secondary" size="sm" onPress={() => void complete(opened.item)}>
+                  {t("modules.calendar.complete")}
+                </Button>
+              )}
+              {!opened.item.locked && (
+                <Button variant="danger" size="sm" onPress={() => void askDelete(opened.item)}>
+                  {t("modules.calendar.delete")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </Popover>
+      )}
+      {dayList && (
+        <Popover
+          triggerRef={dayList.ref as RefObject<HTMLElement>}
+          isOpen
+          onOpenChange={(open) => {
+            if (!open) setDayList(null);
+          }}
+          title={t("modules.calendar.dayItems", {
+            day: dayName(dayList.day, { day: "numeric", month: "long", weekday: "long" }),
+          })}
+        >
+          <ul className="max-h-80 w-80 overflow-auto">
+            {dayItems.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  aria-label={eventLabel(item)}
+                  className={`calendar-item mb-1 block w-full rounded-sm px-2 py-1 text-left text-xs ${eventClassName(item)}`}
+                  onClick={(event) => {
+                    const target = dayList.ref.current ?? event.currentTarget;
+                    setDayList(null);
+                    openItem(item, target);
+                  }}
+                >
+                  {renderEvent(item)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Popover>
+      )}
+      {draft && (
+        <MeetingInformationDialog
+          orgSlug={orgSlug}
+          currentUserId={userId}
+          initialValues={draft}
+          onClose={() => setDraft(null)}
+          onCreated={() => void refresh()}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          isOpen
+          title={t("modules.calendar.deleteTitle", { title: titleOf(deleting) })}
+          message={t("modules.calendar.deleteMessage")}
+          confirmLabel={t("modules.calendar.delete")}
+          cancelLabel={t("modules.calendar.cancel")}
+          tone="danger"
+          busy={busy}
+          onConfirm={() => remove(deleting, "this")}
+          onOpenChange={(open) => {
+            if (!open) setDeleting(null);
+          }}
+        />
+      )}
+      {seriesQuestion && (
+        <SeriesScopeDialog
+          action={seriesQuestion.action}
+          busy={busy}
+          onCancel={() => {
+            setSeriesQuestion(null);
+            setMoved({});
+          }}
+          onChoose={(scope) => {
+            const question = seriesQuestion;
+            setSeriesQuestion(null);
+            if (question.action === "delete") void remove(question.item, scope);
+            else void saveMove(question.item, question.patch, scope);
+          }}
+        />
+      )}
+      {settingsOpen && (
+        <CalendarSettingsDialog
+          value={preferences}
+          weekdayNames={weekdayNames}
+          onCancel={() => setSettingsOpen(false)}
+          onSave={async (next) => {
+            const result = await saveCalendarPreferencesAction(orgSlug, next);
+            if (result.status !== "success") return t("modules.calendar.settingsInvalid");
+            setPreferences(next);
+            setSettingsOpen(false);
+            setNotice({ tone: "success", text: t("modules.calendar.settingsSaved") });
+            return null;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function CalendarSettingsDialog({
+  value,
+  weekdayNames,
+  onSave,
+  onCancel,
+}: {
+  value: CalendarPreferences;
+  weekdayNames: readonly string[];
+  onSave: (value: CalendarPreferences) => Promise<string | null>;
+  onCancel: () => void;
+}) {
+  const t = useUiTranslations();
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const order = Array.from({ length: 7 }, (_, index) => (1 + index) % 7);
+  const valid = draft.workDays.length > 0 && draft.workEnd > draft.workStart;
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-overlay/50 p-8">
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("modules.calendar.settings")}
+        className="flex w-full max-w-md flex-col gap-4 rounded-lg bg-surface p-6 shadow-lg"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onCancel();
+        }}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!valid) {
+            setError(t("modules.calendar.settingsInvalid"));
+            return;
+          }
+          setSaving(true);
+          setError(await onSave(draft));
+          setSaving(false);
+        }}
+      >
+        <h2 className="text-xl font-semibold">{t("modules.calendar.settings")}</h2>
+        <label className="flex flex-col gap-1 text-sm">
+          {t("modules.calendar.weekStart")}
+          <select
+            className="rounded border border-border bg-surface px-2 py-1"
+            value={draft.weekStartsOn}
+            onChange={(event) => setDraft({ ...draft, weekStartsOn: Number(event.target.value) })}
+          >
+            {order.map((day) => (
+              <option key={day} value={day}>
+                {weekdayNames[day]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <fieldset className="flex flex-wrap gap-3 text-sm">
+          <legend className="mb-1">{t("modules.calendar.workingDays")}</legend>
+          {order.map((day) => (
+            <label key={day} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={draft.workDays.includes(day)}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    workDays: event.target.checked
+                      ? [...draft.workDays, day].sort()
+                      : draft.workDays.filter((d) => d !== day),
+                  })
+                }
+              />
+              {weekdayNames[day]}
+            </label>
+          ))}
+        </fieldset>
+        <div className="flex gap-4">
+          <TextField
+            label={t("modules.calendar.workStart")}
+            type="time"
+            value={draft.workStart}
+            onChange={(workStart) => setDraft({ ...draft, workStart })}
+          />
+          <TextField
+            label={t("modules.calendar.workEnd")}
+            type="time"
+            value={draft.workEnd}
+            onChange={(workEnd) => setDraft({ ...draft, workEnd })}
+          />
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onPress={onCancel}>
+            {t("modules.calendar.cancel")}
+          </Button>
+          <Button type="submit" isDisabled={saving}>
+            {t("modules.calendar.save")}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

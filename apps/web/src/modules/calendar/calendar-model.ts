@@ -1,9 +1,62 @@
-import type { RecordData, RecordService } from "@crm/core/records";
+import { zonedDateTime, zonedDateTimeToInstant } from "@crm/core/format";
+import type { Criteria, FieldValue, RecordData, RecordService } from "@crm/core/records";
 import { addDays, dateOrdinal, monthDays, weekDays } from "@/components/calendar/calendar-date";
+import type { CalendarMove, CalendarSelection } from "@/components/calendar/calendar-interactions";
 import type { CalendarEvent } from "@/components/calendar/layout-timed-events";
 import { isoToDateTimeParts } from "@/lib/records/datetime-parts";
 
+export type { CalendarMove, CalendarSelection };
 export type CalendarView = "day" | "week" | "month";
+export const CALENDAR_VIEWS: readonly CalendarView[] = ["day", "week", "month"];
+
+/** Activities the calendar draws: meetings with their span, calls at their start, tasks on their due day. */
+export type CalendarKind = "meeting" | "call" | "task";
+export const CALENDAR_KINDS: readonly CalendarKind[] = ["meeting", "call", "task"];
+export const CALENDAR_MODULE = { meeting: "Events", call: "Calls", task: "Tasks" } as const;
+export const CALENDAR_TAB = { meeting: "Meetings", call: "Calls", task: "Tasks" } as const;
+
+/** A scheduled call without a duration takes this much room, as the reference draws it. */
+export const CALL_SLOT_MINUTES = 15;
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+const PAGE_SIZE = 100;
+
+export interface CalendarItem extends CalendarEvent {
+  kind: CalendarKind;
+  recordId: string;
+  /** Stored instants (UTC ISO) the item was drawn from. */
+  startIso: string;
+  endIso: string;
+  /** Locked by approval or a lock flag, or only readable by this user: never moved here. */
+  locked: boolean;
+  /** This user may read the record but not change it. */
+  readOnly: boolean;
+  /** Part of a repeating series. */
+  recurring: boolean;
+  /** Finished: a completed task, a completed or cancelled call. */
+  done: boolean;
+  overdue: boolean;
+  modifiedTime: string | null;
+  ownerId: string | null;
+}
+
+export interface CalendarPreferences {
+  /** Sunday 0 … Saturday 6. */
+  weekStartsOn: number;
+  /** Working days, Sunday 0 … Saturday 6. */
+  workDays: readonly number[];
+  /** `HH:mm`, start inclusive, end exclusive. */
+  workStart: string;
+  workEnd: string;
+}
+
+/** Guess where the reference is silent: Monday weeks (its mini calendar), 09:00–18:00 on weekdays. */
+export const DEFAULT_CALENDAR_PREFERENCES: CalendarPreferences = {
+  weekStartsOn: 1,
+  workDays: [1, 2, 3, 4, 5],
+  workStart: "09:00",
+  workEnd: "18:00",
+};
 
 export function shiftDate(date: string, view: CalendarView, direction: number): string {
   if (view !== "month") return addDays(date, direction * (view === "week" ? 7 : 1));
@@ -14,75 +67,409 @@ export function shiftDate(date: string, view: CalendarView, direction: number): 
   return `${next.toISOString().slice(0, 7)}-${String(Math.min(Number(date.slice(8)), last.getUTCDate())).padStart(2, "0")}`;
 }
 
-export function visibleRange(date: string, view: CalendarView) {
+export function visibleRange(date: string, view: CalendarView, weekStartsOn = 1) {
   const days =
-    view === "month" ? monthDays(date, 1).flat() : view === "week" ? weekDays(date, 1) : [date];
+    view === "month"
+      ? monthDays(date, weekStartsOn).flat()
+      : view === "week"
+        ? weekDays(date, weekStartsOn)
+        : [date];
   return { start: days[0] ?? date, end: addDays(days.at(-1) ?? date, 1) };
 }
 
-export function calendarEvent(record: RecordData, timeZone: string): CalendarEvent | null {
-  const { fields } = record;
-  const allDay = fields.All_day === true;
-  const start = isoToDateTimeParts(
-    typeof fields.Start_DateTime === "string" ? fields.Start_DateTime : null,
-    timeZone,
-    allDay,
-  );
-  const end = isoToDateTimeParts(
-    typeof fields.End_DateTime === "string" ? fields.End_DateTime : null,
-    timeZone,
-    allDay,
-  );
-  if (!start.date || !end.date) return null;
-  const duration =
-    Date.parse(String(fields.End_DateTime)) - Date.parse(String(fields.Start_DateTime));
-  if (duration < 0 || (duration === 0 && !allDay)) return null;
-  const result = {
-    id: record.id,
-    title: typeof fields.Event_Title === "string" ? fields.Event_Title : "Meeting",
-    start: `${start.date}T${allDay ? "00:00" : start.time}`,
-    // Existing all-day forms store an inclusive final day; grids use exclusive end.
-    end: `${allDay ? addDays(end.date, 1) : end.date}T${allDay ? "00:00" : end.time}`,
-    allDay,
-  };
-  if (result.end > result.start) return result;
-  // Clocks went back during the meeting: it starts and ends on the same reading, or earlier.
-  // Draw its real length from the start.
-  const shown = new Date(Date.parse(`${result.start}:00Z`) + duration).toISOString();
-  return { ...result, end: shown.slice(0, 16) };
+const text = (value: FieldValue | undefined) => (typeof value === "string" ? value : "");
+const ownerOf = (value: FieldValue | undefined) =>
+  typeof value === "string"
+    ? value
+    : value && typeof value === "object" && "id" in value
+      ? String(value.id)
+      : null;
+const recurringOf = (value: FieldValue | undefined) =>
+  !!value && typeof value === "object" && !Array.isArray(value) && "RRULE" in value;
+
+/** Wall time `YYYY-MM-DDTHH:mm` of an instant in `timeZone`. */
+export function wallTime(instant: number, timeZone: string): string {
+  const parts = zonedDateTime(instant, timeZone);
+  return `${parts.date}T${parts.time}`;
 }
 
-/** Existing record port owns tenant access and pagination; no calendar persistence. */
-export async function loadCalendarEvents(
+/** The instant of a wall time in `timeZone`. */
+export function wallInstant(wall: string, timeZone: string): number {
+  const at = zonedDateTimeToInstant(wall.slice(0, 10), wall.slice(11, 16), timeZone);
+  if (!at) throw new RangeError("Invalid wall time");
+  return at.getTime();
+}
+
+/** `mm:ss` (minutes may exceed 59) to milliseconds; null when absent or not that shape. */
+export function callDurationMs(value: FieldValue | undefined): number | null {
+  if (typeof value !== "string" || !/^\d{1,}:[0-5]\d$/.test(value)) return null;
+  const [minutes, seconds] = value.split(":").map(Number);
+  return ((minutes ?? 0) * 60 + (seconds ?? 0)) * 1000;
+}
+
+function base(record: RecordData, kind: CalendarKind) {
+  const { fields } = record;
+  return {
+    id: `${kind}:${record.id}`,
+    kind,
+    recordId: record.id,
+    locked: fields.Locked__s === true || record.$access === "read",
+    readOnly: record.$access === "read",
+    recurring: recurringOf(fields.Recurring_Activity),
+    modifiedTime: typeof fields.Modified_Time === "string" ? fields.Modified_Time : null,
+    ownerId: ownerOf(fields.Owner),
+  };
+}
+
+/** A meeting as local wall times; null when it has no drawable span. */
+export function calendarEvent(record: RecordData, timeZone: string): CalendarItem | null {
+  const { fields } = record;
+  const allDay = fields.All_day === true;
+  const startIso = text(fields.Start_DateTime);
+  const endIso = text(fields.End_DateTime);
+  const start = isoToDateTimeParts(startIso || null, timeZone, allDay);
+  const end = isoToDateTimeParts(endIso || null, timeZone, allDay);
+  if (!start.date || !end.date) return null;
+  const duration = Date.parse(endIso) - Date.parse(startIso);
+  if (duration < 0 || (duration === 0 && !allDay)) return null;
+  const item: CalendarItem = {
+    ...base(record, "meeting"),
+    title: text(fields.Event_Title),
+    start: `${start.date}T${allDay ? "00:00" : start.time}`,
+    // All-day meetings store an inclusive final day; grids use an exclusive end.
+    end: `${allDay ? addDays(end.date, 1) : end.date}T${allDay ? "00:00" : end.time}`,
+    allDay,
+    startIso,
+    endIso,
+    done: false,
+    overdue: false,
+  };
+  if (item.end > item.start) return item;
+  // Clocks went back during the meeting: it starts and ends on the same reading, or earlier.
+  // Draw its real length from the start.
+  const shown = new Date(Date.parse(`${item.start}:00Z`) + duration).toISOString();
+  return { ...item, end: shown.slice(0, 16) };
+}
+
+export function calendarCall(
+  record: RecordData,
+  timeZone: string,
+  now: number,
+): CalendarItem | null {
+  const { fields } = record;
+  const startIso = text(fields.Call_Start_Time);
+  const startAt = Date.parse(startIso);
+  if (!Number.isFinite(startAt)) return null;
+  const length = Math.max(callDurationMs(fields.Call_Duration) ?? 0, CALL_SLOT_MINUTES * MINUTE_MS);
+  const status = text(fields.Outgoing_Call_Status);
+  const done = status === "Completed" || status === "Cancelled";
+  return {
+    ...base(record, "call"),
+    title: text(fields.Subject),
+    start: wallTime(startAt, timeZone),
+    end: wallTime(startAt + length, timeZone),
+    startIso,
+    endIso: new Date(startAt + length).toISOString(),
+    done,
+    overdue: !done && (status === "Overdue" || (status === "Scheduled" && startAt < now)),
+  };
+}
+
+export function calendarTask(record: RecordData, today: string): CalendarItem | null {
+  const { fields } = record;
+  const due = text(fields.Due_Date).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return null;
+  const done = fields.Status === "Completed";
+  return {
+    ...base(record, "task"),
+    title: text(fields.Subject),
+    start: `${due}T00:00`,
+    end: `${addDays(due, 1)}T00:00`,
+    allDay: true,
+    startIso: `${due}T00:00:00.000Z`,
+    endIso: `${addDays(due, 1)}T00:00:00.000Z`,
+    done,
+    overdue: !done && due < today,
+  };
+}
+
+const FIELDS = {
+  meeting: [
+    "Event_Title",
+    "Start_DateTime",
+    "End_DateTime",
+    "All_day",
+    "Owner",
+    "Recurring_Activity",
+    "Modified_Time",
+  ],
+  call: [
+    "Subject",
+    "Call_Start_Time",
+    "Call_Duration",
+    "Outgoing_Call_Status",
+    "Owner",
+    "Modified_Time",
+  ],
+  task: [
+    "Subject",
+    "Due_Date",
+    "Status",
+    "Owner",
+    "Recurring_Activity",
+    "Modified_Time",
+    "Locked__s",
+  ],
+} as const satisfies Record<CalendarKind, readonly string[]>;
+const VIEW = { meeting: "all-meetings", call: "all-calls", task: "all-tasks" } as const;
+const OWNER: Criteria = { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } };
+
+/**
+ * Day criteria only narrow what is read: the engine compares whole days, so two days to spare on
+ * each side cover every zone, and the exact overlap is checked on the wall times.
+ */
+function rangeCriteria(kind: CalendarKind, range: { start: string; end: string }): Criteria {
+  if (kind === "task")
+    return {
+      field: "Due_Date",
+      comparator: "between",
+      value: [range.start, addDays(range.end, -1)],
+    };
+  if (kind === "call")
+    return {
+      field: "Call_Start_Time",
+      comparator: "between",
+      value: [addDays(range.start, -2), addDays(range.end, 2)],
+    };
+  return {
+    groupOperator: "and",
+    group: [
+      { field: "Start_DateTime", comparator: "less_than", value: addDays(range.end, 2) },
+      { field: "End_DateTime", comparator: "greater_than", value: addDays(range.start, -3) },
+    ],
+  };
+}
+
+async function readAll(
+  service: RecordService,
+  kind: CalendarKind,
+  filters: Criteria,
+): Promise<RecordData[]> {
+  const records: RecordData[] = [];
+  for (let page = 1; ; page++) {
+    const result = await service.list(CALENDAR_MODULE[kind], {
+      viewId: VIEW[kind],
+      page,
+      perPage: PAGE_SIZE,
+      fields: FIELDS[kind],
+      filters,
+    });
+    records.push(...result.records);
+    if (!result.moreRecords) return records;
+  }
+}
+
+function project(
+  record: RecordData,
+  kind: CalendarKind,
+  timeZone: string,
+  now: number,
+): CalendarItem | null {
+  if (kind === "meeting") return calendarEvent(record, timeZone);
+  if (kind === "call") return calendarCall(record, timeZone, now);
+  return calendarTask(record, zonedDateTime(now, timeZone).date);
+}
+
+/**
+ * The activities overlapping `[range.start, range.end)` through the record port, which applies the
+ * reader's access: records they may not see are never returned, so they are never drawn.
+ */
+export async function loadCalendarItems(
   service: RecordService,
   range: { start: string; end: string },
   timeZone: string,
-  userId?: string,
-) {
+  options: { mine: boolean; kinds: readonly CalendarKind[]; now?: number },
+): Promise<CalendarItem[]> {
   dateOrdinal(range.start);
   dateOrdinal(range.end);
-  const events: CalendarEvent[] = [];
-  for (let page = 1; ; page++) {
-    const result = await service.list("Events", {
-      viewId: "all-meetings",
-      page,
-      perPage: 100,
-      fields: ["Event_Title", "Start_DateTime", "End_DateTime", "All_day", "Owner"],
-      ...(userId
-        ? {
-            filters: {
-              field: "Owner",
-              comparator: "equal",
-              value: { token: "CURRENTUSER" },
-            } as const,
-          }
-        : {}),
-    });
-    for (const record of result.records) {
-      const event = calendarEvent(record, timeZone);
-      if (event && event.start < `${range.end}T00:00` && event.end > `${range.start}T00:00`)
-        events.push(event);
-    }
-    if (!result.moreRecords) return events;
+  const now = options.now ?? Date.now();
+  const lists = await Promise.all(
+    options.kinds.map(async (kind) => {
+      const criteria = rangeCriteria(kind, range);
+      const records = await readAll(
+        service,
+        kind,
+        options.mine ? { groupOperator: "and", group: [OWNER, criteria] } : criteria,
+      );
+      return records.flatMap((record) => {
+        const item = project(record, kind, timeZone, now);
+        return item && item.start < `${range.end}T00:00` && item.end > `${range.start}T00:00`
+          ? [item]
+          : [];
+      });
+    }),
+  );
+  return lists.flat();
+}
+
+/** Open tasks due before today and calls past their start that are still to be made. */
+export async function loadOverdueItems(
+  service: RecordService,
+  timeZone: string,
+  options: { mine: boolean; kinds: readonly CalendarKind[]; now?: number },
+): Promise<CalendarItem[]> {
+  const now = options.now ?? Date.now();
+  const today = zonedDateTime(now, timeZone).date;
+  const scoped = (criteria: Criteria): Criteria =>
+    options.mine ? { groupOperator: "and", group: [OWNER, criteria] } : criteria;
+  const lists = await Promise.all([
+    options.kinds.includes("task")
+      ? readAll(
+          service,
+          "task",
+          scoped({
+            groupOperator: "and",
+            group: [
+              { field: "Due_Date", comparator: "less_than", value: today },
+              { field: "Status", comparator: "not_equal", value: "Completed" },
+            ],
+          }),
+        ).then((records) =>
+          records.flatMap((record) => project(record, "task", timeZone, now) ?? []),
+        )
+      : [],
+    options.kinds.includes("call")
+      ? readAll(
+          service,
+          "call",
+          scoped({ field: "Outgoing_Call_Status", comparator: "equal", value: "Overdue" }),
+        ).then((records) =>
+          records.flatMap((record) => project(record, "call", timeZone, now) ?? []),
+        )
+      : [],
+  ]);
+  return lists
+    .flat()
+    .filter((item) => item.overdue)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+}
+
+/** Address state: view, date, calendar and shown activity types survive reload and Back. */
+export interface CalendarLocation {
+  view: CalendarView;
+  date: string;
+  mine: boolean;
+  kinds: readonly CalendarKind[];
+}
+
+const isDay = (value: string) => {
+  try {
+    dateOrdinal(value);
+    return true;
+  } catch {
+    return false;
   }
+};
+
+export function parseCalendarLocation(
+  params: Readonly<Record<string, string | string[] | undefined>>,
+  today: string,
+): CalendarLocation {
+  const one = (name: string) => {
+    const value = params[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const view = one("view");
+  const date = one("date") ?? "";
+  const types = one("types");
+  const kinds =
+    types === undefined
+      ? CALENDAR_KINDS
+      : CALENDAR_KINDS.filter((kind) => types.split(",").includes(kind));
+  return {
+    view: CALENDAR_VIEWS.includes(view as CalendarView) ? (view as CalendarView) : "day",
+    date: isDay(date) ? date : today,
+    mine: one("calendar") !== "all",
+    kinds,
+  };
+}
+
+export function calendarSearch(location: CalendarLocation): string {
+  const params = new URLSearchParams();
+  params.set("view", location.view);
+  params.set("date", location.date);
+  if (!location.mine) params.set("calendar", "all");
+  if (location.kinds.length !== CALENDAR_KINDS.length)
+    params.set("types", CALENDAR_KINDS.filter((kind) => location.kinds.includes(kind)).join(","));
+  return `?${params.toString()}`;
+}
+
+/**
+ * Create-form values of a picked range in `timeZone`. All-day meetings store their first and last
+ * day at midnight UTC, like the meeting form; timed ones store the instants of the wall times.
+ */
+export function selectionValues(
+  selection: CalendarSelection,
+  timeZone: string,
+): { All_day: boolean; Start_DateTime: string; End_DateTime: string } {
+  if (selection.allDay)
+    return {
+      All_day: true,
+      Start_DateTime: `${selection.startDay}T00:00:00.000Z`,
+      End_DateTime: `${selection.endDay}T00:00:00.000Z`,
+    };
+  return {
+    All_day: false,
+    Start_DateTime: new Date(wallInstant(selection.start, timeZone)).toISOString(),
+    End_DateTime: new Date(wallInstant(selection.end, timeZone)).toISOString(),
+  };
+}
+
+/**
+ * The fields to write for a move. Only the time fields change, so reminders, participants and
+ * everything else stay as they are. Null when nothing would change or the move is impossible.
+ */
+export function movePatch(
+  item: CalendarItem,
+  move: CalendarMove,
+  timeZone: string,
+): Record<string, FieldValue> | null {
+  const startAt = Date.parse(item.startIso);
+  const endAt = Date.parse(item.endIso);
+  if (move.kind === "days") {
+    if (move.days === 0) return null;
+    if (item.kind === "task") return { Due_Date: addDays(item.start.slice(0, 10), move.days) };
+    if (item.allDay)
+      return {
+        Start_DateTime: new Date(startAt + move.days * DAY_MS).toISOString(),
+        End_DateTime: new Date(endAt + move.days * DAY_MS).toISOString(),
+      };
+    // A timed item keeps its time of day on the new day, whatever the clock change in between.
+    const start = `${addDays(item.start.slice(0, 10), move.days)}${item.start.slice(10)}`;
+    return movePatch(item, { kind: "time", start }, timeZone);
+  }
+  if (item.kind === "task" || item.allDay) return null;
+  const newStart = wallInstant(move.start, timeZone);
+  if (item.kind === "call") {
+    if (move.end !== undefined) return null;
+    return newStart === startAt ? null : { Call_Start_Time: new Date(newStart).toISOString() };
+  }
+  const newEnd =
+    move.end === undefined ? newStart + (endAt - startAt) : wallInstant(move.end, timeZone);
+  if (newEnd <= newStart || (newStart === startAt && newEnd === endAt)) return null;
+  return {
+    Start_DateTime: new Date(newStart).toISOString(),
+    End_DateTime: new Date(newEnd).toISOString(),
+  };
+}
+
+/** The fields a move changed, for undo: their values before it. */
+export function undoPatch(item: CalendarItem, patch: Record<string, FieldValue>) {
+  const before: Record<string, FieldValue> = {};
+  for (const name of Object.keys(patch)) {
+    if (name === "Due_Date") before[name] = item.start.slice(0, 10);
+    else if (name === "Call_Start_Time" || name === "Start_DateTime") before[name] = item.startIso;
+    else if (name === "End_DateTime") before[name] = item.endIso;
+  }
+  return before;
 }
