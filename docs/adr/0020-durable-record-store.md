@@ -61,6 +61,12 @@ tags, history, the recycle bin and attachment metadata.
    is left out of lists and counts; changing a relation needs edit on the
    Contact, Lead, Deal or Account and view on the Product, from whichever side it is made.
 
+9. **Definitions and views.** What an organization changed about its modules (`customization`
+   entries: fields, layouts, labels, conversion mapping and their audit) and its custom views are
+   entries of the same state, so a new definition and the records it was checked against are one
+   commit. The same write queue is the single writer: a definition cannot change between the check
+   of a record and its save. Personal view state (favourites, last used view) is a table of its own.
+
 ## Limits
 
 - Several processes can write safely, but each conflict loads the organization again, and a

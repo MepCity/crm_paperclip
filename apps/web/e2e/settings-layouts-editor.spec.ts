@@ -2,11 +2,6 @@ import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
-test.skip(
-  process.env.MEP_E2E_DEV_LOGIN !== "1" || process.env.MEP_EPHEMERAL_CUSTOMIZATION !== "1",
-  "Needs the development server with ephemeral customization enabled",
-);
-
 test("admin customizes layout, reorders fields and sections, catches unreachable required field, and preserves draft on conflict", async ({
   page,
   pageErrors,
@@ -19,13 +14,13 @@ test("admin customizes layout, reorders fields and sections, catches unreachable
 
   // 1. Open Layout Editor
   await page.getByRole("button", { name: "Customize Layout" }).click();
-  await expect(page.getByRole("heading", { name: "Standard Layout" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Default Layout" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save Layout" })).toBeVisible();
 
   // 2. Section reordering and manipulation: Add a new section
   await page.getByRole("button", { name: "Add Section" }).click();
   await page.getByRole("textbox", { name: "New Section Name" }).fill("Custom Info");
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
   await expect(page.getByLabel("Section Name Custom Info")).toBeVisible();
 
   // 3. Move field within section and columns
@@ -70,8 +65,20 @@ test("admin customizes layout, reorders fields and sections, catches unreachable
   await page.getByRole("button", { name: "Save Layout" }).click();
   await expect(page.getByRole("alert")).toContainText("The layout changed since this page loaded");
 
-  // Draft is preserved
+  // The draft is kept, and saves on the refreshed definition.
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByLabel("Section Name Custom Info")).toBeVisible();
+  await page.getByLabel("Section of Phone").selectOption({ label: "Custom Info" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Save Layout" }).click();
+    await expect(page.getByRole("status")).toContainText("Layout saved", { timeout: 2_000 });
+  }).toPass();
+  await page.reload();
+  await page.getByRole("button", { name: "Customize Layout" }).click();
+  await expect(page.getByLabel("Section of Phone").locator("option:checked")).toHaveText(
+    "Custom Info",
+  );
 
   ignoreFailedResponses(pageErrors, [400, 409]);
 });

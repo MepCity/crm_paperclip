@@ -49,8 +49,8 @@ are emitted; the captures do not justify synthesizing the remaining properties.
 | module | `modules[].api_name`, `singular_label`, `plural_label`, `business_card_fields[]{api_name}` | Other module properties, identifiers, profiles, permissions, embedded views and related lists |
 | fields | `fields[].api_name`, `field_label`, `data_type`, `system_mandatory`, `read_only`, `mass_update`, `unique`, `view_type{view,edit,create,quick_create}`, optional `length`, `pick_list_values[]{display_value,actual_value}`, `lookup.module.api_name` | Field IDs, permissions, other UI flags, dependencies, currency settings, category objects and other configuration |
 | layouts | `layouts[].sections[]{display_label,column_count,fields[]}` and interim `columns[][]`; fields use the field codec | Layout ID/name, section API name/ID, profiles, layout-specific field/UI flags |
-| views | `custom_views[]{id,name,system_defined,default}`, `info{per_page,count,page,more_records,default}` | Access/share/favorite/pin/history and translation properties, field IDs |
-| view | `custom_views[]{id,name,system_defined,default,fields[]{api_name},criteria,sort_by,sort_order}` | Access/share/favorite/pin/history and field identifiers |
+| views | `custom_views[]{id,name,system_defined,default}`, `info{per_page,count,page,more_records,default}`; per view also `category`, `editable`, `access_type`, `shared_to[]`, `created_by`, `modified_by`, `favorite`, `user_default`, `last_accessed_time` | Pin/history and translation properties, field IDs |
+| view | `custom_views[]{id,name,system_defined,default,fields[]{api_name},criteria,sort_by,sort_order}` and the sharing and favourite keys of `views`; `criteria_hidden` marks conditions on a field the reader may not see | Pin/history and field identifiers |
 | bulk | `data[]{id,<field API names>}`, `info{per_page,count,page,sort_by,sort_order,more_records}` | All `$` flags/properties and port-absent row fields |
 | count | `count` | None |
 | record | Singleton `data[]{id,<field API names>}` | All `$` flags/properties and port-absent row fields |
@@ -139,7 +139,7 @@ or layout are server errors, not caller validation errors.
 Every key in the spec tables other than the emitted subset above is omitted.
 Criteria `type` and `$disrupted` have no port representation and are not emitted.
 The port has no module, field, section or layout configuration identifiers,
-permission flags, profile settings, pin/wrap/favorite settings, share/history
+permission flags, profile settings, pin/wrap settings, history
 metadata, record `$` properties, translations, reference display names (except
 members), or user preference/status model. No constant, empty object or null is
 substituted for that missing information. `Tag` stays the port's text/null value;
