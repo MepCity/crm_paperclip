@@ -4,9 +4,11 @@ import type { Criteria, FieldValue, ModuleApiName, RecordData } from "@crm/core/
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import {
+  useAccountChildren,
   useCreateRecord,
   useDeleteRecords,
   useRecordList,
@@ -14,6 +16,7 @@ import {
   useUsers,
   useViews,
 } from "@/lib/api/client/hooks";
+import { referenceCriteria } from "@/lib/records/parent-activities";
 import {
   NoteAttachmentList,
   useNoteAttachments,
@@ -129,14 +132,28 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     () => views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id ?? null,
     [views.data],
   );
+  // An account can also list the notes of its contacts and deals.
+  const [showAll, setShowAll] = useState(false);
+  const rollUpFrom = parentModule === "Accounts" && showAll ? parentRecord.id : null;
+  const contacts = useAccountChildren("Contacts", rollUpFrom);
+  const deals = useAccountChildren("Deals", rollUpFrom);
+  const parents = useMemo(
+    () =>
+      rollUpFrom === null
+        ? []
+        : [
+            ...contacts.map((child) => ({ child, title: "Contacts" as const })),
+            ...deals.map((child) => ({ child, title: "Deals" as const })),
+          ].slice(0, 499),
+    [rollUpFrom, contacts, deals],
+  );
   const filters = useMemo(
     () =>
-      ({
-        field: "Parent_Id",
-        comparator: "equal",
-        value: { module: parentModule, id: parentRecord.id },
-      }) as Criteria,
-    [parentModule, parentRecord.id],
+      referenceCriteria("Parent_Id", [
+        { module: parentModule, id: parentRecord.id },
+        ...parents.map(({ child }) => child),
+      ]),
+    [parentModule, parentRecord.id, parents],
   );
   const query = useMemo(
     () => ({ viewId: viewId ?? "pending", page: 1, perPage: PAGE_SIZE, filters }),
@@ -159,11 +176,11 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
   }, []);
 
   useEffect(() => {
-    if (parentRecord.id || viewId) {
+    if (filters && (parentRecord.id || viewId)) {
       setPageCount(1);
       setExtraPages(new Map());
     }
-  }, [parentRecord.id, viewId]);
+  }, [parentRecord.id, viewId, filters]);
 
   const [sort, setSort] = useState<NoteSortOrder>("recentLast");
   const [composing, setComposing] = useState(false);
@@ -213,6 +230,9 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     const label = parentLabel(parentModule, parentRecord);
     const href = recordPath(parentModule, parentRecord.id);
     return records.map((record) => {
+      const at = record.fields.Parent_Id;
+      const atId = at && typeof at === "object" && "id" in at ? at.id : null;
+      const under = parents.find(({ child }) => child.id === atId);
       const by = record.fields.Created_By ?? record.fields.Owner;
       const id = by && typeof by === "object" && "id" in by ? String(by.id) : text(by);
       const name =
@@ -223,8 +243,8 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         id: record.id,
         title: text(record.fields.Note_Title),
         body: <NoteContent html={text(record.fields.Note_Content) ?? ""} />,
-        parentLabel: label,
-        parentHref: href,
+        parentLabel: under ? [under.title, under.child.name].filter(Boolean).join(": ") : label,
+        parentHref: under ? recordPath(under.title, under.child.id) : href,
         createdAt: text(record.fields.Created_Time) ?? new Date(0).toISOString(),
         attachments: (
           <NoteAttachmentList noteId={record.id} uploadError={uploadErrors[record.id]} />
@@ -234,7 +254,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         canDelete: true,
       };
     });
-  }, [records, users.data, parentModule, parentRecord, recordPath, uploadErrors]);
+  }, [records, users.data, parentModule, parentRecord, recordPath, uploadErrors, parents]);
 
   const fail = useCallback((e: unknown) => {
     setError(e instanceof Error && e.message ? e.message : "Unable to save the note.");
@@ -316,6 +336,9 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
             onLoaded={handlePageLoaded}
           />
         ))}
+      {parentModule === "Accounts" ? (
+        <Checkbox isSelected={showAll} onChange={setShowAll} label={copy("Show all Notes")} />
+      ) : null}
       <NoteList
         items={items}
         sort={sort}

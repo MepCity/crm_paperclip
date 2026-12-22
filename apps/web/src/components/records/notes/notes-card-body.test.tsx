@@ -9,11 +9,14 @@ const state = vi.hoisted(() => ({
   created: [] as unknown[],
   updated: [] as unknown[],
   deleted: [] as unknown[],
+  // One stable list, as the real hook returns.
+  children: [],
 }));
 
 vi.mock("@/lib/api/client/hooks", () => {
   return {
     useViews: () => ({ data: [{ id: "v1", isDefault: true }], isLoading: false, isError: false }),
+    useAccountChildren: () => state.children,
     useUsers: () => ({ data: [{ userId: "u1", name: "Alex Morgan" }] }),
     useRecordList: (_module?: string, query?: { page?: number; perPage?: number }) => {
       const page = query?.page ?? 1;

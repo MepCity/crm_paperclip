@@ -8,7 +8,9 @@ const api = vi.hoisted(() => ({
   useViews: vi.fn(),
   useAllRecordPages: vi.fn(),
   useUsers: vi.fn(),
+  useAccountChildren: () => noChildren,
 }));
+const noChildren = vi.hoisted(() => []);
 vi.mock("@/lib/api/client/hooks", () => api);
 
 const modules = ["Tasks", "Events", "Calls"] as const;

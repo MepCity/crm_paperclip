@@ -1,10 +1,15 @@
 "use client";
 
 import { formatDate, formatDateTime } from "@crm/core/format";
-import type { FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
+import type {
+  FieldValue,
+  ModuleApiName,
+  ModuleRecordReference,
+  RecordData,
+} from "@crm/core/records";
 import { activityState } from "@crm/core/records/activities";
 import { useEffect, useMemo, useState } from "react";
-import { useAllRecordPages, useUsers, useViews } from "@/lib/api/client/hooks";
+import { useAccountChildren, useAllRecordPages, useUsers, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import {
   type ActivityKind,
@@ -31,15 +36,20 @@ export interface ParentActivitiesResult {
   closedCount: number;
 }
 
-function useActivityList(module: ModuleApiName, parentModule: string, parentId: string) {
+function useActivityList(
+  module: ModuleApiName,
+  parentModule: string,
+  parentId: string,
+  children: readonly ModuleRecordReference[],
+) {
   const views = useViews(module);
   const viewId = useMemo(
     () => views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id ?? null,
     [views.data],
   );
   const filters = useMemo(
-    () => parentActivityCriteria(parentModule, parentId),
-    [parentModule, parentId],
+    () => parentActivityCriteria(parentModule, parentId, children),
+    [parentModule, parentId, children],
   );
   const query = useMemo(
     () => ({ viewId: viewId ?? "pending", perPage: PAGE_SIZE, filters: filters ?? undefined }),
@@ -59,9 +69,11 @@ export function useParentActivities(
   parentId: string,
   recordPath: (module: ModuleApiName, id: string) => string,
 ): ParentActivitiesResult {
-  const tasks = useActivityList("Tasks", parentModule, parentId);
-  const meetings = useActivityList("Events", parentModule, parentId);
-  const calls = useActivityList("Calls", parentModule, parentId);
+  // An account also shows the activities of its deals.
+  const deals = useAccountChildren("Deals", parentModule === "Accounts" ? parentId : null);
+  const tasks = useActivityList("Tasks", parentModule, parentId, deals);
+  const meetings = useActivityList("Events", parentModule, parentId, deals);
+  const calls = useActivityList("Calls", parentModule, parentId, deals);
   const users = useUsers();
   const parts = [tasks, meetings, calls];
   const isLoading = parts.some((part) => part.isLoading) || users.isLoading;

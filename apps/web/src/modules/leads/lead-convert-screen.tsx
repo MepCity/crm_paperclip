@@ -1,9 +1,19 @@
 "use client";
 
 import { ValidationError } from "@crm/core/errors";
-import type { ConvertLeadInput, ConvertTarget, ModuleApiName } from "@crm/core/records";
+import type {
+  ConvertLeadInput,
+  ConvertTarget,
+  FieldDefinition,
+  FieldValue,
+  ModuleApiName,
+  ModuleRecordReference,
+} from "@crm/core/records";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FieldInput } from "@/components/records/form/field-input";
+import { validationLookupMessage } from "@/components/records/form/form-validation";
+import { SelectUserDialog } from "@/components/records/form/select-user-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -14,65 +24,39 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
-import {
-  useConvertLead,
-  useModule,
-  useRecord,
-  useRecordList,
-  useUsers,
-  useViews,
-} from "@/lib/api/client/hooks";
+import { useConvertLead, useModule, useRecord, useUsers } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { ConvertedLeadNotice } from "./converted-lead-notice";
+import { type LeadMatch, useLeadMatches } from "./lead-matches";
 
 type Mode = "new" | "existing";
+const NO_ROLE = "-None-";
+const asReference = (value: FieldValue): ModuleRecordReference | null =>
+  value && typeof value === "object" && "module" in value && "id" in value
+    ? (value as ModuleRecordReference)
+    : null;
 type DealErrors = Partial<Record<"Deal_Name" | "Closing_Date" | "Stage", string>>;
 
-function ExistingRecordSelect({
-  module,
+const lookupField = (module: ModuleApiName, label: string, required = true): FieldDefinition => ({
+  apiName: `convert-${module}`,
   label,
-  selectedId,
-  onChange,
-  errorMessage,
-}: {
-  module: ModuleApiName;
-  label: string;
-  selectedId: string | null;
-  onChange: (id: string | null) => void;
-  errorMessage?: string;
-}) {
-  const t = useUiTranslations();
-  const views = useViews(module);
-  const viewId = views.data?.find((view) => view.isDefault)?.id ?? "";
-  const list = useRecordList(
-    module,
-    { viewId, page: 1, perPage: 50, fields: ["id"] },
-    { enabled: Boolean(viewId) },
-  );
-  const items = (list.data?.records ?? []).map((record) => ({
-    id: record.id,
-    name: String(record.fields.Account_Name ?? record.fields.Full_Name ?? record.id),
-  }));
-  return (
-    <Select
-      label={label}
-      items={items}
-      selectedKey={selectedId}
-      onSelectionChange={(key) => onChange(key === null ? null : String(key))}
-      errorMessage={errorMessage}
-      isInvalid={Boolean(errorMessage)}
-      placeholder={t("records.convert.selectRecord")}
-    >
-      {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-    </Select>
-  );
-}
+  dataType: "lookup",
+  lookup: { module },
+  required,
+  readOnly: false,
+  unique: false,
+  massUpdate: false,
+  views: { view: true, create: true, edit: true, quickCreate: false },
+});
 
 function TargetChoice({
   module,
   mode,
   onMode,
   name,
-  existingId,
+  matches,
+  matchReason,
+  existing,
   onExisting,
   existingError,
 }: {
@@ -80,8 +64,10 @@ function TargetChoice({
   mode: Mode;
   onMode: (mode: Mode) => void;
   name: string;
-  existingId: string | null;
-  onExisting: (id: string | null) => void;
+  matches: readonly LeadMatch[];
+  matchReason: string;
+  existing: FieldValue;
+  onExisting: (value: FieldValue) => void;
   existingError?: string;
 }) {
   const t = useUiTranslations();
@@ -92,7 +78,30 @@ function TargetChoice({
       : t("records.convert.createNewContact");
   return (
     <div className="flex flex-col gap-2" data-convert-target={module}>
-      {expanded ? (
+      {matches.length ? (
+        <div role="status" data-convert-matches className="flex flex-col items-start gap-1 text-md">
+          <span>{matchReason}</span>
+          {matches.map((match) => (
+            <Button
+              key={match.reference.id}
+              variant="ghost"
+              size="compact"
+              className="px-0 text-primary"
+              onPress={() => {
+                onMode("existing");
+                onExisting(match.reference);
+              }}
+            >
+              {t("records.convert.useExisting", {
+                name: match.detail
+                  ? `${match.reference.name} (${match.detail})`
+                  : (match.reference.name ?? ""),
+              })}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {expanded || matches.length || mode === "existing" ? (
         <RadioGroup
           label={
             module === "Accounts" ? t("records.convert.account") : t("records.convert.contact")
@@ -118,21 +127,23 @@ function TargetChoice({
             className="rounded-[3px] bg-(--color-control-border) px-2 font-normal"
             data-convert-chip
           >
-            {name}
+            {name || "—"}
           </Button>
         </div>
       ) : (
-        <ExistingRecordSelect
-          module={module}
-          label={
-            module === "Accounts"
-              ? t("records.convert.existingAccount")
-              : t("records.convert.existingContact")
-          }
-          selectedId={existingId}
-          onChange={onExisting}
-          errorMessage={existingError}
-        />
+        <div className="w-[390px]">
+          <FieldInput
+            field={lookupField(
+              module,
+              module === "Accounts"
+                ? t("records.convert.existingAccount")
+                : t("records.convert.existingContact"),
+            )}
+            value={existing}
+            onChange={onExisting}
+            errorMessage={existingError}
+          />
+        </div>
       )}
     </div>
   );
@@ -143,12 +154,18 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const router = useRouter();
   const lead = useRecord("Leads", recordId);
   const dealModule = useModule("Deals");
+  const roleModule = useModule("Contact_Roles");
   const users = useUsers();
+  const matches = useLeadMatches(lead.data);
   const convert = useConvertLead();
   const [accountMode, setAccountMode] = useState<Mode>("new");
   const [contactMode, setContactMode] = useState<Mode>("new");
-  const [accountId, setAccountId] = useState<string | null>(null);
-  const [contactId, setContactId] = useState<string | null>(null);
+  const [existingAccount, setExistingAccount] = useState<FieldValue>(null);
+  const [existingContact, setExistingContact] = useState<FieldValue>(null);
+  const [campaign, setCampaign] = useState<FieldValue>(null);
+  const [contactRole, setContactRole] = useState(NO_ROLE);
+  const [pickedOwner, setPickedOwner] = useState<string | null>(null);
+  const [ownerPickerOpen, setOwnerPickerOpen] = useState(false);
   const [withDeal, setWithDeal] = useState(false);
   const [amount, setAmount] = useState<number | null>(null);
   const [dealName, setDealName] = useState<string | null>(null);
@@ -162,14 +179,49 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const fields = lead.data?.fields;
   const company = String(fields?.Company ?? "");
   const fullName = String(fields?.Full_Name ?? "");
-  const ownerId = typeof fields?.Owner === "string" ? fields.Owner : null;
+  const leadOwnerId = typeof fields?.Owner === "string" ? fields.Owner : null;
+  const ownerId = pickedOwner ?? leadOwnerId;
   const ownerName = users.data?.find((user) => user.userId === ownerId)?.name ?? ownerId ?? "";
   const stageOptions = useMemo(
     () => dealModule.data?.fields.find((field) => field.apiName === "Stage")?.picklist ?? [],
     [dealModule.data],
   );
+  const roleOptions = useMemo(
+    () => [
+      { storedValue: NO_ROLE, displayValue: t("records.convert.noRole") },
+      ...(
+        roleModule.data?.fields.find((field) => field.apiName === "Contact_Role")?.picklist ?? []
+      ).filter((option) => option.storedValue !== NO_ROLE),
+    ],
+    [roleModule.data, t],
+  );
+  const campaignLabel = t("records.convert.campaignSource");
+  const [campaignInvalid, setCampaignInvalid] = useState<string>();
   const effectiveStage = stage ?? stageOptions[0]?.storedValue ?? "";
   const effectiveDealName = dealName ?? company;
+
+  const chooseContact = (value: FieldValue) => {
+    setExistingContact(value);
+    const contactAccount = value
+      ? matches.contacts.find((match) => match.reference.id === asReference(value)?.id)?.account
+      : null;
+    // An existing contact keeps its own account, so do not create a second one next to it.
+    if (contactAccount && !accountTouched.current) {
+      setAccountMode("existing");
+      setExistingAccount(contactAccount);
+    }
+  };
+  const accountTouched = useRef(false);
+  const contactTouched = useRef(false);
+  // Emails are unique on contacts: with a known email a new contact cannot be created.
+  const knownContact = matches.contactByEmail ? matches.contacts[0]?.reference : undefined;
+  const offered = useRef(chooseContact);
+  offered.current = chooseContact;
+  useEffect(() => {
+    if (!knownContact || contactTouched.current) return;
+    setContactMode("existing");
+    offered.current(knownContact);
+  }, [knownContact]);
 
   if (lead.isError)
     return (
@@ -180,43 +232,57 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   if (!fields) return <div className="p-8 text-md text-text-muted">Loading…</div>;
 
   const cancel = () => router.push(leadPath);
-  const converted = fields.Converted__s === true;
+  if (lead.data && fields.Converted__s === true && !convert.isPending && !convert.isSuccess)
+    return <ConvertedLeadNotice orgSlug={orgSlug} lead={lead.data} />;
 
   const submit = async () => {
+    if (convert.isPending || convert.isSuccess) return;
     setFormError(null);
+    const accountId = asReference(existingAccount)?.id ?? null;
+    const contactId = asReference(existingContact)?.id ?? null;
     const nextDealErrors: DealErrors = {};
     if (withDeal) {
       if (!effectiveDealName.trim()) nextDealErrors.Deal_Name = "Deal Name is required.";
       if (!closingDate) nextDealErrors.Closing_Date = "Closing Date is required.";
       if (!effectiveStage) nextDealErrors.Stage = "Stage is required.";
     }
+    const campaignError =
+      withDeal && typeof campaign === "string" ? validationLookupMessage(campaignLabel) : undefined;
+    setCampaignInvalid(campaignError);
     const nextExisting = {
       ...(accountMode === "existing" && !accountId
-        ? { account: "Choose an account to convert into." }
+        ? { account: t("records.convert.accountRequired") }
         : {}),
       ...(contactMode === "existing" && !contactId
-        ? { contact: "Choose a contact to convert into." }
+        ? { contact: t("records.convert.contactRequired") }
         : {}),
     };
     setDealErrors(nextDealErrors);
     setExistingErrors(nextExisting);
-    if (Object.keys(nextDealErrors).length || Object.keys(nextExisting).length) return;
+    if (Object.keys(nextDealErrors).length || Object.keys(nextExisting).length || campaignError)
+      return;
 
+    const ownerInput: Record<string, FieldValue> =
+      pickedOwner && pickedOwner !== leadOwnerId ? { Owner: pickedOwner } : {};
     const target = (mode: Mode, id: string | null): ConvertTarget =>
-      mode === "existing" && id ? { reuseId: id } : { create: {} };
+      mode === "existing" && id ? { reuseId: id } : { create: ownerInput };
     const input: ConvertLeadInput = {
-      account: target(accountMode, accountId),
+      // Without a company there is nothing to name a new account after.
+      ...(accountMode === "existing" || company ? { account: target(accountMode, accountId) } : {}),
       contact: target(contactMode, contactId),
       ...(withDeal
         ? {
             deal: {
               create: {
+                ...ownerInput,
                 Deal_Name: effectiveDealName.trim(),
                 Closing_Date: closingDate,
                 Stage: effectiveStage,
                 ...(amount === null ? {} : { Amount: amount }),
+                ...(asReference(campaign) ? { Campaign_Source: campaign } : {}),
               },
             },
+            ...(contactRole === NO_ROLE ? {} : { contactRole }),
           }
         : {}),
     };
@@ -257,11 +323,6 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
             void submit();
           }}
         >
-          {converted ? (
-            <p role="alert" className="text-md text-danger">
-              This lead is already converted.
-            </p>
-          ) : null}
           {formError ? (
             <p role="alert" data-convert-error className="text-md text-danger">
               {formError}
@@ -270,19 +331,41 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
           <TargetChoice
             module="Accounts"
             mode={accountMode}
-            onMode={setAccountMode}
+            onMode={(mode) => {
+              accountTouched.current = true;
+              setAccountMode(mode);
+            }}
             name={company}
-            existingId={accountId}
-            onExisting={setAccountId}
+            matches={matches.accounts}
+            matchReason={t("records.convert.accountExists", { name: company })}
+            existing={existingAccount}
+            onExisting={(value) => {
+              accountTouched.current = true;
+              setExistingAccount(value);
+              setExistingErrors((previous) => ({ ...previous, account: undefined }));
+            }}
             existingError={existingErrors.account}
           />
           <TargetChoice
             module="Contacts"
             mode={contactMode}
-            onMode={setContactMode}
+            onMode={(mode) => {
+              contactTouched.current = true;
+              setContactMode(mode);
+            }}
             name={fullName}
-            existingId={contactId}
-            onExisting={setContactId}
+            matches={matches.contacts}
+            matchReason={
+              matches.contactByEmail
+                ? t("records.convert.contactEmailExists", { email: String(fields.Email ?? "") })
+                : t("records.convert.contactNameExists", { name: fullName })
+            }
+            existing={existingContact}
+            onExisting={(value) => {
+              contactTouched.current = true;
+              chooseContact(value);
+              setExistingErrors((previous) => ({ ...previous, contact: undefined }));
+            }}
             existingError={existingErrors.contact}
           />
           <Checkbox
@@ -326,6 +409,23 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
               >
                 {(item) => <SelectItem id={item.id}>{item.displayValue}</SelectItem>}
               </Select>
+              <FieldInput
+                field={lookupField("Campaigns", campaignLabel, false)}
+                value={campaign}
+                onChange={(value) => {
+                  setCampaign(value);
+                  setCampaignInvalid(undefined);
+                }}
+                errorMessage={campaignInvalid}
+              />
+              <Select
+                label={t("records.convert.contactRole")}
+                items={roleOptions.map((option) => ({ ...option, id: option.storedValue }))}
+                selectedKey={contactRole}
+                onSelectionChange={(key) => setContactRole(key === null ? NO_ROLE : String(key))}
+              >
+                {(item) => <SelectItem id={item.id}>{item.displayValue}</SelectItem>}
+              </Select>
             </div>
           ) : null}
           <div className="mb-10 flex w-[220px] items-end gap-2">
@@ -334,7 +434,12 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
               value={ownerName}
               isReadOnly
             />
-            <Button variant="icon" aria-label={t("records.list.openOwnerPicker")} isDisabled>
+            <Button
+              variant="icon"
+              aria-label={t("records.list.openOwnerPicker")}
+              isDisabled={!users.data?.length}
+              onPress={() => setOwnerPickerOpen(true)}
+            >
               <Icons.users aria-hidden className="size-4" />
             </Button>
           </div>
@@ -343,7 +448,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
               type="submit"
               variant="recordPrimary"
               size="record"
-              isDisabled={converted || convert.isPending}
+              isDisabled={convert.isPending || convert.isSuccess}
             >
               {t("records.convert.convertButton")}
             </Button>
@@ -352,6 +457,33 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
             </Button>
           </div>
         </form>
+        {ownerPickerOpen ? (
+          <SelectUserDialog
+            title={t("records.dialogs.selectUser")}
+            searchLabel={t("records.list.searchUsers")}
+            searchPlaceholder={t("records.list.searchUsers")}
+            selectedUserLabel="Selected User:"
+            selectColumnLabel="Select"
+            columnUserName="User Name"
+            columnAvatarLabel="Avatar"
+            columnRole="Role"
+            columnEmail="Email"
+            columnProfile="Profile"
+            cancelLabel={t("common.actions.cancel")}
+            doneLabel="Done"
+            users={(users.data ?? []).map((user) => ({
+              id: user.userId,
+              name: user.name,
+              email: user.email,
+            }))}
+            selectedId={ownerId ?? ""}
+            onCancel={() => setOwnerPickerOpen(false)}
+            onDone={(id) => {
+              setPickedOwner(id);
+              setOwnerPickerOpen(false);
+            }}
+          />
+        ) : null}
       </div>
       <aside className="mt-[52px] w-[300px] shrink-0 border-l border-panel-border px-4 py-2">
         <h2 className="text-md font-semibold">{t("records.convert.quickLinks")}</h2>
