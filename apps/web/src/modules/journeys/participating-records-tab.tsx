@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { interfaceFormat } from "@/modules/setup/interface-format";
 import { fetchJourneyInstances, fetchJourneyTransitionLog } from "./api";
 import type {
   JourneyInstanceSummary,
@@ -32,7 +33,7 @@ export function ParticipatingRecordsTab({
   transitions,
 }: ParticipatingRecordsTabProps) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
+  const orgFormat = interfaceFormat(useFormat());
   const { timeZone } = orgFormat;
 
   const [instances, setInstances] = useState<JourneyInstanceSummary[]>([]);
@@ -134,7 +135,7 @@ export function ParticipatingRecordsTab({
           {/* State Filter */}
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-muted-foreground font-semibold">
-              {t("modules.journeys.participants.filterState") || "State"}:
+              {t("modules.journeys.participants.filterState")}:
             </span>
             <select
               value={stateFilter}
@@ -142,9 +143,7 @@ export function ParticipatingRecordsTab({
               className="px-2.5 py-1.5 rounded-md border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary focus:border-primary"
               data-testid="participants-filter-state"
             >
-              <option value="all">
-                {t("modules.journeys.participants.allStates") || "All States"}
-              </option>
+              <option value="all">{t("modules.journeys.participants.allStates")}</option>
               {states.map((st) => (
                 <option key={st.id} value={st.id}>
                   {st.name}
@@ -156,7 +155,7 @@ export function ParticipatingRecordsTab({
           {/* Status Filter */}
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-muted-foreground font-semibold">
-              {t("modules.journeys.participants.filterStatus") || "Status"}:
+              {t("modules.journeys.participants.filterStatus")}:
             </span>
             <select
               value={statusFilter}
@@ -164,20 +163,18 @@ export function ParticipatingRecordsTab({
               className="px-2.5 py-1.5 rounded-md border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary focus:border-primary"
               data-testid="participants-filter-status"
             >
-              <option value="all">
-                {t("modules.journeys.participants.allStatuses") || "All Statuses"}
-              </option>
-              <option value="active">Active</option>
-              <option value="completed">Completed</option>
-              <option value="exited">Exited</option>
-              <option value="stopped">Stopped</option>
+              <option value="all">{t("modules.journeys.participants.allStatuses")}</option>
+              <option value="active">{t("modules.journeys.reports.active")}</option>
+              <option value="completed">{t("modules.journeys.reports.completed")}</option>
+              <option value="exited">{t("modules.journeys.reports.exited")}</option>
+              <option value="stopped">{t("modules.journeys.reports.stopped")}</option>
             </select>
           </div>
 
           {/* Entry Date Filter */}
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-muted-foreground font-semibold">
-              {t("modules.journeys.participants.filterEntryDate") || "Entry Date"}:
+              {t("modules.journeys.participants.filterEntryDate")}:
             </span>
             <select
               value={entryDateFilter}
@@ -185,17 +182,17 @@ export function ParticipatingRecordsTab({
               className="px-2.5 py-1.5 rounded-md border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary focus:border-primary"
               data-testid="participants-filter-entry-date"
             >
-              <option value="all">All Dates</option>
-              <option value="today">Today</option>
-              <option value="7d">Last 7 Days</option>
-              <option value="30d">Last 30 Days</option>
+              <option value="all">{t("setup.journeys.participants.allDates")}</option>
+              <option value="today">{t("setup.journeys.participants.today")}</option>
+              <option value="7d">{t("setup.journeys.participants.last7Days")}</option>
+              <option value="30d">{t("setup.journeys.participants.last30Days")}</option>
             </select>
           </div>
 
           {/* Deadline Filter */}
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-muted-foreground font-semibold">
-              {t("modules.journeys.participants.filterDeadline") || "Deadline"}:
+              {t("modules.journeys.participants.filterDeadline")}:
             </span>
             <select
               value={deadlineFilter}
@@ -205,15 +202,15 @@ export function ParticipatingRecordsTab({
               className="px-2.5 py-1.5 rounded-md border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary focus:border-primary"
               data-testid="participants-filter-deadline"
             >
-              <option value="all">All Deadlines</option>
-              <option value="has_deadline">Has Deadline</option>
-              <option value="no_deadline">No Deadline</option>
+              <option value="all">{t("setup.journeys.participants.allDeadlines")}</option>
+              <option value="has_deadline">{t("setup.journeys.participants.hasDeadline")}</option>
+              <option value="no_deadline">{t("setup.journeys.participants.noDeadline")}</option>
             </select>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span>Total: {total}</span>
+          <span>{t("setup.journeys.participants.total", { total })}</span>
           <Button
             variant="secondary"
             size="sm"
@@ -222,7 +219,7 @@ export function ParticipatingRecordsTab({
             className="flex items-center gap-1 text-xs"
           >
             <RotateCw className="size-3" />
-            Refresh
+            {t("setup.journeys.participants.refresh")}
           </Button>
         </div>
       </div>
@@ -244,30 +241,20 @@ export function ParticipatingRecordsTab({
             className="py-16 text-center text-sm text-muted-foreground"
             data-testid="participants-empty"
           >
-            {t("modules.journeys.participants.empty") || "No participating records found."}
+            {t("modules.journeys.participants.empty")}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs" data-testid="participants-table">
               <thead className="bg-muted/40 border-b border-border text-muted-foreground uppercase tracking-wider font-semibold">
                 <tr>
-                  <th className="px-4 py-3">
-                    {t("modules.journeys.participants.colRecord") || "Record"}
-                  </th>
-                  <th className="px-4 py-3">
-                    {t("modules.journeys.participants.colState") || "Current State"}
-                  </th>
-                  <th className="px-4 py-3">
-                    {t("modules.journeys.participants.colEnteredAt") || "Entered At"}
-                  </th>
-                  <th className="px-4 py-3">
-                    {t("modules.journeys.participants.colDeadline") || "Deadline"}
-                  </th>
-                  <th className="px-4 py-3">
-                    {t("modules.journeys.participants.colStatus") || "Status"}
-                  </th>
+                  <th className="px-4 py-3">{t("modules.journeys.participants.colRecord")}</th>
+                  <th className="px-4 py-3">{t("modules.journeys.participants.colState")}</th>
+                  <th className="px-4 py-3">{t("modules.journeys.participants.colEnteredAt")}</th>
+                  <th className="px-4 py-3">{t("modules.journeys.participants.colDeadline")}</th>
+                  <th className="px-4 py-3">{t("modules.journeys.participants.colStatus")}</th>
                   <th className="px-4 py-3 text-right">
-                    {t("modules.journeys.participants.colActions") || "Actions"}
+                    {t("modules.journeys.participants.colActions")}
                   </th>
                 </tr>
               </thead>
@@ -331,7 +318,7 @@ export function ParticipatingRecordsTab({
                         data-testid={`view-log-button-${inst.id}`}
                         className="text-xs py-1 px-2.5"
                       >
-                        {t("modules.journeys.participants.viewLog") || "Transition Log"}
+                        {t("modules.journeys.participants.viewLog")}
                       </Button>
                     </td>
                   </tr>
@@ -353,7 +340,7 @@ export function ParticipatingRecordsTab({
         <div data-testid="transition-log-dialog" className="flex flex-col gap-4">
           <div className="flex items-center justify-between pb-3 border-b border-border">
             <h2 id="transition-log-title" className="text-base font-semibold text-foreground">
-              {t("modules.journeys.participants.logModalTitle") || "Transition Log"}
+              {t("modules.journeys.participants.logModalTitle")}
               {activeInstance && (
                 <span className="text-xs text-muted-foreground ml-2 font-mono">
                   ({activeInstance.recordModule}: {activeInstance.recordId})
@@ -366,7 +353,7 @@ export function ParticipatingRecordsTab({
               onPress={() => setLogModalOpen(false)}
               data-testid="close-log-modal"
             >
-              {t("modules.journeys.participants.close") || "Close"}
+              {t("modules.journeys.participants.close")}
             </Button>
           </div>
 
@@ -383,23 +370,19 @@ export function ParticipatingRecordsTab({
               className="py-10 text-center text-sm text-muted-foreground"
               data-testid="log-empty"
             >
-              {t("modules.journeys.participants.noLogs") || "No transitions executed yet."}
+              {t("modules.journeys.participants.noLogs")}
             </div>
           ) : (
             <div className="overflow-x-auto max-h-96">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground font-semibold">
-                    <th className="pb-2">
-                      {t("modules.journeys.participants.colTransitionName") || "Transition"}
+                    <th className="pb-2">{t("modules.journeys.participants.colTransitionName")}</th>
+                    <th className="pb-2">{t("modules.journeys.participants.colResult")}</th>
+                    <th className="pb-2">{t("modules.journeys.participants.colExecutedAt")}</th>
+                    <th className="pb-2 text-right">
+                      {t("setup.journeys.participants.colDetails")}
                     </th>
-                    <th className="pb-2">
-                      {t("modules.journeys.participants.colResult") || "Result"}
-                    </th>
-                    <th className="pb-2">
-                      {t("modules.journeys.participants.colExecutedAt") || "Executed At"}
-                    </th>
-                    <th className="pb-2 text-right">Details</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

@@ -21,6 +21,7 @@ import { formatSize } from "@/modules/documents/file-types";
 import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
 import { createHttpTemplatesPort } from "@/modules/email-templates/http-port";
 import type { EmailTemplateItem, EmailTemplatesPort } from "@/modules/email-templates/port";
+import { interfaceFormat } from "@/modules/setup/interface-format";
 import { resolveAllowedType } from "../../../../../../packages/core/src/attachments/file-policy";
 import { htmlToPlainText } from "../../../../../../packages/core/src/mail/html-text";
 import { parseRecipientList } from "../../../../../../packages/core/src/mail/recipient-list";
@@ -124,7 +125,7 @@ function ComposeWindow({
   draft: MailDraft | null;
 }) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
+  const orgFormat = interfaceFormat(useFormat());
   const titleId = useId();
   const [id] = useState(() => draft?.id ?? crypto.randomUUID());
   const about = draft ? draft.record : (record ?? null);

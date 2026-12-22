@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { interfaceFormat } from "@/modules/setup/interface-format";
 import { htmlToPlainText } from "../../../../../../packages/core/src/mail/html-text";
 import {
   createHttpDraftsPort,
@@ -57,7 +58,7 @@ export function DraftList({
   onOpen: (id: string) => void;
 }) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
+  const orgFormat = interfaceFormat(useFormat());
   if (state.status !== "ready") {
     return (
       <div role={state.status === "error" ? "alert" : "status"}>

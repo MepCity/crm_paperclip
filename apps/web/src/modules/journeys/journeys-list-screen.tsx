@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { interfaceFormat } from "@/modules/setup/interface-format";
 import { createJourney, fetchJourneys } from "./api";
 import type { JourneyModule, JourneySummary } from "./types";
 
@@ -20,7 +21,7 @@ interface JourneysListScreenProps {
 
 export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
+  const orgFormat = interfaceFormat(useFormat());
   const router = useRouter();
 
   const [journeys, setJourneys] = useState<JourneySummary[]>([]);
@@ -127,13 +128,13 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
             className="pb-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             onClick={() => router.push(`/crm/${orgSlug}/settings/commandcenter/path-finder`)}
           >
-            {t("modules.journeys.list.pathFinderTab") || "PathFinder"}
+            {t("modules.journeys.list.pathFinderTab")}
           </button>
           <button
             type="button"
             className="pb-2.5 text-primary border-b-2 border-primary font-semibold cursor-pointer"
           >
-            {t("modules.journeys.list.journeyBuilderTab") || "Yolculuk Oluşturucu"}
+            {t("modules.journeys.list.journeyBuilderTab")}
           </button>
         </div>
       </div>
@@ -200,7 +201,7 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
           <div className="p-4 bg-danger/10 border border-danger/20 rounded-md text-sm text-danger flex items-center justify-between">
             <span>{error}</span>
             <Button variant="secondary" size="sm" onClick={() => loadData()}>
-              Retry
+              {t("setup.journeys.list.retry")}
             </Button>
           </div>
         )}

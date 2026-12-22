@@ -15,6 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { interfaceFormat } from "@/modules/setup/interface-format";
 import {
   activateWebform,
   createAutoResponseRule,
@@ -53,7 +54,7 @@ interface WebformsListScreenProps {
 
 export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
+  const orgFormat = interfaceFormat(useFormat());
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"webforms" | "auto-response-rules" | "submissions">(
     "webforms",

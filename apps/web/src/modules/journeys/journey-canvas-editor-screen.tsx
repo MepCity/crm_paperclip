@@ -124,7 +124,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
   // Transition operations
   const handleAddTransition = () => {
     if (states.length < 2) {
-      setError("At least two states are required to create a transition.");
+      setError(t("setup.journeys.editor.needTwoStates"));
       return;
     }
     const startState = states.find((s) => s.isStart) ?? states[0];
@@ -218,7 +218,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
           kind: "notify_user",
           timing: "immediate",
           userRef: "owner",
-          message: "Record entered state",
+          message: t("setup.journeys.editor.defaultNotifyMessage"),
         };
         break;
     }
@@ -372,8 +372,10 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
   if (!journey) {
     return (
       <div className="p-6 text-center text-muted-foreground">
-        Journey not found.{" "}
-        <Link href={`/crm/${orgSlug}/settings/commandcenter/journey-builder`}>Return to list</Link>
+        {t("setup.journeys.editor.notFound")}{" "}
+        <Link href={`/crm/${orgSlug}/settings/commandcenter/journey-builder`}>
+          {t("setup.journeys.editor.returnToList")}
+        </Link>
       </div>
     );
   }
@@ -502,7 +504,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs font-semibold shadow-xs"
           >
             <BarChart2 className="size-3.5" />
-            <span>{t("modules.journeys.reports.title") || "Reports"}</span>
+            <span>{t("modules.journeys.reports.title")}</span>
           </Link>
 
           <Button
@@ -530,7 +532,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          {t("modules.journeys.editor.tabCanvas") || "Canvas"}
+          {t("modules.journeys.editor.tabCanvas")}
         </button>
         <button
           type="button"
@@ -542,7 +544,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          {t("modules.journeys.participants.title") || "Participating Records"}
+          {t("modules.journeys.participants.title")}
         </button>
       </div>
 
@@ -558,7 +560,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
             onClick={() => setError(null)}
             className="text-danger hover:underline ml-2 text-xs"
           >
-            Dismiss
+            {t("setup.journeys.editor.dismiss")}
           </button>
         </div>
       )}
@@ -571,7 +573,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
             onClick={() => setSuccessMessage(null)}
             className="text-success hover:underline ml-2 text-xs"
           >
-            Dismiss
+            {t("setup.journeys.editor.dismiss")}
           </button>
         </div>
       )}
@@ -594,7 +596,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
             {states.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center">
                 <p className="text-sm text-muted-foreground mb-3">
-                  No states in this journey yet. Click "Add State" to begin.
+                  {t("setup.journeys.editor.noStatesYet")}
                 </p>
                 <Button variant="primary" size="sm" onPress={handleAddState}>
                   {t("modules.journeys.editor.addState")}
@@ -660,7 +662,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                               e.stopPropagation();
                               handleDeleteState(st.id);
                             }}
-                            title="Delete State"
+                            title={t("setup.journeys.editor.deleteState")}
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -711,8 +713,12 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
 
                           {/* Transition Connections Indicator */}
                           <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px]">
-                            <span>In: {incoming.length}</span>
-                            <span>Out: {outgoing.length}</span>
+                            <span>
+                              {t("setup.journeys.editor.incoming", { count: incoming.length })}
+                            </span>
+                            <span>
+                              {t("setup.journeys.editor.outgoing", { count: outgoing.length })}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -724,7 +730,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                 {transitions.length > 0 && (
                   <div className="mt-4">
                     <h3 className="text-xs uppercase font-semibold text-muted-foreground tracking-wider mb-3">
-                      Transitions ({transitions.length})
+                      {t("setup.journeys.editor.transitionsCount", { count: transitions.length })}
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {transitions.map((tr) => {
@@ -770,7 +776,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                                   e.stopPropagation();
                                   handleDeleteTransition(tr.id);
                                 }}
-                                title="Delete Transition"
+                                title={t("setup.journeys.editor.deleteTransition")}
                               >
                                 <Trash2 className="size-3.5" />
                               </button>
@@ -781,7 +787,9 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                               </span>
                               {tr.actions.length > 0 && (
                                 <span className="text-[11px] font-semibold text-foreground">
-                                  {tr.actions.length} action(s)
+                                  {t("setup.journeys.editor.actionCount", {
+                                    count: tr.actions.length,
+                                  })}
                                 </span>
                               )}
                             </div>
@@ -910,7 +918,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                       </div>
                       <div>
                         <select
-                          aria-label="Deadline unit"
+                          aria-label={t("setup.journeys.editor.deadlineUnit")}
                           className="w-full px-2.5 py-1 text-xs bg-background border border-border rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-primary text-foreground"
                           value={selectedState.deadline.unit}
                           onChange={(e) => {
@@ -924,9 +932,9 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                           }}
                           data-testid="state-deadline-unit"
                         >
-                          <option value="minutes">Minutes</option>
-                          <option value="hours">Hours</option>
-                          <option value="days">Days</option>
+                          <option value="minutes">{t("setup.journeys.editor.unitMinutes")}</option>
+                          <option value="hours">{t("setup.journeys.editor.unitHours")}</option>
+                          <option value="days">{t("setup.journeys.editor.unitDays")}</option>
                         </select>
                       </div>
                     </div>
@@ -952,7 +960,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                         data-testid="add-state-action-select"
                       >
                         <option value="" disabled>
-                          + Add Action
+                          {t("setup.journeys.editor.addActionOption")}
                         </option>
                         <option value="email">{t("modules.journeys.editor.actionEmail")}</option>
                         <option value="task">{t("modules.journeys.editor.actionTask")}</option>
@@ -994,7 +1002,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                           {act.kind === "email" && (
                             <div>
                               <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                Template ID
+                                {t("setup.journeys.editor.templateId")}
                                 <input
                                   type="text"
                                   className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1015,7 +1023,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                             <div className="space-y-1.5">
                               <div>
                                 <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                  Subject
+                                  {t("setup.journeys.editor.subject")}
                                   <input
                                     type="text"
                                     className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1055,7 +1063,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                                 </div>
                                 <div>
                                   <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                    Priority
+                                    {t("setup.journeys.editor.priority")}
                                     <select
                                       className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
                                       value={act.priority}
@@ -1065,9 +1073,15 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                                         })
                                       }
                                     >
-                                      <option value="Normal">Normal</option>
-                                      <option value="High">High</option>
-                                      <option value="Low">Low</option>
+                                      <option value="Normal">
+                                        {t("setup.journeys.editor.priorityNormal")}
+                                      </option>
+                                      <option value="High">
+                                        {t("setup.journeys.editor.priorityHigh")}
+                                      </option>
+                                      <option value="Low">
+                                        {t("setup.journeys.editor.priorityLow")}
+                                      </option>
                                     </select>
                                   </label>
                                 </div>
@@ -1079,7 +1093,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                             <div className="space-y-1.5">
                               <div>
                                 <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                  Subject
+                                  {t("setup.journeys.editor.subject")}
                                   <input
                                     type="text"
                                     className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1095,7 +1109,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                               </div>
                               <div>
                                 <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                  Call Type
+                                  {t("setup.journeys.editor.callType")}
                                   <select
                                     className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
                                     value={act.callType}
@@ -1105,8 +1119,12 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                                       })
                                     }
                                   >
-                                    <option value="Outbound">Outbound</option>
-                                    <option value="Inbound">Inbound</option>
+                                    <option value="Outbound">
+                                      {t("setup.journeys.editor.callOutbound")}
+                                    </option>
+                                    <option value="Inbound">
+                                      {t("setup.journeys.editor.callInbound")}
+                                    </option>
                                   </select>
                                 </label>
                               </div>
@@ -1117,7 +1135,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                             <div className="space-y-1.5">
                               <div>
                                 <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                  Field
+                                  {t("setup.journeys.editor.field")}
                                   <input
                                     type="text"
                                     className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1133,7 +1151,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                               </div>
                               <div>
                                 <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                  Value
+                                  {t("setup.journeys.editor.value")}
                                   <input
                                     type="text"
                                     className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1154,7 +1172,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                             <div className="space-y-1.5">
                               <div>
                                 <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                  User Ref
+                                  {t("setup.journeys.editor.userRef")}
                                   <input
                                     type="text"
                                     className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1170,7 +1188,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                               </div>
                               <div>
                                 <label className="block text-[11px] text-muted-foreground mb-0.5">
-                                  Message
+                                  {t("setup.journeys.editor.message")}
                                   <input
                                     type="text"
                                     className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1190,7 +1208,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                           {/* Timing setting */}
                           <div className="pt-1.5 border-t border-border/50">
                             <label className="block text-[11px] text-muted-foreground mb-0.5">
-                              Execution Timing
+                              {t("setup.journeys.editor.executionTiming")}
                               <select
                                 className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
                                 value={typeof act.timing === "string" ? act.timing : "after"}
@@ -1206,8 +1224,12 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                                   }
                                 }}
                               >
-                                <option value="immediate">Immediate</option>
-                                <option value="after">After delay</option>
+                                <option value="immediate">
+                                  {t("setup.journeys.editor.timingImmediateOption")}
+                                </option>
+                                <option value="after">
+                                  {t("setup.journeys.editor.timingAfterDelay")}
+                                </option>
                               </select>
                             </label>
                           </div>
@@ -1352,7 +1374,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                         : selectedTransition.trigger.type) === "webform_submitted" && (
                         <div>
                           <label className="block text-[11px] text-muted-foreground mb-0.5">
-                            Webform ID
+                            {t("setup.journeys.editor.webformId")}
                             <input
                               type="text"
                               className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1377,7 +1399,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                         : selectedTransition.trigger.type) === "date_reached" && (
                         <div>
                           <label className="block text-[11px] text-muted-foreground mb-0.5">
-                            Date Field
+                            {t("setup.journeys.editor.dateField")}
                             <input
                               type="text"
                               className="w-full px-2 py-1 text-xs bg-background border border-border rounded text-foreground mt-0.5"
@@ -1405,35 +1427,45 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                 </h2>
                 <div className="space-y-3 text-xs">
                   <div>
-                    <span className="text-muted-foreground block mb-0.5">Name</span>
+                    <span className="text-muted-foreground block mb-0.5">
+                      {t("setup.journeys.editor.overviewName")}
+                    </span>
                     <span className="font-semibold text-foreground">{journey.name}</span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block mb-0.5">Module</span>
+                    <span className="text-muted-foreground block mb-0.5">
+                      {t("setup.journeys.editor.overviewModule")}
+                    </span>
                     <span className="font-semibold text-foreground">
                       {moduleNameMap[journey.module]}
                     </span>
                   </div>
                   {journey.description && (
                     <div>
-                      <span className="text-muted-foreground block mb-0.5">Description</span>
+                      <span className="text-muted-foreground block mb-0.5">
+                        {t("setup.journeys.editor.overviewDescription")}
+                      </span>
                       <span className="text-foreground">{journey.description}</span>
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
                     <div className="p-2.5 bg-muted/40 rounded">
-                      <span className="text-muted-foreground block text-[11px]">States</span>
+                      <span className="text-muted-foreground block text-[11px]">
+                        {t("setup.journeys.editor.overviewStates")}
+                      </span>
                       <span className="text-base font-bold text-foreground">{states.length}</span>
                     </div>
                     <div className="p-2.5 bg-muted/40 rounded">
-                      <span className="text-muted-foreground block text-[11px]">Transitions</span>
+                      <span className="text-muted-foreground block text-[11px]">
+                        {t("setup.journeys.editor.overviewTransitions")}
+                      </span>
                       <span className="text-base font-bold text-foreground">
                         {transitions.length}
                       </span>
                     </div>
                   </div>
                   <p className="text-muted-foreground text-[11px] pt-2">
-                    Select a state or transition on the canvas to configure its properties.
+                    {t("setup.journeys.editor.selectHint")}
                   </p>
                 </div>
               </div>

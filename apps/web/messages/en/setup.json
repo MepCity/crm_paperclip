@@ -120,5 +120,69 @@
     "product-configurator": "Product Configurator",
     "price-rules": "Price Rules",
     "guided-selling": "Guided Selling"
+  },
+  "journeys": {
+    "editor": {
+      "needTwoStates": "At least two states are required to create a transition.",
+      "defaultNotifyMessage": "Record entered state",
+      "notFound": "Journey not found.",
+      "returnToList": "Return to list",
+      "dismiss": "Dismiss",
+      "noStatesYet": "No states in this journey yet. Click \"Add State\" to begin.",
+      "deleteState": "Delete State",
+      "incoming": "In: {count}",
+      "outgoing": "Out: {count}",
+      "transitionsCount": "Transitions ({count})",
+      "deleteTransition": "Delete Transition",
+      "actionCount": "{count} action(s)",
+      "deadlineUnit": "Deadline unit",
+      "unitMinutes": "Minutes",
+      "unitHours": "Hours",
+      "unitDays": "Days",
+      "addActionOption": "+ Add Action",
+      "templateId": "Template ID",
+      "subject": "Subject",
+      "priority": "Priority",
+      "priorityNormal": "Normal",
+      "priorityHigh": "High",
+      "priorityLow": "Low",
+      "callType": "Call Type",
+      "callOutbound": "Outbound",
+      "callInbound": "Inbound",
+      "field": "Field",
+      "value": "Value",
+      "userRef": "User Ref",
+      "message": "Message",
+      "executionTiming": "Execution Timing",
+      "timingImmediateOption": "Immediate",
+      "timingAfterDelay": "After delay",
+      "webformId": "Webform ID",
+      "dateField": "Date Field",
+      "overviewName": "Name",
+      "overviewModule": "Module",
+      "overviewDescription": "Description",
+      "overviewStates": "States",
+      "overviewTransitions": "Transitions",
+      "selectHint": "Select a state or transition on the canvas to configure its properties."
+    },
+    "reports": {
+      "colSuccess": "Success",
+      "colFailed": "Failed"
+    },
+    "list": {
+      "retry": "Retry"
+    },
+    "participants": {
+      "allDates": "All Dates",
+      "today": "Today",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "allDeadlines": "All Deadlines",
+      "hasDeadline": "Has Deadline",
+      "noDeadline": "No Deadline",
+      "total": "Total: {total}",
+      "refresh": "Refresh",
+      "colDetails": "Details"
+    }
   }
 }

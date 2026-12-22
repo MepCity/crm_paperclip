@@ -120,5 +120,69 @@
     "product-configurator": "Ürün Yapılandırıcısı",
     "price-rules": "Fiyat Kuralları",
     "guided-selling": "Yönlendirmeli Satış"
+  },
+  "journeys": {
+    "editor": {
+      "needTwoStates": "Geçiş oluşturmak için en az iki durum gerekir.",
+      "defaultNotifyMessage": "Kayıt duruma girdi",
+      "notFound": "Yolculuk bulunamadı.",
+      "returnToList": "Listeye dön",
+      "dismiss": "Kapat",
+      "noStatesYet": "Bu yolculukta henüz durum yok. Başlamak için \"Durum Ekle\"ye tıklayın.",
+      "deleteState": "Durumu Sil",
+      "incoming": "Giriş: {count}",
+      "outgoing": "Çıkış: {count}",
+      "transitionsCount": "Geçişler ({count})",
+      "deleteTransition": "Geçişi Sil",
+      "actionCount": "{count} eylem",
+      "deadlineUnit": "Son tarih birimi",
+      "unitMinutes": "Dakika",
+      "unitHours": "Saat",
+      "unitDays": "Gün",
+      "addActionOption": "+ Eylem Ekle",
+      "templateId": "Şablon Kimliği",
+      "subject": "Konu",
+      "priority": "Öncelik",
+      "priorityNormal": "Normal",
+      "priorityHigh": "Yüksek",
+      "priorityLow": "Düşük",
+      "callType": "Arama Türü",
+      "callOutbound": "Giden",
+      "callInbound": "Gelen",
+      "field": "Alan",
+      "value": "Değer",
+      "userRef": "Kullanıcı Referansı",
+      "message": "Mesaj",
+      "executionTiming": "Yürütme Zamanlaması",
+      "timingImmediateOption": "Hemen",
+      "timingAfterDelay": "Gecikmeden sonra",
+      "webformId": "Webformu Kimliği",
+      "dateField": "Tarih Alanı",
+      "overviewName": "Ad",
+      "overviewModule": "Modül",
+      "overviewDescription": "Açıklama",
+      "overviewStates": "Durumlar",
+      "overviewTransitions": "Geçişler",
+      "selectHint": "Özelliklerini yapılandırmak için tuvalde bir durum veya geçiş seçin."
+    },
+    "reports": {
+      "colSuccess": "Başarılı",
+      "colFailed": "Başarısız"
+    },
+    "list": {
+      "retry": "Yeniden Dene"
+    },
+    "participants": {
+      "allDates": "Tüm Tarihler",
+      "today": "Bugün",
+      "last7Days": "Son 7 Gün",
+      "last30Days": "Son 30 Gün",
+      "allDeadlines": "Tüm Son Tarihler",
+      "hasDeadline": "Son Tarihi Olan",
+      "noDeadline": "Son Tarihi Olmayan",
+      "total": "Toplam: {total}",
+      "refresh": "Yenile",
+      "colDetails": "Ayrıntılar"
+    }
   }
 }

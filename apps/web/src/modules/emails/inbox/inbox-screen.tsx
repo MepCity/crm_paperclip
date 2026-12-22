@@ -9,6 +9,7 @@ import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { interfaceFormat } from "@/modules/setup/interface-format";
 import { DraftList, useDrafts } from "../compose/draft-list";
 import { RecordCompose } from "../compose/record-compose";
 import {
@@ -26,7 +27,7 @@ function addressLabel(person: EmailAddress) {
 
 function MessageContent({ message }: { message: EmailMessage }) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
+  const orgFormat = interfaceFormat(useFormat());
   return (
     <div className="space-y-4 px-4 pb-4 text-sm">
       <dl className="space-y-1 break-words text-text-muted">
@@ -92,7 +93,7 @@ export function InboxScreen({
   onNavigate: (folder: EmailFolder, messageId?: string) => void;
 }) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
+  const orgFormat = interfaceFormat(useFormat());
   const [deniedDismissed, setDeniedDismissed] = useState(false);
   /** The open compose window: a new message or a stored draft. */
   const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
