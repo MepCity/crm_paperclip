@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { ConflictError, NotFoundError, parseInput, ValidationError } from "../errors";
+import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
 import { sanitizeNoteHtml } from "../records/note-html";
 import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -359,7 +359,10 @@ export class EmailTemplateStore {
         values (${this.ctx.orgId}, ${value}, ${this.ctx.userId})
         on conflict do nothing returning id`);
       const id = (result.rows[0] as { id: string } | undefined)?.id;
-      if (!id) throw new ConflictError("You already have a folder with this name.");
+      if (!id)
+        throw new ConflictError(
+          errorText("folderExists", "You already have a folder with this name."),
+        );
       return { id, name: value, isMine: true };
     });
   }
@@ -378,7 +381,9 @@ export class EmailTemplateStore {
         where organization_id = ${this.ctx.orgId} and created_by = ${this.ctx.userId}
           and lower(name) = lower(${value}) and id <> ${id}`);
       if (taken.rows.length > 0) {
-        throw new ConflictError("You already have a folder with this name.");
+        throw new ConflictError(
+          errorText("folderExists", "You already have a folder with this name."),
+        );
       }
       await tx.execute(sql`update email_template_folders set name = ${value}
         where organization_id = ${this.ctx.orgId} and id = ${id}`);

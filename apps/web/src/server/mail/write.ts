@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { OrgContext } from "@crm/core";
 import {
   AppError,
+  errorText,
   ForbiddenError,
   NotFoundError,
   parseInput,
@@ -73,14 +74,19 @@ export async function composeMail(ctx: OrgContext, input: unknown) {
     const value = parsed[field];
     if (typeof value === "string") {
       const result = parseRecipientList(value);
-      if (result.invalid.length) throw new ValidationError({ [field]: ["Invalid recipient."] });
+      if (result.invalid.length)
+        throw new ValidationError({
+          [field]: [errorText("invalidRecipient", "Invalid recipient.")],
+        });
       return result.recipients;
     }
     return value.map((recipient) => {
       const result = parseRecipientList(recipient.address);
       const normalized = result.recipients[0];
       if (result.invalid.length || result.recipients.length !== 1 || !normalized)
-        throw new ValidationError({ [field]: ["Invalid recipient."] });
+        throw new ValidationError({
+          [field]: [errorText("invalidRecipient", "Invalid recipient.")],
+        });
       return { ...recipient, address: normalized.address };
     });
   };

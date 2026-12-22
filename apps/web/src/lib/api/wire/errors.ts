@@ -233,14 +233,30 @@ function restore(parsed: ParsedBody, status: number): AppError | UnexpectedApiEr
 }
 
 /** Writes an error as the four-key body. Non-`AppError` values become a fixed 500. */
-export function encodeError(error: unknown): { status: number; body: WireErrorBody } {
+/** Renders keyed server messages in the user's language; the default keeps the English text. */
+export type ErrorLocalizer = {
+  message(error: AppError): string;
+  fields(error: ValidationError): FieldErrors;
+  internal: string;
+};
+
+const ENGLISH: ErrorLocalizer = {
+  message: (error) => error.message,
+  fields: (error) => error.fieldErrors,
+  internal: INTERNAL_ERROR_MESSAGE,
+};
+
+export function encodeError(
+  error: unknown,
+  localize: ErrorLocalizer = ENGLISH,
+): { status: number; body: WireErrorBody } {
   if (isAppError(error)) {
     const status = STATUS_BY_CODE[error.code];
     const details =
       error.code === "schema_stale"
         ? { revision: (error as SchemaStaleError).revision }
         : error.code === "validation"
-          ? { fields: copyFieldErrors((error as ValidationError).fieldErrors) }
+          ? { fields: copyFieldErrors(localize.fields(error as ValidationError)) }
           : {};
     return {
       status,
@@ -254,7 +270,7 @@ export function encodeError(error: unknown): { status: number; body: WireErrorBo
                 : "INVALID_DATA"
             : WIRE_CODES[error.code],
         details,
-        message: error.message,
+        message: localize.message(error),
         status: "error",
       },
     };
@@ -264,7 +280,7 @@ export function encodeError(error: unknown): { status: number; body: WireErrorBo
     body: {
       code: INTERNAL_ERROR_CODE,
       details: {},
-      message: INTERNAL_ERROR_MESSAGE,
+      message: localize.internal,
       status: "error",
     },
   };

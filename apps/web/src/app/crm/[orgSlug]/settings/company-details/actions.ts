@@ -3,7 +3,8 @@
 import { setOrganizationTimeZone } from "@crm/core";
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import { type ActionState, toActionState } from "@/lib/action";
+import type { ActionState } from "@/lib/action";
+import { actionErrorState } from "@/lib/action-language";
 import { getAutomation } from "@/lib/automation";
 import { requireOrgContext } from "@/lib/session";
 
@@ -16,7 +17,7 @@ export async function saveOrganizationTimeZoneAction(
     await requireActionPermission(org, { admin: "userManagement" });
     await setOrganizationTimeZone(org, { timeZone });
   } catch (error) {
-    return toActionState(error);
+    return await actionErrorState(error);
   }
   // The zone is saved; date rules that could not be moved still check it when they are due.
   await getAutomation()

@@ -1,4 +1,4 @@
-import { NotFoundError, ValidationError } from "../../../errors";
+import { errorText, NotFoundError, ValidationError } from "../../../errors";
 import type { FieldValue, ModuleRecordReference, RecordData } from "../../contract";
 import type { FixtureHookContext, FixtureModuleHooks } from "../hooks";
 import { attachmentParentModules } from "./metadata";
@@ -62,10 +62,14 @@ export const attachmentsHooks: FixtureModuleHooks = {
       try {
         url = new URL(String(fields.$link_url ?? ""));
       } catch {
-        throw new ValidationError({ $link_url: ["Enter an HTTP or HTTPS URL."] });
+        throw new ValidationError({
+          $link_url: [errorText("httpUrl", "Enter an HTTP or HTTPS URL.")],
+        });
       }
       if (!["http:", "https:"].includes(url.protocol))
-        throw new ValidationError({ $link_url: ["Enter an HTTP or HTTPS URL."] });
+        throw new ValidationError({
+          $link_url: [errorText("httpUrl", "Enter an HTTP or HTTPS URL.")],
+        });
       fields.File_Name = fields.$link_url ?? null;
       fields.Size = "0";
     } else if (fields.$link_url != null)

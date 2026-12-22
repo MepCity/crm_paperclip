@@ -34,6 +34,27 @@ export type ErrorCode =
 /** Messages per input field, keyed by the field's name in the service input. */
 export type FieldErrors = Record<string, string[]>;
 
+/**
+ * A server message with a stable key. `text` is the English wording; the web layer renders
+ * `key` in the user's interface language (messages `serverErrors.messages.<key>`).
+ */
+export type ErrorText = {
+  readonly key: string;
+  readonly text: string;
+  readonly values?: Readonly<Record<string, string | number>>;
+};
+
+export function errorText(
+  key: string,
+  text: string,
+  values?: Record<string, string | number>,
+): ErrorText {
+  return values ? { key, text, values } : { key, text };
+}
+
+/** Field messages as accepted by `ValidationError`: plain English or keyed. */
+export type FieldErrorInput = Record<string, (string | ErrorText)[]>;
+
 // A registered symbol, so the check also holds when a bundler loads this module twice.
 const APP_ERROR = Symbol.for("crm.AppError");
 
@@ -44,18 +65,25 @@ const APP_ERROR = Symbol.for("crm.AppError");
 export class AppError extends Error {
   override name = "AppError";
   readonly code: ErrorCode;
+  /** Key of the message in the server error catalog; absent for unkeyed English messages. */
+  readonly messageKey?: string;
+  readonly messageValues?: Readonly<Record<string, string | number>>;
   readonly [APP_ERROR] = true;
 
-  constructor(code: ErrorCode, message: string) {
-    super(message);
+  constructor(code: ErrorCode, message: string | ErrorText) {
+    super(typeof message === "string" ? message : message.text);
     this.code = code;
+    if (typeof message !== "string") {
+      this.messageKey = message.key;
+      if (message.values) this.messageValues = message.values;
+    }
   }
 }
 
 export class UnauthenticatedError extends AppError {
   override name = "UnauthenticatedError";
 
-  constructor(message = "Sign in to continue.") {
+  constructor(message: string | ErrorText = errorText("unauthenticated", "Sign in to continue.")) {
     super("unauthenticated", message);
   }
 }
@@ -65,7 +93,7 @@ export class ForbiddenError extends AppError {
 
   /** `permission_denied`: profile lacks the action; `field_forbidden`: hidden/read-only field. */
   constructor(
-    message = "You do not have permission to do this.",
+    message: string | ErrorText = errorText("forbidden", "You do not have permission to do this."),
     code: "forbidden" | "permission_denied" | "field_forbidden" = "forbidden",
   ) {
     super(code, message);
@@ -75,7 +103,7 @@ export class ForbiddenError extends AppError {
 export class NotFoundError extends AppError {
   override name = "NotFoundError";
 
-  constructor(message = "Not found.") {
+  constructor(message: string | ErrorText = errorText("notFound", "Not found.")) {
     super("not_found", message);
   }
 }
@@ -83,7 +111,7 @@ export class NotFoundError extends AppError {
 export class ConflictError extends AppError {
   override name = "ConflictError";
 
-  constructor(message: string) {
+  constructor(message: string | ErrorText) {
     super("conflict", message);
   }
 }
@@ -95,7 +123,12 @@ export class ConflictError extends AppError {
 export class RecordsChangedError extends AppError {
   override name = "RecordsChangedError";
 
-  constructor(message = "The data changed in the meantime. Try again.") {
+  constructor(
+    message: string | ErrorText = errorText(
+      "recordsChanged",
+      "The data changed in the meantime. Try again.",
+    ),
+  ) {
     super("records_changed", message);
   }
 }
@@ -103,7 +136,12 @@ export class RecordsChangedError extends AppError {
 export class RecordLockedError extends AppError {
   override name = "RecordLockedError";
 
-  constructor(message = "Cannot update record that is not approved yet") {
+  constructor(
+    message: string | ErrorText = errorText(
+      "recordLocked",
+      "Cannot update record that is not approved yet",
+    ),
+  ) {
     super("record_locked", message);
   }
 }
@@ -111,7 +149,12 @@ export class RecordLockedError extends AppError {
 export class RecordLockedForApprovalError extends AppError {
   override name = "RecordLockedForApprovalError";
 
-  constructor(message = "This record is locked while an approval is pending.") {
+  constructor(
+    message: string | ErrorText = errorText(
+      "recordLockedForApproval",
+      "This record is locked while an approval is pending.",
+    ),
+  ) {
     super("record_locked_for_approval", message);
   }
 }
@@ -119,15 +162,26 @@ export class RecordLockedForApprovalError extends AppError {
 export class ValidationError extends AppError {
   override name = "ValidationError";
   readonly fieldErrors: FieldErrors;
+  /** Keyed field messages, index-aligned with `fieldErrors`; `null` marks an unkeyed message. */
+  readonly fieldErrorTexts?: Record<string, (ErrorText | null)[]>;
   readonly reason: "invalid" | "mandatory" | "limit";
 
   constructor(
-    fieldErrors: FieldErrors,
-    message = "Check the highlighted fields.",
+    fieldErrors: FieldErrorInput,
+    message: string | ErrorText = errorText("checkFields", "Check the highlighted fields."),
     reason: "invalid" | "mandatory" | "limit" = "invalid",
   ) {
     super("validation", message);
-    this.fieldErrors = fieldErrors;
+    const plain: FieldErrors = {};
+    const texts: Record<string, (ErrorText | null)[]> = {};
+    let keyed = false;
+    for (const [field, messages] of Object.entries(fieldErrors)) {
+      plain[field] = messages.map((item) => (typeof item === "string" ? item : item.text));
+      texts[field] = messages.map((item) => (typeof item === "string" ? null : item));
+      keyed ||= messages.some((item) => typeof item !== "string");
+    }
+    this.fieldErrors = plain;
+    if (keyed) this.fieldErrorTexts = texts;
     this.reason = reason;
   }
 }
@@ -167,6 +221,9 @@ export function parseInput<Schema extends z.ZodType>(
 export class SchemaStaleError extends AppError {
   override name = "SchemaStaleError";
   constructor(readonly revision: string) {
-    super("schema_stale", "The schema changed. Refresh metadata before retrying.");
+    super(
+      "schema_stale",
+      errorText("schemaStale", "The schema changed. Refresh metadata before retrying."),
+    );
   }
 }

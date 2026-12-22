@@ -2,6 +2,7 @@ import { getSession, parseEnv, requireOrgContext, userNameMap } from "@crm/core"
 import { getAccessSnapshot } from "@crm/core/access";
 import { createUploadBatchRegistry, LocalDiskBlobStore } from "@crm/core/attachments";
 import {
+  errorText,
   ForbiddenError,
   isAppError,
   UnauthenticatedError,
@@ -9,6 +10,8 @@ import {
 } from "@crm/core/errors";
 import { createFixtureAttachmentLifecycle, openRecordStore } from "@crm/core/records/fixture";
 import { assertRoutePermission } from "@/lib/access/route-permission";
+import { errorLocalizer } from "@/lib/api/error-language";
+import { errorLanguage } from "@/lib/api/server";
 import { encodeError } from "@/lib/api/wire/errors";
 import { getRecordService } from "@/lib/records";
 import { getDocumentStore } from "@/server/documents/service";
@@ -23,6 +26,7 @@ export function attachmentRoute() {
     request: Request,
     context: { params?: Promise<AttachmentParams> },
   ): Promise<Response> => {
+    let userId: string | undefined;
     try {
       if (request.method.toUpperCase() !== "GET") {
         const origin = request.headers.get("Origin");
@@ -30,9 +34,12 @@ export function attachmentRoute() {
       }
       const session = await getSession(request.headers);
       if (!session) throw new UnauthenticatedError();
+      userId = session.user.id;
       const orgSlug = request.headers.get("X-CRM-ORG");
       if (orgSlug === null || orgSlug.trim() === "")
-        throw new ValidationError({ organization: ["An organization header is required."] });
+        throw new ValidationError({
+          organization: [errorText("organizationHeader", "An organization header is required.")],
+        });
       const ctx = await requireOrgContext(request.headers, orgSlug);
       const params = (await context.params) as AttachmentParams;
       const method = request.method.toUpperCase();
@@ -60,13 +67,14 @@ export function attachmentRoute() {
           batches,
           memberNames: () => userNameMap(ctx),
           readDocument: (id) => getDocumentStore(ctx).readContent(id),
+          errorLocalizer: async () => errorLocalizer(await errorLanguage(userId)),
         },
         params,
         request,
       );
     } catch (error) {
       if (!isAppError(error)) console.error("Unexpected API error", error);
-      const encoded = encodeError(error);
+      const encoded = encodeError(error, errorLocalizer(await errorLanguage(userId)));
       return Response.json(encoded.body, {
         status: encoded.status,
         headers: { "Cache-Control": "no-store" },

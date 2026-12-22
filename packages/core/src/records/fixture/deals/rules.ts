@@ -1,4 +1,4 @@
-import { ValidationError } from "../../../errors";
+import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue, RecordData, RecordInput } from "../../contract";
 import { roundMoneyTwoDecimals } from "../../rounding";
 import { calendarDays } from "./history";
@@ -25,7 +25,9 @@ export function applyDealRules(
       input.Probability < 0 ||
       input.Probability > 100)
   )
-    throw new ValidationError({ Probability: ["Choose an integer between 0 and 100."] });
+    throw new ValidationError({
+      Probability: [errorText("probabilityRange", "Choose an integer between 0 and 100.")],
+    });
   if (stage?.stage?.category !== "Closed Lost") {
     const lossReason = input.Reason_For_Loss__s;
     if (Object.hasOwn(input, "Reason_For_Loss__s") && lossReason !== null && lossReason !== "")

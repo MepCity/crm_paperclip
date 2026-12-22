@@ -1,7 +1,13 @@
 import { schema } from "@crm/db";
 import { and, count, desc, eq, gte, ilike, inArray, lt, ne, sql } from "drizzle-orm";
 import type { AccessSnapshot } from "../access/types";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import {
+  ConflictError,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { JobQueue } from "../jobs";
 import type { RecordService } from "../records";
@@ -152,7 +158,7 @@ async function getCadenceInternal(
     .select()
     .from(schema.cadences)
     .where(and(eq(schema.cadences.organizationId, orgId), eq(schema.cadences.id, cadenceId)));
-  if (!cadenceRow) throw new NotFoundError("Cadence not found");
+  if (!cadenceRow) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
 
   const versionRows = await tx
     .select()
@@ -313,7 +319,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
             ),
           );
         if (existing) {
-          throw new ConflictError("Cadence name must be unique");
+          throw new ConflictError(errorText("cadenceNameUnique", "Cadence name must be unique"));
         }
 
         const [createdCadence] = await tx
@@ -377,7 +383,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
           .where(
             and(eq(schema.cadences.organizationId, ctx.orgId), eq(schema.cadences.id, cadenceId)),
           );
-        if (!cadence) throw new NotFoundError("Cadence not found");
+        if (!cadence) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
 
         if (input.name && input.name.toLowerCase() !== cadence.name.toLowerCase()) {
           const [conflict] = await tx
@@ -391,7 +397,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
               ),
             );
           if (conflict) {
-            throw new ConflictError("Cadence name must be unique");
+            throw new ConflictError(errorText("cadenceNameUnique", "Cadence name must be unique"));
           }
         }
 
@@ -485,7 +491,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
           .where(
             and(eq(schema.cadences.organizationId, ctx.orgId), eq(schema.cadences.id, cadenceId)),
           );
-        if (!cadence) throw new NotFoundError("Cadence not found");
+        if (!cadence) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
 
         if (!cadence.draftVersionId) {
           if (cadence.publishedVersionId) {
@@ -598,7 +604,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
           .where(
             and(eq(schema.cadences.organizationId, ctx.orgId), eq(schema.cadences.id, cadenceId)),
           );
-        if (!cadence) throw new NotFoundError("Cadence not found");
+        if (!cadence) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
 
         if (!cadence.publishedVersionId) {
           throw new ValidationError({
@@ -642,7 +648,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
           .where(
             and(eq(schema.cadences.organizationId, ctx.orgId), eq(schema.cadences.id, cadenceId)),
           );
-        if (!cadence) throw new NotFoundError("Cadence not found");
+        if (!cadence) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
 
         await tx
           .update(schema.cadences)
@@ -682,7 +688,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
           .where(
             and(eq(schema.cadences.organizationId, ctx.orgId), eq(schema.cadences.id, cadenceId)),
           );
-        if (!cadence) throw new NotFoundError("Cadence not found");
+        if (!cadence) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
 
         // CTO note 2: deleteCadence enrollment varken cascade siliyor -> enrollment varsa engelle
         const [hasEnrollment] = await tx
@@ -733,7 +739,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
             ),
           );
 
-        if (!cadence) throw new NotFoundError("Cadence not found");
+        if (!cadence) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
         if (cadence.status !== "active") {
           throw new ValidationError({ status: ["Cannot enroll in an inactive cadence"] });
         }
@@ -1171,7 +1177,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
             and(eq(schema.cadences.organizationId, ctx.orgId), eq(schema.cadences.id, cadenceId)),
           );
 
-        if (!cadenceRow) throw new NotFoundError("Cadence not found");
+        if (!cadenceRow) throw new NotFoundError(errorText("cadenceNotFound", "Cadence not found"));
 
         const targetVersionId = cadenceRow.publishedVersionId ?? cadenceRow.draftVersionId;
         let steps: CadenceStep[] = [];

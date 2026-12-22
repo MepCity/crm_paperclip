@@ -1,7 +1,7 @@
 import { isCatalogueModule } from "../access/catalogue";
 import { can, fieldAccess, levelAllows, recordLevel } from "../access/evaluate";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
-import { ForbiddenError, NotFoundError } from "../errors";
+import { errorText, ForbiddenError, NotFoundError } from "../errors";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { sameValue } from "./same-value";
 
@@ -131,7 +131,8 @@ export function createRecordAccessChecker(
     visible: (module, fields) => level(module, fields) !== "none",
     assert(module, fields, operation) {
       const have = level(module, fields);
-      if (have === "none") throw new NotFoundError("Record not found.");
+      if (have === "none")
+        throw new NotFoundError(errorText("recordNotFound", "Record not found."));
       if (!levelAllows(have, operation)) throw new ForbiddenError(undefined, "permission_denied");
     },
     can: (module, action) => can(snapshot, catalogueName(module), action),

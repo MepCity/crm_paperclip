@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  errorText,
   ForbiddenError,
   NotFoundError,
   RecordLockedForApprovalError,
@@ -150,7 +151,8 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
   const selection = (ids: readonly string[]) =>
     [...new Set(ids)].map((id) => {
       const manifest = manifests().get(id);
-      if (!manifest || !visible(manifest)) throw new NotFoundError("Recycle bin entry not found.");
+      if (!manifest || !visible(manifest))
+        throw new NotFoundError(errorText("recycleEntryNotFound", "Recycle bin entry not found."));
       return manifest;
     });
   const admin = () => {
@@ -202,7 +204,9 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       const page = query.page ?? 1;
       const perPage = query.perPage ?? 30;
       if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(perPage) || perPage < 1)
-        throw new ValidationError({ page: ["Choose positive integer paging values."] });
+        throw new ValidationError({
+          page: [errorText("positivePaging", "Choose positive integer paging values.")],
+        });
       if (
         (query.name !== undefined && typeof query.name !== "string") ||
         (query.deletedBy !== undefined && typeof query.deletedBy !== "string") ||
@@ -248,7 +252,10 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         selected.flatMap((manifest) =>
           manifest.graph.map((ref) => {
             const record = deps.modules().get(ref.module)?.deletedRecords?.get(ref.id);
-            if (!record) throw new NotFoundError("Recycle bin entry not found.");
+            if (!record)
+              throw new NotFoundError(
+                errorText("recycleEntryNotFound", "Recycle bin entry not found."),
+              );
             return record;
           }),
         ),

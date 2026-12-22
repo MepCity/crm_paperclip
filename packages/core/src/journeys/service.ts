@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
 import { and, count, desc, eq, gte, ilike, inArray, lt, lte, sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access";
-import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { RecordData } from "../records";
 import { derivedId } from "../records/derived-id";
@@ -110,7 +110,7 @@ async function getJourneyInternal(
     .select()
     .from(schema.journeys)
     .where(and(eq(schema.journeys.organizationId, orgId), eq(schema.journeys.id, journeyId)));
-  if (!journeyRow) throw new NotFoundError("Journey not found");
+  if (!journeyRow) throw new NotFoundError(errorText("journeyNotFound", "Journey not found"));
 
   const versionRows = await tx
     .select()
@@ -315,7 +315,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
             ),
           );
         if (existing) {
-          throw new ConflictError("Journey name must be unique");
+          throw new ConflictError(errorText("journeyNameUnique", "Journey name must be unique"));
         }
 
         const [createdJourney] = await tx
@@ -388,7 +388,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           .where(
             and(eq(schema.journeys.organizationId, ctx.orgId), eq(schema.journeys.id, journeyId)),
           );
-        if (!journey) throw new NotFoundError("Journey not found");
+        if (!journey) throw new NotFoundError(errorText("journeyNotFound", "Journey not found"));
 
         if (input.name && input.name.toLowerCase() !== journey.name.toLowerCase()) {
           const [conflict] = await tx
@@ -402,7 +402,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               ),
             );
           if (conflict) {
-            throw new ConflictError("Journey name must be unique");
+            throw new ConflictError(errorText("journeyNameUnique", "Journey name must be unique"));
           }
         }
 
@@ -505,7 +505,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           .where(
             and(eq(schema.journeys.organizationId, ctx.orgId), eq(schema.journeys.id, journeyId)),
           );
-        if (!journey) throw new NotFoundError("Journey not found");
+        if (!journey) throw new NotFoundError(errorText("journeyNotFound", "Journey not found"));
 
         if (!journey.draftVersionId) {
           if (journey.activeVersionId) {
@@ -605,7 +605,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           .where(
             and(eq(schema.journeys.organizationId, ctx.orgId), eq(schema.journeys.id, journeyId)),
           );
-        if (!journey) throw new NotFoundError("Journey not found");
+        if (!journey) throw new NotFoundError(errorText("journeyNotFound", "Journey not found"));
 
         if (!journey.activeVersionId) {
           throw new ValidationError({
@@ -672,7 +672,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           .where(
             and(eq(schema.journeys.organizationId, ctx.orgId), eq(schema.journeys.id, journeyId)),
           );
-        if (!journey) throw new NotFoundError("Journey not found");
+        if (!journey) throw new NotFoundError(errorText("journeyNotFound", "Journey not found"));
 
         await tx
           .update(schema.journeys)
@@ -713,7 +713,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           .where(
             and(eq(schema.journeys.organizationId, ctx.orgId), eq(schema.journeys.id, journeyId)),
           );
-        if (!journey) throw new NotFoundError("Journey not found");
+        if (!journey) throw new NotFoundError(errorText("journeyNotFound", "Journey not found"));
 
         await tx
           .delete(schema.journeys)
@@ -926,7 +926,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           .where(
             and(eq(schema.journeys.organizationId, ctx.orgId), eq(schema.journeys.id, journeyId)),
           );
-        if (!journeyRow) throw new NotFoundError("Journey not found");
+        if (!journeyRow) throw new NotFoundError(errorText("journeyNotFound", "Journey not found"));
 
         const targetVersionId = journeyRow.activeVersionId ?? journeyRow.draftVersionId;
         let states: JourneyState[] = [];

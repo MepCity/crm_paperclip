@@ -1,7 +1,7 @@
 import { InMemoryCustomizationAdapter } from "../../customization/memory";
 import { viewWithApiNames } from "../../customization/resolver";
 import type { CustomizationPort, ModuleBaseline } from "../../customization/types";
-import { NotFoundError } from "../../errors";
+import { errorText, NotFoundError } from "../../errors";
 import type { Criteria, ModuleReadProjection } from "../contract";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { fixtureModules } from "./registry";
@@ -135,7 +135,7 @@ export async function readFixtureModuleProjection(
   port?: CustomizationPort,
 ): Promise<ModuleReadProjection> {
   const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
-  if (!bundle) throw new NotFoundError("Module not found.");
+  if (!bundle) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
   try {
     const effective = await (port ?? fixtureCustomizationPort()).readEffective(orgId, module);
     const baselineIds = new Set(

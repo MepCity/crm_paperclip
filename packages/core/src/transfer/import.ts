@@ -1,4 +1,4 @@
-import { AppError, isAppError, NotFoundError, ValidationError } from "../errors";
+import { AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
 import {
   DEFAULT_ORGANIZATION_TIME_ZONE,
   type FormatOptions,
@@ -214,7 +214,7 @@ export async function allView(
     views.find(
       (candidate) => candidate.systemDefined && candidate.name === `All ${metadata.pluralLabel}`,
     ) ?? views.find((candidate) => candidate.isDefault);
-  if (!view) throw new NotFoundError("View not found.");
+  if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
   return view;
 }
 async function matching(
@@ -277,7 +277,10 @@ export function validateMapping(
       mapping.field !== "id" &&
       !metadata.fields.some((field) => field.apiName === mapping.field && importable(field))
     )
-      throw new AppError("mapping_system_field", "Choose writable fields.");
+      throw new AppError(
+        "mapping_system_field",
+        errorText("chooseWritableFields", "Choose writable fields."),
+      );
   }
   const defaults = new Set<string>();
   for (const item of settings.defaults) {
@@ -285,7 +288,10 @@ export function validateMapping(
       throw new AppError("mapping_duplicate_field", "Set each default once.");
     defaults.add(item.field);
     if (!metadata.fields.some((field) => field.apiName === item.field && writable(field)))
-      throw new AppError("mapping_system_field", "Choose writable fields.");
+      throw new AppError(
+        "mapping_system_field",
+        errorText("chooseWritableFields", "Choose writable fields."),
+      );
   }
   if (
     settings.mode !== "update" &&

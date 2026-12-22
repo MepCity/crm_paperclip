@@ -1,12 +1,16 @@
 import { getSession, type OrgContext, parseEnv, requireOrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import {
+  errorText,
   ForbiddenError,
   isAppError,
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
+import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { assertRoutePermission, type PermissionSpec } from "@/lib/access/route-permission";
+import { readSavedLanguage } from "@/server/personal-settings/language";
+import { errorLocalizer } from "./error-language";
 import { encodeError } from "./wire/errors";
 
 export type ApiHandlerInput<Params extends Record<string, string>> = {
@@ -43,16 +47,20 @@ export function apiRoute<Params extends Record<string, string>>(
   options: { permission: PermissionSpec; orgFromQuery?: boolean },
 ) {
   return async (request: Request, context: { params?: Promise<Params> }): Promise<Response> => {
+    let userId: string | undefined;
     try {
       assertSameOrigin(request);
       const session = await getSession(request.headers);
+      userId = session?.user.id;
       if (!session) throw new UnauthenticatedError();
       // Only anchor-download routes opt in: a link cannot send the header.
       const orgSlug =
         request.headers.get("X-CRM-ORG") ??
         (options.orgFromQuery ? new URL(request.url).searchParams.get("org") : null);
       if (orgSlug === null || orgSlug.trim() === "") {
-        throw new ValidationError({ organization: ["An organization header is required."] });
+        throw new ValidationError({
+          organization: [errorText("organizationHeader", "An organization header is required.")],
+        });
       }
       const ctx = await requireOrgContext(request.headers, orgSlug);
       const params = (await context.params) ?? ({} as Params);
@@ -74,10 +82,20 @@ export function apiRoute<Params extends Record<string, string>>(
       return Response.json(result, { status: 200, headers: NO_STORE });
     } catch (error) {
       if (!isAppError(error)) console.error("Unexpected API error", error);
-      const encoded = encodeError(error);
+      const encoded = encodeError(error, errorLocalizer(await errorLanguage(userId)));
       return Response.json(encoded.body, { status: encoded.status, headers: NO_STORE });
     }
   };
+}
+
+/** The signed-in user's interface language; English when unknown or unreadable. */
+export async function errorLanguage(userId: string | undefined): Promise<UiLanguage> {
+  if (!userId) return "en";
+  try {
+    return resolveLanguage(await readSavedLanguage(userId));
+  } catch {
+    return "en";
+  }
 }
 
 function assertSameOrigin(request: Request): void {

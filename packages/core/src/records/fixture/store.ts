@@ -1,6 +1,6 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
-import { RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
+import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordHistoryEvent } from "../history";
 import type {
@@ -390,7 +390,10 @@ export class FixtureStore {
         this.delivering.delete(entry.id);
         this.scheduleRetry();
         throw new RecordLockedForApprovalError(
-          "The change is saved but stays locked until its approval request can be submitted.",
+          errorText(
+            "approvalSubmitPending",
+            "The change is saved but stays locked until its approval request can be submitted.",
+          ),
         );
       }
       this.delivering.delete(entry.id);

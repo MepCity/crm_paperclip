@@ -1,4 +1,4 @@
-import { NotFoundError, ValidationError } from "../../errors";
+import { errorText, NotFoundError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { ModuleMetadata } from "../contract";
 import {
@@ -124,7 +124,7 @@ export function createFixtureKanbanViews(
     view.sharedTo === "everyone" || view.createdBy.id === user.id;
   const find = (module: string, id: string) => {
     const view = state(module).views.find((candidate) => candidate.id === id && visible(candidate));
-    if (!view) throw new NotFoundError("View not found.");
+    if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
     return view;
   };
   const save = (module: string, next: ModuleKanbanState) => {

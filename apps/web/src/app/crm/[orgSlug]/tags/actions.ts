@@ -3,7 +3,7 @@
 import type { Tag } from "@crm/core/records";
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import { toActionState } from "@/lib/action";
+import { actionErrorState } from "@/lib/action-language";
 import { getTagService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 
@@ -25,7 +25,7 @@ export async function readRecordTagsAction(
     const tags = await service.listRecordTags(module, recordId);
     return { status: "success", tags, catalogue: await service.listTags(module) };
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
     return state;
   }
@@ -57,7 +57,7 @@ export async function saveRecordTagsAction(
     revalidatePath(`/crm/${orgSlug}/tab/${module}/${recordId}`);
     return { status: "success", tags: await service.listRecordTags(module, recordId), catalogue };
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
     return state;
   }
@@ -81,7 +81,7 @@ export async function removeRecordTagAction(
       catalogue: await service.listTags(module),
     };
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
     return state;
   }
@@ -108,7 +108,7 @@ export async function readTagCatalogueAction(
       canManage: ["Leads", "Contacts", "Accounts", "Deals", "Cases", "Solutions"].includes(module),
     };
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
     return state;
   }
@@ -133,7 +133,7 @@ export async function mutateTagCatalogueAction(
     revalidatePath(`/crm/${orgSlug}/tab/${module}`, "layout");
     return await readTagCatalogueAction(orgSlug, module);
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
     return state;
   }
