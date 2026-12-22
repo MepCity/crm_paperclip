@@ -736,7 +736,8 @@ export function createFixtureRecordService(
     ...(observer?.complete
       ? {
           eventId: randomUUID(),
-          records: records.map((record) => copy(resolveRead(module, record))),
+          // Rules run as the system: they get the stored links, not the writer's view of them.
+          records: records.map((record) => copy(resolveRead(module, record, clock(), false))),
         }
       : {}),
   });

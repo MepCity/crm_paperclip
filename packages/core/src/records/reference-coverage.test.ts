@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
+import { actionSchema, isRuleWritable } from "../automation/model";
 import type { RecordInput } from "./contract";
 import { createFixtureRecordService } from "./fixture";
 import { fixtureModules } from "./fixture/registry";
@@ -223,5 +224,32 @@ describe("reference fields", () => {
       return bob.update(module, accepted.id, { [field]: input[field] ?? null });
     };
     expect(await outcome(change(hidden[target] ?? ""))).toEqual(await outcome(change(UNKNOWN)));
+  });
+});
+
+/**
+ * Workflow rules write as the system, so what they can name is fixed by their schema: a new
+ * action kind, or a reference type a field update accepts, has to be looked at here.
+ */
+describe("rule actions", () => {
+  it("are the known ones", () => {
+    expect(actionSchema.options.map((option) => option.shape.kind.value).sort()).toEqual([
+      "add_tags",
+      "assign_owner",
+      "create_task", // links the task to the record that triggered the rule, nothing else
+      "email",
+      "field_update", // plain values only, see below
+      "notification",
+      "webhook",
+    ]);
+  });
+
+  it("cannot put a record id or a marker into a reference field", async () => {
+    const service = createFixtureRecordService(ctxFor("alice"));
+    for (const key of Object.keys(COVERED)) {
+      const [module = "", name] = key.split(".");
+      const field = (await service.getModule(module)).fields.find((f) => f.apiName === name);
+      expect(field && isRuleWritable(field), key).toBe(false);
+    }
   });
 });
