@@ -391,103 +391,97 @@
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 29,
+    "line": 34,
     "column": 81,
     "hash": "47d2a515ef2f05b8"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 37,
+    "line": 42,
     "column": 15,
     "hash": "d134ca025a6c63b2"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 38,
+    "line": 43,
     "column": 17,
     "hash": "3b7c5c768d4749b6"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 46,
+    "line": 51,
     "column": 16,
     "hash": "4de9a84462e1d3cf"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 72,
+    "line": 79,
     "column": 12,
     "hash": "7295a5562c3c698d"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 76,
+    "line": 83,
     "column": 74,
     "hash": "06a8b66a4d901b3f"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 77,
+    "line": 84,
     "column": 68,
     "hash": "f8ca1add7979012a"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 97,
+    "line": 104,
     "column": 14,
     "hash": "68971283841aecdf"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 108,
+    "line": 115,
     "column": 27,
     "hash": "d979f97deece56b8"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 116,
-    "column": 14,
+    "line": 124,
+    "column": 16,
     "hash": "d60dbba079223254"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 126,
-    "column": 35,
+    "line": 134,
+    "column": 37,
     "hash": "f793de205ead5ac3"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 127,
-    "column": 38,
+    "line": 135,
+    "column": 40,
     "hash": "8e588cd187741f1c"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 128,
-    "column": 36,
+    "line": 136,
+    "column": 38,
     "hash": "c4ebc6d4a5832cd9"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 129,
-    "column": 38,
-    "hash": "1b015904cc17649e"
-  },
-  {
-    "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 137,
-    "column": 14,
+    "line": 146,
+    "column": 16,
     "hash": "526e0087cc3f254d"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 147,
-    "column": 27,
+    "line": 156,
+    "column": 29,
     "hash": "6d6434ffe2d03f70"
   },
   {
     "file": "apps/web/src/app/portal/[slug]/Cases/new/page.tsx",
-    "line": 155,
+    "line": 165,
     "column": 14,
     "hash": "19766ed6ccb2f4a3"
   },
@@ -1237,121 +1231,121 @@
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 176,
+    "line": 171,
     "column": 61,
     "hash": "9f67b5a7ee55ca5f"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 214,
+    "line": 209,
     "column": 26,
     "hash": "8851aaa7d08ca1ae"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 215,
+    "line": 210,
     "column": 25,
     "hash": "19766ed6ccb2f4a3"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 232,
+    "line": 227,
     "column": 59,
     "hash": "f0dd6a72a6c02594"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 233,
+    "line": 228,
     "column": 73,
     "hash": "19766ed6ccb2f4a3"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 238,
+    "line": 233,
     "column": 49,
     "hash": "38715955c7c0d556"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 239,
+    "line": 234,
     "column": 63,
     "hash": "aa769d1609568c1d"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 240,
+    "line": 235,
     "column": 38,
     "hash": "be6d93eef589bad1"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 251,
+    "line": 246,
     "column": 26,
     "hash": "decc9a3569158be4"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 270,
+    "line": 265,
     "column": 14,
     "hash": "1ff57a29d7c9d11b"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 282,
+    "line": 277,
     "column": 57,
     "hash": "f0dd6a72a6c02594"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 283,
+    "line": 278,
     "column": 75,
     "hash": "19766ed6ccb2f4a3"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 290,
+    "line": 285,
     "column": 37,
     "hash": "201d338f963b270d"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 295,
+    "line": 290,
     "column": 14,
     "hash": "d8b8392e2c542950"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 311,
+    "line": 306,
     "column": 76,
     "hash": "19df9d1dfacf0686"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 325,
+    "line": 320,
     "column": 32,
     "hash": "1208ec01f223c616"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 334,
+    "line": 329,
     "column": 32,
     "hash": "c08ac736a5e29c29"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 346,
+    "line": 341,
     "column": 32,
     "hash": "6edd13285d204bb0"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 353,
+    "line": 348,
     "column": 87,
     "hash": "93c28c39252a5670"
   },
   {
     "file": "apps/web/src/components/records/deduplicate/dedup-conflict-screen.tsx",
-    "line": 371,
+    "line": 366,
     "column": 30,
     "hash": "dcc839a4015c4b7d"
   },
@@ -1483,19 +1477,19 @@
   },
   {
     "file": "apps/web/src/components/records/detail/account-contacts-card-body.tsx",
-    "line": 57,
+    "line": 58,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
   {
     "file": "apps/web/src/components/records/detail/account-contacts-card-body.tsx",
-    "line": 128,
+    "line": 129,
     "column": 91,
     "hash": "d6e645b7d2b2da64"
   },
   {
     "file": "apps/web/src/components/records/detail/account-member-accounts-card-body.tsx",
-    "line": 57,
+    "line": 53,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
@@ -1597,7 +1591,7 @@
   },
   {
     "file": "apps/web/src/components/records/detail/campaign-child-campaigns-card-body.tsx",
-    "line": 63,
+    "line": 59,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
@@ -1657,7 +1651,7 @@
   },
   {
     "file": "apps/web/src/components/records/detail/deal-stage-history-card-body.tsx",
-    "line": 71,
+    "line": 63,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
@@ -1699,43 +1693,43 @@
   },
   {
     "file": "apps/web/src/components/records/detail/related-cases-card-body.tsx",
-    "line": 75,
+    "line": 85,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
   {
     "file": "apps/web/src/components/records/detail/related-cases-card-body.tsx",
-    "line": 155,
+    "line": 165,
     "column": 12,
     "hash": "a57b08a480b822a0"
   },
   {
     "file": "apps/web/src/components/records/detail/related-cases-card-body.tsx",
-    "line": 163,
+    "line": 173,
     "column": 12,
     "hash": "1ff57a29d7c9d11b"
   },
   {
     "file": "apps/web/src/components/records/detail/related-deals-card-body.tsx",
-    "line": 73,
+    "line": 76,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
   {
     "file": "apps/web/src/components/records/detail/related-invoices-card-body.tsx",
-    "line": 73,
+    "line": 69,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
   {
     "file": "apps/web/src/components/records/detail/related-invoices-card-body.tsx",
-    "line": 148,
+    "line": 144,
     "column": 12,
     "hash": "a57b08a480b822a0"
   },
   {
     "file": "apps/web/src/components/records/detail/related-invoices-card-body.tsx",
-    "line": 156,
+    "line": 152,
     "column": 12,
     "hash": "1ff57a29d7c9d11b"
   },
@@ -1759,19 +1753,19 @@
   },
   {
     "file": "apps/web/src/components/records/detail/related-quotes-card-body.tsx",
-    "line": 74,
+    "line": 70,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
   {
     "file": "apps/web/src/components/records/detail/related-quotes-card-body.tsx",
-    "line": 149,
+    "line": 145,
     "column": 12,
     "hash": "a57b08a480b822a0"
   },
   {
     "file": "apps/web/src/components/records/detail/related-quotes-card-body.tsx",
-    "line": 157,
+    "line": 153,
     "column": 12,
     "hash": "1ff57a29d7c9d11b"
   },
@@ -1783,7 +1777,7 @@
   },
   {
     "file": "apps/web/src/components/records/detail/reporting-contacts-card-body.tsx",
-    "line": 66,
+    "line": 67,
     "column": 83,
     "hash": "47d2a515ef2f05b8"
   },
@@ -2419,49 +2413,49 @@
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 883,
+    "line": 886,
     "column": 31,
     "hash": "2836cfca8acae68d"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 884,
+    "line": 887,
     "column": 33,
     "hash": "5a9133cebfab7531"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 892,
+    "line": 895,
     "column": 14,
     "hash": "75c4d64dd295ea85"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 899,
+    "line": 902,
     "column": 14,
     "hash": "fee59ce0ce197df2"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 902,
+    "line": 905,
     "column": 42,
     "hash": "d22a513c3f7305ec"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 903,
+    "line": 906,
     "column": 40,
     "hash": "97330d2cf2b46bb8"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 904,
+    "line": 907,
     "column": 32,
     "hash": "07c60b2f79382eb1"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 905,
+    "line": 908,
     "column": 34,
     "hash": "86a94a959b984925"
   },
@@ -2791,175 +2785,175 @@
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 285,
+    "line": 280,
     "column": 41,
     "hash": "3b6a5653bf5b240d"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 322,
+    "line": 317,
     "column": 51,
     "hash": "68a2d57d57929a14"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 327,
+    "line": 322,
     "column": 46,
     "hash": "d158186186073533"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 339,
+    "line": 334,
     "column": 61,
     "hash": "9f67b5a7ee55ca5f"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 377,
+    "line": 372,
     "column": 26,
     "hash": "8851aaa7d08ca1ae"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 378,
+    "line": 373,
     "column": 25,
     "hash": "19766ed6ccb2f4a3"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 392,
+    "line": 387,
     "column": 57,
     "hash": "a8ba2beb9653f503"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 395,
+    "line": 390,
     "column": 61,
     "hash": "fe7557729e4d721f"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 397,
+    "line": 392,
     "column": 61,
     "hash": "1dd2026651ad339e"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 399,
+    "line": 394,
     "column": 21,
     "hash": "8247f77c8efeff90"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 406,
+    "line": 401,
     "column": 37,
     "hash": "c3cf17287de0bf51"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 407,
+    "line": 402,
     "column": 36,
     "hash": "8247f77c8efeff90"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 449,
+    "line": 444,
     "column": 27,
     "hash": "291101a07fe980e9"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 461,
+    "line": 456,
     "column": 48,
     "hash": "beeb20fbd6769508"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 462,
+    "line": 457,
     "column": 45,
     "hash": "e93cb41d4a7d2395"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 469,
+    "line": 464,
     "column": 27,
     "hash": "ca4e5add8d54ac90"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 482,
+    "line": 477,
     "column": 32,
     "hash": "5a1f9631acef7a2e"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 497,
+    "line": 492,
     "column": 26,
     "hash": "1efb7935d7995b36"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 519,
+    "line": 514,
     "column": 26,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 521,
+    "line": 516,
     "column": 14,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 527,
+    "line": 522,
     "column": 56,
     "hash": "f8ab9c9eb31005f7"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 530,
+    "line": 525,
     "column": 30,
     "hash": "70ce871f8a3d3fb4"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 530,
+    "line": 525,
     "column": 69,
     "hash": "d7cbbb688b2e506c"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 533,
+    "line": 528,
     "column": 75,
     "hash": "83b12c2216efb4fd"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 536,
+    "line": 531,
     "column": 101,
     "hash": "1ff57a29d7c9d11b"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 547,
+    "line": 542,
     "column": 28,
     "hash": "1208ec01f223c616"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 556,
+    "line": 551,
     "column": 28,
     "hash": "c08ac736a5e29c29"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 573,
+    "line": 568,
     "column": 26,
     "hash": "decc9a3569158be4"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 579,
+    "line": 574,
     "column": 77,
     "hash": "19766ed6ccb2f4a3"
   },
@@ -3085,127 +3079,127 @@
   },
   {
     "file": "apps/web/src/components/records/notes/notes-card-body.tsx",
-    "line": 293,
+    "line": 292,
     "column": 16,
     "hash": "2059fd54613f0414"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 89,
+    "line": 116,
     "column": 47,
     "hash": "f1fc11467fd6a8d4"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 95,
+    "line": 122,
     "column": 47,
     "hash": "f3db38a6f6c4156b"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 101,
+    "line": 128,
     "column": 47,
     "hash": "c66908c1431f4ac5"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 110,
-    "column": 80,
+    "line": 139,
+    "column": 47,
+    "hash": "af540d8305a98811"
+  },
+  {
+    "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
+    "line": 145,
+    "column": 47,
+    "hash": "4da80a15de596835"
+  },
+  {
+    "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
+    "line": 153,
+    "column": 29,
     "hash": "1d3f11022c4c75be"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 115,
-    "column": 61,
-    "hash": "c1f89c09c6f3bc07"
-  },
-  {
-    "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 119,
-    "column": 80,
+    "line": 155,
+    "column": 17,
     "hash": "6e24470fcecb2366"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 124,
-    "column": 61,
-    "hash": "b2c3ca58ca0225d8"
-  },
-  {
-    "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 129,
+    "line": 161,
     "column": 55,
     "hash": "c22ebe5a6c1c49a2"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 133,
+    "line": 165,
     "column": 17,
     "hash": "4e20fa596389d23f"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 134,
+    "line": 166,
     "column": 59,
     "hash": "822bab8d41bca8d7"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 135,
+    "line": 167,
     "column": 60,
     "hash": "d05ccbe7c62621c7"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 136,
+    "line": 168,
     "column": 60,
     "hash": "cb72ec985b5f3d75"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 137,
+    "line": 169,
     "column": 59,
     "hash": "47e2886ee5d3fcab"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 138,
+    "line": 170,
     "column": 60,
     "hash": "c9b3c38247f744e1"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 176,
+    "line": 208,
     "column": 47,
     "hash": "c937b39955e5d911"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 181,
+    "line": 213,
     "column": 49,
     "hash": "cb72ec985b5f3d75"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 187,
+    "line": 219,
     "column": 49,
     "hash": "47e2886ee5d3fcab"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 193,
+    "line": 225,
     "column": 49,
     "hash": "c416069b7f61a4a6"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 200,
+    "line": 232,
     "column": 19,
     "hash": "20f3f9a87a9f694b"
   },
   {
     "file": "apps/web/src/components/records/print/inventory-record-print.tsx",
-    "line": 209,
+    "line": 241,
     "column": 80,
     "hash": "173f5f9f26b45592"
   },
@@ -3367,61 +3361,61 @@
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 388,
+    "line": 382,
     "column": 69,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 394,
+    "line": 388,
     "column": 24,
     "hash": "cb6afaa7b350586b"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 395,
+    "line": 389,
     "column": 25,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 411,
+    "line": 405,
     "column": 24,
     "hash": "7d9eb7acb13e2462"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 426,
+    "line": 420,
     "column": 24,
     "hash": "638e249f4a15ebb8"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 438,
+    "line": 432,
     "column": 63,
     "hash": "e9f54eaf7e5f5614"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 444,
+    "line": 438,
     "column": 53,
     "hash": "6d2227555fccff99"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 446,
+    "line": 440,
     "column": 19,
     "hash": "6d2227555fccff99"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 476,
+    "line": 470,
     "column": 109,
     "hash": "decc9a3569158be4"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-screen.tsx",
-    "line": 526,
+    "line": 520,
     "column": 23,
     "hash": "1e97cbdd983868fd"
   },
@@ -4963,13 +4957,13 @@
   },
   {
     "file": "apps/web/src/modules/accounts/list-filters.ts",
-    "line": 82,
+    "line": 83,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/accounts/list-filters.ts",
-    "line": 102,
+    "line": 103,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -5299,13 +5293,13 @@
   },
   {
     "file": "apps/web/src/modules/calls/list-filters.ts",
-    "line": 76,
+    "line": 77,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/calls/list-filters.ts",
-    "line": 87,
+    "line": 88,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -5587,13 +5581,13 @@
   },
   {
     "file": "apps/web/src/modules/campaigns/list-filters.ts",
-    "line": 75,
+    "line": 76,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/campaigns/list-filters.ts",
-    "line": 84,
+    "line": 85,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -6439,13 +6433,13 @@
   },
   {
     "file": "apps/web/src/modules/contacts/list-filters.ts",
-    "line": 76,
+    "line": 77,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/contacts/list-filters.ts",
-    "line": 103,
+    "line": 104,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -6511,13 +6505,13 @@
   },
   {
     "file": "apps/web/src/modules/deals/deals-board.tsx",
-    "line": 447,
+    "line": 450,
     "column": 20,
     "hash": "e58282fd73fb8580"
   },
   {
     "file": "apps/web/src/modules/deals/deals-board.tsx",
-    "line": 510,
+    "line": 513,
     "column": 18,
     "hash": "e58282fd73fb8580"
   },
@@ -7099,13 +7093,13 @@
   },
   {
     "file": "apps/web/src/modules/deals/list-filters.ts",
-    "line": 75,
+    "line": 76,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/deals/list-filters.ts",
-    "line": 95,
+    "line": 96,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -7153,7 +7147,7 @@
   },
   {
     "file": "apps/web/src/modules/emails/compose/mail-compose.tsx",
-    "line": 222,
+    "line": 228,
     "column": 26,
     "hash": "8db71ed28b0f2f14"
   },
@@ -8251,39 +8245,27 @@
   },
   {
     "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 156,
+    "line": 149,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 161,
+    "line": 154,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
   {
     "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 166,
-    "column": 14,
-    "hash": "ae33b6f5a1d38103"
-  },
-  {
-    "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 176,
+    "line": 165,
     "column": 12,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 181,
+    "line": 170,
     "column": 12,
     "hash": "d7a6dfbf48e1fd96"
-  },
-  {
-    "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 186,
-    "column": 12,
-    "hash": "ae33b6f5a1d38103"
   },
   {
     "file": "apps/web/src/modules/meetings/definition.tsx",
@@ -8335,13 +8317,13 @@
   },
   {
     "file": "apps/web/src/modules/meetings/list-filters.ts",
-    "line": 74,
+    "line": 75,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/meetings/list-filters.ts",
-    "line": 83,
+    "line": 84,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -8509,163 +8491,139 @@
   },
   {
     "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 63,
-    "column": 12,
-    "hash": "b73a5e2ca6458665"
-  },
-  {
-    "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 88,
-    "column": 12,
-    "hash": "373197624e9dd578"
-  },
-  {
-    "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 90,
-    "column": 12,
-    "hash": "bca705b63a3cf585"
-  },
-  {
-    "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 121,
-    "column": 12,
-    "hash": "8a7525b1492fb848"
-  },
-  {
-    "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 135,
-    "column": 12,
-    "hash": "b3a60e61a5233d05"
-  },
-  {
-    "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 217,
+    "line": 115,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 242,
+    "line": 140,
     "column": 41,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 243,
+    "line": 141,
     "column": 47,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 244,
+    "line": 142,
     "column": 41,
     "hash": "b3a60e61a5233d05"
   },
   {
     "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 245,
+    "line": 143,
     "column": 42,
     "hash": "bca705b63a3cf585"
   },
   {
     "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 246,
+    "line": 144,
     "column": 41,
     "hash": "b73a5e2ca6458665"
   },
   {
     "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 254,
+    "line": 152,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
   {
-    "file": "apps/web/src/modules/products/list-filters.ts",
-    "line": 269,
-    "column": 14,
-    "hash": "ae33b6f5a1d38103"
-  },
-  {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 15,
+    "line": 16,
     "column": 12,
     "hash": "9024c197d84940e4"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 16,
+    "line": 17,
     "column": 39,
     "hash": "b8c42654c8ce61a0"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 44,
+    "line": 45,
     "column": 43,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 47,
+    "line": 48,
     "column": 14,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 54,
+    "line": 55,
     "column": 14,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 65,
+    "line": 66,
     "column": 12,
     "hash": "2108240e6f54d4f4"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 73,
+    "line": 74,
     "column": 12,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 81,
+    "line": 82,
     "column": 12,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 89,
+    "line": 90,
     "column": 12,
     "hash": "c4d0dc51dc4857e6"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 98,
+    "line": 99,
     "column": 12,
     "hash": "c7634afcce2a39ab"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 103,
+    "line": 104,
     "column": 31,
     "hash": "c1dc92c680d9eae8"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 111,
+    "line": 112,
     "column": 12,
     "hash": "b51b3696ac1bb6d3"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 127,
+    "line": 129,
+    "column": 12,
+    "hash": "2249bd503ec47d72"
+  },
+  {
+    "file": "apps/web/src/modules/products/products-related-lists.ts",
+    "line": 148,
+    "column": 12,
+    "hash": "900fe12faa2658c3"
+  },
+  {
+    "file": "apps/web/src/modules/products/products-related-lists.ts",
+    "line": 163,
     "column": 12,
     "hash": "8dc37869d63b05bd"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 142,
+    "line": 178,
     "column": 12,
     "hash": "b80355750958f901"
   },
@@ -10681,583 +10639,583 @@
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 86,
-    "column": 32,
+    "line": 88,
+    "column": 16,
     "hash": "535e52e4a2616ebe"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 87,
-    "column": 37,
+    "line": 93,
+    "column": 16,
     "hash": "f109bcca3b67df24"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 88,
+    "line": 96,
     "column": 40,
     "hash": "3b48447313aa675f"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 89,
+    "line": 97,
     "column": 43,
     "hash": "43e9937eb2319b4d"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 90,
+    "line": 98,
     "column": 44,
     "hash": "32f2b7d441123369"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 91,
+    "line": 99,
     "column": 38,
     "hash": "c5a57518bdb73bb0"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 92,
+    "line": 100,
     "column": 38,
     "hash": "a2e835fc490eb601"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 93,
+    "line": 101,
     "column": 32,
     "hash": "38469b6dd468c125"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 94,
+    "line": 102,
     "column": 41,
     "hash": "04ef695dacf1343b"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 95,
+    "line": 103,
     "column": 45,
     "hash": "979d81e27dcb5e5f"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 96,
+    "line": 104,
     "column": 37,
     "hash": "48de45dd971fdae6"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 97,
+    "line": 105,
     "column": 33,
     "hash": "47751f88edff89d5"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 102,
+    "line": 110,
     "column": 12,
     "hash": "4c8906cf76f5740a"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 107,
+    "line": 115,
     "column": 16,
     "hash": "969ccbd3cf6300ec"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 110,
+    "line": 118,
     "column": 33,
     "hash": "9d6875ca6b884038"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 111,
+    "line": 119,
     "column": 42,
     "hash": "6b57a929509854b4"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 112,
+    "line": 120,
     "column": 40,
     "hash": "0ec6eed3743509de"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 113,
-    "column": 32,
+    "line": 123,
+    "column": 16,
     "hash": "5f96dee33c1c65be"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 114,
+    "line": 126,
     "column": 30,
     "hash": "f1b7505afa5c9e2b"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 115,
+    "line": 127,
     "column": 28,
     "hash": "460b3a7da007b7af"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 116,
-    "column": 31,
+    "line": 130,
+    "column": 16,
     "hash": "b4a3da159930c33c"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 121,
+    "line": 137,
     "column": 12,
     "hash": "db4fd57378909f3a"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 126,
+    "line": 142,
     "column": 16,
     "hash": "31d61c75fac97fd9"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 129,
+    "line": 145,
     "column": 33,
     "hash": "d1a8fffeb935847e"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 130,
+    "line": 146,
     "column": 31,
     "hash": "1d01d16d8f37cc8d"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 131,
+    "line": 147,
     "column": 36,
     "hash": "8cf04c8b403d0e2b"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 132,
+    "line": 148,
     "column": 30,
     "hash": "3824a9f4dafe92c6"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 133,
+    "line": 149,
     "column": 43,
     "hash": "9446ec95d76f0c5c"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 134,
+    "line": 150,
     "column": 36,
     "hash": "266a41b90d4f831e"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 137,
+    "line": 153,
     "column": 16,
     "hash": "56b564b75c7fdb48"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 140,
+    "line": 156,
     "column": 33,
     "hash": "0d24b42db450ca85"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 145,
+    "line": 161,
     "column": 12,
     "hash": "d909750b1bbb71a3"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 150,
+    "line": 166,
     "column": 16,
     "hash": "39c7fb1dc54fd272"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 153,
+    "line": 169,
     "column": 31,
     "hash": "ff8059dc6752afdd"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 154,
+    "line": 170,
     "column": 33,
     "hash": "221ff19c904c30d0"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 157,
+    "line": 173,
     "column": 16,
     "hash": "b186714a4117b87a"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 161,
+    "line": 177,
     "column": 37,
     "hash": "c10f6ab74347d815"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 162,
-    "column": 32,
+    "line": 180,
+    "column": 16,
     "hash": "75c4d64dd295ea85"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 167,
+    "line": 187,
     "column": 12,
     "hash": "68a4201c3b77cad2"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 170,
+    "line": 190,
     "column": 33,
     "hash": "696f52e5d1794d1b"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 173,
+    "line": 193,
     "column": 16,
     "hash": "644a9a95b4c1fac5"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 178,
+    "line": 198,
     "column": 16,
     "hash": "9c97a4a0d2ff26c1"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 181,
+    "line": 201,
     "column": 42,
     "hash": "868b448df2a57bea"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 186,
+    "line": 206,
     "column": 12,
     "hash": "a4c60f16322d8f66"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 189,
+    "line": 209,
     "column": 31,
     "hash": "88b01c8a4bff9a08"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 190,
-    "column": 37,
+    "line": 212,
+    "column": 16,
     "hash": "fd88b189feb6ad5c"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 191,
+    "line": 215,
     "column": 36,
     "hash": "35cdf79cc95f4887"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 196,
+    "line": 220,
     "column": 12,
     "hash": "5012b50ff4a50ce2"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 201,
+    "line": 225,
     "column": 16,
     "hash": "2cff9baabf56ca00"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 207,
+    "line": 231,
     "column": 16,
     "hash": "3664895579f0a7e6"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 211,
+    "line": 235,
     "column": 35,
     "hash": "9d88b4fc2d5efb58"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 212,
+    "line": 236,
     "column": 42,
     "hash": "b8041120b43ebcf0"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 213,
+    "line": 237,
     "column": 31,
     "hash": "a69c4dece144a46e"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 216,
+    "line": 240,
     "column": 16,
     "hash": "fa56abc468388b10"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 219,
+    "line": 243,
     "column": 35,
     "hash": "af0c3ba6a2ca80ba"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 220,
+    "line": 244,
     "column": 31,
     "hash": "67fc62497e85d81b"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 221,
+    "line": 245,
     "column": 42,
     "hash": "3f24a0c3b6d610a5"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 226,
+    "line": 250,
     "column": 12,
     "hash": "c608981d8d68fa4f"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 229,
+    "line": 253,
     "column": 38,
     "hash": "a52ace420f2175d0"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 230,
+    "line": 254,
     "column": 34,
     "hash": "326caa3e65019ce7"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 233,
+    "line": 257,
     "column": 16,
     "hash": "ce770667e5f9b0d8"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 236,
+    "line": 260,
     "column": 44,
     "hash": "c7bac46904be785c"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 237,
+    "line": 261,
     "column": 41,
     "hash": "cbe3b5256e15a05e"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 238,
+    "line": 262,
     "column": 43,
     "hash": "d41f5b4977ee05c6"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 239,
+    "line": 263,
     "column": 43,
     "hash": "dd84425b72da12c6"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 240,
+    "line": 264,
     "column": 41,
     "hash": "1bb6fcfbf1368a7b"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 241,
+    "line": 265,
     "column": 45,
     "hash": "b478028eed6622fc"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 246,
+    "line": 270,
     "column": 12,
     "hash": "063b50de14e063d7"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 249,
+    "line": 273,
     "column": 33,
     "hash": "d591a7cb7e700672"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 250,
+    "line": 274,
     "column": 33,
     "hash": "f1d45df72a4b2c0d"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 251,
+    "line": 275,
     "column": 35,
     "hash": "dc273117482b4429"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 252,
+    "line": 276,
     "column": 33,
     "hash": "02db55bac5e3f7ce"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 253,
+    "line": 277,
     "column": 32,
     "hash": "166ba578f05434b6"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 254,
+    "line": 278,
     "column": 33,
     "hash": "75e942e5b366227e"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 255,
+    "line": 279,
     "column": 31,
     "hash": "1fda79ffb6597357"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 256,
+    "line": 280,
     "column": 34,
     "hash": "f357db9302de3d0b"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 257,
+    "line": 281,
     "column": 34,
     "hash": "0af5735336717aea"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 258,
+    "line": 282,
     "column": 31,
     "hash": "80d2e18c7da9f0be"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 259,
+    "line": 283,
     "column": 37,
     "hash": "1fb688efabcc7ac4"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 260,
+    "line": 284,
     "column": 39,
     "hash": "7e559b9db5294a94"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 265,
+    "line": 289,
     "column": 12,
     "hash": "08c89b6e4c436712"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 268,
+    "line": 292,
     "column": 43,
     "hash": "279b44d2ab4b40c0"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 269,
+    "line": 293,
     "column": 39,
     "hash": "1c63195604276e3a"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 270,
+    "line": 294,
     "column": 34,
     "hash": "6f2ddd1d52d54eb8"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 271,
+    "line": 295,
     "column": 38,
     "hash": "bc92e0e35c9a7ba1"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 272,
+    "line": 296,
     "column": 37,
     "hash": "3981a2b9c1ef7fce"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 273,
+    "line": 297,
     "column": 30,
     "hash": "c587c2601ccfc456"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 274,
+    "line": 298,
     "column": 37,
     "hash": "788011833a5a0f22"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 275,
+    "line": 299,
     "column": 41,
     "hash": "6f27966c49a8c353"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 276,
+    "line": 300,
     "column": 33,
     "hash": "e0d0824b7191c007"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 277,
+    "line": 301,
     "column": 40,
     "hash": "3323a631e6e7c666"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 278,
+    "line": 302,
     "column": 35,
     "hash": "e699b0b54366257f"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 279,
+    "line": 303,
     "column": 34,
     "hash": "85c9a12ce241c3a7"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 284,
+    "line": 308,
     "column": 12,
     "hash": "20ac3c47079d71b2"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 287,
+    "line": 311,
     "column": 44,
     "hash": "42adc7a2975f9bab"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 288,
+    "line": 312,
     "column": 35,
     "hash": "2001954fbf8f5514"
   },
   {
     "file": "apps/web/src/modules/setup/setup-data.ts",
-    "line": 289,
+    "line": 313,
     "column": 38,
     "hash": "ec65054540e654cf"
   },
@@ -11353,25 +11311,25 @@
   },
   {
     "file": "apps/web/src/modules/solutions/list-filters.ts",
-    "line": 85,
+    "line": 86,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/solutions/list-filters.ts",
-    "line": 110,
+    "line": 111,
     "column": 41,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/solutions/list-filters.ts",
-    "line": 111,
+    "line": 112,
     "column": 47,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/solutions/list-filters.ts",
-    "line": 119,
+    "line": 120,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -11509,13 +11467,13 @@
   },
   {
     "file": "apps/web/src/modules/tasks/list-filters.ts",
-    "line": 64,
+    "line": 65,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/tasks/list-filters.ts",
-    "line": 73,
+    "line": 74,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
