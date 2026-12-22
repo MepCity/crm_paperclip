@@ -777,17 +777,6 @@ function LoadedRecordForm({
           suggestions={rules.textSuggestions?.[field.apiName]}
           numberLimits={rules.numberLimits?.[field.apiName]}
           lookupPicker={rules.lookupPickers?.[field.apiName]}
-          lookupRecordHref={
-            field.dataType === "lookup"
-              ? (id: string, targetMod?: string) => {
-                  const targetModule = targetMod ?? field.lookup?.module ?? config.module;
-                  if (config.paths.record) {
-                    return config.paths.record(targetModule, id);
-                  }
-                  return config.paths.detail(id, targetModule);
-                }
-              : undefined
-          }
           lookupOwnerNames={ownerNames}
           dateOnly={Boolean(
             rules.allDay?.fields.includes(field.apiName) && values[rules.allDay.flag] === true,

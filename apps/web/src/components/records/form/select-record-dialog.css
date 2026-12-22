@@ -4,6 +4,11 @@
 .select-record-modal-panel {
   width: var(--size-select-user-dialog-width);
   max-width: 95vw;
+  /* The pagination row (38px) is part of the content, or it would cover a short result. */
+  min-height: min(
+    calc(var(--select-user-panel-content-height) + 38px),
+    var(--size-select-user-panel-max-height)
+  );
 }
 
 .select-record-pagination {

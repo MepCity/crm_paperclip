@@ -294,7 +294,7 @@ test("static demo error preserves focus while an opened editor takes focus", () 
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Company" }));
 });
 
-test("forwards lookupRecordHref and ownerNames to lookup picker", async () => {
+test("names owners in the lookup picker and picks a record by its name", async () => {
   const lookupField: FieldDefinition = {
     apiName: "Account_Name",
     label: "Account Name",
@@ -333,7 +333,6 @@ test("forwards lookupRecordHref and ownerNames to lookup picker", async () => {
       <InlineFieldEditor
         field={lookupField}
         value={null}
-        lookupRecordHref={(id) => `/tab/Accounts/${id}`}
         lookupOwnerNames={{ "u-1": "Test Owner" }}
         onSave={async () => {}}
         onCancel={() => {}}
@@ -344,7 +343,11 @@ test("forwards lookupRecordHref and ownerNames to lookup picker", async () => {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Open Account Name lookup" }));
   expect(await screen.findByRole("dialog", { name: "Choose Account" })).toBeTruthy();
-  const link = await screen.findByRole("link", { name: "Acme Corp" });
-  expect(link.getAttribute("href")).toBe("/tab/Accounts/acc-1");
+  const name = await screen.findByText("Acme Corp");
   expect(screen.getByText("Test Owner")).toBeTruthy();
+  await user.click(name);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Account Name" }).value).toBe(
+    "Acme Corp",
+  );
 });

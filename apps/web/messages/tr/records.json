@@ -663,5 +663,9 @@
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",
     "undoFailed": "İçe aktarma geri alınamadı.",
     "detailsCounts": "Sayılar"
+  },
+  "lookup": {
+    "unmatched": "\"{text}\" ile eşleşen kayıt yok. {field} için listeden bir kayıt seçin.",
+    "noResults": "Kayıt bulunamadı."
   }
 }

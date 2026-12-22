@@ -216,7 +216,6 @@ test("observed chrome paints the reference picker and keeps the footer actions o
       module="Contacts"
       recordService={service}
       chrome="observed"
-      recordHref={(id) => `/crm/test-org/tab/Contacts/${id}`}
       onDone={onDone}
       onCancel={onCancel}
     />,
@@ -231,9 +230,8 @@ test("observed chrome paints the reference picker and keeps the footer actions o
   // AF-11.5–AF-11.12: every text header carries its own column-options mark.
   expect(screen.getByRole("button", { name: "Contact Name column options" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Email column options" })).toBeTruthy();
-  // AF-11.14/AF-11.15: the name cell is a record link.
-  const link = screen.getByRole("link", { name: "Alice Smith" });
-  expect(link.getAttribute("href")).toBe("/crm/test-org/tab/Contacts/c-1");
+  // AF-11.14/AF-11.15: the name looks like a link but selects; leaving would lose the form.
+  expect(screen.queryByRole("link", { name: "Alice Smith" })).toBeNull();
   // AF-11.17/AF-11.18: pagination is a pair of footer arrows.
   expect(screen.getByRole("button", { name: "Previous" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Next" })).toBeTruthy();
@@ -294,6 +292,65 @@ test("observed chrome applies a row selection at once", async () => {
     expect(screen.getByRole("radio", { name: "Bob Jones" })).toBeTruthy();
   });
   await user.click(screen.getByRole("radio", { name: "Bob Jones" }));
+  expect(onDone).toHaveBeenCalledWith({ module: "Contacts", id: "c-2", name: "Bob Jones" });
+});
+
+test("observed chrome selects by a click on the record name, once", async () => {
+  const user = userEvent.setup();
+  const onDone = vi.fn();
+  render(
+    <SelectRecordDialog
+      module="Contacts"
+      recordService={createMockService()}
+      chrome="observed"
+      onDone={onDone}
+      onCancel={() => {}}
+    />,
+  );
+  await user.click(await screen.findByText("Alice Smith"));
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(onDone).toHaveBeenCalledWith({ module: "Contacts", id: "c-1", name: "Alice Smith" });
+});
+
+test("observed chrome browses rows with the arrows and applies one with Enter", async () => {
+  const user = userEvent.setup();
+  const onDone = vi.fn();
+  render(
+    <SelectRecordDialog
+      module="Contacts"
+      recordService={createMockService()}
+      chrome="observed"
+      onDone={onDone}
+      onCancel={() => {}}
+    />,
+  );
+  await screen.findByRole("radio", { name: "Alice Smith" });
+  await user.click(screen.getByRole("textbox", { name: "Search by Contact Name" }));
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Alice Smith" }));
+  await user.keyboard("{ArrowDown}");
+  expect(onDone).not.toHaveBeenCalled();
+  await user.keyboard("{Enter}");
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(onDone).toHaveBeenCalledWith({ module: "Contacts", id: "c-2", name: "Bob Jones" });
+});
+
+test("Enter in the search takes the only result", async () => {
+  const user = userEvent.setup();
+  const onDone = vi.fn();
+  render(
+    <SelectRecordDialog
+      module="Contacts"
+      recordService={createMockService()}
+      chrome="observed"
+      onDone={onDone}
+      onCancel={() => {}}
+    />,
+  );
+  await screen.findByRole("radio", { name: "Alice Smith" });
+  await user.type(screen.getByRole("textbox", { name: "Search by Contact Name" }), "Bob");
+  await waitFor(() => expect(screen.queryByText("Alice Smith")).toBeNull());
+  await user.keyboard("{Enter}");
   expect(onDone).toHaveBeenCalledWith({ module: "Contacts", id: "c-2", name: "Bob Jones" });
 });
 

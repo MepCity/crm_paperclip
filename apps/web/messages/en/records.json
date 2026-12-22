@@ -663,5 +663,9 @@
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",
     "undoFailed": "The import could not be undone.",
     "detailsCounts": "Counts"
+  },
+  "lookup": {
+    "unmatched": "No matching record for \"{text}\". Choose a record for {field} from the list.",
+    "noResults": "No records found."
   }
 }
