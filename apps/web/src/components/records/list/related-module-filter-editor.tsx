@@ -29,6 +29,7 @@ import { TextField } from "@/components/ui/text-field";
 import { useModule } from "@/lib/api/client/hooks";
 import { panelFiltersToCriteria } from "@/lib/records/filter-criteria";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
+import { isTagModule, useModuleTags } from "@/lib/records/tags";
 import {
   type FilterDraft,
   FilterEditor,
@@ -45,8 +46,8 @@ export interface RelatedModuleFilterConfig {
   fieldModule: string;
   /** Parent module label shown in the inline sentence, e.g. "Cases". */
   parentLabel: string;
-  /** Add Field menu entries, in display order. */
-  fieldLabels: readonly string[];
+  /** Add Field menu entries, in display order; omitted offers every field with an editor. */
+  fieldLabels?: readonly string[];
 }
 
 export interface RelatedCriterionDraft {
@@ -68,6 +69,8 @@ export function initialRelatedModuleDraft(): RelatedModuleDraft {
   return { presence: "with", criteria: [], nextKey: 1 };
 }
 
+/** Bookkeeping fields the reference CRM leaves out of its filter lists. */
+const UNLISTED_FIELDS: ReadonlySet<string> = new Set(["id", "Locked__s", "Converted__s"]);
 const NO_USERS: readonly MultiSelectOption[] = [];
 const presenceOptions = [
   { id: "with", label: "with" },
@@ -80,10 +83,15 @@ interface ChildField {
   editor?: FilterEditorDefinition;
 }
 
+type TagOptions = Pick<FilterEditorDefinition, "options" | "tagStatus">;
+
 function childEditor(
   field: FieldDefinition,
   users: readonly MultiSelectOption[],
+  tags: TagOptions,
 ): FilterEditorDefinition | undefined {
+  if (field.apiName === "Tag" && field.acceptsJsonArray) return { fieldType: "tag", ...tags };
+  if (field.acceptsJsonArray) return undefined;
   // Long text (e.g. Check-In Address) matches as text, like autonumbers.
   const fieldType = (
     field.dataType === "autonumber" || field.dataType === "textarea" ? "text" : field.dataType
@@ -141,13 +149,28 @@ function useRelatedChildFields(
 ): readonly ChildField[] {
   const metadata = useModule(config.fieldModule);
   const fieldDefinitions = metadata.data?.fields;
+  const catalog = useModuleTags(isTagModule(config.fieldModule) ? config.fieldModule : undefined);
+  const tags = useMemo<TagOptions>(
+    () => ({
+      tagStatus: catalog.status,
+      options: catalog.tags.map((tag) => ({ id: tag.id, label: tag.name, color: tag.color })),
+    }),
+    [catalog.status, catalog.tags],
+  );
   return useMemo(() => {
-    const byLabel = new Map((fieldDefinitions ?? []).map((field) => [field.label, field]));
+    const all = fieldDefinitions ?? [];
+    if (!config.fieldLabels)
+      return all
+        .filter((field) => !UNLISTED_FIELDS.has(field.apiName))
+        .map((field) => ({ label: field.label, field, editor: childEditor(field, users, tags) }))
+        .filter((entry) => entry.editor)
+        .sort((a, b) => a.label.localeCompare(b.label, "en"));
+    const byLabel = new Map(all.map((field) => [field.label, field]));
     return config.fieldLabels.map((label) => {
       const field = byLabel.get(label);
-      return { label, field, editor: field ? childEditor(field, users) : undefined };
+      return { label, field, editor: field ? childEditor(field, users, tags) : undefined };
     });
-  }, [config.fieldLabels, fieldDefinitions, users]);
+  }, [config.fieldLabels, fieldDefinitions, users, tags]);
 }
 
 const MENU_WIDTH = 330;

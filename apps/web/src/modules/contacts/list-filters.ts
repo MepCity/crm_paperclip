@@ -112,25 +112,7 @@ export function buildContactsFilterGroups(input: Input): readonly FilterGroup[] 
         };
       }),
     },
-    relatedModuleGroup("Contacts", [
-      "Calls",
-      "Cases",
-      "Contact Product Relation (Products)",
-      "Contacts (Reporting Contacts)",
-      "Deal Contact Role (Contact Roles)",
-      "Deals",
-      "Emails",
-      "Invitees (Invited Meetings)",
-      "Invoices",
-      "Leads (Connected Records)",
-      "Leads (Converted Leads)",
-      "Meetings",
-      "Notes",
-      "Purchase Orders",
-      "Quotes",
-      "Sales Orders",
-      "Tasks",
-    ]),
+    relatedModuleGroup("Contacts"),
   ];
 }
 export const contactsFilterGroups = buildContactsFilterGroups({

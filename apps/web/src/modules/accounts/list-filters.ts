@@ -111,18 +111,7 @@ export function buildAccountsFilterGroups(input: Input): readonly FilterGroup[] 
         };
       }),
     },
-    relatedModuleGroup("Accounts", [
-      "Account Product Relation (Products)",
-      "Accounts (Member Accounts)",
-      "Cases",
-      "Contacts",
-      "Deals",
-      "Emails",
-      "Invoices",
-      "Leads (Converted Leads)",
-      "Quotes",
-      "Sales Orders",
-    ]),
+    relatedModuleGroup("Accounts"),
   ];
 }
 
