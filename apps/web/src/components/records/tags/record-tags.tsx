@@ -13,6 +13,7 @@ import { Icons } from "@/components/ui/icon";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { TagEntry } from "@/components/ui/tag-entry";
 import { useUtilityLabel } from "@/i18n/utility-labels";
+import { useStableTranslations } from "@/lib/records/use-stable-translations";
 
 export function RecordTags({
   orgSlug,
@@ -26,6 +27,7 @@ export function RecordTags({
   label: string;
 }) {
   const copy = useUtilityLabel();
+  const t = useStableTranslations();
   const readVersion = useRef(0);
   const [tags, setTags] = useState<readonly Tag[]>([]);
   const [catalogue, setCatalogue] = useState<readonly Tag[]>([]);
@@ -55,13 +57,12 @@ export function RecordTags({
         if (active && version === readVersion.current) receive(result);
       })
       .catch(() => {
-        if (active && version === readVersion.current)
-          setError("Unable to load tags. Please try again.");
+        if (active && version === readVersion.current) setError(t("recordUi.tags.loadFailed"));
       });
     return () => {
       active = false;
     };
-  }, [orgSlug, module, recordId, receive]);
+  }, [orgSlug, module, recordId, receive, t]);
   function changeOpen(next: boolean) {
     if (busy) return;
     setOpen(next);
@@ -75,7 +76,7 @@ export function RecordTags({
           if (version === readVersion.current) receive(result);
         })
         .catch(() => {
-          if (version === readVersion.current) setError("Unable to load tags. Please try again.");
+          if (version === readVersion.current) setError(t("recordUi.tags.loadFailed"));
         });
     }
   }
@@ -96,7 +97,7 @@ export function RecordTags({
         setPending([]);
       }
     } catch {
-      setError("Unable to update tags. Please try again.");
+      setError(t("recordUi.tags.updateFailed"));
     } finally {
       setBusy(false);
     }
@@ -131,7 +132,7 @@ export function RecordTags({
                       <Button
                         variant="ghost"
                         size="compact"
-                        aria-label={`Remove pending tag ${name}`}
+                        aria-label={t("recordUi.tags.removePending", { name })}
                         isDisabled={busy}
                         onPress={() => setPending(pending.filter((item) => item !== name))}
                       >
@@ -194,7 +195,7 @@ export function RecordTags({
             <Button
               variant="ghost"
               size="compact"
-              aria-label={`Remove tag ${tag.name}`}
+              aria-label={t("recordUi.tags.remove", { name: tag.name })}
               isDisabled={busy}
               onPress={() =>
                 void mutate(() => removeRecordTagAction(orgSlug, module, recordId, tag.id), false)

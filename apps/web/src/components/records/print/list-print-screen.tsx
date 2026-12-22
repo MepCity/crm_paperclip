@@ -3,6 +3,9 @@
 import type { FieldDefinition, ListQuery } from "@crm/core/records";
 import { useEffect, useMemo, useState } from "react";
 import { CellValue } from "@/components/records/list/cell-value";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { builtInViewLabel } from "@/i18n/record-labels";
 import {
   useModule,
   useRecordList,
@@ -54,6 +57,8 @@ export function ListPrintScreen({
   );
 
   const ownerNames = useUserNames();
+  const metadata = useMetadataDisplayAdapter();
+  const t = useUiTranslations();
 
   if (viewsQuery.isError) throw viewsQuery.error;
   if (viewQuery.isError) throw viewQuery.error;
@@ -69,17 +74,24 @@ export function ListPrintScreen({
     .map((apiName) => byName.get(apiName))
     .filter((field): field is FieldDefinition => field !== undefined);
 
+  const pluralLabel = metadata.getModulePlural(definition.apiName, definition.pluralLabel);
   return (
     <div className="print-page" data-print-kind="list">
-      <PrintToolbar title={viewQuery.data.name} moduleLabel={definition.pluralLabel} />
+      <PrintToolbar
+        title={builtInViewLabel(viewQuery.data, definition.pluralLabel, pluralLabel, t)}
+        moduleLabel={pluralLabel}
+      />
       <table className="print-page__table">
         <thead>
           <tr>
             {columns.map((field) => (
               <th key={field.apiName} scope="col">
                 {field.apiName === definition.list.linkField
-                  ? definition.list.linkFieldLabel
-                  : field.label}
+                  ? metadata.getFieldLabel(definition.apiName, {
+                      apiName: field.apiName,
+                      label: definition.list.linkFieldLabel,
+                    })
+                  : metadata.getFieldLabel(definition.apiName, field)}
               </th>
             ))}
           </tr>

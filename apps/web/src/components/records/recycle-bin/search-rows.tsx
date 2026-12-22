@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import { type BinSearch, initialBinSearch } from "./contracts";
 
@@ -45,6 +46,7 @@ export function SearchRows({
   initialSearch?: BinSearch;
 }) {
   const copy = useUtilityLabel();
+  const metadata = useMetadataDisplayAdapter();
   const [draft, setDraft] = useState(initialSearch);
   const change = <K extends keyof BinSearch>(key: K, value: BinSearch[K]) =>
     setDraft((old) => ({ ...old, [key]: value }));
@@ -100,8 +102,11 @@ export function SearchRows({
             value={draft.module || null}
             onChange={(key) => change("module", key === "all" ? "" : String(key ?? ""))}
             items={[
-              { id: "all", label: "Select" },
-              ...["Leads", "Contacts", "Accounts", "Deals"].map((id) => ({ id, label: id })),
+              { id: "all", label: copy("Select") },
+              ...["Leads", "Contacts", "Accounts", "Deals"].map((id) => ({
+                id,
+                label: metadata.getModulePlural(id),
+              })),
             ]}
           >
             {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}

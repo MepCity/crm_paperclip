@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Icons } from "@/components/ui/icon";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import { useFormat } from "@/lib/format-context";
@@ -52,6 +53,7 @@ export function ManageTagsPage({
 }: ManageTagsPageProps) {
   const orgFormat = useFormat();
   const copy = useUtilityLabel();
+  const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const moduleLabel = (name: string) => display.getModulePlural(name, name);
   const titleId = useId();
@@ -72,7 +74,7 @@ export function ManageTagsPage({
     try {
       if (await onSave?.(name, editing === "new" ? undefined : editing.id)) setEditing(null);
     } catch {
-      setMutationError("Unable to update tags. Please try again.");
+      setMutationError(t("recordUi.tags.updateFailed"));
     } finally {
       setBusy(false);
     }
@@ -171,7 +173,7 @@ export function ManageTagsPage({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Rename tag ${tag.name}`}
+                        aria-label={t("recordUi.tags.rename", { name: tag.name })}
                         onPress={() => edit(tag)}
                       >
                         {copy("Rename")}
@@ -179,7 +181,7 @@ export function ManageTagsPage({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Delete tag ${tag.name}`}
+                        aria-label={t("recordUi.tags.delete", { name: tag.name })}
                         onPress={() => {
                           setMutationError(null);
                           setDeleting(tag);
@@ -237,7 +239,7 @@ export function ManageTagsPage({
           >
             <TextField
               label={copy("Tag Name")}
-              description="Enter 1 to 50 characters."
+              description={t("recordUi.tags.nameHint")}
               value={name}
               onChange={setName}
               autoFocus
@@ -264,7 +266,7 @@ export function ManageTagsPage({
       </DialogTrigger>
       <ConfirmDialog
         title={copy("Delete Tag")}
-        message={`Delete “${deleting?.name ?? ""}” and remove it from all records?`}
+        message={t("recordUi.tags.deleteMessage", { name: deleting?.name ?? "" })}
         confirmLabel={copy("Delete")}
         cancelLabel={copy("Cancel")}
         tone="danger"
@@ -277,7 +279,7 @@ export function ManageTagsPage({
           try {
             if (deleting && (await onDelete?.(deleting.id))) return;
           } catch {
-            setMutationError("Unable to delete tag. Please try again.");
+            setMutationError(t("recordUi.tags.deleteFailed"));
           }
           throw new Error("Tag deletion failed");
         }}

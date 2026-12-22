@@ -7,11 +7,11 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import type { MessageKey } from "@/i18n/catalogs";
-import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { useFormat } from "@/lib/format-context";
+import { useStableTranslations } from "@/lib/records/use-stable-translations";
 import type { AttachmentRow } from "./attachments-card";
 
 /** Provisional record selection budget (OQ-01, P1): 10 files / 100 MB combined (decimal MB). */
@@ -94,7 +94,7 @@ export function useAttachments(
 ): UseAttachments {
   const orgSlug = useOrgSlug();
   const format = useFormat();
-  const t = useUiTranslations();
+  const t = useStableTranslations();
   const queryClient = useQueryClient();
   const key = attachmentsKey(orgSlug, parentModule, parentId);
   // Pages load on demand (the card's "Show more"); never the whole list up front.

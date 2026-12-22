@@ -7,7 +7,6 @@ import { RelatedRecordsListError } from "@/components/records/detail/related-rec
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
-import { useUiTranslations } from "@/i18n/client-provider";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import {
   useAccountChildren,
@@ -19,6 +18,7 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { referenceCriteria } from "@/lib/records/parent-activities";
+import { useStableTranslations } from "@/lib/records/use-stable-translations";
 import {
   NoteAttachmentList,
   useNoteAttachments,
@@ -129,7 +129,7 @@ function NotesPageLoader({
 export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesCardBodyProps) {
   const canAttach = ATTACHMENT_PARENT_MODULES.includes(parentModule);
   const copy = useUtilityLabel();
-  const t = useUiTranslations();
+  const t = useStableTranslations();
   const views = useViews("Notes");
   const userNames = useUserNames();
   const viewId = useMemo(

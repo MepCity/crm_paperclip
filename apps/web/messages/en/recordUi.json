@@ -57,5 +57,31 @@
     "saveFailed": "Unable to save the note.",
     "uploadFailed": "Unable to upload: {names}",
     "deleteFailed": "Unable to delete the note."
+  },
+  "tags": {
+    "loadFailed": "Unable to load tags. Please try again.",
+    "updateFailed": "Unable to update tags. Please try again.",
+    "deleteFailed": "Unable to delete tag. Please try again.",
+    "removePending": "Remove pending tag {name}",
+    "remove": "Remove tag {name}",
+    "rename": "Rename tag {name}",
+    "delete": "Delete tag {name}",
+    "nameHint": "Enter 1 to 50 characters.",
+    "deleteMessage": "Delete “{name}” and remove it from all records?"
+  },
+  "recycleBin": {
+    "loadFailed": "Unable to load the Recycle Bin. Try again.",
+    "selectOne": "Select at least one record.",
+    "restored": "Selected records restored.",
+    "deleted": "Records permanently deleted.",
+    "actionFailed": "The action could not be completed. Try again.",
+    "emptyTitle": "Empty Recycle Bin?",
+    "deleteTitle": "Permanently delete selected records?",
+    "emptyMessage": "Permanently delete all records you can access in the Recycle Bin, including other pages and records outside the current search? This cannot be undone.",
+    "deleteMessage": "Permanently delete {count} selected records? This cannot be undone.",
+    "deletePermanently": "Delete permanently"
+  },
+  "print": {
+    "print": "Print"
   }
 }

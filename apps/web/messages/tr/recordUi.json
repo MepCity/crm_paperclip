@@ -57,5 +57,31 @@
     "saveFailed": "Not kaydedilemedi.",
     "uploadFailed": "Yüklenemedi: {names}",
     "deleteFailed": "Not silinemedi."
+  },
+  "tags": {
+    "loadFailed": "Etiketler yüklenemedi. Lütfen yeniden deneyin.",
+    "updateFailed": "Etiketler güncellenemedi. Lütfen yeniden deneyin.",
+    "deleteFailed": "Etiket silinemedi. Lütfen yeniden deneyin.",
+    "removePending": "Bekleyen {name} etiketini kaldır",
+    "remove": "{name} etiketini kaldır",
+    "rename": "{name} etiketini yeniden adlandır",
+    "delete": "{name} etiketini sil",
+    "nameHint": "1 ile 50 karakter arasında girin.",
+    "deleteMessage": "“{name}” silinsin ve tüm kayıtlardan kaldırılsın mı?"
+  },
+  "recycleBin": {
+    "loadFailed": "Geri Dönüşüm Kutusu yüklenemedi. Yeniden deneyin.",
+    "selectOne": "En az bir kayıt seçin.",
+    "restored": "Seçili kayıtlar geri alındı.",
+    "deleted": "Kayıtlar kalıcı olarak silindi.",
+    "actionFailed": "İşlem tamamlanamadı. Yeniden deneyin.",
+    "emptyTitle": "Geri Dönüşüm Kutusu boşaltılsın mı?",
+    "deleteTitle": "Seçili kayıtlar kalıcı olarak silinsin mi?",
+    "emptyMessage": "Geri Dönüşüm Kutusunda erişebildiğiniz tüm kayıtlar, diğer sayfalar ve geçerli aramanın dışındaki kayıtlar dahil, kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+    "deleteMessage": "Seçili {count} kayıt kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+    "deletePermanently": "Kalıcı olarak sil"
+  },
+  "print": {
+    "print": "Yazdır"
   }
 }

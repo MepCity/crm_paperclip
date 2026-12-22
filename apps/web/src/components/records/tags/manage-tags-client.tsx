@@ -6,6 +6,7 @@ import {
   readTagCatalogueAction,
   type TagCatalogueResult,
 } from "@/app/crm/[orgSlug]/tags/actions";
+import { useStableTranslations } from "@/lib/records/use-stable-translations";
 import { ManageTagsPage } from "./manage-tags-page";
 
 export function ManageTagsClient({
@@ -22,6 +23,7 @@ export function ManageTagsClient({
   const [result, setResult] = useState<Extract<TagCatalogueResult, { status: "success" }> | null>(
     null,
   );
+  const t = useStableTranslations();
   const [error, setError] = useState<string | null>(null);
   const receive = useCallback((next: TagCatalogueResult) => {
     if (next.status === "error") {
@@ -45,12 +47,12 @@ export function ManageTagsClient({
         if (active) receive(next);
       })
       .catch(() => {
-        if (active) setError("Unable to load tags. Please try again.");
+        if (active) setError(t("recordUi.tags.loadFailed"));
       });
     return () => {
       active = false;
     };
-  }, [orgSlug, module, receive]);
+  }, [orgSlug, module, receive, t]);
   return (
     <ManageTagsPage
       moduleName={moduleName}
