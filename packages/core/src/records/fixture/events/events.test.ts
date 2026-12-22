@@ -4,7 +4,12 @@ import { NotFoundError, ValidationError } from "../../../errors";
 import type { Comparator, Criteria, FieldValue, RecordInput } from "../../contract";
 import { describeRecordServiceContract } from "../../contract-suite";
 import { eventsRecordServiceContractModule } from "../../contract-suite-module";
-import { fieldValueKey, matchesGlobalSearch } from "../discovery";
+import {
+  fieldValueKey,
+  globalSearchFields,
+  globalSearchMatcher,
+  searchableText,
+} from "../discovery";
 import { createFixtureRecordService } from "../index";
 import { matches, validateCriteria } from "../query";
 import { acceptsFieldValue } from "../validation";
@@ -214,18 +219,18 @@ describe("Events", () => {
   });
   it("keeps opaque arrays out of global search and distinguishes public duplicate conflicts", async () => {
     expect(
-      matchesGlobalSearch(
-        {
-          id: "1",
-          fields: {
-            Participants: [
-              { type: "email", id: null, name: "opaque-needle", email: "guest@example.test" },
-            ],
-          },
-        },
-        eventsMetadata.fields,
+      globalSearchMatcher(
+        globalSearchFields(eventsMetadata.fields),
         "opaque-needle",
-      ),
+        searchableText,
+      )({
+        id: "1",
+        fields: {
+          Participants: [
+            { type: "email", id: null, name: "opaque-needle", email: "guest@example.test" },
+          ],
+        },
+      }),
     ).toBe(false);
     const service = make();
     const marker = "Deep equality marker";

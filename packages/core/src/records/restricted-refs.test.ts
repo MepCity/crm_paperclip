@@ -85,6 +85,9 @@ describe("links to records the reader cannot see", () => {
     const { bob, lead, taskId } = await linkedTask();
     const found = await bob.search({ text: "Hidden", modules: ["Tasks"], perPage: 30 });
     expect(found.flatMap((group) => group.records).map((row) => row.id)).not.toContain(taskId);
+    // Neither does the marker shown in its place.
+    const marked = await bob.search({ text: "access", modules: ["Tasks"], perPage: 100 });
+    expect(marked.flatMap((group) => group.records).map((row) => row.id)).not.toContain(taskId);
     for (const value of ["Hidden", lead.id]) {
       const filtered = await bob.list("Tasks", {
         ...list,

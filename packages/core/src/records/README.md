@@ -260,7 +260,7 @@ not evidence of reference CRM behavior and must not determine screen parity.
   in `research/specs/list-views.md`. `Email_Opt_Out` stays null unless the caller
   sends it.
 - Search trims input; blank means no restriction. Otherwise it matches a
-  case-insensitive substring (`foldCase`) in Full_Name, Company,
+  substring without regard to case or accents (`searchKey`) in Full_Name, Company,
   Email or Phone. It combines with view criteria and filters using `and`.
 - Full_Name is recomputed at create/update by joining populated Salutation,
   First_Name and Last_Name in that order with a single separating space. This
@@ -384,7 +384,12 @@ Deals validates and resolves Account_Name and Contact_Name against registered fi
 ## Search and duplicates
 
 `search` searches every registered module unless `modules` restricts it, using
-trimmed, case-insensitive (`foldCase`) substring matching (three characters minimum). Name
+trimmed text of at least three characters. Case and accents do not count (`searchKey`: `sahin`
+finds `Şahin` and the reverse). Every typed word must begin a word of the record; the words may
+stand apart and in different fields. A lookup counts by the current name of its target, unless
+the reader may not see that record; hidden fields never count. The key of a stored row is
+computed once and dropped with the row. Filters, duplicate and unique checks, imports and
+sorting keep `foldCase` and `compareText`, where `Şahin` and `Sahin` differ. Name
 scope searches only the computed record name. Paging defaults to page 1 and 30
 rows per module; positive integer page sizes are accepted. Totals precede paging,
 and a matching module remains present when the requested page is empty. Filters,

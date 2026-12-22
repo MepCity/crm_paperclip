@@ -73,6 +73,29 @@ describe("RecordAccessPolicy on the fixture record service (ADR 0017 §11.3)", (
     await expect(service.delete("Leads", [id])).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it("never finds a record by a field hidden from the reader, whoever searched before", async () => {
+    const lead = await owner.create("Leads", {
+      Last_Name: "Görünür",
+      Company: "Gizlişirket",
+      City: "Görünürşehir",
+    });
+    const hidden = viewer(snapshotFor("viewer", { defaults: "public_read", hidden: ["Company"] }));
+    const open = viewer(snapshotFor("viewer", { defaults: "public_read" }));
+    const ids = async (service: typeof hidden, text: string) => [
+      ...(await service.search({ text, modules: ["Leads"] })).flatMap((group) =>
+        group.records.map((row) => row.id),
+      ),
+      ...(await service.list("Leads", { ...query, search: text })).records.map((row) => row.id),
+    ];
+    // The other reader's prepared keys must not answer for this one.
+    expect(await ids(open, "gizlisirket")).toEqual([lead.id, lead.id]);
+    expect(await ids(hidden, "gizlisirket")).toEqual([]);
+    expect(await ids(hidden, "gorunur gizlisirket")).toEqual([]);
+    expect(await ids(hidden, "gorunur")).toEqual([lead.id, lead.id]);
+    expect(await ids(viewer(snapshotFor("viewer")), "gorunur")).toEqual([]);
+    await owner.delete("Leads", [lead.id]);
+  });
+
   it("removes hidden fields from payloads and rejects them in filters and sort", async () => {
     const service = viewer(snapshotFor("viewer", { defaults: "public_read", hidden: ["Company"] }));
     const [row] = (await service.list("Leads", query)).records;
