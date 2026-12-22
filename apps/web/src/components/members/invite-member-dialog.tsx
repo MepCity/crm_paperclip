@@ -6,9 +6,10 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Form, SubmitButton } from "@/components/ui/form";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import type { InvitationActionState } from "./invitation-state";
-import { MEMBER_ROLES } from "./roles";
+import { MEMBER_ROLES, translatedRoleLabel } from "./roles";
 
 export type CreateInvitationAction = (
   previous: InvitationActionState,
@@ -23,8 +24,6 @@ export type InviteAccessOptions = {
   roles: readonly AccessChoice[];
 };
 
-const DEFAULT_CHOICE: AccessChoice = { id: "default", name: "Default" };
-
 export function InviteMemberDialog({
   action,
   accessOptions,
@@ -35,10 +34,11 @@ export function InviteMemberDialog({
   /** Replaces the default "Invite member" button (the Users page uses a "New User" split). */
   trigger?: ReactNode;
 }) {
+  const t = useUiTranslations();
   return (
     <DialogTrigger>
-      {trigger ?? <Button>Invite member</Button>}
-      <Dialog title="Invite member">
+      {trigger ?? <Button>{t("access.members.inviteMember")}</Button>}
+      <Dialog title={t("access.members.inviteMember")}>
         {({ close }) => (
           <InviteMemberForm action={action} onClose={close} accessOptions={accessOptions} />
         )}
@@ -56,6 +56,7 @@ function InviteMemberForm({
   onClose: () => void;
   accessOptions?: InviteAccessOptions;
 }) {
+  const t = useUiTranslations();
   const [state, formAction] = useActionState(action, initialInvitationState);
 
   if (state.status === "success") {
@@ -63,39 +64,53 @@ function InviteMemberForm({
   }
 
   const actionState: ActionState = state;
+  const defaultChoice: AccessChoice = { id: "default", name: t("access.members.default") };
 
   return (
     <Form action={formAction} actionState={actionState} validationBehavior="aria">
-      <TextField name="email" label="Email" type="email" isRequired autoComplete="email" />
-      <Select name="role" label="Role" items={MEMBER_ROLES} defaultSelectedKey="member" isRequired>
-        {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+      <TextField
+        name="email"
+        label={t("access.common.email")}
+        type="email"
+        isRequired
+        autoComplete="email"
+      />
+      <Select
+        name="role"
+        label={t("access.common.role")}
+        items={MEMBER_ROLES}
+        defaultSelectedKey="member"
+        isRequired
+      >
+        {(item) => <SelectItem id={item.id}>{translatedRoleLabel(item.id, t)}</SelectItem>}
       </Select>
       {accessOptions ? (
         <>
           <Select
             name="profileId"
-            label="Profile"
-            items={[DEFAULT_CHOICE, ...accessOptions.profiles]}
+            label={t("access.common.profile")}
+            items={[defaultChoice, ...accessOptions.profiles]}
             defaultSelectedKey="default"
           >
             {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
           </Select>
           <Select
             name="accessRoleId"
-            label="Access role"
-            items={[DEFAULT_CHOICE, ...accessOptions.roles]}
+            label={t("access.members.accessRole")}
+            items={[defaultChoice, ...accessOptions.roles]}
             defaultSelectedKey="default"
           >
             {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
           </Select>
         </>
       ) : null}
-      <SubmitButton>Create invitation</SubmitButton>
+      <SubmitButton>{t("access.members.createInvitation")}</SubmitButton>
     </Form>
   );
 }
 
 function InvitationLink({ inviteUrl, onClose }: { inviteUrl: string; onClose: () => void }) {
+  const t = useUiTranslations();
   const [copied, setCopied] = useState(false);
 
   return (
@@ -107,13 +122,11 @@ function InvitationLink({ inviteUrl, onClose }: { inviteUrl: string; onClose: ()
           void navigator.clipboard.writeText(inviteUrl).then(() => setCopied(true));
         }}
       >
-        {copied ? "Copied" : "Copy link"}
+        {copied ? t("access.members.copied") : t("access.members.copyLink")}
       </Button>
-      <p className="text-sm text-text-muted">
-        This link is shown only once. It will not be shown again after you close this dialog.
-      </p>
+      <p className="text-sm text-text-muted">{t("access.members.linkOnce")}</p>
       <Button variant="ghost" onPress={onClose}>
-        Close
+        {t("common.actions.close")}
       </Button>
     </div>
   );

@@ -3,25 +3,32 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Link } from "@/components/ui/link";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 type TabSet = "users" | "roles";
 
-type TabDef = { id: string; label: string; path: string; adminOnly?: boolean };
+type TabDef = { id: string; labelKey: MessageKey; path: string; adminOnly?: boolean };
 
-const TABS: Record<TabSet, { label: string; tabs: TabDef[] }> = {
+const TABS: Record<TabSet, { labelKey: MessageKey; tabs: TabDef[] }> = {
   users: {
-    label: "Users and groups",
+    labelKey: "access.tabs.usersAndGroups",
     tabs: [
-      { id: "users", label: "Users", path: "users" },
-      { id: "groups", label: "Groups", path: "groups", adminOnly: true },
-      { id: "activate-users", label: "Activate Users", path: "activate-users", adminOnly: true },
+      { id: "users", labelKey: "access.tabs.users", path: "users" },
+      { id: "groups", labelKey: "access.tabs.groups", path: "groups", adminOnly: true },
+      {
+        id: "activate-users",
+        labelKey: "access.tabs.activateUsers",
+        path: "activate-users",
+        adminOnly: true,
+      },
     ],
   },
   roles: {
-    label: "Roles and sharing",
+    labelKey: "access.tabs.rolesAndSharing",
     tabs: [
-      { id: "roles", label: "Roles", path: "roles" },
-      { id: "data-sharing", label: "Data Sharing Settings", path: "data-sharing" },
+      { id: "roles", labelKey: "access.tabs.roles", path: "roles" },
+      { id: "data-sharing", labelKey: "access.tabs.dataSharing", path: "data-sharing" },
     ],
   },
 };
@@ -44,10 +51,15 @@ export function SettingsTabs({
   orgSlug: string;
   canManage?: boolean;
 }) {
+  const t = useUiTranslations();
   const pathname = usePathname() ?? "";
-  const { label, tabs } = TABS[set];
+  const { labelKey, tabs } = TABS[set];
   return (
-    <nav aria-label={label} className="flex gap-2 border-b border-border px-2" data-settings-tabs>
+    <nav
+      aria-label={t(labelKey)}
+      className="flex gap-2 border-b border-border px-2"
+      data-settings-tabs
+    >
       {tabs
         .filter((tab) => canManage || !tab.adminOnly)
         .map((tab) => {
@@ -64,7 +76,7 @@ export function SettingsTabs({
                   : "border-transparent text-text-muted data-hovered:text-text"
               }`}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </Link>
           );
         })}

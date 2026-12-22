@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { render } from "@/test/render";
 import { splitName, type UserAccessInfo, type UserRow, UsersScreen } from "./users-screen";
@@ -167,4 +168,28 @@ test("a failed role change shows one warning above the split view", async () => 
   await user.click(screen.getByRole("option", { name: "Member" }));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("An organization must have an admin.");
+});
+
+test("renders the users page in Turkish", () => {
+  render(
+    <LanguageProvider language="tr">
+      <UsersScreen
+        orgSlug="acme"
+        users={[ada, bea]}
+        currentUserId="ada"
+        canManage
+        access={access}
+        groupsByUser={{}}
+        localization={{ ...localization, clock: 12 }}
+        inviteAction={vi.fn()}
+        onChangeRole={vi.fn()}
+        onRemove={vi.fn()}
+      />
+    </LanguageProvider>,
+  );
+  const tabs = screen.getByRole("navigation", { name: "Kullanıcılar ve gruplar" });
+  expect(within(tabs).getByRole("link", { name: "Kullanıcıları Etkinleştir" })).toBeTruthy();
+  expect(screen.getByText("Yeni Kullanıcı")).toBeTruthy();
+  expect(screen.getByText("Kullanıcı Bilgisi")).toBeTruthy();
+  expect(screen.getByText("12 saat")).toBeTruthy();
 });
