@@ -1,5 +1,6 @@
 import { apiRoute } from "@/lib/api/server";
 import { getCadences } from "@/lib/cadences";
+import { readableRecordRows } from "@/server/access/record-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export const GET = apiRoute<{ id: string }>(
       offset,
     });
 
-    return { enrollments };
+    return { enrollments: await readableRecordRows(ctx, enrollments) };
   },
   { permission: { feature: "cadences", action: "view" } },
 );
