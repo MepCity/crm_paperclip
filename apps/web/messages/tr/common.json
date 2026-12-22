@@ -93,5 +93,7 @@
       "metadataFailed": "Modül özelleştirme meta verileri yüklenemedi: {error}",
       "inactiveField": "Görünüm devre dışı veya bilinmeyen bir alana başvuruyor: {fields}"
     }
-  }
+  },
+  "all": "Tümü",
+  "choices": "{label} seçenekleri"
 }

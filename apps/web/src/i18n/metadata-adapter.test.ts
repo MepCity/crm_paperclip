@@ -138,6 +138,12 @@ describe("MetadataDisplayAdapter", () => {
       "Kapalı Aktiviteler",
     );
     expect(adapter.getRelatedListTitle("webform-usage", "Webform Usage")).toBe("Webform Kullanımı");
+    expect(adapter.getRelatedListTitle("Leads", "Leads (Converted Leads)")).toBe(
+      "Müşteri Adayları (Dönüştürülen Müşteri Adayları)",
+    );
+    expect(adapter.getRelatedListTitle("Invitees", "Invitees (Invited Meetings)")).toBe(
+      "Davetliler (Davet Edilen Toplantılar)",
+    );
     expect(adapter.getRelatedListTitle("unknown", "Custom Related List")).toBe(
       "Custom Related List",
     );

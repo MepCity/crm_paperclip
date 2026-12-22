@@ -430,6 +430,10 @@
     "webformUsage": "Webform Usage",
     "webform-usage": "Webform Usage",
     "priceBooks": "Price Books",
-    "vendors": "Vendors"
+    "vendors": "Vendors",
+    "leadsConvertedLeads": "Leads (Converted Leads)",
+    "inviteesInvitedMeetings": "Invitees (Invited Meetings)",
+    "dealContactRole": "Deal Contact Role (Contact Roles)",
+    "badges": "Badges"
   }
 }

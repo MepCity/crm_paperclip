@@ -430,6 +430,10 @@
     "webformUsage": "Webform Kullanımı",
     "webform-usage": "Webform Kullanımı",
     "priceBooks": "Fiyat Listeleri",
-    "vendors": "Tedarikçiler"
+    "vendors": "Tedarikçiler",
+    "leadsConvertedLeads": "Müşteri Adayları (Dönüştürülen Müşteri Adayları)",
+    "inviteesInvitedMeetings": "Davetliler (Davet Edilen Toplantılar)",
+    "dealContactRole": "Satış Fırsatı Kişi Rolü (Kişi Roller)",
+    "badges": "Rozetler"
   }
 }

@@ -154,3 +154,15 @@ test("a click outside closes the list without choosing", async () => {
   expect(onChange).not.toHaveBeenCalled();
   expect(trigger().textContent).toBe("All");
 });
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+test("shows the no-letter choice in Turkish", async () => {
+  const { LanguageProvider } = await import("@/i18n/client-provider");
+  render(
+    <LanguageProvider language="tr">
+      <AlphabetFilter label="İlk harfe göre filtrele" value={null} onChange={vi.fn()} />
+    </LanguageProvider>,
+  );
+  expect(screen.getByRole("button", { name: "İlk harfe göre filtrele" }).textContent).toBe("Tümü");
+});

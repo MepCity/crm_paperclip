@@ -93,5 +93,7 @@
       "metadataFailed": "Failed to load module customization metadata: {error}",
       "inactiveField": "View references an inactive or unknown field: {fields}"
     }
-  }
+  },
+  "all": "All",
+  "choices": "{label} choices"
 }
