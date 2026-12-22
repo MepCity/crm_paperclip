@@ -1,8 +1,8 @@
 export const emailFolders = [
-  { id: "inbox", label: "Inbox" },
-  { id: "sent", label: "Sent" },
-  { id: "drafts", label: "Drafts" },
-  { id: "scheduled", label: "Scheduled" },
+  { id: "inbox" },
+  { id: "sent" },
+  { id: "drafts" },
+  { id: "scheduled" },
 ] as const;
 
 export type EmailFolder = (typeof emailFolders)[number]["id"];

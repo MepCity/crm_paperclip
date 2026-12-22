@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { inboxFixture } from "./fixture";
 import { InboxScreen } from "./inbox-screen";
@@ -22,7 +23,19 @@ function InteractiveInbox() {
   );
 }
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 afterEach(cleanup);
+
+test("folder names follow the Turkish interface language", () => {
+  render(
+    <LanguageProvider language="tr">
+      <InteractiveInbox />
+    </LanguageProvider>,
+  );
+  expect(screen.getByRole("button", { name: "Gelen Kutusu 6" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Gönderilenler 2" })).toBeTruthy();
+});
 
 test("folder counts come from the model; switching clears the selected conversation", () => {
   render(<InteractiveInbox />);

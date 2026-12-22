@@ -1,9 +1,9 @@
 export const configurationTabs = [
-  { id: "email-compose-settings", label: "Compose" },
-  { id: "email-settings", label: "Email", disabled: true },
-  { id: "email-sharing", label: "Email Sharing" },
-  { id: "organization-emails", label: "Organization Emails" },
-  { id: "custom-email-fields-preference", label: "Custom Email Fields" },
+  { id: "email-compose-settings" },
+  { id: "email-settings", disabled: true },
+  { id: "email-sharing" },
+  { id: "organization-emails" },
+  { id: "custom-email-fields-preference" },
 ] as const;
 
 export type EmailConfigurationTab = (typeof configurationTabs)[number]["id"];

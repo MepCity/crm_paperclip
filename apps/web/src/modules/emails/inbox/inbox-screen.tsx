@@ -129,7 +129,7 @@ export function InboxScreen({
         </div>
       </TopAlignedModal>
     );
-  const folderName = (id: string, fallback: string) => {
+  const folderName = (id: string) => {
     switch (id) {
       case "inbox":
         return t("modules.emails.folderInbox");
@@ -142,14 +142,12 @@ export function InboxScreen({
       case "trash":
         return t("modules.emails.folderTrash");
       default:
-        return fallback;
+        return id;
     }
   };
 
   const currentFolderDef = emailFolders.find((item) => item.id === folder);
-  const folderLabel = currentFolderDef
-    ? folderName(currentFolderDef.id, currentFolderDef.label)
-    : folder;
+  const folderLabel = currentFolderDef ? folderName(currentFolderDef.id) : folder;
 
   return (
     <div className="m-3 overflow-x-auto rounded-md border border-border bg-surface text-text">
@@ -180,7 +178,7 @@ export function InboxScreen({
           <h1 className="mb-4 px-2 text-xl font-semibold">{t("modules.emails.emailsHeading")}</h1>
           <ul className="space-y-1">
             {emailFolders.map((item) => {
-              const label = folderName(item.id, item.label);
+              const label = folderName(item.id);
               const count =
                 item.id === "drafts"
                   ? drafts.rows.length

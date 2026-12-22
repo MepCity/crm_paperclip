@@ -272,7 +272,9 @@ export function EmailsRecordCard({
                         <span className="truncate text-sm text-text-strong">{sender}</span>
                         <div className="flex items-center gap-2 shrink-0 font-normal">
                           {conversation.unread && (
-                            <span className="text-xs text-primary">Unread</span>
+                            <span className="text-xs text-primary">
+                              {t("modules.emails.unread")}
+                            </span>
                           )}
                           {latest?.date ? (
                             <time dateTime={latest.date} className="text-xs text-text-muted">
