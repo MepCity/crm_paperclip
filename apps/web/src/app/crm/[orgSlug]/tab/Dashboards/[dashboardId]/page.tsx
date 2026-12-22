@@ -1,0 +1,18 @@
+import { notFound } from "next/navigation";
+import { AccessDenied } from "@/components/shell/access-denied";
+import { canViewFeature } from "@/lib/access/settings-gate";
+import { renderDashboard } from "@/lib/dashboards/dashboard-page";
+import { requireOrgContext } from "@/lib/session";
+
+export { metadata } from "../page";
+
+export default async function DashboardPage({
+  params,
+}: {
+  params: Promise<{ orgSlug: string; dashboardId: string }>;
+}) {
+  const { orgSlug, dashboardId } = await params;
+  const ctx = await requireOrgContext(orgSlug);
+  if (!(await canViewFeature(ctx, "analytics"))) return <AccessDenied />;
+  return (await renderDashboard(ctx, dashboardId)) ?? notFound();
+}

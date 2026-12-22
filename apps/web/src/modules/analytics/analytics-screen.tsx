@@ -1,0 +1,483 @@
+"use client";
+
+import type { DashboardInput, DashboardPeriod } from "@crm/core/dashboards/types";
+import type { DefinitionResult } from "@crm/core/definitions";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { controlClass } from "@/components/records/criteria/control-class";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Icons } from "@/components/ui/icon";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useFormat } from "@/lib/format-context";
+import { download, type ExportFormat, exportFile } from "@/modules/reports/present";
+import { relativeUpdate } from "@/modules/reports/updated";
+import { ComponentGrid } from "./component-grid";
+import { DashboardEditor, type EditorContext, errorKey, toInput } from "./dashboard-editor";
+import { dashboardRows } from "./export";
+import { dashboardTitle } from "./labels";
+import { dashboardPath, recordsPath } from "./paths";
+import { PeriodSelect } from "./period-select";
+import type { ComponentResult, DashboardActions, DashboardListItem, DashboardView } from "./port";
+import { ORG_OVERVIEW_ID } from "./ready-made";
+import { SettingsDialog } from "./settings-dialog";
+import { useComponentForms } from "./use-component-forms";
+
+const CATEGORIES = ["all", "favorites", "mine", "shared", "public", "others"] as const;
+type Category = (typeof CATEGORIES)[number];
+
+export function inCategory(item: DashboardListItem, category: Category, userId: string): boolean {
+  const mine = item.createdBy?.id === userId;
+  if (category === "favorites") return item.favorite;
+  if (category === "mine") return mine;
+  if (category === "public") return item.access === "everyone";
+  if (category === "shared") return !mine && item.access === "selected";
+  if (category === "others") return !mine && item.createdBy !== null && item.access === "private";
+  return true;
+}
+
+const NO_EDITOR: EditorContext = {
+  folders: [],
+  subjects: { users: [], roles: [] },
+  reports: [],
+  modules: [],
+};
+
+export function AnalyticsScreen({
+  orgSlug,
+  userId,
+  items,
+  view: initialView,
+  editor,
+  canExport,
+  actions,
+}: {
+  orgSlug: string;
+  userId: string;
+  items: readonly DashboardListItem[];
+  view: DashboardView;
+  /** Null: this person may only look at dashboards. */
+  editor: EditorContext | null;
+  canExport: boolean;
+  actions: DashboardActions;
+}) {
+  const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
+  const format = useFormat();
+  const router = useRouter();
+  const [view, setView] = useState(initialView);
+  const [period, setPeriod] = useState<DashboardPeriod | null>(initialView.period);
+  const [results, setResults] = useState<Record<string, ComponentResult>>({});
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
+  const [category, setCategory] = useState<Category>("all");
+  const [mode, setMode] = useState<"view" | "create" | "edit">("view");
+  const [dialog, setDialog] = useState<"settings" | "delete" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const stored = items.find((row) => row.id === view.id);
+  const [favorite, setFavorite] = useState(stored?.favorite ?? false);
+  const [isDefault, setIsDefault] = useState(stored?.isDefault ?? false);
+  const readyMade = view.id === ORG_OVERVIEW_ID;
+  const name = dashboardTitle(view, t);
+  const canEdit = editor !== null && (stored?.canEdit ?? false);
+
+  /** Newest request per component; an older answer never replaces a newer one. */
+  const requests = useRef(new Map<string, number>());
+  const load = useCallback(
+    async (ids: readonly string[], chosen: DashboardPeriod | null, only?: string) => {
+      const tickets = new Map(
+        ids.map((id) => {
+          const next = (requests.current.get(id) ?? 0) + 1;
+          requests.current.set(id, next);
+          return [id, next];
+        }),
+      );
+      const answer = await actions.run(initialView.id, chosen, only).catch(() => null);
+      const found = new Map(
+        answer?.ok ? answer.value.results.map((result) => [result.id, result]) : [],
+      );
+      const current = ids.filter((id) => requests.current.get(id) === tickets.get(id));
+      setResults((shown) => ({
+        ...shown,
+        ...Object.fromEntries(
+          current.map((id): [string, ComponentResult] => [
+            id,
+            found.get(id) ?? { id, state: "unavailable", reason: "failed" },
+          ]),
+        ),
+      }));
+      if (answer?.ok) {
+        setUpdatedAt(answer.value.updatedAt);
+        setNow(Date.now());
+      }
+    },
+    [actions, initialView.id],
+  );
+  const loadAll = (chosen = period) =>
+    load(
+      view.components.map(({ id }) => id),
+      chosen,
+    );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: later loads follow an action.
+  useEffect(() => {
+    if (view.components.length) void loadAll();
+  }, []);
+
+  async function perform<T>(work: () => Promise<DefinitionResult<T>>, done: (value: T) => void) {
+    if (busy) return;
+    setBusy(true);
+    setErrorCode(null);
+    try {
+      const outcome = await work();
+      if (outcome.ok) done(outcome.value);
+      else setErrorCode(outcome.error.code);
+    } catch {
+      setErrorCode("unavailable");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Changes on the dashboard itself are stored at once, one after the other. */
+  const saved = useRef(initialView);
+  const queue = useRef(Promise.resolve());
+  const change = (patch: Partial<DashboardInput>, reload: readonly string[] = []) => {
+    setView((current) => ({ ...current, ...patch }));
+    setErrorCode(null);
+    queue.current = queue.current.then(async () => {
+      const base = saved.current;
+      const outcome = await actions
+        .save(
+          { ...toInput(base), ...patch },
+          { id: base.id, expectedRevision: base.revision as number },
+        )
+        .catch(() => ({ ok: false as const, error: { code: "unavailable" as const } }));
+      if (!outcome.ok) {
+        // Show what is really stored, not the change that failed.
+        setView(base);
+        setErrorCode(outcome.error.code);
+        return;
+      }
+      saved.current = outcome.value;
+      if (reload.length) await load(reload, period, reload.length === 1 ? reload[0] : undefined);
+      if (patch.name !== undefined || patch.access !== undefined) router.refresh();
+    });
+  };
+  const forms = useComponentForms({
+    components: view.components,
+    onChange: (components) => {
+      const before = new Map(view.components.map((item) => [item.id, item]));
+      change(
+        { components },
+        components.filter((item) => before.get(item.id) !== item).map(({ id }) => id),
+      );
+    },
+    reports: editor?.reports ?? [],
+    modules: editor?.modules ?? [],
+    actions,
+  });
+
+  const save = (fileFormat: ExportFormat) =>
+    perform(
+      () => actions.export(view.id, period),
+      (run) =>
+        download(
+          exportFile(
+            name,
+            fileFormat,
+            dashboardRows(view.components, run.results, readyMade, t, display, format),
+            format,
+          ),
+        ),
+    );
+
+  if (mode !== "view")
+    return (
+      <DashboardEditor
+        {...(mode === "edit" ? { initial: view } : {})}
+        context={editor ?? NO_EDITOR}
+        actions={actions}
+        onCancel={() => setMode("view")}
+        onSaved={(dashboard) => {
+          if (mode === "create") {
+            router.push(dashboardPath(orgSlug, dashboard.id));
+            return;
+          }
+          saved.current = dashboard;
+          setView(dashboard);
+          setPeriod(dashboard.period);
+          setResults({});
+          setMode("view");
+          void load(
+            dashboard.components.map(({ id }) => id),
+            dashboard.period,
+          );
+          router.refresh();
+        }}
+      />
+    );
+
+  const listed = items.filter((item) => inCategory(item, category, userId));
+  const folders = [...new Set(listed.map((item) => item.folder))].sort((a, b) =>
+    a.localeCompare(b, format.language),
+  );
+  const samePeriod = JSON.stringify(period) === JSON.stringify(view.period);
+  return (
+    <section
+      aria-label={t("modules.analytics.analytics")}
+      className="min-h-full bg-bg p-4 text-md text-text"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 print:hidden">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            className={controlClass}
+            aria-label={t("dashboards.category")}
+            value={category}
+            onChange={(event) => setCategory(event.target.value as Category)}
+          >
+            {CATEGORIES.map((value) => (
+              <option key={value} value={value}>
+                {t(`dashboards.categories.${value}`)}
+              </option>
+            ))}
+          </select>
+          <Button
+            variant="icon"
+            aria-pressed={favorite}
+            aria-label={t(favorite ? "dashboards.removeFavorite" : "dashboards.addFavorite", {
+              name,
+            })}
+            isDisabled={busy}
+            onPress={() =>
+              void perform(
+                () => actions.favorite(view.id, !favorite),
+                () => {
+                  setFavorite(!favorite);
+                  router.refresh();
+                },
+              )
+            }
+          >
+            <span aria-hidden>{favorite ? "★" : "☆"}</span>
+          </Button>
+          <select
+            className={`${controlClass} font-semibold`}
+            aria-label={t("modules.analytics.overviewSelector")}
+            value={listed.some((item) => item.id === view.id) ? view.id : ""}
+            onChange={(event) => router.push(dashboardPath(orgSlug, event.target.value))}
+          >
+            {!listed.some((item) => item.id === view.id) && (
+              <option value="" disabled>
+                {listed.length ? name : t("dashboards.noMatches")}
+              </option>
+            )}
+            {folders.map((folder) => {
+              const options = listed
+                .filter((item) => item.folder === folder)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.favorite ? "★ " : ""}
+                    {dashboardTitle(item, t)}
+                  </option>
+                ));
+              return folder ? (
+                <optgroup key={folder} label={folder}>
+                  {options}
+                </optgroup>
+              ) : (
+                options
+              );
+            })}
+          </select>
+          <span
+            role="status"
+            aria-label={t("modules.analytics.scopeAllUsers", {
+              scope: t(`dashboards.access.${view.access}`),
+            })}
+            className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs text-text-muted"
+          >
+            {t(`dashboards.access.${view.access}`)}
+          </span>
+          {isDefault && (
+            <span className="text-xs text-text-muted">{t("dashboards.isDefault")}</span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <PeriodSelect
+            key={JSON.stringify(view.period)}
+            label={t("dashboards.period")}
+            emptyLabel={t("dashboards.ownPeriods")}
+            value={period}
+            onChange={(next) => {
+              setPeriod(next);
+              if (view.components.length) void loadAll(next);
+            }}
+          />
+          {canEdit && !samePeriod && (
+            <Button variant="secondary" size="compact" onPress={() => change({ period })}>
+              {t("dashboards.savePeriod")}
+            </Button>
+          )}
+          {updatedAt && (
+            <span className="text-xs text-text-muted">{relativeUpdate(updatedAt, now, t)}</span>
+          )}
+          <Button
+            variant="icon"
+            aria-label={t("modules.analytics.refreshAll")}
+            onPress={() => void loadAll()}
+          >
+            <Icons.refresh className="size-4" aria-hidden />
+          </Button>
+          {canEdit && (
+            <Button
+              variant="recordSecondary"
+              size="toolbar"
+              isDisabled={forms.full}
+              onPress={forms.openPalette}
+            >
+              {t("modules.analytics.addComponent")}
+            </Button>
+          )}
+          {editor && (
+            <Button variant="recordPrimary" size="toolbar" onPress={() => setMode("create")}>
+              {t("modules.analytics.createDashboard")}
+            </Button>
+          )}
+          <MenuTrigger>
+            <Button
+              variant="icon"
+              aria-label={t("modules.analytics.moreActions")}
+              isDisabled={busy}
+            >
+              <Icons.ellipsis className="size-4" aria-hidden />
+            </Button>
+            <Menu>
+              {canEdit && (
+                <MenuItem
+                  onAction={() => {
+                    // Pending changes first: the editor starts from what is stored.
+                    void queue.current.then(() => {
+                      setView(saved.current);
+                      setMode("edit");
+                    });
+                  }}
+                >
+                  {t("dashboards.edit")}
+                </MenuItem>
+              )}
+              {canEdit && (
+                <MenuItem onAction={() => setDialog("settings")}>
+                  {t("dashboards.settings")}
+                </MenuItem>
+              )}
+              {editor && (
+                <MenuItem
+                  onAction={() =>
+                    void perform(
+                      () => actions.clone(view.id, t("dashboards.cloneName", { name })),
+                      (copy) => router.push(dashboardPath(orgSlug, copy.id)),
+                    )
+                  }
+                >
+                  {t("dashboards.clone")}
+                </MenuItem>
+              )}
+              <MenuItem
+                onAction={() =>
+                  void perform(
+                    () => actions.setDefault(view.id, !isDefault),
+                    () => setIsDefault(!isDefault),
+                  )
+                }
+              >
+                {t(isDefault ? "dashboards.clearDefault" : "dashboards.makeDefault")}
+              </MenuItem>
+              {canExport && (
+                <MenuItem onAction={() => void save("xlsx")}>{t("dashboards.exportXlsx")}</MenuItem>
+              )}
+              {canExport && (
+                <MenuItem onAction={() => void save("csv")}>{t("dashboards.exportCsv")}</MenuItem>
+              )}
+              {canExport && (
+                <MenuItem onAction={() => window.print()}>{t("dashboards.print")}</MenuItem>
+              )}
+              {canEdit && (
+                <MenuItem onAction={() => setDialog("delete")}>{t("dashboards.delete")}</MenuItem>
+              )}
+            </Menu>
+          </MenuTrigger>
+        </div>
+      </div>
+      {errorCode && (
+        <p role="alert" className="pb-3 text-danger">
+          {t(errorKey(errorCode))}
+        </p>
+      )}
+      {view.description && <p className="pb-3 text-text-muted">{view.description}</p>}
+      {view.components.length ? (
+        <>
+          <ComponentGrid
+            components={view.components}
+            results={results}
+            period={period}
+            readyMade={readyMade}
+            recordsHref={(request) => recordsPath(orgSlug, view.id, request)}
+            onRefresh={(id) => void load([id], period, id)}
+            editing={
+              canEdit
+                ? {
+                    onChange: (components) => change({ components }),
+                    onEdit: forms.onEdit,
+                    onClone: forms.onClone,
+                  }
+                : null
+            }
+          />
+          <p className="pt-3 text-xs text-text-muted print:hidden">{t("dashboards.help")}</p>
+        </>
+      ) : (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center text-center text-text-muted">
+          <Icons.barChart className="mx-auto mb-5 size-16" aria-hidden />
+          <h2>{t("modules.observedFlows.noComponentsFound")}</h2>
+          {canEdit && (
+            <Button className="mt-5" onPress={forms.openPalette}>
+              {t("modules.observedFlows.addComponent")}
+            </Button>
+          )}
+        </div>
+      )}
+      {forms.dialogs}
+      {dialog === "settings" && (
+        <SettingsDialog
+          initial={view}
+          folders={editor?.folders ?? []}
+          subjects={editor?.subjects ?? NO_EDITOR.subjects}
+          onCancel={() => setDialog(null)}
+          onApply={({ name: title, description, folder, access, sharedUsers, sharedRoles }) => {
+            setDialog(null);
+            change({ name: title, description, folder, access, sharedUsers, sharedRoles });
+          }}
+        />
+      )}
+      <ConfirmDialog
+        isOpen={dialog === "delete"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        title={t("dashboards.deleteTitle")}
+        message={t("dashboards.deleteText", { name })}
+        confirmLabel={t("dashboards.card.delete")}
+        cancelLabel={t("common.actions.cancel")}
+        tone="danger"
+        onConfirm={() => {
+          setDialog(null);
+          void perform(
+            () => actions.remove(view.id),
+            () => router.push(dashboardPath(orgSlug)),
+          );
+        }}
+      />
+    </section>
+  );
+}

@@ -3,6 +3,7 @@ import approvalsEn from "../../messages/en/approvals.json";
 import chatEn from "../../messages/en/chat.json";
 import commonEn from "../../messages/en/common.json";
 import criteriaEn from "../../messages/en/criteria.json";
+import dashboardsEn from "../../messages/en/dashboards.json";
 import feedsEn from "../../messages/en/feeds.json";
 import metadataEn from "../../messages/en/metadata.json";
 import modulesEn from "../../messages/en/modules.json";
@@ -14,6 +15,7 @@ import approvalsTr from "../../messages/tr/approvals.json";
 import chatTr from "../../messages/tr/chat.json";
 import commonTr from "../../messages/tr/common.json";
 import criteriaTr from "../../messages/tr/criteria.json";
+import dashboardsTr from "../../messages/tr/dashboards.json";
 import feedsTr from "../../messages/tr/feeds.json";
 import metadataTr from "../../messages/tr/metadata.json";
 import modulesTr from "../../messages/tr/modules.json";
@@ -32,6 +34,7 @@ export const english = {
   records: recordsEn,
   modules: modulesEn,
   chat: chatEn,
+  dashboards: dashboardsEn,
   feeds: feedsEn,
   approvals: approvalsEn,
   criteria: criteriaEn,
@@ -45,6 +48,7 @@ export const turkish = {
   records: recordsTr,
   modules: modulesTr,
   chat: chatTr,
+  dashboards: dashboardsTr,
   feeds: feedsTr,
   approvals: approvalsTr,
   criteria: criteriaTr,
