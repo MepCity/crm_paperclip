@@ -33,7 +33,7 @@ describe("server errors in the user's language", () => {
   it("names a missing required field in Turkish, from record and line item checks alike", () => {
     let refused: unknown;
     try {
-      computeLineItemTotals([{ Quantity: 1, List_Price: 1 }]);
+      computeLineItemTotals([{ Product_Name: null, Quantity: 1, List_Price: 1 }]);
     } catch (error) {
       refused = error;
     }
