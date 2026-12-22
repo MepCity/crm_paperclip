@@ -11,6 +11,7 @@ import {
   renderThankYouHtml,
   renderValidationErrorHtml,
 } from "@/lib/webform-public-html";
+import { submittedJsonFields } from "@/lib/webform-submission-body";
 
 export const dynamic = "force-dynamic";
 
@@ -120,11 +121,9 @@ export const POST = exemptRoute(
     }
 
     if (contentType.includes("application/json")) {
-      try {
-        data = JSON.parse(rawText) as Record<string, unknown>;
-      } catch {
-        return Response.json({ error: "Invalid JSON payload" }, { status: 400 });
-      }
+      const fields = submittedJsonFields(rawText);
+      if (!fields) return Response.json({ error: "Invalid JSON payload" }, { status: 400 });
+      data = fields;
     } else if (contentType.includes("application/x-www-form-urlencoded")) {
       const searchParams = new URLSearchParams(rawText);
       for (const [key, value] of searchParams.entries()) {
@@ -148,9 +147,9 @@ export const POST = exemptRoute(
       }
     } else {
       // Default to text / json attempt
-      try {
-        data = JSON.parse(rawText) as Record<string, unknown>;
-      } catch {
+      const fields = submittedJsonFields(rawText);
+      if (fields) data = fields;
+      else {
         const searchParams = new URLSearchParams(rawText);
         for (const [key, value] of searchParams.entries()) {
           add(data, key, value);
