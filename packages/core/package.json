@@ -39,6 +39,7 @@
     "./records/restricted": "./src/records/restricted.ts",
     "./records/fixture": "./src/records/fixture/index.ts",
     "./records/view-states": "./src/records/view-states.ts",
+    "./records/recent-items": "./src/records/recent-items.ts",
     "./records/persistence": "./src/records/persistence/index.ts",
     "./records/campaign-contract-suite": "./src/records/campaign-contract-suite.ts",
     "./records/contract-suite": "./src/records/contract-suite.ts",

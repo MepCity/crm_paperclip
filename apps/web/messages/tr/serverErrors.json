@@ -72,6 +72,7 @@
     "emptyMessageBody": "Mesaj gövdesi boş olamaz.",
     "contactNoEmail": "Kişinin e-posta adresi yok.",
     "invalidRecipient": "Geçersiz alıcı.",
+    "recentItemRequired": "Modülü ve kaydı belirtin.",
     "listedTax": "Listelenen bir vergi seçin.",
     "groupContainsItself": "Bir grup kendisini içeremez.",
     "userTypeExists": "Bu adda bir kullanıcı türü zaten var.",

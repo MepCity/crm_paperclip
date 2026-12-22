@@ -17,6 +17,7 @@ import { Navigation } from "./navigation";
 import { NotificationBell } from "./notification-bell";
 import { OrganizationSwitcher, type ShellOrganization } from "./organization-switcher";
 import { PageTitleContext } from "./page-title";
+import { RecentItemsButton } from "./recent-items";
 import { type ShellUser, UserMenu } from "./user-menu";
 
 export function AppShell({
@@ -268,14 +269,7 @@ export function AppShell({
             >
               <Icons.clock aria-hidden className="size-4" />
             </Button>
-            <Button
-              variant="icon"
-              size="compact"
-              laterModule="P3"
-              aria-label={t("shell.recentItems")}
-            >
-              <Icons.history aria-hidden className="size-4" />
-            </Button>
+            <RecentItemsButton orgSlug={orgSlug} />
             <Button
               variant="icon"
               size="compact"

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,9 @@ import { Navigation } from "./navigation";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { PageHeader } from "./page-header";
 import { PageTitle } from "./page-title";
-import { resetPreferenceStoreForTests } from "@/lib/preferences";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { SettingsNavigation } from "./settings-navigation";
 import { UserMenu } from "./user-menu";
 
@@ -378,7 +380,7 @@ test("Settings navigation searches, collapses groups and lists the pages opened 
   navigation.path = "/crm/example/settings/users";
   render(<SettingsNavigation orgSlug="example" />);
 
-  const frequent = screen.getByRole("button", { name: "Frequently Used" }).parentElement;
+  const frequent = (await screen.findByRole("button", { name: "Frequently Used" })).parentElement;
   expect(frequent?.querySelector("a")?.textContent).toBe("Users");
 
   await user.click(screen.getByRole("button", { name: "General" }));
@@ -388,4 +390,27 @@ test("Settings navigation searches, collapses groups and lists the pages opened 
   expect(screen.getByRole("link", { name: "Company Details" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Webforms" })).toBeNull();
   resetPreferenceStoreForTests();
+});
+
+test("Settings navigation adds to the stored visit counts after hydrating a page", async () => {
+  const key = "crm:pref:example:u1:settings.navigation.visits";
+  localStorage.setItem(key, JSON.stringify(JSON.stringify({ "company-details": 2 })));
+  navigation.path = "/crm/example/settings/users";
+  const tree = (
+    <PreferenceProvider orgSlug="example" userId="u1">
+      <SettingsNavigation orgSlug="example" />
+    </PreferenceProvider>
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(tree);
+  const root = await act(async () => hydrateRoot(container, tree));
+  await waitFor(() =>
+    expect(JSON.parse(JSON.parse(localStorage.getItem(key) ?? '"{}"') as string)).toEqual({
+      "company-details": 2,
+      users: 1,
+    }),
+  );
+  act(() => root.unmount());
+  container.remove();
+  localStorage.removeItem(key);
 });

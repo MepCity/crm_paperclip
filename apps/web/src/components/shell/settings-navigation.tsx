@@ -76,14 +76,18 @@ export function SettingsNavigation({
   const collapsed = stored<string[]>(collapsedRaw, []);
   const activeId = visibleLinks.find((link) => isNavLinkActive(link, orgSlug, pathname))?.id;
 
-  // Count each page opened from this device; the most opened ones head the menu.
-  const countedPath = useRef<string | null>(null);
+  // Count each page opened from this device; the most opened ones head the menu. A hydrating
+  // render still carries the empty default, so the stored counts are read a tick later.
+  const latestVisits = useRef(visitsRaw);
+  latestVisits.current = visitsRaw;
   useEffect(() => {
-    if (!activeId || countedPath.current === pathname) return;
-    countedPath.current = pathname;
-    const counts = stored<Record<string, number>>(visitsRaw, {});
-    setVisits(JSON.stringify({ ...counts, [activeId]: (counts[activeId] ?? 0) + 1 }));
-  }, [activeId, pathname, visitsRaw, setVisits]);
+    if (!activeId || !pathname) return;
+    const timer = setTimeout(() => {
+      const counts = stored<Record<string, number>>(latestVisits.current, {});
+      setVisits(JSON.stringify({ ...counts, [activeId]: (counts[activeId] ?? 0) + 1 }));
+    });
+    return () => clearTimeout(timer);
+  }, [activeId, pathname, setVisits]);
 
   const query = search.trim().toLocaleLowerCase();
   const matching = visibleLinks.filter((link) =>

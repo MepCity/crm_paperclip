@@ -90,6 +90,8 @@
   "people": "Contacts",
   "announcements": "Announcements",
   "reminders": "Reminders",
+  "recentItemsEmpty": "No records opened yet.",
+  "recentItemsFailed": "Recent items could not be loaded.",
   "recentItems": "Recent items",
   "accessibility": "Accessibility",
   "help": "Help",

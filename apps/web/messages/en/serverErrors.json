@@ -72,6 +72,7 @@
     "emptyMessageBody": "Message body cannot be empty.",
     "contactNoEmail": "The contact has no email address.",
     "invalidRecipient": "Invalid recipient.",
+    "recentItemRequired": "Name the module and the record.",
     "listedTax": "Choose a listed tax.",
     "groupContainsItself": "A group cannot contain itself.",
     "userTypeExists": "A user type with this name already exists.",

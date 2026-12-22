@@ -85,6 +85,7 @@ import { InlineEditProvider } from "./inline-edit-context";
 import { ACTIVITY_PARENT_MODULES, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
 import { RecordTimelineHistory } from "./timeline/record-timeline-history";
+import { useRememberRecord } from "./use-remember-record";
 import { useUsedLists } from "./use-used-lists";
 
 const FALLBACK_LIST_PAGE_SIZE = 30;
@@ -199,6 +200,7 @@ export function RecordDetailScreen({
   const moduleQuery = useModule(moduleApiName);
   const recordQuery = useRecord(moduleApiName, recordId);
   const usersQuery = useUsers();
+  useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
   const followGroup = useFollowMenuGroup(orgSlug, definition.apiName, recordId);
   const homeCurrencyQuery = useHomeCurrency({ enabled: Boolean(rules.headerCurrency) });
