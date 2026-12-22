@@ -1,6 +1,7 @@
 import { createDashboardPort } from "@crm/core/dashboards";
 import { createMemoryDashboardRepository } from "@crm/core/dashboards/memory";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
+import { compareText } from "@crm/core/text";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -236,6 +237,61 @@ describe("dashboards", () => {
     await choose(user, "More actions", "Delete Dashboard");
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(async () => expect(await open(row.id)).toBeNull());
+  });
+
+  it("orders folders, report sources and chart fields alphabetically in Turkish", async () => {
+    const row = await createDashboard("Sources");
+    const { saveDashboard } = await import("@/lib/dashboards/actions");
+    const { toInput } = await import("./dashboard-editor");
+    const view = await currentView(row.id);
+    for (const folder of ["İbrahim", "Ilgaz", "Çınar", "Cem"])
+      await saveDashboard(
+        "org",
+        { ...toInput(view), name: `In ${folder}`, folder },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    await open(row.id);
+    const groups = [...document.querySelectorAll("optgroup")].map((group) => group.label);
+    expect(groups).toEqual(["Cem", "Çınar", "Ilgaz", "İbrahim"]);
+
+    const { reportBuilderActions } = await import("@/lib/definitions/bound-actions");
+    const { reportSources } = await import("@/lib/dashboards/dashboards");
+    for (const name of ["İbrahim report", "Ilgaz report"]) {
+      const saved = await reportBuilderActions("org").save(
+        {
+          name,
+          description: "",
+          module: "Leads",
+          columns: ["Last_Name"],
+          criteria: null,
+          grouping: [],
+          aggregates: [],
+          sort: null,
+          folder: "",
+        },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      expect(saved.ok).toBe(true);
+    }
+    const sources = (await reportSources(backend().context())).map((source) => source.name);
+    expect(sources.indexOf("Ilgaz report")).toBeLessThan(sources.indexOf("İbrahim report"));
+
+    const creator = (await open("org-overview")) as User;
+    await creator.click(screen.getByRole("button", { name: "Create Dashboard" }));
+    await creator.click(screen.getByRole("button", { name: "Chart" }));
+    await creator.click(await screen.findByRole("button", { name: "Quick chart" }));
+    const form = await screen.findByRole("dialog", { name: "Add Chart" });
+    await creator.selectOptions(within(form).getByLabelText("Module"), "Leads");
+    await waitFor(() =>
+      expect(within(form).getByLabelText("Grouping")).toHaveProperty("disabled", false),
+    );
+    const labels = [
+      ...within(form).getByLabelText<HTMLSelectElement>("Grouping").querySelectorAll("option"),
+    ]
+      .filter((option) => option.value)
+      .map((option) => option.textContent ?? "");
+    expect(labels.length).toBeGreaterThan(2);
+    expect(labels).toEqual([...labels].sort(compareText));
   });
 
   it("computes a shared dashboard for the person who looks", async () => {

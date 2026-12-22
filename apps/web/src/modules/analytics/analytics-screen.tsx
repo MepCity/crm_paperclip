@@ -2,6 +2,7 @@
 
 import type { DashboardInput, DashboardPeriod } from "@crm/core/dashboards/types";
 import type { DefinitionResult } from "@crm/core/definitions";
+import { compareText } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
@@ -221,9 +222,7 @@ export function AnalyticsScreen({
     );
 
   const listed = items.filter((item) => inCategory(item, category, userId));
-  const folders = [...new Set(listed.map((item) => item.folder))].sort((a, b) =>
-    a.localeCompare(b, format.language),
-  );
+  const folders = [...new Set(listed.map((item) => item.folder))].sort(compareText);
   const samePeriod = JSON.stringify(period) === JSON.stringify(view.period);
   return (
     <section
