@@ -7,6 +7,8 @@ export const NOTIFICATION_KINDS = [
   "approval_decided",
   "review_assigned",
   "review_decided",
+  "journey_notification",
+  "activity_reminder",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

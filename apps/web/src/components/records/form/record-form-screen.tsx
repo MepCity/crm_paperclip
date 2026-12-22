@@ -15,10 +15,12 @@ import {
   useCreateRecord,
   useModule,
   useRecord,
+  useRefreshModuleListData,
   useUpdateRecord,
   useUserNames,
   useUsers,
 } from "@/lib/api/client/hooks";
+import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
 import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
@@ -36,6 +38,8 @@ import {
   rowsFromValue,
   validateLineItems,
 } from "../line-items";
+import { type SeriesScope, SeriesScopeDialog } from "../series/series-scope-dialog";
+import { applyToSeries, fetchSeries, hasSeries } from "../series/use-series";
 import { buildCloneInput } from "./build-clone-input";
 import {
   AddressFieldGroups,
@@ -300,6 +304,9 @@ function LoadedRecordForm({
     dynamic?.required?.[field.apiName] ?? field.required;
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const orgSlug = useOptionalOrgSlug();
+  const refreshModuleLists = useRefreshModuleListData(config.module);
+  const [seriesQuestion, setSeriesQuestion] = useState<{ andNew: boolean } | null>(null);
   const [refreshingSchema, setRefreshingSchema] = useState(false);
   const [schemaChanged, setSchemaChanged] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
@@ -537,10 +544,34 @@ function LoadedRecordForm({
     }
   }
 
-  async function save(andNew: boolean) {
+  /** Fields of a repeating activity whose change can also be made to the later occurrences. */
+  function changedSharedFields(): string[] {
+    if (!editing || !orgSlug || !hasSeries(config.module)) return [];
+    const changed = Object.keys(
+      formPayload(
+        fields.filter((field) => !isHidden(field.apiName)),
+        values,
+        baseline,
+      ),
+    );
+    // A new repeat rule replaces the later occurrences; dates and state belong to each of them.
+    if (changed.includes("Recurring_Activity")) return [];
+    return changed.filter((name) => name !== "Due_Date" && name !== "Status");
+  }
+
+  async function save(andNew: boolean, scope?: SeriesScope) {
     if (writeInFlight.current) return;
     if (!runClientValidation()) return;
     writeInFlight.current = true;
+    const shared = changedSharedFields();
+    if (editing && orgSlug && shared.length && !scope) {
+      const series = await fetchSeries(orgSlug, config.module, editing.id).catch(() => null);
+      if (series?.upcoming) {
+        writeInFlight.current = false;
+        setSeriesQuestion({ andNew });
+        return;
+      }
+    }
     setErrors({});
     setBannerMessage(null);
     try {
@@ -555,6 +586,15 @@ function LoadedRecordForm({
       const saved = editing
         ? await update.mutateAsync({ id: editing.id, input })
         : await create.mutateAsync(input);
+      if (editing && orgSlug && scope === "later" && shared.length) {
+        try {
+          await applyToSeries(orgSlug, config.module, editing.id, shared);
+          refreshModuleLists();
+        } catch {
+          setBannerMessage(t("records.series.partial"));
+          return;
+        }
+      }
       if (andNew && rules.followUp && config.paths.createIn) {
         config.navigate(
           config.paths.createIn(rules.followUp.module, rules.followUp.params(values)),
@@ -1028,6 +1068,16 @@ function LoadedRecordForm({
           config.navigate(config.paths.cancel);
         }}
       />
+      {seriesQuestion ? (
+        <SeriesScopeDialog
+          action="edit"
+          onCancel={() => setSeriesQuestion(null)}
+          onChoose={(scope) => {
+            setSeriesQuestion(null);
+            void save(seriesQuestion.andNew, scope);
+          }}
+        />
+      ) : null}
       {pickerOpen
         ? config.renderOwnerPicker?.({
             users,

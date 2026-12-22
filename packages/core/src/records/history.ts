@@ -6,6 +6,8 @@ export type HistorySource =
   | "import"
   | "webform"
   | "cadence"
+  | "journey"
+  | "recurrence"
   | "portal"
   | "automation";
 export type HistoryEventKind =

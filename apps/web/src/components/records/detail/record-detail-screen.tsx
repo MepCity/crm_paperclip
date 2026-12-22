@@ -22,6 +22,16 @@ import { RecordPageFrame } from "@/components/records/detail/record-page-frame";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { TimelineSurface } from "@/components/records/detail/timeline";
 import { supportsRecordPrint } from "@/components/records/print/print-modules";
+import {
+  type SeriesScope,
+  SeriesScopeDialog,
+} from "@/components/records/series/series-scope-dialog";
+import {
+  deleteSeriesFromHere,
+  fetchSeries,
+  hasSeries,
+  type SeriesInfo,
+} from "@/components/records/series/use-series";
 import { RecordTags } from "@/components/records/tags/record-tags";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { Button } from "@/components/ui/button";
@@ -40,6 +50,7 @@ import {
   useModule,
   useRecord,
   useRecordList,
+  useRefreshModuleListData,
   useUpdateRecord,
   useUserNames,
   useUsers,
@@ -174,6 +185,9 @@ export function RecordDetailScreen({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const updateRecord = useUpdateRecord(moduleApiName);
   const deleteRecords = useDeleteRecords(moduleApiName);
+  const refreshModuleLists = useRefreshModuleListData(moduleApiName);
+  const [series, setSeries] = useState<SeriesInfo | null>(null);
+  const [seriesBusy, setSeriesBusy] = useState(false);
   const convertQuoteToInvoiceMutation = useConvertQuoteToInvoice();
   const listContext = useModuleListContext(orgSlug, moduleApiName);
   const viewsQueryEnabled = listContext === null;
@@ -364,15 +378,22 @@ export function RecordDetailScreen({
     saveRecord: persistRecord,
   });
 
-  function openDeleteDialog() {
+  async function openDeleteDialog() {
     setDeleteError(null);
+    if (hasSeries(moduleApiName)) {
+      // Without an answer the plain question is asked: it deletes this occurrence only.
+      setSeries(await fetchSeries(orgSlug, moduleApiName, recordId).catch(() => null));
+    }
     setDeleteOpen(true);
   }
 
-  async function confirmDelete() {
+  async function confirmDelete(scope: SeriesScope = "this") {
     setDeleteError(null);
     try {
-      await deleteRecords.mutateAsync([recordId]);
+      if (scope === "later") {
+        await deleteSeriesFromHere(orgSlug, moduleApiName, recordId);
+        refreshModuleLists();
+      } else await deleteRecords.mutateAsync([recordId]);
       removeRecordFromListContext(orgSlug, moduleApiName, recordId);
       setDeleteOpen(false);
       router.push(backHref);
@@ -412,7 +433,7 @@ export function RecordDetailScreen({
   const moreMenuGroups = rules.moreOptions({
     onEdit: () => router.push(paths.edit(orgSlug, definition.tab, recordId)),
     onClone: () => router.push(paths.clone(orgSlug, definition.tab, recordId)),
-    onDelete: openDeleteDialog,
+    onDelete: () => void openDeleteDialog(),
     onEnrollCadence: canEnrollCadence ? () => setEnrollCadenceOpen(true) : undefined,
     ...(definition.merge
       ? {
@@ -606,7 +627,22 @@ export function RecordDetailScreen({
           }}
         />
       ) : null}
-      {deleteOpen ? (
+      {deleteOpen && series ? (
+        <SeriesScopeDialog
+          action="delete"
+          busy={seriesBusy}
+          errorMessage={deleteError}
+          onCancel={() => setDeleteOpen(false)}
+          onChoose={(scope) => {
+            setSeriesBusy(true);
+            // `confirmDelete` shows the error in the dialog.
+            void confirmDelete(scope)
+              .catch(() => {})
+              .finally(() => setSeriesBusy(false));
+          }}
+        />
+      ) : null}
+      {deleteOpen && !series ? (
         <ConfirmDialog
           isOpen
           onOpenChange={(open) => {
@@ -619,7 +655,7 @@ export function RecordDetailScreen({
           tone="danger"
           busy={deleteRecords.isPending}
           errorMessage={deleteError}
-          onConfirm={confirmDelete}
+          onConfirm={() => confirmDelete()}
         />
       ) : null}
       {enrollCadenceOpen && ["Leads", "Contacts", "Accounts", "Deals"].includes(moduleApiName) ? (
