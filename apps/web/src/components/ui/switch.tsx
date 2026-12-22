@@ -13,8 +13,9 @@ const FORM_VALUE = "true";
 
 const styles = {
   field: "flex flex-col gap-1",
+  // Contains the visually hidden input; see checkbox.tsx.
   button:
-    "flex w-fit cursor-default items-center gap-2 rounded-full outline-none " +
+    "relative flex w-fit cursor-default items-center gap-2 rounded-full outline-none " +
     "data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
   track: "flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5",
