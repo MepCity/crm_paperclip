@@ -23,6 +23,9 @@ import {
 const text = z.string().trim().min(1).max(255);
 const shell = z.object({ module: text, name: text, description: z.string().max(4000) }).strict();
 const direction = z.enum(["asc", "desc"]);
+export const reportGroupShape = z
+  .object({ field: text, direction, unit: z.enum(REPORT_DATE_UNITS).optional() })
+  .strict();
 /** The shape only; `validateCriteria` checks fields, comparators and values like the lists do. */
 const criteriaShape: z.ZodType<Criteria> = z.lazy(() =>
   z.union([
@@ -39,11 +42,7 @@ const report = shell
   .extend({
     columns: z.array(text).min(1).max(100),
     criteria: criteriaShape.nullable(),
-    grouping: z
-      .array(
-        z.object({ field: text, direction, unit: z.enum(REPORT_DATE_UNITS).optional() }).strict(),
-      )
-      .max(MAX_REPORT_GROUPS),
+    grouping: z.array(reportGroupShape).max(MAX_REPORT_GROUPS),
     aggregates: z
       .array(z.object({ field: text, function: z.enum(REPORT_AGGREGATES) }).strict())
       .max(20)
@@ -65,10 +64,10 @@ const key = z.string().min(1).max(200);
 const reportKey = z.string().min(1).max(100);
 const uuid = z.uuid();
 const fail = <T>(code: DefinitionCode): DefinitionResult<T> => ({ ok: false, error: { code } });
-function reject(code: DefinitionCode): never {
+export function reject(code: DefinitionCode): never {
   throw { definitionCode: code };
 }
-async function safe<T>(work: () => Promise<T>): Promise<DefinitionResult<T>> {
+export async function safe<T>(work: () => Promise<T>): Promise<DefinitionResult<T>> {
   try {
     return { ok: true, value: await work() };
   } catch (error) {
@@ -83,7 +82,7 @@ async function safe<T>(work: () => Promise<T>): Promise<DefinitionResult<T>> {
     );
   }
 }
-function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   return result.success ? result.data : reject("validation");
 }

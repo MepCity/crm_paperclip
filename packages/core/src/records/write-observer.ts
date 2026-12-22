@@ -13,12 +13,17 @@ export interface RecordWriteEvent {
   previous: RecordData | undefined;
   /** The record's display name at write time. */
   label: string;
+  /** An import with source times or a quote's invoice: only `complete` observers hear of it. */
+  quiet?: true;
 }
 
 /** Records of one module that left or came back in one commit. */
 export interface RecordSet {
   module: string;
   ids: readonly string[];
+  /** For `complete` observers: identifies the delete, and the records as they last were. */
+  eventId?: string;
+  records?: readonly RecordData[];
 }
 
 /** What one commit moved into the recycle bin, and out of it. */
@@ -27,11 +32,20 @@ export interface RecordMoves {
   restored: readonly RecordSet[];
 }
 
+export type WriteOrigin = Readonly<Record<string, string | readonly string[]>>;
+
 /**
  * Cross-module hook on the record write path (ADR 0018 §5). One generic observer
  * serves every module; it is not a per-module hook.
  */
 export interface RecordWriteObserver {
+  /** Also hears `quiet` writes and gets the content of deleted records. */
+  complete?: true;
+  /**
+   * Plain data stored with the commit. After a restart the application builds the observer of the
+   * writing service again from it; absent for the ordinary observer of a member's write.
+   */
+  origin?: WriteOrigin;
   /** Refuses a write that the record's lock forbids. Runs before the write. */
   assertEditable(input: {
     module: string;
@@ -61,25 +75,39 @@ export function combineWriteObservers(
   const active = observers.filter((o): o is RecordWriteObserver => Boolean(o));
   const [submitter, ...others] = active.filter((o) => o.submit);
   if (others.length) throw new Error("Only one write observer can be a condition of the write.");
+  const origin = active.find((o) => o.origin)?.origin;
+  /** One failing observer does not keep the others from hearing; the delivery is repeated. */
+  const all = async (work: (o: RecordWriteObserver) => Promise<void> | undefined) => {
+    const failures: unknown[] = [];
+    for (const o of active)
+      try {
+        await work(o);
+      } catch (error) {
+        failures.push(error);
+      }
+    if (failures.length > 1) throw new AggregateError(failures, "Several write observers failed.");
+    if (failures.length) throw failures[0];
+  };
   return {
-    ...(submitter ? { submit: async (events, moves) => submitter.submit?.(events, moves) } : {}),
+    ...(active.some((o) => o.complete) ? { complete: true as const } : {}),
+    ...(origin ? { origin } : {}),
+    ...(submitter
+      ? {
+          submit: async (events, moves) => {
+            const heard = submitter.complete ? events : events.filter((event) => !event.quiet);
+            if (heard.length + moves.deleted.length + moves.restored.length)
+              await submitter.submit?.(heard, moves);
+          },
+        }
+      : {}),
     async assertEditable(input) {
       for (const o of active) {
         await o.assertEditable(input);
       }
     },
-    async afterWrite(event) {
-      for (const o of active) {
-        await o.afterWrite(event);
-      }
-    },
-    async afterDelete(event) {
-      for (const o of active) {
-        if (o.afterDelete) {
-          await o.afterDelete(event);
-        }
-      }
-    },
+    afterWrite: (event) =>
+      all((o) => (event.quiet && !o.complete ? undefined : o.afterWrite(event))),
+    afterDelete: (event) => all((o) => o.afterDelete?.(event)),
   };
 }
 

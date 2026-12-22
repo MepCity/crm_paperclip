@@ -38,6 +38,7 @@ export function ImportWizard({
   const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [mode, setMode] = useState<ImportMode>("add");
+  const [assignmentRuleId, setAssignmentRuleId] = useState<string>();
   const [matchField, setMatchField] = useState("");
   const [ignoreEmpty, setIgnoreEmpty] = useState(true);
   const [mapping, setMapping] = useState<FieldMapping[]>([]);
@@ -82,6 +83,7 @@ export function ImportWizard({
         ignoreEmptyOnUpdate: mode === "add" ? false : ignoreEmpty,
         mapping,
         defaults,
+        ...(assignmentRuleId && mode !== "update" ? { assignmentRuleId } : {}),
       });
       setJob(result);
     } catch (error) {
@@ -158,6 +160,8 @@ export function ImportWizard({
             onModeChange={setMode}
             onMatchFieldChange={setMatchField}
             onIgnoreEmptyChange={setIgnoreEmpty}
+            assignmentRuleId={assignmentRuleId}
+            onAssignmentRuleChange={setAssignmentRuleId}
           />
         ) : null}
         {step === 2 && preview ? (

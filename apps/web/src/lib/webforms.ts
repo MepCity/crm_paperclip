@@ -5,6 +5,7 @@ import {
   type SubmissionReviewService,
   type WebformService,
 } from "@crm/core/webforms";
+import { webformAutomation } from "./automation";
 import { getRecordService } from "./records";
 
 let service: WebformService | undefined;
@@ -21,7 +22,8 @@ export function getWebforms(): WebformService {
 export function getSubmissionReview(): SubmissionReviewService {
   review ??= createSubmissionReviewService({
     access: getAccessSnapshot,
-    records: (ctx) => getRecordService(ctx, "webform"),
+    records: (ctx) => getRecordService(ctx, { source: "webform" }),
+    automation: webformAutomation,
   });
   return review;
 }

@@ -9,6 +9,7 @@ import { ConflictError, NotFoundError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import { setOrganizationTimeZone } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import { createRenderToken, submitWebform } from "./index";
@@ -68,7 +69,7 @@ async function publishedForm(ctx: OrgContext, settings: Partial<WebformSettings>
   });
   const published = await forms.publish(ctx, form.id);
   const { publicKey } = await forms.regeneratePublicKey(ctx, form.id);
-  const send = (data: Record<string, string>) =>
+  const send = (data: Record<string, string>, now = new Date()) =>
     submitWebform({
       publicKey,
       data: {
@@ -76,11 +77,12 @@ async function publishedForm(ctx: OrgContext, settings: Partial<WebformSettings>
           orgId: ctx.orgId,
           formId: form.id,
           versionId: published.publishedVersion?.id ?? "",
-          issuedAt: Date.now() - 5000,
+          issuedAt: now.getTime() - 5000,
         }),
         ...data,
       },
       ip: `10.1.0.${++client}`,
+      now,
     });
   return { id: form.id, send };
 }
@@ -203,5 +205,25 @@ describe("submissions waiting for a decision", () => {
       .from(schema.webformSubmissions)
       .where(eq(schema.webformSubmissions.id, id));
     expect(row).toMatchObject({ decision: "rejected", decidedBy: ctx.userId, payload: null });
+  });
+
+  it("moves the figures of the day the organization saw the submission on", async () => {
+    const { ctx } = await createTestOrganization();
+    await setOrganizationTimeZone(ctx, { timeZone: "America/New_York" });
+    const form = await publishedForm(ctx, { approval: "all" });
+    // Still 1 June in New York.
+    const createdAt = new Date("2026-06-02T03:30:00Z");
+    await form.send(ayse, createdAt);
+    await getDb()
+      .update(schema.webformSubmissions)
+      .set({ createdAt })
+      .where(eq(schema.webformSubmissions.formId, form.id));
+    const [waiting] = (await review.list(ctx, { formId: form.id })).submissions;
+    await review.decide(ctx, waiting?.id ?? "", { action: "approve" });
+    const days = await getDb()
+      .select()
+      .from(schema.webformDailyStats)
+      .where(eq(schema.webformDailyStats.formId, form.id));
+    expect(days).toMatchObject([{ day: "2026-06-01", pendingApproval: 0, accepted: 1 }]);
   });
 });

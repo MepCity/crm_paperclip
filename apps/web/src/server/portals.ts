@@ -1,4 +1,4 @@
-import { parseEnv, readBoundedBody } from "@crm/core";
+import { parseEnv, readBoundedBody, systemOrgContext } from "@crm/core";
 import { InMemoryJobQueue } from "@crm/core/jobs";
 import {
   checkPortalCsrf,
@@ -23,6 +23,7 @@ import {
 import { combineWriteObservers } from "@crm/core/records/write-observer";
 import { getClientIp } from "@crm/core/webforms";
 import { getApprovals } from "@/lib/approvals";
+import { assignOwner, getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { getJourneys } from "@/lib/journeys";
 
@@ -70,7 +71,10 @@ export function getPortalData(): PortalDataService {
         getApprovals().writeObserver(ctx),
         getJourneys().writeObserver(ctx),
         portalContactDeleteObserver(ctx),
+        getAutomation().observer(ctx),
       ),
+    assignOwner: (orgId, module, ruleId, fields) =>
+      assignOwner(systemOrgContext(orgId), module, ruleId, fields),
   });
   return data;
 }

@@ -204,7 +204,10 @@ export function nameFieldOf(metadata: ModuleMetadata) {
 }
 const isReference = (field: FieldDefinition) =>
   ["lookup", "ownerlookup", "multi_module_lookup"].includes(field.dataType);
-export async function allView(records: RecordService, module: string) {
+export async function allView(
+  records: Pick<RecordService, "getModule" | "listViews">,
+  module: string,
+) {
   const metadata = await records.getModule(module);
   const views = await records.listViews(module);
   const view =
@@ -642,6 +645,11 @@ export async function importRows(
                 : { expectedRevision: settings.expectedRevision }),
               ...(sourceTimes.createdTime || sourceTimes.modifiedTime ? { sourceTimes } : {}),
             };
+      const assigned =
+        !target && settings.assignmentRuleId
+          ? await deps.assignOwner?.(ctx, upload.module, settings.assignmentRuleId, values)
+          : null;
+      if (assigned) values.Owner = assigned.userId;
       let result: Awaited<ReturnType<RecordService["create"]>>;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -651,10 +659,17 @@ export async function importRows(
           break;
         } catch (error) {
           // The record layer rejected some optional values: import without them.
-          if (!(error instanceof ValidationError) || error.reason === "mandatory" || attempt >= 5)
+          const bad = error instanceof ValidationError ? Object.keys(error.fieldErrors) : [];
+          if (
+            !(error instanceof ValidationError) ||
+            error.reason === "mandatory" ||
+            attempt >= 5 ||
+            !bad.length ||
+            !bad.every((name) => name in values && droppable(name))
+          ) {
+            await assigned?.release();
             throw error;
-          const bad = Object.keys(error.fieldErrors);
-          if (!bad.length || !bad.every((name) => name in values && droppable(name))) throw error;
+          }
           for (const name of bad) {
             delete values[name];
             warnings.push({ field: name, code: "value_cleared" });

@@ -18,13 +18,15 @@ import { createFixtureRecordService } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
+import type { RecordWriteObserver } from "../records/write-observer";
 import { getOrganizationTimeZone, withOrg } from "../tenancy";
-import type { OrgContext, Transaction } from "../tenancy/types";
+import type { OrgContext } from "../tenancy/types";
 import {
   ATTRIBUTION_KEYS,
+  assignSubmissionOwner,
   finishAcceptedSubmission,
-  resolveSubmissionOwner,
   submittedAttribution,
+  withDeferredAutomation,
 } from "./accept-submission";
 import { defaultModuleView, duplicateCriteria } from "./duplicate-match";
 import { checkRateLimit, consumeRenderToken, type RateLimitCheckResult } from "./rate-limit";
@@ -229,6 +231,24 @@ export interface SubmissionInput {
   ip: string;
   now?: Date;
   queue?: JobQueue;
+  /** Automation rules (ADR 0013); without it the form's creator owns rule-assigned records. */
+  automation?: WebformAutomation;
+}
+
+export interface WebformAutomation {
+  /** The owner an assignment rule chooses, or null when it chooses nobody. */
+  assignOwner(
+    orgId: string,
+    module: string,
+    ruleId: string,
+    fields: RecordData["fields"],
+  ): Promise<{ userId: string; release(): Promise<void> } | null>;
+  /** Hears of the created record; what rules do waits in `defer`. `userId` made the form. */
+  observer(
+    ctx: OrgContext,
+    userId: string,
+    defer: (work: () => Promise<void>) => void,
+  ): RecordWriteObserver;
 }
 
 export type SubmissionOutcome =
@@ -356,6 +376,13 @@ function submittedInstant(value: string, timeZone: string): string | null {
 }
 
 export async function submitWebform(input: SubmissionInput): Promise<SubmissionResult> {
+  return withDeferredAutomation((defer) => ingest(input, defer));
+}
+
+async function ingest(
+  input: SubmissionInput,
+  defer: (work: () => Promise<void>) => void,
+): Promise<SubmissionResult> {
   const now = input.now ?? new Date();
   const clientHash = computeClientHash(input.ip);
 
@@ -813,7 +840,13 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
     }
 
     // 8. Create record via Bounded Principal ActorRef (§3.1, §3.8)
-    const ownerId = await resolveSubmissionOwner(tx, form, activeVersion.settings);
+    const { ownerId, release } = await assignSubmissionOwner(
+      tx,
+      form,
+      activeVersion.settings,
+      sanitizedRecordInput as RecordData["fields"],
+      input.automation,
+    );
 
     const allVersionFields = new Set<string>([
       ...activeVersion.fields.map((f) => f.fieldApiName),
@@ -831,6 +864,9 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
 
     const recordService = createFixtureRecordService(ctx, {
       actor,
+      ...(input.automation
+        ? { writeObserver: input.automation.observer(ctx, form.createdBy, defer) }
+        : {}),
       listMemberIds: async () => {
         const rows = await tx
           .select({ userId: dbSchema.memberships.userId })
@@ -845,6 +881,7 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
     try {
       createdRecord = await recordService.create(form.module, createPayload);
     } catch (err) {
+      await release();
       if (err instanceof ConflictError) {
         await incrementStats("duplicatePendingApproval", submissionLocation);
         await tx.insert(dbSchema.webformSubmissions).values({

@@ -8,6 +8,7 @@ import { createJourneysService } from "../journeys";
 import type { RecordData } from "../records/contract";
 import { systemOrgContext } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
+import type { WebformAutomation } from "./ingestion";
 import type { Webform, WebformSettings } from "./types";
 
 export const WEBFORM_AUTO_RESPONSE_JOB_KIND = "webform.auto_response";
@@ -55,6 +56,35 @@ export async function resolveSubmissionOwner(
       ),
     );
   return member?.userId ?? form.createdBy;
+}
+
+/** The owner of a record about to be created. An assignment rule takes its turn only here. */
+export async function assignSubmissionOwner(
+  tx: Transaction,
+  form: Webform,
+  settings: WebformSettings,
+  fields: RecordData["fields"],
+  automation: WebformAutomation | undefined,
+): Promise<{ ownerId: string; release(): Promise<void> }> {
+  const assigned =
+    settings.ownerKind === "assignment_rule" && settings.ownerRef
+      ? await automation?.assignOwner(form.organizationId, form.module, settings.ownerRef, fields)
+      : null;
+  return {
+    ownerId: assigned?.userId ?? (await resolveSubmissionOwner(tx, form, settings)),
+    release: async () => assigned?.release(),
+  };
+}
+
+/** Runs what automation deferred after the commit: a rule must not wait for its locks, nor undo it. */
+export async function withDeferredAutomation<T>(
+  run: (defer: (work: () => Promise<void>) => void) => Promise<T>,
+): Promise<T> {
+  const later: (() => Promise<void>)[] = [];
+  const result = await run((work) => later.push(work));
+  for (const work of later)
+    await work().catch((error) => console.error("Webform automation failed", error));
+  return result;
 }
 
 export interface AcceptedSubmission {

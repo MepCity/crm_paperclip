@@ -40,6 +40,8 @@
   "bellComment": "{actor} gönderinize yorum yaptı",
   "bellLike": "{actor} gönderinizi beğendi",
   "bellFollowedUpdate": "{actor} takip ettiğiniz bir kaydı güncelledi",
+  "bellWorkflowRule": "{rule} iş akışı kuralı: {record}",
+  "bellWebformSubmission": "Bir web formu gönderildi",
   "bellEmpty": "Yeni bildirim yok",
   "bellError": "Bildirimler yüklenemedi",
   "bellUnavailable": "Bu öğe artık kullanılamıyor",

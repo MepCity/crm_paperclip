@@ -10,6 +10,8 @@ export type TableContract = {
 export const definitionTableContracts: readonly TableContract[] = [
   { name: "report_definitions", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "report_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "dashboards", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "dashboard_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "assignment_shells", privileges: ["SELECT", "INSERT"] },
   { name: "organization_email_addresses", privileges: ["SELECT", "INSERT"] },
 ];
@@ -100,6 +102,16 @@ export const recordStoreTableContracts: readonly TableContract[] = [
   { name: "record_store_entries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Workflow and assignment rules with their execution log (ADR 0013). */
+export const automationTableContracts: readonly TableContract[] = [
+  { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "assignment_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "automation_timers", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Durable job queue (ADR 0010); claims cross organizations only through its three functions. */
 export const jobTableContracts: readonly TableContract[] = [
   { name: "jobs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -182,6 +194,7 @@ export async function assertRuntimeCatalog(
     ...adsTableContracts,
     ...portalTableContracts,
     ...recordStoreTableContracts,
+    ...automationTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
   ];

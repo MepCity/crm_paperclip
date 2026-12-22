@@ -8,6 +8,7 @@ import type {
   RecordSet,
   RecordWriteEvent,
   RecordWriteObserver,
+  WriteOrigin,
 } from "../write-observer";
 import type { fixtureHistoryReader } from "./history-read";
 import type { FixtureModuleStore } from "./hooks";
@@ -22,6 +23,8 @@ import type { DeletionManifest } from "./recycle-bin";
 export interface PendingWrites {
   id: string;
   actor: OrgContext;
+  /** What the observer was made for, when it was not a member's ordinary write. */
+  origin?: WriteOrigin;
   writes: readonly RecordWriteEvent[];
   deletions: readonly RecordSet[];
   /** Absent in entries stored before restores were announced. */
@@ -66,7 +69,7 @@ export interface StorePersistence {
   outdated(error: unknown): boolean;
   reload(): Promise<RecordState>;
   /** The application's observer for writes whose own service is gone (after a restart). */
-  observer(actor: OrgContext): RecordWriteObserver | undefined;
+  observer(actor: OrgContext, origin?: WriteOrigin): RecordWriteObserver | undefined;
   /** Runs observers outside the caller's transaction and unit. */
   detached<T>(work: () => T): T;
 }
@@ -202,6 +205,7 @@ export class FixtureStore {
     const entry = unit.notice?.entry ?? {
       id: crypto.randomUUID(),
       actor: { orgId, orgSlug, orgName, userId, role, ...(timeZone ? { timeZone } : {}) },
+      ...(observer.origin ? { origin: observer.origin } : {}),
       writes: [],
       deletions: [],
       restored: [],
@@ -259,7 +263,7 @@ export class FixtureStore {
     }
     for (const entry of [...this.committed.events.values()]) {
       if (this.delivering.has(entry.id)) continue;
-      const observer = persistence.observer(entry.actor);
+      const observer = persistence.observer(entry.actor, entry.origin);
       if (!observer) continue;
       if (!entry.submitted) {
         try {

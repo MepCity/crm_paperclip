@@ -543,6 +543,17 @@ export async function listRoles(ctx: OrgContext): Promise<RoleNode[]> {
   });
 }
 
+/** Role names for sharing, open to every member; the hierarchy itself needs user management. */
+export async function listRoleNames(ctx: OrgContext): Promise<{ id: string; name: string }[]> {
+  return withOrg(ctx, (tx) =>
+    tx
+      .select({ id: schema.accessRoles.id, name: schema.accessRoles.name })
+      .from(schema.accessRoles)
+      .where(eq(schema.accessRoles.organizationId, ctx.orgId))
+      .orderBy(asc(schema.accessRoles.name), asc(schema.accessRoles.id)),
+  );
+}
+
 export async function getRole(ctx: OrgContext, id: string): Promise<RoleNode> {
   const roleId = parseInput(uuid, id);
   return read(ctx, async (tx) =>

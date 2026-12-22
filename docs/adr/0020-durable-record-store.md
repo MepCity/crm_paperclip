@@ -46,6 +46,10 @@ tags, history, the recycle bin and attachment metadata.
      Observers therefore derive the ids of what they store from the event id: the first action of
      a request, a journey instance, a journey step.
 
+   - Most observers do not hear of imports with source times and quote conversions. A `complete`
+     one does, and gets the content of deleted records. An observer's `origin` is stored with the
+     event and handed back when the observer has to be made again.
+
    One transaction for records and requests was considered. The record connection (`crm_app`)
    cannot read memberships, which approver resolution needs, and journeys write records and send
    mail, so they need the stored event in any case.

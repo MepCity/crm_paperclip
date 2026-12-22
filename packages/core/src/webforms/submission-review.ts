@@ -2,20 +2,23 @@ import { schema as dbSchema } from "@crm/db";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { AccessSnapshot } from "../access";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { zonedDay } from "../format";
 import type { JobQueue } from "../jobs/types";
 import { createRecordAccessChecker, type RecordAccessChecker } from "../records/access-policy";
 import type { FieldValue, RecordInput, RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
-import { userNameMap, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
+  assignSubmissionOwner,
   finishAcceptedSubmission,
   resolveSubmissionOwner,
   type SubmissionAttribution,
+  withDeferredAutomation,
 } from "./accept-submission";
 import { defaultModuleView, duplicateCriteria } from "./duplicate-match";
-import { mapForm, mapVersion } from "./ingestion";
+import { mapForm, mapVersion, type WebformAutomation } from "./ingestion";
 import { WEBFORM_MODULES, type Webform, type WebformModule, type WebformVersion } from "./types";
 
 const table = dbSchema.webformSubmissions;
@@ -96,6 +99,8 @@ export interface SubmissionReviewDependencies {
   /** Records as the deciding member sees and changes them. */
   records: (ctx: OrgContext) => RecordService;
   queue?: JobQueue;
+  /** Owner assignment and rules for approved records, as when a submission is accepted at once. */
+  automation?: WebformAutomation;
 }
 
 interface Row {
@@ -335,107 +340,125 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
     ): Promise<{ decision: SubmissionDecision; module: WebformModule; recordId: string | null }> {
       const access = await checkerOf(ctx);
       const names = await userNameMap(ctx);
-      return withOrg(ctx, async (tx) => {
-        if (!UUID.test(id)) throw new NotFoundError("Submission not found.");
-        await tx.execute(
-          sql`select 1 from webform_submissions where organization_id = ${ctx.orgId} and id = ${id} for update`,
-        );
-        const [row] = await load(tx, ctx, eq(table.id, id));
-        const right = row && (await rights(tx, access, row, new Map()));
-        if (!row || !right?.visible) throw new NotFoundError("Submission not found.");
-        const { submission, form, version } = row;
-        const reason = submission.outcome as SubmissionReason;
-        if (submission.decision)
-          throw new ConflictError(
-            `${names.get(submission.decidedBy ?? "") ?? "Another user"} has already ${submission.decision} this submission.`,
+      const timeZone = await getOrganizationTimeZone(ctx.orgId);
+      return withDeferredAutomation((defer) =>
+        withOrg(ctx, async (tx) => {
+          if (!UUID.test(id)) throw new NotFoundError("Submission not found.");
+          await tx.execute(
+            sql`select 1 from webform_submissions where organization_id = ${ctx.orgId} and id = ${id} for update`,
           );
-        if (!submission.payload || !WAITING_OUTCOMES.includes(reason))
-          throw new NotFoundError("Submission not found.");
-        if (!right.canDecide) throw new ForbiddenError(undefined, "permission_denied");
+          const [row] = await load(tx, ctx, eq(table.id, id));
+          const right = row && (await rights(tx, access, row, new Map()));
+          if (!row || !right?.visible) throw new NotFoundError("Submission not found.");
+          const { submission, form, version } = row;
+          const reason = submission.outcome as SubmissionReason;
+          if (submission.decision)
+            throw new ConflictError(
+              `${names.get(submission.decidedBy ?? "") ?? "Another user"} has already ${submission.decision} this submission.`,
+            );
+          if (!submission.payload || !WAITING_OUTCOMES.includes(reason))
+            throw new NotFoundError("Submission not found.");
+          if (!right.canDecide) throw new ForbiddenError(undefined, "permission_denied");
 
-        const now = new Date();
-        const payload = payloadOf(row);
-        const webformSubmission = { formName: form.name };
-        let decision: SubmissionDecision = "rejected";
-        let recordId: string | null = null;
-        if (input.action === "approve") {
-          if (!access.can(form.module, "create"))
-            throw new ForbiddenError(undefined, "permission_denied");
-          // The member approves what the visitor sent, including fields hidden from the member.
-          const record = await createFixtureRecordService(ctx, {
-            system: true,
-            source: "webform",
-            listMemberIds: async () =>
-              (
-                await tx
-                  .select({ userId: dbSchema.memberships.userId })
-                  .from(dbSchema.memberships)
-                  .where(eq(dbSchema.memberships.organizationId, ctx.orgId))
-              ).map((member) => member.userId),
-          }).create(
-            form.module,
-            { ...payload, Owner: right.owner },
-            { idempotencyKey: `webform-submission:${id}`, webformSubmission },
-          );
-          await finishAcceptedSubmission(tx, {
-            form,
-            settings: version.settings,
-            submissionId: id,
-            ownerId: right.owner,
-            record,
-            submitted: payload,
-            attribution: submission.attribution as SubmissionAttribution | null,
-            now,
-            queue: deps.queue,
-          });
-          decision = "approved";
-          recordId = record.id;
-        } else if (input.action === "merge") {
-          const unknown = input.fields.filter(
-            (name) => !Object.hasOwn(payload, name) || access.hiddenFields(form.module).has(name),
-          );
-          if (unknown.length)
-            throw new ValidationError({ fields: ["Choose fields of this submission."] });
-          const values: RecordInput = Object.fromEntries(
-            input.fields.map((name) => [name, payload[name] ?? null]),
-          );
-          await deps
-            .records(ctx)
-            .update(form.module, input.recordId, values, { webformSubmission });
-          decision = "merged";
-          recordId = input.recordId;
-        }
+          const now = new Date();
+          const payload = payloadOf(row);
+          const webformSubmission = { formName: form.name };
+          let decision: SubmissionDecision = "rejected";
+          let recordId: string | null = null;
+          if (input.action === "approve") {
+            if (!access.can(form.module, "create"))
+              throw new ForbiddenError(undefined, "permission_denied");
+            // The member approves what the visitor sent, including fields hidden from the member.
+            const { ownerId, release } = await assignSubmissionOwner(
+              tx,
+              form,
+              version.settings,
+              payload,
+              deps.automation,
+            );
+            const record = await createFixtureRecordService(ctx, {
+              system: true,
+              source: "webform",
+              ...(deps.automation
+                ? { writeObserver: deps.automation.observer(ctx, form.createdBy, defer) }
+                : {}),
+              listMemberIds: async () =>
+                (
+                  await tx
+                    .select({ userId: dbSchema.memberships.userId })
+                    .from(dbSchema.memberships)
+                    .where(eq(dbSchema.memberships.organizationId, ctx.orgId))
+                ).map((member) => member.userId),
+            })
+              .create(
+                form.module,
+                { ...payload, Owner: ownerId },
+                { idempotencyKey: `webform-submission:${id}`, webformSubmission },
+              )
+              .catch(async (error) => {
+                await release();
+                throw error;
+              });
+            await finishAcceptedSubmission(tx, {
+              form,
+              settings: version.settings,
+              submissionId: id,
+              ownerId,
+              record,
+              submitted: payload,
+              attribution: submission.attribution as SubmissionAttribution | null,
+              now,
+              queue: deps.queue,
+            });
+            decision = "approved";
+            recordId = record.id;
+          } else if (input.action === "merge") {
+            const unknown = input.fields.filter(
+              (name) => !Object.hasOwn(payload, name) || access.hiddenFields(form.module).has(name),
+            );
+            if (unknown.length)
+              throw new ValidationError({ fields: ["Choose fields of this submission."] });
+            const values: RecordInput = Object.fromEntries(
+              input.fields.map((name) => [name, payload[name] ?? null]),
+            );
+            await deps
+              .records(ctx)
+              .update(form.module, input.recordId, values, { webformSubmission });
+            decision = "merged";
+            recordId = input.recordId;
+          }
 
-        await tx
-          .update(table)
-          .set({
-            decision,
-            decidedBy: ctx.userId,
-            decidedAt: now,
-            payload: null,
-            attribution: null,
-            ...(recordId ? { recordModule: form.module, recordId } : {}),
-          })
-          .where(and(eq(table.organizationId, ctx.orgId), eq(table.id, id)));
-        // The form's figures follow the decision: it no longer waits.
-        const waited = COUNTER[reason];
-        const became = recordId ? "accepted" : "invalid";
-        await tx
-          .update(dbSchema.webformDailyStats)
-          .set({
-            [waited]: sql`greatest(${dbSchema.webformDailyStats[waited]} - 1, 0)`,
-            [became]: sql`${dbSchema.webformDailyStats[became]} + 1`,
-          })
-          .where(
-            and(
-              eq(dbSchema.webformDailyStats.organizationId, ctx.orgId),
-              eq(dbSchema.webformDailyStats.formId, form.id),
-              eq(dbSchema.webformDailyStats.day, submission.createdAt.toISOString().slice(0, 10)),
-              eq(dbSchema.webformDailyStats.location, submission.location),
-            ),
-          );
-        return { decision, module: form.module, recordId };
-      });
+          await tx
+            .update(table)
+            .set({
+              decision,
+              decidedBy: ctx.userId,
+              decidedAt: now,
+              payload: null,
+              attribution: null,
+              ...(recordId ? { recordModule: form.module, recordId } : {}),
+            })
+            .where(and(eq(table.organizationId, ctx.orgId), eq(table.id, id)));
+          // The form's figures follow the decision: it no longer waits.
+          const waited = COUNTER[reason];
+          const became = recordId ? "accepted" : "invalid";
+          await tx
+            .update(dbSchema.webformDailyStats)
+            .set({
+              [waited]: sql`greatest(${dbSchema.webformDailyStats[waited]} - 1, 0)`,
+              [became]: sql`${dbSchema.webformDailyStats[became]} + 1`,
+            })
+            .where(
+              and(
+                eq(dbSchema.webformDailyStats.organizationId, ctx.orgId),
+                eq(dbSchema.webformDailyStats.formId, form.id),
+                eq(dbSchema.webformDailyStats.day, zonedDay(submission.createdAt, timeZone)),
+                eq(dbSchema.webformDailyStats.location, submission.location),
+              ),
+            );
+          return { decision, module: form.module, recordId };
+        }),
+      );
     },
   };
 }
