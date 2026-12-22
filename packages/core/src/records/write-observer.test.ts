@@ -3,7 +3,11 @@ import { describe, expect, it, type Mock, vi } from "vitest";
 import { buildAccessSnapshot, standardPermissions } from "../access";
 import { ForbiddenError, NotFoundError, RecordLockedForApprovalError } from "../errors";
 import { createFixtureRecordService } from "./fixture";
-import { type RecordWriteObserver, WriteObserverFailure } from "./write-observer";
+import {
+  combineWriteObservers,
+  type RecordWriteObserver,
+  WriteObserverFailure,
+} from "./write-observer";
 
 const ctx = () => ({
   orgId: randomUUID(),
@@ -46,6 +50,43 @@ describe("record write observer", () => {
     const records = createFixtureRecordService(ctx(), { writeObserver: spy });
     await records.create("Leads", lead, { sourceTimes: { createdTime: "2020-01-01T00:00:00Z" } });
     expect(spy.afterWrite).not.toHaveBeenCalled();
+  });
+
+  it("tells a complete observer about imports and deleted content, and only that one", async () => {
+    const plain = observer({ submit: vi.fn(async () => {}), afterDelete: vi.fn(async () => {}) });
+    const complete = observer({ complete: true, afterDelete: vi.fn(async () => {}) });
+    const records = createFixtureRecordService(ctx(), {
+      writeObserver: combineWriteObservers(plain, complete),
+    });
+    const { id } = await records.create("Leads", lead, {
+      sourceTimes: { createdTime: "2020-01-01T00:00:00Z" },
+    });
+    expect(plain.submit).not.toHaveBeenCalled();
+    expect(plain.afterWrite).not.toHaveBeenCalled();
+    expect(complete.afterWrite).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: "create", quiet: true }),
+    );
+    await records.delete("Leads", [id]);
+    expect(complete.afterDelete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        ids: [id],
+        eventId: expect.any(String),
+        records: [expect.objectContaining({ id, fields: expect.objectContaining(lead) })],
+      }),
+    );
+  });
+
+  it("lets the other observers hear a write when one of them fails", async () => {
+    const failing = observer({ afterWrite: vi.fn(async () => Promise.reject(new Error("down"))) });
+    const other = observer();
+    const event = { module: "Leads", kind: "create" as const, previous: undefined, label: "" };
+    await expect(
+      combineWriteObservers(failing, other).afterWrite({
+        ...event,
+        record: { id: "1", fields: {} },
+      }),
+    ).rejects.toThrow("down");
+    expect(other.afterWrite).toHaveBeenCalledOnce();
   });
 
   it("never fails the user's write when the observer throws", async () => {

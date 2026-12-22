@@ -6,6 +6,7 @@ import type {
   ConvertTarget,
   ListQuery,
   ModuleMetadataReader,
+  RecordInput,
   RecordService,
   RecordWriteOptions,
   SearchQuery,
@@ -45,6 +46,12 @@ export type OperationDeps = {
   /** User ids the actor may pick as owner (`onlyListSubordinates`); undefined/null = everyone. */
   pickableUserIds?: () => Promise<ReadonlySet<string> | null>;
   customization?: () => CustomizationService;
+  /** The owner an assignment rule (`lar_id`) gives a new record; null when it chooses nobody. */
+  assignOwner?: (
+    module: string,
+    ruleId: string,
+    fields: RecordInput,
+  ) => Promise<{ userId: string; release(): Promise<void> } | null>;
   /** Runs after a committed lead conversion (ad attribution copy, ADR 0019 §7). */
   afterLeadConvert?: (leadId: string, result: ConvertLeadResult) => Promise<void>;
 };
@@ -290,8 +297,7 @@ export const operations = {
       await records.getModule(module);
       if (module === "Quotes") {
         if (!records.convertQuoteToInvoice) invalid("module", "Quote conversion is not supported.");
-        const invoiceId = await records.convertQuoteToInvoice(recordIdOf(input));
-        return ok({ id: invoiceId });
+        return ok({ id: await records.convertQuoteToInvoice(recordIdOf(input)) });
       }
       if (module !== "Leads") invalid("module", "Only leads can be converted.");
       const body = object(await bodyOf(input), "convert");
@@ -501,18 +507,28 @@ export const operations = {
   create: {
     method: "POST",
     path: "/crm/v2.2/{module}",
-    async run({ records, members }, input) {
+    async run({ records, members, assignOwner }, input) {
       const module = moduleOf(input);
       const metadata = await records.getModule(module);
       const body = object(await bodyOf(input), "data");
       if (!Array.isArray(body.data) || body.data.length !== 1)
         invalid("data", "Send exactly one record.");
+      if (body.lar_id !== undefined && typeof body.lar_id !== "string") invalid("lar_id");
       const recordMembers = await members();
-      const record = await records.create(
-        module,
-        decodeInput(body.data[0], metadata),
-        ...createOptions(body),
-      );
+      const fields = decodeInput(body.data[0], metadata);
+      const assigned = body.lar_id
+        ? await assignOwner?.(module, body.lar_id as string, fields)
+        : null;
+      const record = await records
+        .create(
+          module,
+          assigned ? { ...fields, Owner: assigned.userId } : fields,
+          ...createOptions(body),
+        )
+        .catch(async (error: unknown) => {
+          await assigned?.release();
+          throw error;
+        });
       return ok(encodeRecordWriteResult(record, metadata, recordMembers, "record added"));
     },
   },

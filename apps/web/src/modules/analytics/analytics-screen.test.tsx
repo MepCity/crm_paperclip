@@ -1,224 +1,276 @@
-// @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { createDashboardPort } from "@crm/core/dashboards";
+import { createMemoryDashboardRepository } from "@crm/core/dashboards/memory";
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { AnalyticsScreen } from "./analytics-screen";
-import {
-  allEmptyDashboardData,
-  allValuesDashboardData,
-  capturedDashboardData,
-  createFixtureAnalyticsPort,
-} from "./fixture-port";
-import type { AnalyticsPort } from "./port";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { renderDashboard } from "@/lib/dashboards/dashboard-page";
+import { listComponentRecords, listDashboards } from "@/lib/dashboards/dashboards";
+import { FormatProvider } from "@/lib/format-context";
+import { createReportBackend, type ReportBackend } from "@/modules/reports/test-backend";
+import { readRecordsRequest } from "./paths";
 
-afterEach(cleanup);
+// Only storage and sign-in are replaced; actions, permissions and the report engine are real.
+const holder = vi.hoisted(() => ({ backend: null as unknown, repository: null as unknown }));
+const backend = () => holder.backend as ReportBackend;
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => {
+  const router = { push, refresh: vi.fn() };
+  return { useRouter: () => router };
+});
+vi.mock("@/i18n/request", async () => {
+  const { translator } = await import("@/i18n/catalogs");
+  return { getUiTranslations: async () => translator("en") };
+});
+vi.mock("@/components/shell/page-title", () => ({ PageTitle: () => null }));
+vi.mock("@/lib/session", () => ({ requireOrgContext: async () => backend().context() }));
+vi.mock("@/lib/records", () => ({ getRecordService: () => backend().records() }));
+vi.mock("@/lib/format-settings", () => ({
+  loadOrganizationFormat: async () => ({ timeZone: "Europe/Istanbul" }),
+}));
+vi.mock("@/lib/definitions/ports", () => ({
+  definitionPorts: async () => backend().ports,
+  definitionMetadata: () => backend().customization,
+}));
+vi.mock("@crm/core/definitions/runtime", () => ({
+  getPersistentDashboardPort: async (
+    dependencies: Omit<Parameters<typeof createDashboardPort>[0], "repository">,
+  ) =>
+    createDashboardPort({
+      ...dependencies,
+      repository: holder.repository as ReturnType<typeof createMemoryDashboardRepository>,
+    }),
+}));
+vi.mock("@crm/core", async (original) => ({
+  ...(await original<object>()),
+  listMembers: async () => backend().members,
+  userNameMap: async () => new Map(backend().members.map((user) => [user.userId, user.name])),
+}));
+vi.mock("@crm/core/access", async (original) => ({
+  ...(await original<object>()),
+  getAccessSnapshot: async () => backend().snapshot(),
+  listRoleNames: async () => [{ id: "r", name: "CEO" }],
+}));
 
-describe("AnalyticsScreen", () => {
-  it("renders toolbar controls A01–A09 in rendered/unwired resting state", async () => {
-    const port = createFixtureAnalyticsPort();
-    render(<AnalyticsScreen orgSlug="acme" port={port} />);
+beforeEach(() => {
+  holder.backend = createReportBackend();
+  holder.repository = createMemoryDashboardRepository();
+  push.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
-    await waitFor(() => {
-      expect(screen.getByRole("region", { name: "LEADS THIS MONTH" })).toBeTruthy();
-    });
+const dotted = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+async function open(id: string, language: "en" | "tr" = "en") {
+  cleanup();
+  const page = await renderDashboard(backend().context(), id);
+  if (!page) return null;
+  render(
+    <LanguageProvider language={language}>
+      <FormatProvider format={dotted}>{page}</FormatProvider>
+    </LanguageProvider>,
+  );
+  await waitFor(() => expect(screen.queryByText(/^(Loading|Yükleniyor)…$/)).toBeNull());
+  return userEvent.setup();
+}
+const stored = async () => {
+  const [row] = (await listDashboards(backend().context())).filter((item) => item.createdBy);
+  if (!row) throw new Error("No stored dashboard");
+  return row;
+};
+type User = ReturnType<typeof userEvent.setup>;
+/** Builds "Leads by source" through the form and returns the dialog's last state. */
+async function addChart(user: User, title = "") {
+  await user.click(screen.getByRole("button", { name: "Chart" }));
+  await user.click(await screen.findByRole("button", { name: "Quick chart" }));
+  const form = await screen.findByRole("dialog", { name: "Add Chart" });
+  expect(within(form).getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
+  await user.selectOptions(within(form).getByLabelText("Module"), "Leads");
+  await waitFor(() =>
+    expect(within(form).getByLabelText("Calculation")).toHaveProperty("disabled", false),
+  );
+  await user.selectOptions(within(form).getByLabelText("Grouping"), "Lead_Source");
+  if (title) await user.type(within(form).getByLabelText("Component Name"), title);
+  // The preview shows real numbers before anything is stored.
+  await within(form).findAllByRole("img", { name: /: \d/ }, { timeout: 3000 });
+  await user.click(within(form).getByRole("button", { name: "Done" }));
+}
+async function createDashboard(title = "") {
+  const user = (await open("org-overview")) as User;
+  await user.click(screen.getByRole("button", { name: "Create Dashboard" }));
+  const name = screen.getByRole("textbox", { name: "Dashboard name" });
+  await user.clear(name);
+  await user.type(name, "Team");
+  await addChart(user, title);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(push).toHaveBeenCalled());
+  return stored();
+}
+async function choose(user: User, button: string, item: string) {
+  await user.click(screen.getByRole("button", { name: button }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
+}
 
-    // A01: All dropdown
-    const allDropdown = screen.getByRole("button", { name: "All" });
-    expect(allDropdown).toBeTruthy();
-    expect(allDropdown.getAttribute("aria-disabled")).toBe("true");
-
-    // A02: Overview selector & A03: Favorite star
-    const combobox = screen.getByRole("combobox", { name: "Overview selector" });
-    expect(combobox.textContent).toContain("Org Overview");
-    const star = screen.getByRole("button", { name: "Favorite Org Overview" });
-    expect(star).toBeTruthy();
-    expect(star.getAttribute("aria-disabled")).toBe("true");
-
-    // A04: All Users scope badge
-    const badge = screen.getByLabelText("Scope: All Users");
-    expect(badge.textContent).toContain("All Users");
-
-    // A05: Refresh button
-    const refreshBtn = screen.getByRole("button", { name: "Refresh all components" });
-    expect(refreshBtn).toBeTruthy();
-
-    // A06: Add Component
-    const addComp = screen.getByRole("button", { name: "Add Component" });
-    expect(addComp).toBeTruthy();
-    expect(addComp.getAttribute("aria-disabled")).toBe("true");
-
-    // A07: Create Dashboard
-    const createDash = screen.getByRole("button", { name: "Create Dashboard" });
-    expect(createDash).toBeTruthy();
-    expect(createDash.getAttribute("aria-disabled")).toBeNull();
-
-    // A08: More actions
-    const moreActions = screen.getByRole("button", { name: "More actions" });
-    expect(moreActions).toBeTruthy();
-    expect(moreActions.getAttribute("aria-disabled")).toBe("true");
-
-    // A09: Context help
-    const help = screen.getByRole("button", { name: "Analytics help" });
-    expect(help).toBeTruthy();
-    expect(help.getAttribute("aria-disabled")).toBe("true");
+describe("dashboards", () => {
+  it("shows the ready-made dashboard with numbers from records", async () => {
+    await open("org-overview", "tr");
+    const leads = await backend()
+      .records()
+      .readAll("Leads", { fields: ["Lead_Source"] });
+    const sources = screen.getByRole("region", { name: "KAYNAĞA GÖRE MÜŞTERİ ADAYLARI" });
+    const total = within(sources)
+      .getAllByRole("link")
+      .reduce((sum, link) => {
+        const text = link.getAttribute("aria-label") ?? "";
+        return sum + Number(text.slice(text.lastIndexOf(": ") + 2).replace(/\D/g, ""));
+      }, 0);
+    expect(leads.length).toBeGreaterThan(0);
+    expect(total).toBe(leads.length);
+    // No goal is stored anywhere, so none is shown.
+    const target = screen.getByRole("region", { name: "GELİR HEDEFİ - BU YIL" });
+    expect(within(target).getByText(/Hedef belirlenmedi/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bileşen Ekle" })).toBeNull();
   });
 
-  it("wires refresh button (A05) to re-read dashboard port data", async () => {
-    const getDashboardSpy = vi.fn().mockResolvedValue(structuredClone(capturedDashboardData));
-    const port: AnalyticsPort = { getDashboard: getDashboardSpy };
-
-    const user = userEvent.setup();
-    render(<AnalyticsScreen orgSlug="acme" port={port} />);
-
-    await waitFor(() => {
-      expect(getDashboardSpy).toHaveBeenCalledTimes(1);
-    });
-
-    const refreshBtn = screen.getByRole("button", { name: "Refresh all components" });
-    await user.click(refreshBtn);
-
-    await waitFor(() => {
-      expect(getDashboardSpy).toHaveBeenCalledTimes(2);
-    });
+  it("builds a chart by clicking and still has it after reopening", async () => {
+    const row = await createDashboard();
+    expect(push).toHaveBeenCalledWith(`/crm/org/tab/Dashboards/${row.id}`);
+    await open(row.id);
+    const card = screen.getByRole("region", { name: "Leads: Record Count by Lead Source" });
+    const element = within(card).getAllByRole("link")[0] as HTMLElement;
+    const shown = Number(element.getAttribute("aria-label")?.match(/(\d+)$/)?.[1]);
+    // Clicking it opens exactly as many records.
+    const address = new URL(element.getAttribute("href") ?? "", "http://test");
+    const request = readRecordsRequest(Object.fromEntries(address.searchParams));
+    const view = await currentView(row.id);
+    if (!request) throw new Error("No request");
+    const found = await listComponentRecords(backend().context(), view, request);
+    expect(found?.result.rowCount).toBe(shown);
   });
 
-  it("renders captured dashboard with cards 1 and 2 in empty illustration state and 3–9 in value state", async () => {
-    const port = createFixtureAnalyticsPort(capturedDashboardData);
-    render(<AnalyticsScreen orgSlug="acme" port={port} />);
-
-    await waitFor(() => {
-      expect(screen.getByRole("region", { name: "LEADS THIS MONTH" })).toBeTruthy();
-    });
-
-    // A10.01 / AC01: LEADS THIS MONTH - empty illustration
-    const leadsCard = screen.getByRole("region", { name: "LEADS THIS MONTH" });
-    expect(leadsCard.textContent).toContain("No data available");
-
-    // A10.02 / AC02: REVENUE THIS MONTH - empty illustration
-    const revenueCard = screen.getByRole("region", { name: "REVENUE THIS MONTH" });
-    expect(revenueCard.textContent).toContain("No data available");
-
-    // A10.03 / AC03: DEALS IN PIPELINE - value state (9)
-    const pipelineCard = screen.getByRole("region", { name: "DEALS IN PIPELINE" });
-    expect(pipelineCard.textContent).toContain("9");
-
-    // A10.04 / AC04: ACCOUNTS THIS MONTH - value state (32, 47.5%, Last Month Relative: 61)
-    const accountsCard = screen.getByRole("region", { name: "ACCOUNTS THIS MONTH" });
-    expect(accountsCard.textContent).toContain("32");
-    expect(accountsCard.textContent).toContain("47.5%");
-    expect(accountsCard.textContent).toContain("Last Month Relative: 61");
-
-    // A11.01 / AC05: LEAD GENERATION TARGET - THIS YEAR - value state gauge
-    const leadTargetCard = screen.getByRole("region", {
-      name: "LEAD GENERATION TARGET - THIS YEAR",
-    });
-    expect(leadTargetCard.textContent).toContain("10");
-    expect(leadTargetCard.textContent).toContain("Target: 1000");
-    expect(leadTargetCard.textContent).toContain("Remaining : 990");
-
-    // A11.02 / AC06: REVENUE TARGET - THIS YEAR - value state horizontal bar
-    const revTargetCard = screen.getByRole("region", { name: "REVENUE TARGET - THIS YEAR" });
-    expect(revTargetCard.textContent).toContain("Entire Org");
-    expect(revTargetCard.textContent).toContain("Target : $10,000,000.00");
-    expect(revTargetCard.textContent).toContain("Achieved : $785,000.00");
-    expect(revTargetCard.textContent).toContain("Achieved");
-
-    // A12.01 / AC07: LAST 3 MONTHS PERFORMANCE MONITOR - value state table
-    const perfCard = screen.getByRole("region", { name: "LAST 3 MONTHS PERFORMANCE MONITOR" });
-    expect(perfCard.textContent).toContain("July 2026");
-    expect(perfCard.textContent).toContain("LEADS CREATED");
-    expect(perfCard.textContent).toContain("REVENUE WON");
-    expect(perfCard.textContent).toContain("$35,000.00");
-
-    // A12.02 / AC08: LEADS BY SOURCE - value state donut & legend
-    const sourceCard = screen.getByRole("region", { name: "LEADS BY SOURCE" });
-    expect(sourceCard.textContent).toContain("Advertisement 2 (20.00 %)");
-    expect(sourceCard.textContent).toContain("Cold Call 2 (20.00 %)");
-
-    // A12.03 / AC09: PROLIFIC SALES REPS - value state scorecard
-    const repsCard = screen.getByRole("region", { name: "PROLIFIC SALES REPS" });
-    expect(repsCard.textContent).toContain("Deal Owner");
-    expect(repsCard.textContent).toContain("Sum of Amount");
-    expect(repsCard.textContent).toContain("1. Hatice Arslan");
-    expect(repsCard.textContent).toContain("$35,000.00");
+  it("stores moving, resizing, copying and deleting components", async () => {
+    const row = await createDashboard("Sources");
+    const user = (await open(row.id)) as User;
+    const components = async () =>
+      (await currentView(row.id)).components.map(({ title, width }) => `${title} ${width}`);
+    await choose(user, "Component actions: Sources", "Wider");
+    await choose(user, "Component actions: Sources", "Clone");
+    await waitFor(async () =>
+      expect(await components()).toEqual(["Sources 7", "Sources (copy) 7"]),
+    );
+    await choose(user, "Component actions: Sources (copy)", "Move earlier");
+    await waitFor(async () =>
+      expect(await components()).toEqual(["Sources (copy) 7", "Sources 7"]),
+    );
+    screen.getByRole("button", { name: "Resize Sources" }).focus();
+    await user.keyboard("{ArrowLeft}");
+    await waitFor(async () =>
+      expect(await components()).toEqual(["Sources (copy) 7", "Sources 6"]),
+    );
+    await choose(user, "Component actions: Sources (copy)", "Delete");
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(async () => expect(await components()).toEqual(["Sources 6"]));
   });
 
-  it("renders value state for all cards when fixture provides values (including cards 1 and 2)", async () => {
-    const port = createFixtureAnalyticsPort(allValuesDashboardData);
-    render(<AnalyticsScreen orgSlug="acme" port={port} />);
-
-    await waitFor(() => {
-      expect(screen.getByRole("region", { name: "LEADS THIS MONTH" })).toBeTruthy();
-    });
-
-    const leadsCard = screen.getByRole("region", { name: "LEADS THIS MONTH" });
-    expect(leadsCard.textContent).toContain("12");
-
-    const revenueCard = screen.getByRole("region", { name: "REVENUE THIS MONTH" });
-    expect(revenueCard.textContent).toContain("$45,000.00");
-  });
-
-  it("renders empty illustration state for every card when fixture specifies empty states", async () => {
-    const port = createFixtureAnalyticsPort(allEmptyDashboardData);
-    render(<AnalyticsScreen orgSlug="acme" port={port} />);
-
-    await waitFor(() => {
-      expect(screen.getByRole("region", { name: "LEADS THIS MONTH" })).toBeTruthy();
-    });
-
-    const cardTitles = [
-      "LEADS THIS MONTH",
-      "REVENUE THIS MONTH",
-      "DEALS IN PIPELINE",
-      "ACCOUNTS THIS MONTH",
-      "LEAD GENERATION TARGET - THIS YEAR",
-      "REVENUE TARGET - THIS YEAR",
-      "LAST 3 MONTHS PERFORMANCE MONITOR",
-      "LEADS BY SOURCE",
-      "PROLIFIC SALES REPS",
-    ];
-
-    for (const title of cardTitles) {
-      const card = screen.getByRole("region", { name: title });
-      expect(card.textContent).toContain("No data available");
-    }
-  });
-
-  it("allows clicking per-card refresh buttons to trigger reload", async () => {
-    const getDashboardSpy = vi.fn().mockResolvedValue(structuredClone(capturedDashboardData));
-    const port: AnalyticsPort = { getDashboard: getDashboardSpy };
-
-    const user = userEvent.setup();
-    render(<AnalyticsScreen orgSlug="acme" port={port} />);
-
-    await waitFor(() => {
-      expect(getDashboardSpy).toHaveBeenCalledTimes(1);
-    });
-
-    const cardRefreshButtons = screen.getAllByRole("button", { name: "Refresh Component" });
-    expect(cardRefreshButtons).toHaveLength(9);
-
-    const firstButton = cardRefreshButtons[0];
-    expect(firstButton).toBeDefined();
-    if (firstButton) {
-      await user.click(firstButton);
-    }
-
-    await waitFor(() => {
-      expect(getDashboardSpy).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  it("renders error alert when port call fails", async () => {
-    const port: AnalyticsPort = {
-      getDashboard: vi.fn().mockRejectedValue(new Error("Network failure")),
+  it("keeps the stored version when somebody else changed the dashboard", async () => {
+    const row = await createDashboard("Sources");
+    const user = (await open(row.id)) as User;
+    const { saveDashboard } = await import("@/lib/dashboards/actions");
+    const { id, revision, components, period, ...rest } = await currentView(row.id);
+    const input = {
+      name: "Changed elsewhere",
+      description: rest.description,
+      folder: rest.folder,
+      access: rest.access,
+      sharedUsers: rest.sharedUsers,
+      sharedRoles: rest.sharedRoles,
+      period,
+      components,
     };
+    await saveDashboard("org", input, { id, expectedRevision: revision as number });
+    await choose(user, "Component actions: Sources", "Wider");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect((await currentView(row.id)).components[0]?.width).toBe(6);
+  });
 
-    render(<AnalyticsScreen orgSlug="acme" port={port} />);
+  it("shares, favourites, copies, sets the default and deletes", async () => {
+    const row = await createDashboard("Sources");
+    const user = (await open(row.id)) as User;
+    backend().signInAs("member");
+    expect(await open(row.id)).toBeNull();
+    backend().signInAs("admin");
+    await open(row.id);
+    await choose(user, "More actions", "Rename and share");
+    const form = await screen.findByRole("dialog", { name: "Rename and share" });
+    await user.selectOptions(
+      within(form).getByRole("combobox", { name: /Who can see/ }),
+      "everyone",
+    );
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await stored()).access).toBe("everyone"));
 
-    await waitFor(() => {
-      const alert = screen.getByRole("alert");
-      expect(alert.textContent).toContain("Analytics dashboard could not be loaded.");
-    });
+    // The other person looks, but cannot change it.
+    backend().signInAs("member");
+    await open(row.id);
+    expect(screen.getByRole("region", { name: "Sources" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Component actions/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Favorite Team" }));
+    await screen.findByRole("button", { name: "Remove Team from favorites" });
+    await choose(user, "More actions", "Make this my default dashboard");
+    await screen.findByText("Default");
+    expect(await stored()).toMatchObject({ favorite: true, isDefault: true, canEdit: false });
+    push.mockReset();
+    await choose(user, "More actions", "Clone");
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    const copy = (await listDashboards(backend().context())).find(
+      (item) => item.createdBy?.id === "member",
+    );
+    expect(copy).toMatchObject({ name: "Team (copy)", access: "private", canEdit: true });
+
+    backend().signInAs("admin");
+    await open(row.id);
+    expect(screen.queryByText("Default")).toBeNull();
+    await choose(user, "More actions", "Delete Dashboard");
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(async () => expect(await open(row.id)).toBeNull());
+  });
+
+  it("computes a shared dashboard for the person who looks", async () => {
+    const row = await createDashboard("Sources");
+    const { saveDashboard } = await import("@/lib/dashboards/actions");
+    const { toInput } = await import("./dashboard-editor");
+    const view = await currentView(row.id);
+    const input = { ...toInput(view), access: "everyone" as const };
+    await saveDashboard("org", input, { id: row.id, expectedRevision: view.revision as number });
+    backend().signInAs("member");
+    backend().hiddenModules.add("Leads");
+    Object.assign(backend().analytics, { manage: false, export: false });
+    const user = (await open(row.id)) as User;
+    const card = screen.getByRole("region", { name: "Sources" });
+    expect(within(card).getByRole("alert").textContent).toMatch(/no access to the records/);
+    expect(within(card).queryAllByRole("link")).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Create Dashboard" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await screen.findByRole("menuitem", { name: "Make this my default dashboard" });
+    expect(screen.queryByRole("menuitem", { name: /Export|Clone/ })).toBeNull();
+
+    // The server refuses what the screen does not offer.
+    const actions = await import("@/lib/dashboards/actions");
+    const refused = { ok: false, error: { code: "forbidden" } };
+    expect(await actions.exportDashboard("org", row.id)).toEqual(refused);
+    expect(await actions.previewComponents("org", view.components, null)).toEqual(refused);
+    expect(await actions.deleteDashboard("org", row.id)).toEqual(refused);
+    backend().analytics.view = false;
+    expect(await actions.runDashboard("org", row.id)).toEqual(refused);
   });
 });
+
+async function currentView(id: string) {
+  const { findDashboard } = await import("@/lib/dashboards/dashboards");
+  const view = await findDashboard(backend().context(), id);
+  if (!view) throw new Error("Dashboard missing");
+  return view;
+}

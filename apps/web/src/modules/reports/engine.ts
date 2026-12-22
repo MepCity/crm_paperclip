@@ -40,6 +40,15 @@ export function periodStart(day: string, unit: ReportDateUnit): string {
   return day;
 }
 
+/** First day of the period after the one that starts on `start`. */
+export function nextPeriodStart(start: string, unit: ReportDateUnit): string {
+  const date = new Date(`${start}T00:00:00Z`);
+  if (unit === "day") date.setUTCDate(date.getUTCDate() + 1);
+  else if (unit === "week") date.setUTCDate(date.getUTCDate() + 7);
+  else date.setUTCMonth(date.getUTCMonth() + { month: 1, quarter: 3, year: 12 }[unit]);
+  return date.toISOString().slice(0, 10);
+}
+
 type Reference = { id?: unknown; name?: unknown; module?: unknown };
 const reference = (value: FieldValue): Reference | null =>
   typeof value === "object" && value !== null && !Array.isArray(value)

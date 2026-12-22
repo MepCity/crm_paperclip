@@ -20,6 +20,7 @@ const KIND_KEYS = {
   post_comment: "feeds.bellComment",
   post_like: "feeds.bellLike",
   followed_update: "feeds.bellFollowedUpdate",
+  webform_submission: "feeds.bellWebformSubmission",
   journey_notification: "feeds.bellJourney",
   activity_reminder: "feeds.bellReminder",
 } as const;
@@ -142,7 +143,17 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                           actor: item.actor?.name ?? "",
                           title: typeof title === "string" ? title : "",
                         })
-                      : item.kind}
+                      : item.kind === "workflow_rule"
+                        ? String(item.subject.message ?? "")
+                        : item.kind}
+                    {item.kind === "workflow_rule" ? (
+                      <span className="block text-sm font-normal text-text-muted">
+                        {t("feeds.bellWorkflowRule", {
+                          rule: String(item.subject.ruleName ?? ""),
+                          record: String(item.subject.recordName ?? ""),
+                        })}
+                      </span>
+                    ) : null}
                     {typeof startsAt === "string" ? (
                       <span className="block text-sm font-normal text-text-muted">
                         {/^\d{4}-\d{2}-\d{2}$/.test(startsAt)

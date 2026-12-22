@@ -45,6 +45,7 @@ import type {
   RecordData,
   RecordId,
   RecordInput,
+  RecordReader,
   RecordService,
   RecordWriteOptions,
   RelatedModuleFilter,
@@ -226,7 +227,8 @@ function moduleBundle(module: string): FixtureModuleBundle {
 /** The adapter's full surface: the record port plus the facades sharing its state. */
 export type FixtureRecordService = RecordService &
   Required<Pick<RecordService, "convertQuoteToInvoice" | "atomically">> &
-  ModuleMetadataReader & {
+  ModuleMetadataReader &
+  RecordReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
     /** The checks of an update that need no record, without writing (approval process setup). */
@@ -264,6 +266,7 @@ const FIXTURE_SERVICE_SHAPE = {
   listViews: "call",
   getView: "call",
   list: "call",
+  readAll: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -721,9 +724,22 @@ export function createFixtureRecordService(
     kanban: state.kanban,
     events: state.events,
   });
-  /** Imports carry source times and never submit approvals. */
+  /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
+  const isQuiet = (writeOptions?: RecordWriteOptions) =>
+    Boolean(writeOptions?.sourceTimes || writeOptions?.allowEmptyLines);
   const observes = (writeOptions?: RecordWriteOptions) =>
-    observer && !writeOptions?.sourceTimes && !writeOptions?.allowEmptyLines ? observer : undefined;
+    observer && (observer.complete || !isQuiet(writeOptions)) ? observer : undefined;
+  /** The deleted records themselves, read before they go, when an observer needs them. */
+  const deletedSet = (module: string, records: readonly RecordData[]): RecordSet => ({
+    module,
+    ids: records.map((record) => record.id),
+    ...(observer?.complete
+      ? {
+          eventId: randomUUID(),
+          records: records.map((record) => copy(resolveRead(module, record))),
+        }
+      : {}),
+  });
   /**
    * Runs one atomic write and tells the observer about it and about the records it `moved`. A
    * stored write keeps the events in its commit (store.ts); in plain memory the observer hears
@@ -740,7 +756,12 @@ export function createFixtureRecordService(
     const { result, events, moves, commit } = await state.transact(() => {
       const before = snapshot();
       const result = atomicNow(operation, write);
-      const events = listener ? observed(result).map(writeEvent) : [];
+      const events = listener
+        ? observed(result).map((write) => ({
+            ...writeEvent(write),
+            ...(isQuiet(writeOptions) ? { quiet: true as const } : {}),
+          }))
+        : [];
       const moves = moved();
       const news = events.length + moves.deleted.length + moves.restored.length > 0;
       const told = !listener || !news || state.announce(listener, ctx, events, moves);
@@ -1121,7 +1142,7 @@ export function createFixtureRecordService(
               : portalActor
                 ? { id: portalActor.identityId, name: options?.actorName ?? "Portal user" }
                 : options?.source === "automation"
-                  ? { id: "system", name: "System" }
+                  ? { id: "system", name: options.actorName ?? "System" }
                   : { id: ctx.userId, name: options?.actorName ?? ctx.userId },
         source:
           options?.actor?.kind === "webform"
@@ -1408,6 +1429,7 @@ export function createFixtureRecordService(
     await assertUnlocked(module, [input.masterId], "update");
     await assertUnlocked(module, ids, "delete");
     let previous: RecordData | undefined;
+    let duplicates: RecordSet = { module, ids };
     const operationId = randomUUID();
     const merged = await observedAtomic(
       {
@@ -1426,6 +1448,7 @@ export function createFixtureRecordService(
           assertWritable(record, "update");
           assertWritable(record, "delete");
         }
+        duplicates = deletedSet(module, group.slice(1));
         const oldest = [...group].sort((a, b) =>
           String(a.fields.Created_Time).localeCompare(String(b.fields.Created_Time)),
         )[0] as RecordData;
@@ -1504,7 +1527,7 @@ export function createFixtureRecordService(
       },
       (merged) => [{ module, kind: "edit", record: merged, previous }],
       undefined,
-      () => ({ deleted: [{ module, ids }], restored: [] }),
+      () => ({ deleted: [duplicates], restored: [] }),
     );
     return mask(module, merged);
   };
@@ -1827,10 +1850,14 @@ export function createFixtureRecordService(
       return copy(rest);
     });
     validateReferences("Invoices", input);
-    return atomic(
+    const invoice = await observedAtomic(
       { module: "Invoices", mechanism: "convert_quote" },
-      () => insertRecord("Invoices", input).id,
+      () => insertRecord("Invoices", input),
+      (record) => [{ module: "Invoices", kind: "create", record, previous: undefined }],
+      // The copied lines were checked on the quote; like before, no approval request follows.
+      { allowEmptyLines: true },
     );
+    return invoice.id;
   };
   const portalDenied = () =>
     new ForbiddenError("Portal actor cannot perform this operation", "permission_denied");
@@ -2257,6 +2284,38 @@ export function createFixtureRecordService(
         sort: applied,
       });
     },
+    async readAll(module, query) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      const { metadata, views } = bundleFor(module);
+      const known = new Map(metadata.fields.map((field) => [field.apiName, field]));
+      if (query.fields.some((name) => !known.has(name)))
+        throw new ValidationError({ fields: ["Choose known field API names."] });
+      const hidden = (await accessFor())?.hiddenFields(module);
+      const shown = query.fields.filter((name) => !hidden?.has(name));
+      const defaultView = views.find((view) => view.isDefault) ?? views[0];
+      const order = defaultView?.sort ?? DEFAULT_LIST_SORT;
+      const rows = (
+        await matching(
+          module,
+          { viewId: "", ...(query.filters ? { filters: query.filters } : {}) },
+          false,
+        )
+      ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
+      return copy(
+        sortRecords(rows, hidden?.has(order.field) ? DEFAULT_LIST_SORT : order, known).map(
+          (record) => ({
+            id: record.id,
+            fields: Object.fromEntries(
+              shown.map((name) => [
+                name,
+                name === "id" ? record.id : (record.fields[name] ?? null),
+              ]),
+            ),
+          }),
+        ),
+      );
+    },
     async count(module, query) {
       assertWebformCanRead();
       return (await matching(module, query)).length;
@@ -2564,11 +2623,10 @@ export function createFixtureRecordService(
       let deleted: RecordSet[] = [];
       const write = () => {
         deleted = [
-          { module, ids: [...new Set(ids)] },
-          ...[...cascadeChildren(module, records)].map(([childModule, children]) => ({
-            module: childModule,
-            ids: children.map((child) => child.id),
-          })),
+          deletedSet(module, records),
+          ...[...cascadeChildren(module, records)].map(([childModule, children]) =>
+            deletedSet(childModule, children),
+          ),
         ];
         // Re-check the children's write lock after the asynchronous checks, without yielding.
         for (const children of cascadeChildren(module, records).values())

@@ -1,0 +1,53 @@
+import {
+  DASHBOARD_PERIODS,
+  type DashboardPeriod,
+  type DashboardPeriodName,
+} from "@crm/core/dashboards/types";
+import { isRecordDay } from "@crm/core/format";
+import type { RecordsRequest } from "./port";
+
+export function dashboardPath(orgSlug: string, id?: string): string {
+  const root = `/crm/${encodeURIComponent(orgSlug)}/tab/Dashboards`;
+  return id ? `${root}/${encodeURIComponent(id)}` : root;
+}
+
+const periodText = (period: DashboardPeriod | null) =>
+  period === null ? "all" : typeof period === "string" ? period : `${period.from}..${period.to}`;
+function readPeriod(text: string): DashboardPeriod | null | undefined {
+  if (text === "all") return null;
+  if ((DASHBOARD_PERIODS as readonly string[]).includes(text)) return text as DashboardPeriodName;
+  const [from = "", to = ""] = text.split("..");
+  return isRecordDay(from) && isRecordDay(to) && from <= to ? { from, to } : undefined;
+}
+
+/** Address of the records behind one element, so that back, reload and new tab work. */
+export function recordsPath(orgSlug: string, id: string, request: RecordsRequest): string {
+  const params = new URLSearchParams({ component: request.component });
+  if (request.group === null) params.set("empty", "1");
+  else if (request.group !== undefined) params.set("group", request.group);
+  if (request.row !== undefined) params.set("row", String(request.row));
+  if (request.previous) params.set("previous", "1");
+  if (request.period !== undefined) params.set("period", periodText(request.period));
+  return `${dashboardPath(orgSlug, id)}/records?${params}`;
+}
+
+export function readRecordsRequest(
+  params: Readonly<Record<string, string | readonly string[] | undefined>>,
+): RecordsRequest | null {
+  const one = (name: string) => {
+    const value = params[name];
+    return typeof value === "string" ? value : undefined;
+  };
+  const component = one("component");
+  if (!component) return null;
+  const group = one("empty") ? null : one("group");
+  const row = Number(one("row"));
+  const period = readPeriod(one("period") ?? "");
+  return {
+    component,
+    ...(group === undefined ? {} : { group }),
+    ...(one("row") !== undefined && Number.isInteger(row) && row >= 0 ? { row } : {}),
+    ...(one("previous") ? { previous: true } : {}),
+    ...(period === undefined ? {} : { period }),
+  };
+}
