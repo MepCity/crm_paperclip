@@ -1,115 +1,250 @@
-/** biome-ignore-all lint/a11y/noNoninteractiveElementToInteractiveRole: ARIA permits grid tables and grid cells containing focusable buttons. */
+/** biome-ignore-all lint/a11y/useSemanticElements: items are positioned over the days, which a table cannot hold; the divs carry the grid roles. */
+/** biome-ignore-all lint/a11y/useFocusableInteractive: rows, headers and cells are reached through the buttons they contain. */
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { useRef } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { monthDays } from "./calendar-date";
-import { CalendarEventButton } from "./calendar-event-button";
-import { type CalendarEvent, eventsOnDay } from "./layout-timed-events";
+import { addDays, monthDays } from "./calendar-date";
+import { layoutDayBars } from "./calendar-interactions";
+import type { CalendarGridEventProps } from "./calendar-time-grid";
+import type { CalendarEvent } from "./layout-timed-events";
+import { useGridPointer } from "./use-grid-pointer";
 
-export interface CalendarMonthGridProps {
+export interface CalendarMonthGridProps extends CalendarGridEventProps {
   date: string;
   events: readonly CalendarEvent[];
   weekStartsOn?: number;
+  /** Lanes drawn per week before the rest is counted in "+N more". */
   maxVisibleEvents?: number;
-  onEventClick?: (event: CalendarEvent) => void;
-  onSlotClick?: (dateTime: string) => void;
-  onDayClick?: (day: string) => void;
+  /** Short weekday names, Sunday first. */
+  weekdayNames?: readonly string[];
+  today?: string;
+  /** "+N more" of a day: the caller lists that day's items. */
+  onMoreClick?: (day: string, target: HTMLElement) => void;
 }
+
+type Gesture =
+  | { type: "select"; cell: number; toCell: number; x: number; y: number; moved: boolean }
+  | {
+      type: "drag";
+      event: CalendarEvent;
+      target: HTMLElement;
+      cell: number;
+      toCell: number;
+      x: number;
+      y: number;
+      moved: boolean;
+    };
+
+const LANE_REM = 1.375;
 
 export function CalendarMonthGrid({
   date,
   events,
   weekStartsOn = 0,
   maxVisibleEvents = 3,
+  weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  today,
+  renderEvent,
+  eventLabel,
+  eventClassName,
   onEventClick,
-  onSlotClick,
+  onMove,
+  onSelect,
   onDayClick,
+  onMoreClick,
 }: CalendarMonthGridProps) {
   const t = useUiTranslations();
   if (!Number.isInteger(maxVisibleEvents) || maxVisibleEvents < 0)
     throw new RangeError("Invalid event limit");
   const weeks = monthDays(date, weekStartsOn);
+  const cells = weeks.flat();
+  const rows = useRef<(HTMLDivElement | null)[]>([]);
+
+  /** Index of the day cell under a point; null before layout. */
+  const cellAt = (x: number, y: number) => {
+    const rects = rows.current.map((row) => row?.getBoundingClientRect());
+    const first = rects[0];
+    if (!first || first.width === 0) return null;
+    let row = rects.findIndex((rect) => rect && y >= rect.top && y < rect.bottom);
+    if (row === -1) row = y < first.top ? 0 : rects.length - 1;
+    const rect = rects[row] ?? first;
+    const column = Math.min(6, Math.max(0, Math.floor(((x - rect.left) / rect.width) * 7)));
+    return row * 7 + column;
+  };
+  const pointer = useGridPointer<Gesture>({
+    move(action, event) {
+      const cell = cellAt(event.clientX, event.clientY);
+      return cell === null ? action : { ...action, toCell: cell };
+    },
+    finish(action) {
+      if (action.type === "select") {
+        const low = cells[Math.min(action.cell, action.toCell)] ?? date;
+        const high = cells[Math.max(action.cell, action.toCell)] ?? date;
+        onSelect?.({ allDay: true, startDay: low, endDay: high });
+      } else if (!action.moved) onEventClick?.(action.event, action.target);
+      else if (action.toCell !== action.cell)
+        onMove?.(action.event, { kind: "days", days: action.toCell - action.cell });
+    },
+  });
+  const gesture = pointer.action;
+  const dragging = gesture?.type === "drag" && gesture.moved ? gesture : null;
+  const shift = dragging ? dragging.toCell - dragging.cell : 0;
+  const shown = dragging
+    ? events.map((event) =>
+        event.id === dragging.event.id
+          ? {
+              ...event,
+              start: `${addDays(event.start.slice(0, 10), shift)}${event.start.slice(10)}`,
+              end: `${addDays(event.end.slice(0, 10), shift)}${event.end.slice(10)}`,
+            }
+          : event,
+      )
+    : events;
+  const selected =
+    gesture?.type === "select"
+      ? [Math.min(gesture.cell, gesture.toCell), Math.max(gesture.cell, gesture.toCell)]
+      : null;
+  const label = (event: CalendarEvent) =>
+    eventLabel?.(event) ??
+    `${event.title}, ${event.start} to ${event.end}${event.allDay ? ", all day" : ""}`;
+
   return (
-    <table
+    <div
       role="grid"
-      tabIndex={-1}
       aria-label={t("modules.calendar.monthCalendar", { month: date.slice(0, 7) })}
-      className="w-full table-fixed border-collapse bg-surface text-text"
+      className="calendar-month-grid select-none bg-surface text-text"
     >
-      <thead>
-        <tr>
-          {(weeks[0] ?? []).map((day, index) => (
-            <th scope="col" key={day}>
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(weekStartsOn + index) % 7]}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {weeks.map((week) => (
-          <tr key={week[0]}>
-            {week.map((day) => {
-              const items = eventsOnDay(events, day).sort(
-                (a, b) =>
-                  Number(!!b.allDay) - Number(!!a.allDay) ||
-                  a.start.localeCompare(b.start) ||
-                  a.id.localeCompare(b.id),
-              );
-              const extra = items.length - maxVisibleEvents;
+      <div role="row" className="grid grid-cols-7 border-b border-border">
+        {(weeks[0] ?? []).map((day, index) => (
+          <span role="columnheader" key={day} className="p-1 text-center text-sm font-semibold">
+            {weekdayNames[(weekStartsOn + index) % 7]}
+          </span>
+        ))}
+      </div>
+      {weeks.map((week, row) => {
+        const bars = layoutDayBars(shown, week);
+        const hidden = week.map(
+          (_, column) =>
+            bars.filter(
+              (bar) =>
+                bar.lane >= maxVisibleEvents &&
+                bar.startColumn <= column &&
+                bar.endColumn >= column,
+            ).length,
+        );
+        return (
+          <div
+            role="row"
+            key={week[0]}
+            ref={(el) => {
+              rows.current[row] = el;
+            }}
+            className="relative grid grid-cols-7 border-b border-border"
+            style={{ minHeight: `${maxVisibleEvents * LANE_REM + 3.25}rem` }}
+          >
+            {week.map((day, column) => {
+              const index = row * 7 + column;
+              const outside = day.slice(0, 7) !== date.slice(0, 7);
               return (
-                <td
+                <div
                   role="gridcell"
-                  tabIndex={-1}
                   key={day}
                   aria-label={day}
-                  data-outside-month={day.slice(0, 7) !== date.slice(0, 7) || undefined}
-                  className={`h-32 border border-border p-1 align-top ${day.slice(0, 7) !== date.slice(0, 7) ? "bg-bg text-text-muted" : ""}`}
+                  aria-selected={
+                    selected
+                      ? index >= (selected[0] ?? 0) && index <= (selected[1] ?? 0)
+                      : undefined
+                  }
+                  data-outside-month={outside || undefined}
+                  data-today={day === today || undefined}
+                  className={`relative border-l border-border p-1 aria-selected:bg-primary-subtle ${outside ? "bg-bg text-text-muted" : ""}`}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0 || event.target !== event.currentTarget) return;
+                    event.preventDefault();
+                    pointer.start({
+                      type: "select",
+                      cell: index,
+                      toCell: index,
+                      x: event.clientX,
+                      y: event.clientY,
+                      moved: false,
+                    });
+                  }}
                 >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={
-                      day.slice(0, 7) !== date.slice(0, 7) ? "text-text-muted!" : undefined
-                    }
+                  <button
+                    type="button"
+                    className={`calendar-month-day rounded px-1 text-sm ${day === today ? "calendar-month-today" : ""}`}
                     aria-label={t("modules.calendar.openDay", { day })}
-                    onPress={() => onDayClick?.(day)}
+                    onClick={() => onDayClick?.(day)}
                   >
                     {Number(day.slice(8))}
-                  </Button>
-                  <div className="flex flex-col gap-1">
-                    {items.slice(0, maxVisibleEvents).map((event) => (
-                      <CalendarEventButton
-                        key={event.id}
-                        event={event}
-                        onEventClick={onEventClick}
-                      />
-                    ))}
-                  </div>
-                  {extra > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t("modules.calendar.moreEventsOnDay", { count: extra, day })}
-                      onPress={() => onDayClick?.(day)}
-                    >
-                      {t("modules.calendar.moreEvents", { count: extra })}
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  </button>
+                  <button
+                    type="button"
+                    className="sr-only focus:not-sr-only"
                     aria-label={t("modules.calendar.createEventOnDay", { day })}
-                    onPress={() => onSlotClick?.(`${day}T00:00`)}
+                    onClick={() => onSelect?.({ allDay: true, startDay: day, endDay: day })}
                   >
                     +
-                  </Button>
-                </td>
+                  </button>
+                  {(hidden[column] ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      className="absolute bottom-0.5 left-1 text-xs font-semibold text-primary hover:underline"
+                      aria-label={t("modules.calendar.moreEventsOnDay", {
+                        count: hidden[column] ?? 0,
+                        day,
+                      })}
+                      onClick={(event) => onMoreClick?.(day, event.currentTarget)}
+                    >
+                      {t("modules.calendar.moreEvents", { count: hidden[column] ?? 0 })}
+                    </button>
+                  )}
+                </div>
               );
             })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+            {bars
+              .filter((bar) => bar.lane < maxVisibleEvents)
+              .map((bar) => (
+                <button
+                  type="button"
+                  key={bar.event.id}
+                  aria-label={label(bar.event)}
+                  data-dragging={dragging?.event.id === bar.event.id || undefined}
+                  className={`calendar-item absolute z-10 truncate rounded-sm px-1 text-left text-xs ${eventClassName?.(bar.event) ?? ""}`}
+                  style={{
+                    top: `${1.75 + bar.lane * LANE_REM}rem`,
+                    height: `${LANE_REM - 0.125}rem`,
+                    left: `calc(${(bar.startColumn / 7) * 100}% + 2px)`,
+                    width: `calc(${((bar.endColumn - bar.startColumn + 1) / 7) * 100}% - 4px)`,
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    event.stopPropagation();
+                    event.preventDefault();
+                    const cell = cellAt(event.clientX, event.clientY) ?? row * 7 + bar.startColumn;
+                    pointer.start({
+                      type: "drag",
+                      event: bar.event,
+                      target: event.currentTarget,
+                      cell,
+                      toCell: cell,
+                      x: event.clientX,
+                      y: event.clientY,
+                      moved: false,
+                    });
+                  }}
+                  onClick={(event) => {
+                    if (event.detail === 0) onEventClick?.(bar.event, event.currentTarget);
+                  }}
+                >
+                  {renderEvent?.(bar.event, { compact: true }) ?? bar.event.title}
+                </button>
+              ))}
+          </div>
+        );
+      })}
+    </div>
   );
 }

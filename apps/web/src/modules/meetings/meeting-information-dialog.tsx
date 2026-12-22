@@ -50,6 +50,10 @@ export interface MeetingInformationDialogProps {
   onClose: () => void;
   /** Test seam: the clock used for the From default. */
   now?: Date;
+  /** Values that replace the defaults, such as the range picked on the calendar. */
+  initialValues?: Readonly<Record<string, FieldValue>>;
+  /** Called instead of opening the new record, so that the caller stays where it is. */
+  onCreated?: (recordId: string) => void;
 }
 
 /**
@@ -62,6 +66,8 @@ export function MeetingInformationDialog({
   currentUserId,
   onClose,
   now,
+  initialValues,
+  onCreated,
 }: MeetingInformationDialogProps) {
   const t = useUiTranslations();
   const { timeZone } = useFormat();
@@ -73,6 +79,7 @@ export function MeetingInformationDialog({
   const [values, setValues] = useState<Record<string, FieldValue>>(() => ({
     Owner: currentUserId,
     ...buildMeetingsFormDefaults(undefined, { timeZone, now }),
+    ...initialValues,
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
@@ -159,7 +166,8 @@ export function MeetingInformationDialog({
         ...formPayload(fields, initialFormValues(fields, values)),
       });
       onClose();
-      router.push(moduleRecordPath(orgSlug, TAB, saved.id));
+      if (onCreated) onCreated(saved.id);
+      else router.push(moduleRecordPath(orgSlug, TAB, saved.id));
     } catch (error) {
       const fieldMessages = formSaveFieldErrors(error);
       if (fieldMessages) setErrors(fieldMessages);

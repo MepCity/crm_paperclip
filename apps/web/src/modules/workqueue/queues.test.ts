@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it, vi } from "vitest";
+import { parseWorkqueuePeriod, periodDays } from "./periods";
 import { loadQueues, queueDefinitions } from "./queues";
 
 describe("workqueue read model", () => {
@@ -56,6 +57,8 @@ describe("workqueue read model", () => {
     for (const queue of queues) {
       expect(queue.count).toBeGreaterThanOrEqual(queue.result.records.length);
       expect(queue.result.page).toBe(1);
+      // Meetings and calls are checked to the minute and count what they read (tested below).
+      if (queue.id === "meetings" || queue.id === "calls") continue;
       const definition = queueDefinitions.find((definition) => definition.id === queue.id);
       if (!definition) throw new Error("Missing queue definition");
       const listCall = list.mock.calls.find(
@@ -165,7 +168,7 @@ describe("workqueue read model", () => {
       const list = vi.spyOn(service, "list");
       const count = vi.spyOn(service, "count");
       const id = module === "Events" ? "meetings" : "calls";
-      const first = (await loadQueues(service, service.history, 1)).find(
+      const first = (await loadQueues(service, service.history, 1, now)).find(
         (queue) => queue.id === id,
       );
       if (!first) throw new Error("Missing activity queue");
@@ -173,7 +176,7 @@ describe("workqueue read model", () => {
       expect(first.result.records).toHaveLength(10);
       const records = [...first.result.records];
       for (let page = 2; records.length < first.count; page++) {
-        const next = (await loadQueues(service, service.history, page)).find(
+        const next = (await loadQueues(service, service.history, page, now)).find(
           (queue) => queue.id === id,
         );
         if (!next) throw new Error("Missing activity queue");
@@ -185,11 +188,131 @@ describe("workqueue read model", () => {
       expect(new Set(ids).size).toBe(first.count);
       for (const record of included) expect(ids).toContain(record.id);
       for (const record of excluded) expect(ids).not.toContain(record.id);
-      // The recent-assignment queues count what they read, so only this module's calls pair up.
-      for (const [requestedModule, query] of list.mock.calls) {
-        if (requestedModule !== module) continue;
-        expect(count).toHaveBeenCalledWith(requestedModule, query);
-      }
+      // Every candidate is read in pages and checked to the minute: no count query is needed.
+      expect(list.mock.calls.some(([requested]) => requested === module)).toBe(true);
+      expect(count.mock.calls.some(([requested]) => requested === module)).toBe(false);
     },
   );
+
+  it("filters every activity queue by the chosen period in the reader's time zone", async () => {
+    // 01:30 on 23 December in Istanbul, still 22 December in UTC.
+    const now = new Date("2026-12-22T22:30:00.000Z");
+    const timeZone = "Europe/Istanbul";
+    const service = createFixtureRecordService(
+      {
+        orgId: randomUUID(),
+        orgSlug: "period-queue-test",
+        orgName: "Period queue test",
+        userId: "queue-user",
+        role: "admin",
+        timeZone,
+      },
+      { now: () => now, listMemberIds: async () => ["queue-user"] },
+    );
+    const task = (Subject: string, Due_Date: string) =>
+      service.create("Tasks", { Subject, Due_Date, Status: "Not Started" });
+    const call = (Subject: string, Call_Start_Time: string) =>
+      service.create("Calls", {
+        Subject,
+        Call_Type: "Outbound",
+        Call_Start_Time,
+        Outgoing_Call_Status: "Scheduled",
+      });
+    const meeting = (Event_Title: string, Start_DateTime: string, End_DateTime: string) =>
+      service.create("Events", {
+        Event_Title,
+        Meeting_Venue__s: "In-office",
+        Start_DateTime,
+        End_DateTime,
+      });
+    await task("Late task", "2026-12-22");
+    await task("Today task", "2026-12-23");
+    await task("Tomorrow task", "2026-12-24");
+    await task("January task", "2027-01-15");
+    // 23 Dec 00:30 Istanbul = today there, although its UTC day is the 22nd.
+    await call("Late call", "2026-12-22T21:00:00.000Z");
+    await call("Tomorrow call", "2026-12-23T22:30:00.000Z");
+    await call("January call", "2027-01-05T09:00:00.000Z");
+    await meeting("Tomorrow meeting", "2026-12-24T07:00:00.000Z", "2026-12-24T08:00:00.000Z");
+    await meeting("Today meeting", "2026-12-23T07:00:00.000Z", "2026-12-23T08:00:00.000Z");
+    const mine = new Set([
+      "Late task",
+      "Today task",
+      "Tomorrow task",
+      "January task",
+      "Late call",
+      "Tomorrow call",
+      "January call",
+      "Tomorrow meeting",
+      "Today meeting",
+    ]);
+    // The fixture seeds activities of its own; every page is read and only ours are compared.
+    const names = async (period: Parameters<typeof periodDays>[0]) => {
+      const result: Record<string, string[]> = {};
+      for (const id of ["tasks", "calls", "meetings"]) {
+        const titles: string[] = [];
+        let total = 0;
+        for (let page = 1; ; page++) {
+          const queue = (
+            await loadQueues(service, service.history, page, now, { period, timeZone })
+          ).find((item) => item.id === id);
+          if (!queue) throw new Error("Missing activity queue");
+          total = queue.count;
+          titles.push(
+            ...queue.result.records.map((record) =>
+              String(record.fields.Subject ?? record.fields.Event_Title),
+            ),
+          );
+          if (!queue.result.moreRecords) break;
+        }
+        expect(titles).toHaveLength(total);
+        result[id] = titles.filter((title) => mine.has(title)).sort();
+      }
+      return result;
+    };
+    expect(await names("today-overdue")).toEqual({
+      tasks: ["Late task", "Today task"],
+      calls: ["Late call"],
+      meetings: ["Today meeting"],
+    });
+    expect(await names("tomorrow")).toEqual({
+      tasks: ["Tomorrow task"],
+      calls: ["Tomorrow call"],
+      meetings: ["Tomorrow meeting"],
+    });
+    expect(await names("overdue")).toEqual({
+      tasks: ["Late task"],
+      calls: ["Late call"],
+      meetings: [],
+    });
+    expect(await names("next-month")).toEqual({
+      tasks: ["January task"],
+      calls: ["January call"],
+      meetings: [],
+    });
+    expect(await names({ date: "2026-12-24" })).toEqual({
+      tasks: ["Tomorrow task"],
+      calls: ["Tomorrow call"],
+      meetings: ["Tomorrow meeting"],
+    });
+  });
+});
+
+describe("workqueue periods", () => {
+  it("reads the address and spans whole days, weeks and months", () => {
+    expect(parseWorkqueuePeriod("tomorrow")).toBe("tomorrow");
+    expect(parseWorkqueuePeriod("2026-02-30")).toBe("today-overdue");
+    expect(parseWorkqueuePeriod("2026-02-28")).toEqual({ date: "2026-02-28" });
+    expect(parseWorkqueuePeriod(undefined)).toBe("today-overdue");
+    // 31 December 2026 is a Thursday.
+    expect(periodDays("this-week", "2026-12-31")).toEqual({
+      from: "2026-12-28",
+      before: "2027-01-04",
+    });
+    expect(periodDays("next-month", "2026-12-31")).toEqual({
+      from: "2027-01-01",
+      before: "2027-02-01",
+    });
+    expect(periodDays("overdue", "2026-12-31")).toEqual({ from: null, before: "2026-12-31" });
+  });
 });

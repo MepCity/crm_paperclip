@@ -17,7 +17,27 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import "./workqueue.css";
+import { TextField } from "@/components/ui/text-field";
+import {
+  DEFAULT_WORKQUEUE_PERIOD,
+  type NamedWorkqueuePeriod,
+  WORKQUEUE_PERIODS,
+  type WorkqueuePeriod,
+  workqueuePeriodParam,
+} from "./periods";
 import { PAGE_SIZE, type QueueData, type QueueId, queueDefinitions } from "./queues";
+
+const PERIOD_LABELS = {
+  "today-overdue": "modules.workqueue.todayOverdue",
+  today: "modules.workqueue.periods.today",
+  tomorrow: "modules.workqueue.periods.tomorrow",
+  overdue: "modules.workqueue.periods.overdue",
+  "this-week": "modules.workqueue.periods.thisWeek",
+  "next-week": "modules.workqueue.periods.nextWeek",
+  "this-month": "modules.workqueue.periods.thisMonth",
+  "next-month": "modules.workqueue.periods.nextMonth",
+} as const satisfies Record<NamedWorkqueuePeriod, MessageKey>;
+const SPECIFIC_DATE = "specific-date";
 
 export function Workqueue({
   accessDenied = false,
@@ -26,6 +46,7 @@ export function Workqueue({
   queues,
   page,
   queue = "tasks",
+  period = DEFAULT_WORKQUEUE_PERIOD,
 }: {
   accessDenied?: boolean;
   orgSlug: string;
@@ -34,6 +55,8 @@ export function Workqueue({
   page: number;
   /** The queue named by the address, so that a reload and the back button keep it. */
   queue?: QueueId;
+  /** The activity period named by the address; it filters the Tasks, Meetings and Calls queues. */
+  period?: WorkqueuePeriod;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
@@ -98,9 +121,38 @@ export function Workqueue({
           ["Subject", "Due_Date", "Status", "Priority"].includes(field.apiName),
       ) ?? [];
   const base = `/crm/${orgSlug}/workqueue`;
+  const periodParam = workqueuePeriodParam(period);
+  const periodQuery = periodParam === DEFAULT_WORKQUEUE_PERIOD ? "" : `&period=${periodParam}`;
+  const periodKey = typeof period === "string" ? period : SPECIFIC_DATE;
+  const periodLabel =
+    typeof period === "string"
+      ? t(PERIOD_LABELS[period])
+      : `${t("modules.workqueue.periods.specificDate")}: ${new Date(
+          `${period.date}T12:00:00Z`,
+        ).toLocaleDateString(orgFormat.language ?? orgFormat.locale, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        })}`;
+  const [pickingDate, setPickingDate] = useState(false);
+  const [specificDate, setSpecificDate] = useState(
+    typeof period === "string" ? today : period.date,
+  );
+  function choosePeriod(next: WorkqueuePeriod) {
+    setPickingDate(false);
+    const param = workqueuePeriodParam(next);
+    // A new period starts again on page 1; the address keeps it for reload and Back.
+    startTransition(() =>
+      router.push(
+        `${base}?queue=${selected}${param === DEFAULT_WORKQUEUE_PERIOD ? "" : `&period=${param}`}`,
+        { scroll: false },
+      ),
+    );
+  }
   function select(id: QueueId) {
     setSelected(id);
-    const href = `${base}?queue=${id}`;
+    const href = `${base}?queue=${id}${periodQuery}`;
     // Page 1 of every queue is already loaded: only the address changes, at once, so that a reload
     // right after the choice opens the chosen queue.
     if (page === 1) window.history.replaceState(null, "", href);
@@ -139,36 +191,29 @@ export function Workqueue({
             <Button
               variant="ghost"
               className="workqueue-period"
-              aria-label={t("modules.workqueue.activityPeriodLabel", {
-                period: t("modules.workqueue.todayOverdue"),
-              })}
+              aria-label={t("modules.workqueue.activityPeriodLabel", { period: periodLabel })}
             >
-              <span>{t("modules.workqueue.todayOverdue")}</span>
+              <span>{periodLabel}</span>
               <Icons.chevronDown aria-hidden className="size-3" />
             </Button>
             <Menu
               aria-label={t("modules.home.activityPeriod")}
               selectionMode="single"
-              selectedKeys={["Today & Overdue"]}
+              selectedKeys={[periodKey]}
+              onAction={(key) => {
+                if (key === SPECIFIC_DATE) setPickingDate(true);
+                else choosePeriod(key as NamedWorkqueuePeriod);
+              }}
             >
               {[
-                { id: "Today & Overdue", label: t("modules.workqueue.todayOverdue") },
-                { id: "Today", label: t("modules.workqueue.periods.today") },
-                { id: "Tomorrow", label: t("modules.workqueue.periods.tomorrow") },
-                { id: "Overdue", label: t("modules.workqueue.periods.overdue") },
-                { id: "This Week", label: t("modules.workqueue.periods.thisWeek") },
-                { id: "Next Week", label: t("modules.workqueue.periods.nextWeek") },
-                { id: "This Month", label: t("modules.workqueue.periods.thisMonth") },
-                { id: "Next Month", label: t("modules.workqueue.periods.nextMonth") },
-                { id: "On a Specific Date", label: t("modules.workqueue.periods.specificDate") },
-              ].map((period) => (
-                <MenuItem key={period.id} id={period.id} textValue={period.label}>
+                ...WORKQUEUE_PERIODS.map((id) => ({ id, label: t(PERIOD_LABELS[id]) })),
+                { id: SPECIFIC_DATE, label: t("modules.workqueue.periods.specificDate") },
+              ].map((choice) => (
+                <MenuItem key={choice.id} id={choice.id} textValue={choice.label}>
                   <span className="flex items-center gap-2">
-                    {period.id === "Today & Overdue" && (
-                      <Icons.check className="size-4" aria-hidden />
-                    )}
-                    <span>{period.label}</span>
-                    {period.id === "On a Specific Date" && (
+                    {choice.id === periodKey && <Icons.check className="size-4" aria-hidden />}
+                    <span>{choice.label}</span>
+                    {choice.id === SPECIFIC_DATE && (
                       <Icons.chevronRight className="ml-auto size-3" aria-hidden />
                     )}
                   </span>
@@ -176,6 +221,26 @@ export function Workqueue({
               ))}
             </Menu>
           </MenuTrigger>
+          {pickingDate && (
+            <form
+              className="mb-2 flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (/^\d{4}-\d{2}-\d{2}$/.test(specificDate)) choosePeriod({ date: specificDate });
+              }}
+            >
+              <TextField
+                label={t("modules.workqueue.periods.specificDate")}
+                type="date"
+                value={specificDate}
+                onChange={setSpecificDate}
+                autoFocus
+              />
+              <Button type="submit" variant="secondary">
+                {t("modules.workqueue.periods.apply")}
+              </Button>
+            </form>
+          )}
           <QueueButtons
             section="My Open Activity"
             queues={queues}
@@ -411,9 +476,13 @@ export function Workqueue({
                   pageSize={PAGE_SIZE}
                   recordCount={data.result.records.length}
                   moreRecords={data.result.moreRecords}
-                  previousHref={page > 1 ? `${base}?queue=${selected}&page=${page - 1}` : null}
+                  previousHref={
+                    page > 1 ? `${base}?queue=${selected}${periodQuery}&page=${page - 1}` : null
+                  }
                   nextHref={
-                    data.result.moreRecords ? `${base}?queue=${selected}&page=${page + 1}` : null
+                    data.result.moreRecords
+                      ? `${base}?queue=${selected}${periodQuery}&page=${page + 1}`
+                      : null
                   }
                 />
               )}
