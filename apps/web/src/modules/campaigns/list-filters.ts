@@ -93,14 +93,7 @@ export function buildCampaignsFilterGroups(input: Input): readonly FilterGroup[]
         };
       }),
     },
-    relatedModuleGroup("Campaigns", [
-      "Calls",
-      "Campaigns (Child Campaigns)",
-      "Deals",
-      "Meetings",
-      "Notes",
-      "Tasks",
-    ]),
+    relatedModuleGroup("Campaigns"),
   ];
 }
 

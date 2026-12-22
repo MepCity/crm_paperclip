@@ -104,20 +104,7 @@ export function buildDealsFilterGroups(input: Input): readonly FilterGroup[] {
         };
       }),
     },
-    relatedModuleGroup("Deals", [
-      "Calls",
-      "Cases",
-      "Deal Contact Role (Contact Roles)",
-      "Deal Product Relation (Products)",
-      "Emails",
-      "Invoices",
-      "Leads (Converted Leads)",
-      "Meetings",
-      "Notes",
-      "Quotes",
-      "Sales Orders",
-      "Tasks",
-    ]),
+    relatedModuleGroup("Deals"),
   ];
 }
 

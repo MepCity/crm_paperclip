@@ -94,7 +94,7 @@ export function buildMeetingsFilterGroups(input: Input): readonly FilterGroup[] 
         };
       }),
     },
-    relatedModuleGroup("Meetings", ["Invitees (Invited Event)", "Notes"]),
+    relatedModuleGroup("Events"),
   ];
 }
 

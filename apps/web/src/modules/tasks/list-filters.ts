@@ -82,7 +82,7 @@ export function buildTasksFilterGroups(input: Input): readonly FilterGroup[] {
         };
       }),
     },
-    relatedModuleGroup("Tasks", ["Notes"]),
+    relatedModuleGroup("Tasks"),
   ];
 }
 

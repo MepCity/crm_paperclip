@@ -42,6 +42,11 @@ const RECORD_LABELS: Record<string, string> = {
   Events: "Meeting",
   Calls: "Call",
   Campaigns: "Campaign",
+  Cases: "Case",
+  Solutions: "Solution",
+  Products: "Product",
+  Quotes: "Quote",
+  Invoices: "Invoice",
 };
 
 const NUMERIC_TYPES = ["integer", "double", "currency", "bigint"];
