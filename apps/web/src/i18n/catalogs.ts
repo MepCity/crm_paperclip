@@ -1,29 +1,43 @@
 import { createTranslator } from "next-intl";
+import accessEn from "../../messages/en/access.json" with { type: "json" };
+import appEn from "../../messages/en/app.json" with { type: "json" };
 import approvalsEn from "../../messages/en/approvals.json" with { type: "json" };
 import automationEn from "../../messages/en/automation.json" with { type: "json" };
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
+import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
+import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
+import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
 import recordsEn from "../../messages/en/records.json" with { type: "json" };
+import recordUiEn from "../../messages/en/recordUi.json" with { type: "json" };
 import reportsEn from "../../messages/en/reports.json" with { type: "json" };
 import settingsEn from "../../messages/en/settings.json" with { type: "json" };
+import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
+import accessTr from "../../messages/tr/access.json" with { type: "json" };
+import appTr from "../../messages/tr/app.json" with { type: "json" };
 import approvalsTr from "../../messages/tr/approvals.json" with { type: "json" };
 import automationTr from "../../messages/tr/automation.json" with { type: "json" };
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
+import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
+import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
+import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
 import recordsTr from "../../messages/tr/records.json" with { type: "json" };
+import recordUiTr from "../../messages/tr/recordUi.json" with { type: "json" };
 import reportsTr from "../../messages/tr/reports.json" with { type: "json" };
 import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
+import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
 import type { UiLanguage } from "./resolve-language";
 
@@ -41,6 +55,13 @@ export const english = {
   approvals: approvalsEn,
   automation: automationEn,
   criteria: criteriaEn,
+  recordUi: recordUiEn,
+  access: accessEn,
+  setup: setupEn,
+  publicPages: publicPagesEn,
+  crm: crmEn,
+  commerce: commerceEn,
+  app: appEn,
 };
 export const turkish = {
   common: commonTr,
@@ -56,6 +77,13 @@ export const turkish = {
   approvals: approvalsTr,
   automation: automationTr,
   criteria: criteriaTr,
+  recordUi: recordUiTr,
+  access: accessTr,
+  setup: setupTr,
+  publicPages: publicPagesTr,
+  crm: crmTr,
+  commerce: commerceTr,
+  app: appTr,
 };
 export type Messages = typeof english;
 type Paths<T> = {
