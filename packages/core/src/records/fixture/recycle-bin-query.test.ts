@@ -5,13 +5,14 @@ import type { OrgContext } from "../../tenancy/types";
 import type { RecycleBinEntry, RecycleBinQuery } from "../recycle-bin";
 import { createFixtureRecordService } from ".";
 
-function setup() {
+function setup(timeZone = "UTC") {
   const ctx: OrgContext = {
     orgId: randomUUID(),
     orgSlug: "test",
     orgName: "Test",
     userId: "Operator.Alpha",
     role: "admin",
+    timeZone,
   };
   let instant = "2026-10-16T00:00:00Z";
   const service = createFixtureRecordService(ctx, { now: () => new Date(instant) });
@@ -77,6 +78,20 @@ describe("recycle bin search query contract", () => {
     expect(page2.total).toBe(2);
     expect(recordIds(page2)).toEqual([first]);
     expect(await service.recycleBin.list({ ...query, page: 3 })).toEqual({ entries: [], total: 2 });
+  });
+
+  it.each([
+    // Istanbul's 16 October starts at 21:00 UTC on the 15th.
+    ["Europe/Istanbul", "2026-10-16", "2026-10-15T21:00:00Z", "2026-10-16T20:59:59.999Z"],
+    // The New York day on which clocks go back lasts 25 hours.
+    ["America/New_York", "2026-11-01", "2026-11-01T04:00:00Z", "2026-11-02T04:59:59.999Z"],
+  ])("a day in %s is that zone's day", async (zone, date, first, last) => {
+    const { service, remove } = setup(zone);
+    await remove(new Date(Date.parse(first) - 1).toISOString());
+    const start = await remove(first);
+    const end = await remove(last);
+    await remove(new Date(Date.parse(last) + 1).toISOString());
+    expect(recordIds(await service.recycleBin.list({ deletedOn: { date } }))).toEqual([end, start]);
   });
 
   it("matches exactly one UTC minute with inclusive start and exclusive end", async () => {

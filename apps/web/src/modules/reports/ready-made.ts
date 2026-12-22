@@ -1,5 +1,6 @@
 import type { ReportInput } from "@crm/core/definitions";
 import type { FieldValue, RecordData } from "@crm/core/records";
+import { storedInstant } from "@crm/core/records/activities";
 
 export interface ReadyMadeReport {
   id: string;
@@ -8,7 +9,7 @@ export interface ReadyMadeReport {
   /** Metrics people expect here that this application does not record. */
   untracked: readonly string[];
   /** A rule stored conditions cannot express, e.g. "from now on". */
-  keep?: (record: RecordData, now: Date) => boolean;
+  keep?: (record: RecordData, now: Date, timeZone: string) => boolean;
 }
 
 /** Names and descriptions are shown from the message catalog. */
@@ -20,8 +21,10 @@ const base = {
   folder: "",
   grouping: [],
 } as const;
-const timeOf = (value: FieldValue | undefined) =>
-  typeof value === "string" ? Date.parse(value) : Number.NaN;
+const timeOf = (record: RecordData, field: string, timeZone: string) => {
+  const value = record.fields[field];
+  return typeof value === "string" ? storedInstant(record, field, value, timeZone) : Number.NaN;
+};
 const pointsTo = (value: FieldValue | undefined, module: string) =>
   typeof value === "object" && value !== null && "module" in value && value.module === module;
 
@@ -97,7 +100,7 @@ const REPORTS: readonly Omit<ReadyMadeReport, "id">[] = [
   meeting(
     "Upcoming meeting summary",
     {},
-    (record, now) => timeOf(record.fields.Start_DateTime) >= now.getTime(),
+    (record, now, timeZone) => timeOf(record, "Start_DateTime", timeZone) >= now.getTime(),
   ),
   meeting("Meeting coverage by region", {
     columns: ["Event_Title", "Owner", "Start_DateTime", "Check_In_City", "Venue"],
@@ -109,7 +112,7 @@ const REPORTS: readonly Omit<ReadyMadeReport, "id">[] = [
   meeting(
     "Completed meeting overview",
     { sort: { field: "End_DateTime", direction: "desc" } },
-    (record, now) => timeOf(record.fields.End_DateTime) < now.getTime(),
+    (record, now, timeZone) => timeOf(record, "End_DateTime", timeZone) < now.getTime(),
   ),
   meeting(
     "Lead meeting summary",

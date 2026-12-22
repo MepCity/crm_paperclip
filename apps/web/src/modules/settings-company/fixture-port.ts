@@ -12,7 +12,6 @@ export const fixtureCompanyDetails: CompanyDetails = {
   website: null,
   address: null,
   accessUrl: "https://crm.example.test/crm/demo/",
-  timeZone: { offset: "GMT +0:00", name: "Coordinated Universal Time", identifier: "Etc/UTC" },
 };
 
 export const fixtureCompanyDetailsPort: CompanyDetailsPort = {

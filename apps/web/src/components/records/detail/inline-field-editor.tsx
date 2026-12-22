@@ -7,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import { FieldInput, type OwnerOption } from "../form/field-input";
 import { formPayload } from "../form/form-model";
 import { validateRecordForm } from "../form/form-validation";
+import { useDayOnly } from "./all-day-context";
 import { useInlineEdit } from "./inline-edit-context";
 import "./inline-field-editor.css";
 
@@ -20,7 +21,6 @@ export interface InlineFieldEditorProps {
   initialError?: string;
   disabled?: boolean;
   autoFocus?: boolean;
-  lookupRecordHref?: (id: string, module?: string) => string;
   lookupOwnerNames?: Readonly<Record<string, string>>;
 }
 
@@ -34,7 +34,6 @@ export function InlineFieldEditor({
   initialError,
   disabled,
   autoFocus = true,
-  lookupRecordHref,
   lookupOwnerNames,
 }: InlineFieldEditorProps) {
   const inline = useInlineEdit();
@@ -42,14 +41,8 @@ export function InlineFieldEditor({
     lookupOwnerNames ??
     inline?.ownerNames ??
     (users ? Object.fromEntries(users.map((u) => [u.id, u.name])) : undefined);
-  const recordPath = inline?.recordPath;
-  const lookupModule = field.lookup?.module;
-  const effectiveLookupHref =
-    lookupRecordHref ??
-    (field.dataType === "lookup" && recordPath && lookupModule
-      ? (id: string, module?: string) => recordPath(module ?? lookupModule, id)
-      : undefined);
   const [draft, setDraft] = useState(value);
+  const dateOnly = useDayOnly(field);
   const [error, setError] = useState(initialError);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
@@ -134,6 +127,8 @@ export function InlineFieldEditor({
         if (
           event.key === "Enter" &&
           event.target instanceof HTMLInputElement &&
+          // An open lookup list takes Enter to pick its highlighted record.
+          !event.target.hasAttribute("aria-activedescendant") &&
           field.dataType !== "ownerlookup" &&
           field.dataType !== "picklist"
         ) {
@@ -150,14 +145,17 @@ export function InlineFieldEditor({
           id={controlId}
           field={field}
           value={draft}
-          onChange={setDraft}
+          onChange={(next) => {
+            setDraft(next);
+            setError(undefined);
+          }}
           users={users}
           hideLabel
           inline={field.dataType === "picklist"}
           defaultOpen={field.dataType === "picklist"}
           errorMessage={error}
           disabled={busy}
-          lookupRecordHref={effectiveLookupHref}
+          dateOnly={dateOnly}
           lookupOwnerNames={effectiveOwnerNames}
         />
       </div>

@@ -31,7 +31,7 @@ test("exports a complete Deals module screen definition", () => {
   expect(dealsScreenDefinition.form.rules.omittedSections).toEqual(["Deal Image"]);
   const defaultValues =
     typeof dealsScreenDefinition.form.rules.defaultValues === "function"
-      ? dealsScreenDefinition.form.rules.defaultValues()
+      ? dealsScreenDefinition.form.rules.defaultValues(undefined, { timeZone: "Europe/Istanbul" })
       : dealsScreenDefinition.form.rules.defaultValues;
   expect(defaultValues).toEqual({
     Stage: "Qualification",

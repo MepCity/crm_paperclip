@@ -220,6 +220,40 @@ describe("custom reports", () => {
     expect(await grouped("month", "UTC")).toEqual(["2026-03-01"]);
   });
 
+  it("filters date-times by the day in the zone and keeps all-day events on their own day", async () => {
+    const { create, run } = setup();
+    const event = (name: string, start: string, end: string, input: RecordInput = {}) =>
+      create("Events", {
+        Event_Title: `${TAG} ${name}`,
+        Start_DateTime: start,
+        End_DateTime: end,
+        Meeting_Venue__s: "In-office",
+        ...input,
+      });
+    // 22:30 UTC on 31 March is 01:30 on 1 April in Istanbul.
+    await event("after midnight", "2026-03-31T22:30:00Z", "2026-03-31T23:30:00Z");
+    await event("before midnight", "2026-03-31T20:30:00Z", "2026-03-31T20:45:00Z");
+    await event("all day", "2026-04-01T00:00:00Z", "2026-04-01T00:00:00Z", { All_day: true });
+    const on = (value: string) =>
+      run({
+        module: "Events",
+        columns: ["Event_Title", "Start_DateTime"],
+        criteria: {
+          groupOperator: "and",
+          group: [
+            { field: "Event_Title", comparator: "starts_with", value: TAG },
+            { field: "Start_DateTime", comparator: "equal", value },
+          ],
+        },
+      });
+    const april = await on("2026-04-01");
+    expect(firstColumn(april).sort()).toEqual([`${TAG} after midnight`, `${TAG} all day`]);
+    expect(april.rows.find((row) => row.values[0] === `${TAG} all day`)?.values[1]).toBe(
+      "2026-04-01",
+    );
+    expect(firstColumn(await on("2026-03-31"))).toEqual([`${TAG} before midnight`]);
+  });
+
   it("sorts inside the groups and keeps records without the value last", async () => {
     const { deal, run } = setup();
     await deal("ten", { Amount: 10 });

@@ -1461,7 +1461,9 @@
       "criteria": "Criteria",
       "criteriaAll": "All Records",
       "criteriaCondition": "Matching Criteria",
-      "tabCanvas": "Canvas"
+      "tabCanvas": "Canvas",
+      "deadlineAmount": "Deadline amount",
+      "dueOffsetDays": "Due Offset (Days)"
     },
     "reports": {
       "title": "Reports",

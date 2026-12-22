@@ -2,6 +2,7 @@
 
 import { formatCurrency, formatDate, formatNumber } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
+import { useUiTranslations } from "@/i18n/client-provider";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { PrintToolbar } from "./print-toolbar";
 import "./print-page.css";
@@ -64,6 +65,7 @@ export function InventoryRecordPrint({
   record,
   orgFormat,
 }: InventoryRecordPrintProps) {
+  const t = useUiTranslations();
   const isQuote = definition.apiName === "Quotes";
   const fields = record.fields;
 
@@ -109,23 +111,25 @@ export function InventoryRecordPrint({
         </div>
         <div className="print-page__doc-meta">
           <div className="print-page__doc-num">
-            {isQuote ? "Quote" : "Invoice"} #{recordNumber ?? record.id}
+            {t(isQuote ? "records.print.quoteNumber" : "records.print.invoiceNumber", {
+              number: recordNumber ?? record.id,
+            })}
           </div>
           {validTill && (
             <div className="mt-1 text-sm text-text-muted">
-              <span className="font-semibold">Valid Till: </span>
+              <span className="font-semibold">{t("records.print.validTill")}: </span>
               {validTill}
             </div>
           )}
           {invoiceDate && (
             <div className="mt-1 text-sm text-text-muted">
-              <span className="font-semibold">Invoice Date: </span>
+              <span className="font-semibold">{t("records.print.invoiceDate")}: </span>
               {invoiceDate}
             </div>
           )}
           {dueDate && (
             <div className="text-sm text-text-muted">
-              <span className="font-semibold">Due Date: </span>
+              <span className="font-semibold">{t("records.print.dueDate")}: </span>
               {dueDate}
             </div>
           )}
@@ -136,13 +140,13 @@ export function InventoryRecordPrint({
         <div className="mb-4 text-sm">
           {account && (
             <div>
-              <span className="font-semibold">Account Name: </span>
+              <span className="font-semibold">{t("records.print.accountName")}: </span>
               {account}
             </div>
           )}
           {contact && (
             <div>
-              <span className="font-semibold">Contact Name: </span>
+              <span className="font-semibold">{t("records.print.contactName")}: </span>
               {contact}
             </div>
           )}
@@ -150,24 +154,28 @@ export function InventoryRecordPrint({
       )}
 
       <div className="print-page__addresses">
-        <AddressBlock title="Billing Address" lines={billing} empty="No billing address provided" />
         <AddressBlock
-          title="Shipping Address"
+          title={t("records.print.billingAddress")}
+          lines={billing}
+          empty={t("records.print.noBillingAddress")}
+        />
+        <AddressBlock
+          title={t("records.print.shippingAddress")}
           lines={shipping}
-          empty="No shipping address provided"
+          empty={t("records.print.noShippingAddress")}
         />
       </div>
 
-      <table className="print-page__table" aria-label="Line items">
+      <table className="print-page__table" aria-label={t("records.print.lineItems")}>
         <thead>
           <tr>
             <th style={{ width: 48 }}>#</th>
-            <th>Product Name</th>
-            <th style={{ textAlign: "right", width: 80 }}>Quantity</th>
-            <th style={{ textAlign: "right", width: 110 }}>List Price</th>
-            <th style={{ textAlign: "right", width: 100 }}>Discount</th>
-            <th style={{ textAlign: "right", width: 90 }}>Tax</th>
-            <th style={{ textAlign: "right", width: 120 }}>Total</th>
+            <th>{t("records.print.productName")}</th>
+            <th style={{ textAlign: "right", width: 80 }}>{t("records.print.quantity")}</th>
+            <th style={{ textAlign: "right", width: 110 }}>{t("records.print.listPrice")}</th>
+            <th style={{ textAlign: "right", width: 100 }}>{t("records.print.discount")}</th>
+            <th style={{ textAlign: "right", width: 90 }}>{t("records.print.tax")}</th>
+            <th style={{ textAlign: "right", width: 120 }}>{t("records.print.total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -205,31 +213,31 @@ export function InventoryRecordPrint({
         <table className="print-page__totals-table">
           <tbody>
             <tr>
-              <td className="text-text-muted">Sub Total</td>
+              <td className="text-text-muted">{t("records.print.subTotal")}</td>
               <td style={{ textAlign: "right" }}>{formatCurrency(subTotal, "TRY", orgFormat)}</td>
             </tr>
             {discount > 0 && (
               <tr>
-                <td className="text-text-muted">Discount</td>
+                <td className="text-text-muted">{t("records.print.discount")}</td>
                 <td style={{ textAlign: "right" }}>{formatCurrency(discount, "TRY", orgFormat)}</td>
               </tr>
             )}
             {tax > 0 && (
               <tr>
-                <td className="text-text-muted">Tax</td>
+                <td className="text-text-muted">{t("records.print.tax")}</td>
                 <td style={{ textAlign: "right" }}>{formatCurrency(tax, "TRY", orgFormat)}</td>
               </tr>
             )}
             {adjustment !== 0 && (
               <tr>
-                <td className="text-text-muted">Adjustment</td>
+                <td className="text-text-muted">{t("records.print.adjustment")}</td>
                 <td style={{ textAlign: "right" }}>
                   {formatCurrency(adjustment, "TRY", orgFormat)}
                 </td>
               </tr>
             )}
             <tr style={{ fontWeight: 600 }}>
-              <td>Grand Total</td>
+              <td>{t("records.print.grandTotal")}</td>
               <td style={{ textAlign: "right" }}>{formatCurrency(grandTotal, "TRY", orgFormat)}</td>
             </tr>
           </tbody>
@@ -239,7 +247,7 @@ export function InventoryRecordPrint({
       {terms && (
         <div className="print-page__terms">
           <h3 className="font-semibold text-sm uppercase text-text-muted mb-1">
-            Terms &amp; Conditions
+            {t("records.print.terms")}
           </h3>
           <p className="whitespace-pre-wrap text-sm">{terms}</p>
         </div>

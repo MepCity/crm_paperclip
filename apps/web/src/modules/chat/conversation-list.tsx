@@ -1,15 +1,17 @@
 "use client";
 
+import { formatDate, formatTime } from "@crm/core/format";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { Avatar, formatMessageTime } from "./conversation-view";
+import { useFormat } from "@/lib/format-context";
+import { Avatar } from "./conversation-view";
 import type { ChatContact, ChatConversation } from "./data";
 import { dayDiff } from "./text";
 
-const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
-
-export function listTime(iso: string): string {
-  return dayDiff(iso) === 0 ? formatMessageTime(iso) : shortDate.format(new Date(iso));
+/** The time today, the date before that. */
+export function ListTime({ iso }: { iso: string }) {
+  const format = useFormat();
+  return dayDiff(iso, format.timeZone) === 0 ? formatTime(iso, format) : formatDate(iso, format);
 }
 
 export function ConversationList({
@@ -47,7 +49,11 @@ export function ConversationList({
                 <span className="chat-row-preview">{preview}</span>
               </span>
               <span className="chat-row-side">
-                {last && <span className="chat-row-time">{listTime(last.timestamp)}</span>}
+                {last && (
+                  <span className="chat-row-time">
+                    <ListTime iso={last.timestamp} />
+                  </span>
+                )}
                 {conversation.unreadCount > 0 && (
                   <span className="chat-tab-badge" data-testid="chat-row-unread-badge">
                     <span className="sr-only">

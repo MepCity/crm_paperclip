@@ -1,9 +1,11 @@
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization, zonedDay } from "@crm/core/format";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
 import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
+import { FormatProvider } from "@/lib/format-context";
 import { ReportEditScreen } from "./report-edit-screen";
 import { ReportResultScreen } from "./report-result-screen";
 import { ReportsScreen } from "./reports-screen";
@@ -324,6 +326,46 @@ describe("report builder", () => {
     });
   });
 
+  it("reads numbers and days in the organization format, comparing days in its zone", async () => {
+    await deal("yes", 2500.5, "Qualification");
+    await deal("no", 2500, "Qualification");
+    const { id } = await saveReport();
+    const definition = await backend().ports.reports.get(backend().context(), id);
+    if (!definition.ok) throw new Error("Report missing");
+    cleanup();
+    render(
+      <FormatProvider format={formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT)}>
+        <ReportEditScreen
+          orgSlug="org"
+          definition={{ ...definition.value, criteria: null }}
+          folders={[]}
+          actions={builderActions}
+        />
+      </FormatProvider>,
+    );
+    const user = userEvent.setup();
+    const run = await screen.findByRole("button", { name: "Run" });
+    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Field 1" }), "Amount");
+    const amount = () => screen.getByRole("textbox", { name: "Value 1" });
+    await user.type(amount(), "1.23.4");
+    expect(run).toHaveProperty("disabled", true);
+    await user.clear(amount());
+    await user.type(amount(), "2.500,50");
+    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Field 2" }), "Created_Time");
+    const day = () => screen.getByRole("textbox", { name: "Value 2" });
+    await user.type(day(), "31.02.2026");
+    expect(run).toHaveProperty("disabled", true);
+    await user.clear(day());
+    const today = zonedDay(new Date(), "Europe/Istanbul");
+    await user.type(day(), today.split("-").reverse().join("."));
+    await user.click(run);
+    const preview = await screen.findByRole("region", { name: "Report results" });
+    expect(within(preview).getByRole("cell", { name: "RT yes" })).toBeTruthy();
+    expect(within(preview).queryByRole("cell", { name: "RT no" })).toBeNull();
+  });
+
   it("keeps nested stored conditions when something else is edited", async () => {
     const criteria = {
       groupOperator: "and" as const,
@@ -399,7 +441,7 @@ describe("report result", () => {
     expect(files[0]?.name).toBe("Pipeline.csv");
     const lines = ((await files[0]?.blob.text()) ?? "").replace("\ufeff", "").trim().split(/\r?\n/);
     expect(lines).toEqual([
-      "Stage,Deal Name,Amount,Record Count,Sum of Amount",
+      "Stage,Deal Name,Amount,Record Count,Sum of Amount (TRY)",
       "Qualification,,,1,10.5",
       ",RT =1+1,10.5",
       "Closed Won,,,1,1000",

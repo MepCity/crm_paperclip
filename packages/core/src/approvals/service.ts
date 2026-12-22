@@ -272,7 +272,7 @@ export class ApprovalService {
           candidate.module === event.module &&
           (candidate.trigger === "create_or_edit" ||
             (candidate.trigger === "create") === (event.kind === "create")) &&
-          matchesCondition(event.record.fields, candidate.criteria),
+          matchesCondition(event.record.fields, candidate.criteria, ctx.timeZone),
       );
       if (process) open.set(key, await this.submit(tx, ctx, process, event));
     }

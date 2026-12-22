@@ -90,7 +90,7 @@ export function ReportResultScreen({
           return;
         }
         const words = { recordCount: t("reports.recordCount"), total: t("reports.total") };
-        download(exportFile(name, fileFormat, exportRows(value, presenter, layout, words)));
+        download(exportFile(name, fileFormat, exportRows(value, presenter, layout, words), format));
         if (value.rows.length < value.rowCount) {
           const count = formatNumber(value.rows.length, format);
           setMessage({ error: false, text: t("reports.exportCut", { count }) });

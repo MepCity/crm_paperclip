@@ -21,6 +21,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule } from "@/lib/api/client/hooks";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { useFormat } from "@/lib/format-context";
 import { fetchApproverOptions, fetchProcess, saveProcess } from "./api";
 import { ApproverPicker } from "./approver-picker";
 import { errorText } from "./error-text";
@@ -152,7 +153,10 @@ function ProcessForm({
   const stored: Criteria | null =
     process?.criteria.kind === "criteria" ? process.criteria.criteria : null;
   // Null: the stored conditions are nested and stay as they are until new ones are chosen.
-  const [draft, setDraft] = useState<CriteriaDraft | null>(() => draftFromCriteria(stored));
+  const { timeZone } = useFormat();
+  const [draft, setDraft] = useState<CriteriaDraft | null>(() =>
+    draftFromCriteria(stored, timeZone),
+  );
   const [steps, setSteps] = useState<StepDraft[]>(
     () =>
       process?.steps.map((step, index) => ({ ...step, id: index + 1 })) ?? [

@@ -53,7 +53,7 @@ export async function runReportInput(
 ): Promise<ReportResult> {
   return executeReport(getRecordService(ctx), input, {
     ownerNames: await userNameMap(ctx),
-    timeZone: (await loadOrganizationFormat()).timeZone,
+    timeZone: (await loadOrganizationFormat(ctx.timeZone)).timeZone,
     ...(limit ? { limit } : {}),
   });
 }
@@ -79,7 +79,7 @@ export async function runStoredReport(
     { ...readyMade.input, id },
     {
       ownerNames: await userNameMap(ctx),
-      timeZone: (await loadOrganizationFormat()).timeZone,
+      timeZone: (await loadOrganizationFormat(ctx.timeZone)).timeZone,
       ...(limit ? { limit } : {}),
     },
     readyMade,

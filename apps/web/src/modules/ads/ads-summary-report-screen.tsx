@@ -1,10 +1,12 @@
 "use client";
 
 import type { AdsSummary } from "@crm/core/ads";
+import { type FormatOptions, formatNumber } from "@crm/core/format";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import type { TextReport, TextReportPort } from "@/modules/reports/port";
 import { ReportDetailScreen } from "@/modules/reports/report-detail-screen";
 import { fetchAdsSummary } from "./api";
@@ -18,13 +20,15 @@ export interface AdsSummaryRange {
 
 type Translate = (key: MessageKey) => string;
 
-const amountFormat = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
 /** Turns the aggregated summary into the generic report table (one row per keyword bucket + total). */
-export function summaryToReport(summary: AdsSummary, t: Translate, now = new Date()): TextReport {
+export function summaryToReport(
+  summary: AdsSummary,
+  t: Translate,
+  format: FormatOptions,
+  now = new Date(),
+): TextReport {
+  const amount = (value: number) =>
+    formatNumber(value, { ...format, minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rows = summary.rows.map((row) => [
     [
       row.campaignName ?? t("modules.adsSummary.noCampaign"),
@@ -34,7 +38,7 @@ export function summaryToReport(summary: AdsSummary, t: Translate, now = new Dat
     String(row.leads),
     String(row.contacts),
     String(row.deals),
-    amountFormat.format(row.dealAmount),
+    amount(row.dealAmount),
   ]);
   if (rows.length > 0)
     rows.push([
@@ -42,7 +46,7 @@ export function summaryToReport(summary: AdsSummary, t: Translate, now = new Dat
       String(summary.totals.leads),
       String(summary.totals.contacts),
       String(summary.totals.deals),
-      amountFormat.format(summary.totals.dealAmount),
+      amount(summary.totals.dealAmount),
     ]);
   return {
     id: ADS_SUMMARY_REPORT_ID,
@@ -67,13 +71,14 @@ export function AdsSummaryReportScreen({
   load?: (range: AdsSummaryRange) => Promise<AdsSummary>;
 }) {
   const t = useUiTranslations();
+  const format = useFormat();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [applied, setApplied] = useState<AdsSummaryRange>({});
   const [empty, setEmpty] = useState(false);
   // Latest loader and translator without re-creating the port on every render.
-  const deps = useRef({ orgSlug, load, t });
-  deps.current = { orgSlug, load, t };
+  const deps = useRef({ orgSlug, load, t, format });
+  deps.current = { orgSlug, load, t, format };
 
   // A new port only per applied range: that is what makes the report screen reload.
   const port = useMemo<TextReportPort>(
@@ -84,7 +89,7 @@ export function AdsSummaryReportScreen({
           ? current.load(applied)
           : fetchAdsSummary(current.orgSlug, applied));
         setEmpty(summary.rows.length === 0);
-        return summaryToReport(summary, current.t);
+        return summaryToReport(summary, current.t, current.format);
       },
     }),
     [applied],

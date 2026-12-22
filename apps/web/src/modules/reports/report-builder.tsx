@@ -33,6 +33,7 @@ import { TextField } from "@/components/ui/text-field";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useFormat } from "@/lib/format-context";
 import type { ReportResult } from "./port";
 import type { ReportBuilderActions } from "./report-actions";
 import { ReportTable } from "./report-table";
@@ -92,6 +93,7 @@ export function ReportBuilder({
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
+  const { timeZone } = useFormat();
   const folderList = useId();
   const [fields, setFields] = useState<readonly FieldDefinition[]>([]);
   const [users, setUsers] = useState<readonly ValueUser[]>([]);
@@ -102,7 +104,7 @@ export function ReportBuilder({
     description: initial?.description ?? "",
     folder: initial?.folder ?? "",
     columns: initial?.columns ?? [],
-    criteria: draftFromCriteria(initial?.criteria ?? null),
+    criteria: draftFromCriteria(initial?.criteria ?? null, timeZone),
     grouping: initial?.grouping ?? [],
     aggregates: initial?.aggregates ?? [],
     sort: initial?.sort ?? null,

@@ -41,7 +41,7 @@ export function ReportTable({
     result.aggregates.map((item, index) => (
       <span key={`${item.function} ${item.field.apiName}`} className="ml-6 whitespace-nowrap">
         <span className="text-text-muted">{presenter.aggregateLabel(item)}: </span>
-        {presenter.aggregateValue(values[index] ?? null) || EMPTY_FIELD_DISPLAY}
+        {presenter.aggregateValue(item, values[index] ?? null) || EMPTY_FIELD_DISPLAY}
       </span>
     ));
   return (

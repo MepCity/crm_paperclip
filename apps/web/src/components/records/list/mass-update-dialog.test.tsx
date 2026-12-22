@@ -227,6 +227,40 @@ describe("MassUpdateDialog", () => {
     expect(screen.getByText(`${titleField.label} cannot be empty.`)).toBeTruthy();
   });
 
+  it("does not send lookup text that names no record", async () => {
+    const lookup: FieldDefinition = {
+      ...leadSource,
+      apiName: "Campaign_Source",
+      label: "Campaign Source",
+      dataType: "lookup",
+      lookup: { module: "Campaigns" },
+      picklist: undefined,
+    };
+    const records = createFixtureRecordService(ctx);
+    const massSpy = vi.spyOn(records, "massUpdate");
+    const user = userEvent.setup();
+    render(
+      <MassUpdateDialog
+        isOpen
+        onOpenChange={() => {}}
+        module="Deals"
+        recordIds={["a"]}
+        fields={[lookup]}
+        onSuccess={() => {}}
+      />,
+      { wrapper: wrapper(createClientRecordService(records, { listUsers: async () => [] })) },
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })),
+    );
+    await user.click(screen.getByRole("button", { name: "Field" }));
+    await user.click(await screen.findByRole("option", { name: "Campaign Source" }));
+    await user.type(screen.getByRole("textbox", { name: "Campaign Source" }), "No such campaign");
+    await user.click(screen.getByRole("button", { name: "Update" }));
+    expect(await screen.findByText(/No matching record for "No such campaign"/)).toBeTruthy();
+    expect(massSpy).not.toHaveBeenCalled();
+  });
+
   it("does not call massUpdate and shows error when picklist is submitted with -None-", async () => {
     const records = createFixtureRecordService(ctx);
     const massSpy = vi.spyOn(records, "massUpdate");

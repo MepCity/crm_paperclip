@@ -312,6 +312,44 @@ describe("commit", () => {
     await expect(records.update("Leads", kept.id, { City: "Works" })).resolves.toBeDefined();
   });
 
+  it("stores a conversion with everything it moves, or nothing of it", async () => {
+    const ctx = context();
+    const records = service(ctx);
+    const open = await records.create("Leads", lead("Moving"));
+    const who = { module: "Leads", id: open.id };
+    const note = await records.create("Notes", { Note_Content: "kept", Parent_Id: who });
+    const task = await records.create("Tasks", { Subject: "Open", Who_Id: who });
+    const tag = await records.tags.createTag("Leads", { name: "Warm", color: null });
+    await records.tags.addTags("Leads", open.id, [tag.id]);
+    const before = snapshot(ctx);
+    // The deal is written last, after the account, the contact and the moved note.
+    const convert = (Deal_Name: string) =>
+      service(ctx).convertLead(open.id, {
+        account: { create: {} },
+        contact: { create: {} },
+        deal: { create: { Deal_Name, Stage: "Qualification", Closing_Date: "2027-01-01" } },
+      });
+    await expect(convert("REFUSE_ME")).rejects.toThrow("refused");
+    expect(snapshot(ctx)).toEqual(before);
+    expect(await reopened(ctx)).toEqual(before);
+
+    const outcomes = await Promise.allSettled([convert("One"), convert("Two")]);
+    const done = outcomes.flatMap((outcome) =>
+      outcome.status === "fulfilled" ? [outcome.value] : [],
+    );
+    expect(done).toHaveLength(1);
+    const converted = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(converted);
+    const after = service(ctx);
+    const contact = { module: "Contacts", id: done[0]?.contactId };
+    expect((await after.get("Notes", note.id)).fields.Parent_Id).toMatchObject(contact);
+    expect((await after.get("Tasks", task.id)).fields).toMatchObject({
+      Who_Id: contact,
+      What_Id: { module: "Deals", id: done[0]?.dealId },
+    });
+    expect((await after.get("Leads", open.id)).fields.Converted__s).toBe(true);
+  });
+
   it("shows a write to other requests only once it is stored", async () => {
     const ctx = context();
     const { id } = await service(ctx).create("Leads", lead("Before"));

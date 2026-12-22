@@ -1,4 +1,5 @@
 import { AppError, ForbiddenError, isAppError, NotFoundError, ValidationError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import { CsvError, parseCsv, serializeCsv } from "./csv";
@@ -249,6 +250,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const fields = exportFields(metadata.fields, request);
       const now = clock();
       const locale = await localeOf(ctx);
+      const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+      const numberFormat = await deps.numberFormat?.(ctx);
       const scope = request.ids
         ? "Selected records"
         : (request.viewId
@@ -263,7 +266,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         createdAt: now.toISOString(),
         status: "completed" as "completed" | "failed",
         rowCount: 0,
-        fileName: `${locale.moduleLabel?.(request.module) ?? request.module}_${now.toISOString().slice(0, 10)}.csv`,
+        fileName: `${locale.moduleLabel?.(request.module) ?? request.module}_${zonedDay(now, timeZone)}.csv`,
       };
       const entry: import("./history").StoredExport = {
         job,
@@ -272,6 +275,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       try {
         const result = await exportRecords(records, request, fields, limits, {
           locale,
+          timeZone,
+          ...(numberFormat ? { numberFormat } : {}),
           actors: await deps.listActors(ctx),
         });
         await deps.authorize(ctx, request.module, "export");

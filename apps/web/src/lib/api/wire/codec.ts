@@ -209,6 +209,7 @@ export function encodeField(
       quick_create: field.views.quickCreate,
     },
     ...(field.maxLength === undefined ? {} : { length: field.maxLength }),
+    ...(field.decimalPlaces === undefined ? {} : { decimal_place: field.decimalPlaces }),
     ...(field.picklist === undefined
       ? {}
       : {
@@ -284,6 +285,7 @@ export function decodeField(field: WireField): FieldDefinition {
       quickCreate: field.view_type.quick_create,
     },
     ...(field.length === undefined ? {} : { maxLength: field.length }),
+    ...(field.decimal_place === undefined ? {} : { decimalPlaces: field.decimal_place }),
     ...(field.pick_list_values === undefined
       ? {}
       : {

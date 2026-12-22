@@ -1,6 +1,12 @@
 import type { ReportAggregateFunction } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
-import { type FormatOptions, formatDate, formatNumber } from "@crm/core/format";
+import {
+  type FormatOptions,
+  formatCurrency,
+  formatDate,
+  formatNumberInput,
+  wallClockAsUtc,
+} from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { serializeCsv } from "@crm/core/transfer/csv";
 import { serializeXlsx, XLSX_MIME, type XlsxCell, type XlsxRow } from "@crm/core/transfer/xlsx";
@@ -34,23 +40,12 @@ export function reportLines(result: ReportResult, details: boolean): ReportLine[
 /** Local wall time without a zone, for spreadsheet cells. */
 function wallTime(value: string, timeZone: string): string | null {
   const time = Date.parse(value);
-  if (!Number.isFinite(time)) return null;
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    })
-      .formatToParts(time)
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+  return Number.isFinite(time)
+    ? new Date(wallClockAsUtc(time, timeZone)).toISOString().slice(0, 19)
+    : null;
 }
+/** Executed reports carry all-day values as a plain day. */
+const isDay = (value: FieldValue) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 export function createReportPresenter(
   result: ReportResult,
@@ -65,14 +60,12 @@ export function createReportPresenter(
     if (typeof value === "boolean") return t(value ? "reports.yes" : "reports.no");
     if (field.apiName === "Participants" && Array.isArray(value))
       return value.length ? String(value.length) : "";
-    if (typeof value === "number") return formatNumber(value, format);
-    if (isReportNumber(field) && typeof value === "string" && /^-?\d{1,15}$/.test(value))
-      return formatNumber(Number(value), format);
     const shown = formatFieldValue(
       display.adaptField(result.module, field),
       value,
       result.ownerNames,
       format,
+      { dateOnly: isDay(value), ...(result.currency ? { currencyCode: result.currency } : {}) },
     );
     if (shown.kind === "empty") return "";
     if (shown.kind === "link") return shown.link.text;
@@ -110,8 +103,13 @@ export function createReportPresenter(
         : fieldLabel(grouping.field),
     aggregateLabel: (item: { field: FieldDefinition; function: ReportAggregateFunction }) =>
       t(`reports.aggregate.${item.function}`, { field: fieldLabel(item.field) }),
-    aggregateValue: (value: number | null) =>
-      value === null ? "" : formatNumber(value, { ...format, maximumFractionDigits: 2 }),
+    /** Money keeps its currency; other numbers look like the same numbers in the rows. */
+    aggregateValue: (item: { field: FieldDefinition }, value: number | null) =>
+      value === null
+        ? ""
+        : item.field.dataType === "currency" && result.currency
+          ? formatCurrency(value, result.currency, format)
+          : formatNumberInput(Number(value.toFixed(2)), format),
     cell,
     groupLabel,
   };
@@ -136,6 +134,7 @@ export function exportRows(
     if (typeof value === "number") return value;
     if (typeof value === "string" && field.dataType === "date") return { date: value };
     if (typeof value === "string" && field.dataType === "datetime") {
+      if (isDay(value)) return { date: value };
       const time = wallTime(value, result.timeZone);
       return time ? { date: time } : value;
     }
@@ -166,7 +165,11 @@ export function exportRows(
         ...levels,
         ...columns,
         words.recordCount,
-        ...result.aggregates.map(presenter.aggregateLabel),
+        ...result.aggregates.map((item) =>
+          item.field.dataType === "currency" && result.currency
+            ? `${presenter.aggregateLabel(item)} (${result.currency})`
+            : presenter.aggregateLabel(item),
+        ),
       ],
       bold: true,
     },
@@ -197,8 +200,9 @@ export function exportRows(
   ];
 }
 
-const csvCell = (cell: XlsxCell): string => {
+const csvCell = (cell: XlsxCell, numberFormat: FormatOptions): string => {
   if (cell === null) return "";
+  if (typeof cell === "number") return formatNumberInput(cell, numberFormat);
   return typeof cell === "object" ? cell.date.replace("T", " ") : String(cell);
 };
 
@@ -206,6 +210,8 @@ export function exportFile(
   name: string,
   format: ExportFormat,
   rows: readonly XlsxRow[],
+  /** Notation of numbers in a CSV file, as in record exports. */
+  numberFormat: FormatOptions,
 ): { fileName: string; blob: Blob } {
   const fileName = `${name.replace(/[\\/:*?"<>|]/g, " ").trim() || "report"}.${format}`;
   if (format === "xlsx")
@@ -213,7 +219,7 @@ export function exportFile(
       fileName,
       blob: new Blob([serializeXlsx(name, rows) as BlobPart], { type: XLSX_MIME }),
     };
-  const [head, ...body] = rows.map((row) => row.cells.map(csvCell));
+  const [head, ...body] = rows.map((row) => row.cells.map((cell) => csvCell(cell, numberFormat)));
   // The mark lets spreadsheet programs read Turkish letters in a plain CSV file.
   return {
     fileName,

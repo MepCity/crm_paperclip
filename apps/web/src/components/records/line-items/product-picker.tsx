@@ -3,6 +3,7 @@
 import type { ProductForLine } from "@crm/core/records/line-items";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icons } from "@/components/ui/icon";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 
 interface ProductHit extends ProductForLine {
@@ -19,17 +20,21 @@ export interface ProductPickerProps {
 
 /** Lookup of active products (ADR 0016 §6): type to search, pick from the list. */
 export function ProductPicker({ value, label, disabled, invalid, onPick }: ProductPickerProps) {
+  const t = useUiTranslations();
   const service = useOptionalClientRecordService();
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [hits, setHits] = useState<ProductHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [active, setActive] = useState(-1);
+  /** Typed text that named no product; it stays visible so the row does not look untouched. */
+  const [unmatched, setUnmatched] = useState("");
   const viewId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open || !service) return;
-    let active = true;
+    let live = true;
     setLoading(true);
     void (async () => {
       try {
@@ -45,18 +50,36 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
           search: text.trim() || undefined,
           filters: { field: "Product_Active", comparator: "equal", value: true },
         });
-        if (active)
-          setHits(result.records.map((record) => ({ id: record.id, ...record.fields })) as never);
+        if (!live) return;
+        // Untouched, Enter picks nothing; a search highlights its first hit.
+        setActive(text.trim() ? 0 : -1);
+        setHits(result.records.map((record) => ({ id: record.id, ...record.fields })) as never);
       } catch {
-        if (active) setHits([]);
+        if (live) setHits([]);
       } finally {
-        if (active) setLoading(false);
+        if (live) setLoading(false);
       }
     })();
     return () => {
-      active = false;
+      live = false;
     };
   }, [open, text, service]);
+
+  const pick = (hit: ProductHit) => {
+    setUnmatched("");
+    setOpen(false);
+    onPick(hit);
+  };
+  const leave = () => {
+    const typed = text.trim();
+    const exact = hits.filter(
+      (hit) => hit.Product_Name?.toLocaleLowerCase() === typed.toLocaleLowerCase(),
+    );
+    if (typed && !loading && exact.length === 1 && exact[0]) pick(exact[0]);
+    // With a product already chosen the entry goes back to its name.
+    else setUnmatched(value ? "" : typed);
+    setOpen(false);
+  };
 
   return (
     <div className="line-items__product">
@@ -65,23 +88,37 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
           type="text"
           className="line-items__input"
           aria-label={label}
-          aria-invalid={invalid || undefined}
+          aria-invalid={invalid || Boolean(unmatched) || undefined}
           aria-controls={open ? listId : undefined}
+          aria-activedescendant={open && hits[active] ? `${listId}-${active}` : undefined}
           autoComplete="off"
           disabled={disabled}
-          value={open ? text : (value?.name ?? "")}
+          value={open ? text : (value?.name ?? unmatched)}
           placeholder="Search product"
           onFocus={() => {
-            setText("");
+            setText(unmatched);
             setOpen(true);
           }}
           onChange={(event) => {
             setText(event.target.value);
             setOpen(true);
           }}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onBlur={leave}
           onKeyDown={(event) => {
             if (event.key === "Escape") setOpen(false);
+            else if (!open || !hits.length) return;
+            else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const down = event.key === "ArrowDown";
+              setActive((index) =>
+                index < 0 && !down
+                  ? hits.length - 1
+                  : (index + (down ? 1 : hits.length - 1)) % hits.length,
+              );
+            } else if (event.key === "Enter" && !loading && hits[active]) {
+              event.preventDefault();
+              pick(hits[active]);
+            }
           }}
         />
         <Icons.recordLookup module="Products" className="line-items__product-icon" aria-hidden />
@@ -93,16 +130,17 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
           ) : hits.length === 0 ? (
             <p className="line-items__menu-note">No active products found</p>
           ) : (
-            hits.map((hit) => (
+            hits.map((hit, index) => (
               <div key={hit.id}>
                 <button
+                  id={`${listId}-${index}`}
                   type="button"
+                  tabIndex={-1}
+                  data-active={index === active || undefined}
                   className="line-items__menu-item"
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    onPick(hit);
-                    setOpen(false);
-                  }}
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => pick(hit)}
                 >
                   <span>{hit.Product_Name}</span>
                   {hit.Product_Code ? (
@@ -114,6 +152,11 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
           )}
         </div>
       )}
+      {unmatched && !open && !value ? (
+        <p role="alert" className="line-items__menu-note">
+          {t("records.lineItems.noMatchingProduct", { name: unmatched })}
+        </p>
+      ) : null}
     </div>
   );
 }

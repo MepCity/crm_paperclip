@@ -1,4 +1,5 @@
 import type { ReportAggregateFunction, ReportDateUnit } from "@crm/core/definitions";
+import { zonedDay } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 import type { ReportGrouping, ReportGroupNode } from "./port";
 
@@ -17,23 +18,11 @@ const isEmpty = (value: FieldValue | undefined) =>
   value === "" ||
   (Array.isArray(value) && value.length === 0);
 
-const dayFormats = new Map<string, Intl.DateTimeFormat>();
 /** The calendar day of a stored date or date-time in the report's time zone. */
-export function localDay(value: string, timeZone: string): string | null {
+function localDay(value: string, timeZone: string): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const time = Date.parse(value);
-  if (!Number.isFinite(time)) return null;
-  let format = dayFormats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    dayFormats.set(timeZone, format);
-  }
-  return format.format(time);
+  return Number.isFinite(time) ? zonedDay(time, timeZone) : null;
 }
 
 /** First day of the period, so that keys also sort by time. */

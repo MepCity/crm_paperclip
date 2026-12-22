@@ -7,7 +7,7 @@ import type { CreateInvitationAction } from "@/components/members/invite-member-
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { AdvancedSearchDialog } from "./advanced-search-dialog";
-import { ContactList, ConversationList, listTime } from "./conversation-list";
+import { ContactList, ConversationList, ListTime } from "./conversation-list";
 import { Avatar, ConversationView } from "./conversation-view";
 import { CreateChannelDialog } from "./create-channel-dialog";
 import type { ChatConversation, ChatDataSource, PresenceStatus } from "./data";
@@ -796,7 +796,7 @@ export function ChatPanel({
                               </span>
                               {th.lastReplyAt && (
                                 <span className="chat-row-time text-[11px] text-text-muted">
-                                  {listTime(th.lastReplyAt)}
+                                  <ListTime iso={th.lastReplyAt} />
                                 </span>
                               )}
                             </span>

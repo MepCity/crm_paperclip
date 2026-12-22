@@ -40,9 +40,3 @@ import { displayStatus } from "../import/issues";
 
 export { reasonMessage } from "../import/types";
 export { displayStatus };
-
-export function formatTime(iso: string, locale = "en-US"): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-}

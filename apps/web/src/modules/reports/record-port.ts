@@ -1,6 +1,7 @@
 import type { ReportDefinition, ReportInput, ReportUserState } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import type { Criteria, FieldDefinition, RecordData, RecordService } from "@crm/core/records";
+import { isAllDayValue } from "@crm/core/records/activities";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { computeReport } from "./engine";
 import type { ReportColumn, ReportListItem, ReportNote, ReportResult } from "./port";
@@ -48,6 +49,15 @@ async function readRecords(
 
 const criteriaFields = (criteria: Criteria): string[] =>
   "group" in criteria ? criteria.group.flatMap(criteriaFields) : [criteria.field];
+/** An all-day event has a day and no clock: its value travels as that day. */
+function withPlainDays(record: RecordData): RecordData {
+  const days = Object.entries(record.fields).filter(
+    ([name, value]) => typeof value === "string" && isAllDayValue(record, name),
+  );
+  if (!days.length) return record;
+  const plain = Object.fromEntries(days.map(([name, value]) => [name, String(value).slice(0, 10)]));
+  return { ...record, fields: { ...record.fields, ...plain } };
+}
 const present = <T>(value: T | null | undefined): value is T =>
   value !== null && value !== undefined;
 
@@ -101,7 +111,8 @@ export async function executeReport(
             sortField,
           ]
             .filter(present)
-            .map((field) => field.apiName),
+            .map((field) => field.apiName)
+            .concat(visible.has("All_day") ? ["All_day"] : []),
         ),
       ];
   const all = hiddenFilter ? [] : await readRecords(service, input.module, fields, input.criteria);
@@ -109,7 +120,7 @@ export async function executeReport(
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;
   const { records, groups, totals } = computeReport({
-    records: keep ? all.filter((record) => keep(record, now)) : all,
+    records: (keep ? all.filter((record) => keep(record, now, timeZone)) : all).map(withPlainDays),
     grouping,
     aggregates,
     sort: sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null,

@@ -189,10 +189,10 @@ export class FixtureStore {
     if (!unit) return false;
     if (unit.notice && unit.notice.observer !== observer)
       throw new Error("The writes of one commit report to one observer.");
-    const { orgId, orgSlug, orgName, userId, role } = actor;
+    const { orgId, orgSlug, orgName, userId, role, timeZone } = actor;
     const entry = unit.notice?.entry ?? {
       id: crypto.randomUUID(),
-      actor: { orgId, orgSlug, orgName, userId, role },
+      actor: { orgId, orgSlug, orgName, userId, role, ...(timeZone ? { timeZone } : {}) },
       writes: [],
       deletions: [],
       restored: [],

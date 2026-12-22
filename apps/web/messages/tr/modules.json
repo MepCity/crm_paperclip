@@ -1461,7 +1461,9 @@
       "criteria": "Kriterler",
       "criteriaAll": "Tüm Kayıtlar",
       "criteriaCondition": "Eşleşen Kriterler",
-      "tabCanvas": "Tasarım"
+      "tabCanvas": "Tasarım",
+      "deadlineAmount": "Son tarih miktarı",
+      "dueOffsetDays": "Vade Farkı (Gün)"
     },
     "reports": {
       "title": "Raporlar",

@@ -1,7 +1,7 @@
 "use client";
 
+import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
-import { NumberField } from "@/components/ui/number-field";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -34,7 +34,10 @@ export interface FilterEditorDefinition {
   tagModule?: TagModule;
   tagStatus?: "loading" | "ready" | "error";
 }
-// NaN represents an empty number input; it is never emitted by onApply.
+/**
+ * NaN is an empty number input and text an entry that is not a number; neither is ever emitted by
+ * onApply, as `isFilterComplete` holds the filter back.
+ */
 export interface FilterDraft {
   operatorId: FilterOperatorId;
   value: AppliedFilterValue;
@@ -128,8 +131,19 @@ export function FilterEditor({
   const control = draftOperator(editor, draft)?.control;
   const value = draft.value;
   const setValue = (value: AppliedFilterValue) => onChange({ ...draft, value });
-  const number = (name: string, current: number, change: (next: number) => void) => (
-    <NumberField
+  const entry = (next: AppliedFilterValue | undefined): DecimalValue =>
+    typeof next === "number" || typeof next === "string" ? next : null;
+  const bounds = (): [number | string, number | string] => {
+    const pair = Array.isArray(value) ? value : [];
+    return [entry(pair[0]) ?? Number.NaN, entry(pair[1]) ?? Number.NaN];
+  };
+  const setBound = (index: 0 | 1, next: DecimalValue) => {
+    const pair = bounds();
+    pair[index] = next ?? Number.NaN;
+    setValue(pair as AppliedFilterValue);
+  };
+  const number = (name: string, current: DecimalValue, change: (next: DecimalValue) => void) => (
+    <DecimalField
       hideLabel
       placeholder={
         name.endsWith("lower value") ? "From" : name.endsWith("upper value") ? "To" : undefined
@@ -180,27 +194,11 @@ export function FilterEditor({
             />
           )}
           {control === "number" &&
-            number(`${label} value`, typeof value === "number" ? value : Number.NaN, setValue)}
+            number(`${label} value`, entry(value), (next) => setValue(next ?? Number.NaN))}
           {control === "range" && (
             <div className="filter-number-range">
-              {number(
-                `${label} lower value`,
-                Array.isArray(value) && typeof value[0] === "number" ? value[0] : Number.NaN,
-                (next) =>
-                  setValue([
-                    next,
-                    Array.isArray(value) && typeof value[1] === "number" ? value[1] : Number.NaN,
-                  ]),
-              )}
-              {number(
-                `${label} upper value`,
-                Array.isArray(value) && typeof value[1] === "number" ? value[1] : Number.NaN,
-                (next) =>
-                  setValue([
-                    Array.isArray(value) && typeof value[0] === "number" ? value[0] : Number.NaN,
-                    next,
-                  ]),
-              )}
+              {number(`${label} lower value`, bounds()[0], (next) => setBound(0, next))}
+              {number(`${label} upper value`, bounds()[1], (next) => setBound(1, next))}
             </div>
           )}
           {control === "role_search" && (
@@ -315,11 +313,13 @@ export function FilterEditor({
           {control === "days" && (
             <div className="filter-days-control flex min-w-0 items-start gap-1">
               <div className="min-w-0 flex-1">
-                <NumberField
+                <DecimalField
                   hideLabel
                   label={`${label} value`}
-                  value={typeof value === "number" ? value : Number.NaN}
-                  onChange={setValue}
+                  value={entry(value)}
+                  maximumFractionDigits={0}
+                  minValue={0}
+                  onChange={(next) => setValue(next ?? Number.NaN)}
                 />
               </div>
               <Select

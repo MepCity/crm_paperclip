@@ -1,10 +1,21 @@
 "use client";
 
 import { formatDate, formatDateTime } from "@crm/core/format";
-import type { FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
-import { activityState } from "@crm/core/records/activities";
+import type {
+  FieldValue,
+  ModuleApiName,
+  ModuleRecordReference,
+  RecordData,
+} from "@crm/core/records";
+import { activityState, storedInstant } from "@crm/core/records/activities";
 import { useEffect, useMemo, useState } from "react";
-import { useAllRecordPages, useUserNames, useUsers, useViews } from "@/lib/api/client/hooks";
+import {
+  useAccountChildren,
+  useAllRecordPages,
+  useUserNames,
+  useUsers,
+  useViews,
+} from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import {
   type ActivityKind,
@@ -31,15 +42,20 @@ export interface ParentActivitiesResult {
   closedCount: number;
 }
 
-function useActivityList(module: ModuleApiName, parentModule: string, parentId: string) {
+function useActivityList(
+  module: ModuleApiName,
+  parentModule: string,
+  parentId: string,
+  children: readonly ModuleRecordReference[],
+) {
   const views = useViews(module);
   const viewId = useMemo(
     () => views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id ?? null,
     [views.data],
   );
   const filters = useMemo(
-    () => parentActivityCriteria(parentModule, parentId),
-    [parentModule, parentId],
+    () => parentActivityCriteria(parentModule, parentId, children),
+    [parentModule, parentId, children],
   );
   const query = useMemo(
     () => ({ viewId: viewId ?? "pending", perPage: PAGE_SIZE, filters: filters ?? undefined }),
@@ -59,25 +75,30 @@ export function useParentActivities(
   parentId: string,
   recordPath: (module: ModuleApiName, id: string) => string,
 ): ParentActivitiesResult {
-  const tasks = useActivityList("Tasks", parentModule, parentId);
-  const meetings = useActivityList("Events", parentModule, parentId);
-  const calls = useActivityList("Calls", parentModule, parentId);
+  // An account also shows the activities of its deals.
+  const deals = useAccountChildren("Deals", parentModule === "Accounts" ? parentId : null);
+  const tasks = useActivityList("Tasks", parentModule, parentId, deals);
+  const meetings = useActivityList("Events", parentModule, parentId, deals);
+  const calls = useActivityList("Calls", parentModule, parentId, deals);
   const users = useUsers();
   const userNames = useUserNames();
   const parts = [tasks, meetings, calls];
   const isLoading = parts.some((part) => part.isLoading) || users.isLoading;
   const isError = parts.some((part) => part.isError);
 
+  const orgFormat = useFormat();
+  const { timeZone } = orgFormat;
   const [now, setNow] = useState(() => new Date());
   const nextBoundary = useMemo(() => {
     let next = Number.POSITIVE_INFINITY;
     for (const record of meetings.records) {
       const end = record.fields.End_DateTime;
-      const time = typeof end === "string" ? Date.parse(end) : Number.NaN;
+      const time =
+        typeof end === "string" ? storedInstant(record, "End_DateTime", end, timeZone) : Number.NaN;
       if (time > now.getTime() && time < next) next = time;
     }
     return next;
-  }, [meetings.records, now]);
+  }, [meetings.records, now, timeZone]);
   useEffect(() => {
     if (!Number.isFinite(nextBoundary)) return;
     const delay = Math.min(Math.max(nextBoundary - Date.now(), 0) + 50, 2 ** 31 - 1);
@@ -85,7 +106,6 @@ export function useParentActivities(
     return () => clearTimeout(timer);
   }, [nextBoundary]);
 
-  const orgFormat = useFormat();
   return useMemo(() => {
     const records = { task: tasks.records, meeting: meetings.records, call: calls.records };
     const build = (variant: ActivityVariant) =>
@@ -93,7 +113,8 @@ export function useParentActivities(
         records,
         variant,
         now,
-        classify: (kind, record, now) => activityState(MODULE_BY_KIND[kind], record, now),
+        classify: (kind, record, now) =>
+          activityState(MODULE_BY_KIND[kind], record, now, orgFormat.timeZone),
         recordPath: (kind, id) => recordPath(MODULE_BY_KIND[kind], id),
         formatDate: (iso) => formatDate(iso, orgFormat),
         formatDateTime: (iso) => formatDateTime(iso, orgFormat),

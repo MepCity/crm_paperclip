@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@crm/core/format";
+import { addDays, formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -23,6 +23,7 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
+  const { timeZone } = format;
   const actionLabel = (action: string) => t(`approvals.action.${action}` as MessageKey);
   const latest = useRef(0);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -61,13 +62,15 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
       const calculateDates = (rangeId: string) => {
         if (!rangeId) return { from: undefined, to: undefined };
         const now = new Date();
+        const dayStart = (days: number) =>
+          new Date(startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone)).toISOString();
         if (rangeId === "today") {
-          const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+          const from = dayStart(0);
           return { from, to: now.toISOString() };
         }
         if (rangeId === "yesterday") {
-          const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toISOString();
-          const to = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+          const from = dayStart(-1);
+          const to = dayStart(0);
           return { from, to };
         }
         if (rangeId === "last7") {
@@ -105,7 +108,7 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
         if (request === latest.current) setLoading(false);
       }
     },
-    [orgSlug, timeFilter, moduleFilter, userFilter, actionFilter],
+    [orgSlug, timeFilter, moduleFilter, userFilter, actionFilter, timeZone],
   );
 
   useEffect(() => {
