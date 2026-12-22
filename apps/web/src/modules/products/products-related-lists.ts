@@ -79,7 +79,7 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     moduleKey: "M2",
     order: 2,
     targetId: "related-list-notes",
-    railAction: { id: "notes-add", label: "Add", onAction: openNotesComposer },
+    railAction: { id: "notes-add", label: english.common.actions.add, onAction: openNotesComposer },
     emptyStateText: "No records found",
   },
   {
@@ -89,7 +89,9 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     moduleKey: "M8",
     order: 3,
     targetId: "related-list-attachments",
-    upperControls: [{ id: "attach", label: "Attach", type: "split-button" }],
+    upperControls: [
+      { id: "attach", label: english.records.attachments.attach, type: "split-button" },
+    ],
     emptyStateText: "No Attachment",
   },
   {
