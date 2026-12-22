@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
 import { SettingsTaxesScreen } from "@/modules/settings-taxes/settings-taxes-screen";
 
@@ -16,7 +17,9 @@ export default async function TaxesSettingsPage({
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <SettingsTaxesScreen />
+      <ApiProvider orgSlug={orgSlug}>
+        <SettingsTaxesScreen />
+      </ApiProvider>
     </>
   );
 }

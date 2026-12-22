@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { withOrg } from "@crm/core";
-import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
+import { cloneProfile, listProfiles, putModuleDefaults, updateProfile } from "@crm/core/access";
 import { createCadenceService } from "@crm/core/cadences";
 import { EmailTemplateStore } from "@crm/core/mail";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
@@ -20,6 +20,8 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type Handler = (r: Request, c: { params: Promise<Record<string, string>> }) => Promise<Response>;
 type Target = {
   record: string;
+  quote: string;
+  product: string;
   enrollment: string;
   instance: string;
   cadence: string;
@@ -81,7 +83,13 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/[module]/[recordId]/actions/remove_tags": {
     POST: { ...lead, body: () => ({ ids: ["none"] }) },
   },
-  "v2.2/[module]/[recordId]/actions/convert": { POST: { ...lead, body: () => ({}) } },
+  "v2.2/[module]/[recordId]/actions/convert": {
+    GET: { params: (t) => ({ module: "Quotes", recordId: t.quote }) },
+    POST: { ...lead, body: () => ({}) },
+  },
+  "v2.2/[module]/[recordId]/price_books": {
+    GET: { params: (t) => ({ module: "Products", recordId: t.product }) },
+  },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
   "v9/[module]/[recordId]/timelines": { GET: lead },
@@ -156,6 +164,8 @@ describe("record routes apply record-level access", () => {
   let restricted: Headers;
   const hidden: Target = {
     record: "",
+    quote: "",
+    product: "",
     enrollment: "",
     instance: "",
     cadence: "",
@@ -165,6 +175,8 @@ describe("record routes apply record-level access", () => {
   };
   const missing: Target = {
     record: "999999999999999999",
+    quote: "999999999999999999",
+    product: "999999999999999999",
     enrollment: "",
     instance: "",
     cadence: "",
@@ -177,7 +189,21 @@ describe("record routes apply record-level access", () => {
     org = await createTestOrganization();
     const member = await addAccessTestMember(org.ctx, { profile: await powerfulProfile() });
     restricted = member.headers;
-    const lead = await createFixtureRecordService(org.ctx).create("Leads", {
+    // Products are readable for everyone by default.
+    await putModuleDefaults(org.ctx, { defaults: [{ module: "Products", level: "private" }] });
+    const records = createFixtureRecordService(org.ctx);
+    const product = await records.create("Products", { Product_Name: "Hidden" });
+    const account = await records.create("Accounts", { Account_Name: "Hidden" });
+    const quote = await records.create("Quotes", {
+      Subject: "Hidden",
+      Account_Name: { module: "Accounts", id: account.id },
+      Quoted_Items: [
+        { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 1 },
+      ],
+    });
+    hidden.product = product.id;
+    hidden.quote = quote.id;
+    const lead = await records.create("Leads", {
       Last_Name: "Hidden",
       Company: "Probe",
     });

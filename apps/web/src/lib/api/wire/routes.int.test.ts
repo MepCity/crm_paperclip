@@ -36,6 +36,13 @@ const handlers = [
     operations.convertLead,
     () => import("@/app/crm/v2.2/[module]/[recordId]/actions/convert/route"),
   ],
+  [
+    operations.conversionTargets,
+    () => import("@/app/crm/v2.2/[module]/[recordId]/actions/convert/route"),
+  ],
+  [operations.priceBooks, () => import("@/app/crm/v2.2/[module]/[recordId]/price_books/route")],
+  [operations.taxes, () => import("@/app/crm/v2.2/org/taxes/route")],
+  [operations.saveTaxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.deduplicate, () => import("@/app/crm/v2.2/[module]/actions/deduplicate/route")],
   [operations.currencies, () => import("@/app/crm/v2.2/org/currencies/route")],
   [operations.module, () => import("@/app/crm/v2.2/settings/modules/[module]/route")],
@@ -254,6 +261,45 @@ describe("operation routes", () => {
       ],
     });
   });
+  it("converts a quote once and lets only an administrator change taxes", async () => {
+    // Of its own: a new member changes the access version that other tests compare.
+    const own = await createTestOrganization();
+    const service = getRecordService(own.ctx);
+    const product = await service.create("Products", { Product_Name: "Part", Unit_Price: 10 });
+    const account = await service.create("Accounts", { Account_Name: "Buyer" });
+    const Product_Name = { module: "Products", id: product.id };
+    const quote = await service.create("Quotes", {
+      Subject: "Q",
+      Account_Name: { module: "Accounts", id: account.id },
+      Quoted_Items: [{ Product_Name, Quantity: 1, List_Price: 10 }],
+    });
+    const target = { module: "Quotes", recordId: quote.id };
+    const order = { ...target, query: { target: "Sales_Orders" } };
+    const wrong = { ...target, query: { target: "Leads" } };
+    expect((await call(operations.convertLead, own, wrong)).status).toBe(400);
+    expect((await call(operations.convertLead, b, order)).status).toBe(404);
+    const both = await Promise.all([1, 2].map(() => call(operations.convertLead, own, order)));
+    const refused = both.filter((response) => response.status !== 200);
+    expect(refused).toHaveLength(1);
+    expect(await refused[0]?.json()).toMatchObject({
+      message: "This record has already been converted.",
+    });
+    const left = await call(operations.conversionTargets, own, target);
+    expect(await left.json()).toEqual({ targets: [] });
+
+    const books = await call(operations.priceBooks, own, {
+      module: "Products",
+      recordId: product.id,
+    });
+    expect((await books.json()).listPrice).toBe(10);
+
+    const body = { taxes: [{ name: "Vat", percentage: 5 }] };
+    const member = await addTestMember(own.ctx, "member");
+    const asMember = { ...own, admin: { ...own.admin, headers: member.headers } } as Organization;
+    expect((await call(operations.saveTaxes, asMember, { body })).status).toBe(403);
+    expect((await call(operations.taxes, asMember)).status).toBe(200);
+    expect((await call(operations.saveTaxes, own, { body: { taxes: "no" } })).status).toBe(400);
+  });
   it("has a thin, force-dynamic wrapped route for every operation", () => {
     expect(handlers).toHaveLength(Object.keys(operations).length);
     for (const [name, op] of Object.entries(operations)) {
@@ -430,6 +476,9 @@ describe("operation routes", () => {
           operations.duplicateGroups,
           operations.merge,
           operations.convertLead,
+          operations.conversionTargets,
+          operations.priceBooks,
+          operations.saveTaxes,
           operations.deduplicate,
           operations.create,
           operations.update,
@@ -916,6 +965,7 @@ describe("operation routes", () => {
     });
     expect(list.status).toBe(200);
     expect((await list.json()).data.map((row: { id: string }) => row.id)).toEqual([id]);
+    const vendor = await getRecordService(a.ctx).create("Vendors", { Vendor_Name: "Supplier" });
     const update = await call(operations.update, a, {
       module: "Tasks",
       recordId: id,
@@ -924,7 +974,7 @@ describe("operation routes", () => {
           {
             Subject: "Updated Task",
             Remind_At: { replacement: true },
-            What_Id: { module: "Vendors", id: "synthetic-vendor" },
+            What_Id: { module: "Vendors", id: vendor.id },
           },
         ],
       },
@@ -935,7 +985,7 @@ describe("operation routes", () => {
     ).toMatchObject({
       Subject: "Updated Task",
       Remind_At: { replacement: true },
-      What_Id: { module: "Vendors", id: "synthetic-vendor" },
+      What_Id: { module: "Vendors", id: vendor.id },
     });
     const related = await call(operations.count, a, {
       module: "Tasks",
