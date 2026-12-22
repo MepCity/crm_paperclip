@@ -123,6 +123,14 @@ export const activityAutomationTableContracts: readonly TableContract[] = [
   { name: "activity_occurrences", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Calendar invitations and per-user calendar preferences (migrations 0035 and 0036). */
+export const calendarTableContracts: readonly TableContract[] = [
+  { name: "calendar_invitation_states", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "calendar_incoming_invitations", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "calendar_processed_messages", privileges: ["SELECT", "INSERT"] },
+  { name: "calendar_preferences", privileges: ["SELECT", "INSERT", "UPDATE"] },
+];
+
 const identityTables = new Set([
   "users",
   "accounts",
@@ -197,6 +205,7 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
+    ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];
   const contracts = new Map(tables.map((table) => [table.name, table]));
