@@ -3,6 +3,7 @@
 import type { ProductForLine } from "@crm/core/records/line-items";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icons } from "@/components/ui/icon";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 
 interface ProductHit extends ProductForLine {
@@ -19,6 +20,7 @@ export interface ProductPickerProps {
 
 /** Lookup of active products (ADR 0016 §6): type to search, pick from the list. */
 export function ProductPicker({ value, label, disabled, invalid, onPick }: ProductPickerProps) {
+  const t = useUiTranslations();
   const service = useOptionalClientRecordService();
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -152,7 +154,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
       )}
       {unmatched && !open && !value ? (
         <p role="alert" className="line-items__menu-note">
-          No matching product for "{unmatched}". Choose one from the list.
+          {t("records.lineItems.noMatchingProduct", { name: unmatched })}
         </p>
       ) : null}
     </div>

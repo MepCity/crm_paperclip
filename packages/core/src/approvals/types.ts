@@ -28,7 +28,10 @@ export type ActionKind =
   | "rejected"
   | "delegated"
   | "recalled"
-  | "auto_approved";
+  | "auto_approved"
+  | "record_deleted"
+  | "record_restored"
+  | "record_converted";
 
 const scalar = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]);
 
@@ -103,7 +106,10 @@ const processShape = {
   onReject: z.array(fieldUpdateSchema).max(20).default([]),
 };
 
-export const createProcessSchema = z.object(processShape);
+export const createProcessSchema = z.object({
+  ...processShape,
+  active: z.boolean().default(false),
+});
 /** No defaults here: an omitted field must keep its stored value. */
 export const updateProcessSchema = z.object({
   name: processShape.name.optional(),
@@ -142,6 +148,13 @@ export type ApprovalProcess = {
 
 export type UserRef = { id: string; name: string };
 
+/** Everyone and everything a step may name, for the setup form. */
+export type ApproverOptions = {
+  users: (UserRef & { email: string })[];
+  roles: UserRef[];
+  groups: UserRef[];
+};
+
 export type ApprovalListItem = {
   id: string;
   kind: ProcessKind;
@@ -155,6 +168,8 @@ export type ApprovalListItem = {
   status: RequestStatus;
   submitter: UserRef;
   submittedAt: string;
+  /** How many fields a reviewer checks; zero for approvals. */
+  reviewFieldCount: number;
 };
 
 export type ApprovalDetail = {

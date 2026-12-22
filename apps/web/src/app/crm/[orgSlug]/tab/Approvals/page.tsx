@@ -8,12 +8,12 @@ export const metadata = { title: shellPageTitle.myJobs };
 
 export default async function ApprovalsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
-  await requireOrgContext(orgSlug);
+  const { role } = await requireOrgContext(orgSlug);
   const t = await getUiTranslations();
   return (
     <>
       <PageTitle title={t("shell.my-jobs")} />
-      <MyJobsScreen orgSlug={orgSlug} />
+      <MyJobsScreen orgSlug={orgSlug} isAdmin={role === "admin"} />
     </>
   );
 }

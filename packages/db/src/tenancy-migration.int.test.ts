@@ -35,6 +35,8 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0014_ads.sql",
       "0015_portals.sql",
       "0016_record_store.sql",
+      "0017_approvals_lifecycle.sql",
+      "0018_report_features.sql",
       "0019_organization_time_zone.sql",
       "0022_jobs.sql",
       "0023_activity_automation.sql",

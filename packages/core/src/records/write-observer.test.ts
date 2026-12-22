@@ -247,7 +247,7 @@ describe("record write observer", () => {
       contact: { create: { Last_Name: "Converted" } },
     });
     expect(spy.assertEditable).toHaveBeenCalledWith(
-      expect.objectContaining({ module: "Leads", ids: [created.id], operation: "update" }),
+      expect.objectContaining({ module: "Leads", ids: [created.id], operation: "delete" }),
     );
     const events = spy.afterWrite.mock.calls.map(
       ([event]) => [event.module, event.kind, event.record.id] as const,
@@ -328,5 +328,65 @@ describe("parent delete cascade rights", () => {
     const lone = await records.create("Leads", { ...lead, Last_Name: "Alone" });
     await records.delete("Leads", [lone.id]);
     await expect(records.get("Leads", lone.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("announces every deleted and restored record, cascaded activities and merged duplicates included", async () => {
+    const afterDelete = vi.fn(async () => {});
+    const submit = vi.fn(async () => {});
+    const records = createFixtureRecordService(ctx(), {
+      writeObserver: observer({ afterDelete, submit }),
+    });
+    const parent = await records.create("Leads", lead);
+    const task = await records.create("Tasks", {
+      Subject: "Child",
+      What_Id: null,
+      Who_Id: { module: "Leads", id: parent.id },
+    });
+    await records.delete("Leads", [parent.id]);
+    expect(afterDelete.mock.calls).toEqual([
+      [{ module: "Leads", ids: [parent.id] }],
+      [{ module: "Tasks", ids: [task.id] }],
+    ]);
+    const entry = (await records.recycleBin.list({ module: "Leads" })).entries[0];
+    await records.recycleBin.restore([entry?.id ?? ""]);
+    const both = [
+      { module: "Leads", ids: [parent.id] },
+      { module: "Tasks", ids: [task.id] },
+    ];
+    expect(submit).toHaveBeenCalledWith([], { deleted: both, restored: [] });
+    expect(submit).toHaveBeenLastCalledWith([], {
+      deleted: [],
+      restored: expect.arrayContaining(both),
+    });
+    const duplicate = await records.create("Leads", lead);
+    await records.merge("Leads", { masterId: parent.id, duplicateIds: [duplicate.id], values: {} });
+    expect(afterDelete).toHaveBeenLastCalledWith({ module: "Leads", ids: [duplicate.id] });
+  });
+
+  it("undoes a delete whose follow-up could not be stored", async () => {
+    const records = createFixtureRecordService(ctx(), {
+      writeObserver: observer({
+        submit: async (_events, { deleted }) => {
+          if (deleted.length) throw new WriteObserverFailure("not stored");
+        },
+      }),
+    });
+    const { id } = await records.create("Leads", lead);
+    await expect(records.delete("Leads", [id])).rejects.toThrow("not stored");
+    expect((await records.get("Leads", id)).id).toBe(id);
+    expect((await records.recycleBin.list({ module: "Leads" })).total).toBe(0);
+  });
+
+  it("records an automatic field update as the system, not as the approver's edit", async () => {
+    const context = ctx();
+    const { id } = await createFixtureRecordService(context).create("Leads", lead);
+    const system = createFixtureRecordService(context, { system: true, source: "automation" });
+    await system.update("Leads", id, { Company: "Automatic Co" });
+    const [event] = (await system.history.list("Leads", id, { perPage: 1 })).events;
+    expect(event).toMatchObject({
+      kind: "fields_updated",
+      source: "automation",
+      actor: { id: "system", name: "System" },
+    });
   });
 });

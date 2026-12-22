@@ -23,7 +23,7 @@ import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 
-/** Everything that reacts to a record write, bound to the writing user. */
+/** Everything that reacts to a record write, delete or restore, bound to the acting user. */
 export function recordWriteObserver(ctx: OrgContext): RecordWriteObserver {
   return combineWriteObservers(
     getApprovals().writeObserver(ctx),

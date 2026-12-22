@@ -1,61 +1,32 @@
-// @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { fixtureReportsPort } from "./fixture-port";
+import { afterEach, expect, it, vi } from "vitest";
 import { ReportDetailScreen } from "./report-detail-screen";
 
 afterEach(cleanup);
 
-describe("Report detail", () => {
-  it("renders header, toolbar, nine headings and the empty state", async () => {
-    render(<ReportDetailScreen orgSlug="demo" reportId="sample-report-2" />);
-    expect(await screen.findByRole("heading", { name: "Message engagement summary" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Back to Reports" }).getAttribute("href")).toBe(
-      "/crm/demo/tab/Reports",
-    );
-    for (const name of [
-      "Report information",
-      "Refresh report",
-      "Edit",
-      "Report menu",
-      "Filter",
-      "Filter By Date",
-      "Clear",
-      "Show Details",
-    ]) {
-      expect(screen.getByRole("button", { name })).toBeTruthy();
-    }
-    expect(screen.getByTestId("filter-active-indicator")).toBeTruthy();
-    expect(screen.getByText(/^Updated/)).toBeTruthy();
-    const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("columnheader")).toHaveLength(9);
-    expect(screen.getByText("No Data Found")).toBeTruthy();
-  });
+it("shows a finished text table, reloads it and offers no control without a function", async () => {
+  const getReport = vi.fn(async () => ({
+    id: "summary",
+    name: "Summary",
+    updatedAt: new Date().toISOString(),
+    headings: ["Name", "Count"],
+    rows: [["Spring", "3"]],
+  }));
+  render(<ReportDetailScreen orgSlug="org" reportId="summary" port={{ getReport }} />);
+  expect(await screen.findByRole("cell", { name: "Spring" })).toBeTruthy();
+  expect(document.querySelector("[aria-disabled=true]")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Refresh report" }));
+  expect(getReport).toHaveBeenCalledTimes(2);
+});
 
-  it("renders populated rows from fixture data", async () => {
-    render(<ReportDetailScreen orgSlug="demo" reportId="sample-report-1" />);
-    const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(3);
-    expect(screen.queryByText("No Data Found")).toBeNull();
-  });
-
-  it("refresh re-reads the port", async () => {
-    const getReport = vi.fn(fixtureReportsPort.getReport);
-    render(
-      <ReportDetailScreen
-        orgSlug="demo"
-        reportId="sample-report-1"
-        port={{ ...fixtureReportsPort, getReport }}
-      />,
-    );
-    await screen.findByRole("table");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Refresh report" }));
-    expect(getReport).toHaveBeenCalledTimes(2);
-  });
-
-  it("shows not found for an unknown id", async () => {
-    render(<ReportDetailScreen orgSlug="demo" reportId="nope" />);
-    expect((await screen.findByRole("alert")).textContent).toBe("Report not found.");
-  });
+it("says when the report cannot be read or does not exist", async () => {
+  const port = { getReport: vi.fn().mockRejectedValueOnce(new Error("private")) };
+  render(<ReportDetailScreen orgSlug="org" reportId="x" port={port} />);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Reports could not be loaded.".replace("Reports", "Report"),
+  );
+  cleanup();
+  render(<ReportDetailScreen orgSlug="org" reportId="x" port={port} initialReport={null} />);
+  expect(screen.getByRole("alert").textContent).toBe("Report not found.");
 });

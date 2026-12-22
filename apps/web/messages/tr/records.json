@@ -780,5 +780,39 @@
   "lookup": {
     "unmatched": "\"{text}\" ile eşleşen kayıt yok. {field} için listeden bir kayıt seçin.",
     "noResults": "Kayıt bulunamadı."
+  },
+  "print": {
+    "quoteNumber": "Teklif #{number}",
+    "invoiceNumber": "Fatura #{number}",
+    "validTill": "Geçerlilik Tarihi",
+    "invoiceDate": "Fatura Tarihi",
+    "dueDate": "Vade Tarihi",
+    "accountName": "Firma Adı",
+    "contactName": "Kişi Adı",
+    "billingAddress": "Fatura Adresi",
+    "shippingAddress": "Teslimat Adresi",
+    "noBillingAddress": "Fatura adresi girilmemiş",
+    "noShippingAddress": "Teslimat adresi girilmemiş",
+    "lineItems": "Kalemler",
+    "productName": "Ürün Adı",
+    "quantity": "Miktar",
+    "listPrice": "Liste Fiyatı",
+    "discount": "İndirim",
+    "tax": "Vergi",
+    "total": "Toplam",
+    "subTotal": "Ara Toplam",
+    "adjustment": "Düzeltme",
+    "grandTotal": "Genel Toplam",
+    "terms": "Şartlar ve Koşullar"
+  },
+  "salesSummary": {
+    "leadConversionTime": "Müşteri Adayı Dönüştürme Süresi: {value}",
+    "salesCycleDuration": "Satış Döngüsü Süresi: {value}",
+    "overallSalesDuration": "Toplam Satış Süresi: {value}",
+    "days": "{count} gün",
+    "none": "Yok"
+  },
+  "lineItems": {
+    "noMatchingProduct": "\"{name}\" ile eşleşen ürün yok. Listeden bir ürün seçin."
   }
 }

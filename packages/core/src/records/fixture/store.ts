@@ -3,7 +3,12 @@ import type { InMemorySchemaCoordinator } from "../../customization/coordinator"
 import { RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordHistoryEvent } from "../history";
-import type { RecordWriteEvent, RecordWriteObserver } from "../write-observer";
+import type {
+  RecordMoves,
+  RecordSet,
+  RecordWriteEvent,
+  RecordWriteObserver,
+} from "../write-observer";
 import type { fixtureHistoryReader } from "./history-read";
 import type { FixtureModuleStore } from "./hooks";
 import type { ModuleKanbanState } from "./kanban-views";
@@ -17,7 +22,9 @@ export interface PendingWrites {
   id: string;
   actor: OrgContext;
   writes: readonly RecordWriteEvent[];
-  deletions: readonly { module: string; ids: readonly string[] }[];
+  deletions: readonly RecordSet[];
+  /** Absent in entries stored before restores were announced. */
+  restored?: readonly RecordSet[];
   /** False while the records wait for their approval request; they are locked until then. */
   submitted: boolean;
   /** Failed deliveries to `afterWrite` and `afterDelete`. */
@@ -60,6 +67,11 @@ export interface StorePersistence {
   /** Runs observers outside the caller's transaction and unit. */
   detached<T>(work: () => T): T;
 }
+
+const movesOf = (entry: PendingWrites): RecordMoves => ({
+  deleted: entry.deletions,
+  restored: entry.restored ?? [],
+});
 
 const DELIVERY_ATTEMPTS = 10;
 const RETRY_MS = 5_000;
@@ -151,34 +163,39 @@ export class FixtureStore {
     this.current.events = value;
   }
 
-  /** Whether the record's write still waits for its approval request. */
+  /** Whether the record's write, delete or restore still waits for its approval request. */
   awaitsApproval(recordId: string): boolean {
     for (const entry of this.current.events.values())
-      if (!entry.submitted && entry.writes.some((write) => write.record.id === recordId))
+      if (
+        !entry.submitted &&
+        (entry.writes.some((write) => write.record.id === recordId) ||
+          [...entry.deletions, ...(entry.restored ?? [])].some((set) => set.ids.includes(recordId)))
+      )
         return true;
     return false;
   }
 
   /**
-   * Tells the observer about writes of the running commit, once they are stored. False without
-   * persistence: then the caller notifies it.
+   * Tells the observer about writes, deletes and restores of the running commit, once they are
+   * stored. False without persistence: then the caller notifies it.
    */
   announce(
     observer: RecordWriteObserver,
     actor: OrgContext,
-    writes: PendingWrites["writes"],
-    deletions: PendingWrites["deletions"] = [],
+    writes: readonly RecordWriteEvent[],
+    { deleted, restored }: RecordMoves,
   ): boolean {
     const unit = this.unit();
     if (!unit) return false;
     if (unit.notice && unit.notice.observer !== observer)
       throw new Error("The writes of one commit report to one observer.");
-    const { orgId, orgSlug, orgName, userId, role } = actor;
+    const { orgId, orgSlug, orgName, userId, role, timeZone } = actor;
     const entry = unit.notice?.entry ?? {
       id: crypto.randomUUID(),
-      actor: { orgId, orgSlug, orgName, userId, role },
+      actor: { orgId, orgSlug, orgName, userId, role, ...(timeZone ? { timeZone } : {}) },
       writes: [],
       deletions: [],
+      restored: [],
       submitted: true,
       attempts: 0,
     };
@@ -187,8 +204,9 @@ export class FixtureStore {
       entry: {
         ...entry,
         writes: [...entry.writes, ...writes],
-        deletions: [...entry.deletions, ...deletions],
-        submitted: entry.submitted && !(observer.submit && writes.length),
+        deletions: [...entry.deletions, ...deleted],
+        restored: [...(entry.restored ?? []), ...restored],
+        submitted: entry.submitted && !observer.submit,
       },
     };
     return true;
@@ -236,7 +254,7 @@ export class FixtureStore {
       if (!observer) continue;
       if (!entry.submitted) {
         try {
-          await persistence.detached(async () => observer.submit?.(entry.writes));
+          await persistence.detached(async () => observer.submit?.(entry.writes, movesOf(entry)));
           const events = new Map(this.committed.events).set(entry.id, {
             ...entry,
             submitted: true,
@@ -334,7 +352,7 @@ export class FixtureStore {
     const { persistence } = this;
     if (!persistence) return;
     try {
-      await persistence.detached(async () => observer.submit?.(entry.writes));
+      await persistence.detached(async () => observer.submit?.(entry.writes, movesOf(entry)));
       const events = new Map(after.events).set(entry.id, { ...entry, submitted: true });
       this.committed = { ...after, events };
       return;

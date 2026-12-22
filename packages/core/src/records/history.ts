@@ -8,7 +8,8 @@ export type HistorySource =
   | "cadence"
   | "journey"
   | "recurrence"
-  | "portal";
+  | "portal"
+  | "automation";
 export type HistoryEventKind =
   | "record_created"
   | "fields_updated"

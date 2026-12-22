@@ -31,7 +31,9 @@ afterAll(async () => {
   await admin?.end();
 });
 const setup = async () => {
-  await admin.query("truncate report_definitions,assignment_shells,organization_email_addresses");
+  await admin.query(
+    "truncate report_definitions,report_user_state,assignment_shells,organization_email_addresses",
+  );
   return {
     repository: createPostgresDefinitionRepository(db),
     customization: new InMemoryCustomizationAdapter(fixtureMetadataBaselines()),
@@ -83,6 +85,7 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
       { idempotencyKey: "rls" },
     ),
   );
+  unwrap(await p.reports.setFavorite(context, "rls", true));
   for (const { name } of definitionTableContracts) {
     expect((await pool.query(`select * from ${name}`)).rows).toEqual([]);
     expect(
@@ -101,7 +104,9 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
         ? "(organization_id,name,description,module,columns,idempotency_key,created_by,updated_by) values ($1,'bad','','Leads','[]','bad','actor','actor')"
         : name === "assignment_shells"
           ? "(organization_id,module,name,description,idempotency_key) values ($1,'Leads','bad','','bad')"
-          : "(organization_id,display_name,address_normalized,idempotency_key,created_by) values ($1,'bad','bad@example.test','bad','actor')";
+          : name === "report_user_state"
+            ? "(organization_id,user_id,report_id) values ($1,'actor','bad')"
+            : "(organization_id,display_name,address_normalized,idempotency_key,created_by) values ($1,'bad','bad@example.test','bad','actor')";
     await expect(
       db.withOrg(otherContext, (tx) => tx.query(`insert into ${name} ${insert}`, [context.orgId])),
     ).rejects.toMatchObject({ code: "42501" });

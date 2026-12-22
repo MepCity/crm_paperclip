@@ -780,5 +780,39 @@
   "lookup": {
     "unmatched": "No matching record for \"{text}\". Choose a record for {field} from the list.",
     "noResults": "No records found."
+  },
+  "print": {
+    "quoteNumber": "Quote #{number}",
+    "invoiceNumber": "Invoice #{number}",
+    "validTill": "Valid Till",
+    "invoiceDate": "Invoice Date",
+    "dueDate": "Due Date",
+    "accountName": "Account Name",
+    "contactName": "Contact Name",
+    "billingAddress": "Billing Address",
+    "shippingAddress": "Shipping Address",
+    "noBillingAddress": "No billing address provided",
+    "noShippingAddress": "No shipping address provided",
+    "lineItems": "Line items",
+    "productName": "Product Name",
+    "quantity": "Quantity",
+    "listPrice": "List Price",
+    "discount": "Discount",
+    "tax": "Tax",
+    "total": "Total",
+    "subTotal": "Sub Total",
+    "adjustment": "Adjustment",
+    "grandTotal": "Grand Total",
+    "terms": "Terms & Conditions"
+  },
+  "salesSummary": {
+    "leadConversionTime": "Lead Conversion Time: {value}",
+    "salesCycleDuration": "Sales Cycle Duration: {value}",
+    "overallSalesDuration": "Overall Sales Duration: {value}",
+    "days": "{count} day(s)",
+    "none": "NA"
+  },
+  "lineItems": {
+    "noMatchingProduct": "No matching product for \"{name}\". Choose one from the list."
   }
 }

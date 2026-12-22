@@ -31,7 +31,7 @@ service already offers per-module `afterWrite` hooks
 | In | Out (later ADR if wanted) |
 |---|---|
 | My Jobs page: 4 tabs with counts (Blueprint transitions, Approvals, Reviews, Image validations), Reviews and Approvals lists with filters, review/approval history page, item detail with approve / reject / delegate | Blueprint transitions and image validations: visible tabs with count 0 and their empty state only (no Blueprint feature exists) |
-| Setup > Process management: approval processes (list, create/edit, activate, reorder, delete) and review processes (list, create/edit, delete) | The reference's announced "new view" step builder (spec Q8); scheduled execution (`Cetvel` column shown, always "—") |
+| Setup > Process management: approval processes (list, create/edit, activate, reorder, delete) and review processes (list, create/edit, activate, reorder, delete) | The reference's announced "new view" step builder (spec Q8); scheduled execution (`Cetvel` column shown, always "—") |
 | Feeds wall, post composer, comments, likes, @mentions, follow/unfollow of records and users, wall filters, record feed tab on record detail | Groups as post audiences (ADR 0017 groups exist; posting to a group is later), attachments in posts, polls |
 | One notification store + the top-bar bell panel for mentions, comments on my posts, approval assigned / decided, review assigned / decided | E-mail digests, push |
 
@@ -56,10 +56,10 @@ after. The implementer renumbers on conflict; never edit a merged migration.
 
 | Table | Key columns |
 |---|---|
-| `approval_processes` | `id`, `kind` (`approval`\|`review`), `name`, `module`, `trigger` (`create`\|`edit`\|`create_or_edit`), `criteria jsonb` (ADR 0013 `Condition`), `steps jsonb`, `review_fields jsonb` (review kind only: field api names), `on_approve jsonb`, `on_reject jsonb`, `active bool`, `position int`, audit columns. Unique `(organization_id, kind, module, lower(name))`. |
-| `approval_requests` | `id`, `process_id`, `kind`, `record_module`, `record_id`, `record_label` (name at submit, for lists), `submitter_user_id`, `submitted_at`, `current_step int`, `status` (`pending`\|`approved`\|`rejected`\|`recalled`; review kind uses `waiting_review`\|`in_review`\|`waiting_rereview`\|`rejected`\|`approved`), `decided_at`. Partial unique `(organization_id, record_module, record_id) where status in open states`: at most one open request per record. |
+| `approval_processes` | `id`, `kind` (`approval`\|`review`), `name`, `module`, `trigger` (`create`\|`edit`\|`create_or_edit`), `criteria jsonb` (ADR 0013 `Condition`), `steps jsonb`, `review_fields jsonb` (review kind only: field api names), `on_approve jsonb`, `on_reject jsonb`, `active bool`, `position int`, `deleted_at`, audit columns. Unique `(organization_id, kind, module, lower(name))` among processes that are not deleted. |
+| `approval_requests` | `id`, `process_id`, `kind`, `record_module`, `record_id`, `record_label` (name at submit, for lists), `submitter_user_id`, `submitted_at`, `current_step int`, `status` (`pending`\|`approved`\|`rejected`\|`recalled`; review kind uses `waiting_review`\|`in_review`\|`waiting_rereview`\|`rejected`\|`approved`), `decided_at`, `closed_from_status` (what a record delete closed, for a restore). Partial unique `(organization_id, record_module, record_id) where status in open states`: at most one open request per record. |
 | `approval_request_approvers` | `request_id`, `step int`, `user_id`, `state` (`pending`\|`approved`\|`rejected`\|`delegated`\|`skipped`), `delegated_from_user_id`. PK `(organization_id, request_id, step, user_id)`. Index `(organization_id, user_id, state)` for the queue. |
-| `approval_actions` | history: `id`, `request_id`, `step`, `actor_user_id` (null = system), `action` (`submitted`\|`approved`\|`rejected`\|`delegated`\|`recalled`\|`auto_approved`), `comment`, `target_user_id`, `acted_at`. Append-only (no update/delete grant). |
+| `approval_actions` | history: `id`, `request_id`, `step`, `actor_user_id` (null = system), `action` (`submitted`\|`approved`\|`rejected`\|`delegated`\|`recalled`\|`auto_approved`\|`record_deleted`\|`record_restored`\|`record_converted`), `comment`, `target_user_id`, `acted_at`. Append-only (no update/delete grant). |
 | `notifications` | `id`, `recipient_user_id`, `kind` (`mention`\|`post_comment`\|`post_like`\|`followed_update`\|`approval_assigned`\|`approval_decided`\|`review_assigned`\|`review_decided`), `actor_user_id`, `subject jsonb` (ids only: post/comment/request, record module + id), `created_at`, `seen_at`, `read_at`. Index `(organization_id, recipient_user_id, created_at desc)`. |
 
 `steps` JSON (validated by Zod in core): ordered
@@ -139,7 +139,14 @@ Rules (all enforced server-side in the services; UI hides per ADR 0017 §8):
 5. **Record lock**: while a request is open, edits of the record are refused
    with 409 `record_locked_for_approval` except for administrators and the
    current approvers (decided; reference documentation describes a lock).
-   Delete of a locked record is refused for everyone but administrators.
+   Delete of a locked record is refused for everyone but administrators, and so
+   are convert and merge, because both remove the record.
+7. **Records that go away**: deleting a record recalls its open request
+   (`record_deleted`); restoring it reopens that request at the same step
+   (`record_restored`), unless the record already has another one. Converting a
+   lead closes its request (`record_converted`) and a converted lead opens none.
+8. **Deleting a process**: refused with 409 while it has open requests.
+   Otherwise the row is marked deleted, so finished requests keep their history.
 6. **Setup**: process create/edit/reorder/activate/delete =
    `admin.processManagement` (until ADR 0017 enforcement lands:
    `memberships.role = 'admin'`, then the D2 registry test migrates it).
@@ -202,6 +209,7 @@ reference's paths (Module 2+ rule; MEP-1452 decision).
 | `POST /crm/v2.2/approvals/{id}/actions/{approve\|reject\|delegate\|recall}` | `{ comment?, targetUserId? }` |
 | `GET /crm/v2.2/approvals/history?type=&module=&user=&action=&from=&to=&cursor=` and `GET …/history/meta` | review logs page and its filter options |
 | `GET/POST /crm/v2.1/settings/approval_processes`, `GET/PATCH/DELETE …/{id}`, `POST …/actions/reorder` | setup (same for `review_processes`) |
+| `GET /crm/v2.1/settings/approval_processes/actions/options` | users, roles and groups a step may name |
 | `GET /crm/v2.2/feeds?filter=all\|followed\|mine&module=&cursor=` | wall |
 | `GET /crm/v2.2/feeds/records/{module}/{id}?cursor=` | record feed tab |
 | `POST /crm/v2.2/feeds/posts`, `PATCH/DELETE …/posts/{id}`, `POST …/posts/{id}/comments`, `PATCH/DELETE /crm/v2.2/feeds/comments/{id}` | posts and comments |

@@ -15,6 +15,18 @@ export interface RecordWriteEvent {
   label: string;
 }
 
+/** Records of one module that left or came back in one commit. */
+export interface RecordSet {
+  module: string;
+  ids: readonly string[];
+}
+
+/** What one commit moved into the recycle bin, and out of it. */
+export interface RecordMoves {
+  deleted: readonly RecordSet[];
+  restored: readonly RecordSet[];
+}
+
 /**
  * Cross-module hook on the record write path (ADR 0018 §5). One generic observer
  * serves every module; it is not a per-module hook.
@@ -27,19 +39,20 @@ export interface RecordWriteObserver {
     operation: "update" | "delete";
   }): Promise<void>;
   /**
-   * Work that is a condition of the write (the approval request). Receives all writes of one
-   * commit, stores all of its work or none, and must not use the record service: the
+   * Work that is a condition of the write (the approval request). Receives all writes, deletes
+   * and restores of one commit, in the order of the commits, stores all of its work or none, and must not use the record service: the
    * organization's other writes wait for it and readers do not see the records yet. When it
    * throws, the writes are undone and the caller gets the error (fail closed). At most one of
    * the combined observers may have it.
    */
-  submit?(events: readonly RecordWriteEvent[]): Promise<void>;
+  submit?(events: readonly RecordWriteEvent[], moves: RecordMoves): Promise<void>;
   /** Runs after the write is visible. A failure is logged and never refuses the write. */
   afterWrite(event: RecordWriteEvent): Promise<void>;
   /**
-   * Runs after records are deleted.
+   * Runs after records are deleted, including the activities a parent delete removes and the
+   * duplicates a merge removes. A failure is logged and never refuses the delete.
    */
-  afterDelete?(event: { module: string; ids: readonly string[] }): Promise<void>;
+  afterDelete?(event: RecordSet): Promise<void>;
 }
 
 export function combineWriteObservers(
@@ -49,7 +62,7 @@ export function combineWriteObservers(
   const [submitter, ...others] = active.filter((o) => o.submit);
   if (others.length) throw new Error("Only one write observer can be a condition of the write.");
   return {
-    ...(submitter ? { submit: async (events) => submitter.submit?.(events) } : {}),
+    ...(submitter ? { submit: async (events, moves) => submitter.submit?.(events, moves) } : {}),
     async assertEditable(input) {
       for (const o of active) {
         await o.assertEditable(input);

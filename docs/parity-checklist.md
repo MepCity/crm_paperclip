@@ -1712,6 +1712,20 @@ reference mutation is evidenced. U1–U7 remain research questions rather than
 approved product behaviour. First recommended implementation slice is the
 observed read-only Reports list only, pending UI Lead review.
 
+### Module 13 — Working reports
+
+The Reports list and report pages are functional: search, categories, folders,
+favourites and last views per person, clone, delete and restore; reports on all
+14 record modules with nested groups, summaries, sorting and conditions; CSV and
+spreadsheet export "as shown" or "details only". Known gaps:
+
+- Scheduled report mails do not exist; the category is shown and stays empty.
+- Per-message metrics (opened, clicked, bounced, replied, …) are not recorded.
+  Ready-made outreach reports leave these columns empty and say so.
+- Records hold no currency of their own; amounts are in the home currency.
+- Joined modules and matrix reports are not offered. Sharing is organization-wide:
+  "Shared Reports" lists the reports other people created.
+
 ### Module 13 — R2 evidence audit and accepted access gaps (MEP-1224)
 
 Source: R2 section of `research/specs/reports.md`; UI Lead closure decision

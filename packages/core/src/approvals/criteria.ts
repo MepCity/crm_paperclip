@@ -1,3 +1,5 @@
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
+import { isAllDayValue } from "../records/activities";
 import type { Criteria, FieldValue } from "../records/contract";
 import type { ProcessCondition } from "./types";
 
@@ -31,6 +33,25 @@ function sameValue(actual: unknown, expected: unknown): boolean {
   return text(actual).toLowerCase() === text(expected).toLowerCase();
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A condition with a calendar day compares a date-time by its day in the zone, like list filters. */
+function comparable(fields: Fields, field: string, expected: unknown, timeZone: string): unknown {
+  const actual = fields[field];
+  const days = Array.isArray(expected) ? expected : [expected];
+  if (
+    typeof actual !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T/.test(actual) ||
+    !Number.isFinite(Date.parse(actual)) ||
+    days.length === 0 ||
+    !days.every((day) => typeof day === "string" && DATE_ONLY.test(day))
+  )
+    return actual;
+  return isAllDayValue({ id: "", fields }, field)
+    ? actual.slice(0, 10)
+    : zonedDay(new Date(actual), timeZone);
+}
+
 function compareNumbers(actual: unknown, expected: unknown): number | null {
   const a = typeof actual === "number" ? actual : Number(text(actual));
   const b = typeof expected === "number" ? expected : Number(text(expected));
@@ -43,9 +64,13 @@ function compareNumbers(actual: unknown, expected: unknown): number | null {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-function leaf(fields: Fields, node: Extract<Criteria, { field: string }>): boolean {
-  const actual = fields[node.field];
+function leaf(
+  fields: Fields,
+  node: Extract<Criteria, { field: string }>,
+  timeZone: string,
+): boolean {
   const expected = node.value;
+  const actual = comparable(fields, node.field, expected, timeZone);
   if (typeof expected === "object" && expected !== null && !Array.isArray(expected)) {
     // Date tokens are not evaluated by the approval engine; they never match.
     return false;
@@ -96,14 +121,24 @@ function leaf(fields: Fields, node: Extract<Criteria, { field: string }>): boole
   }
 }
 
-export function matchesCriteria(fields: Fields, criteria: Criteria): boolean {
+export function matchesCriteria(
+  fields: Fields,
+  criteria: Criteria,
+  timeZone = DEFAULT_ORGANIZATION_TIME_ZONE,
+): boolean {
   if ("groupOperator" in criteria) {
-    const results = criteria.group.map((child) => matchesCriteria(fields, child));
+    const results = criteria.group.map((child) => matchesCriteria(fields, child, timeZone));
     return criteria.groupOperator === "and" ? results.every(Boolean) : results.some(Boolean);
   }
-  return leaf(fields, criteria);
+  return leaf(fields, criteria, timeZone);
 }
 
-export function matchesCondition(fields: Fields, condition: ProcessCondition): boolean {
-  return condition.kind === "all_records" ? true : matchesCriteria(fields, condition.criteria);
+export function matchesCondition(
+  fields: Fields,
+  condition: ProcessCondition,
+  timeZone?: string,
+): boolean {
+  return condition.kind === "all_records"
+    ? true
+    : matchesCriteria(fields, condition.criteria, timeZone);
 }

@@ -36,34 +36,23 @@ async function deleteUnlockedEvents(page: Page, orgSlug: string): Promise<void> 
   expect(response.status()).toBeLessThan(300);
 }
 
-test("Report detail: header, toolbar, empty and populated tables, back", async ({ page }) => {
+test("Report detail: metrics without data are named, every control works, back", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1470, height: 900 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-2`);
+  const report = page.getByRole("region", { name: "Report detail" });
+  await expect(report.getByRole("heading", { name: "Message engagement summary" })).toBeVisible();
+  await expect(report.locator("[aria-disabled=true]")).toHaveCount(0);
   await expect(
-    page
-      .getByRole("region", { name: "Report detail" })
-      .getByRole("heading", { name: "Message engagement summary" }),
+    report.getByText(/This application does not record: Bounced, Tracked/),
   ).toBeVisible();
-  for (const name of ["Edit", "Filter", "Filter By Date", "Clear", "Show Details"]) {
-    await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-  }
   const table = page.getByRole("table");
   await expect(table.getByRole("columnheader")).toHaveCount(9);
-  await expect(table.getByRole("row").first()).toBeVisible();
-  if (process.env.REPORT_SHOT_DIR)
-    await page.screenshot({ path: `${process.env.REPORT_SHOT_DIR}/report-detail-empty.png` });
-  await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-1`);
-  await expect(table.getByRole("columnheader")).toHaveCount(9);
-  await expect(table.getByRole("row").first()).toBeVisible();
-  if (process.env.REPORT_SHOT_DIR)
-    await page.screenshot({ path: `${process.env.REPORT_SHOT_DIR}/report-detail-populated.png` });
   await page.getByRole("button", { name: "Refresh report" }).click();
-  await expect(table.getByRole("row").first()).toBeVisible();
+  await expect(table.getByRole("row").nth(1)).toBeVisible();
   await page.getByRole("link", { name: "Back to Reports" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/tab/Reports`);
 });
@@ -84,7 +73,7 @@ test("Report detail over a module with no records displays empty-result state", 
       .getByRole("heading", { name: "Lead meeting summary" }),
   ).toBeVisible();
   const table = page.getByRole("table");
-  await expect(table.getByRole("columnheader")).toHaveCount(5);
+  await expect(table.getByRole("columnheader")).toHaveCount(6);
   await expect(table.getByRole("row")).toHaveCount(1);
   await expect(page.getByText("No Data Found")).toBeVisible();
 });
@@ -106,6 +95,7 @@ test("Report detail over a module with seeded records displays formatted values"
 
   await createRecord(page, org.slug, "Campaigns", {
     Campaign_Name: "Synthetic Outreach Campaign",
+    Type: "Email",
     Num_sent: "2500",
     Expected_Response: "350",
     Budgeted_Cost: 12500,
@@ -113,14 +103,13 @@ test("Report detail over a module with seeded records displays formatted values"
   });
 
   // Verify meeting report formatted dates and text
-  await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-8`);
+  await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-9`);
   const meetingRow = page.getByRole("row").filter({ hasText: "Quarterly Strategy Review" });
   await expect(meetingRow).toBeVisible();
   await expect(meetingRow.getByRole("cell").nth(0)).toHaveText("Quarterly Strategy Review");
-  await expect(meetingRow.getByRole("cell").nth(2)).toContainText("Jun 15, 2030");
-  await expect(meetingRow.getByRole("cell").nth(2)).toContainText("12:00 PM");
-  await expect(meetingRow.getByRole("cell").nth(3)).toContainText("Jun 15, 2030");
-  await expect(meetingRow.getByRole("cell").nth(3)).toContainText("1:30 PM");
+  // The company settings decide pattern, separators and time zone, as on record pages.
+  await expect(meetingRow.getByRole("cell").nth(2)).toHaveText("15.06.2030 9:00 AM");
+  await expect(meetingRow.getByRole("cell").nth(3)).toHaveText("15.06.2030 10:30 AM");
   await expect(meetingRow.getByRole("cell").nth(4)).toHaveText("Conference Room Alpha");
 
   // Verify outreach report formatted numbers
@@ -128,10 +117,10 @@ test("Report detail over a module with seeded records displays formatted values"
   const outreachRow = page.getByRole("row").filter({ hasText: "Synthetic Outreach Campaign" });
   await expect(outreachRow).toBeVisible();
   await expect(outreachRow.getByRole("cell").nth(0)).toHaveText("Synthetic Outreach Campaign");
-  await expect(outreachRow.getByRole("cell").nth(1)).toHaveText("2,500");
-  await expect(outreachRow.getByRole("cell").nth(2)).toHaveText("350");
-  await expect(outreachRow.getByRole("cell").nth(3)).toHaveText("12,500");
-  await expect(outreachRow.getByRole("cell").nth(4)).toHaveText("9,800");
+  await expect(outreachRow.getByRole("cell").nth(1)).toHaveText("2.500");
+  // Costs and expected answers are not message statistics: untracked metrics stay empty.
+  for (let index = 2; index < 9; index++)
+    await expect(outreachRow.getByRole("cell").nth(index)).toHaveText("—");
 });
 
 test("Report detail respects tenant scope: records from another organization do not appear", async ({
@@ -144,6 +133,7 @@ test("Report detail respects tenant scope: records from another organization do 
   const org1 = await createOrganization(page);
   await createRecord(page, org1.slug, "Campaigns", {
     Campaign_Name: "Confidential Org1 Campaign",
+    Type: "Email",
     Num_sent: "500",
   });
 
