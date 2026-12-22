@@ -1,4 +1,5 @@
 import type { ModuleListScreenConfig } from "@/components/records/list/module-list-screen";
+import { english } from "@/i18n/catalogs";
 import {
   moduleCreatePath,
   moduleDraftsPath,
@@ -56,30 +57,40 @@ export const productsListPageConfig: ModuleListScreenConfig = {
   cellCurrencyCode: PRODUCTS_LIST_CURRENCY_CODE,
   rowEditLink: true,
   zeroState: {
-    description: "Products refer to goods or services sold or procured by an organization.",
+    description: english.commerce.products.zeroDescription,
     createLabel: "Create",
     importLabel: "Import",
     importLaterModule: "M6",
   },
   inventory: {
     createItems: [
-      { id: "import", label: "Import Products", laterModule: "M6", onAction: () => {} },
+      {
+        id: "import",
+        label: english.records.transfer.importItem.Products,
+        laterModule: "M6",
+        onAction: () => {},
+      },
     ],
     actions: [
-      { id: "mass-transfer", label: "Mass Transfer" },
-      { id: "mass-delete", label: "Mass Delete" },
-      { id: "mass-update", label: "Mass Update" },
-      { id: "tags", label: "Manage Tags" },
-      { id: "drafts", label: "Drafts" },
-      { id: "export", label: "Export Products" },
-      { id: "sheet", label: "Sheet view", laterModule: "P3" },
+      { id: "mass-transfer", label: english.records.chrome.massTransfer },
+      { id: "mass-delete", label: english.records.actions.massDelete },
+      { id: "mass-update", label: english.records.actions.massUpdate },
+      { id: "tags", label: english.records.actions.manageTags },
+      { id: "drafts", label: english.records.chrome.drafts },
+      { id: "export", label: english.records.transfer.exportItem.Products },
+      { id: "sheet", label: english.records.chrome.sheetView, laterModule: "P3" },
       {
         id: "print",
-        label: "Print View",
+        label: english.records.chrome.printView,
         submenuIndicator: true,
         submenu: [
-          { id: "print-default", label: "Print Default view", laterModule: "M6" },
-          { id: "print-canvas", label: "Print Using Canvas", laterModule: "M6", accent: true },
+          { id: "print-default", label: english.records.chrome.printDefault, laterModule: "M6" },
+          {
+            id: "print-canvas",
+            label: english.records.chrome.printCanvas,
+            laterModule: "M6",
+            accent: true,
+          },
         ],
       },
     ],

@@ -1,4 +1,5 @@
 import type { ModuleListScreenConfig } from "@/components/records/list/module-list-screen";
+import { english } from "@/i18n/catalogs";
 import {
   moduleCreatePath,
   moduleListCustomPath,
@@ -8,10 +9,9 @@ import {
 import { quotesFilterGroups } from "./list-filters";
 
 export const QUOTES_LIST_CURRENCY_CODE = "TRY";
-export const QUOTES_EMPTY_HEADING = "Manage customer quotes";
+export const QUOTES_EMPTY_HEADING = english.commerce.quotes.emptyHeading;
 export const QUOTES_EMPTY_TEXT = "No Quotes found.";
-export const QUOTES_EMPTY_DESCRIPTION =
-  "Quotes are agreements to deliver the requested products at an agreed price within a time frame.";
+export const QUOTES_EMPTY_DESCRIPTION = english.commerce.quotes.emptyDescription;
 
 /** Interim: Sort By contents were not observable (empty reference list); field labels from metadata. */
 export const QUOTES_SORT_FIELD_LABELS = [
@@ -43,12 +43,12 @@ export const quotesListPageConfig: ModuleListScreenConfig = {
   badgeColumn: false,
   inventory: {
     actions: [
-      { id: "mass-transfer", label: "Mass Transfer" },
-      { id: "mass-delete", label: "Mass Delete" },
-      { id: "mass-update", label: "Mass Update" },
-      { id: "tags", label: "Manage Tags" },
-      { id: "export", label: "Export Quotes" },
-      { id: "print", label: "Print View", submenuIndicator: true },
+      { id: "mass-transfer", label: english.records.chrome.massTransfer },
+      { id: "mass-delete", label: english.records.actions.massDelete },
+      { id: "mass-update", label: english.records.actions.massUpdate },
+      { id: "tags", label: english.records.actions.manageTags },
+      { id: "export", label: english.commerce.labels.exportQuotes },
+      { id: "print", label: english.records.chrome.printView, submenuIndicator: true },
     ],
   },
   paths: {

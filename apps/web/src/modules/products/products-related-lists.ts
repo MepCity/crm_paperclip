@@ -17,8 +17,8 @@ import type {
 export const productsRelatedListRail: RelatedListRailChromeDefinition = {
   organizeAriaLabel: "Organize Products Details",
   linksGroup: {
-    title: "Links",
-    addLink: { id: "add-link", label: "Add Link", moduleKey: "M11" },
+    title: english.metadata.relatedLists.links,
+    addLink: { id: "add-link", label: english.metadata.relatedLists.addLink, moduleKey: "M11" },
   },
 };
 
@@ -31,14 +31,14 @@ function activityColumns(
       id: `${prefix}-tasks`,
       title: `${word} Tasks`,
       count: 0,
-      emptyText: "No records found",
+      emptyText: english.records.chrome.noRecords,
       icon: Icons.check,
     },
     {
       id: `${prefix}-meetings`,
       title: `${word} Meetings`,
       count: 0,
-      emptyText: "No records found",
+      emptyText: english.records.chrome.noRecords,
       icon: Icons.calendar,
     },
   ];
@@ -46,17 +46,22 @@ function activityColumns(
 
 function viewControls(suffix: "open" | "closed") {
   return [
-    { id: `column-view-${suffix}`, label: "Column View", type: "select", moduleKey: "M5" },
+    {
+      id: `column-view-${suffix}`,
+      label: english.records.chrome.columnView,
+      type: "select",
+      moduleKey: "M5",
+    },
     {
       id: `table-plus-${suffix}`,
-      label: "Customize",
+      label: english.work.labels.customize,
       type: "icon-button",
       moduleKey: "M11",
       icon: Icons.tablePlus,
     },
     {
       id: `expand-${suffix}`,
-      label: "Expand",
+      label: english.work.labels.expand,
       type: "icon-button",
       moduleKey: "M5",
       icon: Icons.diagonalExpand,
@@ -67,51 +72,56 @@ function viewControls(suffix: "open" | "closed") {
 export const productsRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "connected-records",
-    title: "Connected Records",
+    title: english.metadata.relatedLists.connectedRecords,
     moduleKey: "P3",
     order: 1,
     targetId: "related-list-connected-records",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "notes",
     renderBody: notesCardBody("Products"),
-    title: "Notes",
+    title: english.metadata.relatedLists.notes,
     moduleKey: "M2",
     order: 2,
     targetId: "related-list-notes",
     railAction: { id: "notes-add", label: english.common.actions.add, onAction: openNotesComposer },
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "attachments",
     renderCard: attachmentsCard("Products"),
-    title: "Attachments",
+    title: english.metadata.relatedLists.attachments,
     moduleKey: "M8",
     order: 3,
     targetId: "related-list-attachments",
     upperControls: [
       { id: "attach", label: english.records.attachments.attach, type: "split-button" },
     ],
-    emptyStateText: "No Attachment",
+    emptyStateText: english.records.chrome.noAttachment,
   },
   {
     id: "price-books",
-    title: "Price Books",
+    title: english.metadata.relatedLists.priceBooks,
     moduleKey: "P2",
     order: 4,
     targetId: "related-list-price-books",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "open-activities",
     renderBody: parentActivitiesBody("Products", "open"),
-    title: "Open Activities",
+    title: english.metadata.relatedLists.openActivities,
     moduleKey: "M5",
     order: 7,
     targetId: "related-list-open-activities",
     upperControls: [
-      { id: "add-new", label: "Add New", type: "split-button", moduleKey: "M5" },
+      {
+        id: "add-new",
+        label: english.records.chrome.addNew,
+        type: "split-button",
+        moduleKey: "M5",
+      },
       ...viewControls("open"),
     ],
     activityColumns: activityColumns("open"),
@@ -119,7 +129,7 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "closed-activities",
     renderBody: parentActivitiesBody("Products", "closed"),
-    title: "Closed Activities",
+    title: english.metadata.relatedLists.closedActivities,
     moduleKey: "M5",
     order: 11,
     targetId: "related-list-closed-activities",
@@ -170,11 +180,11 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
             quoteRecordPath: (id) => recordPath("Quotes", id),
           })
         : undefined,
-    title: "Quotes",
+    title: english.metadata.relatedLists.quotes,
     moduleKey: "P2",
     order: 14,
     targetId: "related-list-quotes",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "invoices",
@@ -185,11 +195,11 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
             invoiceRecordPath: (id) => recordPath("Invoices", id),
           })
         : undefined,
-    title: "Invoices",
+    title: english.metadata.relatedLists.invoices,
     moduleKey: "P2",
     order: 15,
     targetId: "related-list-invoices",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   ...(["Contacts", "Leads", "Deals", "Accounts"] as const).map((module, index) =>
     linkedRecordsList("Products", module, 16 + index),

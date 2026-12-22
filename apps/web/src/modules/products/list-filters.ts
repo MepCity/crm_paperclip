@@ -2,6 +2,7 @@ import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import type { ModuleKey } from "@/components/ui/later-module";
+import { english } from "@/i18n/catalogs";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
 import { relatedModuleGroup } from "../related-module-group";
 import type { ModuleScreenDefinition } from "../types";
@@ -112,7 +113,7 @@ export function buildProductsFilterGroups(input: Input): readonly FilterGroup[] 
   return [
     {
       id: "system",
-      label: "System Defined Filters",
+      label: english.records.filter.systemDefined,
       items: systemRows.map(([label, moduleKey], index) => ({
         id: `system-${index}`,
         label,
@@ -137,11 +138,11 @@ export function buildProductsFilterGroups(input: Input): readonly FilterGroup[] 
               ],
               systemOptions: {
                 relatedModules: [
-                  { id: "Notes", label: "Notes" },
-                  { id: "Attachments", label: "Attachments" },
-                  { id: "Tasks", label: "Tasks" },
-                  { id: "Events", label: "Meetings" },
-                  { id: "Calls", label: "Calls" },
+                  { id: "Notes", label: english.metadata.relatedLists.notes },
+                  { id: "Attachments", label: english.metadata.relatedLists.attachments },
+                  { id: "Tasks", label: english.metadata.modules.Tasks.plural },
+                  { id: "Events", label: english.metadata.modules.Events.plural },
+                  { id: "Calls", label: english.metadata.modules.Calls.plural },
                 ],
               },
             }),
@@ -149,7 +150,7 @@ export function buildProductsFilterGroups(input: Input): readonly FilterGroup[] 
     },
     {
       id: "fields",
-      label: "Filter By Fields",
+      label: english.records.filter.byFields,
       items: [...initialFieldLabels, ...remaining].map((label, index) => {
         const field = labels.get(label);
         const definition = field ? editor(field, input) : undefined;

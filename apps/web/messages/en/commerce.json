@@ -1,1 +1,21 @@
-{}
+{
+  "labels": {
+    "exportQuotes": "Export Quotes",
+    "exportInvoices": "Export Invoices"
+  },
+  "products": {
+    "zeroDescription": "Products refer to goods or services sold or procured by an organization."
+  },
+  "quotes": {
+    "convertTitle": "Convert Quote",
+    "convertMessage": "Are you sure you want to convert this Quote to an Invoice?",
+    "conversionFailed": "Conversion failed",
+    "conversionUnsupported": "Quote conversion is not supported.",
+    "emptyHeading": "Manage customer quotes",
+    "emptyDescription": "Quotes are agreements to deliver the requested products at an agreed price within a time frame."
+  },
+  "invoices": {
+    "emptyHeading": "Create Invoices",
+    "emptyDescription": "Invoices are bills issued by a seller for goods or services at the time of delivery."
+  }
+}
