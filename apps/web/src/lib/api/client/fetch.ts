@@ -13,6 +13,27 @@ export type ApiFetchOptions = {
 
 export type ApiFetchFn = (path: string, options?: ApiFetchOptions) => Promise<unknown>;
 
+/**
+ * Writes whose body stays under this size are sent with `keepalive`, so a save that is under way
+ * when the page is reloaded or closed still reaches the server. Browsers cap the bodies of all
+ * pending keepalive requests together at 64 KiB; larger bodies and uploads are sent as before.
+ */
+export const KEEPALIVE_BODY_LIMIT = 60 * 1024;
+
+/** Body bytes of keepalive requests still pending; a request over the shared cap would fail. */
+let pendingKeepaliveBytes = 0;
+
+/** Bytes to reserve for a keepalive write, or `null` when it goes as an ordinary request. */
+function keepaliveBytes(method: string, json: string | undefined, form: FormData | undefined) {
+  if (form) return null;
+  const upper = method.toUpperCase();
+  if (upper === "GET" || upper === "HEAD") return null;
+  const bytes = json === undefined ? 0 : new TextEncoder().encode(json).byteLength;
+  return bytes < KEEPALIVE_BODY_LIMIT && pendingKeepaliveBytes + bytes < KEEPALIVE_BODY_LIMIT
+    ? bytes
+    : null;
+}
+
 function redirectToSignIn(): void {
   if (typeof window === "undefined") return;
   const next = `${window.location.pathname}${window.location.search}`;
@@ -28,13 +49,22 @@ export async function apiFetch(
   const { method = "GET", body, form, signal } = options;
   const headers = new Headers({ [CRM_ORG_HEADER]: orgSlug });
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  const response = await fetch(path, {
-    method,
-    credentials: "same-origin",
-    headers,
-    signal,
-    ...(form ? { body: form } : body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  const json = form || body === undefined ? undefined : JSON.stringify(body);
+  const reserved = keepaliveBytes(method, json, form);
+  if (reserved !== null) pendingKeepaliveBytes += reserved;
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers,
+      signal,
+      ...(reserved === null ? {} : { keepalive: true }),
+      ...(form ? { body: form } : json === undefined ? {} : { body: json }),
+    });
+  } finally {
+    if (reserved !== null) pendingKeepaliveBytes -= reserved;
+  }
   if (response.status === 204) return null;
   const text = await response.text();
   let parsed: unknown = null;
