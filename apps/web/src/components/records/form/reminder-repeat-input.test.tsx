@@ -9,7 +9,11 @@ import { RepeatInput } from "./repeat-input";
 
 afterEach(cleanup);
 
-function setup(Input: typeof ReminderInput | typeof RepeatInput, initial: FieldValue = null) {
+function setup(
+  Input: typeof ReminderInput | typeof RepeatInput,
+  initial: FieldValue = null,
+  dueDate?: string | null,
+) {
   const change = vi.fn();
   function Harness() {
     const [value, setValue] = useState<FieldValue>(initial);
@@ -17,6 +21,7 @@ function setup(Input: typeof ReminderInput | typeof RepeatInput, initial: FieldV
       <Input
         label="Example"
         value={value}
+        dueDate={dueDate}
         onChange={(next) => {
           setValue(next);
           change(next);
@@ -40,7 +45,7 @@ describe("ReminderInput", () => {
   test("stores the day, the time, the repetition and the way of notifying", async () => {
     const { user, last, choose } = setup(ReminderInput);
     await user.click(screen.getByRole("switch", { name: "Example" }));
-    expect(last()).toEqual({ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P0D;TIME=09:00" });
+    await choose("Notify by", "Pop-up");
     await choose("^Remind", "2 days before");
     const time = screen.getByRole("textbox", { name: "Time" });
     await user.clear(time);
@@ -53,6 +58,40 @@ describe("ReminderInput", () => {
     expect(last()).toEqual({ ALARM: "FREQ=DAILY;ACTION=EMAIL;TRIGGER=-P2D;TIME=14:30" });
     await user.click(screen.getByRole("switch", { name: "Example" }));
     expect(last()).toBeNull();
+  });
+
+  test("starts by email on the due day at the coming quarter hour, and says email is not sent", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T09:05:30Z") });
+    try {
+      const { user, last } = setup(ReminderInput, null, "2026-12-24");
+      await user.click(screen.getByRole("switch", { name: "Example" }));
+      const stored = String((last() as { ALARM: string }).ALARM);
+      expect(stored).toMatch(/^FREQ=NONE;ACTION=EMAIL;TRIGGER=DATE-TIME:2026-12-24T/);
+      expect(new Date(stored.split("DATE-TIME:")[1] ?? "").toISOString()).toBe(
+        "2026-12-24T09:15:00.000Z",
+      );
+      expect(screen.getByText(/No mail account is connected/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Repeat reminder/ })).toBeTruthy();
+      cleanup();
+      // Due today: the coming quarter hour itself, also just before midnight.
+      vi.setSystemTime(new Date("2026-12-10T20:50:00Z"));
+      const today = setup(ReminderInput, null, "2026-12-10");
+      await today.user.click(screen.getByRole("switch", { name: "Example" }));
+      expect(today.last()).toEqual({
+        ALARM: "FREQ=NONE;ACTION=EMAIL;TRIGGER=DATE-TIME:2026-12-10T21:00:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("without a due date there is only a date, a time and the way of notifying", async () => {
+    const { user, last } = setup(ReminderInput, null, null);
+    await user.click(screen.getByRole("switch", { name: "Example" }));
+    expect(String((last() as { ALARM: string }).ALARM)).toContain("TRIGGER=DATE-TIME:");
+    expect(screen.queryByRole("button", { name: /^Remind/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Repeat reminder/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Notify by/ })).toBeTruthy();
   });
 
   test("an unfinished date is reported instead of dropping the reminder", async () => {

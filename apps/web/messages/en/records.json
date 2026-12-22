@@ -368,12 +368,18 @@
     "P1D": "1 day before",
     "P2D": "2 days before",
     "none": "None",
+    "numbered": "{label} {number}",
     "channel": "Delivery channel",
     "channels": {
       "EMAIL": "Email",
       "POPUP": "Pop-up",
       "EMAILANDPOPUP": "Email and pop-up"
     }
+  },
+  "noteScope": {
+    "label": "Notes to show",
+    "all": "All Modules",
+    "accounts": "Only Accounts"
   },
   "utilities": {
     "addANote": "Add a note",
@@ -501,8 +507,7 @@
     "editMemberStatus": "Edit Member Status",
     "memberStatus": "Member Status",
     "removeCampaign": "Remove Campaign",
-    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?",
-    "showAllNotes": "Show all Notes"
+    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?"
   },
   "transfer": {
     "recordId": "Record Id",
@@ -705,6 +710,7 @@
     "detailsCounts": "Counts"
   },
   "reminder": {
+    "mailHint": "No mail account is connected: the reminder arrives as a pop-up, not by email.",
     "when": "Remind",
     "time": "Time",
     "repeat": "Repeat reminder",

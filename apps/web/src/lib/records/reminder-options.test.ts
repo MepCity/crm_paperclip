@@ -3,6 +3,7 @@ import { describe, expect, it, test } from "vitest";
 import {
   REMINDER_OFFSETS,
   reminderChannelOf,
+  reminderCount,
   reminderOffsetOf,
   reminderValue,
 } from "./reminder-options";
@@ -102,4 +103,16 @@ test("changing a control preserves other alarm parameters and additional reminde
     value[1],
   ]);
   expect(value[0]?.ALARM).toContain("ACTION=LEGACY");
+});
+
+test("adds, changes and takes out the second reminder on its own", () => {
+  const one = reminderValue("PT15M", "POPUP");
+  const two = reminderValue("P1D", "POPUP", one, 1);
+  expect(reminderCount(two)).toBe(2);
+  expect([reminderOffsetOf(two), reminderOffsetOf(two, 1)]).toEqual(["PT15M", "P1D"]);
+  const mailed = reminderValue("PT1H", "EMAIL", two, 1);
+  expect([reminderChannelOf(mailed), reminderChannelOf(mailed, 1)]).toEqual(["POPUP", "EMAIL"]);
+  expect(reminderValue(null, "", two, 1)).toEqual(one);
+  expect(reminderOffsetOf(reminderValue(null, "", two))).toBe("P1D");
+  expect(reminderValue(null, "", one)).toBeNull();
 });

@@ -1,6 +1,6 @@
 import { ValidationError } from "../../errors";
 import { wallClockAsUtc, zonedDay } from "../../format";
-import { compareText, containsText, foldCase, sameText } from "../../text";
+import { compareText, containsText, foldCase, sameText, searchKey } from "../../text";
 import { isAllDayValue, storedInstant } from "../activities";
 import type {
   Comparator,
@@ -12,6 +12,7 @@ import type {
   RecordData,
   SortSpec,
 } from "../contract";
+import { storedSearchKeys } from "./discovery";
 import { leadsMetadata } from "./metadata";
 import { categoryStoredValues } from "./picklists";
 import { acceptsFieldValue, isValidDateOnly } from "./validation";
@@ -704,17 +705,15 @@ export function matches(
   }
 }
 
-export function matchesSearch(
-  record: RecordData,
-  search?: string,
+/** The list search box: the typed text anywhere in one of the fields, with or without accents. */
+export function listSearchMatcher(
+  search: string | undefined,
   fields: readonly string[] = ["Full_Name", "Company", "Email", "Phone"],
-): boolean {
-  const needle = search?.trim();
-  if (!needle) return true;
-  return fields.some((field) => {
-    const value = record.fields[field];
-    return typeof value === "string" && containsText(value, needle);
-  });
+): ((record: RecordData) => boolean) | undefined {
+  const needle = searchKey(search?.trim() ?? "");
+  if (!needle) return undefined;
+  const keyOf = storedSearchKeys(fields);
+  return (record) => keyOf(record).includes(needle);
 }
 
 function compareDecimal(left: string, right: string): number {

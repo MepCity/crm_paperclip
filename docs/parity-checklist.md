@@ -642,9 +642,9 @@ Closing QA: MEP-453 (Deals form, record detail, stage transitions, earlier modul
   contact and gain the deal, or the account without one; campaign memberships and email links move to
   the contact; tags are copied to every target. A match is offered by company, email or full name, and
   a contact with the same email is preselected because contact emails are unique. A converted lead is
-  read-only and opens its contact. The account's Notes card lists its contacts' and deals' notes too; the
-  reference's "Show all Notes" check box is there and starts clear; the user ticks it to see a
-  carried-over note, which is stored once. Files, tags, closed activities and the preselection have no
+  read-only and opens its contact. The account's Notes card lists its contacts' and deals' notes too, so
+  a carried-over note, which is stored once, shows there; the card's sort menu can limit the list to
+  the account's own notes. Files, tags, closed activities and the preselection have no
   reference evidence.
 - **New record from a picker:** "New <record>" opens the quick-create fields plus the required ones,
   prefilled with the searched text, and selects the saved record. Quotes and invoices need line items
@@ -819,7 +819,8 @@ hour later and Host the signed-in user; All day hides the time entries and store
 UTC midnight; no provider choice (Online adds no field), Location is always shown;
 Participants Add opens the existing record picker for Contacts or Leads, at most 50, rows can
 be removed, no invitation is sent; Reminder and Participants Reminder are selects (At start,
-5/10/15/30 minutes, 1/2 hours, 1/2 days before). The host's reminder arrives as an in-app
+5/10/15/30 minutes, 1/2 hours, 1/2 days before). A new meeting reminds its host 15 minutes
+before and offers a second reminder. The host's reminder arrives as an in-app
 notification at its time; an email reminder says that no email was sent while no mail account is
 connected. Participants Reminder reaches
 participants who are members in the app; contacts and leads are reached by email only. Repeat is set on create and makes the

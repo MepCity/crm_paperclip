@@ -30,13 +30,6 @@ import {
   displayDateToModelShape,
 } from "@/lib/records/calendar-date";
 import {
-  REMINDER_CHANNELS,
-  REMINDER_OFFSETS,
-  reminderChannelOf,
-  reminderOffsetOf,
-  reminderValue,
-} from "@/lib/records/reminder-options";
-import {
   isModuleRegistered,
   resolveModuleLaterKey,
   resolveModuleScreenByApiName,
@@ -44,6 +37,7 @@ import {
 import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
 import { LookupField } from "./lookup-field";
+import { MeetingReminderInput } from "./meeting-reminder-input";
 import { ParticipantsInput } from "./participants-input";
 import { ReminderInput } from "./reminder-input";
 import { RepeatInput } from "./repeat-input";
@@ -90,6 +84,8 @@ export interface FieldInputProps {
   lookupOwnerNames?: Readonly<Record<string, string>>;
   /** All day: a `datetime` entry shows the day only. */
   dateOnly?: boolean;
+  /** Due date of the task whose reminder this is; null while it has none, absent when unknown. */
+  dueDate?: string | null;
   /** Modules a record-array participants field can pick from. */
   participantModules?: readonly string[];
   /** Draws a toggle in place but inert, for behaviour that belongs to a later module. */
@@ -207,6 +203,7 @@ export function FieldInput({
   recordService,
   lookupOwnerNames,
   dateOnly,
+  dueDate,
   participantModules,
   laterModule,
 }: FieldInputProps) {
@@ -597,6 +594,7 @@ export function FieldInput({
           onChange={onChange}
           disabled={common.isDisabled}
           errorMessage={errorMessage}
+          dueDate={dueDate}
         />
       );
       return laterModule ? (
@@ -618,52 +616,19 @@ export function FieldInput({
           errorMessage={errorMessage}
         />
       );
-    case "multireminder": {
-      const offset = reminderOffsetOf(value);
-      const channel = reminderChannelOf(value);
-      const offsets = REMINDER_OFFSETS.map((item) => ({
-        value: item.id as string,
-        label: t(`records.reminders.${item.id}`),
-      }));
-      if (offset && !offsets.some((item) => item.value === offset)) {
-        offsets.push({ value: offset, label: offset });
-      }
-      const channels = REMINDER_CHANNELS.map((id) => ({
-        value: id as string,
-        label: t(`records.reminders.channels.${id}`),
-      }));
-      if (!channels.some((item) => item.value === channel)) {
-        channels.push({ value: channel, label: channel });
-      }
+    case "multireminder":
       return (
-        <div className="flex min-w-0 flex-col gap-1">
-          <RecordChoice
-            id={controlId}
-            hideLabel={hideLabel}
-            label={field.label}
-            value={offset}
-            onChange={(next) => onChange(reminderValue(next, channel, value))}
-            options={[{ value: null, label: t("records.reminders.none") }, ...offsets]}
-            disabled={common.isDisabled}
-            inline={inline}
-          />
-          {field.apiName === "Remind_At" && (
-            <RecordChoice
-              id={`${controlId}-channel`}
-              hideLabel
-              label={t("records.reminders.channel")}
-              value={offset ? channel : null}
-              onChange={(next) =>
-                onChange(next ? reminderValue(offset ?? "PT15M", next, value) : null)
-              }
-              options={[{ value: null, label: t("records.reminders.none") }, ...channels]}
-              disabled={common.isDisabled}
-              inline={inline}
-            />
-          )}
-        </div>
+        <MeetingReminderInput
+          id={controlId}
+          label={field.label}
+          hideLabel={hideLabel}
+          host={field.apiName === "Remind_At"}
+          value={value}
+          onChange={onChange}
+          disabled={common.isDisabled}
+          inline={inline}
+        />
       );
-    }
     case "multi_module_lookup":
       return null;
   }

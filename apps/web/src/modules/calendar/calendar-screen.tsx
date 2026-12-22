@@ -35,6 +35,7 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { CallCreateDialog } from "@/modules/calls/calls-create-control";
 import { MeetingInformationDialog } from "@/modules/meetings/meeting-information-dialog";
 import {
   CALENDAR_KINDS,
@@ -101,6 +102,11 @@ export function CalendarScreen({
   const [overdueOpen, setOverdueOpen] = useState(false);
   const overdueRef = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<Record<string, FieldValue> | null>(null);
+  const [picked, setPicked] = useState<{
+    values: ReturnType<typeof selectionValues>;
+    ref: RefObject<HTMLElement | null>;
+  } | null>(null);
+  const [callStart, setCallStart] = useState<string | null>(null);
   const [seriesQuestion, setSeriesQuestion] = useState<
     | { action: "edit"; item: CalendarItem; patch: Record<string, FieldValue> }
     | { action: "delete"; item: CalendarItem }
@@ -224,7 +230,12 @@ export function CalendarScreen({
   };
 
   // Creating: a picked range opens the meeting window with it, in the reader's zone.
-  const select = (selection: CalendarSelection) => setDraft(selectionValues(selection, timeZone));
+  // A click on an empty slot asks first which activity to put there.
+  const select = (selection: CalendarSelection, slot?: HTMLElement) => {
+    const values = selectionValues(selection, timeZone);
+    if (slot) setPicked({ values, ref: { current: slot } });
+    else setDraft(values);
+  };
 
   const failure = (error: unknown) => {
     const code = (error as { code?: string } | null)?.code;
@@ -812,6 +823,36 @@ export function CalendarScreen({
             ))}
           </ul>
         </Popover>
+      )}
+      {picked && (
+        <Menu
+          aria-label={t("modules.calendar.createMenu")}
+          placement="bottom"
+          anchor={{ ref: picked.ref, onClose: () => setPicked(null) }}
+          onAction={(key) => {
+            if (key === "meeting") setDraft(picked.values);
+            else setCallStart(picked.values.Start_DateTime);
+          }}
+        >
+          <MenuItem id="meeting">{t("modules.calendar.newMeeting")}</MenuItem>
+          <MenuItem id="call">{t("records.calls.schedule")}</MenuItem>
+          <MenuItem id="appointment" isDisabled>
+            {t("modules.calendar.newAppointment")}
+          </MenuItem>
+          <MenuItem id="unavailable" isDisabled>
+            {t("modules.calendar.markUnavailable")}
+          </MenuItem>
+        </Menu>
+      )}
+      {callStart && (
+        <CallCreateDialog
+          orgSlug={orgSlug}
+          currentUserId={userId}
+          mode="schedule"
+          start={callStart}
+          onClose={() => setCallStart(null)}
+          onCreated={() => void refresh()}
+        />
       )}
       {draft && (
         <MeetingInformationDialog

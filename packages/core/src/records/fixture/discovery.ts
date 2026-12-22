@@ -4,8 +4,8 @@ import {
   RecordLockedForApprovalError,
   ValidationError,
 } from "../../errors";
-import { containsText, foldCase } from "../../text";
-import type { DuplicateGroup, FieldDefinition, RecordData } from "../contract";
+import { foldCase, hasWordStart, searchKey, searchTerms } from "../../text";
+import type { DuplicateGroup, FieldDefinition, FieldValue, RecordData } from "../contract";
 
 const searchableTypes = new Set([
   "text",
@@ -30,18 +30,77 @@ export function searchableText(value: unknown): string {
   return String(value);
 }
 
-export function matchesGlobalSearch(
-  record: RecordData,
+/** Fields a global search reads, or only the record name; `hidden` ones never. */
+export function globalSearchFields(
   fields: readonly FieldDefinition[],
-  text: string,
   nameField?: string,
-): boolean {
-  return fields.some(
+  hidden?: ReadonlySet<string>,
+): FieldDefinition[] {
+  return fields.filter(
     (field) =>
       (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
       (nameField ? field.apiName === nameField : searchableTypes.has(field.dataType)) &&
-      containsText(searchableText(record.fields[field.apiName]), text),
+      !hidden?.has(field.apiName),
   );
+}
+
+/** Keeps the texts of two fields apart, so typed text never matches across them. */
+const FIELD_BREAK = "\0";
+/**
+ * Search keys by field list and stored row. A write replaces the row it changes, so a row that is
+ * still the same object still has the same key; dropped rows take their key with them.
+ */
+const storedKeys = new Map<string, WeakMap<RecordData, string>>();
+
+/** Reads the search key of a stored row over `names`, computed once per row. */
+export function storedSearchKeys(names: readonly string[]): (record: RecordData) => string {
+  const list = names.join();
+  const known = storedKeys.get(list) ?? new WeakMap<RecordData, string>();
+  storedKeys.set(list, known);
+  return (record) => {
+    let key = known.get(record);
+    if (key === undefined) {
+      const texts = names.map((name) => searchableText(record.fields[name])).filter(Boolean);
+      key = searchKey(texts.join(FIELD_BREAK));
+      known.set(record, key);
+    }
+    return key;
+  };
+}
+
+/**
+ * Global search over stored rows: every typed word must begin a word of some field, not
+ * necessarily the same one. Lookups count by the current name of their target, which
+ * `lookupName` gives without what the reader may not see; `read` adds computed values.
+ */
+export function globalSearchMatcher(
+  fields: readonly FieldDefinition[],
+  text: string,
+  lookupName: (value: FieldValue, field: FieldDefinition) => string,
+  read?: (record: RecordData) => RecordData,
+): (record: RecordData) => boolean {
+  const terms = searchTerms(text);
+  const isLookup = (field: FieldDefinition) =>
+    field.dataType === "lookup" || field.dataType === "multi_module_lookup";
+  const lookups = fields.filter(isLookup);
+  const own = fields.filter((field) => !isLookup(field)).map((field) => field.apiName);
+  const keyOf = storedSearchKeys(own);
+  return (record) => {
+    const key = keyOf(record);
+    const missing = terms.filter((term) => !hasWordStart(key, term));
+    if (!missing.length) return true;
+    const names = lookups.flatMap((field) => {
+      const value = record.fields[field.apiName];
+      return value == null ? [] : [lookupName(value, field)];
+    });
+    const shown = read?.(record) ?? record;
+    if (shown !== record)
+      for (const name of own)
+        if (shown.fields[name] !== record.fields[name])
+          names.push(searchableText(shown.fields[name]));
+    const rest = searchKey(names.join(FIELD_BREAK));
+    return missing.every((term) => hasWordStart(rest, term));
+  };
 }
 
 export function duplicateKey(value: unknown): string | null {

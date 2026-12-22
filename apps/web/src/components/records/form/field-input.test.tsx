@@ -900,6 +900,35 @@ test("multireminder changes offset and delivery channel without losing legacy da
   expect(change).toHaveBeenLastCalledWith(null);
 });
 
+test("a meeting reminder in use offers a second one and says that email is not sent", async () => {
+  const user = userEvent.setup();
+  const change = vi.fn();
+  render(
+    <Controlled
+      type="multireminder"
+      field={{ ...field("multireminder"), apiName: "Remind_At" }}
+      initial={[{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" }]}
+      onChange={change}
+    />,
+  );
+  expect(screen.queryByText(/No mail account is connected/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delivery channel 2" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Example 2" }));
+  // The time of the first reminder is taken.
+  expect(screen.queryByRole("option", { name: "15 minutes before" })).toBeNull();
+  await user.click(screen.getByRole("option", { name: "1 day before" }));
+  expect(change).toHaveBeenLastCalledWith([
+    { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" },
+    { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D" },
+  ]);
+  await user.click(screen.getByRole("button", { name: "Delivery channel 2" }));
+  await user.click(screen.getByRole("option", { name: "Email" }));
+  expect(screen.getByText(/No mail account is connected/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Example 2" }));
+  await user.click(screen.getByRole("option", { name: "None" }));
+  expect(change).toHaveBeenLastCalledWith([{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" }]);
+});
+
 test("multireminder keeps EMAIL records and disables both controls when read-only", () => {
   render(
     <Controlled

@@ -20,6 +20,7 @@ test("a slot click creates a meeting there; a drag moves it, and reload and Back
   const box = await slot.boundingBox();
   if (!box) throw new Error("Slot has no box");
   await page.mouse.click(box.x + 10, box.y + 4);
+  await page.getByRole("menuitem", { name: "New meeting", exact: true }).click();
   const window = page.locator("[data-meeting-information-dialog]");
   await expect(window).toBeVisible();
   await expect(window.locator("#meeting-information-Start_DateTime-time")).toHaveValue("10:00");

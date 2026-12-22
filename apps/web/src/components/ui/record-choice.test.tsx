@@ -192,3 +192,22 @@ test("owner defaults to Search Users and keeps name, email, avatar and selected 
   expect(row.querySelector(".record-owner-email")?.textContent).toBe("tester@example.test");
   expect(row.querySelectorAll(".record-choice-check")).toHaveLength(1);
 });
+
+test("finds an option typed without accents", async () => {
+  const user = userEvent.setup();
+  render(
+    <RecordChoice
+      label="City"
+      value={null}
+      onChange={() => {}}
+      options={[
+        { value: "i", label: "Iğdır" },
+        { value: "m", label: "Muş" },
+      ]}
+      searchable
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "City" }));
+  await user.type(screen.getByRole("textbox"), "igdir");
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Iğdır"]);
+});

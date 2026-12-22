@@ -163,11 +163,18 @@ test("expanded reminder saves its offset and delivery channel", async ({ page },
   const { org, dialog } = await openDialog(page);
   await dialog.getByRole("button", { name: "Add more details" }).click();
   const reminder = dialog.locator('[data-form-field="Remind_At"]');
-  await reminder.getByRole("button", { name: "Reminder", exact: true }).click();
-  await page.getByRole("option", { name: "10 minutes before", exact: true }).click();
+  // A new meeting reminds 15 minutes before and offers a second reminder.
+  await expect(reminder.getByRole("button", { name: "Reminder", exact: true })).toContainText(
+    "15 minutes before",
+  );
   await expect(
     reminder.getByRole("button", { name: "Delivery channel", exact: true }),
-  ).toContainText("Email");
+  ).toContainText("Pop-up");
+  await expect(reminder.getByRole("button", { name: "Reminder 2", exact: true })).toContainText(
+    "None",
+  );
+  await reminder.getByRole("button", { name: "Reminder", exact: true }).click();
+  await page.getByRole("option", { name: "10 minutes before", exact: true }).click();
   await reminder.getByRole("button", { name: "Delivery channel", exact: true }).click();
   await page.getByRole("option", { name: "None", exact: true }).click();
   await expect(reminder.getByRole("button", { name: "Reminder", exact: true })).toContainText(

@@ -6,6 +6,7 @@ import { type ActivityAutomationDeps, scheduleReminders } from "./reminders";
 import { isSeriesModule, knownOccurrences, syncSeries } from "./series";
 import { repeatRule, repeatSeries } from "./values";
 
+export { outboxReminderMail } from "./mail";
 export { type ActivityAutomationDeps, createReminderHandler, deliverReminder } from "./reminders";
 export {
   applyToUpcoming,

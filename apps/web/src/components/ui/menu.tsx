@@ -1,6 +1,13 @@
 "use client";
 
-import { type ComponentProps, isValidElement, type ReactNode, type Ref, useContext } from "react";
+import {
+  type ComponentProps,
+  isValidElement,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useContext,
+} from "react";
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -18,7 +25,7 @@ import {
 import { Button, type ButtonProps } from "./button";
 import { laterModuleProps, type ModuleKey, useLaterModule } from "./later-module";
 
-export { MenuTrigger };
+export { MenuSection, MenuTrigger };
 
 /**
  * `openSubmenu` receives the key of the submenu trigger node, which the collection generates
@@ -219,8 +226,11 @@ export function Menu<T extends object>({
   shouldCloseOnInteractOutside,
   widthPx,
   tall,
+  anchor,
   ...props
 }: AriaMenuProps<T> & {
+  /** Opens the menu at an element that is not a `MenuTrigger` button, until `onClose`. */
+  anchor?: { ref: RefObject<HTMLElement | null>; onClose: () => void };
   /** Lifts the 320px height cap so a long list does not show a scrollbar that narrows the rows. */
   tall?: boolean;
   /** Measured outer width in px; overrides the named `width` (Activities Actions menu). */
@@ -252,10 +262,20 @@ export function Menu<T extends object>({
       offset={appearance === "record" ? 0 : undefined}
       className={menuPopoverClass(widthClass, appearance, tall)}
       {...(widthPx ? { style: { width: widthPx } } : {})}
+      {...(anchor
+        ? {
+            triggerRef: anchor.ref,
+            isOpen: true,
+            onOpenChange: (open: boolean) => {
+              if (!open) anchor.onClose();
+            },
+          }
+        : {})}
       {...(shouldCloseOnInteractOutside ? { shouldCloseOnInteractOutside } : {})}
     >
       {header && <div className="border-b border-border p-3 text-md text-text">{header}</div>}
       <AriaMenu
+        {...(anchor ? { autoFocus: "first" as const, onClose: anchor.onClose } : {})}
         {...props}
         className={
           appearance === "record"

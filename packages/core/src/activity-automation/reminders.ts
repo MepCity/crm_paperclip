@@ -20,7 +20,7 @@ export interface ActivityAutomationDeps {
   jobQueue: JobQueue;
   /** Acts as the system; history names the repeat rule as the author. */
   recordServiceFor: (ctx: OrgContext) => RecordService;
-  /** Hands a reminder to a connected mail account. Omitted while no account can send. */
+  /** Hands a reminder to the mail outbox (`outboxReminderMail`). Omitted while no account can send. */
   sendMail?: (ctx: OrgContext, mail: ReminderMail) => Promise<"queued" | "not_sent">;
   now?: () => Date;
 }
@@ -35,7 +35,7 @@ export async function retried<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const TITLE_FIELDS: Record<string, string> = {
+export const TITLE_FIELDS: Record<string, string> = {
   Tasks: "Subject",
   Events: "Event_Title",
   Calls: "Subject",
