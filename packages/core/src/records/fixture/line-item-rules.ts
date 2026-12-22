@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { errorText, ValidationError } from "../../errors";
+import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
 import type { FieldValue, JsonObject } from "../contract";
 import { computeLineItemTotals, type LineItemInput, productTaxNames } from "../line-items";
 import { findTax } from "../tax";
@@ -91,7 +91,7 @@ function assertProductTaxes(
   product: (id: string) => Readonly<Record<string, unknown>> | undefined,
   itemsField: string,
 ): void {
-  const errors: Record<string, string[]> = {};
+  const errors: FieldErrorInput = {};
   items.forEach((item, index) => {
     const names = (item.Line_Tax ?? []).map((tax) => tax.name);
     const id = item.Product_Name?.id;
@@ -104,7 +104,9 @@ function assertProductTaxes(
     const allowed = stored ? productTaxNames(stored as Parameters<typeof productTaxNames>[0]) : [];
     const foreign = names.find((name) => !allowed.includes(name));
     if (foreign)
-      errors[`${itemsField}[${index}].Line_Tax`] = [`${foreign} is not a tax of this product.`];
+      errors[`${itemsField}[${index}].Line_Tax`] = [
+        errorText("foreignLineTax", `${foreign} is not a tax of this product.`, { tax: foreign }),
+      ];
   });
   if (Object.keys(errors).length) throw new ValidationError(errors);
 }

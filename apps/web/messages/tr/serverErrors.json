@@ -101,6 +101,7 @@
     "viewColumnsRepeated": "Her sütunu bir kez seçin.",
     "viewCriteriaLimit": "Bir görünümde en çok {max} koşul olabilir.",
     "viewSortUnknown": "Görünüm bu alana göre sıralanamaz.",
-    "viewSharingMissing": "En az bir kullanıcı ya da rol seçin."
+    "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
+    "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil."
   }
 }
