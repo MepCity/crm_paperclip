@@ -54,8 +54,6 @@ export type OperationDeps = {
   ) => Promise<{ userId: string; release(): Promise<void> } | null>;
   /** Runs after a committed lead conversion (ad attribution copy, ADR 0019 §7). */
   afterLeadConvert?: (leadId: string, result: ConvertLeadResult) => Promise<void>;
-  /** Runs after a quote became an invoice, a write that reports to no record observer. */
-  afterQuoteConvert?: (invoiceId: string) => Promise<void>;
 };
 export type OperationRequest = {
   params?: Record<string, string>;
@@ -281,14 +279,12 @@ export const operations = {
   convertLead: {
     method: "POST",
     path: "/crm/v2.2/{module}/{recordId}/actions/convert",
-    async run({ records, afterLeadConvert, afterQuoteConvert }, input) {
+    async run({ records, afterLeadConvert }, input) {
       const module = moduleOf(input);
       await records.getModule(module);
       if (module === "Quotes") {
         if (!records.convertQuoteToInvoice) invalid("module", "Quote conversion is not supported.");
-        const invoiceId = await records.convertQuoteToInvoice(recordIdOf(input));
-        await afterQuoteConvert?.(invoiceId);
-        return ok({ id: invoiceId });
+        return ok({ id: await records.convertQuoteToInvoice(recordIdOf(input)) });
       }
       if (module !== "Leads") invalid("module", "Only leads can be converted.");
       const body = object(await bodyOf(input), "convert");
@@ -301,6 +297,7 @@ export const operations = {
         ...(account ? { account } : {}),
         ...(contact ? { contact } : {}),
         ...(deal ? { deal } : {}),
+        ...(typeof body.contactRole === "string" ? { contactRole: body.contactRole } : {}),
       };
       const leadId = recordIdOf(input);
       const result = await records.convertLead(leadId, request, ...writeOptions(body));

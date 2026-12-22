@@ -1,5 +1,6 @@
 import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { decidedIn } from "@crm/core/automation";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   ModuleMetadataReader,
@@ -14,29 +15,48 @@ import {
   createFixtureRecordService,
   createFixtureTagService,
 } from "@crm/core/records/fixture";
-import { combineWriteObservers } from "@crm/core/records/write-observer";
+import {
+  combineWriteObservers,
+  type RecordWriteObserver,
+  type WriteOrigin,
+} from "@crm/core/records/write-observer";
 
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 
+/**
+ * Everything that reacts to a record write, delete or restore, bound to the acting user. `origin`
+ * is what an earlier process stored with a write that no member made directly.
+ */
+export function recordWriteObserver(
+  ctx: OrgContext,
+  origin?: WriteOrigin,
+  /** `background` answers bulk writes before the rules they start are done. */
+  rules: { background?: boolean } = {},
+): RecordWriteObserver {
+  const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
+  if (origin?.kind === "rules") return automation;
+  const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
+  return combineWriteObservers(
+    getApprovals().writeObserver(ctx, decided),
+    getJourneys().writeObserver(ctx),
+    portalContactDeleteObserver(ctx),
+    automation,
+  );
+}
+
 /** The single application adapter selection point for record data. */
 export function getRecordService(
   ctx: OrgContext,
-  /** `background` answers bulk writes before the rules they start are done. */
   rules: { background?: boolean } = {},
 ): RecordService & ModuleMetadataReader {
   return createFixtureRecordService(ctx, {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
-    writeObserver: combineWriteObservers(
-      getApprovals().writeObserver(ctx),
-      getJourneys().writeObserver(ctx),
-      portalContactDeleteObserver(ctx),
-      getAutomation().observer(ctx, rules),
-    ),
+    writeObserver: recordWriteObserver(ctx, undefined, rules),
   });
 }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { zonedDay } from "@crm/core/format";
+import { isAllDayValue } from "@crm/core/records/activities";
 import { Workflow } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type Ref, useEffect, useId, useRef, useState, useTransition } from "react";
@@ -33,6 +35,7 @@ export function Workqueue({
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
+  const today = zonedDay(new Date(), orgFormat.timeZone);
   const router = useRouter();
   const [selected, setSelected] = useState<QueueId>("tasks");
   const selectedQueueRef = useRef<HTMLButtonElement>(null);
@@ -357,9 +360,9 @@ export function Workqueue({
                           >
                             {selected === "tasks" &&
                             field.apiName === "Due_Date" &&
-                            overdueLabel(record.fields[field.apiName], undefined, t) ? (
+                            overdueLabel(record.fields[field.apiName], today, t) ? (
                               <span className="text-danger">
-                                {overdueLabel(record.fields[field.apiName], undefined, t)}
+                                {overdueLabel(record.fields[field.apiName], today, t)}
                               </span>
                             ) : (
                               <CellValue
@@ -379,6 +382,7 @@ export function Workqueue({
                                 orgSlug={orgSlug}
                                 ownerNames={{ [user.id]: user.name }}
                                 format={orgFormat}
+                                dateOnly={isAllDayValue(record, field.apiName)}
                               />
                             )}
                           </td>
@@ -553,16 +557,14 @@ function QueueButtons({
     });
 }
 
-/** Calendar-day arithmetic avoids daylight-saving changes in relative lateness. */
+/** `today` is the reader's day (`YYYY-MM-DD`). Calendar-day arithmetic avoids daylight-saving changes in relative lateness. */
 export function overdueLabel(
   value: unknown,
-  today = new Date(),
+  today: string,
   t?: (key: MessageKey, values?: MessageValues) => string,
 ): string | null {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const due = Date.parse(`${value}T00:00:00Z`);
-  const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  const days = Math.floor((now - due) / 86400000);
+  const days = Math.round((Date.parse(today) - Date.parse(value)) / 86400000);
   if (days <= 0) return null;
   if (t) return t("modules.workqueue.lateByDays", { count: days });
   return `Late by ${days} ${days === 1 ? "day" : "days"}`;

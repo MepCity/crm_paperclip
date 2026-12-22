@@ -174,3 +174,192 @@ describe("convertLead", () => {
     expect(read.fields.Converted_Contact ?? null).toBeNull();
   });
 });
+
+describe("convertLead related data", () => {
+  const ref = (module: string, id: string) => ({ module, id });
+  const from = new Date(Date.now() + 86_400_000).toISOString();
+  const to = new Date(Date.now() + 90_000_000).toISOString();
+
+  async function leadWithRelations(service: ReturnType<typeof make>) {
+    const lead = await service.create("Leads", {
+      Last_Name: "Related",
+      Company: "Related Co",
+      Country: "Türkiye",
+    });
+    const who = ref("Leads", lead.id);
+    const note = await service.create("Notes", { Note_Content: "Call back", Parent_Id: who });
+    const file = await service.create("Attachments", {
+      File_Name: "https://example.com/offer",
+      $type: "link",
+      $link_url: "https://example.com/offer",
+      Size: "0",
+      Parent_Id: who,
+    });
+    const open = await service.create("Tasks", { Subject: "Open", Who_Id: who });
+    const closed = await service.create("Tasks", {
+      Subject: "Closed",
+      Status: "Completed",
+      Who_Id: who,
+    });
+    const meeting = await service.create("Events", {
+      Event_Title: "Demo",
+      Meeting_Venue__s: "In-office",
+      Start_DateTime: from,
+      End_DateTime: to,
+      Participants: [{ type: "lead", id: lead.id, name: "Related", email: null }],
+    });
+    const campaign = await service.create("Campaigns", { Campaign_Name: "Fair", Type: "Email" });
+    const member = await service.create("Campaign_Members", {
+      Campaign: ref("Campaigns", campaign.id),
+      Lead: who,
+    });
+    const tag = await service.tags.createTag("Leads", { name: "VIP", color: null });
+    await service.tags.addTags("Leads", lead.id, [tag.id]);
+    return { lead, note, file, open, closed, meeting, campaign, member };
+  }
+  const deal = {
+    create: { Deal_Name: "Related deal", Stage: "Qualification", Closing_Date: "2026-12-31" },
+  };
+
+  it("moves notes, files, activities and campaign rows once and copies tags", async () => {
+    const service = make();
+    const made = await leadWithRelations(service);
+    const counts = async () =>
+      Promise.all(
+        ["Notes", "Attachments", "Tasks", "Events", "Campaign_Members"].map(async (module) => {
+          const view = (await service.listViews(module))[0];
+          return service.count(module, { viewId: view?.id ?? "" });
+        }),
+      );
+    const before = await counts();
+    const result = await service.convertLead(made.lead.id, {
+      account: { create: {} },
+      contact: { create: {} },
+      deal,
+      contactRole: "Evaluator",
+    });
+    expect(await counts()).toEqual(before);
+    const contact = ref("Contacts", result.contactId as string);
+    for (const [module, id] of [
+      ["Notes", made.note.id],
+      ["Attachments", made.file.id],
+    ] as const)
+      expect((await service.get(module, id)).fields.Parent_Id).toMatchObject(contact);
+    for (const task of [made.open, made.closed]) {
+      const { fields } = await service.get("Tasks", task.id);
+      expect(fields.Who_Id).toMatchObject(contact);
+      expect(fields.What_Id).toMatchObject(ref("Deals", result.dealId as string));
+    }
+    expect((await service.get("Events", made.meeting.id)).fields.Participants).toMatchObject([
+      { type: "contact", id: result.contactId },
+    ]);
+    const member = await service.get("Campaign_Members", made.member.id);
+    expect(member.fields).toMatchObject({ Lead: null, Contact: contact });
+    for (const [module, id] of [
+      ["Accounts", result.accountId],
+      ["Contacts", result.contactId],
+      ["Deals", result.dealId],
+    ] as const)
+      expect((await service.tags.listRecordTags(module, id as string)).map((t) => t.name)).toEqual([
+        "VIP",
+      ]);
+    const roles = await service.list("Contact_Roles", {
+      viewId: (await service.listViews("Contact_Roles"))[0]?.id ?? "",
+      page: 1,
+      perPage: 100,
+      filters: {
+        field: "Deal",
+        comparator: "equal",
+        value: ref("Deals", result.dealId as string),
+      } as never,
+    });
+    expect(roles.records.map((row) => row.fields.Contact_Role)).toEqual(["Evaluator"]);
+    expect(
+      (await events(service, "Contacts", result.contactId as string)).some(
+        (event) => event.kind === "note_added",
+      ),
+    ).toBe(true);
+  });
+
+  it("relates activities to the account without a deal and keeps an existing relation", async () => {
+    const service = make();
+    const made = await leadWithRelations(service);
+    const kept = await service.create("Tasks", {
+      Subject: "Kept",
+      Who_Id: ref("Leads", made.lead.id),
+      What_Id: ref("Campaigns", made.campaign.id),
+    });
+    const result = await service.convertLead(made.lead.id, {
+      account: { create: {} },
+      contact: { create: {} },
+    });
+    expect((await service.get("Tasks", made.open.id)).fields.What_Id).toMatchObject(
+      ref("Accounts", result.accountId as string),
+    );
+    expect((await service.get("Tasks", kept.id)).fields.What_Id).toMatchObject(
+      ref("Campaigns", made.campaign.id),
+    );
+  });
+
+  it("does not duplicate a campaign membership or tag of a reused contact", async () => {
+    const service = make();
+    const made = await leadWithRelations(service);
+    const contact = await service.create("Contacts", { Last_Name: "Known" });
+    await service.create("Campaign_Members", {
+      Campaign: ref("Campaigns", made.campaign.id),
+      Contact: ref("Contacts", contact.id),
+    });
+    const tag = await service.tags.createTag("Contacts", { name: "vip", color: null });
+    await service.tags.addTags("Contacts", contact.id, [tag.id]);
+    await service.convertLead(made.lead.id, { contact: { reuseId: contact.id } });
+    await expect(service.get("Campaign_Members", made.member.id)).rejects.toThrow();
+    expect((await service.tags.listRecordTags("Contacts", contact.id)).map((t) => t.id)).toEqual([
+      tag.id,
+    ]);
+  });
+
+  it("leaves every related row on the lead when the conversion fails", async () => {
+    const service = make();
+    const made = await leadWithRelations(service);
+    await expect(
+      service.convertLead(made.lead.id, { contact: { create: {} }, deal, contactRole: "Nobody" }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    const lead = ref("Leads", made.lead.id);
+    expect((await service.get("Notes", made.note.id)).fields.Parent_Id).toMatchObject(lead);
+    expect((await service.get("Tasks", made.open.id)).fields.Who_Id).toMatchObject(lead);
+    expect((await service.get("Leads", made.lead.id)).fields.Converted__s).not.toBe(true);
+  });
+
+  it("lets exactly one of two parallel conversions through", async () => {
+    const service = make();
+    const { lead } = await leadWithRelations(service);
+    const count = async () =>
+      service.count("Contacts", { viewId: (await service.listViews("Contacts"))[0]?.id ?? "" });
+    const before = await count();
+    const results = await Promise.allSettled(
+      [1, 2].map(() =>
+        service.convertLead(lead.id, { account: { create: {} }, contact: { create: {} } }),
+      ),
+    );
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(await count()).toBe(before + 1);
+  });
+
+  it("closes the converted lead for edits, tags and new related records", async () => {
+    const service = make();
+    const { lead } = await leadWithRelations(service);
+    await service.convertLead(lead.id, { contact: { create: {} } });
+    const message = /converted/;
+    await expect(service.update("Leads", lead.id, { City: "Izmir" })).rejects.toThrow(message);
+    await expect(service.massUpdate("Leads", [lead.id], { Rating: "Active" })).rejects.toThrow(
+      message,
+    );
+    await expect(service.changeOwner("Leads", [lead.id], "admin")).rejects.toThrow(message);
+    await expect(
+      service.create("Notes", { Note_Content: "Late", Parent_Id: ref("Leads", lead.id) }),
+    ).rejects.toThrow(message);
+    await expect(
+      service.create("Tasks", { Subject: "Late", Who_Id: ref("Leads", lead.id) }),
+    ).rejects.toThrow(message);
+  });
+});

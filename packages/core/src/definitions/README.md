@@ -8,13 +8,18 @@ Never derive the tenant or permission callback from request data.
 The Postgres repository is exported from `@crm/db/definitions`. Construct its
 `TenantDatabase` with `createTenantDatabase` using the restricted `crm_app`
 pool and the complete table contracts of any additional installed adapters.
-The tenancy guard always checks the three installed definition tables. Only
+The tenancy guard always checks the installed definition tables. Only
 expose the returned authorized ports; the repository is an internal capability.
 All table names come from a fixed adapter allowlist and all values are bound.
 
 - `reports.create(ctx, input, { idempotencyKey })` and
   `reports.update(ctx, { id, ...input }, { expectedRevision })` require admin
-  or the server-resolved report-manage permission. List/get expose definitions,
+  or the server-resolved report-manage permission. Members with that permission
+  change, delete and restore only their own reports; administrators all of them.
+  `remove` moves a report to "recently deleted", where its name is free again;
+  `restore` brings it back unless the name was taken meanwhile. `states`,
+  `setFavorite` and `markViewed` keep favourites and last views per person, for
+  stored and ready-made reports alike. List/get expose definitions,
   never report results. RecordService remains responsible for permission-scoped
   report execution; this family has no execution method.
 - `automation.createAssignmentShell(ctx, input, { idempotencyKey })` requires
@@ -39,10 +44,11 @@ Each mutation changes one row in one family. Its only write lock is that row
 (or the corresponding unique-index insert arbitration); it never acquires a
 second family lock, calls a provider, or holds a transaction over metadata I/O.
 Report validation uses a fresh effective customization snapshot. Only active
-fields are accepted. Scalar equality/text/numeric comparisons, emptiness and
-bounded boolean criteria groups are supported. Unsupported criteria variants,
-grouping, aggregate properties and unknown payload properties return validation;
-they are never silently discarded. Metadata is configuration validation, not
+fields are accepted. Criteria follow the rules of record filters. A report has up
+to three group levels (a date or date-time field needs a period), sum, average,
+minimum and maximum of number fields, one sort field and a folder name. Anything
+else, unknown payload properties included, returns validation; it is never
+silently discarded. Metadata is configuration validation, not
 record or field-level read authorization.
 
 `memory.ts` is an unexported unit-test twin. It is never the product store.

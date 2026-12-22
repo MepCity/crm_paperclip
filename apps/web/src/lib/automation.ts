@@ -4,29 +4,17 @@ import {
   AutomationRules,
   pickOwner,
   type RuleRecordsFactory,
+  rulesOnlyOrigin,
 } from "@crm/core/automation";
-import { isAppError } from "@crm/core/errors";
-import type {
-  ModuleMetadataReader,
-  OrgContext,
-  RecordInput,
-  RecordService,
-  RecordWriteOptions,
-} from "@crm/core/records";
+import type { OrgContext, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import {
-  combineWriteObservers,
-  type RecordWriteEvent,
-  type RecordWriteObserver,
-} from "@crm/core/records/write-observer";
+import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
 import type { WebformAutomation } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 
 import { getApprovals } from "./approvals";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
-import { DEFAULT_TIME_ZONE } from "./locale";
-import { getRecordService } from "./records";
 
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 
@@ -45,7 +33,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
     ...(rule
       ? {
           writeObserver: combineWriteObservers(
-            { ...approvals.writeObserver(ctx), assertEditable: lock },
+            { ...approvals.writeObserver(ctx, rule.decided), assertEditable: lock },
             getJourneys().writeObserver(ctx),
             rule.observer,
           ),
@@ -72,10 +60,7 @@ const shared = globalThis as {
 
 function automation() {
   if (!shared.__crmAutomation) {
-    const engine = new AutomationEngine({
-      records: ruleRecords,
-      timeZone: async () => DEFAULT_TIME_ZONE,
-    });
+    const engine = new AutomationEngine({ records: ruleRecords });
     shared.__crmAutomation = {
       engine,
       rules: new AutomationRules({
@@ -107,95 +92,13 @@ export async function assignOwner(
   });
 }
 
-/** Starts the rules of a record whose write reports to no observer. Never fails the write. */
-export async function announceCreated(ctx: OrgContext, module: string, id: string): Promise<void> {
-  try {
-    const record = await ruleRecords(ctx, null).get(module, id);
-    await getAutomation()
-      .observer(ctx)
-      .afterWrite({ module, kind: "create", record, previous: undefined, label: "" });
-  } catch (error) {
-    console.error("Automation after create failed", error);
-  }
-}
-
 /** Automation of public web forms: owner assignment and rules, as the form's creator. */
 export const webformAutomation: WebformAutomation = {
   assignOwner: (orgId, module, ruleId, fields) =>
     assignOwner(systemOrgContext(orgId), module, ruleId, fields),
-  recordCreated: (orgId, module, recordId, userId) =>
-    announceCreated(systemOrgContext(orgId, userId), module, recordId),
+  observer: (ctx, userId, defer) =>
+    getAutomation().observer(ctx, { defer, origin: rulesOnlyOrigin({ userId }) }),
 };
-
-/** Whether the record service keeps this write from its observers (ADR 0018 §5). */
-const isSilent = (options?: RecordWriteOptions) =>
-  Boolean(options?.sourceTimes || options?.allowEmptyLines);
-
-/**
- * The record service of an import. Imported rows start rules like any other new record, also the
- * ones whose write reports to no observer; the actions run after the import answered.
- */
-export function importRecords(ctx: OrgContext): RecordService & ModuleMetadataReader {
-  const service = getRecordService(ctx, { background: true });
-  const observer = getAutomation().observer(ctx, { background: true });
-  const silent: RecordWriteEvent[] = [];
-  let units = 0;
-  const flush = async () => {
-    if (units > 0) return;
-    for (const event of silent.splice(0))
-      try {
-        await observer.afterWrite(event);
-      } catch (error) {
-        console.error("Import automation failed", error);
-      }
-  };
-  const overrides: Partial<RecordService> = {
-    async create(module, input, options) {
-      const record = await service.create(module, input, options);
-      if (isSilent(options)) {
-        silent.push({ module, kind: "create", record, previous: undefined, label: "" });
-        await flush();
-      }
-      return record;
-    },
-    async update(module, id, input, options) {
-      const previous = isSilent(options)
-        ? await ruleRecords(ctx, null).get(module, id).catch(ignoreMissing)
-        : undefined;
-      const record = await service.update(module, id, input, options);
-      if (previous) {
-        const after = await ruleRecords(ctx, null).get(module, id);
-        silent.push({ module, kind: "edit", record: after, previous, label: "" });
-        await flush();
-      }
-      return record;
-    },
-    async atomically<T>(work: () => Promise<T>): Promise<T> {
-      const before = silent.length;
-      units++;
-      try {
-        return await (service.atomically?.(work) ?? work());
-      } catch (error) {
-        // Nothing of the unit was kept.
-        silent.length = before;
-        throw error;
-      } finally {
-        units--;
-        await flush();
-      }
-    },
-  };
-  // A proxy, not a copy: some members of an unopened record service refuse to be read.
-  return new Proxy(service, {
-    get: (target, name) =>
-      Object.hasOwn(overrides, name) ? Reflect.get(overrides, name) : Reflect.get(target, name),
-  });
-}
-
-function ignoreMissing(error: unknown): undefined {
-  if (isAppError(error)) return undefined;
-  throw error;
-}
 
 const TICK_MS = 10_000;
 

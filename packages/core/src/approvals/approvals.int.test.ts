@@ -12,6 +12,7 @@ import {
 } from "../errors";
 import { getNotificationService } from "../notifications";
 import type { RecordData } from "../records/contract";
+import { createFixtureRecordService } from "../records/fixture";
 import { WriteObserverFailure } from "../records/write-observer";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -29,6 +30,8 @@ async function setup() {
   const outsider = await addTestMember(admin, "member");
   const updates: { module: string; id: string; input: Record<string, unknown> }[] = [];
   const records = new Map<string, RecordData>();
+  // Real module metadata, so process setup is validated like in the application.
+  const metadata = createFixtureRecordService(admin, { system: true });
   const systemRecords: SystemRecords = {
     get: async (module, id) => {
       const record = records.get(`${module}:${id}`);
@@ -41,7 +44,11 @@ async function setup() {
       if (!record) throw new NotFoundError();
       return record;
     },
-    getModuleProjection: async () => ({ businessCardFields: ["Deal_Name"] }) as never,
+    getModuleProjection: async (module) => ({
+      ...(await metadata.getModuleProjection(module)),
+      ...(module === "Deals" ? { businessCardFields: ["Deal_Name"] } : {}),
+    }),
+    validateUpdate: (module, input) => metadata.validateUpdate(module, input),
   };
   const service = new ApprovalService({ systemRecords: () => systemRecords });
   const deal = (id: string, fields: Record<string, unknown> = {}) => {
@@ -164,6 +171,184 @@ describe("approval setup", () => {
   });
 });
 
+describe("approval setup validation", () => {
+  const base = { name: "V", module: "Deals", trigger: "create" as const };
+
+  it("stores the requested active state", async () => {
+    const s = await setup();
+    const create = (kind: "approval" | "review", active: boolean) =>
+      s.service.processes.create(s.admin, kind, {
+        ...base,
+        name: `${kind} ${active}`,
+        steps: oneStep([s.c.userId]),
+        ...(kind === "review" ? { reviewFields: ["Amount"] } : {}),
+        active,
+      });
+    for (const kind of ["approval", "review"] as const) {
+      const saved = await create(kind, true);
+      expect(saved.active).toBe(true);
+      expect((await s.service.processes.get(s.admin, kind, saved.id)).active).toBe(true);
+      expect((await create(kind, false)).active).toBe(false);
+    }
+  });
+
+  it("refuses fields, values, conditions and approvers that do not exist", async () => {
+    const s = await setup();
+    const attempt = (
+      extra: Partial<CreateProcessInput>,
+      kind: "approval" | "review" = "approval",
+    ) =>
+      s.service.processes
+        .create(s.admin, kind, { ...base, steps: oneStep([s.c.userId]), ...extra })
+        .then(
+          () => null,
+          (error) => (error instanceof ValidationError ? Object.keys(error.fieldErrors) : error),
+        );
+    const update = (field: string, value: string | number) => [
+      { kind: "field_update" as const, field, value },
+    ];
+    expect(await attempt({ module: "Meetings" })).toEqual(["module"]);
+    expect(await attempt({ onApprove: update("No_Such", "x") })).toEqual(["onApprove.0"]);
+    expect(await attempt({ onApprove: update("Stage", "Approved") })).toEqual(["onApprove.0"]);
+    expect(await attempt({ onReject: update("Amount", "a lot") })).toEqual(["onReject.0"]);
+    expect(await attempt({ onReject: update("Created_Time", "x") })).toEqual(["onReject.0"]);
+    expect(
+      await attempt({
+        criteria: {
+          kind: "criteria",
+          criteria: {
+            groupOperator: "or",
+            group: [
+              { field: "Amount", comparator: "greater_than", value: 1 },
+              { field: "No_Such", comparator: "equal", value: "x" },
+            ],
+          },
+        },
+      }),
+    ).toEqual(["criteria.1"]);
+    expect(await attempt({ reviewFields: ["Amount", "No_Such"] }, "review")).toEqual([
+      "reviewFields.1",
+    ]);
+    expect(await attempt({ steps: oneStep([randomUUID()]) })).toEqual(["steps.0.approvers.refs"]);
+    expect(
+      await attempt({
+        steps: [{ name: "R", approvers: { kind: "roles", refs: ["Boss"] }, rule: "any" }],
+      }),
+    ).toEqual(["steps.0.approvers.refs"]);
+  });
+
+  it("archives a process with finished requests and frees its name", async () => {
+    const s = await setup();
+    const process = await makeProcess(s, { name: "Old" });
+    await s.write(s.b, s.deal("1"));
+    const item = await onlyRequest(s, s.c);
+    await s.service.decide(s.c, item.id, "approve");
+    await s.service.processes.remove(s.admin, "approval", process.id);
+    expect(await s.service.processes.list(s.admin, "approval")).toEqual([]);
+    await expect(s.service.processes.get(s.admin, "approval", process.id)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await s.write(s.b, s.deal("2"));
+    expect((await s.service.counts(s.c)).approval).toBe(0);
+    expect((await s.service.detail(s.c, item.id)).request.processName).toBe("Old");
+    await makeProcess(s, { name: "Old" });
+  });
+});
+
+describe("setup choices and queue filters", () => {
+  it("lists users, roles and groups to whoever may set up processes", async () => {
+    const s = await setup();
+    const group = await access.createGroup(s.admin, { name: `Grp ${randomUUID()}` });
+    const options = await s.service.processes.approverOptions(s.admin);
+    expect(options.users.map((user) => user.id)).toEqual(
+      expect.arrayContaining([s.admin.userId, s.b.userId]),
+    );
+    expect(options.roles.length).toBeGreaterThan(0);
+    expect(options.groups).toEqual([{ id: group.id, name: group.name }]);
+    await expect(s.service.processes.approverOptions(s.b)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("filters reviews by their exact state and counts the fields to review", async () => {
+    const s = await setup();
+    await makeProcess(s, { reviewFields: ["Deal_Name", "Amount"] }, "review");
+    await s.write(s.b, s.deal("1", { Owner: s.b.userId }));
+    const ids = async (status: string) =>
+      (await s.service.listQueue(s.c, { type: "review", status })).items.map((i) => i.recordId);
+    expect((await onlyRequest(s, s.c, "review")).reviewFieldCount).toBe(2);
+    expect(await ids("waiting_review")).toEqual(["1"]);
+    expect(await ids("waiting_rereview")).toEqual([]);
+    const item = await onlyRequest(s, s.c, "review");
+    await s.service.decide(s.c, item.id, "reject", { comment: "fix" });
+    expect(await ids("waiting_review")).toEqual([]);
+    expect(await ids("waiting_rereview")).toEqual(["1"]);
+    await expect(
+      s.service.listQueue(s.c, { type: "approval", status: "waiting_review" }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe("requests of deleted, restored and converted records", () => {
+  const event = (id: string) => ({ module: "Deals", ids: [id] });
+
+  it("closes the request with the record and reopens it at the same step on restore", async () => {
+    const s = await setup();
+    await makeProcess(s, {
+      steps: [...oneStep([s.c.userId]), ...oneStep([s.d.userId])],
+    });
+    await s.write(s.b, s.deal("1"));
+    const item = await onlyRequest(s, s.c);
+    await s.service.decide(s.c, item.id, "approve");
+    const observer = s.service.writeObserver(s.admin);
+    await observer.submit?.([], { deleted: [event("1")], restored: [] });
+    expect((await s.service.counts(s.d)).approval).toBe(0);
+    expect((await s.service.listQueue(s.d, { type: "approval" })).items).toEqual([]);
+    await expect(s.service.decide(s.d, item.id, "approve")).rejects.toBeInstanceOf(ConflictError);
+    expect((await s.service.detail(s.admin, item.id)).actions.at(-1)?.action).toBe(
+      "record_deleted",
+    );
+    await observer.submit?.([], { deleted: [], restored: [event("1")] });
+    expect(await onlyRequest(s, s.d)).toMatchObject({ step: 2, status: "pending" });
+    await expect(s.service.assertEditable(s.b, "Deals", ["1"], "update")).rejects.toBeInstanceOf(
+      RecordLockedForApprovalError,
+    );
+    await s.service.decide(s.d, item.id, "approve");
+    // A decided request stays decided, whatever happens to the record later.
+    await observer.submit?.([], { deleted: [event("1")], restored: [] });
+    await observer.submit?.([], { deleted: [], restored: [event("1")] });
+    expect((await s.service.detail(s.admin, item.id)).request.status).toBe("approved");
+  });
+
+  it("does not reopen a request that was recalled before the delete", async () => {
+    const s = await setup();
+    await makeProcess(s);
+    await s.write(s.b, s.deal("1"));
+    const item = await onlyRequest(s, s.c);
+    await s.service.decide(s.b, item.id, "recall");
+    const observer = s.service.writeObserver(s.admin);
+    await observer.submit?.([], { deleted: [event("1")], restored: [] });
+    await observer.submit?.([], { deleted: [], restored: [event("1")] });
+    expect((await s.service.detail(s.admin, item.id)).request.status).toBe("recalled");
+  });
+
+  it("closes the request of a converted lead and opens none for it", async () => {
+    const s = await setup();
+    await makeProcess(s, { module: "Leads" });
+    const lead = (converted: boolean) => ({
+      module: "Leads",
+      kind: "edit" as const,
+      record: { id: "9", fields: { Last_Name: "L", Converted__s: converted } },
+      previous: undefined,
+      label: "L",
+    });
+    await s.service.afterWrite(s.b, lead(false));
+    expect((await s.service.counts(s.c)).approval).toBe(1);
+    await s.service.afterWrite(s.admin, lead(true));
+    expect((await s.service.counts(s.c)).approval).toBe(0);
+    await s.service.afterWrite(s.admin, lead(true));
+    expect((await s.service.counts(s.c)).approval).toBe(0);
+  });
+});
+
 describe("approval submission and decisions", () => {
   it("opens one request when trigger and criteria match, and resolves approvers", async () => {
     const s = await setup();
@@ -237,7 +422,7 @@ describe("approval submission and decisions", () => {
         { name: "All", approvers: { kind: "users", refs: [s.c.userId, s.d.userId] }, rule: "all" },
         { name: "Any", approvers: { kind: "users", refs: [s.c.userId, s.d.userId] }, rule: "any" },
       ],
-      onApprove: [{ kind: "field_update", field: "Stage", value: "Approved" }],
+      onApprove: [{ kind: "field_update", field: "Stage", value: "Closed Won" }],
     });
     await s.write(s.b, s.deal("1"));
     const item = await onlyRequest(s, s.c);
@@ -251,7 +436,7 @@ describe("approval submission and decisions", () => {
     expect(detail.request.status).toBe("approved");
     // "any": the other approver's row was skipped, so they can no longer decide.
     await expect(s.service.decide(s.d, item.id, "approve")).rejects.toBeInstanceOf(ConflictError);
-    expect(s.updates).toEqual([{ module: "Deals", id: "1", input: { Stage: "Approved" } }]);
+    expect(s.updates).toEqual([{ module: "Deals", id: "1", input: { Stage: "Closed Won" } }]);
     const kinds = (await getNotificationService().list(s.b)).items.map((n) => n.kind);
     expect(kinds).toEqual(["approval_decided"]);
     expect(detail.actions.map((a) => a.action)).toEqual([
@@ -264,13 +449,15 @@ describe("approval submission and decisions", () => {
 
   it("rejects with a mandatory comment and applies on-reject updates", async () => {
     const s = await setup();
-    await makeProcess(s, { onReject: [{ kind: "field_update", field: "Stage", value: "Lost" }] });
+    await makeProcess(s, {
+      onReject: [{ kind: "field_update", field: "Stage", value: "Closed Lost" }],
+    });
     await s.write(s.b, s.deal("1"));
     const item = await onlyRequest(s, s.c);
     await expect(s.service.decide(s.c, item.id, "reject")).rejects.toBeInstanceOf(ValidationError);
     const detail = await s.service.decide(s.c, item.id, "reject", { comment: "No budget" });
     expect(detail.request.status).toBe("rejected");
-    expect(s.updates[0]?.input).toEqual({ Stage: "Lost" });
+    expect(s.updates[0]?.input).toEqual({ Stage: "Closed Lost" });
     expect(detail.actions.at(-1)?.comment).toBe("No budget");
     // A rejected request frees the record for a new submission.
     await s.write(s.b, s.deal("1"), "edit");
@@ -326,7 +513,7 @@ describe("approval submission and decisions", () => {
       steps: [
         { name: "Managers", approvers: { kind: "record_owner_manager", refs: [] }, rule: "any" },
       ],
-      onApprove: [{ kind: "field_update", field: "Stage", value: "Auto" }],
+      onApprove: [{ kind: "field_update", field: "Stage", value: "Closed Won" }],
     });
     await s.write(s.b, s.deal("1", { Owner: s.admin.userId }));
     const all = await s.service.listQueue(s.admin, { type: "approval", scope: "all" });
@@ -346,11 +533,12 @@ describe("approval submission and decisions", () => {
     await makeProcess(s, {
       steps: [
         { name: "First", approvers: { kind: "users", refs: [s.c.userId] }, rule: "any" },
-        { name: "Nobody", approvers: { kind: "users", refs: [randomUUID()] }, rule: "any" },
+        // An owner in the top role has no manager, so nobody can decide this step.
+        { name: "Nobody", approvers: { kind: "record_owner_manager", refs: [] }, rule: "any" },
       ],
-      onApprove: [{ kind: "field_update", field: "Stage", value: "Auto" }],
+      onApprove: [{ kind: "field_update", field: "Stage", value: "Closed Won" }],
     });
-    await s.write(s.b, s.deal("1"));
+    await s.write(s.b, s.deal("1", { Owner: s.admin.userId }));
     const item = await onlyRequest(s, s.c);
     const detail = await s.service.decide(s.c, item.id, "approve");
     expect(detail.request.status).toBe("pending");
@@ -371,6 +559,20 @@ describe("approval submission and decisions", () => {
     const item = await onlyRequest(s, s.c);
     expect((await s.service.listQueue(s.d, { type: "approval" })).items).toHaveLength(0);
     expect((await s.service.decide(s.c, item.id, "approve")).request.status).toBe("approved");
+  });
+
+  it("resolves organisation roles and the built-in membership roles", async () => {
+    const s = await setup();
+    const boss = (await access.listRoles(s.admin)).find((role) => role.name === "Manager");
+    if (!boss) throw new Error("The organisation has no Manager role");
+    const holder = await addAccessTestMember(s.admin, { profile: "standard", role: "Manager" });
+    await makeProcess(s, {
+      steps: [{ name: "R", approvers: { kind: "roles", refs: [boss.id, "admin"] }, rule: "all" }],
+    });
+    await s.write(s.b, s.deal("1"));
+    expect((await s.service.counts(holder.ctx)).approval).toBe(1);
+    expect((await s.service.counts(s.admin)).approval).toBe(1);
+    expect((await s.service.counts(s.c)).approval).toBe(0);
   });
 
   it("resolves the owner's manager from the parent role", async () => {
@@ -422,6 +624,7 @@ describe("approval submission and decisions", () => {
     const s = await setup();
     const failing = new ApprovalService({
       directory: {
+        roleMembers: async () => [],
         groupMembers: async () => {
           throw new Error("directory down");
         },

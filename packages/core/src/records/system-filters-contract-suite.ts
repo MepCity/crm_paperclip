@@ -32,6 +32,8 @@ export function describeSystemFiltersContract(
       ctx = {
         orgId: randomUUID(),
         orgSlug: "system-contract",
+        // The boundaries asserted here are UTC ones; other zones have their own tests.
+        timeZone: "UTC",
         orgName: "Synthetic",
         userId: "system-user",
         role: "admin",

@@ -4,6 +4,7 @@ import type {
   ApprovalHistoryItem,
   ApprovalListItem,
   ApprovalProcess,
+  ApproverOptions,
   ApproverState,
   DecisionAction,
   DecisionInput,
@@ -14,6 +15,7 @@ import type {
   ProcessStep,
   ProcessTrigger,
   RequestStatus,
+  UpdateProcessInput,
   UserRef,
 } from "@crm/core/approvals";
 
@@ -23,6 +25,7 @@ export type {
   ApprovalHistoryItem,
   ApprovalListItem,
   ApprovalProcess,
+  ApproverOptions,
   ApproverState,
   DecisionAction,
   DecisionInput,
@@ -33,6 +36,7 @@ export type {
   ProcessStep,
   ProcessTrigger,
   RequestStatus,
+  UpdateProcessInput,
   UserRef,
 };
 

@@ -1,3 +1,12 @@
+import {
+  DOTTED_DAY_FIRST_FORMAT,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatOptionsFromOrganization,
+  isRecordDay,
+  isRecordInstant,
+} from "../format";
 import type {
   FieldDefinition,
   FieldValue,
@@ -32,7 +41,12 @@ export interface RuleRecords {
  */
 export type RuleRecordsFactory = (
   ctx: OrgContext,
-  rule: { name: string; observer: RecordWriteObserver } | null,
+  rule: {
+    name: string;
+    observer: RecordWriteObserver;
+    /** Approval processes whose decision led to this rule; they must not start again. */
+    decided: readonly string[];
+  } | null,
 ) => RuleRecords & {
   /** Throws while an open approval locks the record, whoever triggered the rule. */
   assertUnlocked(module: string, id: string): Promise<void>;
@@ -74,13 +88,21 @@ export function changedFields(
   );
 }
 
-/** Puts field values into a text: `Call ${Last_Name}`. */
-export function mergeFields(text: string, fields: Readonly<Record<string, FieldValue>>): string {
+/** Puts field values into a text as the organization writes them: `Call ${Last_Name}`. */
+export function mergeFields(
+  text: string,
+  fields: Readonly<Record<string, FieldValue>>,
+  timeZone: string,
+): string {
+  const format = { ...formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT), timeZone };
   return text.replace(/\$\{([\w.]+)\}/g, (_whole, name: string) => {
     const value = fields[name];
     if (value === null || value === undefined) return "";
     if (typeof value === "object")
       return "name" in value ? String((value as { name?: unknown }).name ?? "") : "";
+    if (typeof value === "number") return formatNumber(value, format);
+    if (typeof value === "string" && isRecordDay(value)) return formatDate(value, format);
+    if (typeof value === "string" && isRecordInstant(value)) return formatDateTime(value, format);
     return String(value);
   });
 }

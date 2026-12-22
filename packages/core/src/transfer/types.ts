@@ -1,3 +1,4 @@
+import type { FormatOptions } from "../format";
 import type {
   FieldDefinition,
   PicklistOption,
@@ -175,8 +176,8 @@ export interface TransferDependencies {
   /** Resolves the caller's interface language; omitted means English. */
   locale?: (ctx: OrgContext) => Promise<TransferLocale>;
   /**
-   * IANA time zone in which imported date-times without an offset are read (the importing
-   * user's zone). Omitted means Europe/Istanbul.
+   * IANA time zone in which imported date-times without an offset are read and exported ones are
+   * written (the caller's zone). Omitted means Europe/Istanbul.
    */
   timeZone?: (ctx: OrgContext) => string | Promise<string>;
   /**
@@ -194,6 +195,8 @@ export interface TransferDependencies {
     ctx: OrgContext,
     module: TransferModule,
   ) => Promise<readonly { id: string; name: string }[]>;
+  /** Notation in which numbers are read and written; omitted means a decimal point. */
+  numberFormat?: (ctx: OrgContext) => FormatOptions | Promise<FormatOptions>;
   now?: () => Date;
   limits?: Partial<TransferLimits>;
 }

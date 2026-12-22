@@ -1,4 +1,6 @@
+import { zonedDay } from "@crm/core/format";
 import type { Comparator, Criteria, FieldDefinition, FieldValue } from "@crm/core/records";
+import { isCalendarDate } from "@/lib/records/calendar-date";
 
 export interface CriteriaRow {
   id: number;
@@ -68,8 +70,19 @@ export function newRow(draft: CriteriaDraft): CriteriaRow {
   };
 }
 
+/** Older reports store an exact instant; the editor compares by its day in the zone. */
+const dayOfInstant = (value: FieldValue | undefined, timeZone: string): FieldValue =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+  Number.isFinite(Date.parse(value))
+    ? zonedDay(new Date(value), timeZone)
+    : (value ?? null);
+
 /** Null when the stored criteria are nested deeper than the editor can show. */
-export function draftFromCriteria(criteria: Criteria | null): CriteriaDraft | null {
+export function draftFromCriteria(
+  criteria: Criteria | null,
+  timeZone: string,
+): CriteriaDraft | null {
   if (!criteria) return EMPTY_CRITERIA;
   const leaves = "group" in criteria ? criteria.group : [criteria];
   const rows: CriteriaRow[] = [];
@@ -82,8 +95,8 @@ export function draftFromCriteria(criteria: Criteria | null): CriteriaDraft | nu
       id: rows.length + 1,
       field: leaf.field,
       comparator: leaf.comparator,
-      value: value ?? null,
-      valueTo: valueTo ?? null,
+      value: dayOfInstant(value, timeZone),
+      valueTo: dayOfInstant(valueTo, timeZone),
     });
   }
   return { join: "group" in criteria ? criteria.groupOperator : "and", rows };
@@ -105,15 +118,9 @@ export function criteriaFromDraft(draft: CriteriaDraft): Criteria | null {
     : { groupOperator: draft.join, group: leaves };
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 function filled(field: FieldDefinition, value: FieldValue): boolean {
   if (isNumericField(field)) return typeof value === "number" && Number.isFinite(value);
-  if (isDayField(field))
-    return (
-      typeof value === "string" &&
-      DAY.test(value) &&
-      new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
-    );
+  if (isDayField(field)) return typeof value === "string" && isCalendarDate(value);
   if (field.dataType === "boolean") return typeof value === "boolean";
   return typeof value === "string" && value.trim() !== "";
 }

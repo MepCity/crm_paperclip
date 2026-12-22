@@ -1,3 +1,4 @@
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_HEADER,
@@ -10,6 +11,7 @@ import {
   validateLineItems,
 } from "./line-item-model";
 
+const DOTTED = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
 const product = { module: "Products", id: "p1", name: "Widget" };
 const row = (over: Partial<LineRow>): LineRow => ({
   ...emptyRow(),
@@ -26,12 +28,16 @@ describe("line item model", () => {
       row({ discountMode: "amount", discountValue: "20" }),
       row({ quantity: "1", listPrice: "50" }),
     ];
-    const live = liveTotals(rows, {
-      discountMode: "amount",
-      discountValue: "10",
-      taxes: [],
-      adjustment: "-0,5",
-    });
+    const live = liveTotals(
+      rows,
+      {
+        discountMode: "amount",
+        discountValue: "10",
+        taxes: [],
+        adjustment: "-0,5",
+      },
+      DOTTED,
+    );
     // r1: 200-20=180 +36 vat=216; r2: 200-20=180; r3: 50 → sub 446; -10 + -0.5 = 435.5
     expect(live.totals?.Sub_Total).toBe(446);
     expect(live.totals?.Grand_Total).toBe(435.5);
@@ -39,23 +45,24 @@ describe("line item model", () => {
   });
 
   it("recomputes when a quantity changes", () => {
-    const first = liveTotals([row({})], EMPTY_HEADER).totals?.Grand_Total;
-    const second = liveTotals([row({ quantity: "3" })], EMPTY_HEADER).totals?.Grand_Total;
+    const first = liveTotals([row({})], EMPTY_HEADER, DOTTED).totals?.Grand_Total;
+    const second = liveTotals([row({ quantity: "3" })], EMPTY_HEADER, DOTTED).totals?.Grand_Total;
     expect([first, second]).toEqual([200, 300]);
   });
 
   it("round-trips rows and header to the record shape", () => {
-    const value = rowsToValue([
-      row({ discountMode: "percent", discountValue: "5", taxes: ["Vat"] }),
-    ]);
+    const value = rowsToValue(
+      [row({ discountMode: "percent", discountValue: "5", taxes: ["Vat"] })],
+      DOTTED,
+    );
     expect(value[0]).toMatchObject({ Discount_Percentage: 5, Quantity: 2, List_Price: 100 });
-    expect(rowsFromValue(value)[0]).toMatchObject({
+    expect(rowsFromValue(value, DOTTED)[0]).toMatchObject({
       discountMode: "percent",
       discountValue: "5",
       taxes: ["Vat"],
     });
     expect(
-      headerToValues({ ...EMPTY_HEADER, discountMode: "percent", discountValue: "3" }),
+      headerToValues({ ...EMPTY_HEADER, discountMode: "percent", discountValue: "3" }, DOTTED),
     ).toMatchObject({
       Discount: 0,
       Discount_Percentage: 3,
@@ -63,14 +70,50 @@ describe("line item model", () => {
   });
 
   it("validates required lines, product and quantity", () => {
-    expect(validateLineItems([], EMPTY_HEADER)).toEqual({ "": "Add at least one line item." });
+    expect(validateLineItems([], EMPTY_HEADER, DOTTED)).toEqual({
+      "": "Add at least one line item.",
+    });
     expect(
-      validateLineItems([row({ product: null })], EMPTY_HEADER)["[0].Product_Name"],
+      validateLineItems([row({ product: null })], EMPTY_HEADER, DOTTED)["[0].Product_Name"],
     ).toBeTruthy();
-    expect(validateLineItems([row({ quantity: "0" })], EMPTY_HEADER)["[0].Quantity"]).toBeTruthy();
     expect(
-      validateLineItems([row({ discountValue: "500" })], EMPTY_HEADER)["[0].Discount"],
+      validateLineItems([row({ quantity: "0" })], EMPTY_HEADER, DOTTED)["[0].Quantity"],
     ).toBeTruthy();
-    expect(validateLineItems([row({})], EMPTY_HEADER)).toEqual({});
+    expect(
+      validateLineItems([row({ discountValue: "500" })], EMPTY_HEADER, DOTTED)["[0].Discount"],
+    ).toBeTruthy();
+    expect(validateLineItems([row({})], EMPTY_HEADER, DOTTED)).toEqual({});
+  });
+
+  it("reads quantity, price, discount and adjustment in the organization notation", () => {
+    const typed = [row({ quantity: "2.500", listPrice: "12,5", discountValue: "1.250,50" })];
+    const header = { ...EMPTY_HEADER, adjustment: "-1.000,25" };
+    expect(validateLineItems(typed, header, DOTTED)).toEqual({});
+    expect(rowsToValue(typed, DOTTED)[0]).toMatchObject({ Quantity: 2500, List_Price: 12.5 });
+    expect(liveTotals(typed, header, DOTTED).totals?.Grand_Total).toBe(28_999.25);
+  });
+
+  it("reports text that is not a number instead of saving another number", () => {
+    for (const text of ["1.23.4", "abc", "1,2,3"]) {
+      expect(
+        validateLineItems([row({ quantity: text })], EMPTY_HEADER, DOTTED)["[0].Quantity"],
+      ).toBeTruthy();
+      expect(
+        validateLineItems([row({ listPrice: text })], EMPTY_HEADER, DOTTED)["[0].List_Price"],
+      ).toBeTruthy();
+      expect(
+        validateLineItems([row({})], { ...EMPTY_HEADER, adjustment: text }, DOTTED).Adjustment,
+      ).toBeTruthy();
+    }
+  });
+
+  it("shows a stored value so that reading it back gives the same number", () => {
+    const value = rowsToValue([row({ quantity: "1234,5", listPrice: "0,000123456" })], DOTTED);
+    const again = rowsFromValue(value, DOTTED);
+    expect(again[0]).toMatchObject({ quantity: "1234,5", listPrice: "0,000123456" });
+    expect(rowsToValue(again, DOTTED)[0]).toMatchObject({
+      Quantity: 1234.5,
+      List_Price: 0.000123456,
+    });
   });
 });

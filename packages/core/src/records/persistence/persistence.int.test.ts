@@ -30,7 +30,6 @@ const initialize = vi.fn();
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
-  await admin.query("alter role crm_app password 'test-runtime'");
   // Refuses any row holding the marker, like a failing disk would refuse a commit.
   await admin.query(`create function refuse_marker() returns trigger language plpgsql as $$
     begin
@@ -110,6 +109,7 @@ function snapshot(ctx: OrgContext) {
     history: list(store.history),
     deletions: list(store.deletions),
     kanban: list(store.kanban),
+    events: list(store.events),
     sequence: store.sequence,
   };
 }
@@ -312,6 +312,44 @@ describe("commit", () => {
     await expect(records.update("Leads", kept.id, { City: "Works" })).resolves.toBeDefined();
   });
 
+  it("stores a conversion with everything it moves, or nothing of it", async () => {
+    const ctx = context();
+    const records = service(ctx);
+    const open = await records.create("Leads", lead("Moving"));
+    const who = { module: "Leads", id: open.id };
+    const note = await records.create("Notes", { Note_Content: "kept", Parent_Id: who });
+    const task = await records.create("Tasks", { Subject: "Open", Who_Id: who });
+    const tag = await records.tags.createTag("Leads", { name: "Warm", color: null });
+    await records.tags.addTags("Leads", open.id, [tag.id]);
+    const before = snapshot(ctx);
+    // The deal is written last, after the account, the contact and the moved note.
+    const convert = (Deal_Name: string) =>
+      service(ctx).convertLead(open.id, {
+        account: { create: {} },
+        contact: { create: {} },
+        deal: { create: { Deal_Name, Stage: "Qualification", Closing_Date: "2027-01-01" } },
+      });
+    await expect(convert("REFUSE_ME")).rejects.toThrow("refused");
+    expect(snapshot(ctx)).toEqual(before);
+    expect(await reopened(ctx)).toEqual(before);
+
+    const outcomes = await Promise.allSettled([convert("One"), convert("Two")]);
+    const done = outcomes.flatMap((outcome) =>
+      outcome.status === "fulfilled" ? [outcome.value] : [],
+    );
+    expect(done).toHaveLength(1);
+    const converted = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(converted);
+    const after = service(ctx);
+    const contact = { module: "Contacts", id: done[0]?.contactId };
+    expect((await after.get("Notes", note.id)).fields.Parent_Id).toMatchObject(contact);
+    expect((await after.get("Tasks", task.id)).fields).toMatchObject({
+      Who_Id: contact,
+      What_Id: { module: "Deals", id: done[0]?.dealId },
+    });
+    expect((await after.get("Leads", open.id)).fields.Converted__s).toBe(true);
+  });
+
   it("shows a write to other requests only once it is stored", async () => {
     const ctx = context();
     const { id } = await service(ctx).create("Leads", lead("Before"));
@@ -345,15 +383,10 @@ describe("commit", () => {
       ],
       deletes: [],
     });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      await expect(service(ctx).update("Leads", id, { City: "A" })).rejects.toMatchObject({
-        code: "conflict",
-      });
-    } finally {
-      log.mockRestore();
-    }
-    await service(ctx).update("Leads", id, { City: "B" });
+    // The write runs again on top of the other process's data.
+    await service(ctx).update("Leads", id, { City: "A" });
+    restart();
+    expect((await service(ctx).get("Leads", id)).fields.City).toBe("A");
     expect((await service(ctx).get("Leads", "777")).fields.Last_Name).toBe("Theirs");
   });
 
@@ -383,19 +416,23 @@ describe("commit", () => {
     const records = service(ctx, {
       writeObserver: {
         assertEditable: async () => {},
+        submit: async ([event]) => {
+          if (event?.label === "Refused") throw new WriteObserverFailure("no request");
+        },
         afterWrite: async ({ record }) => {
           // The observer runs on a stored record and may write through the service itself.
           events.push(String((await service(ctx).get("Leads", record.id)).fields.Last_Name));
           await service(ctx).update("Leads", record.id, { City: "Observed" });
-          if (record.fields.Last_Name === "Refused") throw new WriteObserverFailure("no request");
         },
       },
     });
     const accepted = await records.create("Leads", lead("Accepted"));
     await expect(records.create("Leads", lead("Refused"))).rejects.toThrow("no request");
-    expect(events).toEqual(["Accepted", "Refused"]);
+    expect(events).toEqual(["Accepted"]);
     restart();
     expect((await service(ctx).get("Leads", accepted.id)).fields.City).toBe("Observed");
+    const refused = await service(ctx).search({ text: "Refused", modules: ["Leads"] });
+    expect(refused.flatMap((group) => group.records)).toEqual([]);
   });
 
   it("separates organizations", async () => {
@@ -482,10 +519,11 @@ describe("several writes as one", () => {
     const records = service(ctx, {
       writeObserver: {
         assertEditable: async () => {},
-        afterWrite: async ({ record }) => {
-          seen.push(record);
-          if (seen.length === 2) throw new WriteObserverFailure("refused");
+        submit: async (events) => {
+          seen.push(...events.map((event) => event.record));
+          throw new WriteObserverFailure("refused");
         },
+        afterWrite: async () => {},
       },
     });
     await expect(
@@ -495,8 +533,22 @@ describe("several writes as one", () => {
         await records.create("Leads", lead("Second"));
       }),
     ).rejects.toThrow("refused");
-    expect(snapshot(ctx)).toEqual(before);
-    expect(await reopened(ctx)).toEqual(before);
+    expect(seen).toHaveLength(2);
+    // Everything is as before except the counters: a refused id is never given out again.
+    const counters = /^(nextId|nextAutoNumber)$/;
+    const data = (state: ReturnType<typeof snapshot>) => ({
+      ...state,
+      sequence: 0,
+      modules: state.modules.map(([name, entries]) => [
+        name,
+        (entries as [string, unknown][]).filter(([key]) => !counters.test(key)),
+      ]),
+    });
+    const after = snapshot(ctx);
+    expect(data(after)).toEqual(data(before));
+    expect(await reopened(ctx)).toEqual(after);
+    const next = await service(ctx).create("Leads", lead("Next"));
+    expect(BigInt(next.id)).toBe(BigInt(String(seen[1]?.id)) + 1n);
   });
 });
 

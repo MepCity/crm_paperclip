@@ -3,7 +3,11 @@ import { describe, expect, it, type Mock, vi } from "vitest";
 import { buildAccessSnapshot, standardPermissions } from "../access";
 import { ForbiddenError, NotFoundError, RecordLockedForApprovalError } from "../errors";
 import { createFixtureRecordService } from "./fixture";
-import { type RecordWriteObserver, WriteObserverFailure } from "./write-observer";
+import {
+  combineWriteObservers,
+  type RecordWriteObserver,
+  WriteObserverFailure,
+} from "./write-observer";
 
 const ctx = () => ({
   orgId: randomUUID(),
@@ -48,6 +52,43 @@ describe("record write observer", () => {
     expect(spy.afterWrite).not.toHaveBeenCalled();
   });
 
+  it("tells a complete observer about imports and deleted content, and only that one", async () => {
+    const plain = observer({ submit: vi.fn(async () => {}), afterDelete: vi.fn(async () => {}) });
+    const complete = observer({ complete: true, afterDelete: vi.fn(async () => {}) });
+    const records = createFixtureRecordService(ctx(), {
+      writeObserver: combineWriteObservers(plain, complete),
+    });
+    const { id } = await records.create("Leads", lead, {
+      sourceTimes: { createdTime: "2020-01-01T00:00:00Z" },
+    });
+    expect(plain.submit).not.toHaveBeenCalled();
+    expect(plain.afterWrite).not.toHaveBeenCalled();
+    expect(complete.afterWrite).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: "create", quiet: true }),
+    );
+    await records.delete("Leads", [id]);
+    expect(complete.afterDelete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        ids: [id],
+        eventId: expect.any(String),
+        records: [expect.objectContaining({ id, fields: expect.objectContaining(lead) })],
+      }),
+    );
+  });
+
+  it("lets the other observers hear a write when one of them fails", async () => {
+    const failing = observer({ afterWrite: vi.fn(async () => Promise.reject(new Error("down"))) });
+    const other = observer();
+    const event = { module: "Leads", kind: "create" as const, previous: undefined, label: "" };
+    await expect(
+      combineWriteObservers(failing, other).afterWrite({
+        ...event,
+        record: { id: "1", fields: {} },
+      }),
+    ).rejects.toThrow("down");
+    expect(other.afterWrite).toHaveBeenCalledOnce();
+  });
+
   it("never fails the user's write when the observer throws", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     const spy = observer({
@@ -86,7 +127,7 @@ describe("record write observer", () => {
 
   it("undoes a create and rethrows when a fail-closed observer refuses it", async () => {
     const spy = observer({
-      afterWrite: vi.fn(async () => {
+      submit: vi.fn(async () => {
         throw new WriteObserverFailure("approval down", new Error("NUL byte"));
       }),
     });
@@ -102,7 +143,7 @@ describe("record write observer", () => {
   it("undoes an edit, a mass update and an owner change refused by a fail-closed observer", async () => {
     let refuse = false;
     const spy = observer({
-      afterWrite: vi.fn(async () => {
+      submit: vi.fn(async () => {
         if (refuse) throw new WriteObserverFailure("approval down");
       }),
     });
@@ -130,7 +171,7 @@ describe("record write observer", () => {
     });
     let hold = true;
     const spy = observer({
-      afterWrite: vi.fn(async (event) => {
+      submit: vi.fn(async ([event]) => {
         if (hold && event.kind === "edit") {
           hold = false;
           await gate;
@@ -158,7 +199,7 @@ describe("record write observer", () => {
     let hold = false;
     let held = false;
     const spy = observer({
-      afterWrite: vi.fn(async (event) => {
+      submit: vi.fn(async ([event]) => {
         if (hold && event.kind === "edit") {
           hold = false;
           held = true;
@@ -247,7 +288,7 @@ describe("record write observer", () => {
       contact: { create: { Last_Name: "Converted" } },
     });
     expect(spy.assertEditable).toHaveBeenCalledWith(
-      expect.objectContaining({ module: "Leads", ids: [created.id], operation: "update" }),
+      expect.objectContaining({ module: "Leads", ids: [created.id], operation: "delete" }),
     );
     const events = spy.afterWrite.mock.calls.map(
       ([event]) => [event.module, event.kind, event.record.id] as const,
@@ -328,5 +369,65 @@ describe("parent delete cascade rights", () => {
     const lone = await records.create("Leads", { ...lead, Last_Name: "Alone" });
     await records.delete("Leads", [lone.id]);
     await expect(records.get("Leads", lone.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("announces every deleted and restored record, cascaded activities and merged duplicates included", async () => {
+    const afterDelete = vi.fn(async () => {});
+    const submit = vi.fn(async () => {});
+    const records = createFixtureRecordService(ctx(), {
+      writeObserver: observer({ afterDelete, submit }),
+    });
+    const parent = await records.create("Leads", lead);
+    const task = await records.create("Tasks", {
+      Subject: "Child",
+      What_Id: null,
+      Who_Id: { module: "Leads", id: parent.id },
+    });
+    await records.delete("Leads", [parent.id]);
+    expect(afterDelete.mock.calls).toEqual([
+      [{ module: "Leads", ids: [parent.id] }],
+      [{ module: "Tasks", ids: [task.id] }],
+    ]);
+    const entry = (await records.recycleBin.list({ module: "Leads" })).entries[0];
+    await records.recycleBin.restore([entry?.id ?? ""]);
+    const both = [
+      { module: "Leads", ids: [parent.id] },
+      { module: "Tasks", ids: [task.id] },
+    ];
+    expect(submit).toHaveBeenCalledWith([], { deleted: both, restored: [] });
+    expect(submit).toHaveBeenLastCalledWith([], {
+      deleted: [],
+      restored: expect.arrayContaining(both),
+    });
+    const duplicate = await records.create("Leads", lead);
+    await records.merge("Leads", { masterId: parent.id, duplicateIds: [duplicate.id], values: {} });
+    expect(afterDelete).toHaveBeenLastCalledWith({ module: "Leads", ids: [duplicate.id] });
+  });
+
+  it("undoes a delete whose follow-up could not be stored", async () => {
+    const records = createFixtureRecordService(ctx(), {
+      writeObserver: observer({
+        submit: async (_events, { deleted }) => {
+          if (deleted.length) throw new WriteObserverFailure("not stored");
+        },
+      }),
+    });
+    const { id } = await records.create("Leads", lead);
+    await expect(records.delete("Leads", [id])).rejects.toThrow("not stored");
+    expect((await records.get("Leads", id)).id).toBe(id);
+    expect((await records.recycleBin.list({ module: "Leads" })).total).toBe(0);
+  });
+
+  it("records an automatic field update as the system, not as the approver's edit", async () => {
+    const context = ctx();
+    const { id } = await createFixtureRecordService(context).create("Leads", lead);
+    const system = createFixtureRecordService(context, { system: true, source: "automation" });
+    await system.update("Leads", id, { Company: "Automatic Co" });
+    const [event] = (await system.history.list("Leads", id, { perPage: 1 })).events;
+    expect(event).toMatchObject({
+      kind: "fields_updated",
+      source: "automation",
+      actor: { id: "system", name: "System" },
+    });
   });
 });

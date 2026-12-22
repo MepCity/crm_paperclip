@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { getDb } from "../database";
 import { ForbiddenError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
+import { setOrganizationTimeZone } from "../tenancy";
 import { createTestOrganization } from "../testing";
 import { createRenderToken, generateChallenge, resolvePublicForm, submitWebform } from "./index";
 import { createWebformService } from "./service";
@@ -787,5 +788,64 @@ describe("webforms backend integration", () => {
         ],
       }),
     ).rejects.toThrow(/Hidden required field .* must have a default value/);
+  });
+
+  it("reads visitor numbers in the organization notation and clocks in its zone", async () => {
+    const { ctx } = await createTestOrganization();
+    await setOrganizationTimeZone(ctx, { timeZone: "America/New_York" });
+    const service = createWebformService();
+    const form = await service.createForm(ctx, { name: "Budget", module: "Leads" });
+    const fields: WebformField[] = [
+      { fieldApiName: "Last_Name", label: "Surname", required: true, hidden: false },
+      { fieldApiName: "Company", label: "Company", required: true, hidden: false },
+      { fieldApiName: "Annual_Revenue", label: "Revenue", required: false, hidden: false },
+    ];
+    await service.updateDraft(ctx, form.id, { fields });
+    const published = await service.publish(ctx, form.id);
+    const versionId = published.publishedVersion?.id;
+    if (!versionId) throw new Error("Expected versionId");
+    const { publicKey } = await service.regeneratePublicKey(ctx, form.id);
+    const submit = (Annual_Revenue: string, now?: Date) =>
+      submitWebform({
+        publicKey,
+        data: {
+          _token: createRenderToken({
+            orgId: ctx.orgId,
+            formId: form.id,
+            versionId,
+            issuedAt: (now?.getTime() ?? Date.now()) - 5000,
+          }),
+          _hp: "",
+          Last_Name: `Visitor ${Annual_Revenue}`,
+          Company: "Example",
+          Annual_Revenue,
+        },
+        origin: "https://example.com",
+        ip: "192.168.1.9",
+        ...(now ? { now } : {}),
+      });
+    for (const malformed of ["1.23.4", "abc"]) {
+      const result = await submit(malformed);
+      expect(result.outcome).toBe("invalid");
+      expect(result.errors?.Annual_Revenue).toBeDefined();
+    }
+    for (const [typed, stored] of [
+      ["2.500", 2500],
+      ["2.500,50", 2500.5],
+      ["12.5", 12.5],
+    ] as const) {
+      const result = await submit(typed);
+      expect(result.outcome).toBe("accepted");
+      const record = await createFixtureRecordService(ctx).get("Leads", result.recordId ?? "");
+      expect(record.fields.Annual_Revenue).toBe(stored);
+    }
+    // 03:30 UTC is still the evening before in New York.
+    await submit("5", new Date("2026-06-02T03:30:00Z"));
+    const days = await getDb()
+      .select({ day: schema.webformDailyStats.day })
+      .from(schema.webformDailyStats)
+      .where(eq(schema.webformDailyStats.formId, form.id));
+    expect(days.map((row) => row.day)).toContain("2026-06-01");
+    expect(days.map((row) => row.day)).not.toContain("2026-06-02");
   });
 });

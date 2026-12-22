@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { rowsOf } from "../approvals/shared";
 import { isAppError } from "../errors";
+import { zonedDay } from "../format";
 import { getNotificationService } from "../notifications";
 import type { FieldValue, RecordData } from "../records/contract";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -80,13 +81,13 @@ async function createTask(
   await records.create(
     "Tasks",
     {
-      Subject: mergeFields(action.subject, record.fields).slice(0, 255),
+      Subject: mergeFields(action.subject, record.fields, timeZone).slice(0, 255),
       Owner: action.ownerId ?? ownerOf(record) ?? run.actorUserId,
-      ...(due ? { Due_Date: new Intl.DateTimeFormat("en-CA", { timeZone }).format(due) } : {}),
+      ...(due ? { Due_Date: zonedDay(due, timeZone) } : {}),
       ...(action.priority ? { Priority: action.priority } : {}),
       ...(action.status ? { Status: action.status } : {}),
       ...(action.description
-        ? { Description: mergeFields(action.description, record.fields) }
+        ? { Description: mergeFields(action.description, record.fields, timeZone) }
         : {}),
       ...(parentField ? { [parentField]: { module: run.module, id: record.id } } : {}),
     },
@@ -208,7 +209,7 @@ export async function runAction(step: Step): Promise<StepResult> {
             kind: "workflow_rule",
             subject: {
               ruleName: run.ruleName,
-              message: mergeFields(action.message, record.fields).slice(0, 1000),
+              message: mergeFields(action.message, record.fields, step.timeZone).slice(0, 1000),
               ...(step.deleted ? {} : { recordModule: run.module, recordId: record.id }),
               recordName: run.recordLabel,
             },

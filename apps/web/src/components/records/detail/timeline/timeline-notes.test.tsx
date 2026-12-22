@@ -62,12 +62,11 @@ describe("note timeline rows", () => {
 
   it("Modules filter keeps only note events", () => {
     const events = [noteEvent("n1", "2026-01-02T09:00:00Z"), fieldEvent];
-    const out = filterTimelineEvents(events, {
-      moduleIds: ["notes"],
-      userId: null,
-      time: "any",
-      sourceIds: [],
-    });
+    const out = filterTimelineEvents(
+      events,
+      { moduleIds: ["notes"], userId: null, time: "any", sourceIds: [] },
+      "Europe/Istanbul",
+    );
     expect(out.map((e) => e.id)).toEqual(["n1"]);
   });
 

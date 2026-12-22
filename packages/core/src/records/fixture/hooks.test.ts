@@ -36,6 +36,12 @@ const context = (): OrgContext => ({
 
 beforeEach(() => vi.clearAllMocks());
 
+const hookContext = {
+  registeredModules: expect.any(Array),
+  moduleStore: expect.any(Function),
+  timeZone: "Europe/Istanbul",
+};
+
 describe.each(["Plain", "Hooked"])("%s fixture lifecycle", (module) => {
   it.each(["create", "update", "massUpdate", "changeOwner", "merge"] as const)(
     "preserves %s and dispatches only the target module's hooks",
@@ -85,12 +91,12 @@ describe.each(["Plain", "Hooked"])("%s fixture lifecycle", (module) => {
           record.fields,
           input,
           operation === "create" ? undefined : first.fields,
-          { registeredModules: expect.any(Array), moduleStore: expect.any(Function) },
+          hookContext,
         );
         expect(hooks.afterWrite).toHaveBeenCalledWith(
           record,
           operation === "create" ? undefined : first,
-          { registeredModules: expect.any(Array), moduleStore: expect.any(Function) },
+          hookContext,
         );
       }
     },
@@ -104,10 +110,7 @@ describe.each(["Plain", "Hooked"])("%s fixture lifecycle", (module) => {
     await expect(service.get(module, record.id)).rejects.toThrow(NotFoundError);
     expect(hooks.afterDelete).toHaveBeenCalledTimes(module === "Hooked" ? 1 : 0);
     if (module === "Hooked")
-      expect(hooks.afterDelete).toHaveBeenCalledWith([record.id], {
-        registeredModules: expect.any(Array),
-        moduleStore: expect.any(Function),
-      });
+      expect(hooks.afterDelete).toHaveBeenCalledWith([record.id], hookContext);
     expect(hooks.afterWrite).not.toHaveBeenCalled();
     expect(hooks.applyRules).not.toHaveBeenCalled();
   });

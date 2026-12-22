@@ -1,4 +1,5 @@
 import { type FieldErrors, ValidationError } from "../../errors";
+import { isRecordDay, isRecordInstant, MAX_RECORD_YEAR, MIN_RECORD_YEAR } from "../../format";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -24,9 +25,7 @@ function valueLength(value: FieldValue): number | undefined {
     : Math.max(decimalPosition, integer.length + fraction.length);
 }
 export function isValidDateOnly(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return isRecordDay(value);
 }
 
 export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): boolean {
@@ -47,11 +46,7 @@ export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): bo
     case "date":
       return typeof value === "string" && isValidDateOnly(value);
     case "datetime":
-      return (
-        typeof value === "string" &&
-        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) &&
-        Number.isFinite(Date.parse(value))
-      );
+      return isRecordInstant(value);
     case "bigint":
       return typeof value === "string" && /^-?\d+$/.test(value);
     case "lookup":
@@ -84,6 +79,15 @@ function hasControlCharacter(value: unknown): boolean {
   return false;
 }
 
+/** What a refused value should have been; dates name the format because callers write them by hand. */
+function typeMessage(field: FieldDefinition): string {
+  if (field.dataType === "date")
+    return `Enter a real day between ${MIN_RECORD_YEAR} and ${MAX_RECORD_YEAR} as YYYY-MM-DD.`;
+  if (field.dataType === "datetime")
+    return `Enter a date and time between ${MIN_RECORD_YEAR} and ${MAX_RECORD_YEAR} as YYYY-MM-DDTHH:mm:ss with Z or an offset such as +03:00.`;
+  return "Invalid field type.";
+}
+
 export function validateInput(
   input: RecordInput,
   partial: boolean,
@@ -113,7 +117,7 @@ export function validateInput(
       errors[field.apiName] = ["This field is required."];
     } else if (present) {
       if (value === undefined || !acceptsFieldValue(field, value))
-        errors[field.apiName] = ["Invalid field type."];
+        errors[field.apiName] = [typeMessage(field)];
       else if (hasControlCharacter(value)) errors[field.apiName] = ["Invalid characters."];
       else if (
         !field.acceptsJsonArray &&
@@ -146,6 +150,8 @@ export function assertSourceTimes(
   for (const [key, value] of Object.entries(times ?? {}))
     if (value !== undefined && !(SOURCE_TIME.test(value) && Number.isFinite(Date.parse(value))))
       throw new ValidationError({
-        [key === "createdTime" ? "Created_Time" : "Modified_Time"]: ["Invalid field type."],
+        [key === "createdTime" ? "Created_Time" : "Modified_Time"]: [
+          "Enter a UTC date and time as YYYY-MM-DDTHH:mm:ssZ.",
+        ],
       });
 }

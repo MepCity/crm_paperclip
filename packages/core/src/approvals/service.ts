@@ -12,17 +12,24 @@ import {
   type NotificationService,
 } from "../notifications";
 import { decodeCursor, encodeCursor } from "../notifications/service";
-import type { ModuleMetadataReader, RecordService } from "../records/contract";
+import type {
+  ModuleMetadataReader,
+  ModuleReadProjection,
+  RecordService,
+} from "../records/contract";
+import { derivedId } from "../records/derived-id";
 import {
+  type RecordMoves,
+  type RecordSet,
   type RecordWriteEvent,
   type RecordWriteObserver,
   WriteObserverFailure,
 } from "../records/write-observer";
-import { withOrg } from "../tenancy";
+import { withOrg, withReservedOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { matchesCondition } from "./criteria";
 import { type ApproverDirectory, accessApproverDirectory } from "./directory";
-import { mapProcess, ProcessService } from "./process-service";
+import { type FieldUpdateValidator, mapProcess, ProcessService } from "./process-service";
 
 export type { ApproverDirectory } from "./directory";
 
@@ -49,11 +56,25 @@ export const APPROVAL_PAGE_SIZE = 20;
 const OPEN = APPROVAL_OPEN_STATUSES as readonly string[];
 const OPEN_SQL = sql.raw(`('${APPROVAL_OPEN_STATUSES.join("','")}')`);
 
-export type SystemRecords = Pick<RecordService, "get" | "update"> & Partial<ModuleMetadataReader>;
+const EXACT_STATUSES: Record<ProcessKind, readonly string[]> = {
+  approval: ["approved", "rejected", "recalled"],
+  review: ["waiting_review", "in_review", "waiting_rereview", "approved", "rejected", "recalled"],
+};
+
+export type SystemRecords = Pick<RecordService, "get" | "update"> &
+  Partial<ModuleMetadataReader> &
+  Partial<FieldUpdateValidator>;
+
+/** The decision whose field updates a system write belongs to. */
+export interface ApprovalDecision {
+  processId: string;
+  /** Collects work that must wait until the decision is stored and the record unlocked. */
+  defer(work: () => Promise<void>): void;
+}
 
 export type ApprovalServiceDeps = {
   /** Record access for system-actor field updates; never wired to the write observer. */
-  systemRecords?: (ctx: OrgContext) => SystemRecords;
+  systemRecords?: (ctx: OrgContext, decision?: ApprovalDecision) => SystemRecords;
   notifications?: NotificationService;
   directory?: ApproverDirectory;
 };
@@ -112,12 +133,18 @@ function listItem(row: Row): ApprovalListItem {
     status: row.status as RequestStatus,
     submitter: { id: String(row.submitter_user_id), name: String(row.submitter_name ?? "") },
     submittedAt: iso(row.submitted_at),
+    reviewFieldCount: Array.isArray(row.review_fields) ? row.review_fields.length : 0,
   };
+}
+
+/** Id of the action a record write leaves behind; the same for a repeated delivery. */
+function submissionId(event: RecordWriteEvent): string | null {
+  return event.eventId ? derivedId("approval", event.eventId) : null;
 }
 
 const LIST_COLUMNS = sql`r.id, r.kind, r.process_id, p.name AS process_name, p.steps, r.record_module,
   r.record_id, r.record_label, r.current_step, r.status, r.submitter_user_id, su.name AS submitter_name,
-  r.submitted_at`;
+  r.submitted_at, p.review_fields`;
 const LIST_JOINS = sql`FROM approval_requests r
   JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
   JOIN users su ON su.id = r.submitter_user_id`;
@@ -135,11 +162,15 @@ export class ApprovalService {
 
   // ---------------------------------------------------------------- record write path
 
-  /** The generic observer for every module (ADR 0018 §5), bound to the writing user. */
-  writeObserver(ctx: OrgContext): RecordWriteObserver {
+  /**
+   * The generic observer for every module (ADR 0018 §5), bound to the writing user. A write that
+   * follows from the decision of one of the `decided` processes does not start it again.
+   */
+  writeObserver(ctx: OrgContext, decided: readonly string[] = []): RecordWriteObserver {
     return {
       assertEditable: (input) => this.assertEditable(ctx, input.module, input.ids, input.operation),
-      afterWrite: (event) => this.afterWrite(ctx, event),
+      submit: (events, moves) => this.submitWrites(ctx, events, moves, decided),
+      afterWrite: async () => {},
     };
   }
 
@@ -171,37 +202,158 @@ export class ApprovalService {
   }
 
   async afterWrite(ctx: OrgContext, event: RecordWriteEvent): Promise<void> {
-    try {
-      await withOrg(ctx, async (tx) => {
-        const active = (await this.processes.activeProcesses(tx, ctx.orgId)).filter(
-          (process) => process.module === event.module,
-        );
-        const existing = rowsOf(
-          await tx.execute(
-            sql`SELECT * FROM approval_requests
-                WHERE organization_id = ${ctx.orgId} AND record_module = ${event.module}
-                  AND record_id = ${event.record.id} AND status IN ${OPEN_SQL} FOR UPDATE`,
-          ),
-        )[0];
-        if (existing) {
-          await this.rearm(tx, ctx, mapRequest(existing), event);
-          return;
-        }
-        const process = active.find(
-          (candidate) =>
-            (candidate.trigger === "create_or_edit" ||
-              (candidate.trigger === "create") === (event.kind === "create")) &&
-            matchesCondition(event.record.fields, candidate.criteria),
-        );
-        if (!process) return;
-        await this.submit(tx, ctx, process, event);
-      });
-    } catch (error) {
-      // A concurrent writer opened a request for this record first: nothing to do.
-      if (pgCode(error) === "23505") return;
-      // Fail closed (MEP-1518): the record service undoes a write whose request was not stored.
-      throw new WriteObserverFailure("The approval request could not be submitted.", error);
+    await this.submitWrites(ctx, [event]);
+  }
+
+  /**
+   * Stores the requests of all `events` or none, closes those of deleted records and reopens
+   * those of restored ones. It runs in the order of the commits, so a late delete cannot close
+   * a request that a restore has reopened. An event that arrives again after a crash is
+   * recognised by its first action and changes nothing. Record writes wait for this work, so it
+   * reads the events instead of the record service.
+   */
+  async submitWrites(
+    ctx: OrgContext,
+    events: readonly RecordWriteEvent[],
+    moves: RecordMoves = { deleted: [], restored: [] },
+    decided: readonly string[] = [],
+  ): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await withReservedOrg(ctx, async (tx) => {
+          for (const { module, ids } of moves.deleted)
+            await this.closeRequests(tx, ctx, module, ids, "record_deleted");
+          for (const set of moves.restored) await this.reopenRequests(tx, ctx, set);
+          if (events.length) await this.submitAll(tx, ctx, events, decided);
+        });
+        return;
+      } catch (error) {
+        // A concurrent writer opened a request for a record first; the next attempt sees it.
+        if (pgCode(error) === "23505" && attempt < 3) continue;
+        // Fail closed (MEP-1518): the record service undoes a write whose request was not stored.
+        throw new WriteObserverFailure("The approval request could not be submitted.", error);
+      }
     }
+  }
+
+  private async submitAll(
+    tx: Transaction,
+    ctx: OrgContext,
+    events: readonly RecordWriteEvent[],
+    decided: readonly string[],
+  ): Promise<void> {
+    const processes = await this.processes.activeProcesses(tx, ctx.orgId);
+    const actionIds = events.flatMap((event) => submissionId(event) ?? []);
+    const handled = new Set(
+      rowsOf(
+        await tx.execute(
+          sql`SELECT id FROM approval_actions
+              WHERE organization_id = ${ctx.orgId} AND id = ANY(${pgTextArray(actionIds)}::uuid[])`,
+        ),
+      ).map((row) => String(row.id)),
+    );
+    const recordIds = [...new Set(events.map((event) => event.record.id))];
+    const open = new Map(
+      rowsOf(
+        await tx.execute(
+          sql`SELECT * FROM approval_requests
+              WHERE organization_id = ${ctx.orgId} AND record_id = ANY(${pgTextArray(recordIds)}::text[])
+                AND status IN ${OPEN_SQL} ORDER BY id FOR UPDATE`,
+        ),
+      )
+        .map(mapRequest)
+        .map((request) => [`${request.module}:${request.recordId}`, request]),
+    );
+    for (const event of events) {
+      if (handled.has(submissionId(event) ?? "")) continue;
+      const key = `${event.module}:${event.record.id}`;
+      // Conversion ends the lead: nothing is left to approve on it.
+      if (event.module === "Leads" && event.record.fields.Converted__s === true) {
+        await this.closeRequests(tx, ctx, "Leads", [event.record.id], "record_converted");
+        open.delete(key);
+        continue;
+      }
+      const existing = open.get(key);
+      if (existing) {
+        if (await this.rearm(tx, ctx, existing, event))
+          open.set(key, { ...existing, status: "waiting_review" });
+        continue;
+      }
+      const process = processes.find(
+        (candidate) =>
+          candidate.module === event.module &&
+          !decided.includes(candidate.id) &&
+          (candidate.trigger === "create_or_edit" ||
+            (candidate.trigger === "create") === (event.kind === "create")) &&
+          matchesCondition(event.record.fields, candidate.criteria, ctx.timeZone),
+      );
+      if (process) open.set(key, await this.submit(tx, ctx, process, event));
+    }
+  }
+
+  /** A closed request leaves every queue; a delete keeps its state for a restore. */
+  private async closeRequests(
+    tx: Transaction,
+    ctx: OrgContext,
+    module: string,
+    ids: readonly string[],
+    action: "record_deleted" | "record_converted",
+  ): Promise<void> {
+    const closed = rowsOf(
+      await tx.execute(
+        sql`UPDATE approval_requests SET status = 'recalled', decided_at = now(),
+              closed_from_status = ${action === "record_deleted" ? sql`status` : null}
+            WHERE organization_id = ${ctx.orgId} AND record_module = ${module}
+              AND record_id = ANY(${pgTextArray(ids)}::text[]) AND status IN ${OPEN_SQL}
+            RETURNING id, current_step`,
+      ),
+    );
+    for (const row of closed)
+      await this.logAction(
+        tx,
+        ctx.orgId,
+        String(row.id),
+        Number(row.current_step),
+        ctx.userId,
+        action,
+        null,
+        null,
+      );
+  }
+
+  /**
+   * Restoring a record puts back the request its deletion closed, at the same step. Without
+   * this, deleting and restoring a record would be a way around its approval.
+   */
+  private async reopenRequests(
+    tx: Transaction,
+    ctx: OrgContext,
+    { module, ids }: RecordSet,
+  ): Promise<void> {
+    const reopened = rowsOf(
+      await tx.execute(
+        sql`UPDATE approval_requests r SET status = r.closed_from_status, decided_at = NULL,
+              closed_from_status = NULL
+            WHERE r.organization_id = ${ctx.orgId} AND r.record_module = ${module}
+              AND r.record_id = ANY(${pgTextArray(ids)}::text[])
+              AND r.closed_from_status IS NOT NULL
+              AND r.id = (SELECT l.id FROM approval_requests l
+                WHERE l.organization_id = r.organization_id AND l.record_module = r.record_module
+                  AND l.record_id = r.record_id ORDER BY l.submitted_at DESC, l.id DESC LIMIT 1)
+            RETURNING r.id, r.current_step`,
+      ),
+    );
+    for (const row of reopened)
+      await this.logAction(
+        tx,
+        ctx.orgId,
+        String(row.id),
+        Number(row.current_step),
+        ctx.userId,
+        "record_restored",
+        null,
+        null,
+      );
   }
 
   /** Review cycle: an edit by the owner (or submitter) after a rejection asks for a new review. */
@@ -210,11 +362,11 @@ export class ApprovalService {
     ctx: OrgContext,
     request: RequestRow,
     event: RecordWriteEvent,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (request.kind !== "review" || request.status !== "waiting_rereview" || event.kind !== "edit")
-      return;
+      return false;
     const owner = ownerOf(event.record.fields);
-    if (ctx.userId !== owner && ctx.userId !== request.submitter) return;
+    if (ctx.userId !== owner && ctx.userId !== request.submitter) return false;
     await tx.execute(
       sql`UPDATE approval_requests SET status = 'waiting_review', decided_at = NULL
           WHERE organization_id = ${ctx.orgId} AND id = ${request.id}`,
@@ -233,6 +385,7 @@ export class ApprovalService {
       "submitted",
       null,
       null,
+      submissionId(event),
     );
     const reviewers = rowsOf(
       await tx.execute(
@@ -247,6 +400,7 @@ export class ApprovalService {
       subject: subjectOf(request),
       actorUserId: ctx.userId,
     });
+    return true;
   }
 
   private async submit(
@@ -254,7 +408,7 @@ export class ApprovalService {
     ctx: OrgContext,
     process: ApprovalProcess,
     event: RecordWriteEvent,
-  ): Promise<void> {
+  ): Promise<RequestRow> {
     const status = process.kind === "review" ? "waiting_review" : "pending";
     const created = rowsOf(
       await tx.execute(
@@ -286,10 +440,11 @@ export class ApprovalService {
       "submitted",
       resolutionError ? `resolution_error: ${resolutionError}`.slice(0, 500) : null,
       null,
+      submissionId(event),
     );
     // The request stays open with no approvers; administrators see it in the "All" scope.
-    if (resolutionError) return;
-    await this.openStep(tx, ctx, request, process, 1, approvers, ctx.userId);
+    if (!resolutionError) await this.openStep(tx, ctx, request, process, 1, approvers, ctx.userId);
+    return request;
   }
 
   private async resolveApprovers(
@@ -319,6 +474,7 @@ export class ApprovalService {
                 AND role = ANY(${pgTextArray(roles)}::text[])`,
           ),
         ).map((row) => String(row.user_id));
+      ids = [...ids, ...(await this.directory.roleMembers(tx, orgId, refs))];
     } else if (kind === "groups") {
       ids = await this.directory.groupMembers(tx, orgId, refs);
     } else {
@@ -380,6 +536,7 @@ export class ApprovalService {
     process: ApprovalProcess,
     outcome: "approved" | "rejected",
     actorId: string | null,
+    later: (() => Promise<void>)[],
   ): Promise<void> {
     const status =
       outcome === "approved"
@@ -392,30 +549,44 @@ export class ApprovalService {
             decided_at = ${status === "waiting_rereview" ? null : sql`now()`}
           WHERE organization_id = ${ctx.orgId} AND id = ${request.id}`,
     );
-    const updates = outcome === "approved" ? process.onApprove : process.onReject;
-    if (updates.length > 0) await this.applyFieldUpdates(ctx, request, updates);
     await this.notifications.notify(tx, ctx.orgId, {
       recipients: [request.submitter],
       kind: process.kind === "review" ? "review_decided" : "approval_decided",
       subject: { ...subjectOf(request), outcome },
       actorUserId: actorId,
     });
+    // Last: the record store is outside this transaction, so nothing may fail after it.
+    const updates = outcome === "approved" ? process.onApprove : process.onReject;
+    if (updates.length > 0) await this.applyFieldUpdates(ctx, request, updates, later);
   }
 
-  /** On-approve and on-reject updates run as the system actor, never through the write observer. */
+  /**
+   * On-approve and on-reject updates run as the system actor, past the lock and without a new
+   * request. The rules they start (ADR 0013) wait in `later` for the end of this transaction.
+   */
   private async applyFieldUpdates(
     ctx: OrgContext,
     request: RequestRow,
     updates: ApprovalProcess["onApprove"],
+    later: (() => Promise<void>)[],
   ): Promise<void> {
-    const records = this.deps.systemRecords?.(ctx);
+    const records = this.deps.systemRecords?.(ctx, {
+      processId: request.processId,
+      defer: (work) => later.push(work),
+    });
     if (!records) return;
     const input = Object.fromEntries(updates.map((update) => [update.field, update.value]));
     try {
       await records.update(request.module, request.recordId, input);
     } catch (error) {
       // A record deleted while its request was open leaves nothing to update.
-      if (!(error instanceof NotFoundError)) throw error;
+      if (error instanceof NotFoundError) return;
+      // Say what is wrong instead of blaming the decision: only the process can be corrected.
+      if (error instanceof ValidationError)
+        throw new ConflictError(
+          `The field update of this process no longer fits the record (${Object.keys(error.fieldErrors).join(", ")}). Ask an administrator to correct the process.`,
+        );
+      throw error;
     }
   }
 
@@ -428,10 +599,11 @@ export class ApprovalService {
     action: ActionKind,
     comment: string | null,
     target: string | null,
+    id: string | null = null,
   ): Promise<void> {
     await tx.execute(
-      sql`INSERT INTO approval_actions (organization_id, request_id, step, actor_user_id, action, comment, target_user_id)
-          VALUES (${orgId}, ${requestId}, ${step}, ${actor}, ${action}, ${comment}, ${target})`,
+      sql`INSERT INTO approval_actions (organization_id, id, request_id, step, actor_user_id, action, comment, target_user_id)
+          VALUES (${orgId}, coalesce(${id}::uuid, uuidv7()), ${requestId}, ${step}, ${actor}, ${action}, ${comment}, ${target})`,
     );
   }
 
@@ -480,8 +652,10 @@ export class ApprovalService {
         type: ["Choose approval, review, blueprint or image_validation."],
       });
     const status = params.status ?? "pending";
-    if (status !== "pending" && status !== "decided")
-      throw new ValidationError({ status: ["Choose pending or decided."] });
+    // Besides the two queues a caller may ask for one exact state, such as "waiting_rereview".
+    const exact = EXACT_STATUSES[params.type].includes(status);
+    if (status !== "pending" && status !== "decided" && !exact)
+      throw new ValidationError({ status: ["Choose a status of this request type."] });
     const scope = params.scope ?? "mine";
     if (scope !== "mine" && scope !== "all")
       throw new ValidationError({ scope: ["Choose mine or all."] });
@@ -491,12 +665,12 @@ export class ApprovalService {
       if (scope === "all" && !(await isAdmin(tx, ctx))) throw new ForbiddenError();
       const mine = sql`EXISTS (SELECT 1 FROM approval_request_approvers a
           WHERE a.organization_id = r.organization_id AND a.request_id = r.id AND a.user_id = ${ctx.userId}
-            AND ${status === "pending" ? sql`a.state = 'pending' AND a.step = r.current_step AND r.status <> 'waiting_rereview'` : sql`a.state IN ('approved', 'rejected', 'delegated')`})`;
+            AND ${exact ? sql`true` : status === "pending" ? sql`a.state = 'pending' AND a.step = r.current_step AND r.status <> 'waiting_rereview'` : sql`a.state IN ('approved', 'rejected', 'delegated')`})`;
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT ${LIST_COLUMNS} ${LIST_JOINS}
               WHERE r.organization_id = ${ctx.orgId} AND r.kind = ${params.type}
-                AND ${status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
+                AND ${exact ? sql`r.status = ${status}` : status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
                 AND ${scope === "mine" ? mine : sql`true`}
                 ${params.module ? sql`AND r.record_module = ${params.module}` : sql``}
                 ${after ? sql`AND (r.submitted_at, r.id) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
@@ -574,7 +748,7 @@ export class ApprovalService {
       if (!relation) throw new NotFoundError();
       const header = rowsOf(
         await tx.execute(
-          sql`SELECT ${LIST_COLUMNS}, p.review_fields, p.steps AS process_steps ${LIST_JOINS}
+          sql`SELECT ${LIST_COLUMNS}, p.steps AS process_steps ${LIST_JOINS}
               WHERE r.organization_id = ${ctx.orgId} AND r.id = ${id}`,
         ),
       )[0];
@@ -654,7 +828,7 @@ export class ApprovalService {
       let names: readonly string[] = reviewFields;
       if (request.kind === "approval") {
         const projection = await records.getModuleProjection?.(request.module);
-        names = projection?.businessCardFields ?? Object.keys(record.fields).slice(0, 8);
+        names = projection ? cardFields(projection) : Object.keys(record.fields).slice(0, 8);
       }
       const fields: Record<string, unknown> = {};
       for (const name of names) if (name in record.fields) fields[name] = record.fields[name];
@@ -676,6 +850,7 @@ export class ApprovalService {
     const parsed = decisionSchema.safeParse(rawInput);
     if (!parsed.success) throw new ValidationError({ body: ["Send a valid decision."] });
     const input = parsed.data;
+    const later: (() => Promise<void>)[] = [];
     await withOrg(ctx, async (tx) => {
       const request = await this.loadRequest(tx, ctx, id, true);
       const relation = await this.relation(tx, ctx, request);
@@ -795,9 +970,9 @@ export class ApprovalService {
               AND state = 'pending'`,
       );
       if (action === "reject") {
-        await this.finalize(tx, ctx, request, process, "rejected", ctx.userId);
+        await this.finalize(tx, ctx, request, process, "rejected", ctx.userId, later);
       } else if (request.step >= process.steps.length) {
-        await this.finalize(tx, ctx, request, process, "approved", ctx.userId);
+        await this.finalize(tx, ctx, request, process, "approved", ctx.userId, later);
       } else {
         const record = await this.currentRecord(ctx, request);
         const following = await this.resolveApprovers(tx, ctx.orgId, process.steps[request.step], {
@@ -806,6 +981,8 @@ export class ApprovalService {
         await this.openStep(tx, ctx, request, process, request.step + 1, following, ctx.userId);
       }
     });
+    for (const work of later)
+      await work().catch((error) => console.error("Work after a decision failed", error));
     return this.detail(ctx, id);
   }
 
@@ -956,12 +1133,35 @@ export class ApprovalService {
       }
       return {
         types: ["approval", "review"],
-        actions: ["submitted", "approved", "rejected", "delegated", "recalled", "auto_approved"],
+        actions: [
+          "submitted",
+          "approved",
+          "rejected",
+          "delegated",
+          "recalled",
+          "record_deleted",
+          "record_restored",
+          "record_converted",
+        ],
         modules: [...new Set(rows.map((row) => String(row.record_module)))].sort(),
         users: [...users.values()].sort((a, b) => a.name.localeCompare(b.name)),
       };
     });
   }
+}
+
+/**
+ * The fields an approver sees. Most modules configure no business card, and an approver who
+ * sees an empty card cannot decide, so those show the first fields of the module's form.
+ */
+function cardFields(
+  module: Pick<ModuleReadProjection, "businessCardFields" | "fields">,
+): readonly string[] {
+  if (module.businessCardFields.length > 0) return module.businessCardFields;
+  return module.fields
+    .filter((field) => field.views.view && field.views.edit && field.dataType !== "profileimage")
+    .slice(0, 8)
+    .map((field) => field.apiName);
 }
 
 function noApprovers(step: number): string {

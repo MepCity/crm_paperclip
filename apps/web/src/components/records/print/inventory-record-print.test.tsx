@@ -1,5 +1,6 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { quotesScreenDefinition } from "@/modules/quotes/definition";
 import { render } from "@/test/render";
@@ -32,4 +33,21 @@ test("the document names the organisation, account, contact and the whole addres
   );
   for (const text of ["Development CRM", "Buyer Ltd", "Ada Buyer", "Flat 7", "Main Street", "1,5"])
     expect(screen.getByText(text, { exact: false })).toBeDefined();
+});
+
+test("the document is labelled in the reader's language", () => {
+  render(
+    <LanguageProvider language="tr">
+      <InventoryRecordPrint
+        orgSlug="print"
+        orgName="Development CRM"
+        definition={quotesScreenDefinition}
+        orgFormat={DEFAULT_FORMAT}
+        record={{ id: "quote-1", fields: { Subject: "Printed quote" } }}
+      />
+    </LanguageProvider>,
+  );
+  for (const text of ["Fatura adresi girilmemiş", "Teslimat adresi girilmemiş", "Genel Toplam"])
+    expect(screen.getByText(text, { exact: false })).toBeDefined();
+  expect(screen.queryByText(/Billing|Shipping|Sub Total/)).toBeNull();
 });

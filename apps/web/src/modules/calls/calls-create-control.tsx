@@ -15,6 +15,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useModule, useUsers } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
 import { nextFullHour } from "@/lib/records/datetime-parts";
 import { buildCallsFormDefaults, CALLS_FORM_FALLBACK_COLUMNS } from "./calls-form-rules";
 
@@ -94,6 +95,7 @@ function CallCreateDialog({
   onClose: () => void;
 }) {
   const t = useUiTranslations();
+  const { timeZone } = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const router = useRouter();
   const metadata = useModule("Calls");
@@ -106,7 +108,7 @@ function CallCreateDialog({
   const [values, setValues] = useState<Record<string, FieldValue>>(() => ({
     ...buildCallsFormDefaults(),
     Owner: currentUserId,
-    Call_Start_Time: nextFullHour().toISOString(),
+    Call_Start_Time: nextFullHour(timeZone).toISOString(),
     Subject: autoSubject,
     ...(scheduled ? {} : { Outgoing_Call_Status: "Completed" }),
   }));

@@ -1,9 +1,11 @@
-import { organizationOwner } from "@crm/core";
+import { listOrganizationIds, organizationOwner } from "@crm/core";
 import {
   createRecordPersistence,
   installRecordPersistence,
   recordStoreFromEnvironment,
+  recoverPendingWrites,
 } from "@crm/core/records/persistence";
+import { recordWriteObserver } from "./records";
 
 /** Synthetic records are a development aid; the end-to-end runner asks for them explicitly. */
 export function demoRecordsEnabled(env: Record<string, string | undefined>): boolean {
@@ -11,11 +13,15 @@ export function demoRecordsEnabled(env: Record<string, string | undefined>): boo
 }
 
 export function installApplicationRecordPersistence(): void {
+  const repository = recordStoreFromEnvironment();
   installRecordPersistence(
     createRecordPersistence({
-      repository: recordStoreFromEnvironment(),
+      repository,
       demoRecords: demoRecordsEnabled(process.env),
       firstUser: async (ctx) => (await organizationOwner(ctx.orgId)) ?? ctx.userId,
+      writeObserver: (actor, origin) => recordWriteObserver(actor, origin),
     }),
   );
+  // Not awaited: requests are served meanwhile and open their organization themselves.
+  void recoverPendingWrites({ repository, organizations: listOrganizationIds });
 }

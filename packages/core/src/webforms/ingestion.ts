@@ -6,6 +6,15 @@ import { matchesCondition } from "../approvals/criteria";
 import type { ProcessCondition } from "../approvals/types";
 import { getDb } from "../database";
 import { ConflictError, ValidationError } from "../errors";
+import {
+  DOTTED_DAY_FIRST_FORMAT,
+  formatOptionsFromOrganization,
+  isRecordDay,
+  isRecordInstant,
+  parseNumberInput,
+  zonedDateTimeToInstant,
+  zonedDay,
+} from "../format";
 import type { JobQueue } from "../jobs/types";
 import { createJourneysService } from "../journeys";
 import type { ActorRef, RecordData } from "../records/contract";
@@ -13,7 +22,8 @@ import { createFixtureRecordService } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
-import { systemOrgContext, withOrg } from "../tenancy";
+import type { RecordWriteObserver } from "../records/write-observer";
+import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { checkRateLimit, consumeRenderToken, type RateLimitCheckResult } from "./rate-limit";
 import { computeClientHash, verifyChallenge, verifyRenderToken } from "./tokens";
@@ -179,7 +189,7 @@ export async function recordVisit(
   location: string,
   now = new Date(),
 ): Promise<void> {
-  const day = now.toISOString().slice(0, 10);
+  const day = zonedDay(now, await getOrganizationTimeZone(orgId));
   const ctx: OrgContext = {
     orgId,
     orgSlug: "public",
@@ -232,8 +242,12 @@ export interface WebformAutomation {
     ruleId: string,
     fields: RecordData["fields"],
   ): Promise<{ userId: string; release(): Promise<void> } | null>;
-  /** The submission and its record are stored. `userId` made the form. */
-  recordCreated(orgId: string, module: string, recordId: string, userId: string): Promise<void>;
+  /** Hears of the created record; what rules do waits in `defer`. `userId` made the form. */
+  observer(
+    ctx: OrgContext,
+    userId: string,
+    defer: (work: () => Promise<void>) => void,
+  ): RecordWriteObserver;
 }
 
 export type SubmissionOutcome =
@@ -340,32 +354,40 @@ export function resolveLocation(params: {
   };
 }
 
+/** Visitors write numbers the way the organization does; the page does not reinterpret them. */
+const VISITOR_FORMAT = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+
+function submittedNumber(value: unknown, maximumFractionDigits?: number): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string") return null;
+  const parsed = parseNumberInput(value, VISITOR_FORMAT, { maximumFractionDigits });
+  return parsed.kind === "number" ? parsed.value : null;
+}
+
+/** An exact UTC instant, or the clock of a date-time input read in the organization's zone. */
+function submittedInstant(value: string, timeZone: string): string | null {
+  if (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value))
+    return isRecordInstant(value) ? value : null;
+  const clock = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d)?$/.exec(value);
+  if (!clock) return null;
+  if (!isRecordDay(clock[1])) return null;
+  return zonedDateTimeToInstant(clock[1] ?? "", clock[2] ?? "", timeZone)?.toISOString() ?? null;
+}
+
 export async function submitWebform(input: SubmissionInput): Promise<SubmissionResult> {
-  let stored: { orgId: string; module: string; userId: string } | undefined;
-  const result = await ingest(input, (record) => {
-    stored = record;
-  });
-  if (stored && result.recordId)
-    try {
-      // After the commit: a rule must not act on a submission that is rolled back, nor undo one.
-      await input.automation?.recordCreated(
-        stored.orgId,
-        stored.module,
-        result.recordId,
-        stored.userId,
-      );
-    } catch (error) {
-      console.error("Webform automation failed", error);
-    }
+  const later: (() => Promise<void>)[] = [];
+  const result = await ingest(input, (work) => later.push(work));
+  // After the commit: a rule must not wait for the submission's locks, nor undo it.
+  for (const work of later)
+    await work().catch((error) => console.error("Webform automation failed", error));
   return result;
 }
 
 async function ingest(
   input: SubmissionInput,
-  onStored: (record: { orgId: string; module: string; userId: string }) => void,
+  defer: (work: () => Promise<void>) => void,
 ): Promise<SubmissionResult> {
   const now = input.now ?? new Date();
-  const day = now.toISOString().slice(0, 10);
   const clientHash = computeClientHash(input.ip);
 
   // 1. Tenant resolution (hash lookup in crm_auth boundary)
@@ -375,12 +397,15 @@ async function ingest(
   }
 
   const { orgId, form, version: publishedVersion, locations } = resolved;
+  const timeZone = await getOrganizationTimeZone(orgId);
+  const day = zonedDay(now, timeZone);
   const ctx: OrgContext = {
     orgId,
     orgSlug: "public-submission",
     orgName: "Public Submission",
     userId: "00000000-0000-0000-0000-000000000000",
     role: "member",
+    timeZone,
   };
 
   return withOrg(ctx, async (tx) => {
@@ -651,10 +676,9 @@ async function ingest(
             sanitizedRecordInput[field.fieldApiName] = match?.storedValue ?? stringVal;
           }
         } else if (fieldDef?.dataType === "integer") {
-          if (typeof val === "number" && Number.isSafeInteger(val)) {
-            sanitizedRecordInput[field.fieldApiName] = val;
-          } else if (typeof val === "string" && /^-?\d+$/.test(val.trim())) {
-            sanitizedRecordInput[field.fieldApiName] = parseInt(val.trim(), 10);
+          const number = submittedNumber(val, 0);
+          if (number !== null && Number.isSafeInteger(number)) {
+            sanitizedRecordInput[field.fieldApiName] = number;
           } else {
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tam sayı olmalı.`];
           }
@@ -663,14 +687,9 @@ async function ingest(
           fieldDef?.dataType === "currency" ||
           fieldDef?.dataType === "bigint"
         ) {
-          if (typeof val === "number" && Number.isFinite(val)) {
-            sanitizedRecordInput[field.fieldApiName] = val;
-          } else if (
-            typeof val === "string" &&
-            val.trim() !== "" &&
-            !Number.isNaN(Number(val.trim()))
-          ) {
-            sanitizedRecordInput[field.fieldApiName] = Number(val.trim());
+          const number = submittedNumber(val);
+          if (number !== null) {
+            sanitizedRecordInput[field.fieldApiName] = number;
           } else {
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir sayı olmalı.`];
           }
@@ -682,12 +701,9 @@ async function ingest(
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih olmalı.`];
           }
         } else if (fieldDef?.dataType === "datetime") {
-          const dtStr = String(val).trim();
-          if (
-            /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(dtStr) &&
-            Number.isFinite(Date.parse(dtStr))
-          ) {
-            sanitizedRecordInput[field.fieldApiName] = dtStr;
+          const instant = submittedInstant(String(val).trim(), timeZone);
+          if (instant) {
+            sanitizedRecordInput[field.fieldApiName] = instant;
           } else {
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih ve saat olmalı.`];
           }
@@ -722,7 +738,13 @@ async function ingest(
     // 2) Hidden fields: take server defaults, client values ignored
     for (const field of hiddenFields) {
       if (field.defaultValue !== undefined && field.defaultValue !== null) {
-        sanitizedRecordInput[field.fieldApiName] = field.defaultValue;
+        const type = fieldDefs.find((def) => def.apiName === field.fieldApiName)?.dataType;
+        // The builder keeps a numeric default as the plain text of its number input.
+        const numeric = type === "integer" || type === "double" || type === "currency";
+        sanitizedRecordInput[field.fieldApiName] =
+          numeric && typeof field.defaultValue === "string" && field.defaultValue.trim()
+            ? Number(field.defaultValue)
+            : field.defaultValue;
       }
     }
 
@@ -905,6 +927,9 @@ async function ingest(
 
     const recordService = createFixtureRecordService(ctx, {
       actor,
+      ...(input.automation
+        ? { writeObserver: input.automation.observer(ctx, form.createdBy, defer) }
+        : {}),
       listMemberIds: async () => {
         const rows = await tx
           .select({ userId: dbSchema.memberships.userId })
@@ -1165,7 +1190,6 @@ async function ingest(
       notificationState = "failed";
     }
 
-    onStored({ orgId, module: form.module, userId: form.createdBy });
     return {
       outcome: "accepted",
       recordId: createdRecord.id,

@@ -53,6 +53,18 @@ const recordModules: Record<MailRecordName, MailRecordModule> = {
   Deals: "deals",
 };
 
+/** A converted lead's emails belong to its contact. Safe to repeat: a second run finds no links. */
+export async function moveLeadMailToContact(ctx: OrgContext, leadId: string, contactId: string) {
+  const { repository } = await mailReadSource.create(ctx);
+  const { links } = await repository.read(ctx.orgId);
+  for (const link of links) {
+    if (link.module !== "leads" || link.recordId !== leadId) continue;
+    // Add before removing, so a failure in between never leaves a message unlinked.
+    await repository.putLink({ ...link, module: "contacts", recordId: contactId });
+    await repository.removeLink(ctx.orgId, link.messageId, "leads", leadId);
+  }
+}
+
 export async function listMailConversations(
   ctx: OrgContext,
   scope: EmailFolder | { module: MailRecordName; recordId: string },

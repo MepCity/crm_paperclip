@@ -20,18 +20,23 @@ export function visibleRange(date: string, view: CalendarView) {
   return { start: days[0] ?? date, end: addDays(days.at(-1) ?? date, 1) };
 }
 
-export function calendarEvent(record: RecordData): CalendarEvent | null {
+export function calendarEvent(record: RecordData, timeZone: string): CalendarEvent | null {
   const { fields } = record;
   const allDay = fields.All_day === true;
   const start = isoToDateTimeParts(
     typeof fields.Start_DateTime === "string" ? fields.Start_DateTime : null,
+    timeZone,
     allDay,
   );
   const end = isoToDateTimeParts(
     typeof fields.End_DateTime === "string" ? fields.End_DateTime : null,
+    timeZone,
     allDay,
   );
   if (!start.date || !end.date) return null;
+  const duration =
+    Date.parse(String(fields.End_DateTime)) - Date.parse(String(fields.Start_DateTime));
+  if (duration < 0 || (duration === 0 && !allDay)) return null;
   const result = {
     id: record.id,
     title: typeof fields.Event_Title === "string" ? fields.Event_Title : "Meeting",
@@ -40,13 +45,18 @@ export function calendarEvent(record: RecordData): CalendarEvent | null {
     end: `${allDay ? addDays(end.date, 1) : end.date}T${allDay ? "00:00" : end.time}`,
     allDay,
   };
-  return result.end > result.start ? result : null;
+  if (result.end > result.start) return result;
+  // Clocks went back during the meeting: it starts and ends on the same reading, or earlier.
+  // Draw its real length from the start.
+  const shown = new Date(Date.parse(`${result.start}:00Z`) + duration).toISOString();
+  return { ...result, end: shown.slice(0, 16) };
 }
 
 /** Existing record port owns tenant access and pagination; no calendar persistence. */
 export async function loadCalendarEvents(
   service: RecordService,
   range: { start: string; end: string },
+  timeZone: string,
   userId?: string,
 ) {
   dateOrdinal(range.start);
@@ -69,7 +79,7 @@ export async function loadCalendarEvents(
         : {}),
     });
     for (const record of result.records) {
-      const event = calendarEvent(record);
+      const event = calendarEvent(record, timeZone);
       if (event && event.start < `${range.end}T00:00` && event.end > `${range.start}T00:00`)
         events.push(event);
     }

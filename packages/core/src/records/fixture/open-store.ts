@@ -46,8 +46,11 @@ export async function openRecordStore(ctx: OrgContext, now = () => new Date()): 
   if (!pending) {
     pending = persistence
       .open(ctx, now)
-      .then((opened) => {
-        stores.set(ctx.orgId, new FixtureStore(opened.state, opened.persistence));
+      .then(async (opened) => {
+        const store = new FixtureStore(opened.state, opened.persistence);
+        // Submits what a crash left between a commit and its approval request.
+        await store.refresh();
+        stores.set(ctx.orgId, store);
       })
       .finally(() => opening.delete(ctx.orgId));
     opening.set(ctx.orgId, pending);

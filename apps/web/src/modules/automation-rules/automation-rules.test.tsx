@@ -177,11 +177,15 @@ it("takes a Turkish number and offers only writable fields to a field update", a
   expect(within(target).queryByRole("option", { name: /Created|Oluştur/ })).toBeNull();
   await user.selectOptions(target, "Annual_Revenue");
   await user.type(screen.getByLabelText("Değer"), "1.234,5");
+  await user.click(screen.getByLabelText("Belirli koşullara uyan kayıtlar"));
+  await user.selectOptions(screen.getByLabelText("1. alan"), "Annual_Revenue");
+  await user.type(screen.getByLabelText("1. değer"), "2.500,50");
   await user.tab();
   await user.click(screen.getByRole("button", { name: "Kaydet" }));
-  expect(actions.saveWorkflowRule.mock.calls[0]?.[1].branches[0].actions).toEqual([
-    { kind: "field_update", field: "Annual_Revenue", value: 1234.5 },
-  ]);
+  expect(actions.saveWorkflowRule.mock.calls[0]?.[1].branches[0]).toMatchObject({
+    criteria: { rows: [{ field: "Annual_Revenue", value: 2500.5 }] },
+    actions: [{ kind: "field_update", field: "Annual_Revenue", value: 1234.5 }],
+  });
 });
 
 it("offers a deleted record only what does not need it", async () => {

@@ -8,8 +8,10 @@ import {
   ForbiddenError,
   NotFoundError,
   RecordLockedError,
+  RecordLockedForApprovalError,
   ValidationError,
 } from "../../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import {
   type ChildLevelResolver,
@@ -64,7 +66,12 @@ import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
-import { isWriteObserverFailure, type RecordWriteObserver } from "../write-observer";
+import type {
+  RecordMoves,
+  RecordSet,
+  RecordWriteEvent,
+  RecordWriteObserver,
+} from "../write-observer";
 import {
   attachmentParent,
   attachmentUltimateParent,
@@ -73,6 +80,7 @@ import {
 } from "./attachments/hooks";
 import { assignAutoNumber } from "./auto-number";
 import { leadConvertMapping } from "./convert-mapping";
+import { transferLeadRelations } from "./convert-related";
 import { deferredService } from "./deferred-service";
 import {
   automaticMaster,
@@ -103,7 +111,7 @@ import { type FixtureReferenceModule, resolveRecordReferences } from "./referenc
 import { type FixtureModuleBundle, fixtureModules } from "./registry";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
-import type { RecordState } from "./store";
+import { type RecordState, undone } from "./store";
 import { relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
 import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
@@ -147,11 +155,18 @@ const normalizeInput = (
     )
       throw new ValidationError({ [field.apiName]: ["Invalid field type."] });
   }
+  const instants = new Set(
+    fields.filter((field) => field.dataType === "datetime").map((field) => field.apiName),
+  );
   return copy(
     Object.fromEntries(
       Object.entries(input).map(([name, value]) => [
         name,
-        value === "" && stringFields.has(name) ? null : value,
+        value === "" && stringFields.has(name)
+          ? null
+          : typeof value === "string" && instants.has(name)
+            ? (toRecordInstant(value) ?? value)
+            : value,
       ]),
     ),
   );
@@ -207,6 +222,8 @@ export type FixtureRecordService = RecordService &
   ModuleMetadataReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
+    /** The checks of an update that need no record, without writing (approval process setup). */
+    readonly validateUpdate: (module: string, input: RecordInput) => Promise<void>;
     readonly tags: TagService;
     readonly recycleBin: RecycleBinService;
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
@@ -245,6 +262,7 @@ const FIXTURE_SERVICE_SHAPE = {
   get: "call",
   create: "call",
   update: "call",
+  validateUpdate: "call",
   massUpdate: "call",
   changeOwner: "call",
   delete: "call",
@@ -327,6 +345,7 @@ export function createFixtureRecordService(
   const assertCadenceCanAccess = assertExecutionActorCanAccess;
 
   const clock = () => options?.now?.() ?? new Date();
+  const timeZone = ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE;
   const store = readyStore(ctx, clock);
   if (!store)
     return deferredService(FIXTURE_SERVICE_SHAPE, async () => {
@@ -639,6 +658,7 @@ export function createFixtureRecordService(
   const hookContext: FixtureHookContext = {
     moduleStore: hookModuleStore,
     registeredModules: Object.keys(fixtureModules),
+    timeZone,
   };
   const observer = options?.writeObserver;
   const assertUnlocked = async (
@@ -656,45 +676,108 @@ export function createFixtureRecordService(
   };
   /** The state before an observed commit and the module map that commit produced. */
   type ObservedCommit = {
-    before: Pick<RecordState, "modules" | "deletions" | "history" | "sequence">;
-    committed: RecordState["modules"];
-    /** Recycle-bin manifests right after this commit; only ids new here are its own. */
-    committedDeletions: RecordState["deletions"];
+    before: RecordState;
+    after: RecordState;
   };
-  /** Runs one atomic write and remembers what to undo if a fail-closed observer refuses it. */
+  const snapshot = (): RecordState => ({
+    modules: state.modules,
+    history: state.history,
+    sequence: state.sequence,
+    deletions: state.deletions,
+    kanban: state.kanban,
+    events: state.events,
+  });
+  /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
+  const isQuiet = (writeOptions?: RecordWriteOptions) =>
+    Boolean(writeOptions?.sourceTimes || writeOptions?.allowEmptyLines);
+  const observes = (writeOptions?: RecordWriteOptions) =>
+    observer && (observer.complete || !isQuiet(writeOptions)) ? observer : undefined;
+  /** The deleted records themselves, read before they go, when an observer needs them. */
+  const deletedSet = (module: string, records: readonly RecordData[]): RecordSet => ({
+    module,
+    ids: records.map((record) => record.id),
+    ...(observer?.complete
+      ? {
+          eventId: randomUUID(),
+          records: records.map((record) => copy(resolveRead(module, record))),
+        }
+      : {}),
+  });
+  /**
+   * Runs one atomic write and tells the observer about it and about the records it `moved`. A
+   * stored write keeps the events in its commit (store.ts); in plain memory the observer hears
+   * of them here, after the write.
+   */
   const observedAtomic = async <T>(
     operation: FixtureHistoryOperation,
     write: () => T,
-  ): Promise<{ result: T; commit: ObservedCommit }> =>
-    state.transact(() => {
-      const { modules, deletions, history, sequence } = state;
+    observed: (result: T) => readonly ObservedWrite[],
+    writeOptions?: RecordWriteOptions,
+    moved: () => RecordMoves = () => ({ deleted: [], restored: [] }),
+  ): Promise<T> => {
+    const listener = observes(writeOptions);
+    const { result, events, moves, commit } = await state.transact(() => {
+      const before = snapshot();
       const result = atomicNow(operation, write);
+      const events = listener
+        ? observed(result).map((write) => ({
+            ...writeEvent(write),
+            ...(isQuiet(writeOptions) ? { quiet: true as const } : {}),
+          }))
+        : [];
+      const moves = moved();
+      const news = events.length + moves.deleted.length + moves.restored.length > 0;
+      const told = !listener || !news || state.announce(listener, ctx, events, moves);
       return {
         result,
-        commit: {
-          before: { modules, deletions, history, sequence },
-          committed: state.modules,
-          committedDeletions: state.deletions,
-        },
+        events,
+        moves: told ? undefined : moves,
+        commit: { before, after: snapshot() },
       };
     });
+    if (!listener || !moves) return result;
+    try {
+      await listener.submit?.(events, moves);
+    } catch (error) {
+      rollback(commit);
+      throw error;
+    }
+    const attempt = async (work: () => Promise<void> | undefined) => {
+      try {
+        await work();
+      } catch (error) {
+        console.error("Record write observer failed", error);
+      }
+    };
+    for (const event of events) await attempt(() => listener.afterWrite(event));
+    for (const deletion of moves.deleted) await attempt(() => listener.afterDelete?.(deletion));
+    return result;
+  };
+  const writeEvent = ({ module, kind, record, previous }: ObservedWrite): RecordWriteEvent => ({
+    eventId: randomUUID(),
+    module,
+    kind,
+    record: copy(record),
+    previous,
+    label: String(record.fields[bundleFor(module).displayNameField] ?? ""),
+  });
   /**
-   * Undoes an observed commit. Without a later commit the whole state goes back, history
-   * included. Otherwise only the rows this commit changed and nobody changed since revert,
-   * as a recorded rollback, and only its own recycle-bin entries disappear.
+   * Undoes an observed commit in plain memory. Without a later commit the whole state goes back,
+   * history included. Otherwise only the rows this commit changed and nobody changed since revert,
+   * as a recorded rollback, and only its own recycle-bin entries disappear. Ids stay used.
    */
-  const rollback = (commit: ObservedCommit) => state.transact(() => rollbackNow(commit));
-  const rollbackNow = ({ before, committed, committedDeletions }: ObservedCommit) => {
-    if (state.modules === committed) {
-      state.modules = before.modules;
-      state.deletions = before.deletions;
-      state.history = before.history;
-      state.sequence = before.sequence;
+  const rollback = ({ before, after: committed }: ObservedCommit) => {
+    if (state.modules === committed.modules) {
+      const { modules, deletions, history, sequence } = undone(before, committed);
+      state.modules = modules;
+      state.deletions = deletions;
+      state.history = history;
+      state.sequence = sequence;
       return;
     }
-    const [firstModule] = committed.keys();
+    const [firstModule] = committed.modules.keys();
     atomicNow({ module: firstModule ?? "Leads", mechanism: "rollback" }, () => {
-      for (const [name, after] of committed) {
+      for (const [name, after] of committed.modules) {
         const prior = before.modules.get(name);
         if (prior === after) continue;
         const ids = new Set([...after.records.keys(), ...(prior?.records.keys() ?? [])]);
@@ -714,61 +797,11 @@ export function createFixtureRecordService(
         }
       }
       // Only this commit's manifests: a delete that committed meanwhile keeps its bin entry.
-      for (const id of committedDeletions.keys())
+      for (const id of committed.deletions.keys())
         if (!before.deletions.has(id)) state.deletions.delete(id);
     });
   };
-  /**
-   * Imports carry source times and never submit approvals. An observer failure is logged and
-   * ignored, except a fail-closed one (the approval request): it undoes the commit and rethrows.
-   */
-  const publishWrites = async (
-    writes: readonly ObservedWrite[],
-    commit: ObservedCommit,
-    writeOptions?: RecordWriteOptions,
-  ) => {
-    if (!observer || writeOptions?.sourceTimes || writeOptions?.allowEmptyLines) return;
-    // Observers only hear about stored writes; a unit undoes all of its writes on a refusal.
-    if (state.defer(() => notifyObserver(writes))) return;
-    try {
-      await notifyObserver(writes);
-    } catch (error) {
-      await rollback(commit);
-      throw error;
-    }
-  };
-  /** Throws only a fail-closed observer failure. */
-  const notifyObserver = async (writes: readonly ObservedWrite[]) => {
-    if (!observer) return;
-    for (const { module, kind, record, previous } of writes) {
-      try {
-        const label = String(record.fields[bundleFor(module).displayNameField] ?? "");
-        await observer.afterWrite({ module, kind, record: copy(record), previous, label });
-      } catch (error) {
-        if (!isWriteObserverFailure(error)) {
-          console.error("Record write observer failed", error);
-          continue;
-        }
-        throw error;
-      }
-    }
-  };
-  const atomically = async <T>(work: () => Promise<T>): Promise<T> => {
-    const unit = state.startUnit(work);
-    if (!unit) return work();
-    const { result, before, after, deferred } = await unit;
-    try {
-      for (const notify of deferred) await notify();
-    } catch (error) {
-      await rollback({
-        before,
-        committed: after.modules,
-        committedDeletions: after.deletions,
-      });
-      throw error;
-    }
-    return result;
-  };
+  const atomically = <T>(work: () => Promise<T>): Promise<T> => state.startUnit(work) ?? work();
   /** Activities the parent delete cascade removes with `roots` (activity-hooks.ts). */
   const cascadeChildren = (module: string, roots: readonly RecordData[]) => {
     const result = new Map<string, RecordData[]>();
@@ -819,12 +852,30 @@ export function createFixtureRecordService(
     }
   };
   const assertWritable = (record: RecordData, operation: "update" | "delete" = "update") => {
+    if (state.awaitsApproval(record.id)) throw new RecordLockedForApprovalError();
     if (record.fields.Locked__s === true)
       throw new RecordLockedError(
         operation === "delete"
           ? "cannot delete record that is not approved yet"
           : "Cannot update record that is not approved yet",
       );
+    if (operation === "update" && record.fields.Converted__s === true)
+      throw new ConflictError("This lead is converted and can no longer be changed.");
+  };
+  /** New work belongs to the contact, account or deal, never to the closed lead. */
+  const assertNoConvertedLead = (module: string, input: RecordInput) => {
+    for (const field of bundleFor(module).metadata.fields) {
+      if (field.dataType !== "lookup") continue;
+      const ref = attachmentParent(input[field.apiName]);
+      if (
+        ref?.module === "Leads" &&
+        moduleStore("Leads").records.get(ref.id)?.fields.Converted__s === true
+      )
+        throw new ValidationError(
+          { [field.apiName]: ["This lead is converted. Choose its contact instead."] },
+          "This lead is converted. Choose its contact instead.",
+        );
+    }
   };
   const linkedActivities = (module: string, now: Date) => {
     const result = new Map<string, LinkedActivity[]>();
@@ -838,7 +889,7 @@ export function createFixtureRecordService(
             kind: rule.kind,
             activityId: record.id,
             date: activityDate(activityModule, record),
-            state: activityState(activityModule, record, now),
+            state: activityState(activityModule, record, now, timeZone),
           });
           result.set(id, items);
         }
@@ -852,7 +903,7 @@ export function createFixtureRecordService(
     if (!relatedFilterParentModules.has(module))
       throw new ValidationError({ relatedModules: ["Choose a parent record module."] });
     const now = clock();
-    const runtimeCtx = { userId: ctx.userId, now };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone };
     const linked = rows.map((row) => {
       const target = relatedFilterModules[row.module];
       if (!Object.hasOwn(fixtureModules, target.module))
@@ -963,7 +1014,7 @@ export function createFixtureRecordService(
       ? await relatedModuleMatcher(module, query.relatedModules)
       : undefined;
     const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
-    const runtimeCtx = { userId: ctx.userId, now };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone };
     const storedRows = [...moduleStore(module).records.values()];
     bundle.orderRows?.(storedRows);
     return storedRows
@@ -985,7 +1036,12 @@ export function createFixtureRecordService(
           (!relatedRows || relatedRows(record.id)) &&
           (!campaignMembers || campaignMembers.has(record.id)) &&
           (!query.activityFilter ||
-            matchesActivityFilter(activities?.get(record.id) ?? [], query.activityFilter, now)),
+            matchesActivityFilter(
+              activities?.get(record.id) ?? [],
+              query.activityFilter,
+              now,
+              timeZone,
+            )),
       )
       .map((record) => (acc ? acc.project(module, record) : record));
   };
@@ -1131,6 +1187,15 @@ export function createFixtureRecordService(
     userNames: options?.userNames,
     atomic,
     access: accessFor,
+    restoring: (operation, restored, write) =>
+      observedAtomic(
+        operation,
+        write,
+        () => [],
+        undefined,
+        () => ({ deleted: [], restored }),
+      ),
+    awaitsApproval: (id) => state.awaitsApproval(id),
     async validateOwners(records) {
       const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
       for (const record of records) {
@@ -1173,36 +1238,49 @@ export function createFixtureRecordService(
     ids: readonly string[],
     input: RecordInput,
     mechanism = "update",
-  ) =>
-    observedAtomic({ module, mechanism }, () => {
-      // Resolve every target after asynchronous membership checks, before any write.
-      const bundle = bundleFor(module);
-      const records = [...new Set(ids)].map((id) => recordFor(module, id));
-      for (const record of records) assertWritable(record);
-      const stamp = clock().toISOString();
-      const moduleState = moduleStore(module);
-      const overrides = new Map<string, Record<string, FieldValue>>();
-      const updates = records.map((record) => {
-        const fields: Record<string, FieldValue> = {
-          ...copy(record.fields),
-          ...input,
-          Modified_By: ctx.userId,
-          Modified_Time: stamp,
-        };
-        bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
-        fields[bundle.displayNameField] = bundle.fullName(fields);
-        overrides.set(record.id, fields);
-        return { id: record.id, fields };
-      });
-      assertUniqueFieldValues(
-        bundle.metadata.fields,
-        projectRecordsWithOverrides(moduleState.records, overrides),
-      );
-      for (const record of updates) {
-        bundle.afterWrite?.(record, copy(moduleState.records.get(record.id)), hookContext);
-        moduleState.records.set(record.id, record);
-      }
-    });
+  ) => {
+    let previous: RecordData[] = [];
+    return observedAtomic(
+      { module, mechanism },
+      () => {
+        // Resolve every target after asynchronous membership checks, before any write.
+        const bundle = bundleFor(module);
+        const records = [...new Set(ids)].map((id) => recordFor(module, id));
+        for (const record of records) assertWritable(record);
+        previous = observer ? records.map(copy) : [];
+        const stamp = clock().toISOString();
+        const moduleState = moduleStore(module);
+        const overrides = new Map<string, Record<string, FieldValue>>();
+        const updates = records.map((record) => {
+          const fields: Record<string, FieldValue> = {
+            ...copy(record.fields),
+            ...input,
+            Modified_By: ctx.userId,
+            Modified_Time: stamp,
+          };
+          bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
+          fields[bundle.displayNameField] = bundle.fullName(fields);
+          overrides.set(record.id, fields);
+          return { id: record.id, fields };
+        });
+        assertUniqueFieldValues(
+          bundle.metadata.fields,
+          projectRecordsWithOverrides(moduleState.records, overrides),
+        );
+        for (const record of updates) {
+          bundle.afterWrite?.(record, copy(moduleState.records.get(record.id)), hookContext);
+          moduleState.records.set(record.id, record);
+        }
+      },
+      () =>
+        previous.map((before) => ({
+          module,
+          kind: "edit" as const,
+          record: recordFor(module, before.id),
+          previous: before,
+        })),
+    );
+  };
 
   const batchWithObserver = async (
     module: string,
@@ -1212,17 +1290,7 @@ export function createFixtureRecordService(
   ) => {
     const unique = [...new Set(ids)];
     await assertUnlocked(module, unique, "update");
-    const previous = observer ? unique.map((id) => copy(recordFor(module, id))) : [];
-    const { commit } = await writeBatch(module, ids, input, mechanism);
-    await publishWrites(
-      previous.map((before) => ({
-        module,
-        kind: "edit" as const,
-        record: copy(recordFor(module, before.id)),
-        previous: before,
-      })),
-      commit,
-    );
+    await writeBatch(module, ids, input, mechanism);
   };
 
   /** Synchronous insert shared by create and the conversion coordinator; callers validate first. */
@@ -1310,9 +1378,10 @@ export function createFixtureRecordService(
     // The approval lock covers the master (edited) and the duplicates (deleted) (MEP-1518).
     await assertUnlocked(module, [input.masterId], "update");
     await assertUnlocked(module, ids, "delete");
-    const previous = copy(recordFor(module, input.masterId));
+    let previous: RecordData | undefined;
+    let duplicates: RecordSet = { module, ids };
     const operationId = randomUUID();
-    const { result: merged, commit } = await observedAtomic(
+    return observedAtomic(
       {
         module,
         recordId: input.masterId,
@@ -1323,11 +1392,13 @@ export function createFixtureRecordService(
       () => {
         // Resolve again after the asynchronous membership check, then commit without yielding.
         const master = recordFor(module, input.masterId);
+        previous = copy(master);
         const group = [master, ...ids.map((id) => recordFor(module, id))];
         for (const record of group) {
           assertWritable(record, "update");
           assertWritable(record, "delete");
         }
+        duplicates = deletedSet(module, group.slice(1));
         const oldest = [...group].sort((a, b) =>
           String(a.fields.Created_Time).localeCompare(String(b.fields.Created_Time)),
         )[0] as RecordData;
@@ -1404,9 +1475,10 @@ export function createFixtureRecordService(
         bundle.afterWrite?.(recordFor(module, master.id), copy(master), hookContext);
         return copy(resolveRead(module, recordFor(module, master.id)));
       },
+      (merged) => [{ module, kind: "edit", record: merged, previous }],
+      undefined,
+      () => ({ deleted: [duplicates], restored: [] }),
     );
-    await publishWrites([{ module, kind: "edit", record: merged, previous }], commit);
-    return merged;
   };
   const findDuplicateGroups = async (
     module: string,
@@ -1422,7 +1494,10 @@ export function createFixtureRecordService(
         throw new ForbiddenError(undefined, "field_forbidden");
     return copy(
       duplicateGroups(
-        await matching(module, { viewId: "" }, false),
+        // Converted leads are closed: they cannot be merged, so they are no duplicates either.
+        (await matching(module, { viewId: "" }, false)).filter(
+          (record) => record.fields.Converted__s !== true,
+        ),
         fields,
         bundle.metadata.fields,
         bundle.managedFields,
@@ -1448,6 +1523,13 @@ export function createFixtureRecordService(
       );
     assertModuleWritable("Leads");
     const sourceLead = recordFor("Leads", leadId);
+    const assertNotConverted = (lead: RecordData) => {
+      if (lead.fields.Converted__s === true)
+        throw new ValidationError(
+          { Converted__s: ["This lead is already converted."] },
+          "This lead is already converted.",
+        );
+    };
     const convertAccess = await accessFor();
     if (convertAccess) {
       // ADR 0017 §4.7: tools.convert + RW on the lead + create on created / read on reused targets.
@@ -1478,6 +1560,7 @@ export function createFixtureRecordService(
           throw new ForbiddenError(undefined, "permission_denied");
       }
     }
+    assertNotConverted(sourceLead);
     if (!input.contact)
       throw new ValidationError({ contact: ["Choose or create a contact to convert into."] });
     const targets = [
@@ -1554,18 +1637,20 @@ export function createFixtureRecordService(
       await validateOwner(normalized);
       await assertReferencesReadable(module, normalized);
     }
-    // The approval lock covers the converted lead and every reused record (MEP-1518).
-    await assertUnlocked("Leads", [leadId], "update");
+    // The approval lock covers the converted lead and every reused record (MEP-1518). Converting
+    // ends the lead, so it needs the delete lock: an approver may edit it, not convert it.
+    await assertUnlocked("Leads", [leadId], "delete");
     for (const [module, target] of targets)
       if (target && "reuseId" in target) await assertUnlocked(module, [target.reuseId], "update");
-    const observed: ObservedWrite[] = [];
-    const { result: converted, commit } = await observedAtomic(
+    let observed: ObservedWrite[] = [];
+    return observedAtomic(
       { module: "Leads", recordId: leadId, kind: "record_converted", mechanism: "convert" },
       () => {
+        observed = [];
         const lead = recordFor("Leads", leadId);
+        // Checked again without yielding: of two parallel requests only one gets past this.
+        assertNotConverted(lead);
         assertWritable(lead);
-        if (lead.fields.Converted__s === true)
-          throw new ValidationError({ Converted__s: ["This lead is already converted."] });
         const stamp = clock().toISOString();
         const refs: Record<string, FieldValue> = {};
         const ids: Record<string, string | null> = {};
@@ -1625,6 +1710,21 @@ export function createFixtureRecordService(
           if (module === "Accounts") account = ref;
           if (module === "Contacts") contact = ref;
         }
+        if (ids.dealId && ids.contactId && input.contactRole)
+          insertRecord("Contact_Roles", {
+            Deal: lookup("Deals", ids.dealId),
+            Contact: lookup("Contacts", ids.contactId),
+            Contact_Role: input.contactRole,
+          });
+        transferLeadRelations(
+          leadId,
+          {
+            account: ids.accountId ?? null,
+            contact: ids.contactId as string,
+            deal: ids.dealId ?? null,
+          },
+          hookContext,
+        );
         const convertedLead = {
           id: leadId,
           fields: {
@@ -1649,15 +1749,9 @@ export function createFixtureRecordService(
           dealId: ids.dealId ?? null,
         };
       },
+      () =>
+        observed.map((write) => ({ ...write, record: resolveRead(write.module, write.record) })),
     );
-    await publishWrites(
-      observed.map((write) => ({
-        ...write,
-        record: copy(resolveRead(write.module, write.record)),
-      })),
-      commit,
-    );
-    return converted;
   };
   /** ADR 0016 §7: one atomic write; returns the new invoice id. The quote is not changed. */
   const convertQuoteToInvoice = async (quoteId: string): Promise<string> => {
@@ -1691,7 +1785,7 @@ export function createFixtureRecordService(
     for (const name of copied) if (q[name] != null) input[name] = copy(q[name]);
     if (q.Deal_Name != null) input.Deal_Name__s = copy(q.Deal_Name);
     input.Status = "Created";
-    input.Invoice_Date = clock().toISOString().slice(0, 10);
+    input.Invoice_Date = zonedDay(clock(), timeZone);
     const rows = Array.isArray(q.Quoted_Items) ? q.Quoted_Items : [];
     // Rows drop their ids and every computed value; the rules recompute them.
     input.Invoiced_Items = rows.map((row) => {
@@ -1699,10 +1793,14 @@ export function createFixtureRecordService(
       return copy(rest);
     });
     validateReferences("Invoices", input);
-    return atomic(
+    const invoice = await observedAtomic(
       { module: "Invoices", mechanism: "convert_quote" },
-      () => insertRecord("Invoices", input).id,
+      () => insertRecord("Invoices", input),
+      (record) => [{ module: "Invoices", kind: "create", record, previous: undefined }],
+      // The copied lines were checked on the quote; like before, no approval request follows.
+      { allowEmptyLines: true },
     );
+    return invoice.id;
   };
   const portalDenied = () =>
     new ForbiddenError("Portal actor cannot perform this operation", "permission_denied");
@@ -1749,7 +1847,7 @@ export function createFixtureRecordService(
         query.filters,
         new Map([...projected].filter(([name]) => query.columns.includes(name))),
       );
-    const runtime = { userId: ctx.userId, now: clock() };
+    const runtime = { userId: ctx.userId, now: clock(), timeZone };
     return copy(
       evaluatePortalSelect(
         {
@@ -2243,14 +2341,16 @@ export function createFixtureRecordService(
         bundle.managedFields,
       );
       validateReferences(module, normalized);
+      assertNoConvertedLead(module, normalized);
       await assertReferencesReadable(module, normalized);
       await validateOwner(normalized);
       const writer = await accessFor();
       writer?.assertWrite(module, normalized);
       let replayed = false;
-      const { result: created, commit } = await observedAtomic(
+      const created = await observedAtomic(
         { module, mechanism: "create" },
         () => {
+          replayed = false;
           const key = createOpts?.idempotencyKey;
           if (!key) return insertRecord(module, normalized, createOpts);
           // A concurrent request with the same key may have been stored while this one waited.
@@ -2265,11 +2365,8 @@ export function createFixtureRecordService(
           written.idempotencyMap = new Map(written.idempotencyMap).set(key, record.id);
           return record;
         },
-      );
-      if (replayed) return writer ? writer.project(module, created) : created;
-      await publishWrites(
-        [{ module, kind: "create", record: created, previous: undefined }],
-        commit,
+        (record) =>
+          replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
       return writer ? writer.project(module, created) : created;
@@ -2295,17 +2392,19 @@ export function createFixtureRecordService(
         bundle.managedFields,
       );
       validateReferences(module, normalized);
+      assertNoConvertedLead(module, normalized);
       await assertReferencesReadable(module, normalized);
       await validateOwner(normalized);
       (await accessFor())?.assertWrite(module, normalized, recordFor(module, id).fields);
       await assertUnlocked(module, [id], "update");
-      const previous = copy(recordFor(module, id));
-      const { result: updatedRecord, commit } = await observedAtomic(
+      let previous: RecordData | undefined;
+      const updatedRecord = await observedAtomic(
         { module, mechanism: "update" },
         () => {
           // Membership resolution may yield; preserve intervening partial writes/deletes.
           const record = recordFor(module, id);
           assertWritable(record);
+          previous = copy(record);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
             ...normalized,
@@ -2328,14 +2427,18 @@ export function createFixtureRecordService(
           moduleState.records.set(id, updated);
           return copy(resolveRead(module, updated));
         },
-      );
-      await publishWrites(
-        [{ module, kind: "edit", record: updatedRecord, previous }],
-        commit,
+        (record) => [{ module, kind: "edit", record, previous }],
         options,
       );
       const viewer = await accessFor();
       return viewer ? viewer.project(module, updatedRecord) : updatedRecord;
+    },
+    async validateUpdate(module: string, input: RecordInput) {
+      const bundle = bundleFor(module);
+      const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
+      validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
+      validateReferences(module, normalized);
+      await validateOwner(normalized);
     },
     async massUpdate(module, ids, input) {
       assertWebformCanMutate();
@@ -2416,23 +2519,37 @@ export function createFixtureRecordService(
       await assertUnlocked(module, [...new Set(ids)], "delete");
       await assertCascadeDeletable(module, records);
       const operationId = randomUUID();
-      await atomic({ module, mechanism: "delete", operationId }, () => {
+      let deleted: RecordSet[] = [];
+      const write = () => {
+        deleted = [
+          deletedSet(module, records),
+          ...[...cascadeChildren(module, records)].map(([childModule, children]) =>
+            deletedSet(childModule, children),
+          ),
+        ];
         // Re-check the children's write lock after the asynchronous checks, without yielding.
         for (const children of cascadeChildren(module, records).values())
           for (const child of children) assertWritable(child, "delete");
         for (const record of records) {
           // A previous root in the same batch can already own a shared cascade.
-          if (!moduleStore(module).records.has(record.id)) continue;
-          retainDeletion(recycleDependencies, module, record, operationId, () => {
+          const current = moduleStore(module).records.get(record.id);
+          if (!current) continue;
+          assertWritable(current, "delete");
+          retainDeletion(recycleDependencies, module, current, operationId, () => {
             const moduleState = moduleStore(module);
             if (module === "Attachments") removeAttachmentIds([record.id], hookContext);
             moduleState.records.delete(record.id);
             bundleFor(module).afterDelete?.([record.id], hookContext);
           });
         }
-      });
-      const notifyDeleted = async () => observer?.afterDelete?.({ module, ids: [...new Set(ids)] });
-      if (!state.defer(notifyDeleted)) await notifyDeleted();
+      };
+      await observedAtomic(
+        { module, mechanism: "delete", operationId },
+        write,
+        () => [],
+        undefined,
+        () => ({ deleted, restored: [] }),
+      );
     },
   };
   const bound = schema ? schemaRecordService(ctx, service, schema) : service;

@@ -4,25 +4,36 @@ import {
   accessApproverDirectory,
   getApprovalService,
 } from "@crm/core/approvals";
+import { rulesOnlyOrigin } from "@crm/core/automation";
 import type { OrgContext } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 
+import { getAutomation } from "./automation";
 import { getCustomizationCoordinator } from "./customization";
 
 /**
- * The shared approval service. Its record access is the system actor's: a service
- * created without the write observer, so on-approve and on-reject field updates
- * neither hit the approval lock nor open new requests. Group and owner's-manager steps resolve
+ * The shared approval service. Its record access is the system actor's: on-approve and
+ * on-reject field updates neither hit the approval lock nor open new requests. They only
+ * start automation rules, once the decision is stored. Group and owner's-manager steps resolve
  * through the organisation's roles and groups.
  */
 export function getApprovals(): ApprovalService {
   return getApprovalService({
     directory: accessApproverDirectory,
-    systemRecords: (ctx: OrgContext) =>
+    systemRecords: (ctx: OrgContext, decision) =>
       createFixtureRecordService(ctx, {
         system: true,
+        source: "automation",
         schema: getCustomizationCoordinator(),
         listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
+        ...(decision
+          ? {
+              writeObserver: getAutomation().observer(ctx, {
+                defer: decision.defer,
+                origin: rulesOnlyOrigin({ processId: decision.processId }),
+              }),
+            }
+          : {}),
       }),
   });
 }

@@ -41,6 +41,7 @@ const mockDetail: ApprovalDetail = {
     processName: "Büyük Anlaşma Onayı",
     step: 1,
     stepCount: 1,
+    reviewFieldCount: 0,
     stepName: "Yönetici Adımı",
     status: "pending",
     submitter: { id: "usr-submitter", name: "Submitter User" },
@@ -55,6 +56,7 @@ const mockDetail: ApprovalDetail = {
       Deal_Name: "Enterprise Subscription Deal",
       Amount: 1500000,
       Stage: "Negotiation",
+      Owner: "usr-2",
     },
   },
   steps: [
@@ -122,11 +124,14 @@ describe("ItemDetailPanel", () => {
     expect(screen.getAllByText("Yönetici Adımı").length).toBeGreaterThan(0);
     expect(screen.getByText(/Lütfen onaylayınız/)).toBeTruthy();
 
+    // People appear by name, also those a picker no longer offers.
+    expect(screen.getByText("Zeynep Kaya")).toBeTruthy();
+
     // Action buttons
-    expect(screen.getByRole("button", { name: "Onayla" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reddet" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Yetki Devret" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Geri Al" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delegate" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Recall" })).toBeTruthy();
   });
 
   it("handles approve flow with comment dialog", async () => {
@@ -142,13 +147,13 @@ describe("ItemDetailPanel", () => {
 
     await screen.findByRole("heading", { name: "Enterprise Subscription Deal" });
 
-    const approveBtn = screen.getByRole("button", { name: "Onayla" });
+    const approveBtn = screen.getByRole("button", { name: "Approve" });
     await user.click(approveBtn);
 
-    await screen.findByText("Onayı Onayla");
+    await screen.findByText("Approve Record");
 
-    // Modal is open, so confirm button in modal is the active accessible "Onayla" button
-    const confirmApproveBtn = screen.getByRole("button", { name: "Onayla" });
+    // Modal is open, so confirm button in modal is the active accessible "Approve" button
+    const confirmApproveBtn = screen.getByRole("button", { name: "Approve" });
     await user.click(confirmApproveBtn);
 
     await waitFor(() => {
@@ -172,16 +177,16 @@ describe("ItemDetailPanel", () => {
 
     await screen.findByRole("heading", { name: "Enterprise Subscription Deal" });
 
-    const rejectBtn = screen.getByRole("button", { name: "Reddet" });
+    const rejectBtn = screen.getByRole("button", { name: "Reject" });
     await user.click(rejectBtn);
 
-    await screen.findByText("Talebi Reddet");
+    await screen.findByText("Reject Request");
 
     // Inside modal, confirm button
-    const confirmRejectBtn = screen.getByRole("button", { name: "Reddet" });
+    const confirmRejectBtn = screen.getByRole("button", { name: "Reject" });
     await user.click(confirmRejectBtn);
 
-    expect(screen.getByText("Reddetme gerekçesi belirtilmelidir.")).toBeTruthy();
+    expect(screen.getByText("A reason is required.")).toBeTruthy();
     expect(api.decideApprovalAction).not.toHaveBeenCalled();
 
     // Type comment
@@ -210,11 +215,11 @@ describe("ItemDetailPanel", () => {
 
     await screen.findByRole("heading", { name: "Enterprise Subscription Deal" });
 
-    const recallBtn = screen.getByRole("button", { name: "Geri Al" });
+    const recallBtn = screen.getByRole("button", { name: "Recall" });
     await user.click(recallBtn);
 
-    await screen.findByText("Onay Talebini Geri Al");
-    const confirmRecallBtn = screen.getByRole("button", { name: "Geri Al" });
+    await screen.findByText("Recall Request");
+    const confirmRecallBtn = screen.getByRole("button", { name: "Recall" });
     await user.click(confirmRecallBtn);
 
     await waitFor(() => {

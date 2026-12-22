@@ -4,12 +4,17 @@ import { isUuid, rowsOf } from "../approvals/shared";
 import { isAppError } from "../errors";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { matches } from "../records/fixture/query";
-import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
+import type {
+  RecordSet,
+  RecordWriteEvent,
+  RecordWriteObserver,
+  WriteOrigin,
+} from "../records/write-observer";
 import { outsideOrg, systemOrgContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { allView } from "../transfer/import";
 import { runAction, type StepResult } from "./actions";
-import { automationTx } from "./database";
+import { automationTx, organizationZone } from "./database";
 import {
   criteriaTree,
   type RunAction,
@@ -30,9 +35,8 @@ export interface AutomationEngineOptions {
   timers?: TimerPort;
   webhook?: WebhookSender;
   now?: () => Date;
-  /** Zone of calendar days and times of day in rules. */
-  /** The zone the organization counts days in. */
-  timeZone: (orgId: string) => Promise<string>;
+  /** Zone of calendar days and times of day in rules; by default the organization's own. */
+  timeZone?: (orgId: string) => Promise<string>;
 }
 
 /** The rules that led to a write, oldest first; empty for a person's own write. */
@@ -40,6 +44,34 @@ interface Chain {
   rootId: string;
   path: readonly string[];
 }
+
+/** How a write service reports to the rules. */
+export interface AutomationObserverOptions {
+  /** Answer the writer before the actions ran; the runs are stored first, so none is lost. */
+  background?: boolean;
+  /** Takes the actions, for a writer that must finish something else before they may run. */
+  defer?: (work: () => Promise<void>) => void;
+  /** Who else hears of the write; stored with it for a delivery after a crash. */
+  origin?: WriteOrigin;
+}
+
+/**
+ * The processes whose decision led to these rules. They stand in a run's path as
+ * `approval:<process id>`, so a restart does not forget them.
+ */
+const DECISION = "approval:";
+export const decidedIn = (path: readonly string[]): string[] =>
+  path.flatMap((step) => (step.startsWith(DECISION) ? [step.slice(DECISION.length)] : []));
+
+/** Writes only the rules hear of: web forms, and field updates of an approval decision. */
+export const rulesOnlyOrigin = (options: { userId?: string; processId?: string } = {}) => ({
+  kind: "rules",
+  ...(options.userId ? { userId: options.userId } : {}),
+  ...(options.processId ? { path: [`${DECISION}${options.processId}`] } : {}),
+});
+
+/** Takes over the actions of stored runs; undefined does them at once. */
+type Start = ((work: () => Promise<void>) => void) | undefined;
 
 /** One thing that happened to one record. */
 interface Occurrence {
@@ -67,11 +99,13 @@ const runKey = (runId: string) => `run:${runId}`;
 export class AutomationEngine {
   private readonly timers: TimerPort;
   private readonly background = new Set<Promise<void>>();
-  /** Records about to be deleted, read before they are gone. */
-  private readonly doomed = new Map<string, RecordData>();
 
   constructor(private readonly options: AutomationEngineOptions) {
     this.timers = options.timers ?? postgresTimers;
+  }
+
+  private zone(orgId: string): Promise<string> {
+    return (this.options.timeZone ?? organizationZone)(orgId);
   }
 
   private now(): Date {
@@ -79,76 +113,61 @@ export class AutomationEngine {
   }
 
   /**
-   * Reacts to committed writes. `background` answers the writer before the actions ran; the runs
-   * are stored first, so none is lost.
+   * Reacts to committed writes. The record store repeats a delivery that did not finish, also
+   * after a crash (ADR 0020 §7); the event ids keep every rule at one run per change.
    */
   observer(
     ctx: OrgContext,
-    { chain, background = false }: { chain?: Chain; background?: boolean } = {},
+    { background = false, defer, origin }: AutomationObserverOptions = {},
   ): RecordWriteObserver {
-    const newChain = (): Chain => chain ?? { rootId: randomUUID(), path: [] };
+    const { rootId, path, userId } = origin ?? {};
+    const writer = typeof userId === "string" ? { ...ctx, userId } : ctx;
+    const chain = (): Chain => ({
+      rootId: typeof rootId === "string" ? rootId : randomUUID(),
+      path: Array.isArray(path) ? path : [],
+    });
+    const start =
+      defer ?? (background ? (work: () => Promise<void>) => this.inBackground(work) : undefined);
     return {
-      assertEditable: async ({ module, ids, operation }) => {
-        if (operation === "delete") await outsideOrg(() => this.remember(ctx, module, ids));
-      },
-      afterWrite: (event) => outsideOrg(() => this.afterWrite(ctx, event, newChain(), background)),
-      afterDelete: ({ module, ids }) =>
-        outsideOrg(async () => {
-          for (const id of ids) await this.afterDelete(ctx, module, id, newChain(), background);
-        }),
+      complete: true,
+      ...(origin ? { origin } : {}),
+      assertEditable: async () => {},
+      afterWrite: (event) => outsideOrg(() => this.afterWrite(writer, event, chain(), start)),
+      afterDelete: (deleted) => outsideOrg(() => this.afterDelete(writer, deleted, chain(), start)),
     };
   }
 
   private async afterDelete(
     ctx: OrgContext,
-    module: string,
-    id: string,
+    { module, records = [], eventId = randomUUID() }: RecordSet,
     chain: Chain,
-    background: boolean,
+    start: Start,
   ) {
-    const key = `${ctx.orgId}:${module}:${id}`;
-    const record = this.doomed.get(key);
-    this.doomed.delete(key);
-    if (!record) return;
-    await this.handle(
-      ctx,
-      {
-        key: `delete:${module}:${id}:${record.fields.Modified_Time ?? ""}`,
-        module,
-        record,
-        label: labelOf(record),
-        event: "delete",
-        changed: new Set(),
-        actorUserId: ctx.userId,
-        chain,
-      },
-      background,
-    );
-  }
-
-  private async remember(ctx: OrgContext, module: string, ids: readonly string[]) {
-    const [rule] = await this.rules(
-      ctx.orgId,
-      sql`module = ${module} AND trigger->>'kind' = 'record' AND trigger->>'on' = 'delete'`,
-    );
-    if (!rule) return;
-    const records = this.options.records(ctx, null);
-    for (const id of ids) {
-      // A refused delete leaves its copy behind; the oldest ones make room.
-      if (this.doomed.size > 5_000) this.doomed.delete(this.doomed.keys().next().value as string);
-      try {
-        this.doomed.set(`${ctx.orgId}:${module}:${id}`, await records.get(module, id));
-      } catch (error) {
-        if (!isAppError(error)) throw error;
-      }
-    }
+    if (!records.length) return;
+    const rules = await this.rules(ctx.orgId, sql`module = ${module}`);
+    for (const record of records)
+      await this.handle(
+        ctx,
+        {
+          key: `delete:${eventId}:${record.id}`,
+          module,
+          record,
+          label: labelOf(record),
+          event: "delete",
+          changed: new Set(),
+          actorUserId: ctx.userId,
+          chain,
+        },
+        start,
+        rules,
+      );
   }
 
   private async afterWrite(
     ctx: OrgContext,
     event: RecordWriteEvent,
     chain: Chain,
-    background: boolean,
+    start: Start,
   ): Promise<void> {
     const key = event.eventId ?? randomUUID();
     const base = { key, actorUserId: ctx.userId, chain };
@@ -156,7 +175,8 @@ export class AutomationEngine {
       const parent = event.record.fields.Parent_Id as { module?: string; id?: string } | null;
       if (event.kind !== "create" || !parent?.module || !parent.id) return;
       if (!(await this.rules(ctx.orgId, sql`module = ${parent.module}`)).length) return;
-      const record = await this.options.records(ctx, null).get(parent.module, parent.id);
+      const record = await gone(this.options.records(ctx, null).get(parent.module, parent.id));
+      if (!record) return;
       await this.handle(
         ctx,
         {
@@ -167,7 +187,7 @@ export class AutomationEngine {
           event: "note",
           changed: new Set(),
         },
-        background,
+        start,
       );
       return;
     }
@@ -192,7 +212,7 @@ export class AutomationEngine {
         event: event.kind,
         changed,
       },
-      background,
+      start,
       rules,
       fields,
     );
@@ -202,7 +222,7 @@ export class AutomationEngine {
   private async handle(
     ctx: OrgContext,
     occurrence: Occurrence,
-    background: boolean,
+    start: Start,
     knownRules?: readonly StoredWorkflowRule[],
     knownFields?: readonly FieldDefinition[],
   ): Promise<void> {
@@ -216,12 +236,18 @@ export class AutomationEngine {
     // All rules see the record as this change left it, whatever the first of them does to it.
     const stored: string[] = [];
     for (const rule of rules) {
-      const branch = this.matchingBranch(rule, record, definitions, occurrence.actorUserId);
+      const branch = await this.matchingBranch(
+        ctx.orgId,
+        rule,
+        record,
+        definitions,
+        occurrence.actorUserId,
+      );
       if (branch === -1) continue;
       stored.push(...(await this.store(ctx.orgId, rule, branch, occurrence)));
     }
     if (!stored.length) return;
-    if (background) this.inBackground(() => this.runAll(ctx, stored));
+    if (start) start(() => this.runAll(ctx, stored));
     else await this.runAll(ctx, stored);
   }
 
@@ -255,16 +281,18 @@ export class AutomationEngine {
   }
 
   /** Index of the first condition the record meets, or -1. */
-  private matchingBranch(
+  private async matchingBranch(
+    orgId: string,
     rule: StoredWorkflowRule,
     record: RecordData,
     definitions: readonly FieldDefinition[],
     userId: string,
-  ): number {
+  ): Promise<number> {
     const fields = new Map(definitions.map((field) => [field.apiName, field]));
+    const runtime = { userId, now: this.now(), timeZone: await this.zone(orgId) };
     return rule.branches.findIndex(({ criteria }) => {
       const tree = criteriaTree(criteria);
-      return !tree || matches(record, tree, { userId, now: this.now() }, fields);
+      return !tree || matches(record, tree, runtime, fields);
     });
   }
 
@@ -299,7 +327,9 @@ export class AutomationEngine {
         )[0]?.count,
       );
       if (count > MAX_RUNS_PER_CHANGE) return [];
-      const stopped = chain.path.length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE;
+      const stopped =
+        chain.path.length - decidedIn(chain.path).length >= MAX_CHAIN ||
+        count === MAX_RUNS_PER_CHANGE;
       const insert = async (
         actions: readonly RunAction["action"][],
         scheduled: ScheduledActions | null,
@@ -344,7 +374,7 @@ export class AutomationEngine {
     record: RecordData,
     from: Date,
   ): Promise<Date | null> {
-    const zone = await this.options.timeZone(orgId);
+    const zone = await this.zone(orgId);
     const base =
       scheduled.from === "trigger"
         ? from.getTime()
@@ -404,7 +434,7 @@ export class AutomationEngine {
     from = this.now().getTime() - GRACE_MS,
   ) {
     if (!rules.some((rule) => rule.trigger.kind === "date")) return;
-    const zone = await this.options.timeZone(orgId);
+    const zone = await this.zone(orgId);
     const timers: Timer[] = [];
     const cancelled: string[] = [];
     for (const rule of rules) {
@@ -442,6 +472,26 @@ export class AutomationEngine {
       const result = await records.list(rule.module, { viewId: view.id, page, perPage: 100 });
       await this.scheduleDates(ctx.orgId, rules, result.records, this.now().getTime());
       if (!result.moreRecords) return;
+    }
+  }
+
+  /** The organization counts its days in another zone now: puts everything on the clock again. */
+  async zoneChanged(orgId: string): Promise<void> {
+    for (const rule of await this.rules(orgId, sql`trigger->>'kind' = 'date'`))
+      await this.scheduleExisting(systemOrgContext(orgId, rule.updatedBy), rule.id);
+    const waiting = await automationTx(orgId, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT * FROM automation_runs
+          WHERE organization_id = ${orgId} AND status = 'scheduled'`),
+      ).map(runRow),
+    );
+    for (const run of waiting) {
+      const timing = await this.timingOf(orgId, run);
+      if (!timing || timing.from === "trigger") continue;
+      const ctx = systemOrgContext(orgId, run.actorUserId);
+      const record = await gone(this.options.records(ctx, null).get(run.module, run.recordId));
+      if (record)
+        await this.reschedule(orgId, run, await this.dueAt(orgId, timing, record, this.now()));
     }
   }
 
@@ -485,9 +535,9 @@ export class AutomationEngine {
     if (!record) return;
     const due = Date.parse(dueAt);
     const value = record.fields[rule.trigger.field];
-    if (nextDateRun(rule.trigger, value, due, await this.options.timeZone(orgId)) === due) {
+    if (nextDateRun(rule.trigger, value, due, await this.zone(orgId)) === due) {
       const { fields } = await records.getModule(rule.module);
-      const branch = this.matchingBranch(rule, record, fields, rule.updatedBy);
+      const branch = await this.matchingBranch(orgId, rule, record, fields, rule.updatedBy);
       if (branch !== -1) {
         const runs = await this.store(orgId, rule, branch, {
           key: `date:${recordId}:${dueAt}`,
@@ -521,7 +571,10 @@ export class AutomationEngine {
     }
     const [rule] = await this.rules(orgId, sql`id = ${run.ruleId}`);
     const { fields } = await records.getModule(run.module);
-    if (!rule || this.matchingBranch(rule, record, fields, run.actorUserId) !== run.branch)
+    if (
+      !rule ||
+      (await this.matchingBranch(orgId, rule, record, fields, run.actorUserId)) !== run.branch
+    )
       return this.close(orgId, run, "skipped", "no_match");
     await automationTx(orgId, (tx) =>
       tx.execute(sql`UPDATE automation_runs SET status = 'pending'
@@ -571,17 +624,25 @@ export class AutomationEngine {
     if (!claimed[0]) return;
     const run = runRow(claimed[0]);
     try {
-      await this.perform({ ...ctx, userId: run.actorUserId }, run);
+      // The rule acts for the organization: its zone, not the one of whoever triggered it.
+      const timeZone = await this.zone(orgId);
+      await this.perform({ ...ctx, userId: run.actorUserId, timeZone }, run, timeZone);
     } catch (error) {
       // Only the log could not be written; the lease lets the next round finish the run.
       console.error("Automation run failed", error);
     }
   }
 
-  private async perform(ctx: OrgContext, run: StoredRun): Promise<void> {
+  private async perform(ctx: OrgContext, run: StoredRun, timeZone: string): Promise<void> {
     const { orgId } = ctx;
-    const observer = this.observer(ctx, { chain: { rootId: run.rootId, path: run.path } });
-    const records = this.options.records(ctx, { name: run.ruleName, observer });
+    const observer = this.observer(ctx, {
+      origin: { kind: "rule", rootId: run.rootId, path: run.path },
+    });
+    const records = this.options.records(ctx, {
+      name: run.ruleName,
+      observer,
+      decided: decidedIn(run.path),
+    });
     const snapshot = run.snapshot as Record<string, FieldValue> | null;
     const save = (extra?: Parameters<typeof automationTx<void>>[1]) =>
       automationTx(orgId, async (tx) => {
@@ -612,7 +673,7 @@ export class AutomationEngine {
               record,
               deleted: snapshot !== null,
               records,
-              timeZone: await this.options.timeZone(ctx.orgId),
+              timeZone,
               now: this.now(),
               webhook: this.options.webhook ?? sendWebhook,
               beforeSend: () => {

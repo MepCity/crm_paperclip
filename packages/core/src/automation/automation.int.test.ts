@@ -5,7 +5,7 @@ import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { combineWriteObservers } from "../records/write-observer";
-import { listMembers } from "../tenancy";
+import { listMembers, setOrganizationTimeZone } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
 import { allView } from "../transfer/import";
@@ -65,12 +65,12 @@ async function setup() {
     });
   };
   /** A new engine is what a restarted server has: everything else is in the database. */
-  const start = () => {
+  const start = (ownZone = false) => {
     const engine = new AutomationEngine({
       records: ruleRecords,
       webhook,
       now: () => clock,
-      timeZone: async () => IST,
+      ...(ownZone ? {} : { timeZone: async () => IST }),
     });
     return {
       engine,
@@ -368,6 +368,93 @@ describe("workflow rules", () => {
     expect(await rules.runs(ctx, saved.id)).toMatchObject([
       { status: "failed", actions: [{ state: "failed", reason: "approval_lock" }] },
     ]);
+  });
+
+  it("reads days in conditions, dates and texts in the organization's zone", async () => {
+    const { ctx, start, records, at } = await setup();
+    await setOrganizationTimeZone(ctx, { timeZone: "America/New_York" });
+    const { engine, rules } = start(true);
+    // 02:00 UTC on the 23rd is still the evening of the 22nd in New York.
+    at("2026-12-23T02:00:00.000Z");
+    await rules.saveWorkflow(ctx, {
+      ...rule({ name: "Today" }),
+      module: "Deals",
+      branches: [
+        {
+          criteria: {
+            rows: [{ field: "Closing_Date", comparator: "equal", value: "2026-12-22" }],
+            pattern: "1",
+          },
+          actions: [
+            {
+              kind: "create_task",
+              subject: "${Amount} until ${Closing_Date}",
+              dueInDays: 0,
+              priority: null,
+              status: null,
+              ownerId: null,
+              description: "",
+            },
+          ],
+          scheduled: [],
+        },
+      ],
+    });
+    const reminder = await rules.saveWorkflow(ctx, {
+      ...rule({ name: "Morning" }),
+      module: "Deals",
+      trigger: {
+        kind: "date",
+        field: "Closing_Date",
+        amount: 0,
+        unit: "days",
+        direction: "on",
+        time: "09:00",
+        recurrence: "once",
+      },
+    });
+    const service = records(ctx, engine);
+    const view = await allView(service, "Tasks");
+    const account = await service.create("Accounts", { Account_Name: "Zone", Owner: ctx.userId });
+    const { fields } = await service.getModule("Deals");
+    const deal = {
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: fields.find(({ apiName }) => apiName === "Stage")?.picklist?.[0]?.storedValue ?? null,
+      Owner: ctx.userId,
+    };
+    await service.create("Deals", {
+      ...deal,
+      Deal_Name: "Zone",
+      Amount: 2500.5,
+      Closing_Date: "2026-12-22",
+    });
+    const later = await service.create("Deals", {
+      ...deal,
+      Deal_Name: "Later",
+      Closing_Date: "2026-12-24",
+    });
+    const { records: tasks } = await service.list("Tasks", {
+      viewId: view.id,
+      page: 1,
+      perPage: 100,
+      filters: { field: "Subject", comparator: "starts_with", value: "2.500,5" },
+    });
+    expect(tasks.map(({ fields }) => [fields.Subject, fields.Due_Date])).toEqual([
+      ["2.500,5 until 22.12.2026", "2026-12-22"],
+    ]);
+
+    // Moving the organization to Istanbul moves the morning, eight hours earlier in the winter.
+    await setOrganizationTimeZone(ctx, { timeZone: IST });
+    await engine.zoneChanged(ctx.orgId);
+    at("2026-12-24T05:59:00.000Z");
+    await engine.tick(ctx.orgId);
+    // The organization's sample deals have closing dates too.
+    const ran = async () =>
+      (await rules.runs(ctx, reminder.id)).filter(({ recordId }) => recordId === later.id).length;
+    expect(await ran()).toBe(0);
+    at("2026-12-24T06:00:30.000Z");
+    await engine.tick(ctx.orgId);
+    expect(await ran()).toBe(1);
   });
 
   it("does not loop when rules trigger each other", async () => {

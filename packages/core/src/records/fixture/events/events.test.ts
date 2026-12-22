@@ -407,3 +407,19 @@ describe("CURRENTTIME", () => {
     expect(await service.count("Events", { viewId: "upcoming-meetings", filters })).toBe(0);
   });
 });
+
+it("stores the instant of a date-time written with an offset", async () => {
+  const service = make();
+  const meeting = { Event_Title: "Offset", Meeting_Venue__s: "Online" };
+  const timed = await service.create("Events", {
+    ...meeting,
+    Start_DateTime: "2026-12-24T00:30:00+03:00",
+    End_DateTime: "2026-12-24T01:30:00+03:00",
+  });
+  expect(timed.fields.Start_DateTime).toBe("2026-12-23T21:30:00.000Z");
+  await expect(
+    service.update("Events", timed.id, { Start_DateTime: "24.12.2026 00:30" }),
+  ).rejects.toMatchObject({
+    fieldErrors: { Start_DateTime: [expect.stringContaining("YYYY-MM-DDTHH:mm:ss")] },
+  });
+});

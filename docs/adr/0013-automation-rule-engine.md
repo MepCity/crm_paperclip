@@ -14,14 +14,21 @@ the record service. Where the proposal below differs, this section is right.
 - **Storage** (migrations 0026 and 0027): `workflow_rules`, `assignment_rules`,
   `assignment_turns`, `automation_runs`, `automation_timers`, `automation_settings`, all behind
   tenant RLS. Older assignment shells were copied as inactive rules.
-- **Start**: one record write observer, after the record is committed. Imports that write
-  silently, web forms and quote conversion announce their records themselves. Bulk writes are
-  answered before their actions are done.
+- **Start**: one record write observer, fed by the stored events of
+  [ADR 0020](0020-durable-record-store.md) §7. A crash between the commit and a rule neither
+  loses nor repeats the trigger. The rules' observer is `complete`: it also hears imports with
+  source times and quote conversions, and gets the content of deleted records. `origin` is stored
+  with writes made by a rule, a web form or an approval decision, so that a late delivery still
+  knows the chain. Bulk writes are answered before their actions are done.
 - **Once per change**: `automation_runs` is unique on event, rule and scheduled block. A run holds
   a claim while it works; after a crash the clock finishes it. A webhook that had already started
   is then logged as interrupted and is not repeated.
 - **Loops** (Q4): a rule never starts again from its own change. A chain ends after 8 rules and a
   change after 100 runs; the refused run is logged as skipped with the reason.
+- **Approvals**: a change made by a rule is submitted like any other, once. While a request is
+  open, rules cannot change the record and their log says so. Field updates of a decision start
+  rules, after the decision is stored; what these rules change does not start the same process
+  again, but may start another one.
 - **Conditions** (Q1): rules of a module run in their order, all that match. Within a rule only
   the first matching condition acts. Patterns such as `(1 and 2) or 3` may mix and/or only with
   brackets.
@@ -31,7 +38,8 @@ the record service. Where the proposal below differs, this section is right.
   Webhooks are not sent until an administrator turns delivery on; internal addresses are refused,
   the checked address is the one connected to, and redirects are not followed.
 - **Time** (Q5): `TimerPort` ("run this at time T") has a PostgreSQL implementation, polled every
-  10 seconds. Days are counted in the organization's zone. Dates already past when a rule is
+  10 seconds. Days in conditions, dates and texts are counted in the
+  organization's zone; changing it moves waiting dates. Dates already past when a rule is
   switched on are not caught up. A scheduled action checks again that the rule is on and the
   record still matches, and follows its date field when that moves.
 - **Assignment** (Q3): first matching entry; its people (users, roles, groups) take turns under a

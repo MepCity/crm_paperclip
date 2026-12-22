@@ -21,6 +21,8 @@ export const organizations = pgTable(
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "restrict" }),
+    /** IANA name; every screen, filter and export reads clock times in it. */
+    timeZone: text("time_zone").notNull().default("Europe/Istanbul"),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

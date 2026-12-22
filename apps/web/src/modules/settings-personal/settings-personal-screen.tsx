@@ -1,9 +1,13 @@
 "use client";
 
+import { formatNumber } from "@crm/core/format";
 import { ChevronDown, ChevronUp, Pencil, User } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { timeZoneLabel } from "@/components/ui/time-zone-select";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import type { ActionState } from "@/lib/action";
+import { useFormat } from "@/lib/format-context";
 import { fixturePersonalSettingsPort } from "./fixture-port";
 import { LanguageEditor } from "./language-editor";
 import type { PersonalSettings, PersonalSettingsPort, PersonalSettingsUser } from "./port";
@@ -63,14 +67,20 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
 
 export function SettingsPersonalScreen({
   user,
+  timeZone,
+  onSaveTimeZone,
   port = fixturePersonalSettingsPort,
 }: {
   user: PersonalSettingsUser;
+  /** Stored zones; `personal` is null while the user follows the organization. */
+  timeZone: { organization: string; personal: string | null };
+  onSaveTimeZone(timeZone: string): Promise<ActionState>;
   port?: PersonalSettingsPort;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
   const language = useUiLanguage();
+  const format = useFormat();
   const [editing, setEditing] = useState(false);
   const [data, setData] = useState<PersonalSettings | null>(null);
   const [error, setError] = useState(false);
@@ -86,6 +96,17 @@ export function SettingsPersonalScreen({
       live = false;
     };
   }, [port, user]);
+
+  // What the screens really use, not demonstration values.
+  const shown: Partial<PersonalSettings["locale"]> =
+    port === fixturePersonalSettingsPort
+      ? {
+          dateFormat: (format.datePattern ?? "MM/dd/yyyy").toUpperCase(),
+          timeFormat: format.clock === 24 ? "24 Hours" : "12 Hours",
+          timeZone: timeZoneLabel(timeZone.personal ?? timeZone.organization),
+          numberFormat: formatNumber(123456.789, format),
+        }
+      : {};
 
   if (error) return <p>{t("settings.loadError")}</p>;
   if (!data) return <p>{t("settings.loading")}</p>;
@@ -185,7 +206,11 @@ export function SettingsPersonalScreen({
             }
           >
             {editing ? (
-              <LanguageEditor onClose={() => setEditing(false)} />
+              <LanguageEditor
+                timeZone={timeZone}
+                onSaveTimeZone={onSaveTimeZone}
+                onClose={() => setEditing(false)}
+              />
             ) : (
               <dl className="grid grid-cols-[200px_1fr] gap-x-6 gap-y-2 text-sm">
                 {localeRows.map(([, key]) => (
@@ -198,7 +223,7 @@ export function SettingsPersonalScreen({
                         ? language === "tr"
                           ? "Türkçe"
                           : "English (United States)"
-                        : data.locale[key]}
+                        : (shown[key] ?? data.locale[key])}
                     </dd>
                   </div>
                 ))}
