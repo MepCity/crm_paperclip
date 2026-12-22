@@ -238,7 +238,7 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   system?: boolean;
   /** Bounded principal (ADR 0019 §3.1). */
   actor?: ActorRef;
-  /** Internal ephemeral schema integration; shared by every service for this organization. */
+  /** Definitions and records commit through it; shared by every service for this organization. */
   schema?: InMemorySchemaCoordinator;
   actorName?: string;
   source?: HistorySource;

@@ -116,7 +116,7 @@ export interface EffectiveModuleDefinition {
   capabilities: Readonly<Record<string, boolean>>;
 }
 
-/** Internal ephemeral metadata port; authorization and record coordination are separate slices. */
+/** Internal metadata port; callers check the authorization and coordinate it with the records. */
 export interface CustomizationPort {
   readEffective(orgId: string, module: string): Promise<EffectiveModuleDefinition>;
   applyPatch(
