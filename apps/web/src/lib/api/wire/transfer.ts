@@ -116,6 +116,8 @@ function decodeSettings(value: unknown): ImportSettings {
   if (body.mode !== "add" && body.mode !== "update" && body.mode !== "both") invalid("mode");
   if (body.matchField !== undefined && typeof body.matchField !== "string") invalid("matchField");
   if (typeof body.ignoreEmptyOnUpdate !== "boolean") invalid("ignoreEmptyOnUpdate");
+  if (body.assignmentRuleId !== undefined && typeof body.assignmentRuleId !== "string")
+    invalid("assignmentRuleId");
   if (!Array.isArray(body.mapping)) invalid("mapping");
   if (!Array.isArray(body.defaults)) invalid("defaults");
   const mapping = (body.mapping as unknown[]).map((item) => {
@@ -143,6 +145,7 @@ function decodeSettings(value: unknown): ImportSettings {
     ignoreEmptyOnUpdate: body.ignoreEmptyOnUpdate as boolean,
     mapping,
     defaults,
+    ...(body.assignmentRuleId ? { assignmentRuleId: body.assignmentRuleId as string } : {}),
   };
 }
 

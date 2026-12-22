@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { withOrg } from "@crm/core";
 import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import { createCadenceService } from "@crm/core/cadences";
+import { EmailTemplateStore } from "@crm/core/mail";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { schema } from "@crm/db";
@@ -22,6 +23,7 @@ type Target = {
   instance: string;
   cadence: string;
   journey: string;
+  template: string;
 };
 type Probe = {
   params?: (t: Target) => Record<string, string>;
@@ -69,6 +71,15 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v9/[module]/[recordId]/timelines": { GET: lead },
   "v2.2/mail/conversations": {
     GET: { query: (t) => ({ module: "Leads", recordId: t.record }) },
+  },
+  "v2.2/settings/email_templates/[templateId]/render": {
+    POST: {
+      params: (t) => ({ templateId: t.template }),
+      body: (t) => ({ record: { module: "Leads", recordId: t.record } }),
+    },
+  },
+  "v2.2/settings/email_templates/preview": {
+    POST: { body: (t) => ({ module: "Leads", subject: "", bodyHtml: "", recordId: t.record }) },
   },
   "v2.1/[module]/[recordId]/series": {
     GET: lead,
@@ -127,13 +138,21 @@ function exportedMethods(file: string): string[] {
 describe("record routes apply record-level access", () => {
   let org: Awaited<ReturnType<typeof createTestOrganization>>;
   let restricted: Headers;
-  const hidden: Target = { record: "", enrollment: "", instance: "", cadence: "", journey: "" };
+  const hidden: Target = {
+    record: "",
+    enrollment: "",
+    instance: "",
+    cadence: "",
+    journey: "",
+    template: "",
+  };
   const missing: Target = {
     record: "999999999999999999",
     enrollment: "",
     instance: "",
     cadence: "",
     journey: "",
+    template: "",
   };
 
   beforeAll(async () => {
@@ -145,9 +164,14 @@ describe("record routes apply record-level access", () => {
     });
     hidden.record = lead.id;
     Object.assign(hidden, await seedAutomation(lead.id));
+    const templates = new EmailTemplateStore(org.ctx);
+    const template = await templates.create({ module: "Leads", name: "Probe" });
+    await templates.setSharing(template.id, { visibility: "public" });
+    hidden.template = template.id;
     Object.assign(missing, {
       cadence: hidden.cadence,
       journey: hidden.journey,
+      template: hidden.template,
       enrollment: "00000000-0000-4000-8000-000000000000",
       instance: "00000000-0000-4000-8000-000000000000",
     });
@@ -171,7 +195,12 @@ describe("record routes apply record-level access", () => {
           cadences: { view: true, manage: true },
           journeys: { view: true },
         },
-        admin: { ...permissions.admin, manageJourneys: true, manageAutomation: true },
+        admin: {
+          ...permissions.admin,
+          manageJourneys: true,
+          manageAutomation: true,
+          manageTemplates: true,
+        },
       },
     });
     return clone.id;

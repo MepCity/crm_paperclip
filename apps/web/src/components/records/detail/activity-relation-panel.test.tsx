@@ -63,7 +63,6 @@ describe("ActivityRelationPanel", () => {
     render(<ActivityRelationPanel {...props()} />);
     for (const el of [
       screen.getByRole("tab", { name: "Conversations" }),
-      screen.getByRole("button", { name: "Send Email" }),
       screen.getByText("ada@example.test"),
     ]) {
       fireEvent.click(el);
@@ -73,14 +72,21 @@ describe("ActivityRelationPanel", () => {
       screen.getByRole("tab", { name: "Conversations" }).getAttribute("data-later-module"),
     ).toBe("M10");
     expect(
-      screen.getByRole("button", { name: "Send Email" }).getAttribute("data-later-module"),
-    ).toBe("M10");
-    expect(
       screen
         .getByText("ada@example.test")
         .closest("[data-later-module]")
         ?.getAttribute("data-later-module"),
     ).toBe("M10");
+  });
+
+  it("offers Send Email for the person only when it can be used", () => {
+    const onSendEmail = vi.fn();
+    const view = render(<ActivityRelationPanel {...props({ onSendEmail })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send Email" }));
+    expect(onSendEmail).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }));
+    view.unmount();
+    render(<ActivityRelationPanel {...props()} />);
+    expect(screen.queryByRole("button", { name: "Send Email" })).toBeNull();
   });
 
   it("calls onCall and new handlers when given", () => {

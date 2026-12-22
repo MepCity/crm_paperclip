@@ -59,7 +59,9 @@ export function applyNoteEditorCommand(
   savedRange: Range | null = null,
 ): void {
   restoreSelection(editor, savedRange);
-  exec("styleWithCSS", "true");
+  // Colors need inline styles; bold and the like need their tags, because the stored note keeps
+  // <b> but not `font-weight`.
+  exec("styleWithCSS", String(command === "foreColor" || command === "hiliteColor"));
   switch (command) {
     case "insertUnorderedList":
     case "insertOrderedList": {

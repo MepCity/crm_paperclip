@@ -1,27 +1,53 @@
+import { AUTOMATION_MODULES } from "@crm/core/automation";
+import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
-import { assignmentReadPort } from "@/lib/definitions/automation";
+import { getAutomationRules } from "@/lib/automation";
 import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
-import { AssignmentRuleDetail } from "@/modules/assignment-rules/assignment-rule-detail";
+import { AssignmentEditor } from "@/modules/automation-rules/assignment-editor";
+import { loadChoices } from "@/modules/automation-rules/load";
 
 export const metadata = shellPageMetadata(shellPageTitle.settings);
 
-export default async function AssignmentRuleDetailPage({
+export default async function AssignmentRulePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; ruleId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgSlug, ruleId } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
-  const result = await assignmentReadPort().get(ctx, { kind: "assignment", id: ruleId });
-  if (!result.ok && result.error.code === "not_found") notFound();
+  if (ruleId === "new") {
+    const query = await searchParams;
+    const module = AUTOMATION_MODULES.find((name) => name === query.module);
+    if (!module) notFound();
+    return (
+      <>
+        <PageTitle title={shellPageTitle.settings} />
+        <AssignmentEditor
+          orgSlug={orgSlug}
+          choices={await loadChoices(ctx, module)}
+          start={{ name: String(query.name ?? ""), description: String(query.description ?? "") }}
+        />
+      </>
+    );
+  }
+  const rule = await getAutomationRules()
+    .getAssignment(ctx, ruleId)
+    .catch((error) => {
+      if (isAppError(error) && error.code === "not_found") notFound();
+      throw error;
+    });
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <AssignmentRuleDetail
-        result={result}
-        listHref={`/crm/${orgSlug}/settings/assignment-rules`}
+      <AssignmentEditor
+        key={rule.id}
+        orgSlug={orgSlug}
+        choices={await loadChoices(ctx, rule.module)}
+        rule={rule}
       />
     </>
   );

@@ -1,11 +1,19 @@
 /** Read DTOs mirror the browser DocumentsPort without importing the web app. */
+
+/** `view`: open and download. `edit`: also add, rename, replace. `admin`: also share, move, delete. */
+export type DocumentLevel = "view" | "edit" | "admin";
+
 export interface DocumentFolder {
   id: string;
   name: string;
   title?: string;
-  section: "my" | "team";
+  /** `my`: attachments of own records; `shared`: single items shared with the reader. */
+  section: "my" | "team" | "shared";
+  /** The reader cannot add anything here. */
   locked: boolean;
+  level: DocumentLevel;
 }
+
 export interface DocumentItem {
   id: string;
   name: string;
@@ -13,76 +21,71 @@ export interface DocumentItem {
   uploadedBy: string;
   modifiedBy: string;
   modifiedAt: string;
+  createdAt: string;
+  /** Id of the folder the reader sees the item in. */
   parentId: string;
-}
-export interface DocumentSort {
-  field: "modifiedAt";
-  direction: "asc" | "desc";
-}
-export interface DocumentsPort {
-  listFolders(): Promise<readonly DocumentFolder[]>;
-  listItems(folderId: string, sort: DocumentSort): Promise<readonly DocumentItem[]>;
-  getItem(id: string): Promise<DocumentItem | undefined>;
-}
-export interface DocumentsService extends DocumentsPort {
-  /** Optional capability; ordinal, case-sensitive comparison with ID ascending ties. */
-  listItemsByName?: (
-    folderId: string,
-    sort: { direction: "asc" | "desc" },
-  ) => Promise<readonly DocumentItem[]>;
+  level: DocumentLevel;
+  /** Null for a folder. */
+  size: number | null;
+  mediaType: string | null;
+  version: number | null;
+  /** Set when the file is an attachment of a CRM record, which is managed on that record. */
+  attachment?: { module: string; recordId: string; attachmentId: string };
 }
 
-export interface DocumentKey {
-  organizationId: string;
+export interface DocumentSort {
+  field: "modifiedAt" | "name" | "createdAt" | "size";
+  direction: "asc" | "desc";
+}
+
+export interface DocumentPathStep {
   id: string;
-}
-export type DocumentSpace = DocumentKey &
-  ({ kind: "my"; ownerUserId: string } | { kind: "team"; associated: boolean });
-export interface DocumentNode extends DocumentKey {
-  spaceId: string;
-  parentId: string | null;
-  kind: "folder" | "file";
   name: string;
-  title?: string;
-  locked: boolean;
-  state: "active" | "trashed";
-  /** Only ready content is published by reads. */
-  ready: boolean;
-  /** Explicit fixture policy: no inheritance through a restricted node. */
-  restricted: boolean;
-  uploadedBy: string;
-  modifiedBy: string;
-  modifiedAt: string;
-  /** Personal files project ordinary record attachments, never other attachment sources. */
-  managedAttachment?: {
-    module: string;
-    recordId: string;
-    attachmentId: string;
-    currentOwnerUserId: string;
-    source: "record" | "note" | "email" | "template" | "upload_field";
-  };
 }
-export interface DocumentMembership {
-  organizationId: string;
-  spaceId: string;
-  userId: string;
-  role: "admin" | "organizer" | "editor" | "commenter" | "viewer";
-  /** Explicit read capability, not inferred from role until U2 is resolved. */
-  canRead: boolean;
+
+export interface DocumentDetails extends DocumentItem {
+  /** Readable ancestors, outermost first; nothing is said about unreadable ones. */
+  path: DocumentPathStep[];
+  versionCount: number;
+  /** Storage used by all versions. */
+  totalSize: number;
 }
-export type DocumentItemGrant = DocumentKey & {
-  userId: string;
-  access: "view" | "comment" | "edit" | "organize" | "share";
-  canRead: boolean;
-  expiresAt: string | null;
-} & ({ folderId: string; fileId?: never } | { fileId: string; folderId?: never });
-export interface DocumentsSnapshot {
-  spaces: readonly DocumentSpace[];
-  nodes: readonly DocumentNode[];
-  memberships: readonly DocumentMembership[];
-  grants: readonly DocumentItemGrant[];
+
+export interface DocumentVersion {
+  id: string;
+  sequence: number;
+  size: number;
+  mediaType: string;
+  createdBy: string;
+  createdAt: string;
+  current: boolean;
+  /** The older version this one was restored from. */
+  restoredFrom: number | null;
 }
-/** No writes. Persistent adapters await ADR 0002 and must resolve current ownership. */
-export interface DocumentsRepository {
-  read(organizationId: string): Promise<DocumentsSnapshot>;
+
+export interface DocumentShare {
+  subject: { type: "user" | "role"; id: string };
+  name: string;
+  level: DocumentLevel;
 }
+
+export interface DocumentShareList {
+  /** Name of the person who owns the team folder; always has full access. */
+  owner: string;
+  shares: DocumentShare[];
+}
+
+export interface DocumentShareTargets {
+  users: { id: string; name: string }[];
+  roles: { id: string; name: string }[];
+}
+
+export interface DocumentContent {
+  name: string;
+  mediaType: string;
+  size: number;
+  body: ReadableStream<Uint8Array>;
+}
+
+/** What to do when the folder already has a file with this name. */
+export type DocumentNameConflict = "fail" | "version" | "rename";

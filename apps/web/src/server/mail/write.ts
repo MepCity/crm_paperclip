@@ -1,13 +1,19 @@
 import { createHash } from "node:crypto";
 import type { OrgContext } from "@crm/core";
-import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
+import {
+  AppError,
+  ForbiddenError,
+  NotFoundError,
+  parseInput,
+  ValidationError,
+} from "@crm/core/errors";
 import { composeMailSchema, createMailOutbox } from "@crm/core/mail/outbox";
 import { parseRecipientList } from "@crm/core/mail/recipient-list";
 import { assertRecipientAllowed } from "@crm/core/mail/recipient-policy";
 import { createMailService } from "@crm/core/mail/service";
 import { mailRecordModuleSchema } from "@crm/core/mail/types";
 import { z } from "zod";
-import { mailReadSource } from "./service";
+import { isOwnConnected, mailReadSource } from "./service";
 import { getMailState } from "./state";
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -51,8 +57,17 @@ async function ownMailbox(
 }
 
 export async function composeMail(ctx: OrgContext, input: unknown) {
-  const parsed = parseInput(composeRequest, input);
   const source = await mailWriteSource.create(ctx);
+  // Without an account there is no mailbox to name, and the message must not look sent.
+  const { mailboxes } = await source.repository.read(ctx.orgId);
+  const named = typeof input === "object" && input !== null && "mailboxId" in input;
+  if (!named && !mailboxes.some((box) => isOwnConnected(ctx, box))) {
+    throw new AppError(
+      "mail_not_connected",
+      "The message was not sent: no mail account is connected.",
+    );
+  }
+  const parsed = parseInput(composeRequest, input);
   await ownMailbox(ctx, source, parsed.mailboxId);
   const normalize = (field: "to" | "cc" | "bcc") => {
     const value = parsed[field];

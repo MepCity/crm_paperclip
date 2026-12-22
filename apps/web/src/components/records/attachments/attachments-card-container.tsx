@@ -3,6 +3,7 @@
 import type { ModuleApiName } from "@crm/core/records";
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { AttachDocumentDialog } from "./attach-document-dialog";
 import { AttachLinkDialog } from "./attach-link-dialog";
 import { AttachmentsCard, type AttachSource } from "./attachments-card";
 import { CloudDrivesDialog } from "./cloud-drives-dialog";
@@ -21,13 +22,14 @@ export function AttachmentsCardContainer({
   targetId,
 }: AttachmentsCardContainerProps) {
   const attachments = useAttachments(parentModule, parentId);
-  const [dialog, setDialog] = useState<"link" | "cloud" | null>(null);
+  const [dialog, setDialog] = useState<"link" | "cloud" | "documents" | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   function handleAttach(source: AttachSource) {
     if (source === "link") setDialog("link");
     if (source === "cloud") setDialog("cloud");
+    if (source === "documents") setDialog("documents");
   }
 
   async function attachLink(url: string) {
@@ -70,6 +72,12 @@ export function AttachmentsCardContainer({
         submitting={submitting}
         error={linkError}
       />
+      {dialog === "documents" ? (
+        <AttachDocumentDialog
+          onAttach={attachments.attachDocument}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       <CloudDrivesDialog open={dialog === "cloud"} onClose={() => setDialog(null)} />
     </>
   );

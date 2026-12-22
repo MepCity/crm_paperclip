@@ -344,6 +344,21 @@ where they conflict.
 | Q13 | Answered 2026-10-21: the rule, assignment and notification check is mandatory and read-only before any write; a rule that could fire stops that action and goes to the board. Open: may a notice to the board's own user (record owner, Notify Email) be accepted? |
 | Q14 | Does the board accept that audit trail entries and analytics counters from a live write test cannot be removed, if a night test is ever chosen? |
 
+## Addendum A: templates and drafts (2026-12-22)
+
+- Templates, folders, favorites and drafts are rows with row-level security
+  (migration 0025). They do not depend on a connected account.
+- A template is private, shared with people and roles, or public. A template in
+  draft state is its creator's alone. Anyone else gets the answer for a missing one.
+- The body is limited to the formatting the note editor allows, so stored markup
+  cannot run. Merge values are escaped before they enter it.
+- Drafts belong to their author. The window saves by itself under an id it chose,
+  one save at a time, and closing it keeps the draft.
+- Without a connected account the server refuses to send (`mail_not_connected`) and
+  contacts no outside service; the window says so and the draft stays.
+- Chosen without reference evidence: who may see a draft template, the merge
+  field notation, and that deleting a folder keeps its templates.
+
 ## Alternatives not chosen now
 
 - Building only a UI against a fake backend: rejected by the board decision.

@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import type { RelatedListDefinition } from "@/modules/types";
+import { recordRecipient } from "../compose/record-compose";
 import { EmailsRecordCard } from "./emails-record-card";
 import type { EmailParentModule, EmailRecordCardLoader } from "./types";
 
@@ -12,7 +13,7 @@ export function emailsCard(
     createElement(EmailsRecordCard, {
       parentModule,
       recordId: record?.id,
-      recipientEmail: typeof record?.fields.Email === "string" ? record.fields.Email : undefined,
+      recipient: record ? recordRecipient(record.fields) : null,
       targetId: definition.targetId,
       subtabRowEndControl: definition.subtabRowEndControl,
       ...(loader ? { loader } : {}),

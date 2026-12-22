@@ -1,27 +1,53 @@
+import { AUTOMATION_MODULES } from "@crm/core/automation";
+import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { getAutomationRules } from "@/lib/automation";
 import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
-import { createAutomationPort } from "@/modules/automation/port";
-import { readWorkflowRule } from "@/modules/workflow-rules/reads";
-import { WorkflowRuleDetailScreen } from "@/modules/workflow-rules/workflow-rule-detail-screen";
+import { loadChoices } from "@/modules/automation-rules/load";
+import { WorkflowEditor } from "@/modules/automation-rules/workflow-editor";
 
 export const metadata = shellPageMetadata(shellPageTitle.settings);
 
-export default async function WorkflowRuleDetailPage({
+export default async function WorkflowRulePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; ruleId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgSlug, ruleId } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
-  const result = await readWorkflowRule(createAutomationPort(), ctx, ruleId);
-  if (!result.ok && result.error.code === "not_found") notFound();
-
+  if (ruleId === "new") {
+    const query = await searchParams;
+    const module = AUTOMATION_MODULES.find((name) => name === query.module);
+    if (!module) notFound();
+    return (
+      <>
+        <PageTitle title={shellPageTitle.settings} />
+        <WorkflowEditor
+          orgSlug={orgSlug}
+          choices={await loadChoices(ctx, module)}
+          start={{ name: String(query.name ?? ""), description: String(query.description ?? "") }}
+        />
+      </>
+    );
+  }
+  const rule = await getAutomationRules()
+    .getWorkflow(ctx, ruleId)
+    .catch((error) => {
+      if (isAppError(error) && error.code === "not_found") notFound();
+      throw error;
+    });
+  const [choices, runs] = await Promise.all([
+    loadChoices(ctx, rule.module),
+    getAutomationRules().runs(ctx, ruleId),
+  ]);
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <WorkflowRuleDetailScreen orgSlug={orgSlug} ruleId={ruleId} result={result} />
+      <WorkflowEditor key={rule.id} orgSlug={orgSlug} choices={choices} rule={rule} runs={runs} />
     </>
   );
 }
