@@ -2,6 +2,7 @@ import { listFormerMembers, listMembers } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { getAttribution } from "@/lib/ads";
+import { announceCreated, assignOwner } from "@/lib/automation";
 import { getCustomizationService } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
 import { operationPermission } from "./route-permissions";
@@ -28,7 +29,9 @@ export function operationRoute(operation: Operation) {
                 return null;
               return new Set([snapshot.userId, ...snapshot.subordinateUserIds]);
             },
+            assignOwner: (module, ruleId, fields) => assignOwner(input.ctx, module, ruleId, fields),
             customization: () => getCustomizationService(input.ctx),
+            afterQuoteConvert: (invoiceId) => announceCreated(input.ctx, "Invoices", invoiceId),
             afterLeadConvert: async (leadId, result) => {
               // The record store commits first; the copy must not turn a committed
               // conversion into an error response (same rule as write observers).

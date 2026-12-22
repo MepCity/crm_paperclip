@@ -1,7 +1,6 @@
 "use server";
 
 import { userNameMap } from "@crm/core";
-import type { AssignmentRule } from "@crm/core/automation";
 import type {
   DefinitionResult,
   OrganizationAddress,
@@ -43,23 +42,6 @@ export async function saveReport(
           { expectedRevision: options.expectedRevision },
         )
       : reports.create(ctx, input, options);
-  } catch {
-    return { ok: false, error: { code: "unavailable" } };
-  }
-}
-
-export async function createAssignment(
-  orgSlug: string,
-  input: { module: string; name: string; description: string },
-  idempotencyKey: string,
-): Promise<DefinitionResult<AssignmentRule>> {
-  const ctx = await requireOrgContext(orgSlug);
-  if (!(await passes(requireActionPermission(ctx, { admin: "manageAutomation" }))))
-    return forbidden;
-  try {
-    return (await definitionPorts()).automation.createAssignmentShell(ctx, input, {
-      idempotencyKey,
-    });
   } catch {
     return { ok: false, error: { code: "unavailable" } };
   }

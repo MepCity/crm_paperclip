@@ -5,6 +5,8 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import type { ImportMode, ImportPreview } from "./types";
 
+const NO_RULE = "none";
+
 export interface RecordHandlingStepProps {
   moduleLabel: string;
   preview: ImportPreview;
@@ -14,6 +16,8 @@ export interface RecordHandlingStepProps {
   onModeChange(mode: ImportMode): void;
   onMatchFieldChange(field: string): void;
   onIgnoreEmptyChange(value: boolean): void;
+  assignmentRuleId?: string;
+  onAssignmentRuleChange?(id: string | undefined): void;
 }
 
 export function RecordHandlingStep(props: RecordHandlingStepProps) {
@@ -50,6 +54,18 @@ export function RecordHandlingStep(props: RecordHandlingStepProps) {
             onChange={props.onIgnoreEmptyChange}
           />
         </>
+      ) : null}
+      {mode !== "update" && preview.assignmentRules?.length ? (
+        <Select
+          label={t("automation.importLabel")}
+          items={[{ id: NO_RULE, name: t("automation.importNone") }, ...preview.assignmentRules]}
+          selectedKey={props.assignmentRuleId ?? NO_RULE}
+          onSelectionChange={(key) =>
+            props.onAssignmentRuleChange?.(key === NO_RULE ? undefined : String(key))
+          }
+        >
+          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+        </Select>
       ) : null}
     </div>
   );

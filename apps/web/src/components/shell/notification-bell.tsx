@@ -18,6 +18,7 @@ const KIND_KEYS = {
   post_comment: "feeds.bellComment",
   post_like: "feeds.bellLike",
   followed_update: "feeds.bellFollowedUpdate",
+  webform_submission: "feeds.bellWebformSubmission",
 } as const;
 
 function targetHref(orgSlug: string, item: NotificationItem): string | null {
@@ -117,7 +118,19 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                     onClick={() => void open(item)}
                     className={`w-full rounded-md px-2 py-2 text-left text-md hover:bg-surface-hover ${item.readAt ? "text-text-muted" : "font-semibold text-text"}`}
                   >
-                    {key ? t(key, { actor: item.actor?.name ?? "" }) : item.kind}
+                    {key
+                      ? t(key, { actor: item.actor?.name ?? "" })
+                      : item.kind === "workflow_rule"
+                        ? String(item.subject.message ?? "")
+                        : item.kind}
+                    {item.kind === "workflow_rule" ? (
+                      <span className="block text-sm font-normal text-text-muted">
+                        {t("feeds.bellWorkflowRule", {
+                          rule: String(item.subject.ruleName ?? ""),
+                          record: String(item.subject.recordName ?? ""),
+                        })}
+                      </span>
+                    ) : null}
                     {href ? null : (
                       <span className="block text-sm font-normal text-text-muted">
                         {t("feeds.bellUnavailable")}

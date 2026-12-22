@@ -1,0 +1,104 @@
+"use server";
+
+import type { OrgContext } from "@crm/core";
+import type {
+  AssignmentRuleInput,
+  AutomationRun,
+  RuleKind,
+  WorkflowRuleInput,
+} from "@crm/core/automation";
+import { ConflictError, ForbiddenError, isAppError, ValidationError } from "@crm/core/errors";
+import { requireActionPermission } from "@/lib/access/action-guard";
+import { getAutomationRules } from "@/lib/automation";
+import { requireOrgContext } from "@/lib/session";
+import type { RuleResult } from "./types";
+
+async function managed<T>(
+  orgSlug: string,
+  work: (ctx: OrgContext) => Promise<T>,
+): Promise<RuleResult<T>> {
+  const ctx = await requireOrgContext(orgSlug);
+  try {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return { ok: true, value: await work(ctx) };
+  } catch (error) {
+    if (error instanceof ValidationError)
+      return { ok: false, code: "invalid", fields: error.fieldErrors };
+    if (error instanceof ConflictError) return { ok: false, code: "conflict" };
+    if (error instanceof ForbiddenError) return { ok: false, code: "forbidden" };
+    if (!isAppError(error)) console.error("Automation rule change failed", error);
+    return { ok: false, code: "error" };
+  }
+}
+
+type Existing = { id: string; revision: number } | undefined;
+
+export async function saveWorkflowRule(
+  orgSlug: string,
+  input: WorkflowRuleInput,
+  existing?: Existing,
+): Promise<RuleResult<string>> {
+  return managed(
+    orgSlug,
+    async (ctx) => (await getAutomationRules().saveWorkflow(ctx, input, existing)).id,
+  );
+}
+
+export async function saveAssignmentRule(
+  orgSlug: string,
+  input: AssignmentRuleInput,
+  existing?: Existing,
+): Promise<RuleResult<string>> {
+  return managed(
+    orgSlug,
+    async (ctx) => (await getAutomationRules().saveAssignment(ctx, input, existing)).id,
+  );
+}
+
+export async function setRuleActive(
+  orgSlug: string,
+  kind: RuleKind,
+  id: string,
+  active: boolean,
+): Promise<RuleResult<void>> {
+  return managed(orgSlug, (ctx) => getAutomationRules().setActive(ctx, kind, id, active));
+}
+
+export async function deleteRule(
+  orgSlug: string,
+  kind: RuleKind,
+  id: string,
+): Promise<RuleResult<void>> {
+  return managed(orgSlug, (ctx) => getAutomationRules().remove(ctx, kind, id));
+}
+
+export async function cloneRule(
+  orgSlug: string,
+  kind: RuleKind,
+  id: string,
+  copyName: string,
+): Promise<RuleResult<string>> {
+  return managed(orgSlug, (ctx) => getAutomationRules().clone(ctx, kind, id, copyName));
+}
+
+export async function reorderRules(
+  orgSlug: string,
+  module: string,
+  ids: readonly string[],
+): Promise<RuleResult<void>> {
+  return managed(orgSlug, (ctx) => getAutomationRules().reorder(ctx, module, ids));
+}
+
+export async function setWebhookDelivery(
+  orgSlug: string,
+  enabled: boolean,
+): Promise<RuleResult<void>> {
+  return managed(orgSlug, (ctx) => getAutomationRules().setWebhooksEnabled(ctx, enabled));
+}
+
+export async function loadRuns(
+  orgSlug: string,
+  ruleId: string,
+): Promise<RuleResult<AutomationRun[]>> {
+  return managed(orgSlug, (ctx) => getAutomationRules().runs(ctx, ruleId));
+}

@@ -17,11 +17,16 @@ import {
 import { combineWriteObservers } from "@crm/core/records/write-observer";
 
 import { getApprovals } from "./approvals";
+import { getAutomation } from "./automation";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 
 /** The single application adapter selection point for record data. */
-export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadataReader {
+export function getRecordService(
+  ctx: OrgContext,
+  /** `background` answers bulk writes before the rules they start are done. */
+  rules: { background?: boolean } = {},
+): RecordService & ModuleMetadataReader {
   return createFixtureRecordService(ctx, {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
@@ -30,6 +35,7 @@ export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadat
       getApprovals().writeObserver(ctx),
       getJourneys().writeObserver(ctx),
       portalContactDeleteObserver(ctx),
+      getAutomation().observer(ctx, rules),
     ),
   });
 }

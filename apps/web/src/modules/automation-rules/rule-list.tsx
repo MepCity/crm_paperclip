@@ -1,0 +1,470 @@
+"use client";
+
+import type { RuleKind, RuleUsage } from "@crm/core/automation";
+import {
+  AUTOMATION_MODULES,
+  type RuleTrigger,
+  type StoredAssignmentRule,
+  type StoredWorkflowRule,
+} from "@crm/core/automation/model";
+import { formatDateTime } from "@crm/core/format";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Link } from "@/components/ui/link";
+import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
+import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useFormat } from "@/lib/format-context";
+import { cloneRule, deleteRule, reorderRules, setRuleActive, setWebhookDelivery } from "./actions";
+import { Choice, controlClass, Labeled, Problem } from "./controls";
+import type { Named, RuleResult } from "./types";
+
+type Rule = StoredWorkflowRule | StoredAssignmentRule;
+
+/** Module, name and description come first, as they cannot all be changed later. */
+function CreateDialog({
+  kind,
+  base,
+  onClose,
+}: {
+  kind: RuleKind;
+  base: string;
+  onClose: () => void;
+}) {
+  const t = useUiTranslations();
+  const router = useRouter();
+  const display = useMetadataDisplayAdapter();
+  const [module, setModule] = useState("");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const title = t(kind === "workflow" ? "automation.createRule" : "automation.createAssignment");
+  return (
+    <TopAlignedModal
+      isOpen
+      aria-labelledby="create-rule-title"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      panelStyle={{ width: "min(600px, 95vw)" }}
+    >
+      <form
+        className="space-y-5 p-8"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!module || !name.trim()) return;
+          router.push(`${base}/new?${new URLSearchParams({ module, name, description })}`);
+        }}
+      >
+        <h2 id="create-rule-title" className="text-xl font-semibold text-text">
+          {title}
+        </h2>
+        <Choice
+          label={t("automation.module")}
+          value={module}
+          options={[
+            { id: "", label: t("automation.chooseModule") },
+            ...AUTOMATION_MODULES.map((id) => ({
+              id: id as string,
+              label: display.getModulePlural(id),
+            })),
+          ]}
+          onChange={setModule}
+        />
+        <Labeled label={t("automation.name")}>
+          <input
+            required
+            className={controlClass}
+            maxLength={120}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Labeled>
+        <Labeled label={t("automation.description")}>
+          <textarea
+            className={controlClass}
+            rows={2}
+            maxLength={1000}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </Labeled>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onPress={onClose}>
+            {t("automation.cancel")}
+          </Button>
+          <Button type="submit" isDisabled={!module || !name.trim()}>
+            {t("automation.next")}
+          </Button>
+        </div>
+      </form>
+    </TopAlignedModal>
+  );
+}
+
+function useTriggerText() {
+  const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
+  return (trigger: RuleTrigger, labels: Readonly<Record<string, string>>): string => {
+    const label = (field: string) =>
+      display.getFieldLabel("", { apiName: field, label: labels[field] ?? field });
+    if (trigger.kind === "record") return t(`automation.when.${trigger.on}`);
+    if (trigger.kind === "note") return t("automation.when.note");
+    if (trigger.kind === "field")
+      return t("automation.when.changeOf", {
+        fields: trigger.fields.map(({ field }) => label(field)).join(", "),
+      });
+    const when =
+      trigger.direction === "on"
+        ? t("automation.when.onDate")
+        : `${trigger.amount} ${t(`automation.units.${trigger.unit}`)} ${t(
+            `automation.when.${trigger.direction}`,
+          )}`;
+    return t("automation.when.dateOf", { field: label(trigger.field), when });
+  };
+}
+
+export function RuleList({
+  orgSlug,
+  kind,
+  rules,
+  users,
+  fieldLabels = {},
+  usage = {},
+  webhooks,
+}: {
+  orgSlug: string;
+  kind: RuleKind;
+  rules: readonly Rule[];
+  users: readonly Named[];
+  /** Field labels per module, for the fields named by triggers. */
+  fieldLabels?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  usage?: Readonly<Record<string, RuleUsage>>;
+  /** Only workflow rules send webhooks; only an administrator may switch them. */
+  webhooks?: { enabled: boolean; canChange: boolean };
+}) {
+  const t = useUiTranslations();
+  const router = useRouter();
+  const format = useFormat();
+  const display = useMetadataDisplayAdapter();
+  const triggerText = useTriggerText();
+  const [module, setModule] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<Rule | null>(null);
+  const [order, setOrder] = useState<readonly string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<RuleResult<unknown> | null>(null);
+  const base = `/crm/${orgSlug}/settings/${kind}-rules`;
+  const workflow = kind === "workflow";
+  const person = (id: string) =>
+    id ? (users.find((user) => user.id === id)?.name ?? t("automation.unknown")) : "—";
+
+  const run = async <T,>(work: () => Promise<RuleResult<T>>, done?: (value: T) => void) => {
+    setBusy(true);
+    setResult(null);
+    const outcome = await work().catch((): RuleResult<T> => ({ ok: false, code: "error" }));
+    setBusy(false);
+    setResult(outcome);
+    if (!outcome.ok) return;
+    if (done) done(outcome.value);
+    else router.refresh();
+  };
+
+  const filtered = rules.filter((rule) => !module || rule.module === module);
+  const shown = order
+    ? order.flatMap((id) => filtered.find((rule) => rule.id === id) ?? [])
+    : filtered;
+  const move = (from: number, to: number) => {
+    const next = [...(order ?? [])];
+    next.splice(to, 0, ...next.splice(from, 1));
+    setOrder(next);
+  };
+  const columns = workflow ? 7 : 6;
+
+  const table = (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("automation.name")}</TableHead>
+          <TableHead>{t("automation.module")}</TableHead>
+          {workflow ? (
+            <>
+              <TableHead>{t("automation.executeOn")}</TableHead>
+              <TableHead>{t("automation.actions")}</TableHead>
+              <TableHead>{t("automation.modified")}</TableHead>
+            </>
+          ) : (
+            <>
+              <TableHead>{t("automation.createdBy")}</TableHead>
+              <TableHead>{t("automation.modifiedBy")}</TableHead>
+            </>
+          )}
+          <TableHead>{t("automation.status")}</TableHead>
+          <TableHead>
+            <span className="sr-only">{t("automation.edit")}</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody columnCount={columns} emptyMessage={t("automation.empty")}>
+        {shown.map((rule, index) => {
+          const { name } = rule;
+          return (
+            <TableRow key={rule.id}>
+              <TableCell>
+                <Link href={`${base}/${rule.id}`}>{name}</Link>
+                {rule.description && (
+                  <span className="block text-text-muted">{rule.description}</span>
+                )}
+              </TableCell>
+              <TableCell>{display.getModulePlural(rule.module)}</TableCell>
+              {"trigger" in rule ? (
+                <>
+                  <TableCell>{triggerText(rule.trigger, fieldLabels[rule.module] ?? {})}</TableCell>
+                  <TableCell>
+                    {[
+                      ...new Set(
+                        rule.branches.flatMap((branch) =>
+                          [
+                            ...branch.actions,
+                            ...branch.scheduled.flatMap(({ actions }) => actions),
+                          ].map((action) => t(`automation.kind.${action.kind}`)),
+                        ),
+                      ),
+                    ].join(", ")}
+                  </TableCell>
+                  <TableCell>{formatDateTime(rule.updatedAt, format)}</TableCell>
+                </>
+              ) : (
+                <>
+                  <TableCell>{person(rule.createdBy)}</TableCell>
+                  <TableCell>{person(rule.updatedBy)}</TableCell>
+                </>
+              )}
+              <TableCell>
+                <Switch
+                  hideLabel
+                  label={t("automation.activate", { name })}
+                  isSelected={rule.active}
+                  isDisabled={busy}
+                  onChange={(active) => run(() => setRuleActive(orgSlug, kind, rule.id, active))}
+                />
+              </TableCell>
+              <TableCell>
+                {order ? (
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      isDisabled={index === 0}
+                      aria-label={t("automation.moveUp", { name })}
+                      onPress={() => move(index, index - 1)}
+                    >
+                      ↑
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      isDisabled={index === shown.length - 1}
+                      aria-label={t("automation.moveDown", { name })}
+                      onPress={() => move(index, index + 1)}
+                    >
+                      ↓
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t("automation.editRule", { name })}
+                      onPress={() => router.push(`${base}/${rule.id}`)}
+                    >
+                      {t("automation.edit")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      isDisabled={busy}
+                      aria-label={t("automation.cloneRule", { name })}
+                      onPress={() =>
+                        run(() =>
+                          cloneRule(orgSlug, kind, rule.id, t("automation.copyOf", { name })),
+                        )
+                      }
+                    >
+                      {t("automation.clone")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      isDisabled={busy}
+                      aria-label={t("automation.deleteRule", { name })}
+                      onPress={() => setDeleting(rule)}
+                    >
+                      {t("automation.delete")}
+                    </Button>
+                  </div>
+                )}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+
+  const rulesPanel = (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Choice
+          hideLabel
+          label={t("automation.module")}
+          value={module}
+          options={[
+            { id: "", label: t("automation.allModules") },
+            ...AUTOMATION_MODULES.map((id) => ({
+              id: id as string,
+              label: display.getModulePlural(id),
+            })),
+          ]}
+          onChange={(next) => {
+            setModule(next);
+            setOrder(null);
+          }}
+        />
+        <div className="grow" />
+        {workflow &&
+          (order ? (
+            <>
+              <Button variant="secondary" onPress={() => setOrder(null)}>
+                {t("automation.cancel")}
+              </Button>
+              <Button
+                isDisabled={busy}
+                onPress={() =>
+                  run(
+                    () => reorderRules(orgSlug, module, order),
+                    () => {
+                      setOrder(null);
+                      router.refresh();
+                    },
+                  )
+                }
+              >
+                {t("automation.saveOrder")}
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="secondary"
+              isDisabled={!module || filtered.length < 2}
+              onPress={() => setOrder(filtered.map(({ id }) => id))}
+            >
+              {t("automation.reorder")}
+            </Button>
+          ))}
+        {!order && (
+          <Button onPress={() => setCreating(true)}>
+            {t(workflow ? "automation.createRule" : "automation.createAssignment")}
+          </Button>
+        )}
+      </div>
+      {workflow && !module && (
+        <p className="text-sm text-text-muted">{t("automation.reorderHint")}</p>
+      )}
+      {table}
+      {webhooks && (
+        <Switch
+          label={t("automation.webhookDelivery")}
+          description={t("automation.webhookDeliveryHint")}
+          isSelected={webhooks.enabled}
+          isDisabled={busy || !webhooks.canChange}
+          onChange={(enabled) => run(() => setWebhookDelivery(orgSlug, enabled))}
+        />
+      )}
+    </div>
+  );
+
+  return (
+    <section
+      aria-label={t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
+      className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
+    >
+      <h1 className="text-xl font-semibold text-text">
+        {t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
+      </h1>
+      <p className="text-md text-text-muted">
+        {t(workflow ? "automation.workflowIntro" : "automation.assignmentIntro")}
+      </p>
+      <Problem result={result} />
+      {workflow ? (
+        <Tabs>
+          <TabList aria-label={t("automation.workflowTitle")}>
+            <Tab id="rules">{t("automation.rules")}</Tab>
+            <Tab id="usage">{t("automation.usage")}</Tab>
+          </TabList>
+          <TabPanel id="rules">{rulesPanel}</TabPanel>
+          <TabPanel id="usage">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("automation.name")}</TableHead>
+                  <TableHead>{t("automation.module")}</TableHead>
+                  <TableHead>{t("automation.runs")}</TableHead>
+                  <TableHead>{t("automation.failed")}</TableHead>
+                  <TableHead>{t("automation.notSent")}</TableHead>
+                  <TableHead>{t("automation.lastRun")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody columnCount={6} emptyMessage={t("automation.empty")}>
+                {rules.map(({ id, name, module: of }) => {
+                  const row = usage[id];
+                  return (
+                    <TableRow key={id}>
+                      <TableCell>
+                        <Link href={`${base}/${id}`}>{name}</Link>
+                      </TableCell>
+                      <TableCell>{display.getModulePlural(of)}</TableCell>
+                      <TableCell>{row?.total ?? 0}</TableCell>
+                      <TableCell>{row?.failed ?? 0}</TableCell>
+                      <TableCell>{row?.notSent ?? 0}</TableCell>
+                      <TableCell>
+                        {row?.lastRunAt ? formatDateTime(row.lastRunAt, format) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TabPanel>
+        </Tabs>
+      ) : (
+        rulesPanel
+      )}
+      {creating && <CreateDialog kind={kind} base={base} onClose={() => setCreating(false)} />}
+      <ConfirmDialog
+        tone="danger"
+        title={t("automation.deleteTitle")}
+        message={t("automation.deleteText", { name: deleting?.name ?? "" })}
+        confirmLabel={t("automation.delete")}
+        cancelLabel={t("automation.cancel")}
+        isOpen={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        onConfirm={() => (deleting ? run(() => deleteRule(orgSlug, kind, deleting.id)) : undefined)}
+      />
+    </section>
+  );
+}

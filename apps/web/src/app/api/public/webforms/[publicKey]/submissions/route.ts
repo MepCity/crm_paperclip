@@ -1,6 +1,7 @@
 import { readBoundedBody } from "@crm/core";
 import { getClientIp, isSameOrigin, resolvePublicForm, submitWebform } from "@crm/core/webforms";
 import { exemptRoute } from "@/lib/access/route-permission";
+import { webformAutomation } from "@/lib/automation";
 
 export const dynamic = "force-dynamic";
 
@@ -308,6 +309,7 @@ export const POST = exemptRoute(
         isHostedRoute,
         appOrigin,
         ip,
+        automation: webformAutomation,
       });
     } catch (err) {
       if (

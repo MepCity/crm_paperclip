@@ -1,38 +1,59 @@
+import { getAccessSnapshot } from "@crm/core/access";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { getAutomationRules } from "@/lib/automation";
+import { getRecordService } from "@/lib/records";
 import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
-import { createAutomationPort } from "@/modules/automation/port";
-import { readWorkflowRules } from "@/modules/workflow-rules/reads";
-import { WorkflowRulesListScreen } from "@/modules/workflow-rules/workflow-rules-list-screen";
+import { loadUsers } from "@/modules/automation-rules/load";
+import { RuleList } from "@/modules/automation-rules/rule-list";
 
 export const metadata = shellPageMetadata(shellPageTitle.settings);
 
 export default async function WorkflowRulesPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ module?: string; cursor?: string }>;
 }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
-  const { module, cursor } = await searchParams;
-  const { result, triggerResults } = await readWorkflowRules(createAutomationPort(), ctx, {
-    ...(module && module !== "all" ? { module } : {}),
-    ...(cursor ? { cursor } : {}),
-  });
-
-  const t = await getUiTranslations();
+  const setup = getAutomationRules();
+  const [rules, usage, webhooksEnabled, users, access, t] = await Promise.all([
+    setup.listWorkflows(ctx),
+    setup.usage(ctx),
+    setup.webhooksEnabled(ctx),
+    loadUsers(ctx),
+    getAccessSnapshot(ctx),
+    getUiTranslations(),
+  ]);
+  const records = getRecordService(ctx);
+  const watching = new Set(
+    rules.filter(({ trigger }) => ["field", "date"].includes(trigger.kind)).map((r) => r.module),
+  );
+  const fieldLabels = Object.fromEntries(
+    await Promise.all(
+      [...watching].map(async (module) => [
+        module,
+        Object.fromEntries(
+          (await records.getModule(module)).fields.map(({ apiName, label }) => [apiName, label]),
+        ),
+      ]),
+    ),
+  );
   return (
     <>
       <PageTitle title={t("shell.settings")} />
-      <WorkflowRulesListScreen
+      <RuleList
         orgSlug={orgSlug}
-        result={result}
-        triggerResults={triggerResults}
-        module={module === "all" ? undefined : module}
-        cursor={cursor}
+        kind="workflow"
+        rules={rules}
+        users={users}
+        fieldLabels={fieldLabels}
+        usage={usage}
+        webhooks={{
+          enabled: webhooksEnabled,
+          canChange: access.profileKind === "administrator",
+        }}
       />
     </>
   );
