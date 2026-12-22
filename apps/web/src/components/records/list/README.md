@@ -708,3 +708,12 @@ so the gap under the card stays 13 px whatever the shell height.
 - Field order for mass update follows module layout order.
 - Optional mass-update values may be cleared by submitting an empty value.
 - No success toast or banner after either bulk action completes.
+
+**Selection menu rules (all modules)**
+
+- A row that needs a feature the app does not have yet is dimmed with "Not available yet"; no row
+  is clickable without an effect.
+- `Create Task` creates one task per selected record. `Mass Convert` (Leads only) converts each lead
+  and reuses an account that already has the lead's company name.
+- A mass action chosen from Actions without a selection shows a "Select records first" message.
+- Columns chosen in Manage Columns are kept per view in the user's browser storage.
