@@ -4,14 +4,10 @@ import type { FieldDefinition, ModuleApiName } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useDeduplicate } from "@/lib/api/client/hooks";
-import {
-  dedupConflictPopupMessage,
-  dedupResultSummaryMessage,
-  defaultDedupSelection,
-  resolveDedupFields,
-  toggleDedupSelection,
-} from "./dedup-config";
+import { defaultDedupSelection, resolveDedupFields, toggleDedupSelection } from "./dedup-config";
 import {
   DedupConfirmDialog,
   DedupConflictPopup,
@@ -42,14 +38,21 @@ export interface DeduplicateJobProps {
  */
 export function DeduplicateJob({
   module,
-  pluralLabel,
+  pluralLabel: rawPluralLabel,
   fields,
   conflictGroupsHref,
   onClose,
 }: DeduplicateJobProps) {
+  const t = useUiTranslations();
+  const metadataDisplay = useMetadataDisplayAdapter();
+  const pluralLabel = metadataDisplay.getModulePlural(module, rawPluralLabel);
   const router = useRouter();
   const dedupMutation = useDeduplicate(module);
   const panelFields = useMemo(() => resolveDedupFields(module, fields), [module, fields]);
+  const displayPanelFields = useMemo(
+    () => panelFields.map((field) => metadataDisplay.adaptField(module, field)),
+    [panelFields, metadataDisplay, module],
+  );
   const [selected, setSelected] = useState<readonly string[]>(() =>
     defaultDedupSelection(module, panelFields),
   );
@@ -68,12 +71,15 @@ export function DeduplicateJob({
       }
       toast({
         variant: "success",
-        title: `Deduplicate ${pluralLabel}`,
-        message: dedupResultSummaryMessage(next.mergedGroups, next.removedRecords),
+        title: t("recordTools.dedup.title", { plural: pluralLabel }),
+        message: t("recordTools.dedup.summary", {
+          groups: next.mergedGroups,
+          records: next.removedRecords,
+        }),
       });
       onClose();
     },
-    [pluralLabel, onClose],
+    [pluralLabel, onClose, t],
   );
 
   useEffect(() => {
@@ -100,15 +106,15 @@ export function DeduplicateJob({
       settled.current = true;
       toast({
         variant: "danger",
-        title: "Deduplication failed",
+        title: t("recordTools.dedup.failedTitle"),
         message:
           dedupMutation.error instanceof Error
             ? dedupMutation.error.message
-            : "Deduplication failed.",
+            : t("recordTools.dedup.failed"),
       });
       setPhase("fields");
     }
-  }, [dedupMutation.status, dedupMutation.data, dedupMutation.error, present]);
+  }, [dedupMutation.status, dedupMutation.data, dedupMutation.error, present, t]);
 
   function dismissNotice() {
     if (outcome) present(outcome);
@@ -139,8 +145,11 @@ export function DeduplicateJob({
     return (
       <DedupConflictPopup
         pluralLabel={pluralLabel}
-        summary={dedupResultSummaryMessage(outcome.mergedGroups, outcome.removedRecords)}
-        conflictMessage={dedupConflictPopupMessage(pluralLabel)}
+        summary={t("recordTools.dedup.summary", {
+          groups: outcome.mergedGroups,
+          records: outcome.removedRecords,
+        })}
+        conflictMessage={t("recordTools.dedup.conflictPopup", { plural: pluralLabel })}
         onLater={onClose}
         onResolveNow={() => router.push(conflictGroupsHref(selected))}
       />
@@ -150,7 +159,7 @@ export function DeduplicateJob({
   return (
     <DedupFieldDialog
       pluralLabel={pluralLabel}
-      panelFields={panelFields}
+      panelFields={displayPanelFields}
       selected={selected}
       onToggle={(apiName) =>
         setSelected((current) => toggleDedupSelection(current, apiName) ?? current)

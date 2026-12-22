@@ -4,6 +4,14 @@ import type { ListView } from "@crm/core/records";
 import { english, type MessageKey, type MessageValues } from "./catalogs";
 import { useUiTranslations } from "./client-provider";
 
+/** Flat label groups other namespaces publish for record chrome, searched in order. */
+const LABEL_GROUPS: readonly (readonly [string, Record<string, unknown>])[] = [
+  ["commerce.labels", english.commerce.labels],
+  ["work.labels", english.work.labels],
+  ["work.calls", english.work.calls],
+  ["crm.list", english.crm.list],
+];
+
 export function useRecordLabel() {
   const t = useUiTranslations();
   return (label: string) => {
@@ -18,7 +26,20 @@ export function useRecordLabel() {
       if (label === `Import ${names.plural}` && Object.hasOwn(transfer.importItem, module))
         return t(`records.transfer.importItem.${module}` as MessageKey);
     }
+    for (const [prefix, group] of LABEL_GROUPS) {
+      const hit = Object.entries(group).find(([, value]) => value === label);
+      if (hit) return t(`${prefix}.${hit[0]}` as MessageKey);
+    }
+    for (const [module, names] of Object.entries(english.metadata.modules)) {
+      if (label === `Organize ${names.singular} Details`)
+        return t("records.chrome.organizeDetails", {
+          module: t(`metadata.modules.${module}.singular` as MessageKey),
+        });
+      if (label === names.singular) return t(`metadata.modules.${module}.singular` as MessageKey);
+      if (label === names.plural) return t(`metadata.modules.${module}.plural` as MessageKey);
+    }
     if (label === "Edit") return t("common.actions.edit");
+    if (label === "Add") return t("records.links.addConfirm");
     return label;
   };
 }

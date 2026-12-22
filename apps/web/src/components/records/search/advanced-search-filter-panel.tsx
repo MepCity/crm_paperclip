@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { MultiSelectOption } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { OrgMember } from "@/lib/api/client/http-record-service";
 import { type PanelFilterInput, panelFiltersToCriteria } from "@/lib/records/filter-criteria";
 import { moduleScreens } from "@/modules/registry";
@@ -76,16 +78,21 @@ export function AdvancedSearchFilterPanel({
     [users],
   );
 
-  const documentedItems = useMemo(
+  const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
+  const baseItems = useMemo(
     () => getDocumentedModuleFilterItems(moduleDefinitions),
     [moduleDefinitions],
   );
+  const documentedItems = baseItems.map((item) => ({
+    ...item,
+    label: adapter.getModulePlural(item.moduleApiName, item.label),
+  }));
 
-  const filteredModules = useMemo(() => {
-    const q = foldCase(moduleSearch.trim());
-    if (!q) return documentedItems;
-    return documentedItems.filter((item) => foldCase(item.label).includes(q));
-  }, [moduleSearch, documentedItems]);
+  const moduleQuery = foldCase(moduleSearch.trim());
+  const filteredModules = moduleQuery
+    ? documentedItems.filter((item) => foldCase(item.label).includes(moduleQuery))
+    : documentedItems;
 
   const defaultModules = useMemo(
     () =>
@@ -171,16 +178,16 @@ export function AdvancedSearchFilterPanel({
 
   return (
     <aside
-      aria-label="Search filter panel"
+      aria-label={t("recordUi.search.filterPanel")}
       className="w-72 shrink-0 rounded-md border border-panel-border bg-surface p-4 flex flex-col gap-4 text-text"
     >
       {/* Modules Section */}
       <div>
-        <h3 className="mb-2 text-sm font-bold text-text">Modules</h3>
+        <h3 className="mb-2 text-sm font-bold text-text">{t("recordUi.search.modules")}</h3>
         <TextField
-          label="Search modules"
+          label={t("recordUi.search.searchModules")}
           hideLabel
-          placeholder="Search"
+          placeholder={t("records.chrome.search")}
           value={moduleSearch}
           onChange={setModuleSearch}
           className="mb-3 w-full"
@@ -206,7 +213,7 @@ export function AdvancedSearchFilterPanel({
 
       {/* Filter By Fields Section */}
       <div className="border-t border-border pt-3">
-        <h3 className="mb-2 text-sm font-bold text-text">Filter By Fields</h3>
+        <h3 className="mb-2 text-sm font-bold text-text">{t("records.filter.byFields")}</h3>
         <div className="flex flex-col gap-3">
           {SYSTEM_FILTER_FIELDS.map((field) => {
             const isChecked = selectedFieldApiNames.includes(field.apiName);
@@ -216,7 +223,7 @@ export function AdvancedSearchFilterPanel({
             return (
               <div key={field.id} className="flex flex-col gap-1.5">
                 <Checkbox
-                  label={field.label}
+                  label={t(field.labelKey)}
                   isSelected={isChecked}
                   onChange={(checked) => handleToggleField(field.apiName, checked)}
                 />
@@ -224,7 +231,7 @@ export function AdvancedSearchFilterPanel({
                 {isChecked && editor && draft && (
                   <div className="pl-6 pt-1">
                     <FilterEditor
-                      label={field.label}
+                      label={t(field.labelKey)}
                       editor={editor}
                       draft={draft}
                       onChange={(nextDraft) =>
@@ -245,10 +252,10 @@ export function AdvancedSearchFilterPanel({
       {/* Footer Actions */}
       <div className="flex items-center gap-2 pt-3 border-t border-border mt-auto">
         <Button variant="primary" size="sm" onPress={handleApply}>
-          Apply Filter
+          {t("records.filter.apply")}
         </Button>
         <Button variant="secondary" size="sm" onPress={handleClear}>
-          Clear
+          {t("records.filter.clear")}
         </Button>
       </div>
     </aside>

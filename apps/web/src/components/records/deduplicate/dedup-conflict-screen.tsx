@@ -8,13 +8,7 @@ import {
   MergeComparisonHeaderActions,
   MergeComparisonInfoButton,
 } from "@/components/records/merge/merge-comparison";
-import {
-  MERGE_CONFIRM_MESSAGE,
-  MERGE_CONFIRM_TITLE,
-  MERGE_SUCCESS_MESSAGE,
-  MERGE_SUCCESS_TITLE,
-  resolveMatchingTableColumns,
-} from "@/components/records/merge/merge-config";
+import { resolveMatchingTableColumns } from "@/components/records/merge/merge-config";
 import {
   buildMergeValues,
   defaultFieldChoices,
@@ -27,10 +21,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useDuplicateGroups, useMergeRecords, useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import type { ModuleMergeDefinition } from "@/modules/types";
-import { DEDUP_MAX_MERGE_RECORDS, dedupConflictIntro, isDedupConflictGroup } from "./dedup-config";
+import { DEDUP_MAX_MERGE_RECORDS, isDedupConflictGroup } from "./dedup-config";
 
 const GROUP_PAGE_SIZE = 10;
 
@@ -60,6 +56,8 @@ export function DedupConflictGroups({
   listHref,
   merge,
 }: DedupConflictGroupsProps) {
+  const t = useUiTranslations();
+  const metadataDisplay = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
   const router = useRouter();
   const groupsQuery = useDuplicateGroups(module, apiNames);
@@ -96,6 +94,11 @@ export function DedupConflictGroups({
         .filter((field): field is FieldDefinition => field !== undefined),
     [apiNames, fields],
   );
+  const displayFields = useMemo(
+    () => fields.map((field) => metadataDisplay.adaptField(module, field)),
+    [fields, metadataDisplay, module],
+  );
+  const fieldLabel = (field: FieldDefinition) => metadataDisplay.getFieldLabel(module, field);
   const activePanelField =
     panelFields.find((field) => field.apiName === activeField) ?? panelFields[0];
   const rows = useMemo(
@@ -156,9 +159,13 @@ export function DedupConflictGroups({
       setConfirmOpen(false);
       setGroup([]);
       setStep("groups");
-      toast({ variant: "success", title: MERGE_SUCCESS_TITLE, message: MERGE_SUCCESS_MESSAGE });
+      toast({
+        variant: "success",
+        title: t("recordTools.merge.successTitle"),
+        message: t("recordTools.merge.successMessage"),
+      });
     } catch (error) {
-      setMergeError(error instanceof Error ? error.message : "Merge failed.");
+      setMergeError(error instanceof Error ? error.message : t("recordTools.merge.failed"));
       throw error;
     }
   }
@@ -168,7 +175,9 @@ export function DedupConflictGroups({
       <div className="dedup-conflict flex h-full min-h-0 flex-col" data-dedup-step="compare">
         <header className="flex items-center justify-between border-b border-panel-border px-6 py-4">
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold text-text">Merge Records</h1>
+            <h1 className="text-lg font-semibold text-text">
+              {t("recordTools.merge.confirmTitle")}
+            </h1>
             <MergeComparisonInfoButton />
           </div>
           <MergeComparisonHeaderActions
@@ -183,7 +192,7 @@ export function DedupConflictGroups({
         <div className="min-h-0 flex-1 overflow-hidden p-6">
           <MergeComparison
             records={group}
-            fields={fields}
+            fields={displayFields}
             masterId={masterId}
             fieldChoices={fieldChoices}
             conflictsOnly={conflictsOnly}
@@ -204,10 +213,10 @@ export function DedupConflictGroups({
             onOpenChange={(open) => {
               if (!open && !mergeMutation.isPending) setConfirmOpen(false);
             }}
-            title={MERGE_CONFIRM_TITLE}
-            message={MERGE_CONFIRM_MESSAGE}
-            confirmLabel="Merge"
-            cancelLabel="Cancel"
+            title={t("recordTools.merge.confirmTitle")}
+            message={t("recordTools.merge.confirmMessage")}
+            confirmLabel={t("recordTools.merge.merge")}
+            cancelLabel={t("common.actions.cancel")}
             tone="danger"
             busy={mergeMutation.isPending}
             errorMessage={mergeError}
@@ -219,20 +228,21 @@ export function DedupConflictGroups({
   }
 
   if (step === "choose") {
-    const columns = resolveMatchingTableColumns(merge, fields);
+    const columns = resolveMatchingTableColumns(merge, displayFields);
     const chosen = group.filter((record) => selectedIds.has(record.id));
     return (
       <div className="dedup-conflict flex h-full min-h-0 flex-col" data-dedup-step="choose">
         <header className="flex items-center justify-between border-b border-panel-border px-6 py-4">
-          <h1 className="text-lg font-semibold text-text">Deduplicate {pluralLabel}</h1>
+          <h1 className="text-lg font-semibold text-text">
+            {t("recordTools.dedup.title", { plural: pluralLabel })}
+          </h1>
           <Button variant="secondary" onPress={() => setStep("groups")}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
         </header>
         <div className="min-h-0 flex-1 overflow-auto p-6">
           <p className="mb-3 text-sm text-text">
-            This group has more than {DEDUP_MAX_MERGE_RECORDS} duplicates. Choose{" "}
-            {DEDUP_MAX_MERGE_RECORDS} records to merge.
+            {t("recordTools.dedup.tooManyInGroup", { max: DEDUP_MAX_MERGE_RECORDS })}
           </p>
           <MergeMatchingTable
             records={group}
@@ -243,7 +253,7 @@ export function DedupConflictGroups({
             maxSelected={DEDUP_MAX_MERGE_RECORDS}
             ownerNames={ownerNames}
             format={orgFormat}
-            emptyMessage="No records found."
+            emptyMessage={t("records.lookup.noResults")}
             onToggle={(id, checked) =>
               setSelectedIds((current) => {
                 const next = new Set(current);
@@ -263,7 +273,7 @@ export function DedupConflictGroups({
               isDisabled={chosen.length < 2}
               onPress={() => startComparison(chosen)}
             >
-              Next
+              {t("records.list.next")}
             </Button>
           </div>
         </div>
@@ -274,27 +284,34 @@ export function DedupConflictGroups({
   return (
     <div className="dedup-conflict flex h-full min-h-0 flex-col" data-dedup-step="groups">
       <header className="flex items-center justify-between border-b border-panel-border px-6 py-4">
-        <h1 className="text-lg font-semibold text-text">Deduplicate {pluralLabel}</h1>
+        <h1 className="text-lg font-semibold text-text">
+          {t("recordTools.dedup.title", { plural: pluralLabel })}
+        </h1>
         <Button variant="secondary" onPress={() => router.push(listHref)}>
-          Cancel
+          {t("common.actions.cancel")}
         </Button>
       </header>
       <div className="dedup-conflict-body min-h-0 flex-1 overflow-auto bg-surface-muted p-6">
         {groupsQuery.isError ? (
           <div className="dedup-conflict-error flex flex-col gap-4">
-            <Alert variant="danger">The page could not be loaded. Please try again.</Alert>
+            <Alert variant="danger">{t("common.pageError")}</Alert>
             <Button
               variant="secondary"
               className="self-start"
               onPress={() => void groupsQuery.refetch()}
             >
-              Try again
+              {t("common.actions.retry")}
             </Button>
           </div>
         ) : (
           <div className="rounded-(--radius-create-menu) border border-panel-border bg-surface p-6">
             <p className="mb-4 text-sm text-text">
-              {dedupConflictIntro(panelFields.map((field) => field.label))}
+              {t("recordTools.dedup.intro", {
+                fields: joinFieldLabels(
+                  panelFields.map((field) => fieldLabel(field)),
+                  t("recordTools.dedup.and"),
+                ),
+              })}
             </p>
             <Tabs
               selectedKey={activePanelField?.apiName}
@@ -303,10 +320,14 @@ export function DedupConflictGroups({
               }}
             >
               <div className="mb-4 flex items-center justify-between gap-4">
-                <TabList appearance="record" className="w-auto" aria-label="Duplicate match fields">
+                <TabList
+                  appearance="record"
+                  className="w-auto"
+                  aria-label={t("recordTools.dedup.matchFields")}
+                >
                   {panelFields.map((field) => (
                     <Tab key={field.apiName} id={field.apiName} appearance="record">
-                      {field.label}
+                      {fieldLabel(field)}
                     </Tab>
                   ))}
                 </TabList>
@@ -317,7 +338,7 @@ export function DedupConflictGroups({
                   <Button
                     variant="icon"
                     size="compact"
-                    aria-label="Previous page"
+                    aria-label={t("recordTools.merge.previousPage")}
                     isDisabled={page <= 1}
                     onPress={() => setPage((current) => Math.max(1, current - 1))}
                   >
@@ -326,7 +347,7 @@ export function DedupConflictGroups({
                   <Button
                     variant="icon"
                     size="compact"
-                    aria-label="Next page"
+                    aria-label={t("recordTools.merge.nextPage")}
                     isDisabled={page >= pageCount}
                     onPress={() => setPage((current) => Math.min(pageCount, current + 1))}
                   >
@@ -338,15 +359,15 @@ export function DedupConflictGroups({
                 <div className="overflow-hidden border border-panel-border">
                   <table
                     className="w-full border-collapse text-sm"
-                    aria-label="Duplicate groups with conflicts"
+                    aria-label={t("recordTools.dedup.groupsTable")}
                   >
                     <thead>
                       <tr className="border-b border-panel-border bg-surface-muted text-left">
                         <th scope="col" className="px-4 py-3 font-semibold text-text">
-                          {activePanelField?.label ?? ""}
+                          {activePanelField ? fieldLabel(activePanelField) : ""}
                         </th>
                         <th scope="col" className="px-4 py-3 font-semibold text-text">
-                          Duplicates
+                          {t("recordTools.dedup.duplicates")}
                         </th>
                         <th scope="col" className="w-24 px-4 py-3">
                           {" "}
@@ -364,7 +385,7 @@ export function DedupConflictGroups({
                               size="record"
                               onPress={() => openGroup(row.records)}
                             >
-                              View
+                              {t("recordTools.dedup.view")}
                             </Button>
                           </td>
                         </tr>
@@ -379,6 +400,13 @@ export function DedupConflictGroups({
       </div>
     </div>
   );
+}
+
+/** Joins match field labels the way the intro reads: "A, B and C". */
+function joinFieldLabels(labels: readonly string[], conjunction: string): string {
+  const trimmed = labels.map((label) => label.trim());
+  if (trimmed.length <= 1) return trimmed.join("");
+  return `${trimmed.slice(0, -1).join(", ")} ${conjunction} ${trimmed[trimmed.length - 1]}`;
 }
 
 function matchValue(record: RecordData | undefined, apiName: string): string {

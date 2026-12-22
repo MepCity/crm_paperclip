@@ -5,6 +5,7 @@ import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-selec
 import { Select, SelectItem } from "@/components/ui/select";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { type TimelineTimePreset, timelinePeriod } from "@/lib/api/wire/timelines";
 
 export type SystemEditorKind =
@@ -110,6 +111,11 @@ export function SystemFilterEditor({
   users?: readonly MultiSelectOption[];
 } & SystemEditorOptions) {
   const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
+  const relatedModuleItems = relatedModules.map((option) => ({
+    ...option,
+    label: adapter.getModulePlural(option.id, adapter.getRelatedListTitle(option.id, option.label)),
+  }));
   const select = (
     name: MessageKey,
     selected: string,
@@ -146,7 +152,7 @@ export function SystemFilterEditor({
       ) : (
         <>
           {kind === "related_records_action" &&
-            select("recordUi.systemFilter.module", value.module, relatedModules, (module) =>
+            select("recordUi.systemFilter.module", value.module, relatedModuleItems, (module) =>
               onChange({ ...value, module }),
             )}
           {(kind === "record_action" || kind === "related_records_action") &&

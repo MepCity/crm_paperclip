@@ -43,6 +43,7 @@ function ActivityAddNew({
   returnTo: string;
 }) {
   const router = useRouter();
+  const adapter = useMetadataDisplayAdapter();
   const open = (activity: ActivityModule) =>
     openActivityCreate(orgSlug, activity, module, record, (path) => router.push(path), returnTo);
   return (
@@ -51,7 +52,7 @@ function ActivityAddNew({
       onPress={() => open("Tasks")}
       items={ACTIVITY_ADD_NEW_ENTRIES.map((entry) => ({
         id: `add-new-${entry.module}`,
-        label: entry.label,
+        label: adapter.getModuleSingular(entry.module, entry.label),
         onAction: () => open(entry.module),
       }))}
     />

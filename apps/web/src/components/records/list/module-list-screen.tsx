@@ -36,6 +36,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { builtInViewLabel } from "@/i18n/record-labels";
 import { moduleListPrintPath } from "@/lib/crm-paths";
+import { useCatalogText } from "@/lib/records/catalog-text";
 import {
   combineCriteriaAnd,
   firstLetterCriteria,
@@ -286,6 +287,7 @@ function ModuleListScreenLoaded({
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
+  const catalogText = useCatalogText();
   const adapter = useMetadataDisplayAdapter();
   const singularLabel = adapter.getModuleSingular(config.module, config.singularLabel);
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
@@ -1234,8 +1236,8 @@ function ModuleListScreenLoaded({
             <RecordBoard {...boardProps} toolbar={undefined} />
           ) : config.emptyState && records.length === 0 && total === 0 && !hasActiveFilter && !searchParams.get("search") ? (
             <ModuleListEmptyState
-              heading={config.emptyState.heading}
-              text={config.emptyState.text}
+              heading={catalogText(config.emptyState.heading)}
+              text={catalogText(config.emptyState.text)}
               onCreate={() => router.push(config.paths.create(orgSlug, config.module))}
               onImport={() => router.push(moduleImportPath(orgSlug, config.module))}
             />
@@ -1275,21 +1277,25 @@ function ModuleListScreenLoaded({
                 config.zeroState && total === 0 && !hasActiveFilter && records.length === 0 ? (
                   <div data-part="zero-state" className="flex flex-col items-center justify-center p-8 text-center">
                     <p className="max-w-lg text-sm text-(--color-text-secondary) mb-6">
-                      {config.zeroState.description}
+                      {catalogText(config.zeroState.description)}
                     </p>
                     <div className="flex items-center justify-center gap-3">
                       <Link
                         href={config.paths.create(orgSlug, config.module)}
                         className="inline-flex items-center justify-center h-8 px-4 text-xs font-semibold rounded bg-(--color-brand-primary) text-(--color-brand-foreground) hover:opacity-95"
                       >
-                        {config.zeroState.createLabel ?? createLabel}
+                        {config.zeroState.createLabel
+                          ? catalogText(config.zeroState.createLabel)
+                          : createLabel}
                       </Link>
                       <Link
                         href={moduleImportPath(orgSlug, config.module)}
                         laterModule={config.zeroState.importLaterModule}
                         className="inline-flex items-center justify-center h-8 px-4 text-xs font-semibold rounded border border-(--color-panel-border) bg-(--color-surface) text-(--color-text-primary) hover:bg-(--color-surface-hover)"
                       >
-                        {config.zeroState.importLabel ?? t("common.actions.import")}
+                        {config.zeroState.importLabel
+                          ? catalogText(config.zeroState.importLabel)
+                          : t("common.actions.import")}
                       </Link>
                     </div>
                   </div>

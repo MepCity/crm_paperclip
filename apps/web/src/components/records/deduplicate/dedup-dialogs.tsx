@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
-import { DEDUP_MAX_FIELDS, dedupConfirmMessage, dedupFieldPanelMessage } from "./dedup-config";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { DEDUP_MAX_FIELDS } from "./dedup-config";
 
 /**
  * Centered card shell shared by the deduplication dialogs, with the same surface, radius and
@@ -60,18 +61,19 @@ export function DedupFieldDialog({
   onSubmit,
   onCancel,
 }: DedupFieldDialogProps) {
+  const t = useUiTranslations();
   const titleId = useId();
   const limitReached = selected.length >= DEDUP_MAX_FIELDS;
   return (
     <DedupModal labelledBy={titleId} widthClassName="w-[34rem]">
       <div data-dedup-field-dialog>
         <h2 id={titleId} className="mb-2 text-2xl font-bold text-text-strong">
-          Select Field
+          {t("records.kanban.selectField")}
         </h2>
         <p className="mb-5 text-md text-confirm-dialog-body">
-          {dedupFieldPanelMessage(pluralLabel)}{" "}
+          {t("recordTools.dedup.panelMessage", { plural: pluralLabel })}{" "}
           <strong className="font-semibold text-text-strong">
-            Maximum of {DEDUP_MAX_FIELDS} fields can be selected.
+            {t("recordTools.dedup.maxFields", { max: DEDUP_MAX_FIELDS })}
           </strong>
         </p>
         <ul className="mb-6 flex max-h-64 flex-col gap-4 overflow-auto">
@@ -93,10 +95,10 @@ export function DedupFieldDialog({
             isDisabled={selected.length === 0}
             onPress={onSubmit}
           >
-            Find And Merge Duplicates
+            {t("recordTools.dedup.findAndMerge")}
           </Button>
           <Button variant="secondary" size="record" onPress={onCancel}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
         </div>
       </div>
@@ -111,39 +113,38 @@ export interface DedupConfirmDialogProps {
 }
 
 export function DedupConfirmDialog({ pluralLabel, onCancel, onProceed }: DedupConfirmDialogProps) {
+  const t = useUiTranslations();
   const titleId = useId();
   return (
     <DedupModal labelledBy={titleId} widthClassName="w-[30rem]">
       <div data-dedup-confirm-dialog>
         <h2 id={titleId} className="mb-3 text-2xl font-bold text-text-strong">
-          Deduplicate {pluralLabel}
+          {t("recordTools.dedup.title", { plural: pluralLabel })}
         </h2>
-        <p className="mb-4 text-md text-confirm-dialog-body">{dedupConfirmMessage(pluralLabel)}</p>
+        <p className="mb-4 text-md text-confirm-dialog-body">
+          {t("recordTools.dedup.confirmMessage", { plural: pluralLabel })}
+        </p>
         <ul className="mb-4 flex list-disc flex-col gap-3 pl-5 text-md text-confirm-dialog-body marker:text-text-muted">
           <li>
-            <p className="font-semibold text-text-strong">Auto-Merge:</p>
-            <p>
-              System will automatically merge the duplicate records if all the values of the records
-              are same.
+            <p className="font-semibold text-text-strong">
+              {t("recordTools.dedup.autoMergeTitle")}
             </p>
+            <p>{t("recordTools.dedup.autoMergeBody")}</p>
           </li>
           <li>
-            <p className="font-semibold text-text-strong">Resolve Conflicts:</p>
-            <p>
-              You will be prompted to resolve the conflicts with the duplicate records if any value
-              of the records are different.
-            </p>
+            <p className="font-semibold text-text-strong">{t("recordTools.dedup.resolveTitle")}</p>
+            <p>{t("recordTools.dedup.resolveBody")}</p>
           </li>
         </ul>
         <Link href="#learn-more" variant="text" className="text-primary">
-          Learn More
+          {t("settings.labels.learnMore")}
         </Link>
         <div className="mt-6 flex items-center justify-end gap-(--size-confirm-dialog-actions-gap)">
           <Button variant="secondary" size="record" onPress={onCancel}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button variant="primary" size="record" onPress={onProceed}>
-            Yes, proceed
+            {t("recordTools.dedup.proceed")}
           </Button>
         </div>
       </div>
@@ -156,20 +157,20 @@ export interface DedupProgressDialogProps {
 }
 
 export function DedupProgressDialog({ onDismiss }: DedupProgressDialogProps) {
+  const t = useUiTranslations();
   const titleId = useId();
   return (
     <DedupModal labelledBy={titleId} widthClassName="w-[38rem]">
       <div data-dedup-progress-dialog>
         <h2 id={titleId} className="sr-only">
-          Deduplication started
+          {t("recordTools.dedup.startedTitle")}
         </h2>
         <p className="mb-6 text-md text-confirm-dialog-body">
-          Deduplication will take few minutes. You will be notified via email and popup once this
-          action is complete.
+          {t("recordTools.dedup.startedBody")}
         </p>
         <div className="flex justify-center">
           <Button variant="secondary" size="record" onPress={onDismiss}>
-            OK
+            {t("recordTools.dedup.ok")}
           </Button>
         </div>
       </div>
@@ -192,18 +193,19 @@ export function DedupConflictPopup({
   onLater,
   onResolveNow,
 }: DedupConflictPopupProps) {
+  const t = useUiTranslations();
   const titleId = useId();
   return (
     <DedupModal labelledBy={titleId} widthClassName="w-[32rem]" bodyClassName="p-0">
       <div data-dedup-conflict-popup>
         <div className="flex items-center justify-between bg-overlay px-6 py-3">
           <h2 id={titleId} className="text-md font-semibold text-surface">
-            Deduplicate {pluralLabel}
+            {t("recordTools.dedup.title", { plural: pluralLabel })}
           </h2>
           <Button
             variant="icon"
             size="compact"
-            aria-label="Collapse deduplication notice"
+            aria-label={t("recordTools.dedup.collapse")}
             className="text-surface"
             onPress={onLater}
           >
@@ -215,10 +217,10 @@ export function DedupConflictPopup({
           <p className="mb-5 text-md text-confirm-dialog-body">{conflictMessage}</p>
           <div className="flex items-center justify-end gap-(--size-confirm-dialog-actions-gap)">
             <Link href="#do-it-later" variant="body" onPress={onLater}>
-              Do it later
+              {t("recordTools.dedup.later")}
             </Link>
             <Button variant="secondary" size="record" onPress={onResolveNow}>
-              Resolve Now
+              {t("recordTools.dedup.resolveNow")}
             </Button>
           </div>
         </div>

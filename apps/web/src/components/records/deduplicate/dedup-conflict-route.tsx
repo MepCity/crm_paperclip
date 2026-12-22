@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule } from "@/lib/api/client/hooks";
 import { moduleListDefaultPath } from "@/lib/crm-paths";
 import type { ModuleScreenDefinition } from "@/modules/types";
@@ -18,6 +20,8 @@ export function DedupConflictRoute({
   orgSlug: string;
   definition: ModuleScreenDefinition;
 }) {
+  const t = useUiTranslations();
+  const metadataDisplay = useMetadataDisplayAdapter();
   const router = useRouter();
   const moduleQuery = useModule(definition.apiName);
   const searchParams = useSearchParams();
@@ -47,13 +51,13 @@ export function DedupConflictRoute({
   if (moduleQuery.isError) {
     return (
       <div className="dedup-conflict flex flex-col gap-4 p-6">
-        <Alert variant="danger">The page could not be loaded. Please try again.</Alert>
+        <Alert variant="danger">{t("common.pageError")}</Alert>
         <Button
           variant="secondary"
           className="self-start"
           onPress={() => void moduleQuery.refetch()}
         >
-          Try again
+          {t("common.actions.retry")}
         </Button>
       </div>
     );
@@ -66,7 +70,7 @@ export function DedupConflictRoute({
   return (
     <DedupConflictGroups
       module={definition.apiName}
-      pluralLabel={definition.pluralLabel}
+      pluralLabel={metadataDisplay.getModulePlural(definition.apiName, definition.pluralLabel)}
       linkField={definition.list.linkField}
       fields={moduleQuery.data.fields}
       apiNames={knownNames}

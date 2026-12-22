@@ -191,7 +191,7 @@ export function FieldInput({
   options,
   users = [],
   onOpenPicker,
-  pickerLabel = "Open owner picker",
+  pickerLabel: pickerLabelProp,
   searchLabel,
   currencyPrefix,
   currencyInformation,
@@ -485,7 +485,7 @@ export function FieldInput({
               <button
                 type="button"
                 className="record-input-end"
-                aria-label={pickerLabel}
+                aria-label={pickerLabelProp ?? t("records.list.openOwnerPicker")}
                 disabled={common.isDisabled}
                 onClick={onOpenPicker}
               >
@@ -547,7 +547,7 @@ export function FieldInput({
                 type="button"
                 className="record-input-end"
                 aria-label={
-                  pickerLabel !== "Open owner picker" ? pickerLabel : `Open ${field.label} lookup`
+                  pickerLabelProp ?? t("recordUi.form.openLookup", { label: field.label })
                 }
                 disabled={common.isDisabled}
                 onClick={() => {

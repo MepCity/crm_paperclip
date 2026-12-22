@@ -265,7 +265,8 @@
     "minutesOf": "{label} dakika",
     "secondsOf": "{label} saniye",
     "mm": "dd",
-    "ss": "ss"
+    "ss": "ss",
+    "openLookup": "{label} aramasını aç"
   },
   "picker": {
     "choose": "{module} Seçin",
@@ -282,5 +283,30 @@
     "addContact": "Kişi Ekle",
     "addContactRole": "Kişi Rolü Ekle",
     "selection": "Seçim"
+  },
+  "search": {
+    "createdBy": "Oluşturan",
+    "createdDate": "Oluşturma Tarihi",
+    "modifiedDate": "Değiştirilme Tarihi",
+    "modifiedBy": "Değiştiren",
+    "ownedBy": "Sahibi",
+    "modifiedTime": "Değiştirilme Zamanı",
+    "createdTime": "Oluşturulma Zamanı",
+    "owner": "Kayıt Sahibi",
+    "noteOwner": "Not Sahibi",
+    "noteTitle": "Not Başlığı",
+    "noteContent": "Not İçeriği",
+    "filterPanel": "Arama filtresi paneli",
+    "modules": "Modüller",
+    "searchModules": "Modülleri ara",
+    "searchAcross": "Uygulamalar arasında ara",
+    "filterBy": "Filtreleme Ölçütü",
+    "rowActions": "Satır eylemleri",
+    "ownerColumn": "{module} Sahibi",
+    "results": "{module} arama sonuçları",
+    "previousPage": "Önceki {module} sayfası",
+    "nextPage": "Sonraki {module} sayfası",
+    "recordsTable": "{module} kayıtları tablosu",
+    "manageColumns": "{module} sütunlarını yönet"
   }
 }

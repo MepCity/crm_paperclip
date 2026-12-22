@@ -11,6 +11,8 @@ import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import {
   useMergeRecords,
   useModule,
@@ -27,14 +29,7 @@ import {
   MergeComparisonHeaderActions,
   MergeComparisonInfoButton,
 } from "./merge-comparison";
-import {
-  MERGE_CONFIRM_MESSAGE,
-  MERGE_CONFIRM_TITLE,
-  MERGE_SUCCESS_MESSAGE,
-  MERGE_SUCCESS_TITLE,
-  resolveMatchingTableColumns,
-  resolveMergeCriterionFields,
-} from "./merge-config";
+import { resolveMatchingTableColumns, resolveMergeCriterionFields } from "./merge-config";
 import {
   buildMergeSearchCriteria,
   comparatorForField,
@@ -68,6 +63,8 @@ export function MergeDuplicatesScreen({
   definition,
   paths,
 }: MergeDuplicatesScreenProps) {
+  const t = useUiTranslations();
+  const metadataDisplay = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
   const module = definition.apiName;
   const mergeDefinition = definition.merge;
@@ -144,6 +141,15 @@ export function MergeDuplicatesScreen({
   );
 
   const ownerNames = useUserNames();
+  const displayFields = useMemo(
+    () =>
+      (moduleQuery.data?.fields ?? []).map((field) => metadataDisplay.adaptField(module, field)),
+    [moduleQuery.data?.fields, metadataDisplay, module],
+  );
+  const displayMatchingColumns = useMemo(
+    () => matchingColumns.map((field) => metadataDisplay.adaptField(module, field)),
+    [matchingColumns, metadataDisplay, module],
+  );
 
   const displayRecords = useMemo(() => {
     const source = sourceQuery.data;
@@ -232,7 +238,7 @@ export function MergeDuplicatesScreen({
       }
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Could not load the selected records.";
+        error instanceof Error ? error.message : t("recordTools.merge.loadSelectedFailed");
       setCompareLoadError(message);
       return;
     }
@@ -240,7 +246,7 @@ export function MergeDuplicatesScreen({
       .map((id) => byId.get(id))
       .filter((row): row is RecordData => row !== undefined);
     if (records.length < 2) {
-      setCompareLoadError("Could not load the selected records.");
+      setCompareLoadError(t("recordTools.merge.loadSelectedFailed"));
       return;
     }
     setCompareRecords(records);
@@ -249,7 +255,15 @@ export function MergeDuplicatesScreen({
     setFieldChoices(defaultFieldChoices(fields, records, recordId));
     setConflictsOnly(false);
     setStep("compare");
-  }, [selectedIds, selectedRecordCache, recordService, module, recordId, moduleQuery.data?.fields]);
+  }, [
+    selectedIds,
+    selectedRecordCache,
+    recordService,
+    module,
+    recordId,
+    moduleQuery.data?.fields,
+    t,
+  ]);
 
   const duplicateIds = useMemo(
     () => [...selectedIds].filter((id) => id !== masterId),
@@ -267,17 +281,21 @@ export function MergeDuplicatesScreen({
         values,
       });
       setConfirmOpen(false);
-      toast({ variant: "success", title: MERGE_SUCCESS_TITLE, message: MERGE_SUCCESS_MESSAGE });
+      toast({
+        variant: "success",
+        title: t("recordTools.merge.successTitle"),
+        message: t("recordTools.merge.successMessage"),
+      });
       router.push(paths.record(orgSlug, module, merged.id));
     } catch (error) {
       const message =
         error instanceof ForbiddenError
-          ? "You do not have permission to merge records."
+          ? t("recordTools.merge.noPermission")
           : error instanceof Error
             ? error.message
-            : "Merge failed.";
+            : t("recordTools.merge.failed");
       setMergeError(message);
-      toast({ variant: "danger", title: "Merge failed", message });
+      toast({ variant: "danger", title: t("recordTools.merge.failedTitle"), message });
       throw error;
     }
   }, [
@@ -291,6 +309,7 @@ export function MergeDuplicatesScreen({
     paths,
     orgSlug,
     module,
+    t,
   ]);
 
   const selectAllFromRecord = useCallback(
@@ -314,13 +333,11 @@ export function MergeDuplicatesScreen({
     return <div className="merge-duplicates-loading p-6" aria-busy="true" />;
   }
   if (!moduleQuery.data || !sourceQuery.data) {
-    return <div className="p-6 text-md text-text">Record not found.</div>;
+    return <div className="p-6 text-md text-text">{t("recordTools.merge.recordNotFound")}</div>;
   }
 
   if (!mergeDefinition) {
-    return (
-      <div className="p-6 text-md text-text">Find and merge is not available for this module.</div>
-    );
+    return <div className="p-6 text-md text-text">{t("recordTools.merge.notAvailable")}</div>;
   }
 
   const displayNameField = definition.list.linkField;
@@ -331,7 +348,9 @@ export function MergeDuplicatesScreen({
       <div className="merge-duplicates flex h-full min-h-0 flex-col" data-merge-step="compare">
         <header className="flex items-center justify-between border-b border-panel-border px-6 py-4">
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold text-text">Merge Records</h1>
+            <h1 className="text-lg font-semibold text-text">
+              {t("recordTools.merge.confirmTitle")}
+            </h1>
             <MergeComparisonInfoButton />
           </div>
           <MergeComparisonHeaderActions
@@ -346,7 +365,7 @@ export function MergeDuplicatesScreen({
         <div className="min-h-0 flex-1 overflow-hidden p-6">
           <MergeComparison
             records={compareRecords}
-            fields={moduleQuery.data.fields}
+            fields={displayFields}
             masterId={masterId}
             fieldChoices={fieldChoices}
             conflictsOnly={conflictsOnly}
@@ -367,10 +386,10 @@ export function MergeDuplicatesScreen({
             onOpenChange={(open) => {
               if (!open && !mergeMutation.isPending) setConfirmOpen(false);
             }}
-            title={MERGE_CONFIRM_TITLE}
-            message={MERGE_CONFIRM_MESSAGE}
-            confirmLabel="Merge"
-            cancelLabel="Cancel"
+            title={t("recordTools.merge.confirmTitle")}
+            message={t("recordTools.merge.confirmMessage")}
+            confirmLabel={t("recordTools.merge.merge")}
+            cancelLabel={t("common.actions.cancel")}
             tone="danger"
             busy={mergeMutation.isPending}
             errorMessage={mergeError}
@@ -384,22 +403,29 @@ export function MergeDuplicatesScreen({
   return (
     <div className="merge-duplicates flex h-full min-h-0 flex-col" data-merge-step="search">
       <header className="border-b border-panel-border px-6 py-4">
-        <h1 className="text-lg font-semibold text-text">Find and Merge Duplicates</h1>
+        <h1 className="text-lg font-semibold text-text">
+          {t("records.actions.findMergeDuplicates")}
+        </h1>
       </header>
       <div className="min-h-0 flex-1 overflow-auto p-6">
-        <section className="merge-criteria mb-8" aria-label="Search criteria">
+        <section
+          className="merge-criteria mb-8"
+          aria-label={t("recordTools.merge.searchCriteriaRegion")}
+        >
           <div className="mb-4 flex items-center justify-between gap-4">
-            <h2 className="text-md font-semibold text-text">Search Criteria</h2>
+            <h2 className="text-md font-semibold text-text">
+              {t("recordTools.merge.searchCriteria")}
+            </h2>
             <Select
-              label="Match any of the criteria below"
+              label={t("recordTools.merge.matchAny")}
               hideLabel
               selectedKey={groupOperator}
               onSelectionChange={(key) => {
                 if (key === "and" || key === "or") setGroupOperator(key);
               }}
               items={[
-                { id: "and", label: "Match all of the criteria below" },
-                { id: "or", label: "Match any of the criteria below" },
+                { id: "and", label: t("recordTools.merge.matchAll") },
+                { id: "or", label: t("recordTools.merge.matchAny") },
               ]}
             >
               {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
@@ -414,7 +440,7 @@ export function MergeDuplicatesScreen({
               return (
                 <li key={row.id} className="flex flex-wrap items-end gap-2">
                   <Select
-                    label={field.label}
+                    label={metadataDisplay.getFieldLabel(module, field)}
                     selectedKey={row.fieldApiName}
                     onSelectionChange={(key) => {
                       if (typeof key !== "string") return;
@@ -434,14 +460,14 @@ export function MergeDuplicatesScreen({
                     }}
                     items={criterionFields.map((item) => ({
                       id: item.apiName,
-                      label: item.label,
+                      label: metadataDisplay.getFieldLabel(module, item),
                     }))}
                     className="min-w-[10rem]"
                   >
                     {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
                   </Select>
                   <Select
-                    label="Operator"
+                    label={t("recordTools.merge.operator")}
                     hideLabel
                     selectedKey={row.comparator}
                     onSelectionChange={(key) => {
@@ -453,15 +479,15 @@ export function MergeDuplicatesScreen({
                       );
                     }}
                     items={[
-                      { id: "contains", label: "contains" },
-                      { id: "equal", label: "equals" },
+                      { id: "contains", label: t("common.customViews.comparators.contains") },
+                      { id: "equal", label: t("recordTools.merge.equals") },
                     ]}
                     className="min-w-[8rem]"
                   >
                     {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
                   </Select>
                   <TextField
-                    label="Value field"
+                    label={t("recordTools.merge.valueField")}
                     hideLabel
                     value={row.value}
                     onChange={(value) =>
@@ -474,7 +500,7 @@ export function MergeDuplicatesScreen({
                   <Button
                     variant="icon"
                     size="compact"
-                    aria-label="Remove criterion"
+                    aria-label={t("recordTools.merge.removeCriterion")}
                     onPress={() =>
                       setCriteriaRows((rows) => rows.filter((item) => item.id !== row.id))
                     }
@@ -489,7 +515,7 @@ export function MergeDuplicatesScreen({
             <Button
               variant="icon"
               size="compact"
-              aria-label="Add criterion"
+              aria-label={t("recordTools.merge.addCriterion")}
               onPress={() => {
                 const unused = criterionFields.find(
                   (field) => !criteriaRows.some((row) => row.fieldApiName === field.apiName),
@@ -511,25 +537,25 @@ export function MergeDuplicatesScreen({
             <Button
               variant="primary"
               onPress={runSearch}
-              aria-label="Search"
+              aria-label={t("common.actions.search")}
               isDisabled={criterionFields.length === 0}
             >
-              Search
+              {t("common.actions.search")}
             </Button>
           </div>
         </section>
 
-        <section className="merge-matching" aria-label="Matching records">
+        <section className="merge-matching" aria-label={t("recordTools.merge.matchingRecords")}>
           <div className="mb-3 flex items-center justify-between gap-4">
             <p className="text-sm text-text">
-              {selectedCount} record{selectedCount === 1 ? "" : "s"} selected
+              {t("recordTools.merge.selectedCount", { count: selectedCount })}
             </p>
             <div className="flex items-center gap-2">
               <Link href="#clear" variant="body" onPress={clearSelection}>
-                Clear
+                {t("records.list.clear")}
               </Link>
               <Button variant="primary" isDisabled={!canProceed} onPress={() => void goToCompare()}>
-                Next
+                {t("records.list.next")}
               </Button>
               {compareLoadError ? (
                 <p className="text-sm text-danger" role="alert">
@@ -539,7 +565,7 @@ export function MergeDuplicatesScreen({
               <Button
                 variant="icon"
                 size="compact"
-                aria-label="Previous page"
+                aria-label={t("recordTools.merge.previousPage")}
                 isDisabled={searchPage <= 1}
                 onPress={() => setSearchPage((page) => Math.max(1, page - 1))}
               >
@@ -548,7 +574,7 @@ export function MergeDuplicatesScreen({
               <Button
                 variant="icon"
                 size="compact"
-                aria-label="Next page"
+                aria-label={t("recordTools.merge.nextPage")}
                 isDisabled={!listResult.data?.moreRecords}
                 onPress={() => setSearchPage((page) => page + 1)}
               >
@@ -558,21 +584,21 @@ export function MergeDuplicatesScreen({
           </div>
           <MergeMatchingTable
             records={displayRecords}
-            columns={matchingColumns}
+            columns={displayMatchingColumns}
             linkField={displayNameField}
             selectedIds={selectedIds}
             anchorId={recordId}
             maxSelected={MAX_SELECTED}
             ownerNames={ownerNames}
             format={orgFormat}
-            emptyMessage="No records found."
+            emptyMessage={t("records.lookup.noResults")}
             onToggle={toggleRow}
           />
         </section>
       </div>
       <footer className="border-t border-panel-border px-6 py-3">
         <Button variant="secondary" onPress={() => router.push(detailHref)}>
-          Cancel
+          {t("common.actions.cancel")}
         </Button>
       </footer>
     </div>

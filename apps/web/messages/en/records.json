@@ -293,7 +293,8 @@
     "openMeetings": "Open Meetings",
     "closedMeetings": "Closed Meetings",
     "openCalls": "Open Calls",
-    "closedCalls": "Closed Calls"
+    "closedCalls": "Closed Calls",
+    "organizeDetails": "Organize {module} Details"
   },
   "calls": {
     "schedule": "Schedule a call",

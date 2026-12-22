@@ -265,7 +265,8 @@
     "minutesOf": "{label} minutes",
     "secondsOf": "{label} seconds",
     "mm": "mm",
-    "ss": "ss"
+    "ss": "ss",
+    "openLookup": "Open {label} lookup"
   },
   "picker": {
     "choose": "Choose {module}",
@@ -282,5 +283,30 @@
     "addContact": "Add Contact",
     "addContactRole": "Add Contact Role",
     "selection": "Selection"
+  },
+  "search": {
+    "createdBy": "Created By",
+    "createdDate": "Created Date",
+    "modifiedDate": "Modified Date",
+    "modifiedBy": "Modified By",
+    "ownedBy": "Owned By",
+    "modifiedTime": "Modified Time",
+    "createdTime": "Created Time",
+    "owner": "Owner",
+    "noteOwner": "Note Owner",
+    "noteTitle": "Note Title",
+    "noteContent": "Note Content",
+    "filterPanel": "Search filter panel",
+    "modules": "Modules",
+    "searchModules": "Search modules",
+    "searchAcross": "Search across applications",
+    "filterBy": "Filter By",
+    "rowActions": "Row actions",
+    "ownerColumn": "{module} Owner",
+    "results": "{module} search results",
+    "previousPage": "Previous {module} page",
+    "nextPage": "Next {module} page",
+    "recordsTable": "{module} records table",
+    "manageColumns": "Manage {module} columns"
   }
 }

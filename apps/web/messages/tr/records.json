@@ -293,7 +293,8 @@
     "openMeetings": "Açık Toplantılar",
     "closedMeetings": "Kapalı Toplantılar",
     "openCalls": "Açık Aramalar",
-    "closedCalls": "Kapalı Aramalar"
+    "closedCalls": "Kapalı Aramalar",
+    "organizeDetails": "{module} Detaylarını Düzenle"
   },
   "calls": {
     "schedule": "Çağrı zamanla",
