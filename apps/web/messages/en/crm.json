@@ -1,5 +1,9 @@
 {
   "accounts": {
+    "assignContacts": {
+      "assignError": "Could not assign the selected contacts.",
+      "title": "Assign Contacts"
+    },
     "assignDeals": {
       "assignError": "Could not assign the selected deals.",
       "empty": "No deals available.",
