@@ -184,5 +184,20 @@
       "refresh": "Refresh",
       "colDetails": "Details"
     }
+  },
+  "cadences": {
+    "enroll": {
+      "loadFailed": "Failed to load cadences",
+      "enrollFailed": "Enrollment failed",
+      "title": "Enroll to Cadence",
+      "introOne": "Enroll 1 {singular} into an active cadence.",
+      "loading": "Loading cadences...",
+      "noneAvailable": "No active cadences available for {module}.",
+      "select": "Select Cadence",
+      "activeEnrollments": "Active enrollments: {count}",
+      "enrolling": "Enrolling...",
+      "introMany": "Enroll {count} {plural} into an active cadence.",
+      "enroll": "Enroll"
+    }
   }
 }

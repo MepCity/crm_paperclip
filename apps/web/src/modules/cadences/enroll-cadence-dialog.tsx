@@ -1,9 +1,11 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { enrollRecord, enrollRecords, fetchCadences } from "./api";
 import type { CadenceModule, CadenceSummary } from "./types";
 
@@ -24,6 +26,9 @@ export function EnrollCadenceDialog({
   recordIds,
   onSuccess,
 }: EnrollCadenceDialogProps) {
+  const t = useUiTranslations();
+  const translate = useRef(t);
+  translate.current = t;
   const queryClient = useQueryClient();
   const titleId = useId();
   const [cadences, setCadences] = useState<CadenceSummary[]>([]);
@@ -49,7 +54,11 @@ export function EnrollCadenceDialog({
         }
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to load cadences");
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate.current("setup.cadences.enroll.loadFailed"),
+        );
       })
       .finally(() => {
         setLoading(false);
@@ -84,7 +93,7 @@ export function EnrollCadenceDialog({
         onSuccess?.({ enrolledCount: res.enrolled.length });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Enrollment failed");
+      setError(err instanceof Error ? err.message : t("setup.cadences.enroll.enrollFailed"));
     } finally {
       setBusy(false);
     }
@@ -115,13 +124,18 @@ export function EnrollCadenceDialog({
             id={titleId}
             className="mb-(--size-confirm-dialog-title-gap) text-2xl font-bold text-text-strong"
           >
-            Enroll to Cadence
+            {t("setup.cadences.enroll.title")}
           </Heading>
 
           <div className="mb-4 text-sm text-text-muted">
             {recordIds.length === 1
-              ? `Enroll 1 ${module.slice(0, -1)} into an active cadence.`
-              : `Enroll ${recordIds.length} ${module} into an active cadence.`}
+              ? t("setup.cadences.enroll.introOne", {
+                  singular: t(`metadata.modules.${module}.singular` as MessageKey),
+                })
+              : t("setup.cadences.enroll.introMany", {
+                  count: recordIds.length,
+                  plural: t(`metadata.modules.${module}.plural` as MessageKey),
+                })}
           </div>
 
           {error && (
@@ -134,10 +148,14 @@ export function EnrollCadenceDialog({
           )}
 
           {loading ? (
-            <div className="py-6 text-center text-sm text-text-muted">Loading cadences...</div>
+            <div className="py-6 text-center text-sm text-text-muted">
+              {t("setup.cadences.enroll.loading")}
+            </div>
           ) : cadences.length === 0 ? (
             <div className="py-6 text-center text-sm text-text-muted">
-              No active cadences available for {module}.
+              {t("setup.cadences.enroll.noneAvailable", {
+                module: t(`metadata.modules.${module}.plural` as MessageKey),
+              })}
             </div>
           ) : (
             <div className="mb-6 space-y-4">
@@ -146,7 +164,7 @@ export function EnrollCadenceDialog({
                   htmlFor="cadence-select"
                   className="mb-1 block text-sm font-semibold text-text"
                 >
-                  Select Cadence
+                  {t("setup.cadences.enroll.select")}
                 </label>
                 <select
                   id="cadence-select"
@@ -170,7 +188,9 @@ export function EnrollCadenceDialog({
                     <div className="mt-1">{selectedCadence.description}</div>
                   ) : null}
                   <div className="mt-2 text-text-muted">
-                    Active enrollments: {selectedCadence.recordCount}
+                    {t("setup.cadences.enroll.activeEnrollments", {
+                      count: selectedCadence.recordCount,
+                    })}
                   </div>
                 </div>
               )}
@@ -184,7 +204,7 @@ export function EnrollCadenceDialog({
               onPress={() => onOpenChange(false)}
               isDisabled={busy}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -192,7 +212,7 @@ export function EnrollCadenceDialog({
               onPress={handleEnroll}
               isDisabled={busy || loading || cadences.length === 0 || !selectedCadenceId}
             >
-              {busy ? "Enrolling..." : "Enroll"}
+              {busy ? t("setup.cadences.enroll.enrolling") : t("setup.cadences.enroll.enroll")}
             </Button>
           </div>
         </AriaDialog>
