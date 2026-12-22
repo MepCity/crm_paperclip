@@ -15,7 +15,7 @@ const transportErrorCode = "unavailable";
 
 const MODULE_OPTIONS = ["Leads", "Contacts", "Accounts", "Deals"] as const;
 
-// AL5/AD7 (U12): loading comes from the shell boundary app/crm/[orgSlug]/loading.tsx;
+// AL5/AD7 (U12): the page is rendered on the server, so there is no client loading state;
 // a failed list read is a ReadResult (not a throw), so this screen renders its own
 // read-only "Try again" link that re-requests the same list URL (a fresh server read).
 export function AssignmentRulesScreen({

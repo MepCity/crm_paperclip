@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink, { type LinkProps as NextLinkProps } from "next/link";
+import NextLink, { type LinkProps as NextLinkProps, useLinkStatus } from "next/link";
 import type { Ref } from "react";
 import {
   Link as AriaLink,
@@ -28,6 +28,12 @@ export interface LinkProps extends Omit<AriaLinkProps, "render"> {
   replace?: boolean;
   scroll?: boolean;
   laterModule?: ModuleKey;
+}
+
+/** Marks the document while the next page is on its way; globals.css draws the progress bar. */
+function LinkPending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span hidden data-link-pending="" /> : null;
 }
 
 const linkBase =
@@ -71,7 +77,10 @@ export function Link({
       )}
       render={(domProps, renderProps) =>
         "href" in domProps && !renderProps.isDisabled && !laterModule ? (
-          <NextLink {...domProps} prefetch={prefetch} replace={replace} scroll={scroll} />
+          <NextLink {...domProps} prefetch={prefetch} replace={replace} scroll={scroll}>
+            {domProps.children}
+            <LinkPending />
+          </NextLink>
         ) : (
           <span
             {...domProps}
