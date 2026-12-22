@@ -14,6 +14,7 @@
   "moveDown": "Move {name} down",
   "name": "Rule Name",
   "module": "Module",
+  "filterModule": "Filter by module",
   "allModules": "All Modules",
   "chooseModule": "Choose a module",
   "description": "Description",

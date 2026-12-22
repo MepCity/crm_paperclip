@@ -329,7 +329,7 @@ export function RuleList({
       <div className="flex flex-wrap items-center gap-3">
         <Choice
           hideLabel
-          label={t("automation.module")}
+          label={t("automation.filterModule")}
           value={module}
           options={[
             { id: "", label: t("automation.allModules") },

@@ -291,7 +291,7 @@ it("switches, clones, reorders and deletes from the list", async () => {
   );
 
   expect(screen.getByRole("button", { name: "Reorder Rules" }).hasAttribute("disabled")).toBe(true);
-  await user.selectOptions(screen.getByLabelText("Module"), "Leads");
+  await user.selectOptions(screen.getByLabelText("Filter by module"), "Leads");
   expect(screen.queryByText("Rule c")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Reorder Rules" }));
   await user.click(screen.getByRole("button", { name: "Move Rule b up" }));
