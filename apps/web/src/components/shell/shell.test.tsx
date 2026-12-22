@@ -9,6 +9,7 @@ import { Navigation } from "./navigation";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { PageHeader } from "./page-header";
 import { PageTitle } from "./page-title";
+import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { SettingsNavigation } from "./settings-navigation";
 import { UserMenu } from "./user-menu";
 
@@ -81,6 +82,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetPreferenceStoreForTests();
   vi.unstubAllGlobals();
 });
 
@@ -305,21 +307,26 @@ test("Mobile rail starts hidden and changes with viewport width", () => {
   expect(media.removeEventListener).toHaveBeenCalledWith("change", onChange);
 });
 
+/** The row inside its group; "Frequently Used" repeats the pages opened most above it. */
+function groupedLink(name: string): HTMLElement {
+  return screen.getAllByRole("link", { name }).at(-1) as HTMLElement;
+}
+
 test("Settings navigation links to Users and keeps General exact", () => {
   navigation.path = "/crm/example/settings/users";
   render(<SettingsNavigation orgSlug="example" />);
-  const members = screen.getByRole("link", { name: "Users" });
+  const members = groupedLink("Users");
   expect(members.getAttribute("href")).toBe("/crm/example/settings/users");
   expect(members.getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link", { name: "General" }).getAttribute("aria-current")).toBeNull();
+  expect(groupedLink("General").getAttribute("aria-current")).toBeNull();
 });
 
 test("Settings navigation marks only the current page with fill and bold", () => {
   navigation.path = "/crm/example/settings/users";
   const view = render(<SettingsNavigation orgSlug="example" />);
 
-  const members = classes(screen.getByRole("link", { name: "Users" }));
-  const general = classes(screen.getByRole("link", { name: "General" }));
+  const members = classes(groupedLink("Users"));
+  const general = classes(groupedLink("General"));
   expect(members.has("bg-primary-subtle")).toBe(true);
   expect(members.has("font-semibold")).toBe(true);
   expect(members.has("text-text-muted")).toBe(false);
@@ -334,10 +341,10 @@ test("Settings navigation marks only the current page with fill and bold", () =>
 
   navigation.path = "/crm/example/settings";
   view.rerender(<SettingsNavigation orgSlug="example" />);
-  const activeGeneral = classes(screen.getByRole("link", { name: "General" }));
+  const activeGeneral = classes(groupedLink("General"));
   expect(activeGeneral.has("bg-primary-subtle")).toBe(true);
   expect(activeGeneral.has("font-semibold")).toBe(true);
-  expect(classes(screen.getByRole("link", { name: "Users" })).has("bg-primary-subtle")).toBe(false);
+  expect(classes(groupedLink("Users")).has("bg-primary-subtle")).toBe(false);
 });
 
 test("PageHeader supplies description and actions without repeating a title", () => {
@@ -363,4 +370,22 @@ test("Skip to content transfers focus to the main landmark", async () => {
   expect(document.activeElement).toBe(skip);
   await keyboard.keyboard("{Enter}");
   expect(document.activeElement).toBe(screen.getByRole("main"));
+});
+
+test("Settings navigation searches, collapses groups and lists the pages opened most", async () => {
+  resetPreferenceStoreForTests();
+  const user = userEvent.setup();
+  navigation.path = "/crm/example/settings/users";
+  render(<SettingsNavigation orgSlug="example" />);
+
+  const frequent = screen.getByRole("button", { name: "Frequently Used" }).parentElement;
+  expect(frequent?.querySelector("a")?.textContent).toBe("Users");
+
+  await user.click(screen.getByRole("button", { name: "General" }));
+  expect(screen.queryByRole("link", { name: "Company Details" })).toBeNull();
+
+  await user.type(screen.getByRole("searchbox", { name: "Search settings" }), "company");
+  expect(screen.getByRole("link", { name: "Company Details" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Webforms" })).toBeNull();
+  resetPreferenceStoreForTests();
 });
