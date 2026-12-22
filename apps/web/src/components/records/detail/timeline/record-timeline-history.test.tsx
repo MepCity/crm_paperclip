@@ -263,6 +263,6 @@ it("formats stored numbers and dates in change lines the way the record page doe
     DEFAULT_FORMAT,
   );
   const text = JSON.stringify(line);
-  expect(text).toContain("currency changed from — to TRY 1,234,567.00");
+  expect(text).toContain("currency changed from — to TRY\u00a01,234,567.00");
   expect(text).not.toContain("2026-10-30");
 });
