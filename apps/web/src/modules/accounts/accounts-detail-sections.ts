@@ -2,6 +2,7 @@ import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/reco
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
+import { isUnpaintedDetailField } from "@/lib/records/detail-hidden-fields";
 
 function visible(field: FieldDefinition, record: RecordData) {
   return field.views.view && Object.hasOwn(record.fields, field.apiName);
@@ -65,7 +66,7 @@ export function buildAccountsDetailSections(
       section.columns.forEach((column, index) => {
         for (const name of column) {
           const field = byName.get(name);
-          if (!field?.views.view) continue;
+          if (!field?.views.view || isUnpaintedDetailField(name)) continue;
           const prefix =
             name === "Billing_Address"
               ? "Billing"

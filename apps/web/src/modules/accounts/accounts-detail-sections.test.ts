@@ -121,3 +121,24 @@ test("renders separate Billing and Shipping address composites without duplicati
     ["right", "Turkey"],
   ]);
 });
+
+test("paints no row for the system fields the reference keeps off the record page", () => {
+  const names = [
+    "Account_Name",
+    "Tag",
+    "Created_Time",
+    "Modified_Time",
+    "Last_Activity_Time",
+    "id",
+    "Connected_To__s",
+  ];
+  const metadata = {
+    ...accountMetadata(names.map((name) => accountField(name))),
+    layout: [{ label: "Account Information", columnCount: 2, columns: [names, []], fields: names }],
+  };
+  const record = accountRecord(Object.fromEntries(names.map((name) => [name, "x"])));
+
+  expect(
+    buildAccountsDetailSections(metadata, record)[0]?.fields.map((entry) => entry.field.apiName),
+  ).toEqual(["Account_Name"]);
+});

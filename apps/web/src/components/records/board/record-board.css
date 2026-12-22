@@ -81,6 +81,18 @@
   right: 14px;
   color: var(--color-status-terminal-icon);
 }
+.record-board-card > footer.record-board-card-actions {
+  position: absolute;
+  bottom: 6px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 0;
+  color: var(--color-status-terminal-icon);
+}
+.record-board-card > div:has(+ .record-board-card-actions) {
+  padding-right: 56px;
+}
 .record-board-footer {
   display: flex;
   align-items: center;

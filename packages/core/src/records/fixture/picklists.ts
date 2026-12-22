@@ -90,6 +90,6 @@ export const leadsPicklists: Readonly<Record<string, readonly PicklistOption[]>>
   Country: countryOptions,
   State: stateOptions,
   Salutation: options(["-None-", "Mr.", "Mrs.", "Ms.", "Dr.", "Prof."]),
-  Unsubscribed_Mode: options(["Consent form", "Manual", "Unsubscribe link"]),
+  Unsubscribed_Mode: options(["Consent form", "Manual", "Unsubscribe link", "Campaigns"]),
   Enrich_Status__s: options(["Available", "Enriched", "Data not found"]),
 };

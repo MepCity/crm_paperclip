@@ -100,6 +100,8 @@ export function changeText(
   const display = side === "old" ? change.oldDisplay : change.newDisplay;
   const raw = change[side] ?? display;
   if (raw === null || raw === "") return null;
+  if (change.dataType === "boolean")
+    return valueText(field, raw === true || raw === "true", {}, format);
   if (NUMERIC_TYPES.includes(change.dataType) && Number.isFinite(Number(raw)))
     return valueText(field, Number(raw), {}, format);
   if (["date", "datetime"].includes(change.dataType) && typeof raw === "string")

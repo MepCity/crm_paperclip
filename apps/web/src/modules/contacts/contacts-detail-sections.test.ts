@@ -186,16 +186,8 @@ test("Contact Information balances two columns matching reference CRM with phone
     "Secondary Email",
     "Twitter",
     "Reporting To",
-    "Tag",
     "Created By",
     "Modified By",
-    "Created Time",
-    "Modified Time",
-    "Last Activity Time",
-    "Unsubscribed Mode",
-    "Unsubscribed Time",
-    "Record Id",
-    "Connected To",
   ]);
   expect(rightFields.map((f) => f.field.apiName)).toEqual([
     "Lead_Source",
@@ -212,16 +204,8 @@ test("Contact Information balances two columns matching reference CRM with phone
     "Secondary_Email",
     "Twitter",
     "Reporting_To",
-    "Tag",
     "Created_By",
     "Modified_By",
-    "Created_Time",
-    "Modified_Time",
-    "Last_Activity_Time",
-    "Unsubscribed_Mode",
-    "Unsubscribed_Time",
-    "id",
-    "Connected_To__s",
   ]);
 
   // Phone on left column has callAction when Phone is populated

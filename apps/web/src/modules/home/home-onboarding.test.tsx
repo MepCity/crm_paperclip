@@ -26,7 +26,19 @@ describe("HomeOnboarding", () => {
     expect(
       screen.getByRole("button", { name: "Migrate your existing data", pressed: true }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Start migration" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Start migration" }).getAttribute("href")).toBe(
+      "/crm/acme/tab/Leads/import",
+    );
     expect(screen.queryByRole("link", { name: "Invite users" })).toBeNull();
+  });
+
+  it("marks the buttons with nothing behind them as unavailable", () => {
+    render(<HomeOnboarding orgSlug="acme" userName="Ada" />);
+    for (const name of ["Skip", "Book Now", /video/i])
+      expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Integration" }));
+    expect(
+      screen.getByRole("button", { name: "Browse integrations" }).getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 });

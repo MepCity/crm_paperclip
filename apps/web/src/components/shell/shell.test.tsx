@@ -1,8 +1,11 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { AppShell } from "./app-shell";
 import { isNavLinkActive, type NavConfig, navLinkIconClassName, shellNav } from "./nav";
 import { Navigation } from "./navigation";
@@ -81,6 +84,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetPreferenceStoreForTests();
   vi.unstubAllGlobals();
 });
 
@@ -305,21 +309,26 @@ test("Mobile rail starts hidden and changes with viewport width", () => {
   expect(media.removeEventListener).toHaveBeenCalledWith("change", onChange);
 });
 
+/** The row inside its group; "Frequently Used" repeats the pages opened most above it. */
+function groupedLink(name: string): HTMLElement {
+  return screen.getAllByRole("link", { name }).at(-1) as HTMLElement;
+}
+
 test("Settings navigation links to Users and keeps General exact", () => {
   navigation.path = "/crm/example/settings/users";
   render(<SettingsNavigation orgSlug="example" />);
-  const members = screen.getByRole("link", { name: "Users" });
+  const members = groupedLink("Users");
   expect(members.getAttribute("href")).toBe("/crm/example/settings/users");
   expect(members.getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link", { name: "General" }).getAttribute("aria-current")).toBeNull();
+  expect(groupedLink("General").getAttribute("aria-current")).toBeNull();
 });
 
 test("Settings navigation marks only the current page with fill and bold", () => {
   navigation.path = "/crm/example/settings/users";
   const view = render(<SettingsNavigation orgSlug="example" />);
 
-  const members = classes(screen.getByRole("link", { name: "Users" }));
-  const general = classes(screen.getByRole("link", { name: "General" }));
+  const members = classes(groupedLink("Users"));
+  const general = classes(groupedLink("General"));
   expect(members.has("bg-primary-subtle")).toBe(true);
   expect(members.has("font-semibold")).toBe(true);
   expect(members.has("text-text-muted")).toBe(false);
@@ -334,10 +343,10 @@ test("Settings navigation marks only the current page with fill and bold", () =>
 
   navigation.path = "/crm/example/settings";
   view.rerender(<SettingsNavigation orgSlug="example" />);
-  const activeGeneral = classes(screen.getByRole("link", { name: "General" }));
+  const activeGeneral = classes(groupedLink("General"));
   expect(activeGeneral.has("bg-primary-subtle")).toBe(true);
   expect(activeGeneral.has("font-semibold")).toBe(true);
-  expect(classes(screen.getByRole("link", { name: "Users" })).has("bg-primary-subtle")).toBe(false);
+  expect(classes(groupedLink("Users")).has("bg-primary-subtle")).toBe(false);
 });
 
 test("PageHeader supplies description and actions without repeating a title", () => {
@@ -363,4 +372,45 @@ test("Skip to content transfers focus to the main landmark", async () => {
   expect(document.activeElement).toBe(skip);
   await keyboard.keyboard("{Enter}");
   expect(document.activeElement).toBe(screen.getByRole("main"));
+});
+
+test("Settings navigation searches, collapses groups and lists the pages opened most", async () => {
+  resetPreferenceStoreForTests();
+  const user = userEvent.setup();
+  navigation.path = "/crm/example/settings/users";
+  render(<SettingsNavigation orgSlug="example" />);
+
+  const frequent = (await screen.findByRole("button", { name: "Frequently Used" })).parentElement;
+  expect(frequent?.querySelector("a")?.textContent).toBe("Users");
+
+  await user.click(screen.getByRole("button", { name: "General" }));
+  expect(screen.queryByRole("link", { name: "Company Details" })).toBeNull();
+
+  await user.type(screen.getByRole("searchbox", { name: "Search settings" }), "company");
+  expect(screen.getByRole("link", { name: "Company Details" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Webforms" })).toBeNull();
+  resetPreferenceStoreForTests();
+});
+
+test("Settings navigation adds to the stored visit counts after hydrating a page", async () => {
+  const key = "crm:pref:example:u1:settings.navigation.visits";
+  localStorage.setItem(key, JSON.stringify(JSON.stringify({ "company-details": 2 })));
+  navigation.path = "/crm/example/settings/users";
+  const tree = (
+    <PreferenceProvider orgSlug="example" userId="u1">
+      <SettingsNavigation orgSlug="example" />
+    </PreferenceProvider>
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(tree);
+  const root = await act(async () => hydrateRoot(container, tree));
+  await waitFor(() =>
+    expect(JSON.parse(JSON.parse(localStorage.getItem(key) ?? '"{}"') as string)).toEqual({
+      "company-details": 2,
+      users: 1,
+    }),
+  );
+  act(() => root.unmount());
+  container.remove();
+  localStorage.removeItem(key);
 });

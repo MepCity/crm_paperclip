@@ -12,7 +12,7 @@ type DetailRules = ModuleScreenDefinition["detail"];
 /** Lead detail header commands, More Options and timeline texts in one language. */
 export function leadsDetailTexts(
   t: CrmTranslate,
-): Pick<DetailRules, "buildHeaderCommands" | "moreOptions" | "timeline"> {
+): Pick<DetailRules, "buildHeaderCommands" | "moreOptions" | "relatedListRail" | "timeline"> {
   return {
     buildHeaderCommands: (record, { editHref }) => [
       {
@@ -37,6 +37,13 @@ export function leadsDetailTexts(
         href: editHref,
       },
     ],
+    relatedListRail: {
+      organizeAriaLabel: t("crm.related.organizeLeadsDetails"),
+      linksGroup: {
+        title: t("metadata.relatedLists.links"),
+        addLink: { id: "add-link", label: t("metadata.relatedLists.addLink"), moduleKey: "M11" },
+      },
+    },
     moreOptions: (handlers) => buildLeadsRecordMoreMenuGroups(handlers, t),
     timeline: {
       subtabs: buildTimelineSubtabs(t),

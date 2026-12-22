@@ -34,12 +34,15 @@ export function buildLeadsBusinessCardFields(
   for (const apiName of module.businessCardFields) {
     const field = byName.get(apiName);
     if (!field || !isDetailVisible(field, record)) continue;
-    rows.push({
-      field: withDetailLabel(field),
-      value: fieldOnRecord(record, apiName) ?? null,
-    });
+    const value = fieldOnRecord(record, apiName) ?? null;
+    rows.push({ field: withDetailLabel(field), value, ...callActionFor(apiName, value) });
   }
   return rows;
+}
+
+/** A filled Phone row offers Call beside the number, as on the Contact page. */
+function callActionFor(apiName: string, value: FieldValue): { callAction?: true } {
+  return apiName === "Phone" && value ? { callAction: true } : {};
 }
 
 function auditTimestampForField(record: RecordData, apiName: string): string | null | undefined {
@@ -64,10 +67,12 @@ function buildLeadInformationSection(
     for (const apiName of column) {
       const field = byName.get(apiName);
       if (!field || !isDetailVisible(field, record)) continue;
+      const value = fieldOnRecord(record, apiName) ?? null;
       fields.push({
         column: columnKey,
         field: withDetailLabel(field),
-        value: fieldOnRecord(record, apiName) ?? null,
+        value,
+        ...callActionFor(apiName, value),
         auditTimestamp: auditTimestampForField(record, apiName),
       });
     }

@@ -451,16 +451,8 @@ test.describe("Contacts record detail", () => {
       "Secondary_Email",
       "Twitter",
       "Reporting_To",
-      "Tag",
       "Created_By",
       "Modified_By",
-      "Created_Time",
-      "Modified_Time",
-      "Last_Activity_Time",
-      "Unsubscribed_Mode",
-      "Unsubscribed_Time",
-      "id",
-      "Connected_To__s",
     ]);
 
     ignoreFailedResponses(pageErrors, [400]);

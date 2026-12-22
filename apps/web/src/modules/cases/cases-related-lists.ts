@@ -164,6 +164,7 @@ export const casesRelatedLists: readonly RelatedListDefinition[] = [
   },
   {
     id: "webform-usage",
+    onlyWhenUsed: true,
     renderBody: ({ record }) =>
       record
         ? createElement(WebformUsageCardBody, { module: "Cases", recordId: record.id })

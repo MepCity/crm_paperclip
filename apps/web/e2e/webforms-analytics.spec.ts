@@ -158,7 +158,7 @@ test.describe("webforms embed codes, analytics, and record usage", () => {
     await webformUsageCard.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(evidenceDir, "lead-detail-usage-1180x703.png") });
 
-    // Verify Webform Usage related list card on Contact detail
+    // A Contact no form created has no Webform Usage list
     const createContactRes = await page.request.post("/crm/v2.2/Contacts", {
       headers: jsonHeaders,
       data: { data: [{ Last_Name: "ContactTest" }] },
@@ -167,15 +167,11 @@ test.describe("webforms embed codes, analytics, and record usage", () => {
     const contactBody = await createContactRes.json();
     const contactId = contactBody.data[0].details.id;
     await page.goto(`/crm/${org.slug}/tab/Contacts/${contactId}`);
-    const contactWebformUsageCard = page.locator("#related-list-webform-usage");
-    await expect(contactWebformUsageCard).toBeVisible();
-    await expect(
-      contactWebformUsageCard.getByRole("heading", { name: "Webform Kullanımı" }),
-    ).toBeVisible();
-    await contactWebformUsageCard.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: join(evidenceDir, "contact-detail-usage-1180x703.png") });
+    await expect(page.locator("[data-record-frame]")).toBeVisible();
+    await expect(page.locator("[data-related-card='attachments']")).toBeVisible();
+    await expect(page.locator("#related-list-webform-usage")).toHaveCount(0);
 
-    // Verify Webform Usage related list card on Case detail
+    // Nor does such a Case
     const createCaseRes = await page.request.post("/crm/v2.2/Cases", {
       headers: jsonHeaders,
       data: {
@@ -186,13 +182,9 @@ test.describe("webforms embed codes, analytics, and record usage", () => {
     const caseBody = await createCaseRes.json();
     const caseId = caseBody.data[0].details.id;
     await page.goto(`/crm/${org.slug}/tab/Cases/${caseId}`);
-    const caseWebformUsageCard = page.locator("#related-list-webform-usage");
-    await expect(caseWebformUsageCard).toBeVisible();
-    await expect(
-      caseWebformUsageCard.getByRole("heading", { name: "Webform Kullanımı" }),
-    ).toBeVisible();
-    await caseWebformUsageCard.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: join(evidenceDir, "case-detail-usage-1180x703.png") });
+    await expect(page.locator("[data-record-frame]")).toBeVisible();
+    await expect(page.locator("[data-related-card='attachments']")).toBeVisible();
+    await expect(page.locator("#related-list-webform-usage")).toHaveCount(0);
 
     // 7. Verify Accounts module does NOT show Webform Usage related list
     const unsupportedUsageRes = await page.request.get(

@@ -503,6 +503,7 @@ export function createDealsRelatedLists(
     },
     {
       id: "journeys",
+      onlyWhenUsed: true,
       renderBody: ({ record }) =>
         record
           ? createElement(JourneysCardBody, { module: "Deals", recordId: record.id })
@@ -515,6 +516,7 @@ export function createDealsRelatedLists(
     },
     {
       id: "ad-attribution",
+      onlyWhenUsed: true,
       renderBody: ({ record }) =>
         record
           ? createElement(AdAttributionCardBody, { module: "Deals", recordId: record.id })

@@ -125,8 +125,8 @@ export const contactsPicklists: Readonly<Record<string, readonly PicklistOption[
       storedValue: "Unsubscribe link",
     },
     {
-      displayValue: "reference CRM campaigns",
-      storedValue: "reference CRM campaigns",
+      displayValue: "Campaigns",
+      storedValue: "Campaigns",
     },
   ],
   Enrich_Status__s: [

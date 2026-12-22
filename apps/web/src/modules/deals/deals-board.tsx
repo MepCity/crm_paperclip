@@ -37,6 +37,7 @@ import { DEFAULT_FORMAT } from "@/lib/locale";
 import { combineCriteriaAnd } from "@/lib/records/filter-criteria";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import { useCrmTranslate } from "../leads/crm-i18n";
+import { DealCardActions } from "./deal-card-actions";
 import { useSelectedDealsKanbanView } from "./deals-kanban-selection";
 import { dealsBoardToolbar } from "./deals-kanban-toolbar";
 import { DEALS_LIST_CURRENCY_CODE } from "./list-config";
@@ -382,6 +383,7 @@ export function DealsBoard({
           fieldDefinitions: metadata.fields,
           format: orgFormat,
         }),
+        actions: <DealCardActions orgSlug={orgSlug} deal={deal} />,
       }));
 
       return {

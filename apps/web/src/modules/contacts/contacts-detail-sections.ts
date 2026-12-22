@@ -2,6 +2,7 @@ import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/reco
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
+import { isUnpaintedDetailField } from "@/lib/records/detail-hidden-fields";
 import { englishCrm } from "../leads/crm-i18n";
 
 function visible(field: FieldDefinition, record: RecordData) {
@@ -66,7 +67,7 @@ export function buildContactsDetailSections(
       section.columns.forEach((column, index) => {
         for (const name of column) {
           const field = byName.get(name);
-          if (!field?.views.view) continue;
+          if (!field?.views.view || isUnpaintedDetailField(name)) continue;
           const prefix =
             name === "Mailing_Address" ? "Mailing" : name === "Other_Address" ? "Other" : null;
           if (section.label === "Address Information" && !prefix && addressParts.has(name))

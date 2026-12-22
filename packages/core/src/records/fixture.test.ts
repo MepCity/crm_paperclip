@@ -466,7 +466,7 @@ describe("interim fixture policies (not reference parity)", () => {
       ],
       Salutation: ["-None-", "Mr.", "Mrs.", "Ms.", "Dr.", "Prof."],
       Enrich_Status__s: ["Available", "Enriched", "Data not found"],
-      Unsubscribed_Mode: ["Consent form", "Manual", "Unsubscribe link"],
+      Unsubscribed_Mode: ["Consent form", "Manual", "Unsubscribe link", "Campaigns"],
     };
     for (const [name, options] of Object.entries(values))
       expect(module.fields.find((field) => field.apiName === name)?.picklist).toEqual(
@@ -1439,7 +1439,7 @@ describe("Contacts fixture", () => {
       ["Consent form", "Consent form"],
       ["Manual", "Manual"],
       ["Unsubscribe link", "Unsubscribe link"],
-      ["reference CRM campaigns", "reference CRM campaigns"],
+      ["Campaigns", "Campaigns"],
     ]);
     expect(picklists.Enrich_Status__s).toEqual([
       ["Available", "Available"],

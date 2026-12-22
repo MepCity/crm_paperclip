@@ -309,6 +309,8 @@
     "unknownPerson": "Bilinmiyor"
   },
   "kanban": {
+    "newTask": "{name} için yeni görev",
+    "addActivity": "{name} için aktivite ekle",
     "settingsTitle": "Kanban Görünümü - Ayarlar",
     "viewName": "Kanban Görünüm Adı",
     "categorize": "Kategorilere Ayırma Ölçütü",
