@@ -446,9 +446,11 @@ export const operations = {
     async run({ records, members, formerMembers }, input) {
       const module = moduleOf(input);
       const metadata = await records.getModule(module);
+      // Read first: a missing or refused record must not load the member directory.
+      const record = await records.get(module, recordIdOf(input));
       const known = [...(await members()), ...((await formerMembers?.()) ?? [])];
       return ok({
-        data: [encodeRecord(await records.get(module, recordIdOf(input)), metadata, known)],
+        data: [encodeRecord(record, metadata, known)],
       });
     },
   },

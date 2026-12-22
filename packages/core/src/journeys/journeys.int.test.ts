@@ -445,9 +445,9 @@ describe("journeys backend integration", () => {
       // Verify immediate task in start state was executed
       const tasks = await records.list("Tasks", { viewId: "all-tasks", page: 1, perPage: 10 });
       const followUp = tasks.records.find((t) => t.fields.Subject === "Initial Follow-up");
-      // The action's due offset (2 days) becomes the task's due date.
+      // The action's due offset (1 day) becomes the task's due date.
       expect(followUp?.fields.Due_Date).toBe(
-        new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10),
+        new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
       );
 
       // Verify partial unique: calling enterActiveJourneys again does NOT create duplicate
