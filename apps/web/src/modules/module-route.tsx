@@ -1,10 +1,12 @@
 import { ForbiddenError, NotFoundError } from "@crm/core/errors";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { supportsListPrint, supportsRecordPrint } from "@/components/records/print/print-modules";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { PageTitle } from "@/components/shell/page-title";
 import type { MessageKey } from "@/i18n/catalogs";
+import { renamedModules } from "@/i18n/module-names";
 import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -38,8 +40,13 @@ export function moduleTitleKey(apiName: string): MessageKey {
 }
 
 export async function modulePageMetadata({ params }: RouteProps) {
-  const { moduleTab } = await params;
+  const { moduleTab, orgSlug } = await params;
   const definition = requireModuleScreen(moduleTab);
+  const org = await requireOrgContext(orgSlug);
+  const customization = fixtureCustomizationPort();
+  await customization.open(org.orgId);
+  const own = renamedModules(customization.moduleNames(org.orgId))[definition.apiName];
+  if (own) return { title: own.plural };
   return titleMetadata(moduleTitleKey(definition.apiName), definition.pageTitle)();
 }
 

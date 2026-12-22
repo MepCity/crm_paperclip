@@ -36,6 +36,11 @@ vi.mock("@/lib/session", () => ({
   requireOrgContext: async () => ({ userId: "route-author" }),
   getSession: async () => null,
 }));
+const moduleNames = vi.hoisted(() => ({ value: [] as [string, object][] }));
+vi.mock("@crm/core/records/fixture/metadata-projection", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fixtureCustomizationPort: () => ({ open: async () => {}, moduleNames: () => moduleNames.value }),
+}));
 const browserLanguage = vi.hoisted(() => ({ value: "en" }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "accept-language": browserLanguage.value }),
@@ -226,4 +231,16 @@ test("a forbidden module is left to the client access message", async () => {
   await expect(moduleIndexPage({ params: params() })).rejects.toThrow(
     "REDIRECT /crm/sample-org/tab/SampleTab/list",
   );
+});
+
+test("a renamed module names its browser tab", async () => {
+  moduleNames.value = [["Leads", { singularLabel: "Enquiry", pluralLabel: "Enquiries" }]];
+  const title = async (moduleTab: string) =>
+    (await modulePageMetadata({ params: Promise.resolve({ orgSlug: "acme", moduleTab }) })).title;
+  try {
+    expect(await title("Leads")).toBe("Enquiries");
+    expect(await title("Contacts")).toBe("Contacts");
+  } finally {
+    moduleNames.value = [];
+  }
 });
