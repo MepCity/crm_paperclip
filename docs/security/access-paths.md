@@ -95,7 +95,7 @@ Through `operationRoute`; writes call `getCustomizationService(ctx)` which enfor
 ### 2.8 Documents (`v2.2/documents/**`)
 Every handler goes through `DocumentStore`, which reads the profile capability and the level on the item in the same transaction as the work (ADR 0008 Addendum B). `my*` and `att-*` ids are the reader's own record attachments (`server/documents/record-files.ts`). `operationRoute` explicitly 404s `module=documents` (`operation-route.ts:13`).
 
-### 2.9 Mail — 5 handlers
+### 2.9 Mail — 19 handlers
 | Entry point | Op | Guard |
 |---|---|---|
 | `v2.2/mail/conversations` GET | read inbox / per-record mail | S + mailbox owner (`server/mail/service.ts:68`) + `canReadRecord` for record-scoped reads |
@@ -103,6 +103,9 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `v2.2/mail/messages` POST | compose / send | S + mailbox owner (`server/mail/write.ts:50`) |
 | `v2.2/mail/messages/[id]/links` POST, DELETE | link/unlink mail to CRM record | S + owner |
 | `v2.2/mail/messages/[id]/sharing` PATCH | sharing | S + owner |
+| `v2.2/mail/drafts`, `[draftId]`, `[draftId]/attachments`, `[attachmentId]` | own drafts and their files | S + author in `MailDraftStore`; a linked record must be readable and its module's email permission granted |
+| `v2.2/settings/email_templates/**` GET, `render`, `favorite` | use templates | S + visibility in `EmailTemplateStore`; `render` reads the record through the record service |
+| `v2.2/settings/email_templates/**` other | manage templates, folders, sharing, preview | `manageTemplates` + the same visibility |
 
 ### 2.10 Server actions (RSC, `"use server"`) — 14 exported actions + 2 inline
 | Symbol | Op | Guard |
@@ -136,10 +139,10 @@ Automation (`packages/core/src/automation/memory.ts`: workflow rules, assignment
 | Customization/settings | 3 | 7 | 3 write bindings admin-checked, reads S |
 | Chat | 19 | ~32 | S + participant (O) |
 | Documents | 13 | 18 | Profile capability + level per item |
-| Mail | 5 | 7 | S + mailbox owner (O) |
+| Mail | 19 | 29 | S + mailbox owner (O); templates by visibility, drafts by author |
 | Server actions | 6 files | 14 + 2 inline | 4 admin, rest S/session |
 | Worker jobs | 2 | 2 | tenant re-check only |
-| **Total** | **72 `route.ts` files** | | |
+| **Total** | **86 `route.ts` files** | | |
 Unguarded beyond S (no module/record/field/owner/admin check): all of Records, Tags/Bin, Attachments, Import/Export (seam only), shared-view writes, Dashboards/Reports actions, settings pages — roughly **60 handlers / 80 method bindings**.
 
 ## 3. Choke points

@@ -28,10 +28,10 @@ Attachment references remain staging metadata, with no provider upload or
 attachment download endpoint introduced here.
 
 The per-organization process-local state is shared by read and write adapters.
-The existing synthetic seed initializes `mailbox-demo` for the first actor in
-that organization; ownership is then retained across requests. It does not
-provision connected accounts for subsequent actors. This is staging state,
-not persistent mailbox onboarding. Restarting the process loses the entire
+The running app creates no mailbox: until an account can be connected nobody has
+one, and a send that names no mailbox answers 409 `mail_not_connected` without
+storing or queueing anything. `createMailSeed` still builds `mailbox-demo` for
+tests. This is staging state, not persistent mailbox onboarding. Restarting the process loses the entire
 state; separate server processes do not share it.
 
 Compose stores the body under a private content reference and calls the core
@@ -91,5 +91,20 @@ mailboxes for compose selection:
 - Exact key set: never returns `ownerUserId`, `organizationId`, `provider`,
   `credentialRef`, `lastSyncAt`, `lastError`, sync settings or any provider identifier.
 - The route is read-only: it never creates, provisions or changes a mailbox, reusing
-  the per-organization state and `mailbox-demo` seed.
+  the per-organization state.
 
+## Templates and drafts
+
+Email templates and drafts are stored in PostgreSQL (migration 0025) by
+`EmailTemplateStore` and `MailDraftStore` in `@crm/core/mail`, and do survive a
+restart. Draft attachments are in the shared blob storage.
+
+- `settings/email_templates` and below: list, content, clone, favorite, sharing,
+  folders, merge fields, `preview` (unsaved text) and `render` (a stored template
+  with a record's values). Changing anything needs `manageTemplates`; reading and
+  rendering is limited to templates the member can see.
+- Merge fields are written `${Module.Field}`. Values come from the record as the
+  reader may see it, are HTML-escaped in the body, and are empty when the field is
+  missing or hidden.
+- `mail/drafts` and below: the author's own drafts only. The client chooses the id,
+  so saving again changes the same draft.
