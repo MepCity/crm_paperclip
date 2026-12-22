@@ -1,14 +1,15 @@
 "use client";
 
-import { formatCurrency, formatDate } from "@crm/core/format";
+import { formatCurrency, formatDate, formatNumber } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
-import { fixtureCompanyDetails } from "@/modules/settings-company/fixture-port";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { PrintToolbar } from "./print-toolbar";
 import "./print-page.css";
 
 interface InventoryRecordPrintProps {
   orgSlug: string;
+  /** The organisation that issues the document. */
+  orgName: string;
   definition: ModuleScreenDefinition;
   record: RecordData;
   orgFormat: import("@crm/core/format").FormatOptions;
@@ -27,7 +28,42 @@ interface LineItemRow {
   Net_Total?: number;
 }
 
-export function InventoryRecordPrint({ definition, record, orgFormat }: InventoryRecordPrintProps) {
+function referenceName(value: unknown): string {
+  return typeof value === "object" && value !== null && "name" in value
+    ? String(value.name ?? "")
+    : "";
+}
+
+/** Flat, street, "city, state, zip" and country; blank parts are left out. */
+function addressLines(fields: RecordData["fields"], prefix: "Billing" | "Shipping"): string[] {
+  const part = (name: string) => String(fields[`${prefix}_${name}`] ?? "").trim();
+  return [
+    part("Flat_House_No_Building_Apartment_Name"),
+    part("Street"),
+    ["City", "State", "Code"].map(part).filter(Boolean).join(", "),
+    part("Country"),
+  ].filter(Boolean);
+}
+
+function AddressBlock({ title, lines, empty }: { title: string; lines: string[]; empty: string }) {
+  return (
+    <div>
+      <h3 className="font-semibold text-sm uppercase text-text-muted mb-2">{title}</h3>
+      {lines.map((line, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed address parts, never reordered
+        <div key={index}>{line}</div>
+      ))}
+      {lines.length === 0 && <div className="text-text-muted italic text-sm">{empty}</div>}
+    </div>
+  );
+}
+
+export function InventoryRecordPrint({
+  orgName,
+  definition,
+  record,
+  orgFormat,
+}: InventoryRecordPrintProps) {
   const isQuote = definition.apiName === "Quotes";
   const fields = record.fields;
 
@@ -35,8 +71,6 @@ export function InventoryRecordPrint({ definition, record, orgFormat }: Inventor
     | string
     | undefined;
   const subject = (fields.Subject as string) ?? "";
-  const companyName = fixtureCompanyDetails.name;
-
   const validTill =
     isQuote && fields.Valid_Till ? formatDate(fields.Valid_Till as string, orgFormat) : null;
   const invoiceDate =
@@ -44,17 +78,10 @@ export function InventoryRecordPrint({ definition, record, orgFormat }: Inventor
   const dueDate =
     !isQuote && fields.Due_Date ? formatDate(fields.Due_Date as string, orgFormat) : null;
 
-  const billingStreet = (fields.Billing_Street as string) ?? "";
-  const billingCity = [fields.Billing_City, fields.Billing_State, fields.Billing_Code]
-    .filter(Boolean)
-    .join(", ");
-  const billingCountry = (fields.Billing_Country as string) ?? "";
-
-  const shippingStreet = (fields.Shipping_Street as string) ?? "";
-  const shippingCity = [fields.Shipping_City, fields.Shipping_State, fields.Shipping_Code]
-    .filter(Boolean)
-    .join(", ");
-  const shippingCountry = (fields.Shipping_Country as string) ?? "";
+  const account = referenceName(fields.Account_Name);
+  const contact = referenceName(fields.Contact_Name);
+  const billing = addressLines(fields, "Billing");
+  const shipping = addressLines(fields, "Shipping");
 
   const rawLines = (isQuote ? fields.Quoted_Items : fields.Invoiced_Items) as
     | LineItemRow[]
@@ -77,7 +104,7 @@ export function InventoryRecordPrint({ definition, record, orgFormat }: Inventor
 
       <div className="print-page__doc-header">
         <div>
-          <div className="print-page__doc-org">{companyName}</div>
+          <div className="print-page__doc-org">{orgName}</div>
           <div className="mt-1 text-sm text-text-muted">{subject}</div>
         </div>
         <div className="print-page__doc-meta">
@@ -105,25 +132,30 @@ export function InventoryRecordPrint({ definition, record, orgFormat }: Inventor
         </div>
       </div>
 
+      {(account || contact) && (
+        <div className="mb-4 text-sm">
+          {account && (
+            <div>
+              <span className="font-semibold">Account Name: </span>
+              {account}
+            </div>
+          )}
+          {contact && (
+            <div>
+              <span className="font-semibold">Contact Name: </span>
+              {contact}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="print-page__addresses">
-        <div>
-          <h3 className="font-semibold text-sm uppercase text-text-muted mb-2">Billing Address</h3>
-          {billingStreet && <div>{billingStreet}</div>}
-          {billingCity && <div>{billingCity}</div>}
-          {billingCountry && <div>{billingCountry}</div>}
-          {!billingStreet && !billingCity && !billingCountry && (
-            <div className="text-text-muted italic text-sm">No billing address provided</div>
-          )}
-        </div>
-        <div>
-          <h3 className="font-semibold text-sm uppercase text-text-muted mb-2">Shipping Address</h3>
-          {shippingStreet && <div>{shippingStreet}</div>}
-          {shippingCity && <div>{shippingCity}</div>}
-          {shippingCountry && <div>{shippingCountry}</div>}
-          {!shippingStreet && !shippingCity && !shippingCountry && (
-            <div className="text-text-muted italic text-sm">No shipping address provided</div>
-          )}
-        </div>
+        <AddressBlock title="Billing Address" lines={billing} empty="No billing address provided" />
+        <AddressBlock
+          title="Shipping Address"
+          lines={shipping}
+          empty="No shipping address provided"
+        />
       </div>
 
       <table className="print-page__table" aria-label="Line items">
@@ -154,7 +186,7 @@ export function InventoryRecordPrint({ definition, record, orgFormat }: Inventor
               <tr key={line.id ?? index}>
                 <td>{line.Sequence_Number ?? index + 1}</td>
                 <td>{productName}</td>
-                <td style={{ textAlign: "right" }}>{qty}</td>
+                <td style={{ textAlign: "right" }}>{formatNumber(qty, orgFormat)}</td>
                 <td style={{ textAlign: "right" }}>{formatCurrency(price, "TRY", orgFormat)}</td>
                 <td style={{ textAlign: "right" }}>
                   {disc ? formatCurrency(disc, "TRY", orgFormat) : "-"}
