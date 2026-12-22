@@ -86,7 +86,7 @@ export const contactsListPageConfig: ModuleListScreenConfig = {
       { id: "tags", label: "Manage Tags" },
       { id: "drafts", label: "Drafts" },
       { id: "mass-email", label: "Mass Email", laterModule: "M10" },
-      { id: "approve", label: "Approve Contacts" },
+      { id: "approve", label: "Approve Contacts", laterModule: "P3" },
       { id: "deduplicate", label: "Deduplicate Contacts" },
       { id: "campaigns", label: "Add to Campaigns" },
       { id: "client-script", label: "Create Client Script", laterModule: "M11" },

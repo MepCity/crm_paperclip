@@ -308,17 +308,9 @@ test("populated Assignment rules list AL1–AL5 and detail AD1–AD7 read-only i
   await page.getByRole("link", { name: "Back to Assignment Rules" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings/assignment-rules`);
 
-  // --- AD7: Not found state with safe return navigation ---
-  await page.goto(`/crm/${org.slug}/settings/assignment-rules/missing-rule`);
-  const notFoundAlert = page.getByTestId("assignment-detail-not_found");
-  await expect(notFoundAlert).toBeVisible();
-  await expect(notFoundAlert).toHaveText("This assignment rule could not be found.");
-
-  const backFromMissing = page.getByRole("link", { name: "Back to Assignment Rules" });
-  await expect(backFromMissing).toBeVisible();
-  await backFromMissing.click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/settings/assignment-rules`);
-  await expect(page.getByRole("table")).toBeVisible();
+  // --- AD7: an unknown rule is a real 404 ---
+  const missing = await page.request.get(`/crm/${org.slug}/settings/assignment-rules/missing-rule`);
+  expect(missing.status()).toBe(404);
 
   // Zero non-GET requests throughout the run
   expect(nonGetRequests).toEqual([]);

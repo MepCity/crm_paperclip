@@ -52,7 +52,6 @@ export const leadsScreenDefinition: ModuleScreenDefinition = {
   buildFilterGroups: buildLeadsFilterGroups,
   form: { rules: leadsFormRules, inventoryChrome: true },
   detail: {
-    addTags: { label: "Add Tags" },
     buildHeaderCommands: (record, { editHref }) => [
       {
         id: "send-email",

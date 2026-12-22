@@ -1,4 +1,5 @@
 import type { FieldDataType, ModuleMetadata } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
 import { english } from "@/i18n/catalogs";
 
 export type FieldRow = {
@@ -119,9 +120,9 @@ export function fieldRowsFromMetadata(meta: ModuleMetadata): FieldRow[] {
 }
 
 export function filterFieldRows(rows: readonly FieldRow[], query: string): FieldRow[] {
-  const q = query.trim().toLowerCase();
+  const q = foldCase(query.trim());
   return rows.filter(
-    (r) => !q || r.label.toLowerCase().includes(q) || r.dataType.toLowerCase().includes(q),
+    (r) => !q || foldCase(r.label).includes(q) || foldCase(r.dataType).includes(q),
   );
 }
 

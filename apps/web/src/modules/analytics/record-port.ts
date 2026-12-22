@@ -1,5 +1,6 @@
 import { type FormatOptions, formatCurrency } from "@crm/core/format";
 import type { RecordData, RecordService } from "@crm/core/records";
+import { compareText } from "@crm/core/text";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import type { AnalyticsPort } from "./port";
 
@@ -105,7 +106,7 @@ export function createRecordAnalyticsPort(
         owners.set(owner, (owners.get(owner) ?? 0) + cents(row));
       }
       const reps = [...owners]
-        .sort(([a, amountA], [b, amountB]) => amountB - amountA || a.localeCompare(b))
+        .sort(([a, amountA], [b, amountB]) => amountB - amountA || compareText(a, b))
         .slice(0, 10)
         .map(([owner, amount], index) => ({
           rank: index + 1,
@@ -142,7 +143,7 @@ export function createRecordAnalyticsPort(
           ? {
               state: "value",
               sources: [...sources]
-                .sort(([a], [b]) => a.localeCompare(b))
+                .sort(([a], [b]) => compareText(a, b))
                 .map(([label, count], index) => ({
                   label,
                   count,

@@ -1,8 +1,11 @@
 import type {
   Criteria,
   FieldDefinition,
+  ListQuery,
   ListResult,
   ModuleApiName,
+  RecordData,
+  RecordHistoryService,
   RecordService,
 } from "@crm/core/records";
 
@@ -107,8 +110,74 @@ export type QueueData = {
   count: number;
 };
 
+export function isQueueId(value: unknown): value is QueueId {
+  return queueDefinitions.some((queue) => queue.id === value);
+}
+
+const RECENT_ASSIGNMENT_MS = 3 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SCAN_PAGE_SIZE = 100;
+
+/**
+ * Records that came to the current user in the last three hours. No field stores the assignment
+ * time: a record created since then counts, and an older one counts when its history shows an
+ * owner change since then. Date criteria compare whole days, so they only narrow the candidates
+ * (with a day to spare for the time zone) and the exact time is checked here.
+ */
+async function loadRecentlyAssigned(
+  service: RecordService,
+  history: RecordHistoryService,
+  module: ModuleApiName,
+  query: ListQuery & { filters: Criteria },
+  now: Date,
+): Promise<{ result: ListResult; count: number }> {
+  const cutoff = now.getTime() - RECENT_ASSIGNMENT_MS;
+  const from = new Date(cutoff).toISOString();
+  const day = new Date(cutoff - 2 * DAY_MS).toISOString().slice(0, 10);
+  const since = (value: unknown) => typeof value === "string" && Date.parse(value) >= cutoff;
+  const recent: RecordData[] = [];
+  let scan: ListResult;
+  let page = 1;
+  do {
+    scan = await service.list(module, {
+      ...query,
+      page: page++,
+      perPage: SCAN_PAGE_SIZE,
+      filters: {
+        groupOperator: "and",
+        group: [query.filters, { field: "Modified_Time", comparator: "greater_than", value: day }],
+      },
+    });
+    for (const record of scan.records) {
+      if (since(record.fields.Created_Time)) recent.push(record);
+      else if (since(record.fields.Modified_Time)) {
+        const { events } = await history.list(module, record.id, { from, perPage: 100 });
+        if (events.some((event) => event.changes.some((change) => change.apiName === "Owner")))
+          recent.push(record);
+      }
+    }
+  } while (scan.moreRecords);
+  const start = (query.page - 1) * query.perPage;
+  const records = recent.slice(start, start + query.perPage);
+  return {
+    count: recent.length,
+    result: {
+      ...scan,
+      records,
+      page: query.page,
+      perPage: query.perPage,
+      moreRecords: recent.length > start + query.perPage,
+    },
+  };
+}
+
 /** Existing service reads keep this page GET-only, including refresh and paging. */
-export async function loadQueues(service: RecordService, page: number): Promise<QueueData[]> {
+export async function loadQueues(
+  service: RecordService,
+  history: RecordHistoryService,
+  page: number,
+  now = new Date(),
+): Promise<QueueData[]> {
   const modules = [...new Set(queueDefinitions.map((queue) => queue.module))];
   const bundles = new Map(
     await Promise.all(
@@ -162,10 +231,13 @@ export async function loadQueues(service: RecordService, page: number): Promise<
             }
           : owner;
       const query = { viewId: view.id, page, perPage: PAGE_SIZE, filters };
-      const [result, count] = await Promise.all([
-        service.list(queue.module, query),
-        service.count(queue.module, query),
-      ]);
+      const { result, count } =
+        queue.id === "recent-leads" || queue.id === "recent-contacts"
+          ? await loadRecentlyAssigned(service, history, queue.module, query, now)
+          : {
+              result: await service.list(queue.module, query),
+              count: await service.count(queue.module, query),
+            };
       const names = "columns" in queue ? queue.columns : view.columns;
       const columns = names.flatMap((name) => {
         const field = bundle.metadata.fields.find((field) => field.apiName === name);

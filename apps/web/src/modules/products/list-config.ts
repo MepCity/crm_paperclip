@@ -53,7 +53,6 @@ export const productsListPageConfig: ModuleListScreenConfig = {
   sortFieldLabels: PRODUCTS_SORT_FIELD_LABELS,
   pinnedViews: ["All Products"],
   badgeColumn: false,
-  selectionTags: true,
   cellCurrencyCode: PRODUCTS_LIST_CURRENCY_CODE,
   rowEditLink: true,
   zeroState: {

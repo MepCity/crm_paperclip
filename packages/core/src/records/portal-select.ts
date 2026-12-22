@@ -1,4 +1,5 @@
 import { NotFoundError, ValidationError } from "../errors";
+import { containsText } from "../text";
 import type { Criteria, FieldDefinition, FieldValue, RecordData, SortSpec } from "./contract";
 import { isJsonObject } from "./json";
 
@@ -198,7 +199,7 @@ export function evaluatePortalSelect(
     }),
   );
   const parent = query.parent;
-  const needle = query.search?.text.trim().toLowerCase();
+  const needle = query.search?.text.trim();
   const selected: RecordData[] = [];
   for (const record of source.rows(query.module)) {
     if (query.id !== undefined && record.id !== query.id) continue;
@@ -218,7 +219,7 @@ export function evaluatePortalSelect(
       const hit = (query.search?.fields ?? []).some((name) => {
         const value = view.fields[name];
         const text = isJsonObject(value) ? value.name : value;
-        return typeof text === "string" && text.toLowerCase().includes(needle);
+        return typeof text === "string" && containsText(text, needle);
       });
       if (!hit) continue;
     }

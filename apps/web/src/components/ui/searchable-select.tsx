@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import "./record-input.css";
 
 import { type ReactNode, useId, useState } from "react";
@@ -85,9 +86,9 @@ export function SearchableSelect<T extends object>({
   const [query, setQuery] = useState("");
   const labelId = useId();
   const valueId = useId();
-  const needle = query.trim().toLowerCase();
+  const needle = foldCase(query.trim());
   const visible = needle
-    ? options.filter((option) => optionText(option).toLowerCase().includes(needle))
+    ? options.filter((option) => foldCase(optionText(option)).includes(needle))
     : options;
   const selectedVisible = visible.some((option) => optionKey(option) === selectedKey);
   /** A plain ListBox does not dismiss its overlay, so the choice closes it here. */

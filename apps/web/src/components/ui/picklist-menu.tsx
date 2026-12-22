@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { type ReactNode, useRef, useState } from "react";
 import {
   Dialog,
@@ -68,9 +69,7 @@ export function PicklistMenu({
   const filtered = sections
     .map((group) => ({
       ...group,
-      options: group.options.filter((option) =>
-        option.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-      ),
+      options: group.options.filter((option) => foldCase(option.label).includes(foldCase(query))),
     }))
     .filter((group) => group.options.length);
   const selected = all.find((option) => option.value === value);

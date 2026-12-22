@@ -13,7 +13,11 @@ export function notesCardBody(
     | "Cases"
     | "Solutions"
     | "Quotes"
-    | "Invoices",
+    | "Invoices"
+    | "Products"
+    | "Tasks"
+    | "Events"
+    | "Calls",
 ): NonNullable<RelatedListDefinition["renderBody"]> {
   return ({ record, recordPath }) =>
     record

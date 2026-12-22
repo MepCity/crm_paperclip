@@ -4,9 +4,10 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { resetPreferenceStoreForTests } from "@/lib/preferences";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { recordListContextKey } from "@/lib/records/record-list-context";
 import { accountsListPageConfig } from "@/modules/accounts/list-config";
 import { contactsListPageConfig } from "@/modules/contacts/list-config";
@@ -157,6 +158,7 @@ afterEach(() => {
   navigation.params = new URLSearchParams();
   resetPreferenceStoreForTests();
   sessionStorage.clear();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -508,8 +510,9 @@ describe("ModuleListScreen", () => {
       expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeTruthy();
       expect(listSpy.mock.calls.at(-1)?.[1]?.page).toBe(1);
     });
-    // Simulate navigating to page 2 while the filter is applied
-    navigation.params = new URLSearchParams("page=2");
+    // Simulate navigating to page 2 while the filter is applied (its key stays in the address)
+    navigation.params = new URLSearchParams(navigation.params);
+    navigation.params.set("page", "2");
     navigation.push.mockClear();
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />);
     await waitFor(() => {
@@ -549,8 +552,9 @@ describe("ModuleListScreen", () => {
       expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeTruthy();
       expect(listSpy.mock.calls.at(-1)?.[1]?.page).toBe(1);
     });
-    // Simulate navigating to page 2 while the filter is applied
-    navigation.params = new URLSearchParams("page=2");
+    // Simulate navigating to page 2 while the filter is applied (its key stays in the address)
+    navigation.params = new URLSearchParams(navigation.params);
+    navigation.params.set("page", "2");
     navigation.push.mockClear();
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />);
     await waitFor(() => {
@@ -564,6 +568,79 @@ describe("ModuleListScreen", () => {
       expect(listSpy.mock.calls.at(-1)?.[1]?.page).toBe(1);
     });
     expect(navigation.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes the address at once when the list stays on its own page", async () => {
+    navigation.params = new URLSearchParams();
+    navigation.push.mockClear();
+    const records = createFixtureRecordService(ctx);
+    const config = await leadsConfigWithFilters(records);
+    const user = userEvent.setup();
+    const listPath = config.paths.defaultList(ctx.orgSlug, config.module);
+    window.history.replaceState(null, "", listPath);
+    try {
+      render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />, {
+        wrapper: wrapper(createClientRecordService(records, { listUsers: async () => [] })),
+      });
+      await user.click(await screen.findByRole("checkbox", { name: "Company" }));
+      await user.type(screen.getByRole("textbox", { name: "Company value" }), "Example");
+      await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+      await waitFor(() => expect(window.location.search).toContain("filter="));
+      expect(navigation.push).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("restores the applied filter and its panel row from the address after a reload", async () => {
+    navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
+    const records = createFixtureRecordService(ctx);
+    const config = await leadsConfigWithFilters(records);
+    const listSpy = vi.spyOn(records, "list");
+    const options = {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    };
+    const user = userEvent.setup();
+    const screenElement = () => (
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />
+    );
+    const first = render(screenElement(), {
+      wrapper: wrapper(createClientRecordService(records, options)),
+    });
+    await user.click(await screen.findByRole("checkbox", { name: "Company" }));
+    await user.type(screen.getByRole("textbox", { name: "Company value" }), "Example");
+    await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeTruthy());
+    const filters = listSpy.mock.calls.at(-1)?.[1]?.filters;
+    const address = navigation.params.toString();
+    expect(address).toContain("filter=");
+    expect(address).toContain("sort_by=Company");
+    expect(address).not.toContain("Example");
+
+    // A reload: everything but the address and the session storage is gone.
+    first.unmount();
+    listSpy.mockClear();
+    const second = render(screenElement(), {
+      wrapper: wrapper(createClientRecordService(records, options)),
+    });
+    await screen.findByRole("table", { name: "Records" });
+    expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toEqual(filters);
+    expect((screen.getByRole("textbox", { name: "Company value" }) as HTMLInputElement).value).toBe(
+      "Example",
+    );
+
+    // The back button: the previous address had no filter.
+    navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
+    second.rerender(screenElement());
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeUndefined());
+    expect(screen.queryByRole("textbox", { name: "Company value" })).toBeNull();
+    // And forward again.
+    navigation.params = new URLSearchParams(address);
+    second.rerender(screenElement());
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toEqual(filters));
+    expect((screen.getByRole("textbox", { name: "Company value" }) as HTMLInputElement).value).toBe(
+      "Example",
+    );
   });
 
   it("keeps applied criteria when one of multiple selected checkboxes is unchecked", async () => {
@@ -652,6 +729,9 @@ describe("ModuleListScreen", () => {
       expect(screen.getByRole("table", { name: "Records" })).toBeTruthy();
     });
     await selectFirstFixtureRecordOnCurrentListPage(records, listSpy, user);
+    // Choosing another view opens its own address, which carries no filter key.
+    navigation.params = new URLSearchParams(navigation.params);
+    navigation.params.delete("filter");
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="converted-leads" />);
     await waitFor(() => {
       const query = listSpy.mock.calls.at(-1)?.[1];
@@ -1824,6 +1904,91 @@ it("offers an effective custom column and filters retired fields without editing
   await screen.findByRole("columnheader", { name: /Custom Text/ });
   const originalView = await getView.mock.results[0]?.value;
   expect(originalView?.columns).not.toContain("Custom_Text");
+});
+
+it.each([
+  {
+    config: leadsListPageConfig,
+    works: ["Create Task", "Change Owner", "Cadences", "Add to Campaigns", "Mass Convert"],
+    absent: [],
+  },
+  {
+    config: accountsListPageConfig,
+    works: ["Create Task", "Change Owner", "Cadences"],
+    absent: ["Mass Convert", "Add to Campaigns"],
+  },
+  {
+    config: meetingsListPageConfig,
+    works: ["Change Owner", "Delete"],
+    absent: ["Mass Convert", "Add to Campaigns", "Create Task", "Cadences", "Mail Merge"],
+  },
+])("offers only fitting actions for selected $config.module", async ({ config, works, absent }) => {
+  const user = userEvent.setup();
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
+  render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />, {
+    wrapper: wrapper(service),
+  });
+  await screen.findByRole("table", { name: "Records" });
+  const [first] = tableRowSelectCheckboxes().slice(1);
+  if (!first) throw new Error("Expected a row.");
+  await user.click(first);
+  expect(screen.getByRole("button", { name: "Tags" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  for (const name of works)
+    expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBeNull();
+  for (const name of absent) expect(screen.queryByRole("menuitem", { name })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Run Macro" }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+});
+
+it("keeps the chosen columns of a view after a reload", async () => {
+  const user = userEvent.setup();
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
+  const open = () =>
+    render(
+      <PreferenceProvider orgSlug={ctx.orgSlug} userId={ctx.userId}>
+        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />
+      </PreferenceProvider>,
+      { wrapper: wrapper(service) },
+    );
+  open();
+  await screen.findByRole("table", { name: "Records" });
+  expect(screen.queryByRole("columnheader", { name: /^Fax/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "View Settings" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Manage Columns" }));
+  const dialog = await screen.findByRole("dialog", { name: "Manage Columns Leads" });
+  await user.click(within(dialog).getByRole("checkbox", { name: "Fax" }));
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  await screen.findByRole("columnheader", { name: /^Fax/ });
+
+  cleanup();
+  resetPreferenceStoreForTests(); // drops the memory copy, as a reload does
+  open();
+  expect(await screen.findByRole("columnheader", { name: /^Fax/ })).toBeTruthy();
+});
+
+it("tells to select records when a mass action is chosen without a selection", async () => {
+  const user = userEvent.setup();
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
+  render(
+    <ToastProvider>
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} />
+    </ToastProvider>,
+    { wrapper: wrapper(service) },
+  );
+  await screen.findByRole("table", { name: "Records" });
+  for (const name of ["Mass Transfer", "Mass Delete", "Mass Update", "Add to Campaigns"]) {
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(screen.getByRole("menuitem", { name }));
+  }
+  expect(await screen.findAllByText("Select records first")).toHaveLength(4);
 });
 
 it("opens View Settings and the column dialog on a screen with the inventory chrome", async () => {

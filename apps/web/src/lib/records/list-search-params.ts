@@ -11,6 +11,8 @@ export interface ListSearchState {
   perPage: ListPerPage;
   sortBy: string | null;
   sortOrder: "asc" | "desc" | null;
+  /** Key of the applied filter in `list-filter-state`; absent or null means unfiltered. */
+  filter?: string | null;
 }
 
 function parsePositiveInt(raw: string | null, fallback: number): number {
@@ -52,6 +54,7 @@ export function parseListSearchParams(
       : normalizePerPage(perPageFallback),
     sortBy: sortBy && sortBy.length > 0 ? sortBy : null,
     sortOrder: sortBy ? (sortOrder ?? "asc") : null,
+    ...(params.get("filter") ? { filter: params.get("filter") } : {}),
   };
 }
 
@@ -63,6 +66,7 @@ export function searchParamsFromListState(state: ListSearchState): URLSearchPara
     params.set("sort_by", state.sortBy);
     params.set("sort_order", state.sortOrder ?? "asc");
   }
+  if (state.filter) params.set("filter", state.filter);
   return params;
 }
 

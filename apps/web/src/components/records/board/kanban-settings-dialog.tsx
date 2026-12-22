@@ -1,6 +1,7 @@
 "use client";
 
 import { ValidationError } from "@crm/core/errors";
+import { foldCase } from "@crm/core/text";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -107,7 +108,7 @@ function SettingsContent({
   const available = fieldOptions.filter(
     (field) =>
       !input.fields.includes(field.apiName) &&
-      adapter.getNamedLabel(field.label).toLowerCase().includes(search.trim().toLowerCase()),
+      foldCase(adapter.getNamedLabel(field.label)).includes(foldCase(search.trim())),
   );
   const selected = input.fields.flatMap((apiName) => {
     const field = fieldOptions.find((option) => option.apiName === apiName);

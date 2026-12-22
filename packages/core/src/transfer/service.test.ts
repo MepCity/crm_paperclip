@@ -456,10 +456,10 @@ describe("CSV export", () => {
   it("rejects hidden fields including exclusions and rechecks visibility at download", async () => {
     const s = setup();
     await expect(
-      s.service.runExport(s.ctx, { module: "Leads", fields: { include: ["First_Name"] } }),
+      s.service.runExport(s.ctx, { module: "Leads", fields: { include: ["Converted_Account"] } }),
     ).rejects.toMatchObject({ code: "field_not_allowed" });
     await expect(
-      s.service.runExport(s.ctx, { module: "Leads", fields: { exclude: ["First_Name"] } }),
+      s.service.runExport(s.ctx, { module: "Leads", fields: { exclude: ["Converted_Account"] } }),
     ).rejects.toMatchObject({ code: "field_not_allowed" });
     const job = await s.service.runExport(s.ctx, {
       module: "Accounts",
@@ -1159,6 +1159,55 @@ describe("picklist round trip", () => {
     expect(mapped).toContain("Lead_Source");
     expect(mapped).toContain("Email");
   });
+});
+
+describe("export and import round trip", () => {
+  it.each(["Leads", "Contacts"] as const)(
+    "%s come back from their own export with the suggested mapping",
+    async (module) => {
+      const s = setup();
+      const input = {
+        Salutation: "Mr.",
+        First_Name: "Işıl",
+        Last_Name: "Örnek Yılmaz",
+        Email: "own-export@example.test",
+        ...(module === "Leads" ? { Company: "Synthetic Company" } : {}),
+      };
+      const created = await s.records.create(module, input);
+      const exported = await s.service.runExport(s.ctx, {
+        module,
+        fields: "all",
+        ids: [created.id],
+      });
+      const { body } = await s.service.downloadExport(s.ctx, exported.id);
+      await s.records.delete(module, [created.id]);
+
+      const preview = await s.service.previewImport(s.ctx, module, {
+        name: "own.csv",
+        charset: "UTF-8",
+        bytes: new TextEncoder().encode(body),
+      });
+      const job = await s.service.runImport(s.ctx, module, preview.uploadId, {
+        mode: "add",
+        ignoreEmptyOnUpdate: false,
+        mapping: preview.suggestedMapping,
+        defaults: [],
+      });
+      expect(job.rows.filter((row) => row.outcome !== "warning")).toEqual([]);
+      expect(job.counts).toMatchObject({ created: 1, updated: 0, skipped: 0, errors: 0 });
+      const view = (await s.records.listViews(module)).find((item) => item.isDefault);
+      const { records } = await s.records.list(module, {
+        viewId: view?.id ?? "",
+        page: 1,
+        perPage: 10,
+        filters: { field: "Email", comparator: "equal", value: input.Email },
+      });
+      expect(records[0]?.fields).toMatchObject({
+        ...input,
+        Full_Name: created.fields.Full_Name,
+      });
+    },
+  );
 });
 
 describe("source stage fidelity", () => {

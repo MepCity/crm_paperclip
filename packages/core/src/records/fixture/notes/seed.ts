@@ -11,10 +11,12 @@ import { generateFixtureSolutions } from "../solutions/seed";
 import { generateFixtureTasks } from "../tasks/seed";
 import { notesMetadata, notesParentModules } from "./metadata";
 
-/** Quotes and Invoices accept notes but start without seeded ones. */
+/** Quotes, Invoices and Products accept notes but start without seeded ones. */
 const seedParentModules = notesParentModules.filter(
-  (module): module is Exclude<(typeof notesParentModules)[number], "Quotes" | "Invoices"> =>
-    module !== "Quotes" && module !== "Invoices",
+  (
+    module,
+  ): module is Exclude<(typeof notesParentModules)[number], "Quotes" | "Invoices" | "Products"> =>
+    module !== "Quotes" && module !== "Invoices" && module !== "Products",
 );
 
 const parentGenerators = {

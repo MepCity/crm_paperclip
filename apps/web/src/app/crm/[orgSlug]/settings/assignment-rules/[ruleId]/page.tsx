@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { assignmentReadPort } from "@/lib/definitions/automation";
@@ -14,6 +15,7 @@ export default async function AssignmentRuleDetailPage({
   const { orgSlug, ruleId } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   const result = await assignmentReadPort().get(ctx, { kind: "assignment", id: ruleId });
+  if (!result.ok && result.error.code === "not_found") notFound();
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />

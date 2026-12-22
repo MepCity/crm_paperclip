@@ -129,6 +129,22 @@
     "deleteAttachment": "Delete Attachment",
     "deleteAttachmentMessage": "Are you sure you want to delete this attachment?"
   },
+  "bulk": {
+    "notAvailable": "Not available yet",
+    "selectFirst": "Select records first",
+    "selectFirstHelp": "Tick the records in the list, then choose {action}.",
+    "createTask": "Create Task",
+    "taskHelp": "{count, plural, one {One task will be created for the selected record.} other {One task will be created for each of the # selected records.}}",
+    "tasksCreated": "{count, plural, one {# task created.} other {# tasks created.}}",
+    "subject": "Subject",
+    "dueDate": "Due Date",
+    "priority": "Priority",
+    "convertHelp": "{count, plural, one {The selected lead becomes a contact and an account.} other {The # selected leads become contacts and accounts.}} An existing account with the same name is used.",
+    "convertDeal": "Create a new Deal for each lead",
+    "converted": "{count, plural, one {# lead converted.} other {# leads converted.}}",
+    "progress": "{count} of {total} done",
+    "failed": "{count} of {total} records failed. The others were saved."
+  },
   "convert": {
     "title": "Convert Lead",
     "account": "Account",

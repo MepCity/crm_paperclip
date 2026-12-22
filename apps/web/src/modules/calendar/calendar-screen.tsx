@@ -1,6 +1,7 @@
 "use client";
 
 import { zonedDay } from "@crm/core/format";
+import { foldCase } from "@crm/core/text";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -93,7 +94,7 @@ export function CalendarScreen({
           { key: "mine", label: t("modules.calendar.myCalendar") },
           { key: "all", label: t("modules.calendar.allUsers") },
         ]
-          .filter((item) => item.label.toLowerCase().includes(search.toLowerCase()))
+          .filter((item) => foldCase(item.label).includes(foldCase(search)))
           .map((item) => (
             <Button
               key={item.key}

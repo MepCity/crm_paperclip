@@ -10,6 +10,7 @@ import {
   MAX_RELATED_MODULE_CRITERIA,
   MAX_RELATED_MODULE_FILTERS,
 } from "@crm/core/records/related-module-filters";
+import { foldCase } from "@crm/core/text";
 import {
   type RefObject,
   useCallback,
@@ -188,7 +189,7 @@ function SelectFieldMenu({
     return () => document.removeEventListener("mousedown", outside);
   }, [anchorRef, onClose]);
   const visible = fields.filter(
-    (entry) => entry.field && entry.label.toLowerCase().includes(query.toLowerCase()),
+    (entry) => entry.field && foldCase(entry.label).includes(foldCase(query)),
   );
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the menu from its search box.

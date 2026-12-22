@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import {
@@ -105,8 +106,8 @@ export function UsersScreen({
   };
   const visible = users.filter((u) => {
     if (filter === "admin" && u.role !== "admin") return false;
-    const q = query.trim().toLowerCase();
-    return !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+    const q = foldCase(query.trim());
+    return !q || foldCase(u.name).includes(q) || foldCase(u.email).includes(q);
   });
   const selected =
     users.find((u) => u.userId === selectedId) ??

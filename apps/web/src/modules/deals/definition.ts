@@ -52,7 +52,6 @@ export const dealsScreenDefinition: ModuleScreenDefinition = {
     headerCurrency: true,
     hasPortrait: false,
     recordNavigation: false,
-    addTags: { label: "Add Tags" },
     headerCommands: [{ id: "send-email", label: "Send Email", variant: "primary" }],
     businessCard: buildDealsBusinessCardFields,
     sections: buildDealsDetailSections,

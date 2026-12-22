@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { ArrowDown, Search, X } from "lucide-react";
 import { useCallback, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -39,14 +40,14 @@ export function SetupScreen({
   const itemLabel = useCallback((item: SetupLinkItem) => getItemLabel(item, t), [t]);
 
   const filteredCategories = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
+    const trimmed = foldCase(query.trim());
     if (!trimmed) return categories;
 
     return categories
       .map((cat) => {
         const title = categoryTitle(cat);
         const titleMatches =
-          title.toLowerCase().includes(trimmed) || cat.title.toLowerCase().includes(trimmed);
+          foldCase(title).includes(trimmed) || foldCase(cat.title).includes(trimmed);
         if (titleMatches) {
           return cat;
         }
@@ -54,8 +55,8 @@ export function SetupScreen({
         const matchingItems = cat.items.filter((item) => {
           const label = itemLabel(item);
           const labelMatches =
-            label.toLowerCase().includes(trimmed) || item.label.toLowerCase().includes(trimmed);
-          const aliasMatches = item.aliases?.some((a) => a.toLowerCase().includes(trimmed));
+            foldCase(label).includes(trimmed) || foldCase(item.label).includes(trimmed);
+          const aliasMatches = item.aliases?.some((a) => foldCase(a).includes(trimmed));
           return labelMatches || aliasMatches;
         });
 

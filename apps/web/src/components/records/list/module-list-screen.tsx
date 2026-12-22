@@ -28,6 +28,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import type { MenuAction } from "@/components/ui/menu";
+import { toast } from "@/components/ui/toast";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -44,10 +45,12 @@ import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
+import { CreateTasksDialog } from "./create-tasks-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
 import type { FilterGroup } from "./filter-panel";
 import { FilterPanel } from "./filter-panel";
 import { ListToolbar } from "./list-toolbar";
+import { MassConvertDialog } from "./mass-convert-dialog";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
 import { useCustomViewModal } from "./module-list-custom-view";
@@ -78,6 +81,13 @@ import {
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
+import {
+  type AppliedListFilter,
+  hasPanelFilter,
+  NO_LIST_FILTER,
+  readListFilter,
+  writeListFilter,
+} from "@/lib/records/list-filter-state";
 import {
   appliedSortFromState,
   LIST_PAGE_DEFAULT,
@@ -173,8 +183,6 @@ export interface ModuleListScreenConfig {
   rowEditLink?: boolean;
   rowTools?: readonly ("edit" | "ellipsis" | "note")[];
   /** Screen inventory absent from field metadata; omitted for the original Leads screen. */
-  /** Selection bar Tags adds tags to the selected records (Solutions, Cases). */
-  selectionTags?: boolean;
   inventory?: {
     actions: readonly Omit<MenuAction, "onAction">[];
     createItems?: readonly MenuAction[];
@@ -200,6 +208,20 @@ export interface ModuleListScreenConfig {
 }
 
 const MAX_EXPORT_SELECTION = 500;
+
+/** Panel rows that are ticked for an applied filter. */
+function activeFilterItemIds(applied: AppliedListFilter, groups: readonly FilterGroup[]): string[] {
+  const systemRow = (kind: "activities" | "campaigns", fallback: string) =>
+    groups.flatMap((group) => group.items).find((item) => item.systemEditor === kind)?.id ??
+    fallback;
+  return [
+    ...applied.filters.map((filter) => filter.itemId),
+    ...(applied.activity ? [systemRow("activities", "Activities")] : []),
+    ...(applied.campaign ? [systemRow("campaigns", "Campaigns")] : []),
+    ...Object.keys(applied.systemDrafts),
+    ...Object.keys(applied.relatedDrafts),
+  ];
+}
 
 function isTransferModule(module: string): module is (typeof TRANSFER_MODULES)[number] {
   return (TRANSFER_MODULES as readonly string[]).includes(module);
@@ -285,26 +307,29 @@ function ModuleListScreenLoaded({
     : "table";
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [filterSelection, setFilterSelection] = useState<string[]>([]);
-  const [appliedFilters, setAppliedFilters] = useState<AppliedFilter[]>([]);
-  const [appliedCriteria, setAppliedCriteria] = useState<Criteria | undefined>(undefined);
-  const [appliedActivityFilter, setAppliedActivityFilter] = useState<ActivityFilterValue | null>(
-    null,
+  // The address owns the applied filter, so reload, back and "back to list" restore it.
+  const filterKey = searchState.filter ?? null;
+  const applied = useMemo(
+    () => readListFilter(orgSlug, config.module, viewId, filterKey),
+    [orgSlug, config.module, viewId, filterKey],
   );
-  const [appliedCampaignFilter, setAppliedCampaignFilter] = useState<CampaignFilterValue | null>(
-    null,
+  const appliedCriteria = useMemo(
+    () =>
+      panelFiltersToCriteria(
+        applied.filters.map((row) => ({
+          field: row.itemId,
+          operatorId: row.operatorId,
+          value: row.value,
+          daysUnit: row.daysUnit,
+        })),
+      ),
+    [applied],
   );
-  const [appliedSystemFilters, setAppliedSystemFilters] = useState<SystemFiltersValue | null>(null);
-  const [appliedRelatedModules, setAppliedRelatedModules] = useState<RelatedModuleFilter[] | null>(
-    null,
-  );
-  const [appliedRelatedDrafts, setAppliedRelatedDrafts] = useState<
-    Record<string, RelatedModuleDraft>
-  >({});
-  const [appliedSystemDrafts, setAppliedSystemDrafts] = useState<Record<string, SystemFilterDraft>>(
-    {},
-  );
-  const [letter, setLetter] = useState<string | null>(null);
+  const appliedItemIds = () => activeFilterItemIds(applied, config.filterGroups);
+  const [filterSelection, setFilterSelection] = useState<string[]>(appliedItemIds);
+  // Bumped when the filter changes from outside the panel, to seed its editors again.
+  const [panelSeed, setPanelSeed] = useState(0);
+  const panelFilterKey = useRef(filterKey);
   const [filterApplyError, setFilterApplyError] = useState<string | null>(null);
   const [acceptedListSnapshot, setAcceptedListSnapshot] = useState<{
     list: ListResult;
@@ -322,6 +347,8 @@ function ModuleListScreenLoaded({
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
   const [campaignsOpen, setCampaignsOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
+  const [createTasksOpen, setCreateTasksOpen] = useState(false);
+  const [massConvertOpen, setMassConvertOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
   const deleteRecords = useDeleteRecords(config.module);
@@ -334,12 +361,12 @@ function ModuleListScreenLoaded({
   // biome-ignore format: preserve line numbers
   const { onNewView, onEditView, modalElement } = useCustomViewModal({ config, orgSlug, currentUserId, isAdmin, view, views: viewsQuery.data, moduleFields: moduleQuery.data?.fields });
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [selectedColumns, setSelectedColumns] = useState<{
-    viewId: string;
-    names: string[];
-  } | null>(null);
-  const columnApiNames =
-    selectedColumns?.viewId === viewId ? selectedColumns.names : (view?.columns ?? []);
+  // The person's own column choice for this view, as comma-separated field names.
+  const [savedColumns, setSavedColumns] = usePreference(`list.columns.${viewId}`, "");
+  const columnApiNames = useMemo(
+    () => (savedColumns ? savedColumns.split(",") : (view?.columns ?? [])),
+    [savedColumns, view?.columns],
+  );
   const sortFields = useMemo(
     () => resolveSortFieldLabels(config, moduleQuery.data?.fields ?? []),
     [config, moduleQuery.data?.fields],
@@ -349,28 +376,31 @@ function ModuleListScreenLoaded({
     [sortFields],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a view change resets the panel
   useEffect(() => {
     if (priorViewId.current === viewId) return;
     priorViewId.current = viewId;
-    setAppliedFilters([]);
-    setAppliedCriteria(undefined);
-    setAppliedActivityFilter(null);
-    setAppliedCampaignFilter(null);
-    setAppliedSystemFilters(null);
-    setAppliedSystemDrafts({});
-    setAppliedRelatedModules(null);
-    setAppliedRelatedDrafts({});
-    setLetter(null);
-    setFilterSelection([]);
+    panelFilterKey.current = filterKey;
+    setFilterSelection(appliedItemIds());
     setFilterApplyError(null);
     setSelectedIds([]);
     setAcceptedListSnapshot(null);
   }, [viewId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only an address change seeds the panel
+  useEffect(() => {
+    if (panelFilterKey.current === filterKey) return;
+    panelFilterKey.current = filterKey;
+    setFilterSelection(appliedItemIds());
+    setFilterApplyError(null);
+    setSelectedIds([]);
+    setPanelSeed((seed) => seed + 1);
+  }, [filterKey]);
+
   /** Panel criteria and the header's first-letter choice restrict the list together (Interim). */
   const listCriteria = useMemo(
-    () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, letter)]),
-    [appliedCriteria, config.linkField, letter],
+    () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, applied.letter)]),
+    [appliedCriteria, config.linkField, applied.letter],
   );
   const listQuery = useMemo(() => {
     if (columnApiNames.length === 0) return null;
@@ -382,17 +412,14 @@ function ModuleListScreenLoaded({
     return {
       ...base,
       ...(listCriteria ? { filters: listCriteria } : {}),
-      ...(appliedActivityFilter ? { activityFilter: appliedActivityFilter } : {}),
-      ...(appliedCampaignFilter ? { campaignFilter: appliedCampaignFilter } : {}),
-      ...(appliedSystemFilters ? { systemFilters: appliedSystemFilters } : {}),
-      ...(appliedRelatedModules ? { relatedModules: appliedRelatedModules } : {}),
+      ...(applied.activity ? { activityFilter: applied.activity } : {}),
+      ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
+      ...(applied.system ? { systemFilters: applied.system } : {}),
+      ...(applied.related ? { relatedModules: applied.related } : {}),
       ...(config.activityRibbon ? { includeActivitySummary: true } : {}),
     };
   }, [
-    appliedActivityFilter,
-    appliedCampaignFilter,
-    appliedSystemFilters,
-    appliedRelatedModules,
+    applied,
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
@@ -406,16 +433,13 @@ function ModuleListScreenLoaded({
     () => ({
       viewId,
       ...(listCriteria ? { filters: listCriteria } : {}),
-      ...(appliedActivityFilter ? { activityFilter: appliedActivityFilter } : {}),
-      ...(appliedCampaignFilter ? { campaignFilter: appliedCampaignFilter } : {}),
-      ...(appliedSystemFilters ? { systemFilters: appliedSystemFilters } : {}),
-      ...(appliedRelatedModules ? { relatedModules: appliedRelatedModules } : {}),
+      ...(applied.activity ? { activityFilter: applied.activity } : {}),
+      ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
+      ...(applied.system ? { systemFilters: applied.system } : {}),
+      ...(applied.related ? { relatedModules: applied.related } : {}),
     }),
     [
-      appliedActivityFilter,
-      appliedCampaignFilter,
-      appliedSystemFilters,
-      appliedRelatedModules,
+      applied,
       listCriteria,
       viewId,
     ],
@@ -550,7 +574,11 @@ function ModuleListScreenLoaded({
     const params = searchParamsFromListState(next);
     if (hasBoard && requestedPresentation) params.set("presentation", presentation);
     const href = withSearchParams(listBasePath, params);
-    router.push(href);
+    // The page reads the address in the browser. Staying on it needs no server round trip, during
+    // which the rows of the previous filter, sort or page would still be there to click.
+    if (window.location.pathname === new URL(href, window.location.href).pathname)
+      window.history.pushState(null, "", href);
+    else router.push(href);
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset selection when list context changes
@@ -589,8 +617,19 @@ function ModuleListScreenLoaded({
     refreshModuleListData();
   }
 
+  /** Stores the new filter and moves to its address, starting on page 1. */
+  function applyListFilter(next: AppliedListFilter) {
+    const key = writeListFilter(orgSlug, config.module, viewId, next);
+    panelFilterKey.current = key;
+    setFilterApplyError(null);
+    setSelectedIds([]);
+    if (key !== filterKey || searchState.page !== LIST_PAGE_DEFAULT) {
+      navigate({ ...searchState, page: LIST_PAGE_DEFAULT, filter: key });
+    }
+  }
+
   function applyPanelFilters(
-    applied: AppliedFilter[],
+    filters: AppliedFilter[],
     activityFilter?: ActivityFilterValue | null,
     campaignFilter?: CampaignFilterValue | null,
     systemFilters?: SystemFiltersValue | null,
@@ -598,79 +637,37 @@ function ModuleListScreenLoaded({
     relatedModules?: RelatedModuleFilter[] | null,
     relatedDrafts?: Record<string, RelatedModuleDraft>,
   ) {
-    const inputs = applied.map((row) => ({
-      field: row.itemId,
-      operatorId: row.operatorId,
-      value: row.value,
-      daysUnit: row.daysUnit,
-    }));
-    setFilterApplyError(null);
-    setAppliedFilters(applied);
-    setAppliedCriteria(panelFiltersToCriteria(inputs));
-    setAppliedActivityFilter(activityFilter ?? null);
-    setAppliedCampaignFilter(campaignFilter ?? null);
-    setAppliedSystemFilters(systemFilters ?? null);
-    setAppliedSystemDrafts(systemDrafts ?? {});
-    setAppliedRelatedModules(relatedModules ?? null);
-    setAppliedRelatedDrafts(relatedDrafts ?? {});
-    setSelectedIds([]);
-    if (searchState.page !== LIST_PAGE_DEFAULT) {
-      navigate({ ...searchState, page: LIST_PAGE_DEFAULT });
-    }
+    applyListFilter({
+      filters,
+      activity: activityFilter ?? null,
+      campaign: campaignFilter ?? null,
+      system: systemFilters ?? null,
+      systemDrafts: systemDrafts ?? {},
+      related: relatedModules ?? null,
+      relatedDrafts: relatedDrafts ?? {},
+      letter: applied.letter,
+    });
   }
 
   function clearPanelFilters() {
-    setAppliedFilters([]);
-    setAppliedCriteria(undefined);
-    setAppliedActivityFilter(null);
-    setAppliedCampaignFilter(null);
-    setAppliedSystemFilters(null);
-    setAppliedSystemDrafts({});
-    setAppliedRelatedModules(null);
-    setAppliedRelatedDrafts({});
-    setFilterApplyError(null);
-    setSelectedIds([]);
-    if (searchState.page !== LIST_PAGE_DEFAULT) {
-      navigate({ ...searchState, page: LIST_PAGE_DEFAULT });
-    }
+    applyListFilter({ ...NO_LIST_FILTER, letter: applied.letter });
   }
 
   function handleFilterSelectionChange(next: string[]) {
     setFilterSelection(next);
-    if (
-      next.length === 0 &&
-      (appliedCriteria !== undefined ||
-        appliedActivityFilter !== null ||
-        appliedCampaignFilter !== null ||
-        appliedSystemFilters !== null ||
-        appliedRelatedModules !== null)
-    ) {
-      clearPanelFilters();
-    }
+    if (next.length === 0 && hasPanelFilter(applied)) clearPanelFilters();
   }
 
   function handleFilterClear() {
-    if (
-      appliedCriteria === undefined &&
-      appliedActivityFilter === null &&
-      appliedCampaignFilter === null &&
-      appliedSystemFilters === null &&
-      appliedRelatedModules === null
-    ) {
-      clearPanelFilters();
-    }
+    if (!hasPanelFilter(applied)) clearPanelFilters();
   }
 
   /**
    * The header's letter choice is a criterion of its own; the panel keeps what it applied.
    * A new choice starts on page 1 and drops row selection, like applying a panel filter.
    */
-  function applyLetter(letterChoice: string | null) {
-    setLetter(letterChoice);
-    setSelectedIds([]);
-    if (searchState.page !== LIST_PAGE_DEFAULT) {
-      navigate({ ...searchState, page: LIST_PAGE_DEFAULT });
-    }
+  function applyLetter(letter: string | null) {
+    applyListFilter({ ...applied, letter });
   }
 
   function clearSelection() {
@@ -704,7 +701,7 @@ function ModuleListScreenLoaded({
   const listSettled = list.isSuccess && !list.isPlaceholderData && !list.isFetching;
   const countSettled = count.isSuccess && !count.isFetching;
   const hasActiveFilter =
-    listCriteria !== undefined || appliedActivityFilter !== null || appliedCampaignFilter !== null;
+    hasPanelFilter(applied) || applied.letter !== null;
   const awaitingFilteredPair =
     hasActiveFilter && !(listSettled && countSettled && !hasFilterValidationError);
   const useAcceptedSnapshot =
@@ -785,13 +782,25 @@ function ModuleListScreenLoaded({
     openSelectedMassAction(action);
   }
 
+  /**
+   * These rows work on ticked records, but the toolbar is replaced by the selection bar as soon
+   * as a record is ticked. So they tell where to find the action instead of doing nothing.
+   */
   function openSelectedMassAction(action: string) {
-    if (!["mass-transfer", "mass-update", "mass-delete", "campaigns"].includes(action)) return;
-    if (!selectionActive) return;
-    if (action === "campaigns" && campaignsModule) setCampaignsOpen(true);
-    if (action === "mass-transfer") setChangeOwnerOpen(true);
-    if (action === "mass-update") setMassUpdateOpen(true);
-    if (action === "mass-delete") openDeleteDialog();
+    const labels: Record<string, string> = {
+      "mass-transfer": t("records.actions.changeOwner"),
+      "mass-update": t("records.list.massUpdate"),
+      "mass-delete": t("common.actions.delete"),
+      "mass-convert": t("records.chrome.massConvert"),
+      campaigns: t("records.chrome.addCampaigns"),
+    };
+    const label = labels[action];
+    if (!label) return;
+    toast({
+      variant: "info",
+      title: t("records.bulk.selectFirst"),
+      message: t("records.bulk.selectFirstHelp", { action: label }),
+    });
   }
 
   const deleteTitle =
@@ -829,7 +838,6 @@ function ModuleListScreenLoaded({
     page > 1 && listBasePath ? withSearchParams(listBasePath, previousParams) : null;
   const nextHref = moreRecords && listBasePath ? withSearchParams(listBasePath, nextParams) : null;
 
-  const inert = () => {};
   // ADR 0017 §8: hidden, not disabled. No provider (isolated tests) = nothing gated.
   const flags = permissions?.modules[config.module];
   const allow = {
@@ -845,6 +853,8 @@ function ModuleListScreenLoaded({
     tags: permissions ? permissions.tools.tags : true,
     manageViews: permissions ? permissions.tools.manageViews : true,
     enrollCadence: flags?.enrollCadence ?? true,
+    convert: flags ? flags.convert : true,
+    createTask: permissions?.modules.Tasks?.create ?? true,
   };
   const toolbarActionAllowed = (id: string) =>
     (id !== "export" || allow.export) &&
@@ -855,6 +865,7 @@ function ModuleListScreenLoaded({
     (id !== "mass-update" || allow.massUpdate) &&
     (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
     (id !== "mass-transfer" || allow.changeOwner) &&
+    (id !== "mass-convert" || allow.convert) &&
     (id !== "drafts" || allow.create);
   const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter((item) =>
     toolbarActionAllowed(item.id),
@@ -882,52 +893,69 @@ function ModuleListScreenLoaded({
         ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
       ]
     : config.inventory?.createItems;
-  const allSelectionActions: MenuAction[] = [
-    { id: "run-macro", label: "Run Macro", onAction: inert },
-    { id: "create-task", label: "Create Task", onAction: inert },
-    {
-      id: "change-owner",
-      label: t("records.actions.changeOwner"),
-      onAction: ownerField ? () => setChangeOwnerOpen(true) : inert,
-    },
-    {
-      id: "cadences",
-      label: "Cadences",
-      onAction: ["Leads", "Contacts", "Deals"].includes(config.module)
-        ? () => setEnrollCadenceOpen(true)
-        : inert,
-    },
-    {
+  const isLeads = config.module === "Leads";
+  const isPerson = isLeads || config.module === "Contacts";
+  const isActivity = ["Tasks", "Events", "Calls"].includes(config.module);
+  const notAvailable = (id: string, label: string): MenuAction => ({
+    id,
+    label,
+    unavailableReason: t("records.bulk.notAvailable"),
+    onAction: () => {},
+  });
+  // Only rows that fit the module and the profile are drawn; `false` leaves a row out.
+  const selectionActions = [
+    notAvailable("run-macro", "Run Macro"),
+    !isActivity &&
+      allow.createTask && {
+        id: "create-task",
+        label: t("records.bulk.createTask"),
+        onAction: () => setCreateTasksOpen(true),
+      },
+    ownerField &&
+      allow.changeOwner && {
+        id: "change-owner",
+        label: t("records.actions.changeOwner"),
+        onAction: () => setChangeOwnerOpen(true),
+      },
+    ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) &&
+      allow.enrollCadence && {
+        id: "cadences",
+        label: "Cadences",
+        onAction: () => setEnrollCadenceOpen(true),
+      },
+    isPerson && {
       id: "add-to-campaigns",
       label: "Add to Campaigns",
-      onAction: campaignsModule ? () => setCampaignsOpen(true) : inert,
+      onAction: () => setCampaignsOpen(true),
     },
-    { id: "print-mailing-labels", label: "Print Mailing Labels", onAction: inert },
-    { id: "print-using-canvas", label: "Print Using Canvas", onAction: inert },
-    { id: "mail-merge", label: "Mail Merge", onAction: inert },
-    { id: "mass-convert", label: "Mass Convert", onAction: inert },
-    { id: "delete", label: t("common.actions.delete"), onAction: openDeleteDialog },
-    {
-      id: "export-selected",
-      label: exportSelectedTooLarge
-        ? t("records.transfer.exportSelectedMax", { max: MAX_EXPORT_SELECTION })
-        : t("records.transfer.exportSelected"),
-      isDisabled: exportSelectedTooLarge,
-      onAction: transferModule
-        ? () => {
-            setExportSelected([...pageSelectedIds]);
-            setExportOpen(true);
-          }
-        : inert,
-    },
-  ];
-  const hiddenSelectionActions = new Set<string>([
-    ...(allow.changeOwner ? [] : ["change-owner"]),
-    ...(allow.delete && allow.massDelete ? [] : ["delete"]),
-    ...(allow.export ? [] : ["export-selected"]),
-    ...(!["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) || !allow.enrollCadence ? ["cadences"] : []),
-  ]);
-  const selectionActions = allSelectionActions.filter((a) => !hiddenSelectionActions.has(a.id));
+    isPerson && notAvailable("print-mailing-labels", "Print Mailing Labels"),
+    notAvailable("print-using-canvas", "Print Using Canvas"),
+    !isActivity && notAvailable("mail-merge", "Mail Merge"),
+    isLeads &&
+      allow.convert && {
+        id: "mass-convert",
+        label: "Mass Convert",
+        onAction: () => setMassConvertOpen(true),
+      },
+    allow.delete &&
+      allow.massDelete && {
+        id: "delete",
+        label: t("common.actions.delete"),
+        onAction: openDeleteDialog,
+      },
+    transferModule &&
+      allow.export && {
+        id: "export-selected",
+        label: exportSelectedTooLarge
+          ? t("records.transfer.exportSelectedMax", { max: MAX_EXPORT_SELECTION })
+          : t("records.transfer.exportSelected"),
+        isDisabled: exportSelectedTooLarge,
+        onAction: () => {
+          setExportSelected([...pageSelectedIds]);
+          setExportOpen(true);
+        },
+      },
+  ].filter((action): action is MenuAction => Boolean(action));
   return (
     <div
       className="module-list-page"
@@ -956,9 +984,7 @@ function ModuleListScreenLoaded({
       />
       {selectionActive && presentation === "table" ? (
         <SelectionBar
-          laterInventory={Boolean(config.inventory)}
-          tagsEnabled={Boolean(config.selectionTags) && allow.tags}
-          onTags={config.selectionTags && allow.tags ? () => setSelectionTagsOpen(true) : undefined}
+          onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
           onMassUpdate={massUpdateFields.length > 0 && allow.massUpdate ? () => setMassUpdateOpen(true) : undefined}
@@ -981,10 +1007,7 @@ function ModuleListScreenLoaded({
           }
           filterOpen={filterOpen}
           onFilterChange={(open) => {
-            const activeIds = appliedFilters.map((filter) => filter.itemId);
-            if (appliedActivityFilter) activeIds.push("Activities");
-            activeIds.push(...Object.keys(appliedSystemDrafts));
-            setFilterSelection(activeIds);
+            setFilterSelection(appliedItemIds());
             setFilterOpen(open);
           }}
           onRefresh={presentation === "board" ? undefined : refreshView}
@@ -1000,6 +1023,10 @@ function ModuleListScreenLoaded({
           actions={toolbarActions?.map((item) => ({
             ...item,
             onAction: () => openToolbarAction(item.id),
+            // These modules have no list print page, so the row has nothing to open.
+            ...(item.id === "print" && !item.submenu
+              ? { unavailableReason: t("records.bulk.notAvailable") }
+              : {}),
             ...(item.id === "print" && item.submenu && supportsListPrint(config.module)
               ? {
                   submenu: item.submenu.map((child) =>
@@ -1062,6 +1089,27 @@ function ModuleListScreenLoaded({
           ownerField={ownerField}
           users={ownerOptions}
           onSuccess={clearSelection}
+        />
+      ) : null}
+      {createTasksOpen ? (
+        <CreateTasksDialog
+          module={config.module}
+          recordIds={pageSelectedIds}
+          onClose={() => setCreateTasksOpen(false)}
+          onDone={() => {
+            setCreateTasksOpen(false);
+            clearSelection();
+          }}
+        />
+      ) : null}
+      {massConvertOpen ? (
+        <MassConvertDialog
+          leadIds={pageSelectedIds}
+          onClose={() => setMassConvertOpen(false)}
+          onDone={() => {
+            setMassConvertOpen(false);
+            clearSelection();
+          }}
         />
       ) : null}
       {enrollCadenceOpen && ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) ? (
@@ -1129,23 +1177,23 @@ function ModuleListScreenLoaded({
           moduleLabel={pluralLabel}
           allFields={moduleQuery.data.fields.filter((field) => field.views.view)}
           selectedColumns={columns.map((field) => field.apiName)}
-          onSave={(names) => setSelectedColumns({ viewId, names })}
+          onSave={(names) => setSavedColumns(names.join(","))}
         />
       ) : null}
       <div className="module-list-body">
         {filterOpen ? (
           <FilterPanel
-            key={viewId}
+            key={`${viewId}:${panelSeed}`}
             timeZone={orgFormat.timeZone}
             title={filterTitle}
             searchLabel={t("records.filter.searchChoices")}
             searchPlaceholder={t("common.actions.search")}
             groups={filterGroups}
-            initialFilters={appliedFilters}
-            initialActivityFilter={appliedActivityFilter}
-            initialCampaignFilter={appliedCampaignFilter}
-            initialSystemDrafts={appliedSystemDrafts}
-            initialRelatedDrafts={appliedRelatedDrafts}
+            initialFilters={applied.filters}
+            initialActivityFilter={applied.activity}
+            initialCampaignFilter={applied.campaign}
+            initialSystemDrafts={applied.systemDrafts}
+            initialRelatedDrafts={applied.relatedDrafts}
             userOptions={users.data?.map((user) => ({ id: user.userId, label: user.name }))}
             selectedIds={filterSelection}
             onSelectionChange={handleFilterSelectionChange}
@@ -1166,10 +1214,10 @@ function ModuleListScreenLoaded({
               sort={appliedSort ?? undefined}
               perPage={searchState.perPage}
               conditions={{
-                ...(appliedActivityFilter ? { activityFilter: appliedActivityFilter } : {}),
-                ...(appliedCampaignFilter ? { campaignFilter: appliedCampaignFilter } : {}),
-                ...(appliedSystemFilters ? { systemFilters: appliedSystemFilters } : {}),
-                ...(appliedRelatedModules ? { relatedModules: appliedRelatedModules } : {}),
+                ...(applied.activity ? { activityFilter: applied.activity } : {}),
+                ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
+                ...(applied.system ? { systemFilters: applied.system } : {}),
+                ...(applied.related ? { relatedModules: applied.related } : {}),
               }}
             />
           ) : boardProps ? (
@@ -1210,11 +1258,11 @@ function ModuleListScreenLoaded({
               }}
               sortableFields={eligibleSortFields}
               onSortChange={applyColumnSort}
-              alphabet={{ value: letter, onChange: applyLetter }}
+              alphabet={{ value: applied.letter, onChange: applyLetter }}
               wrapText={wrapText}
               emptyMessage={emptyMessage}
               emptyContent={
-                config.zeroState && total === 0 && !hasActiveFilter && !letter && records.length === 0 ? (
+                config.zeroState && total === 0 && !hasActiveFilter && records.length === 0 ? (
                   <div data-part="zero-state" className="flex flex-col items-center justify-center p-8 text-center">
                     <p className="max-w-lg text-sm text-(--color-text-secondary) mb-6">
                       {config.zeroState.description}

@@ -17,8 +17,9 @@ const styles = {
     vertical: "flex flex-col gap-2",
     horizontal: "flex flex-row flex-wrap gap-4",
   },
+  // Contains the visually hidden input; see checkbox.tsx.
   option:
-    "flex w-fit cursor-default items-center gap-2 rounded-full outline-none " +
+    "relative flex w-fit cursor-default items-center gap-2 rounded-full outline-none " +
     "data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
   circle: "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border bg-surface",

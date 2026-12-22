@@ -1,17 +1,23 @@
 import { ATTACHMENT_CARD_MODULES, supportsAttachmentCard } from "@crm/core/attachments/modules";
 import { describe, expect, it } from "vitest";
 import { accountsRelatedLists } from "./accounts/accounts-related-lists";
+import { activityRelatedLists } from "./activity-related-lists";
 import { campaignsRelatedLists } from "./campaigns/campaigns-related-lists";
 import { casesRelatedLists } from "./cases/cases-related-lists";
 import { contactsRelatedLists } from "./contacts/contacts-related-lists";
 import { dealsRelatedLists } from "./deals/deals-related-lists";
 import { invoicesRelatedLists } from "./invoices/invoices-related-lists";
 import { createLeadsRelatedLists } from "./leads/leads-related-lists";
+import { productsRelatedLists } from "./products/products-related-lists";
 import { quotesRelatedLists } from "./quotes/quotes-related-lists";
 import { solutionsRelatedLists } from "./solutions/solutions-related-lists";
 import type { RelatedListDefinition } from "./types";
 
 describe("attachments card contract", () => {
+  it("calls carry notes only, as in the reference", () => {
+    expect(activityRelatedLists("Calls").map((card) => card.id)).toEqual(["notes"]);
+  });
+
   it("every supported module mounts the attachments card", () => {
     const listMap: Record<string, readonly RelatedListDefinition[]> = {
       Leads: createLeadsRelatedLists(),
@@ -23,6 +29,9 @@ describe("attachments card contract", () => {
       Solutions: solutionsRelatedLists,
       Quotes: quotesRelatedLists,
       Invoices: invoicesRelatedLists,
+      Products: productsRelatedLists,
+      Tasks: activityRelatedLists("Tasks"),
+      Events: activityRelatedLists("Events"),
     };
 
     for (const module of ATTACHMENT_CARD_MODULES) {

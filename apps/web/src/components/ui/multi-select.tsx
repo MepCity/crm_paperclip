@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import "./filter-control.css";
 import { useState } from "react";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
@@ -36,7 +37,7 @@ export function MultiSelect({
 }: MultiSelectProps) {
   const [query, setQuery] = useState("");
   const visible = options.filter((option) =>
-    `${option.label} ${option.detail ?? ""}`.toLowerCase().includes(query.toLowerCase()),
+    foldCase(`${option.label} ${option.detail ?? ""}`).includes(foldCase(query)),
   );
   const selectedLabel = options
     .filter((option) => value.includes(option.id))
