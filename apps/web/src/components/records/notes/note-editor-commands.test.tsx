@@ -86,7 +86,7 @@ describe("restoreSelection", () => {
 });
 
 // ---------------------------------------------------------------------------
-// applyNoteEditorCommand — styleWithCSS always called first
+// applyNoteEditorCommand — styleWithCSS always set first
 // ---------------------------------------------------------------------------
 
 describe("applyNoteEditorCommand", () => {
@@ -95,6 +95,12 @@ describe("applyNoteEditorCommand", () => {
     applyNoteEditorCommand(editor, "foreColor", "#f00");
     expect(fake).toHaveBeenCalledWith("styleWithCSS", false, "true");
     expect(fake).toHaveBeenCalledWith("foreColor", false, "#f00");
+  });
+
+  it("writes bold as a tag, because the stored note drops an inline font weight", () => {
+    const { editor, fake } = setup();
+    applyNoteEditorCommand(editor, "bold");
+    expect(fake).toHaveBeenCalledWith("styleWithCSS", false, "false");
   });
 
   // -------------------------------------------------------------------------

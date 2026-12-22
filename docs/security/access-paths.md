@@ -13,7 +13,7 @@ Scope: every server-side entry point that reads or writes CRM data, and the guar
 **Where `role === "admin"` is actually enforced (complete list):**
 - Members/invitations: `requireCurrentAdmin` (`packages/core/src/tenancy/index.ts:120`), used by `changeMemberRole` (:196), `removeMember` (:225), `createInvitation` (:292), `listInvitations` (:331), `revokeInvitation` (:347). It re-reads the membership inside the transaction.
 - Customization (fields/layouts/modules write): `packages/core/src/customization/service.ts:24,29` (`context.role !== "admin"` -> `ForbiddenError`).
-- Documents read gate: `apps/web/src/server/documents/access.ts:15` (admin passes; member passes via `documentsEnabled`, currently always true).
+- Documents: `documentCapabilities` (`apps/web/src/server/documents/access.ts`) for the profile, `DocumentStore` (`packages/core/src/documents/service.ts`) for each folder and file.
 - UI hints only (not enforcement): `apps/web/src/app/crm/[orgSlug]/settings/members/page.tsx:27`, `.../layout.tsx:25`, `.../workqueue/page.tsx:40`, `apps/web/src/components/records/list/module-list-screen.tsx:216,250` and `module-list-custom-view.tsx:32` (custom-view create/edit shown to admins; the matching API ops `createSharedView`/`patchSharedView`/`deleteSharedView` do not check the role).
 
 **HTTP wrapper.** `apiRoute` (`apps/web/src/lib/api/server.ts`): same-origin check on non-GET -> session -> `X-CRM-ORG` header (or `?org=` for download routes with `orgFromQuery`) -> `requireOrgContext` -> handler. `operationRoute` (`apps/web/src/lib/api/operation-route.ts`) and `transferRoute` (`apps/web/src/lib/api/transfer-route.ts`) are thin binders over it. `attachmentRoute` (`apps/web/src/server/attachments/wrapper.ts:17`) re-implements the same gate order by hand. `tagsBinRoute` (`apps/web/src/server/tags-bin/route.ts:31`) wraps `apiRoute`.
@@ -92,10 +92,10 @@ Through `operationRoute`; writes call `getCustomizationService(ctx)` which enfor
 ### 2.7 Chat — 19 handlers (`v2.2/chat/**`)
 `getChatService()` (`packages/core/src/chat/service.ts`) runs everything inside `withOrg` (RLS on `chat_*`). Guard: S + participant checks inside the service (O): conversation membership (`isCurrentMember`, :302), owner-only settings (:354), direct conversations immutable (:343). Routes: `conversations` GET/POST; `conversations/[id]` GET/PATCH; `…/members` POST, `…/members/[userId]` DELETE; `…/messages` GET/POST; `…/pin` PUT/DELETE; `…/read` POST; `messages/[id]` PATCH/DELETE; `messages/[id]/replies` GET/POST; `…/star` PUT/DELETE; `…/thread-read` POST; `contacts`, `mentions`, `presence`, `search`, `starred`, `sync`, `threads`. `contacts` lists all org members.
 
-### 2.8 Documents — 3 handlers (read-only)
-`v2.2/documents/folders`, `folders/[folderId]/items`, `items/[itemId]` GET -> `getDocumentsService` (`apps/web/src/server/documents/service.ts`) -> `canReadDocuments` (`access.ts:14`): admin passes, member passes via `documentsAccessSource` (interim: always true). Guard: S + capability stub (the one place a "profile enables module" seam already exists; ADR 0008 §2). `operationRoute` explicitly 404s `module=documents` (`operation-route.ts:13`).
+### 2.8 Documents (`v2.2/documents/**`)
+Every handler goes through `DocumentStore`, which reads the profile capability and the level on the item in the same transaction as the work (ADR 0008 Addendum B). `my*` and `att-*` ids are the reader's own record attachments (`server/documents/record-files.ts`). `operationRoute` explicitly 404s `module=documents` (`operation-route.ts:13`).
 
-### 2.9 Mail — 5 handlers
+### 2.9 Mail — 19 handlers
 | Entry point | Op | Guard |
 |---|---|---|
 | `v2.2/mail/conversations` GET | read inbox / per-record mail | S + mailbox owner (`server/mail/service.ts:68`) + `canReadRecord` for record-scoped reads |
@@ -103,6 +103,9 @@ Through `operationRoute`; writes call `getCustomizationService(ctx)` which enfor
 | `v2.2/mail/messages` POST | compose / send | S + mailbox owner (`server/mail/write.ts:50`) |
 | `v2.2/mail/messages/[id]/links` POST, DELETE | link/unlink mail to CRM record | S + owner |
 | `v2.2/mail/messages/[id]/sharing` PATCH | sharing | S + owner |
+| `v2.2/mail/drafts`, `[draftId]`, `[draftId]/attachments`, `[attachmentId]` | own drafts and their files | S + author in `MailDraftStore`; a linked record must be readable and its module's email permission granted |
+| `v2.2/settings/email_templates/**` GET, `render`, `favorite` | use templates | S + visibility in `EmailTemplateStore`; `render` reads the record through the record service |
+| `v2.2/settings/email_templates/**` other | manage templates, folders, sharing, preview | `manageTemplates` + the same visibility |
 
 ### 2.10 Server actions (RSC, `"use server"`) — 14 exported actions + 2 inline
 | Symbol | Op | Guard |
@@ -135,11 +138,11 @@ Automation rules (`packages/core/src/automation`) are read and changed only thro
 | Attachments | 2 | 4 | S only |
 | Customization/settings | 3 | 7 | 3 write bindings admin-checked, reads S |
 | Chat | 19 | ~32 | S + participant (O) |
-| Documents | 3 | 3 | S + capability stub |
-| Mail | 5 | 7 | S + mailbox owner (O) |
+| Documents | 13 | 18 | Profile capability + level per item |
+| Mail | 19 | 29 | S + mailbox owner (O); templates by visibility, drafts by author |
 | Server actions | 6 files | 14 + 2 inline | 4 admin, rest S/session |
 | Worker jobs | 2 | 2 | tenant re-check only |
-| **Total** | **72 `route.ts` files** | | |
+| **Total** | **86 `route.ts` files** | | |
 Unguarded beyond S (no module/record/field/owner/admin check): all of Records, Tags/Bin, Attachments, Import/Export (seam only), shared-view writes, Dashboards/Reports actions, settings pages — roughly **60 handlers / 80 method bindings**.
 
 ## 3. Choke points
@@ -165,7 +168,7 @@ Unguarded beyond S (no module/record/field/owner/admin check): all of Records, T
 - **Records:** every module that has an owner uses the field API name `Owner` (value = member user id, a string) and `Created_By`, `Modified_By`, `Created_Time`, `Modified_Time` as managed fields (`packages/core/src/records/fixture/metadata.ts:23,221`; `registry.ts:88-100,249`). Defaulting: `Owner` = `ctx.userId` on create (`fixture/index.ts:218,875`), inherited from the lead on conversion (`:1047`), validated against org members (`:492`), changed through `changeOwner` (`:1602`). Records live in memory in fixture state (JSON field bag), so **there is no database column and no index**. A DB-backed record store must add an indexed `owner_id` (and `created_by`) column per record table with `organization_id` leading composite indexes.
 - Modules without an `Owner` field in metadata (check per module before enforcing "owner" rules): notes, attachments and line items inherit the parent record; activity modules use `Owner` as well.
 - **Chat:** `chat_members.role = 'owner'`, `chat_conversations.created_by` (`packages/db/migrations/0007_chat.sql`).
-- **Mail:** `mailbox.ownerUserId` (in-memory repository, `server/mail/*`); documents: `space.ownerUserId` (`server/documents/service.ts:11`).
+- **Mail:** `mailbox.ownerUserId` (in-memory repository, `server/mail/*`); documents: `document_nodes.created_by` of the team folder.
 - **Tenancy:** `invitations.invited_by` (indexed by organisation+email, not by inviter).
 - **Definitions:** `report_definitions` and `assignment_shells` have `organization_id` only; check `packages/db/migrations/0006_definition_stores.sql` for any creator column (none used for access today).
 
@@ -183,7 +186,7 @@ Today almost nothing is gated on the client; `role` reaches the UI only as `isAd
 - Data source for the props: a new permissions payload alongside `OrgContext` (server) and a client hook (new); field flags can ride on the module metadata projection (`getModuleProjection`, `apps/web/src/lib/api/wire/customization.ts`).
 
 ## Findings to carry into ADR 0017
-1. Authorization today is membership + a two-value org role; only members management, customization writes and (stub) documents consult the role.
+1. Authorization today is membership + a two-value org role; only members management and customization writes consult the role.
 2. Records are queried in memory (stored since ADR 0020); the engine must be written as a decorator over `RecordService` and the query compiler, not as RLS, until a database record store exists.
 3. Every list/count/summarize/search/export/report path must share the row filter, or owner/sharing rules leak through aggregates.
 4. Bypass services listed in section 3 must be moved behind the engine in the same change.

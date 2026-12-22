@@ -8,10 +8,14 @@ import {
   type ActivityRelationPerson,
 } from "@/components/records/detail/activity-relation-panel";
 import { formatFieldValue } from "@/components/records/field-format";
+import { toast } from "@/components/ui/toast";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useModulePermission } from "@/lib/access/permissions";
 import { useModule, useRecord, useRecordList, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
+import { RecordCompose } from "./emails/compose/record-compose";
 import { resolveModuleScreenByApiName } from "./registry";
 
 function asRef(value: unknown): ModuleRecordReference | undefined {
@@ -37,6 +41,7 @@ function tabOf(module: string): string {
  * Meetings and Calls), read through the existing list endpoints.
  */
 export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; orgSlug: string }) {
+  const t = useUiTranslations();
   const orgFormat = useFormat();
   const personRef = asRef(record.fields.Who_Id) ?? asRef(record.fields.What_Id);
   const personQuery = useRecord(
@@ -44,6 +49,8 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
     personRef?.id ?? "",
   );
   const [selected, setSelected] = useState<string | null>(null);
+  const [emailTo, setEmailTo] = useState<string | null>(null);
+  const canSendEmail = useModulePermission(personRef?.module, "sendEmail");
   const fields = personQuery.data?.fields ?? {};
   const account = asRef(fields.Account_Name);
   const isCall =
@@ -127,21 +134,32 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
     };
   };
   return (
-    <ActivityRelationPanel
-      persons={persons}
-      selectedPersonId={selectedId}
-      onSelectPerson={setSelected}
-      deals={deals}
-      openActivities={{
-        tasks: groupOf("task"),
-        meetings: groupOf("meeting"),
-        calls: groupOf("call"),
-      }}
-      contactRecordPath={(id) =>
-        moduleRecordPath(orgSlug, tabOf(personRef?.module ?? "Contacts"), id)
-      }
-      accountRecordPath={(id) => moduleRecordPath(orgSlug, "Accounts", id)}
-      dealRecordPath={(id) => moduleRecordPath(orgSlug, "Deals", id)}
-    />
+    <>
+      {emailTo !== null && personRef ? (
+        <RecordCompose
+          record={{ module: personRef.module, id: personRef.id }}
+          recipient={{ address: emailTo }}
+          onClose={() => setEmailTo(null)}
+          onSent={() => toast({ variant: "success", title: t("modules.emails.sendSuccess") })}
+        />
+      ) : null}
+      <ActivityRelationPanel
+        onSendEmail={canSendEmail ? (person) => setEmailTo(person.email ?? "") : undefined}
+        persons={persons}
+        selectedPersonId={selectedId}
+        onSelectPerson={setSelected}
+        deals={deals}
+        openActivities={{
+          tasks: groupOf("task"),
+          meetings: groupOf("meeting"),
+          calls: groupOf("call"),
+        }}
+        contactRecordPath={(id) =>
+          moduleRecordPath(orgSlug, tabOf(personRef?.module ?? "Contacts"), id)
+        }
+        accountRecordPath={(id) => moduleRecordPath(orgSlug, "Accounts", id)}
+        dealRecordPath={(id) => moduleRecordPath(orgSlug, "Deals", id)}
+      />
+    </>
   );
 }

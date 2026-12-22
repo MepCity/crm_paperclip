@@ -125,7 +125,6 @@ menu present/absent, and all four arrow availability combinations.
 
 | Omitted control or content | Owning module / task |
 | --- | --- |
-| Send Email | M10, email inbox/calendar |
 | Convert | M4, Deals with Contacts and Accounts |
 | Add Related List, Links, Add Link | M11, customization |
 | Record detail page views / custom record page bottom strip | M11, customization |

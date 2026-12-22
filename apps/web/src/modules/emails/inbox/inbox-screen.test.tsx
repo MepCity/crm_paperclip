@@ -34,8 +34,9 @@ test("folder counts come from the model; switching clears the selected conversat
   expect(screen.getByRole("heading", { name: "Select a message" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Project overview/ })).toBeNull();
   expect(screen.getByRole("button", { name: /Planning summary/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Drafts 1" }));
-  expect(screen.getByRole("button", { name: /Follow-up questions/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Drafts 0" }));
+  // Drafts are the stored ones of this person, not mailbox messages.
+  expect(screen.queryByRole("button", { name: /Planning summary/ })).toBeNull();
 });
 
 test("only the last thread message starts open; earlier messages expand and collapse", () => {
@@ -76,7 +77,9 @@ test("empty folder and disconnected mailbox have distinct states", () => {
     />,
   );
   expect(screen.getByRole("heading", { name: "No mailbox connected" })).toBeTruthy();
-  expect(screen.queryByRole("navigation", { name: "Email folders" })).toBeNull();
+  // Drafts can be written without a mailbox, so the folders stay.
+  expect(screen.getByRole("button", { name: "Drafts 0" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Compose" })).toBeTruthy();
 });
 
 test("query selection is restricted to the selected folder and handles invalid values", () => {

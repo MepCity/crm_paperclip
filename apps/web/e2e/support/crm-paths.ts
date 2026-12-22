@@ -12,5 +12,4 @@ export {
   moduleTagsPath,
 } from "../../src/lib/crm-paths";
 
-// Not from the module definition: it loads the message catalogs, which Playwright cannot import.
-export const LEADS_MODULE = "Leads";
+export { LEADS_MODULE } from "../../src/modules/leads/list-config";

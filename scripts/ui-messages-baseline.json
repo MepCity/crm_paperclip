@@ -1009,7 +1009,7 @@
   },
   {
     "file": "apps/web/src/components/records/attachments/attachments-card-container.tsx",
-    "line": 41,
+    "line": 43,
     "column": 41,
     "hash": "0f45c019f4ff2765"
   },
@@ -1159,7 +1159,7 @@
   },
   {
     "file": "apps/web/src/components/records/attachments/use-attachments.ts",
-    "line": 173,
+    "line": 177,
     "column": 43,
     "hash": "9cbae3a2135e184e"
   },
@@ -1513,67 +1513,67 @@
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 60,
+    "line": 62,
     "column": 27,
     "hash": "b3a60e61a5233d05"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 61,
+    "line": 63,
     "column": 30,
     "hash": "bca705b63a3cf585"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 62,
+    "line": 64,
     "column": 27,
     "hash": "b73a5e2ca6458665"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 140,
+    "line": 143,
     "column": 18,
     "hash": "f2d6f282280807c8"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 145,
+    "line": 148,
     "column": 15,
     "hash": "295792b505b5a691"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 161,
+    "line": 164,
     "column": 29,
     "hash": "0d06623e0f35ddd1"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 171,
+    "line": 174,
     "column": 31,
     "hash": "5cdade423526da32"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 227,
+    "line": 232,
     "column": 56,
     "hash": "ccbc71b9028c6abd"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 234,
+    "line": 239,
     "column": 57,
     "hash": "c510f3fa8c8a90a0"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 248,
+    "line": 253,
     "column": 31,
     "hash": "c0cf0be0d5422316"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 276,
+    "line": 281,
     "column": 27,
     "hash": "c7634afcce2a39ab"
   },
@@ -4681,13 +4681,13 @@
   },
   {
     "file": "apps/web/src/modules/accounts/definition.ts",
-    "line": 66,
-    "column": 34,
+    "line": 65,
+    "column": 49,
     "hash": "5908bccf22118371"
   },
   {
     "file": "apps/web/src/modules/accounts/definition.ts",
-    "line": 85,
+    "line": 83,
     "column": 16,
     "hash": "b4b0d6b86e455ef3"
   },
@@ -5959,13 +5959,13 @@
   },
   {
     "file": "apps/web/src/modules/contacts/definition.ts",
-    "line": 63,
-    "column": 34,
+    "line": 62,
+    "column": 49,
     "hash": "5908bccf22118371"
   },
   {
     "file": "apps/web/src/modules/contacts/definition.ts",
-    "line": 80,
+    "line": 78,
     "column": 16,
     "hash": "b4b0d6b86e455ef3"
   },
@@ -6625,13 +6625,13 @@
   },
   {
     "file": "apps/web/src/modules/deals/definition.ts",
-    "line": 56,
-    "column": 34,
+    "line": 55,
+    "column": 49,
     "hash": "5908bccf22118371"
   },
   {
     "file": "apps/web/src/modules/deals/definition.ts",
-    "line": 74,
+    "line": 72,
     "column": 16,
     "hash": "b4b0d6b86e455ef3"
   },
@@ -6738,20 +6738,8 @@
     "hash": "d24f9918adf14063"
   },
   {
-    "file": "apps/web/src/modules/email-templates/email-templates-screen.tsx",
-    "line": 292,
-    "column": 36,
-    "hash": "ea713ecd8537f77e"
-  },
-  {
-    "file": "apps/web/src/modules/email-templates/email-templates-screen.tsx",
-    "line": 357,
-    "column": 36,
-    "hash": "c465e186dd7b0fd9"
-  },
-  {
     "file": "apps/web/src/modules/emails/compose/mail-compose.tsx",
-    "line": 228,
+    "line": 392,
     "column": 26,
     "hash": "8db71ed28b0f2f14"
   },
@@ -6781,7 +6769,7 @@
   },
   {
     "file": "apps/web/src/modules/emails/record-card/emails-record-card.tsx",
-    "line": 283,
+    "line": 274,
     "column": 68,
     "hash": "1b9f384c1436f607"
   },
@@ -7351,13 +7339,13 @@
   },
   {
     "file": "apps/web/src/modules/leads/definition.ts",
-    "line": 67,
+    "line": 66,
     "column": 22,
     "hash": "5cd425f518c2e59a"
   },
   {
     "file": "apps/web/src/modules/leads/definition.ts",
-    "line": 72,
+    "line": 71,
     "column": 28,
     "hash": "464c4ffd019e1e96"
   },

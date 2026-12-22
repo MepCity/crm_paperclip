@@ -13,9 +13,9 @@ export interface AttachSourceMenuProps {
   onAttach: (source: AttachSource) => void;
 }
 
-const SOURCES: { id: AttachSource; label: string; laterModule?: "M9" }[] = [
+const SOURCES: { id: AttachSource; label: string }[] = [
   { id: "upload", label: "Upload File" },
-  { id: "documents", label: "Documents", laterModule: "M9" },
+  { id: "documents", label: "Documents" },
   { id: "cloud", label: "Other Cloud Drives" },
   { id: "link", label: "Link (URL)" },
 ];
@@ -41,7 +41,7 @@ export function AttachSourceMenu({ onAttach }: AttachSourceMenuProps) {
         onAction={(key) => onAttach(String(key) as AttachSource)}
       >
         {SOURCES.map((s) => (
-          <MenuItem key={s.id} id={s.id} laterModule={s.laterModule}>
+          <MenuItem key={s.id} id={s.id}>
             {label(s.label)}
           </MenuItem>
         ))}

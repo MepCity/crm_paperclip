@@ -40,6 +40,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
+import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -70,6 +71,7 @@ import {
 import { recordNeighborsOnPage } from "@/lib/records/record-neighbors";
 import { openActivityCreate } from "@/modules/activity-add-new";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
@@ -180,6 +182,7 @@ export function RecordDetailScreen({
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
   const [headerConfirm, setHeaderConfirm] = useState<HeaderConfirmRequest | null>(null);
   const [headerConfirmBusy, setHeaderConfirmBusy] = useState(false);
   const [headerConfirmError, setHeaderConfirmError] = useState<string | null>(null);
@@ -426,6 +429,7 @@ export function RecordDetailScreen({
     ["Leads", "Contacts", "Accounts", "Deals"].includes(moduleApiName) &&
     (moduleFlags?.enrollCadence ?? true) &&
     canEdit;
+  const canSendEmail = moduleFlags?.sendEmail ?? true;
   const showTimeline = permissions ? permissions.tools.recordTimeline : true;
   const hiddenActionIds = new Set<string>([
     ...(canEdit ? [] : ["edit"]),
@@ -436,6 +440,7 @@ export function RecordDetailScreen({
     ...(canMerge ? [] : ["find-merge-duplicates"]),
     ...(canPrint ? [] : ["print-preview", "share"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
+    ...(canSendEmail ? [] : ["send-email"]),
   ]);
 
   const moreMenuGroups = rules.moreOptions({
@@ -675,6 +680,14 @@ export function RecordDetailScreen({
           recordIds={[recordId]}
         />
       ) : null}
+      {composeOpen ? (
+        <RecordCompose
+          record={{ module: moduleApiName, id: recordId }}
+          recipient={recordRecipient(displayRecord.fields)}
+          onClose={() => setComposeOpen(false)}
+          onSent={() => toast({ variant: "success", title: t("modules.emails.sendSuccess") })}
+        />
+      ) : null}
       <RecordPageFrame
         header={
           <RecordHeader
@@ -727,6 +740,10 @@ export function RecordDetailScreen({
               .filter((command) => !hiddenActionIds.has(command.id))
               .map((command): RecordCommand => {
                 const label = recordLabel(command.label);
+                if (command.id === "send-email") {
+                  const { id, variant } = command;
+                  return { id, label, variant, onPress: () => setComposeOpen(true) };
+                }
                 if (command.menu) {
                   return {
                     ...command,
@@ -747,7 +764,11 @@ export function RecordDetailScreen({
               .filter((group) => group.items.length > 0)
               .map((group) => ({
                 ...group,
-                items: group.items.map((item) => ({ ...item, label: recordLabel(item.label) })),
+                items: group.items.map((item) => ({
+                  ...item,
+                  label: recordLabel(item.label),
+                  ...(item.id === "send-email" ? { onAction: () => setComposeOpen(true) } : {}),
+                })),
               }))}
             moreLabel={t("records.actions.moreOptions")}
             previousLabel={t("records.detail.previousRecord")}

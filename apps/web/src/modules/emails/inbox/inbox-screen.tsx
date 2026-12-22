@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,9 +9,8 @@ import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import { fetchComposeMailboxes } from "../compose/http-port";
-import { MailCompose } from "../compose/mail-compose";
-import type { ComposeMailbox } from "../compose/port";
+import { DraftList, useDrafts } from "../compose/draft-list";
+import { RecordCompose } from "../compose/record-compose";
 import {
   type EmailAddress,
   type EmailFolder,
@@ -95,24 +94,10 @@ export function InboxScreen({
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const [deniedDismissed, setDeniedDismissed] = useState(false);
-  const [composeOpen, setComposeOpen] = useState(false);
-  const [mailboxes, setMailboxes] = useState<readonly ComposeMailbox[]>([]);
+  /** The open compose window: a new message or a stored draft. */
+  const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
   const [sent, setSent] = useState(false);
-
-  useEffect(() => {
-    if (!composeOpen) return;
-    let active = true;
-    void fetchComposeMailboxes()
-      .then((data) => {
-        if (active) setMailboxes(data);
-      })
-      .catch(() => {
-        if (active) setMailboxes([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [composeOpen]);
+  const drafts = useDrafts();
 
   const { folder, conversations, selected } = resolveInboxSelection(
     model,
@@ -143,15 +128,6 @@ export function InboxScreen({
         </div>
       </TopAlignedModal>
     );
-  if (!loadState && !model.connected) {
-    return (
-      <EmptyState
-        title={t("modules.emails.noMailboxConnected")}
-        description={t("modules.emails.noMailboxDesc")}
-      />
-    );
-  }
-
   const folderName = (id: string, fallback: string) => {
     switch (id) {
       case "inbox":
@@ -179,20 +155,19 @@ export function InboxScreen({
       <div className="flex items-center justify-between border-b border-border p-3">
         <Button
           variant="primary"
-          isDisabled={Boolean(loadState)}
           onPress={() => {
             setSent(false);
-            setComposeOpen(true);
+            setCompose({});
           }}
         >
           {t("modules.emails.compose")}
         </Button>
         {sent && <p role="status">{t("modules.emails.sendSuccess")}</p>}
       </div>
-      {composeOpen && (
-        <MailCompose
-          mailboxes={mailboxes}
-          onClose={() => setComposeOpen(false)}
+      {compose && (
+        <RecordCompose
+          draftId={compose.draftId}
+          onClose={() => setCompose(null)}
           onSent={() => setSent(true)}
         />
       )}
@@ -205,9 +180,11 @@ export function InboxScreen({
           <ul className="space-y-1">
             {emailFolders.map((item) => {
               const label = folderName(item.id, item.label);
-              const count = model.conversations.filter(
-                (conversation) => conversation.folder === item.id,
-              ).length;
+              const count =
+                item.id === "drafts"
+                  ? drafts.rows.length
+                  : model.conversations.filter((conversation) => conversation.folder === item.id)
+                      .length;
               return (
                 <li key={item.id}>
                   <Button
@@ -231,7 +208,16 @@ export function InboxScreen({
           className="min-w-0 border-b border-border lg:w-80 lg:shrink-0 lg:border-r lg:border-b-0"
         >
           <h2 className="border-b border-border p-4 text-lg font-semibold">{folderLabel}</h2>
-          {loadState ? (
+          {folder === "drafts" ? (
+            <DraftList
+              state={drafts}
+              emptyText={t("modules.emails.emptyFolder", { folder: folderLabel })}
+              onOpen={(draftId) => {
+                setSent(false);
+                setCompose({ draftId });
+              }}
+            />
+          ) : loadState ? (
             <div role={loadState === "error" ? "alert" : "status"}>
               <EmptyState
                 title={
@@ -241,6 +227,11 @@ export function InboxScreen({
                 }
               />
             </div>
+          ) : !model.connected ? (
+            <EmptyState
+              title={t("modules.emails.noMailboxConnected")}
+              description={t("modules.emails.noMailboxDesc")}
+            />
           ) : conversations.length === 0 ? (
             <EmptyState title={t("modules.emails.emptyFolder", { folder: folderLabel })} />
           ) : (

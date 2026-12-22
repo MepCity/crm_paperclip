@@ -54,6 +54,8 @@ export interface ActivityRelationPanelProps {
   onCall?: (phone: string) => void;
   onNewDeal?: () => void;
   onNewActivity?: () => void;
+  /** Opens an email to the person; without it the person may not send, and no button shows. */
+  onSendEmail?: (person: ActivityRelationPerson) => void;
 }
 
 const ACTIVITY_ROWS: { kind: ActivityRelationKind; label: string }[] = [
@@ -121,6 +123,7 @@ export function ActivityRelationPanel({
   onCall,
   onNewDeal,
   onNewActivity,
+  onSendEmail,
 }: ActivityRelationPanelProps) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
@@ -190,9 +193,11 @@ export function ActivityRelationPanel({
                     {person.moduleLabel}
                   </span>
                 </div>
-                <Button variant="primary" size="sm" laterModule="M10">
-                  {t("records.actions.sendEmail")}
-                </Button>
+                {onSendEmail ? (
+                  <Button variant="primary" size="sm" onPress={() => onSendEmail(person)}>
+                    {t("records.actions.sendEmail")}
+                  </Button>
+                ) : null}
               </div>
             </div>
             {person.accountId && person.accountName ? (
