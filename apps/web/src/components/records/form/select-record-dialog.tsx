@@ -1,5 +1,6 @@
 "use client";
 
+import type { FormatOptions } from "@crm/core/format";
 import type {
   FieldDefinition,
   FieldValue,
@@ -23,6 +24,8 @@ import {
   type ClientRecordService,
   useOptionalClientRecordService,
 } from "@/lib/api/client/provider";
+import { useFormat } from "@/lib/format-context";
+import { valueText } from "@/lib/records/value-text";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import "./select-record-dialog.css";
 
@@ -92,7 +95,16 @@ function cellText(
   value: FieldValue | undefined,
   dataType: FieldDefinition["dataType"] | undefined,
   ownerNames: Readonly<Record<string, string>> | undefined,
+  format: FormatOptions,
 ): string {
+  if (
+    dataType === "date" ||
+    dataType === "datetime" ||
+    dataType === "currency" ||
+    dataType === "integer" ||
+    dataType === "double"
+  )
+    return valueText({ dataType } as FieldDefinition, value ?? null, {}, format) ?? "";
   const text = formatCellText(value);
   if (dataType === "ownerlookup" && text && ownerNames?.[text]) return ownerNames[text];
   return text;
@@ -124,6 +136,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       new Map((props.selectedIds ?? []).map((id) => [id, { module: initialModule, id, name: id }])),
   );
   const titleId = useId();
+  const orgFormat = useFormat();
   const clientService = useOptionalClientRecordService();
   const service = recordService ?? clientService;
 
@@ -438,7 +451,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
               </td>
               {otherCols.map((col) => (
                 <td key={col.key}>
-                  {cellText(record.fields[col.key], col.dataType, ownerNames)}
+                  {cellText(record.fields[col.key], col.dataType, ownerNames, orgFormat)}
                   {observed && col.dataType === "phone" && record.fields[col.key] ? (
                     <Button
                       aria-label="Phone"

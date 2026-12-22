@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { type ExportHistoryProps, reasonMessage, TRANSFER_MODULES } from "./types";
 

@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import { useFormat } from "@/lib/format-context";
 import { ImportDetails } from "./import-details";

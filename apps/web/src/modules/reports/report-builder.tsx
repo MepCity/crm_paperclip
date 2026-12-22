@@ -9,14 +9,15 @@ import {
   fieldFractionDigits,
 } from "@crm/core/records";
 import { useEffect, useState } from "react";
+import { DateField } from "@/components/records/form/field-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DatePicker } from "@/components/ui/date-picker";
 import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { isCalendarDate } from "@/lib/records/calendar-date";
 import type { ReportDetail } from "./port";
 
 const transportErrorCode = "unavailable";
@@ -35,8 +36,11 @@ const numeric = (f?: FieldDefinition) =>
 const dated = (f?: FieldDefinition) => !!f && (f.dataType === "date" || f.dataType === "datetime");
 /** Day of a stored date filter; reports saved with an exact instant show its day in the zone. */
 function filterDay(value: DecimalValue, timeZone: string): string | null {
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) return null;
-  return value.length === 10 ? value : zonedDay(new Date(value), timeZone);
+  if (typeof value !== "string") return null;
+  if (isCalendarDate(value)) return value;
+  return /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value))
+    ? zonedDay(new Date(value), timeZone)
+    : null;
 }
 const scalar = (f: FieldDefinition) =>
   [
@@ -467,11 +471,11 @@ export function ReportBuilder({
                       onChange={(value) => updateFilter(filter.id, { value })}
                     />
                   ) : dated(field) ? (
-                    <DatePicker
+                    <DateField
                       key={filter.field}
                       label={t("modules.definitionWrites.value", { count: index + 1 })}
-                      value={filterDay(filter.value, timeZone)}
-                      onChange={(value) => updateFilter(filter.id, { value })}
+                      value={filterDay(filter.value, timeZone) ?? String(filter.value ?? "")}
+                      onModelChange={(value) => updateFilter(filter.id, { value })}
                     />
                   ) : (
                     <TextField

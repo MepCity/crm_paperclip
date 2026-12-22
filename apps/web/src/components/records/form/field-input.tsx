@@ -163,7 +163,7 @@ type DateFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
  * our own write as an outside write would clear the text the moment somebody deletes a character
  * from a date that is already filled in.
  */
-function DateField({ value, onModelChange, ...textField }: DateFieldProps) {
+export function DateField({ value, onModelChange, ...textField }: DateFieldProps) {
   const [written, setWritten] = useState(value);
   const [entry, setEntry] = useState(() => calendarShapeToDisplayDate(value));
   if (written !== value) {

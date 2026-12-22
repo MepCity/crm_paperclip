@@ -175,9 +175,11 @@ it("reads filter numbers and dates in the organization format", async () => {
   await user.selectOptions(screen.getByRole("combobox", { name: "Filter 2 field" }), "Closing");
   await user.selectOptions(screen.getByRole("combobox", { name: "Filter 2 operator" }), "before");
   expect(run).toHaveProperty("disabled", true);
-  const day = screen.getAllByRole("spinbutton");
-  await user.click(day[0] as HTMLElement);
-  await user.keyboard("09152026");
+  const day = screen.getByRole("textbox", { name: "Filter 2 value" });
+  await user.type(day, "31.02.2026");
+  expect(run).toHaveProperty("disabled", true);
+  await user.clear(day);
+  await user.type(day, "15.09.2026");
   await user.click(run);
   await screen.findByText("Visible");
   expect(actions.run).toHaveBeenCalledWith(

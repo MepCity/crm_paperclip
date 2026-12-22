@@ -4,9 +4,9 @@ import { ValidationError } from "@crm/core/errors";
 import type { ConvertLeadInput, ConvertTarget, ModuleApiName } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { DateField } from "@/components/records/form/field-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DatePicker } from "@/components/ui/date-picker";
 import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { Icons } from "@/components/ui/icon";
 import { RadioGroup } from "@/components/ui/radio-group";
@@ -23,6 +23,7 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { isCalendarDate } from "@/lib/records/calendar-date";
 
 type Mode = "new" | "existing";
 type DealErrors = Partial<Record<"Amount" | "Deal_Name" | "Closing_Date" | "Stage", string>>;
@@ -192,6 +193,10 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
           field: t("records.convert.amount"),
         });
       if (!closingDate) nextDealErrors.Closing_Date = "Closing Date is required.";
+      else if (!isCalendarDate(closingDate))
+        nextDealErrors.Closing_Date = t("records.form.fieldInvalid", {
+          field: t("records.convert.closingDate"),
+        });
       if (!effectiveStage) nextDealErrors.Stage = "Stage is required.";
     }
     const nextExisting = {
@@ -314,11 +319,11 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
                 errorMessage={dealErrors.Deal_Name}
                 isInvalid={Boolean(dealErrors.Deal_Name)}
               />
-              <DatePicker
+              <DateField
                 label={t("records.convert.closingDate")}
                 isRequired
-                value={closingDate}
-                onChange={setClosingDate}
+                value={closingDate ?? ""}
+                onModelChange={setClosingDate}
                 errorMessage={dealErrors.Closing_Date}
                 isInvalid={Boolean(dealErrors.Closing_Date)}
               />
