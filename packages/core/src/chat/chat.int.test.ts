@@ -2,11 +2,30 @@ import { sql } from "drizzle-orm";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { NotFoundError } from "../errors";
-import { withOrg } from "../tenancy";
+import { removeMember, withOrg } from "../tenancy";
 import { addTestMember, createTestOrganization } from "../testing";
 import { getChatService, lockChatChanges } from "./service";
 
 describe("chat backend integration", () => {
+  it("keeps a direct chat named after a person who has been removed", async () => {
+    const chat = getChatService();
+    const { ctx } = await createTestOrganization();
+    const leaver = await addTestMember(ctx, "member");
+    const conversation = await chat.createConversation(ctx, {
+      kind: "direct",
+      userId: leaver.ctx.userId,
+    });
+    expect((await chat.getConversation(ctx, conversation.id)).name).toBeNull();
+
+    await removeMember(ctx, { userId: leaver.ctx.userId });
+
+    const listed = (await chat.listConversations(ctx)).find((c) => c.id === conversation.id);
+    const synced = (await chat.sync(ctx, 0)).conversations.find((c) => c.id === conversation.id);
+    expect(listed?.name).toBeTruthy();
+    expect(synced?.name).toBe(listed?.name);
+    expect((await chat.getConversation(ctx, conversation.id)).name).toBe(listed?.name);
+  });
+
   it("enforces RLS cross-tenant isolation", async () => {
     const chat = getChatService();
     const { ctx: orgA } = await createTestOrganization();

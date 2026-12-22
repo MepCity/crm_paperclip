@@ -79,12 +79,24 @@ function toNullableDate(val: unknown): Date | null {
   return toDate(val);
 }
 
+/** The other side of a direct chat once their membership (and member row) is gone. */
+const formerPeer = (selfId: string) => sql`(
+  SELECT u.name FROM users u
+  WHERE c.kind = 'direct'
+    AND u.id::text IN (split_part(c.direct_key, ':', 1), split_part(c.direct_key, ':', 2))
+    AND u.id <> ${selfId}
+    AND NOT EXISTS (SELECT 1 FROM chat_members p
+                    WHERE p.organization_id = c.organization_id
+                      AND p.conversation_id = c.id AND p.user_id = u.id)
+) AS former_peer`;
+
 function mapConversation(row: Record<string, unknown>): ChatConversation {
   return {
     id: String(row.id),
     organizationId: String(row.organization_id),
     kind: row.kind as ChatConversationKind,
-    name: row.name ? String(row.name) : null,
+    // A direct chat has no name of its own; after the other person leaves it shows theirs.
+    name: row.name ? String(row.name) : row.former_peer ? String(row.former_peer) : null,
     visibility: (row.visibility as ChatChannelVisibility) ?? null,
     directKey: row.direct_key ? String(row.direct_key) : null,
     createdBy: String(row.created_by),
@@ -338,6 +350,7 @@ export class ChatService {
   ): Promise<ChatConversation> {
     const res = await tx.execute(
       sql`SELECT c.*,
+          ${formerPeer(ctx.userId)},
         m.role as membership_role,
         m.last_read_seq,
         m.pinned_at,
@@ -370,6 +383,7 @@ export class ChatService {
     return withOrg(ctx, async (tx) => {
       const res = await tx.execute(
         sql`SELECT c.*,
+          ${formerPeer(ctx.userId)},
           m.role as membership_role,
           m.last_read_seq,
           m.pinned_at,
@@ -1134,6 +1148,7 @@ export class ChatService {
       // Conversations visible to caller
       const convRes = await tx.execute(
         sql`SELECT c.*,
+          ${formerPeer(ctx.userId)},
           m.role as membership_role,
           m.last_read_seq,
           m.pinned_at,
