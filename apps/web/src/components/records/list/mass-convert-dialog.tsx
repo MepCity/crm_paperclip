@@ -1,8 +1,7 @@
 "use client";
 
 import type { ConvertLeadInput } from "@crm/core/records";
-import { sameText } from "@crm/core/text";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -10,12 +9,13 @@ import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useConvertLead, useModule } from "@/lib/api/client/hooks";
 import { useClientRecordService } from "@/lib/api/client/provider";
+import { readLeadMatches } from "@/modules/leads/lead-matches";
 import { BulkDialog, useBulkRun } from "./bulk-dialog";
 
 /**
- * Converts every selected lead with the rules of the single conversion page. The account of a
- * lead is the existing one with the same name, if there is one, so several leads of one company
- * (also within this run) end up under a single account.
+ * Converts every selected lead with the rules of the single conversion page, one stored change
+ * per lead. A contact with the lead's email, or an account with its company name, is reused, so
+ * several leads of one company (also within this run) end up under a single account.
  */
 export function MassConvertDialog({
   leadIds,
@@ -31,36 +31,26 @@ export function MassConvertDialog({
   const convert = useConvertLead();
   const deals = useModule("Deals");
   const bulk = useBulkRun(leadIds);
-  const accountViewId = useRef<string | null>(null);
   const [withDeal, setWithDeal] = useState(false);
   const [closingDate, setClosingDate] = useState<string | null>(null);
   const [stage, setStage] = useState<string | null>(null);
   const stages = deals.data?.fields.find((field) => field.apiName === "Stage")?.picklist ?? [];
   const dealStage = stage ?? stages[0]?.storedValue ?? "";
 
-  async function existingAccount(company: string): Promise<string | null> {
-    if (!accountViewId.current) {
-      const views = await service.listViews("Accounts");
-      accountViewId.current = views.find((view) => view.isDefault)?.id ?? null;
-    }
-    if (!accountViewId.current) return null;
-    const { records } = await service.list("Accounts", {
-      viewId: accountViewId.current,
-      page: 1,
-      perPage: 10,
-      fields: ["Account_Name"],
-      filters: { field: "Account_Name", comparator: "equal", value: company },
-    });
-    return records.find((item) => sameText(String(item.fields.Account_Name), company))?.id ?? null;
-  }
-
   async function convertOne(leadId: string) {
     const lead = await service.get("Leads", leadId);
     const company = String(lead.fields.Company ?? "").trim();
-    const accountId = company ? await existingAccount(company) : null;
+    const matches = await readLeadMatches(service, lead);
+    // Emails are unique on contacts, so a known email means that contact, with its own account.
+    const contact = matches.contactByEmail ? matches.contacts[0] : undefined;
+    const accountId = contact?.account?.id ?? matches.accounts[0]?.reference.id;
     const input: ConvertLeadInput = {
-      ...(company ? { account: accountId ? { reuseId: accountId } : { create: {} } } : {}),
-      contact: { create: {} },
+      ...(accountId
+        ? { account: { reuseId: accountId } }
+        : company
+          ? { account: { create: {} } }
+          : {}),
+      contact: contact ? { reuseId: contact.reference.id } : { create: {} },
       ...(withDeal
         ? {
             deal: {

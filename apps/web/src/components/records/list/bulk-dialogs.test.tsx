@@ -57,6 +57,51 @@ test("Mass Convert puts leads of one company under one account", async () => {
   expect(accounts[1]).not.toBe(known.id);
 });
 
+test("Mass Convert follows the single conversion: known contact, notes, tasks and tags", async () => {
+  const { records, wrapper } = setup();
+  const account = await records.create("Accounts", { Account_Name: "Synthetic Known" });
+  const contact = await records.create("Contacts", {
+    Last_Name: "Known",
+    Email: "info@synthetic.test",
+    Account_Name: { module: "Accounts", id: account.id },
+  });
+  const lead = await records.create("Leads", {
+    Last_Name: "Known",
+    Company: "Synthetic Other Spelling",
+    Email: "INFO@synthetic.test",
+  });
+  const fresh = await records.create("Leads", {
+    Last_Name: "Fresh",
+    Company: "Synthetic Fresh",
+  });
+  const tag = await records.tags.createTag("Leads", { name: "Synthetic tag", color: null });
+  await records.tags.addTags("Leads", fresh.id, [tag.id]);
+  const note = await records.create("Notes", {
+    Note_Content: "Synthetic note",
+    Parent_Id: { module: "Leads", id: lead.id },
+  });
+  const task = await records.create("Tasks", {
+    Subject: "Synthetic task",
+    Who_Id: { module: "Leads", id: lead.id },
+  });
+  const onDone = vi.fn();
+  render(<MassConvertDialog leadIds={[lead.id, fresh.id]} onClose={vi.fn()} onDone={onDone} />, {
+    wrapper,
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Convert" }));
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+  const { fields } = await records.get("Leads", lead.id);
+  expect(fields.Converted_Contact).toMatchObject({ id: contact.id });
+  expect(fields.Converted_Account).toMatchObject({ id: account.id });
+  const moved = { module: "Contacts", id: contact.id };
+  expect((await records.get("Notes", note.id)).fields.Parent_Id).toMatchObject(moved);
+  expect((await records.get("Tasks", task.id)).fields.Who_Id).toMatchObject(moved);
+  const created = (await records.get("Leads", fresh.id)).fields.Converted_Contact as { id: string };
+  expect((await records.get("Contacts", created.id)).fields.Tag).toMatchObject([
+    { name: "Synthetic tag" },
+  ]);
+});
+
 test("Mass Convert reports a failed lead, keeps the others and does not repeat them", async () => {
   const { records, wrapper } = setup();
   const good = await records.create("Leads", { Last_Name: "Good", Company: "Synthetic A" });
