@@ -1,9 +1,10 @@
 import { schema } from "@crm/db";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { fixtureModules } from "../records/fixture/registry";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
+import { waitingSubmission } from "./submission-review";
 import { derivePublicKey } from "./tokens";
 import {
   type EligibleField,
@@ -625,6 +626,21 @@ export function createWebformService() {
 
     async deleteForm(ctx: OrgContext, formId: string): Promise<void> {
       return withOrg(ctx, async (tx) => {
+        // The cascade would silently drop what visitors sent and nobody has looked at yet.
+        const [waiting] = await tx
+          .select({ count: count() })
+          .from(schema.webformSubmissions)
+          .where(
+            and(
+              eq(schema.webformSubmissions.organizationId, ctx.orgId),
+              eq(schema.webformSubmissions.formId, formId),
+              waitingSubmission,
+            ),
+          );
+        if (waiting?.count)
+          throw new ConflictError(
+            `${waiting.count} submission(s) of this webform are waiting for approval. Approve or reject them first.`,
+          );
         // Cascade handles versions, locations, stats
         const res = await tx
           .delete(schema.webforms)
@@ -1163,6 +1179,7 @@ export function createWebformService() {
             formName: schema.webforms.name,
             location: schema.webformSubmissions.location,
             outcome: schema.webformSubmissions.outcome,
+            decision: schema.webformSubmissions.decision,
             createdAt: schema.webformSubmissions.createdAt,
           })
           .from(schema.webformSubmissions)
@@ -1187,7 +1204,7 @@ export function createWebformService() {
           formId: r.formId,
           formName: r.formName ?? "Unknown Form",
           location: r.location,
-          outcome: r.outcome,
+          outcome: r.decision ?? r.outcome,
           createdAt: r.createdAt.toISOString(),
         }));
       });
