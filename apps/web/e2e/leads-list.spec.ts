@@ -57,6 +57,12 @@ const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
     queryNames: ["cvid"],
   },
   { method: "GET", path: /^\/crm\/v9\/users$/, queryNames: ["type", "page", "per_page"] },
+  // Waiting web form submissions: the list says how many wait, which only the server knows.
+  {
+    method: "GET",
+    path: /^\/crm\/v2\.1\/webform_submissions$/,
+    queryNames: ["state", "page", "per_page", "module"],
+  },
 ] as const;
 
 function requireBox(box: ElementBox | null, label = "element"): ElementBox {

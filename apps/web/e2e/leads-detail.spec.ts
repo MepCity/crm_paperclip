@@ -82,6 +82,8 @@ function isActivityCardRequest(request: CrmRequest): boolean {
     (request.method === "POST" &&
       /^\/crm\/v[\d.]+\/Notes\/(bulk|actions\/count)$/.test(request.pathname)) ||
     /^\/crm\/v2\.2\/Leads\/[^/]+\/Attachments$/.test(request.pathname) ||
+    (request.method === "GET" &&
+      /^\/crm\/v2\.2\/Leads\/[^/]+\/links\/Products$/.test(request.pathname)) ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/webform_usage$/.test(request.pathname) ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/cadences$/.test(request.pathname) ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/journeys$/.test(request.pathname) ||
@@ -276,6 +278,11 @@ test.describe("Lead record detail page", () => {
       if (!request.url().includes("/crm/v") || !request.url().includes("/Leads/")) return;
       updates.push({ method: request.method(), body: request.postData() ?? "" });
     });
+    // The cards show the new status before the server answers; a reload must wait for the answer,
+    // or it cancels a write the browser may still be holding behind the page's own loading.
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === "PUT" && response.url().includes("/Leads/"),
+    );
     await ribbon.getByRole("button", { name: "Choose lead status" }).click();
     await ribbon.page().getByRole("menuitemradio", { name: "Contacted", exact: true }).click();
     await expect.poll(() => updates.length).toBe(1);
@@ -284,6 +291,7 @@ test.describe("Lead record detail page", () => {
     const frame = page.locator("[data-record-frame]");
     await expect(frame.getByRole("region", { name: "Business card" })).toContainText("Contacted");
     await expect(frame.getByRole("region", { name: "Details card" })).toContainText("Contacted");
+    expect((await saved).status()).toBe(200);
     await page.reload();
     await expect(frame.getByRole("region", { name: "Business card" })).toContainText("Contacted");
     await ribbon.getByRole("button", { name: "Choose rejected lead status" }).click();

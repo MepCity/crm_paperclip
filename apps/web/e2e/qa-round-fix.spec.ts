@@ -30,9 +30,12 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await expect(
     page.getByText(/Synthetic mail preview|Example Sender|Example conversation|Message preview\./),
   ).toHaveCount(0);
+  // Nobody has connected a mailbox; drafts can still be written, so the folders stay.
+  await expect(page.getByRole("heading", { name: "Bağlı posta kutusu yok" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Gelen Kutusu klasöründe ileti yok" }),
+    page.getByText("Bir posta kutusu bağlandığında e-postalarınız burada görünecektir."),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Taslaklar 0", exact: true })).toBeVisible();
   await shot("01-inbox");
   await page.route("**/crm/v2.2/mail/conversations?*", (route) =>
     route.fulfill({
