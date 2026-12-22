@@ -200,6 +200,21 @@ test.each([
   },
 );
 
+test("a second Save after the record was created but before the page changed writes nothing", async () => {
+  const { service, navigate } = harness();
+  const create = vi.spyOn(service, "create");
+  await ready();
+  const user = await required();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^detail:/)));
+  // The navigation is still on its way; the form stays on screen for a moment.
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.submit(screen.getByRole("textbox", { name: "Company" }).closest("form") as HTMLElement);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(navigate).toHaveBeenCalledTimes(1);
+});
+
 test("clears the banner at the start of a later save attempt", async () => {
   const { service, navigate } = harness();
   vi.spyOn(service, "create")
@@ -262,7 +277,7 @@ test("Save and New writes, clears fields and retains the session owner", async (
 });
 
 test("disables all actions during a write and guards duplicate submit", async () => {
-  const { service } = harness();
+  const { service, navigate } = harness();
   let resolve: ((record: RecordData) => void) | undefined;
   const create = vi.spyOn(service, "create").mockImplementation(
     () =>
@@ -278,11 +293,10 @@ test("disables all actions during a write and guards duplicate submit", async ()
   fireEvent.submit(screen.getByRole("form", { name: "Create Lead" }));
   expect(create).toHaveBeenCalledTimes(1);
   resolve?.({ id: "new-record", fields: {} });
-  await waitFor(() =>
-    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(
-      false,
-    ),
-  );
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("detail:new-record"));
+  // Saved: the form stays locked until the record page replaces it.
+  for (const name of ["Save", "Save and New", "Cancel"])
+    expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 test("Cancel returns to supplied origin and never writes", async () => {

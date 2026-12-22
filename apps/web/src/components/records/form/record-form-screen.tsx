@@ -339,7 +339,10 @@ function LoadedRecordForm({
   const recordService = useOptionalClientRecordService();
   const create = useCreateRecord(config.module, intent === "clone" ? sourceRecord?.id : undefined);
   const update = useUpdateRecord(config.module);
-  const saving = create.isPending || update.isPending;
+  // After a save that leaves the form, the form stays locked until the next page shows: a second
+  // Save in between would write the record again.
+  const [savedAndLeaving, setSavedAndLeaving] = useState(false);
+  const saving = create.isPending || update.isPending || savedAndLeaving;
   const editing = intent === "edit" ? sourceRecord : undefined;
   const title =
     intent === "clone"
@@ -654,6 +657,7 @@ function LoadedRecordForm({
     }
     setErrors({});
     setBannerMessage(null);
+    let leaving = false;
     try {
       const payload = formPayload(
         fields.filter((field) => !isHidden(field.apiName)),
@@ -676,6 +680,8 @@ function LoadedRecordForm({
         }
       }
       if (andNew && rules.followUp && config.paths.createIn) {
+        leaving = true;
+        setSavedAndLeaving(true);
         leaveTo(config.paths.createIn(rules.followUp.module, rules.followUp.params(values)));
       } else if (andNew) {
         const next = emptyValues();
@@ -683,7 +689,11 @@ function LoadedRecordForm({
         setLookupModules({});
         setDirtyBaseline({ ...next });
         leaveTo(config.paths.create);
-      } else leaveTo(config.paths.detail(saved.id));
+      } else {
+        leaving = true;
+        setSavedAndLeaving(true);
+        leaveTo(config.paths.detail(saved.id));
+      }
     } catch (error) {
       if (isAppError(error) && error.code === "unauthenticated") return;
       const fieldMessages = formSaveFieldErrors(error);
@@ -696,7 +706,7 @@ function LoadedRecordForm({
       const message = formSaveBannerMessage(error);
       if (message) setBannerMessage(message);
     } finally {
-      writeInFlight.current = false;
+      if (!leaving) writeInFlight.current = false;
     }
   }
 
