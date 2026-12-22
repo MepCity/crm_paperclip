@@ -403,7 +403,8 @@ export interface RecordService {
   ): Promise<DeduplicateResult>;
   /**
    * Runs several writes of this organization as one: all are kept or none. Other writers wait
-   * and readers see nothing until it ends. Adapters without durable storage just run `work`.
+   * and readers see nothing until it ends. `work` can run again from the start when another
+   * process wrote meanwhile. Adapters without durable storage just run it.
    */
   atomically?<T>(work: () => Promise<T>): Promise<T>;
   getHomeCurrency(): Promise<CurrencyDefinition>;

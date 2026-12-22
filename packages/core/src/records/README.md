@@ -121,7 +121,7 @@ while different organizations remain isolated. The web application
 installs `@crm/core/records/persistence` at server start: every change is committed to
 PostgreSQL before it is acknowledged and becomes visible, and an organization is loaded
 once on its first use (ADR 0020). Without an installed persistence, as in unit tests, the
-state is lost with the process. A server process must be the only writer.
+state is lost with the process.
 
 Inputs used: `research/specs/leads-fields-and-layout.md`,
 `research/specs/list-views.md`, `research/specs/app-shell.md`, ADR 0001 and existing context/error

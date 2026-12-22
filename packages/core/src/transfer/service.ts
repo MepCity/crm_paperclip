@@ -174,9 +174,21 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         undoable: false,
         rows: [],
       };
+      const clean = copy(job);
       const locale = await localeOf(ctx);
+      // Starts from nothing each time: it runs again when another process wrote meanwhile.
       const run = () =>
-        importRows(ctx, records, deps, upload, copy(settings), metadata, matchField, job, locale);
+        importRows(
+          ctx,
+          deps.records(ctx),
+          deps,
+          upload,
+          copy(settings),
+          metadata,
+          matchField,
+          Object.assign(job, copy(clean)),
+          locale,
+        );
       // Refused rows are reported; a failure that stops the run keeps none of its rows.
       const createdIds = await (records.atomically ? records.atomically(run) : run());
       state(ctx).imports.set(job.id, { job, createdIds });
@@ -206,6 +218,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const records = deps.records(ctx);
       const createdIds = entry.createdIds;
       const undo = async () => {
+        entry.createdIds = createdIds;
         for (const recordId of [...entry.createdIds]) {
           await deps.authorize(ctx, entry.job.module, "delete");
           try {

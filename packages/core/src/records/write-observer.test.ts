@@ -86,7 +86,7 @@ describe("record write observer", () => {
 
   it("undoes a create and rethrows when a fail-closed observer refuses it", async () => {
     const spy = observer({
-      afterWrite: vi.fn(async () => {
+      submit: vi.fn(async () => {
         throw new WriteObserverFailure("approval down", new Error("NUL byte"));
       }),
     });
@@ -102,7 +102,7 @@ describe("record write observer", () => {
   it("undoes an edit, a mass update and an owner change refused by a fail-closed observer", async () => {
     let refuse = false;
     const spy = observer({
-      afterWrite: vi.fn(async () => {
+      submit: vi.fn(async () => {
         if (refuse) throw new WriteObserverFailure("approval down");
       }),
     });
@@ -130,7 +130,7 @@ describe("record write observer", () => {
     });
     let hold = true;
     const spy = observer({
-      afterWrite: vi.fn(async (event) => {
+      submit: vi.fn(async ([event]) => {
         if (hold && event.kind === "edit") {
           hold = false;
           await gate;
@@ -158,7 +158,7 @@ describe("record write observer", () => {
     let hold = false;
     let held = false;
     const spy = observer({
-      afterWrite: vi.fn(async (event) => {
+      submit: vi.fn(async ([event]) => {
         if (hold && event.kind === "edit") {
           hold = false;
           held = true;
