@@ -5,7 +5,8 @@
 - Issue: MEP-929; umbrella: MEP-921
 - Review: Platform Lead approved; CTO decision recorded below
 - Addendum A (MEP-1022): read capability source, proposed by Platform Lead, awaiting CTO
-- Scope: Architecture draft only; no migrations, implementation or permission grants
+- Addendum B: the implemented storage, access and attach rules; it decides §4
+- Scope: Architecture draft; Addendum B describes the implementation
 
 ## Evidence and decision boundary
 
@@ -581,3 +582,38 @@ there, not here.
   only fixes the server answer.
 - **AQ3 — write capability.** Whether the same flag also gates writes, or a
   separate "create/edit" permission exists, stays U2.
+
+## Addendum B — stored team folders, files, versions, shares and trash
+
+- Status: Implemented. Replaces the fixture service, its snapshot and the route tests of Addendum A.
+  Choices marked *(assumed)* were not observed in the reference CRM and can be changed.
+
+1. **Data.** Migration 0024: `document_nodes` (folders and files), `document_versions`,
+   `document_shares` and `content_blobs`, under the tenant rules of ADR 0012. A node without a
+   parent is a team folder.
+2. **Bytes.** The attachment `BlobStore`, one private object per version. A `content_blobs` row is
+   written before the bytes and becomes `ready` in the transaction that creates the version. When an
+   upload fails, row and bytes are removed; what a crash leaves is swept after an hour. One file
+   holds at most 100 MB *(assumed)*, and the allow-list of record attachments applies, so HTML and
+   SVG are refused.
+3. **Access.** The level on an item is the highest one granted on it or on any folder above it.
+   `view`: open, download, see versions. `edit`: also add, rename, upload a version. `admin`: also
+   move, share, trash, restore, delete and restore a version. The creator of a team folder is its
+   admin. A share names a user or a role; a role share covers the people in exactly that role
+   *(assumed)*. An organization admin has no access of their own, except to a team folder whose
+   creator has left the organization *(assumed)*. Missing, foreign, trashed and unshared items give
+   the same 404; an action above the reader's level on a visible item gives 403.
+4. **Capability.** `features.documents` of the profile: `view` for everything, `createTeamFolder` for
+   new team folders, `editTeamFolder` for renaming, sharing or trashing them.
+5. **Names.** Unique without regard to case among the live items of a folder; team folder names may
+   repeat. An upload under a taken name asks: new version or keep both. A rename keeps the extension.
+6. **Trash.** Only the chosen item is marked; what is inside is hidden through it. Nothing is deleted
+   automatically *(assumed)*. Restoring under a taken name adds a number.
+7. **My Folders.** A read-only projection of the files on records the reader owns now, as
+   module / record / file. Nothing is copied or stored for it.
+8. **Attaching (§4).** A document is copied to the record: the attachment keeps that version, and
+   later versions, shares or deletion of the document do not change it *(assumed)*.
+9. **Serving.** Files are sent only as downloads, with `nosniff`, `no-store` and a sandbox policy. The
+   preview shows bytes already fetched, under a media type the page chooses: image, PDF or plain text.
+
+Left out: links and external sharing, check-out, comments, cloud import, folder upload, copy.

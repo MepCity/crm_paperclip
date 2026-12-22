@@ -459,6 +459,9 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
       ? t("modules.documents.trash")
       : null;
   const thumbnails = view === "thumbnails";
+  const panelId = showDetails && !inTrash ? (detailsId ?? (searching ? null : currentId)) : null;
+  // The panel says the same about one item and needs the room.
+  const extraColumns = panelId === null ? columns : [];
 
   return (
     <div
@@ -549,7 +552,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
           }}
           onDrop={drop}
         >
-          <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
             <nav
               aria-label={t("modules.documents.breadcrumb")}
               className="flex min-w-0 flex-wrap items-center gap-1 text-sm"
@@ -754,13 +757,13 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                 />
               </span>
               {header("name", "modules.documents.name", "flex-1")}
-              {columns.includes("createdAt") ? (
+              {extraColumns.includes("createdAt") ? (
                 <span className="w-40 font-semibold">{t("modules.documents.created")}</span>
               ) : null}
-              {columns.includes("size") ? (
+              {extraColumns.includes("size") ? (
                 <span className="w-24 font-semibold">{t("modules.documents.size")}</span>
               ) : null}
-              {header("modifiedAt", "modules.documents.lastModified", "w-64")}
+              {header("modifiedAt", "modules.documents.lastModified", "w-48")}
               <ChoiceMenu
                 label={t("modules.documents.columns")}
                 icon={<CirclePlus />}
@@ -855,16 +858,16 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                     ) : null}
                   </div>
                 </div>
-                {!thumbnails && columns.includes("createdAt") ? (
+                {!thumbnails && extraColumns.includes("createdAt") ? (
                   <div className="w-40 text-sm text-text-muted">{formatTime(row.createdAt)}</div>
                 ) : null}
-                {!thumbnails && columns.includes("size") ? (
+                {!thumbnails && extraColumns.includes("size") ? (
                   <div className="w-24 text-sm text-text-muted">
                     {row.size === null ? "" : formatBytes(row.size)}
                   </div>
                 ) : null}
                 {!thumbnails ? (
-                  <div className="w-64 text-sm text-text-muted">
+                  <div className="w-48 text-sm text-text-muted">
                     {t("modules.documents.modifiedBy", {
                       date: dateFormat.format(new Date(row.modifiedAt)),
                       user: row.modifiedBy,
@@ -902,10 +905,10 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
           </ul>
         </main>
 
-        {showDetails && !inTrash && (detailsId ?? (searching ? null : currentId)) ? (
+        {panelId !== null ? (
           <DetailsPanel
             port={port}
-            id={detailsId ?? currentId}
+            id={panelId}
             revision={revision}
             formatTime={formatTime}
             formatBytes={formatBytes}

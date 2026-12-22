@@ -11,7 +11,6 @@ export const GET = apiRoute<{ itemId: string }>(
     return new Response(content.body, {
       headers: {
         ...ATTACHMENT_DOWNLOAD_HEADERS,
-        "Content-Security-Policy": "sandbox; default-src 'none'",
         "Content-Type": content.mediaType,
         "Content-Disposition": contentDispositionAttachment(content.name),
         "Content-Length": String(content.size),

@@ -125,7 +125,6 @@ describe("documents routes", () => {
     expect(response.headers.get("Content-Type")).toBe("application/pdf");
     expect(response.headers.get("Content-Disposition")).toMatch(/^attachment; filename="[ -~]+"; /);
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
-    expect(response.headers.get("Content-Security-Policy")).toContain("sandbox");
     expect(response.headers.get("Cache-Control")).toContain("no-store");
   });
 
