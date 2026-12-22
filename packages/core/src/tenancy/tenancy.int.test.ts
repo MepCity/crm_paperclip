@@ -11,6 +11,7 @@ import {
   createInvitation,
   createOrganization,
   getInvitationPreview,
+  getOrganizationCompanyDetails,
   getOrganizationTimeZone,
   getUserTimeZone,
   insideOrgTransaction,
@@ -20,6 +21,7 @@ import {
   removeMember,
   requireOrgContext,
   revokeInvitation,
+  setOrganizationCompanyDetails,
   setOrganizationTimeZone,
   setUserTimeZone,
   withOrg,
@@ -392,4 +394,42 @@ it("does work left for after the transaction once, outside it, also after a roll
     "rollback",
     "rollback after, inside: false",
   ]);
+});
+
+describe("company details", () => {
+  it("shows and saves each organization's own details, for administrators only (A6-10)", async () => {
+    const first = await createTestOrganization();
+    const second = await createTestOrganization();
+    const member = await addTestMember(first.ctx, "member");
+    const before = await getOrganizationCompanyDetails(first.ctx);
+    expect(before).toMatchObject({ id: first.ctx.orgId, name: "Test Organization", email: null });
+    const saved = await setOrganizationCompanyDetails(first.ctx, {
+      name: "  First Ltd  ",
+      email: "office@first.example",
+      phone: "+90 212 000 00 00",
+      mobile: "",
+      fax: null,
+      website: "https://first.example",
+      address: "Main street 1",
+    });
+    expect(saved).toMatchObject({
+      name: "First Ltd",
+      email: "office@first.example",
+      mobile: null,
+      fax: null,
+    });
+    expect(await getOrganizationCompanyDetails(first.ctx)).toEqual(saved);
+    // The other organization keeps its own details.
+    expect(await getOrganizationCompanyDetails(second.ctx)).toMatchObject({
+      name: "Test Organization",
+      email: null,
+    });
+    await expect(
+      setOrganizationCompanyDetails(member.ctx, { name: "Taken over", email: null }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      setOrganizationCompanyDetails(first.ctx, { name: " ", email: "not-an-address" }),
+    ).rejects.toMatchObject({ fieldErrors: { name: expect.any(Array), email: expect.any(Array) } });
+    expect((await getOrganizationCompanyDetails(first.ctx)).name).toBe("First Ltd");
+  });
 });

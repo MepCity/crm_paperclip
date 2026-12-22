@@ -348,5 +348,8 @@
     "choose": "{target} field for {field}",
     "saved": "The mapping was saved.",
     "back": "Back to Lead Fields"
+  },
+  "companyDetails": {
+    "name": "Company Name"
   }
 }
