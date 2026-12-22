@@ -172,7 +172,11 @@ describe("FieldsScreen", () => {
     });
 
     it("warns what a deletion does, keeps the dialog on a refusal and restores", async () => {
-      const refused = { code: "INVALID_DATA", message: "Used by these views: North." };
+      const refused = {
+        code: "INVALID_DATA",
+        message: "Check the highlighted fields.",
+        details: { fields: { Custom_A: ["Used by these views: North."] } },
+      };
       const fetchMock = vi
         .fn(async () => Response.json({ revision: "r2" }))
         .mockResolvedValueOnce(Response.json(refused, { status: 400 }));

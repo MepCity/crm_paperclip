@@ -13,9 +13,11 @@ const PATHS = {
   mapping: "/crm/v2.2/settings/conversion_mapping",
 };
 
-function detailMessages(details: unknown): string[] {
-  if (!details || typeof details !== "object") return [];
-  return Object.values(details as Record<string, unknown>).flatMap((value) =>
+/** The reasons under `details.fields`; the message above them only points at a form. */
+function reasons(details: unknown): string[] {
+  const fields = (details as { fields?: unknown } | null | undefined)?.fields;
+  if (!fields || typeof fields !== "object") return [];
+  return Object.values(fields).flatMap((value) =>
     Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [],
   );
 }
@@ -45,11 +47,11 @@ export async function sendFieldCommand(
     if (body.code === "SCHEMA_REVISION_MISMATCH" || res.status === 409) {
       return { ok: false, stale: true, message: "" };
     }
-    const extra = detailMessages(body.details).filter((m) => m !== body.message);
+    const why = reasons(body.details);
     return {
       ok: false,
       stale: false,
-      message: [body.message ?? "", ...extra].join(" ").trim(),
+      message: why.length ? why.join(" ") : (body.message ?? ""),
     };
   } catch {
     return { ok: false, stale: false, message: "" };
