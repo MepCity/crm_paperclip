@@ -40,6 +40,7 @@ vi.mock("@/modules/meetings/meeting-information-dialog", () => ({
 }));
 
 vi.mock("@/modules/calls/calls-create-control", () => ({
+  renderCallsCreateControl: () => null,
   CallCreateDialog: ({ mode, start }: { mode: string; start?: string }) => (
     <div role="dialog" aria-label="Call">{`${mode} ${start}`}</div>
   ),
@@ -125,14 +126,16 @@ test("switches views, navigates dates, keeps them in the address and returns to 
     }),
   );
   await screen.findByRole("grid", { name: "Month calendar 2026-02" });
-  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe("2026-02-28");
+  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe("28.02.2026");
   await user.click(screen.getByRole("button", { name: "All Users" }));
   expect(window.location.search).toBe("?view=month&date=2026-02-28&calendar=all");
   await user.click(screen.getByRole("button", { name: "Today" }));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(
     new Date(),
   );
-  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe(today);
+  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe(
+    today.replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1"),
+  );
 });
 
 test("draws meetings, calls and tasks, filters types and opens an item with its actions", async () => {

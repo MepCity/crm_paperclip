@@ -17,7 +17,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import "./workqueue.css";
-import { TextField } from "@/components/ui/text-field";
+import { DateField } from "@/components/records/form/field-input";
 import {
   DEFAULT_WORKQUEUE_PERIOD,
   type NamedWorkqueuePeriod,
@@ -229,11 +229,10 @@ export function Workqueue({
                 if (/^\d{4}-\d{2}-\d{2}$/.test(specificDate)) choosePeriod({ date: specificDate });
               }}
             >
-              <TextField
+              <DateField
                 label={t("modules.workqueue.periods.specificDate")}
-                type="date"
                 value={specificDate}
-                onChange={setSpecificDate}
+                onModelChange={(value) => setSpecificDate(value ?? "")}
                 autoFocus
               />
               <Button type="submit" variant="secondary">

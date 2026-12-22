@@ -66,11 +66,25 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "modules-and-fields": "moduleCustomization",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
+  "approval-processes": "manageAutomation",
+  "review-processes": "manageAutomation",
+  templates: "manageTemplates",
+  profiles: "userManagement",
+  "roles-sharing": "userManagement",
   email: "emailSettings",
   webforms: "manageWebforms",
   portals: "managePortals",
   "google-extensions": "manageIntegrations",
 };
+
+/** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
+export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
+  if (!permissions) return true;
+  if (id === "cadences") return permissions.features.cadences?.view ?? false;
+  if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
+  const adminKey = settingsAdminKey[id];
+  return !adminKey || permissions.admin[adminKey];
+}
 
 /** Hidden, not disabled: a link without permission is not rendered. No payload = everything shown. */
 export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions | null): boolean {

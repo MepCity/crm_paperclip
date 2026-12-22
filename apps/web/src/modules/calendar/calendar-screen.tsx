@@ -1,6 +1,6 @@
 "use client";
 
-import { zonedDay } from "@crm/core/format";
+import { isRecordDay, zonedDay } from "@crm/core/format";
 import type { FieldValue } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import {
 import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid";
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid";
 import type { CalendarEvent } from "@/components/calendar/layout-timed-events";
+import { DateField } from "@/components/records/form/field-input";
 import {
   type SeriesScope,
   SeriesScopeDialog,
@@ -586,13 +587,12 @@ export function CalendarScreen({
           </div>
         </div>
         <div className="calendar-date-strip">
-          <TextField
+          <DateField
             label={t("modules.calendar.calendarDate")}
             hideLabel
-            type="date"
             value={date}
-            onChange={(value) => {
-              if (/^\d{4}-\d{2}-\d{2}$/.test(value)) selectDate(value);
+            onModelChange={(value) => {
+              if (value && isRecordDay(value)) selectDate(value);
             }}
           />
           <span className="text-lg">

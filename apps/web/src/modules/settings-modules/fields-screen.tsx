@@ -148,7 +148,11 @@ function FieldsScreenBody({
                     {copy(m)}
                   </Link>
                 ) : (
-                  <span aria-disabled="true" className="block px-2 py-2 text-sm text-text-muted/60">
+                  <span
+                    aria-disabled="true"
+                    title={t("settings.notAvailable")}
+                    className="block px-2 py-2 text-sm text-text-muted/60"
+                  >
                     {copy(m)}
                   </span>
                 )}
@@ -166,43 +170,44 @@ function FieldsScreenBody({
           aria-label={copy("Module configuration")}
           className="flex items-center gap-6 border-b border-border px-6"
         >
-          {MODULE_TABS.map((t) => {
-            if (t === "Fields") {
+          {MODULE_TABS.map((tab) => {
+            if (tab === "Fields") {
               return (
                 <button
-                  key={t}
+                  key={tab}
                   type="button"
                   role="tab"
                   aria-selected="true"
                   className="border-b-2 border-primary py-4 text-sm font-semibold text-text"
                 >
-                  {copy(t)}
+                  {copy(tab)}
                 </button>
               );
             }
-            if (t === "Layouts") {
+            if (tab === "Layouts") {
               return (
                 <Link
-                  key={t}
+                  key={tab}
                   href={`/crm/${orgSlug}/settings/modules/${encodeURIComponent(module)}/layouts`}
                   role="tab"
                   aria-selected="false"
                   className="py-4 text-sm text-text-muted hover:text-text"
                 >
-                  {copy(t)}
+                  {copy(tab)}
                 </Link>
               );
             }
             return (
               <button
-                key={t}
+                key={tab}
                 type="button"
                 role="tab"
                 aria-selected="false"
                 disabled
+                title={t("settings.notAvailable")}
                 className="py-4 text-sm text-text-muted opacity-60 cursor-not-allowed"
               >
-                {copy(t)}
+                {copy(tab)}
               </button>
             );
           })}
@@ -210,6 +215,7 @@ function FieldsScreenBody({
             type="button"
             aria-label={copy("Fields help")}
             disabled
+            title={t("settings.notAvailable")}
             className="ml-auto text-text-muted"
           >
             <HelpCircle className="size-4" aria-hidden="true" />
@@ -221,31 +227,32 @@ function FieldsScreenBody({
             aria-label={copy("Field views")}
             className="mb-4 inline-flex rounded-full border border-border bg-surface-muted p-1"
           >
-            {SUBTABS.map((t, i) =>
-              editor && t === "Field Permissions" ? (
+            {SUBTABS.map((tab, i) =>
+              editor && tab === "Field Permissions" ? (
                 <Link
-                  key={t}
+                  key={tab}
                   href={`/crm/${orgSlug}/settings/field-permissions?module=${current}`}
                   role="tab"
                   aria-selected="false"
                   className="rounded-full px-4 py-1 text-sm text-text-muted hover:text-text"
                 >
-                  {copy(t)}
+                  {copy(tab)}
                 </Link>
               ) : (
                 <button
-                  key={t}
+                  key={tab}
                   type="button"
                   role="tab"
                   aria-selected={i === 0}
                   disabled={i !== 0}
+                  title={i === 0 ? undefined : t("settings.notAvailable")}
                   className={`rounded-full px-4 py-1 text-sm transition-colors ${
                     i === 0
                       ? "bg-surface font-semibold text-text shadow-xs"
                       : "text-text-muted opacity-60 cursor-not-allowed"
                   }`}
                 >
-                  {copy(t)}
+                  {copy(tab)}
                 </button>
               ),
             )}
@@ -279,6 +286,7 @@ function FieldsScreenBody({
               <button
                 type="button"
                 disabled
+                title={t("settings.notAvailable")}
                 className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text opacity-60 cursor-not-allowed"
               >
                 {copy("Create and Edit Fields")}
