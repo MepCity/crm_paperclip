@@ -113,3 +113,11 @@ test("row selection works with the keyboard", async () => {
   await user.keyboard(" ");
   expect(checkbox("Select Sample lead").checked).toBe(true);
 });
+
+test("each row holds the record name once and its checkbox is still named after it", () => {
+  setup();
+  for (const name of ["Sample lead", "Sample note"]) {
+    const row = checkbox(`Select ${name}`).closest("tr");
+    expect(row?.textContent?.split(name).length).toBe(2);
+  }
+});

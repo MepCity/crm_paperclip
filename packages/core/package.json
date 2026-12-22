@@ -81,7 +81,7 @@
   "dependencies": {
     "@crm/db": "workspace:*",
     "drizzle-orm": "^0.45.3",
-    "better-auth": "^1.7.7",
-    "zod": "^4.6.5"
+    "better-auth": "^1.7.31",
+    "zod": "^4.6.7"
   }
 }

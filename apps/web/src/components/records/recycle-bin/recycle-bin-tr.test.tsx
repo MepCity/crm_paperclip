@@ -27,3 +27,18 @@ test("renders recycle bin types and the print toolbar in Turkish", () => {
   expect(screen.getByText("Notlar")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Yazdır" })).toBeTruthy();
 });
+
+test("names the Turkish row checkbox around the record name, which the row shows once", () => {
+  render(
+    <LanguageProvider language="tr">
+      <RecycleBin
+        rows={[{ id: "1", name: "Demir", type: "Leads", deletedBy: "User", deletedTime: "x" }]}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+        onEmpty={vi.fn()}
+      />
+    </LanguageProvider>,
+  );
+  const row = screen.getByRole("checkbox", { name: "Demir öğesini seç" }).closest("tr");
+  expect(row?.textContent?.split("Demir").length).toBe(2);
+});

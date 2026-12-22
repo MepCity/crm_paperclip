@@ -133,7 +133,7 @@ test("captures Turkish core modules and their corrected entry controls", async (
       await page.getByRole("button", { name: "Hiyerarşi Görünümü", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Kişi Hiyerarşisi" })).toBeVisible();
       await shot("Accounts-hierarchy");
-      await page.getByRole("button", { name: "Close Modal", exact: true }).click();
+      await page.getByRole("button", { name: "Pencereyi Kapat", exact: true }).click();
     }
     const timeline = page.getByRole("tab", { name: "Zaman Çizelgesi", exact: true });
     if (await timeline.count()) {

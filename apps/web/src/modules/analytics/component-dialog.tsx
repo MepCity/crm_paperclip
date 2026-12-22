@@ -12,6 +12,7 @@ import {
   isReportNumber,
 } from "@crm/core/definitions/report-fields";
 import type { FieldDefinition } from "@crm/core/records";
+import { compareText } from "@crm/core/text";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import {
@@ -215,7 +216,7 @@ export function ComponentDialog({
   const labelOf = (field: FieldDefinition) => display.getFieldLabel(module, field);
   const find = (name: string | undefined) => fields.find((field) => field.apiName === name);
   const byLabel = (accepts: (field: FieldDefinition) => boolean) =>
-    fields.filter(accepts).sort((a, b) => labelOf(a).localeCompare(labelOf(b), format.language));
+    fields.filter(accepts).sort((a, b) => compareText(labelOf(a), labelOf(b)));
   const numeric = byLabel(isReportNumber);
   const options = (list: readonly FieldDefinition[]) =>
     list.map((field) => (

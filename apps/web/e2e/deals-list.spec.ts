@@ -180,7 +180,9 @@ test("Deals filters, alphabet, paging and record route", async ({ page }) => {
   // Exactly 2 seeded deals match Campaign 001 (indices 0 and 3)
   await expect(list.locator("tbody tr")).toHaveCount(2);
   await list.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(list.locator("tbody tr").first()).toBeVisible();
+  // Wait for the unfiltered rows: reading a link from the two filtered rows still on screen would
+  // name an account that the refreshed first row no longer holds.
+  await expect.poll(() => list.locator("tbody tr").count()).toBeGreaterThan(2);
 
   // Account Name cell opens the related account (M3). Contact Name stays a Contacts link (M2).
   const accountLink = list

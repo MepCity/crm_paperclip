@@ -8,7 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
 import { operationPath, operations } from "@/lib/api/wire/operations";
-import { apiFetch, CRM_ORG_HEADER, shouldRetryQuery } from "./fetch";
+import { apiFetch, CRM_ORG_HEADER, KEEPALIVE_BODY_LIMIT, shouldRetryQuery } from "./fetch";
 
 const orgSlug = "test-org";
 
@@ -18,6 +18,51 @@ afterEach(() => {
 });
 
 describe("apiFetch", () => {
+  it("keeps small writes alive across a reload; reads, uploads and large bodies go as before", async () => {
+    const inits: RequestInit[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        inits.push(init);
+        return new Response(null, { status: 204 });
+      }),
+    );
+    await apiFetch(orgSlug, "/crm/v2.2/Leads/1", { method: "PUT", body: { data: [{ x: "ü" }] } });
+    await apiFetch(orgSlug, "/crm/v2.2/Leads/1", { method: "DELETE" });
+    await apiFetch(orgSlug, "/crm/v2.2/Leads/1");
+    await apiFetch(orgSlug, "/crm/v2.2/Leads/1", { method: "POST", form: new FormData() });
+    // Multi-byte characters count in bytes: this body is just over the limit.
+    const large = { text: "ü".repeat(KEEPALIVE_BODY_LIMIT / 2) };
+    await apiFetch(orgSlug, "/crm/v2.2/Leads", { method: "POST", body: large });
+    expect(inits.map((init) => init.keepalive === true)).toEqual([true, true, false, false, false]);
+    expect(inits[4]?.body).toBe(JSON.stringify(large));
+  });
+
+  it("sends a write without keepalive while pending keepalive writes would pass the shared cap", async () => {
+    const pending: Array<() => void> = [];
+    const inits: RequestInit[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((resolve) => {
+            inits.push(init);
+            pending.push(() => resolve(new Response(null, { status: 204 })));
+          }),
+      ),
+    );
+    const half = { text: "a".repeat(KEEPALIVE_BODY_LIMIT / 2) };
+    const first = apiFetch(orgSlug, "/a", { method: "PATCH", body: half });
+    const second = apiFetch(orgSlug, "/b", { method: "PATCH", body: half });
+    expect(inits.map((init) => init.keepalive === true)).toEqual([true, false]);
+    for (const finish of pending) finish();
+    await Promise.all([first, second]);
+    const third = apiFetch(orgSlug, "/c", { method: "PATCH", body: half });
+    expect(inits.at(-1)?.keepalive).toBe(true);
+    pending.at(-1)?.();
+    await third;
+  });
+
   it("sends same-origin credentials, JSON and the organization header", async () => {
     const fetchMock = vi.fn(
       async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),

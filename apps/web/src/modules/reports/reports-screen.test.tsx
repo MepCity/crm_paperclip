@@ -170,6 +170,16 @@ describe("report list", () => {
     expect(listed()).toEqual([]);
   });
 
+  it("lists folders in Turkish alphabetical order", async () => {
+    for (const folder of ["İbrahim", "Ilgaz", "Çınar", "Cem"])
+      await saveReport({ name: `In ${folder}`, folder });
+    const user = await openList();
+    await user.click(screen.getByRole("button", { name: "All Reports" }));
+    const names = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    const mine = names.filter((name) => ["İbrahim", "Ilgaz", "Çınar", "Cem"].includes(name ?? ""));
+    expect(mine).toEqual(["Cem", "Çınar", "Ilgaz", "İbrahim"]);
+  });
+
   it("keeps favourites and the last view per person", async () => {
     const user = await openList();
     await user.click(screen.getByRole("button", { name: "Add Follow-up coverage to favorites" }));

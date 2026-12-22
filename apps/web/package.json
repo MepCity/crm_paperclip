@@ -13,12 +13,12 @@
     "@internationalized/date": "^3.12.4",
     "@tanstack/react-query": "^5.104.1",
     "lucide-react": "^1.50.0",
-    "next": "^16.3.8",
+    "next": "^16.5.3",
     "next-intl": "4.14.9",
     "react": "^19.3.0",
     "react-aria-components": "^1.21.1",
     "react-dom": "^19.3.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

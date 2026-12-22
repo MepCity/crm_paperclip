@@ -1,6 +1,7 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
+import { compareText } from "@crm/core/text";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -73,7 +74,7 @@ export function ReportsScreen({
     }
     return [...known]
       .map(([key, label]) => ({ key, label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+      .sort((a, b) => compareText(a.label, b.label));
   }, [reports, t]);
   const needle = query.trim().toLocaleLowerCase();
   const visible = reportsOf(reports ?? [], choice, userId).filter((item) =>

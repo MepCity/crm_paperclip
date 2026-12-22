@@ -8,6 +8,7 @@ import type {
 } from "@crm/core/dashboards";
 import type { DefinitionResult } from "@crm/core/definitions";
 import { getPersistentDashboardPort } from "@crm/core/definitions/runtime";
+import { compareText } from "@crm/core/text";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { definitionMetadata, definitionPorts } from "@/lib/definitions/ports";
 import { loadOrganizationFormat } from "@/lib/format-settings";
@@ -161,5 +162,5 @@ export async function reportSources(ctx: OrgContext): Promise<ReportSourceOption
   return unwrap(await (await definitionPorts()).reports.list(ctx))
     .filter((report) => access.canViewModule(report.module))
     .map(({ id, name, module }) => ({ id, name, module }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareText(a.name, b.name));
 }
