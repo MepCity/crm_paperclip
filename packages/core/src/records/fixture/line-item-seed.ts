@@ -21,7 +21,7 @@ export function seedDocument(index: number, itemsField: string): Record<string, 
       List_Price: 50 + productIndex * 12.5,
       Discount_Percentage: percent ? 10 : null,
       Discount: percent ? null : (index + row) % 4 === 0 ? 5 : 0,
-      Line_Tax: (index + row) % 3 === 0 ? [] : [{ name: "Vat" }],
+      Line_Tax: (index + row) % 3 === 0 ? [] : organisationTaxes.slice(1),
     };
   });
   const headerTax =
@@ -43,6 +43,7 @@ export function seedDocument(index: number, itemsField: string): Record<string, 
     Discount: totals.Discount,
     Discount_Percentage: null,
     Header_Tax: headerTax.map((tax) => tax.name),
+    Header_Tax_Rates: headerTax.map((tax) => ({ ...tax })),
     Tax: totals.Tax,
     Adjustment: totals.Adjustment,
     Grand_Total: totals.Grand_Total,

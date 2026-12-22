@@ -889,6 +889,22 @@
         "create": false
       },
       "acceptsJsonArray": true
+    },
+    {
+      "apiName": "Header_Tax_Rates",
+      "label": "Header Tax Rates",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "acceptsJsonArray": true
     }
   ],
   "layout": [

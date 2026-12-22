@@ -6,6 +6,7 @@ import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
+import type { TaxDefinition } from "../tax";
 import { decodeValue, encodeValue } from "./codec";
 
 type Collection = { kind: string; module: string; values: ReadonlyMap<string, unknown> };
@@ -86,6 +87,7 @@ function changedCollections(
     customization,
     views,
     links,
+    taxes,
     events,
     ...unknown
   } = after;
@@ -104,6 +106,7 @@ function changedCollections(
   add("customization", "", before?.customization ?? NONE, customization);
   add("view", "", before?.views ?? NONE, views);
   add("link", "", before?.links ?? NONE, links);
+  add("tax", "", before?.taxes ?? NONE, taxes);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -189,10 +192,12 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     customization: new Map(),
     views: new Map(),
     links: new Map(),
+    taxes: new Map(),
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
   const views = new Map<string, CustomView>();
+  const taxes = new Map<string, readonly TaxDefinition[]>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
@@ -201,6 +206,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "customization") customization.set(key, value as StoredCustomization);
     else if (kind === "view") views.set(key, value as CustomView);
     else if (kind === "link") state.links.set(key, value as never);
+    else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {
@@ -222,5 +228,5 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
       }
     }
   }
-  return { ...state, customization, views };
+  return { ...state, customization, views, taxes };
 }

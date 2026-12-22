@@ -35,10 +35,12 @@ export {
   productLineDefaults,
 } from "./line-items";
 export { baselineFieldId, baselineLayoutId } from "./metadata";
+export type { PriceBookTerms, PriceRange, ProductPriceBooks } from "./price-books";
+export { PRICE_RANGES_FIELD, PRICING_MODELS, priceBookUnitPrice } from "./price-books";
 export type * from "./record-links";
 export type * from "./recycle-bin";
 export { roundMoneyTwoDecimals } from "./rounding";
 export type * from "./tags";
 export type { TaxDefinition } from "./tax";
-export { findTax, listOrganisationTaxes, organisationTaxes, taxLabel } from "./tax";
+export { findTax, newOrganisationTaxes, organisationTaxes, taxLabel } from "./tax";
 export type * from "./write-observer";

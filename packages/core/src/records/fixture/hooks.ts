@@ -1,6 +1,7 @@
 import type { FieldValue, RecordData, RecordInput, RecordWriteOptions } from "../contract";
 
 import type { Tag } from "../tags";
+import type { TaxDefinition } from "../tax";
 
 export interface FixtureModuleStore {
   tags?: Map<string, Tag>;
@@ -23,7 +24,11 @@ export interface FixtureHookContext {
   /** Zone of the acting user; UTC when omitted. */
   timeZone?: string;
   moduleStore: (module: string) => FixtureModuleStore;
-  /** Stored lines this write copies from another record (conversion); their taxes stay valid. */
+  /** The organisation's taxes; the list from before the setting when omitted. */
+  taxes?: () => readonly TaxDefinition[];
+  /** Products a price book is limited to; none means every product. */
+  priceBookProducts?: (bookId: string) => readonly string[];
+  /** Stored lines this write copies from another record (conversion); taxes and prices stay. */
   copiedLines?: readonly unknown[];
 }
 

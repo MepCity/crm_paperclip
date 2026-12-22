@@ -56,6 +56,11 @@ export function schemaRecordService<T extends RecordService & RecordReader & Mod
         if (!service.convertQuoteToInvoice) throw new Error("Quote conversion is not supported.");
         return service.convertQuoteToInvoice(id);
       }),
+    convertDocument: (source, id, target, options) =>
+      run([source, target], options, () => {
+        if (!service.convertDocument) throw new Error("Document conversion is not supported.");
+        return service.convertDocument(source, id, target);
+      }),
     convertLead: (id, original, options) => {
       const input = structuredClone(original);
       return run(

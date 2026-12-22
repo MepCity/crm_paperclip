@@ -1,4 +1,5 @@
 import { errorText, NotFoundError } from "../../errors";
+import { newOrganisationTaxes } from "../tax";
 import { seedAutoNumbers } from "./auto-number";
 import { fixtureHistoryStore } from "./history-store";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
@@ -45,6 +46,8 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     customization: new Map(),
     views: new Map(),
     links: new Map(),
+    // The demo records show a tax with a rate; a real new organisation starts at 0 %.
+    taxes: demo ? new Map() : new Map([["list", newOrganisationTaxes]]),
     events: new Map(),
   };
   const seedContext: FixtureHookContext = {

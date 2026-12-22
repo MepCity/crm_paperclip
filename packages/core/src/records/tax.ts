@@ -1,24 +1,84 @@
-/** Organisation tax definitions (ADR 0016 §4). Fixture data, read-only. */
+import { errorText, type FieldErrorInput, ValidationError } from "../errors";
+import { foldCase } from "../text";
+
+/** A tax of the organisation (ADR 0022 §5). The name is its key: products and documents store it. */
 export interface TaxDefinition {
   name: string;
   percentage: number;
 }
 
+/**
+ * The fixed list every organisation had before taxes became a setting. An organisation that never
+ * changed its list keeps these rates, and so do documents stored without a rate of their own.
+ */
 export const organisationTaxes: readonly TaxDefinition[] = [
   { name: "Sales Tax", percentage: 0 },
   { name: "Vat", percentage: 20 },
 ];
+
+/** What a new organisation starts with, as in the reference. */
+export const newOrganisationTaxes: readonly TaxDefinition[] = [
+  { name: "Sales Tax", percentage: 0 },
+  { name: "Vat", percentage: 0 },
+];
+
+export const MAX_TAXES = 50;
+const MAX_NAME = 100;
+const MAX_DECIMALS = 3;
 
 /** Display form used in pickers and popups: `Name - P %`. */
 export function taxLabel(tax: TaxDefinition): string {
   return `${tax.name} - ${tax.percentage} %`;
 }
 
-/** Read method for the UI. */
-export function listOrganisationTaxes(): readonly TaxDefinition[] {
-  return organisationTaxes.map((tax) => ({ ...tax }));
+export function findTax(
+  name: string,
+  taxes: readonly TaxDefinition[] = organisationTaxes,
+): TaxDefinition | undefined {
+  return taxes.find((tax) => tax.name === name);
 }
 
-export function findTax(name: string): TaxDefinition | undefined {
-  return organisationTaxes.find((tax) => tax.name === name);
+/** The list as it is stored; errors are keyed by row, e.g. `taxes[1].percentage`. */
+export function checkedTaxes(input: readonly TaxDefinition[]): readonly TaxDefinition[] {
+  const errors: FieldErrorInput = {};
+  if (!Array.isArray(input) || input.length > MAX_TAXES)
+    throw new ValidationError({
+      taxes: [errorText("taxLimit", `Keep at most ${MAX_TAXES} taxes.`, { max: `${MAX_TAXES}` })],
+    });
+  const seen = new Set<string>();
+  const taxes = input.map((entry, index) => {
+    const name = typeof entry?.name === "string" ? entry.name.trim() : "";
+    const percentage = entry?.percentage;
+    const key = foldCase(name);
+    if (!name || name.length > MAX_NAME)
+      errors[`taxes[${index}].name`] = [
+        errorText("taxName", `Enter a name of at most ${MAX_NAME} characters.`, {
+          max: `${MAX_NAME}`,
+        }),
+      ];
+    else if (seen.has(key))
+      errors[`taxes[${index}].name`] = [errorText("taxNameTaken", "This tax name already exists.")];
+    seen.add(key);
+    if (
+      typeof percentage !== "number" ||
+      !(percentage >= 0 && percentage <= 100) ||
+      Number(percentage.toFixed(MAX_DECIMALS)) !== percentage
+    )
+      errors[`taxes[${index}].percentage`] = [
+        errorText("taxRate", "Enter a rate between 0 and 100 with at most 3 decimals."),
+      ];
+    return { name, percentage };
+  });
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  return taxes;
+}
+
+/** Rates of the document taxes. Documents from before they were stored used the fixed list. */
+export function headerTaxRates(
+  fields: Readonly<Record<string, unknown>> | undefined,
+): readonly TaxDefinition[] {
+  if (!fields) return [];
+  if (Array.isArray(fields.Header_Tax_Rates)) return fields.Header_Tax_Rates as TaxDefinition[];
+  const names = Array.isArray(fields.Header_Tax) ? fields.Header_Tax : [];
+  return organisationTaxes.filter((tax) => names.includes(tax.name));
 }

@@ -1,6 +1,6 @@
 import { type ErrorText, errorText, type FieldErrorInput, ValidationError } from "../errors";
 import { roundMoneyTwoDecimals } from "./rounding";
-import { findTax, type TaxDefinition } from "./tax";
+import { findTax, organisationTaxes, type TaxDefinition } from "./tax";
 
 /** Limits from ADR 0016 §2. */
 export const MIN_LINE_ITEMS = 1;
@@ -18,8 +18,10 @@ export interface LineItemInput {
   Discount?: number | null;
   /** Percent mode (our extension): survives quantity changes. */
   Discount_Percentage?: number | null;
-  /** Only `name` is trusted by the service; percentage comes from the tax definitions. */
+  /** The service trusts only `name` and fills in the rate itself before it calculates. */
   Line_Tax?: readonly { name: string; percentage?: number; value?: number }[] | null;
+  /** The price book the unit price comes from; empty after the price was typed. */
+  Price_Book_Name?: { module: string; id: string; name?: string } | null;
 }
 
 export interface LineTaxValue {
@@ -41,6 +43,7 @@ export interface LineItemTotals {
   Tax: number;
   Net_Total: number;
   Line_Tax: LineTaxValue[];
+  Price_Book_Name: NonNullable<LineItemInput["Price_Book_Name"]> | null;
 }
 
 export interface HeaderInput {
@@ -117,9 +120,7 @@ export function computeLineItemTotals(
     }
     const afterDiscount = round(total - discount);
     const lineTax: LineTaxValue[] = (item.Line_Tax ?? []).map((tax) => {
-      const definition = findTax(tax.name);
-      // Percentage is taken from the definition when known, else from the (validated) input.
-      const percentage = definition?.percentage ?? tax.percentage;
+      const percentage = tax.percentage;
       if (!finite(percentage) || percentage < 0) fail(key("Line_Tax"), "Choose a listed tax.");
       const pct = finite(percentage) ? percentage : 0;
       return { name: tax.name, percentage: pct, value: round((afterDiscount * pct) / 100) };
@@ -138,6 +139,7 @@ export function computeLineItemTotals(
       Tax: tax,
       Net_Total: round(afterDiscount + tax),
       Line_Tax: lineTax,
+      Price_Book_Name: item.Price_Book_Name ?? null,
     };
   });
   const subTotal = round(lines.reduce((sum, line) => sum + line.Net_Total, 0));
@@ -187,18 +189,22 @@ export interface ProductForLine {
 }
 
 /** The taxes a line of this product may carry: the product's own, and only when it is taxable. */
-export function productTaxNames(product: Pick<ProductForLine, "Taxable" | "Tax">): string[] {
+export function productTaxNames(
+  product: Pick<ProductForLine, "Taxable" | "Tax">,
+  taxes: readonly TaxDefinition[] = organisationTaxes,
+): string[] {
   if (product.Taxable !== true) return [];
-  return (product.Tax ?? []).filter((name) => findTax(name) !== undefined);
+  return (product.Tax ?? []).filter((name) => findTax(name, taxes) !== undefined);
 }
 
 /** Values a product pick writes into a line; keeps an existing discount and non-empty quantity. */
 export function productLineDefaults(
   product: ProductForLine,
   current: Partial<LineItemInput> = {},
+  organisation: readonly TaxDefinition[] = organisationTaxes,
 ): LineItemInput {
-  const taxes = productTaxNames(product).flatMap((name) => {
-    const definition = findTax(name);
+  const taxes = productTaxNames(product, organisation).flatMap((name) => {
+    const definition = findTax(name, organisation);
     return definition ? [{ name: definition.name, percentage: definition.percentage }] : [];
   });
   return {
@@ -208,5 +214,6 @@ export function productLineDefaults(
     List_Price: product.Unit_Price ?? 0,
     Quantity: finite(current.Quantity) && current.Quantity > 0 ? current.Quantity : 1,
     Line_Tax: taxes,
+    Price_Book_Name: null,
   };
 }

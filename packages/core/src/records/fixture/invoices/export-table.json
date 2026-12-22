@@ -105,10 +105,10 @@
       "unique": false,
       "massUpdate": false,
       "views": {
-        "view": false,
-        "edit": false,
+        "view": true,
+        "edit": true,
         "quickCreate": false,
-        "create": false
+        "create": true
       },
       "maxLength": 120,
       "lookup": {
@@ -846,6 +846,22 @@
       "apiName": "Header_Tax",
       "label": "Header Tax",
       "dataType": "multiselectpicklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "acceptsJsonArray": true
+    },
+    {
+      "apiName": "Header_Tax_Rates",
+      "label": "Header Tax Rates",
+      "dataType": "text",
       "required": false,
       "readOnly": false,
       "unique": false,

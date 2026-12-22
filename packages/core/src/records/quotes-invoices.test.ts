@@ -9,7 +9,7 @@ import {
 } from "./contract-suite-module";
 import { createFixtureRecordService } from "./fixture";
 import { computeLineItemTotals, productLineDefaults } from "./line-items";
-import { listOrganisationTaxes } from "./tax";
+import { organisationTaxes } from "./tax";
 
 const make = () =>
   createFixtureRecordService(
@@ -123,7 +123,7 @@ describe("computeLineItemTotals", () => {
     );
   });
   it("lists the organisation taxes", () => {
-    expect(listOrganisationTaxes().map((tax) => tax.name)).toEqual(["Sales Tax", "Vat"]);
+    expect(organisationTaxes.map((tax) => tax.name)).toEqual(["Sales Tax", "Vat"]);
   });
 });
 

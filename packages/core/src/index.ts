@@ -35,7 +35,7 @@ export {
 } from "./records/line-items";
 export { roundMoneyTwoDecimals } from "./records/rounding";
 export type { TaxDefinition } from "./records/tax";
-export { findTax, listOrganisationTaxes, organisationTaxes, taxLabel } from "./records/tax";
+export { findTax, newOrganisationTaxes, organisationTaxes, taxLabel } from "./records/tax";
 export {
   acceptInvitation,
   afterOrgTransaction,

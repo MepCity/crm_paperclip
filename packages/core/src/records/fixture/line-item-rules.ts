@@ -2,44 +2,56 @@ import { randomUUID } from "node:crypto";
 import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
 import type { FieldValue, JsonObject } from "../contract";
 import { computeLineItemTotals, type LineItemInput, productTaxNames } from "../line-items";
-import { findTax } from "../tax";
-import type { FixtureModuleHooks } from "./hooks";
+import { type PriceBookTerms, priceBookUnitPrice } from "../price-books";
+import { findTax, headerTaxRates, organisationTaxes, type TaxDefinition } from "../tax";
+import type { FixtureHookContext, FixtureModuleHooks } from "./hooks";
 
 /** Formula fields owned by the service; client-sent values are ignored (ADR 0016 §3). */
 export const lineItemIgnoredFields: ReadonlySet<string> = new Set([
   "Sub_Total",
   "Tax",
   "Grand_Total",
+  "Header_Tax_Rates",
 ]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+type Stored = Record<string, unknown>;
+type Reference = NonNullable<LineItemInput["Product_Name"]>;
+
+/** Validates one reference of a row; `known` also accepts what the document already named. */
+function toReference(
+  ref: unknown,
+  module: string,
+  key: string,
+  known: (id: string) => boolean,
+): Reference | null {
+  if (ref === null || ref === undefined) return null;
+  if (!isObject(ref) || ref.module !== module || typeof ref.id !== "string")
+    throw new ValidationError({ [key]: ["Invalid record reference."] });
+  if (!known(ref.id))
+    throw new ValidationError({
+      [key]: ["Referenced record does not exist in this organization."],
+    });
+  return { module, id: ref.id, ...(typeof ref.name === "string" ? { name: ref.name } : {}) };
+}
+
 function toItem(
   raw: unknown,
   index: number,
   itemsField: string,
-  known: (id: string) => boolean,
-  previousProducts: ReadonlySet<string>,
+  known: Readonly<Record<"Products" | "Price_Books", (id: string) => boolean>>,
 ): LineItemInput {
   const key = (field: string) => `${itemsField}[${index}].${field}`;
   if (!isObject(raw)) throw new ValidationError({ [itemsField]: ["Invalid line item."] });
-  const ref = raw.Product_Name;
-  let product: LineItemInput["Product_Name"] = null;
-  if (ref !== null && ref !== undefined) {
-    if (!isObject(ref) || ref.module !== "Products" || typeof ref.id !== "string")
-      throw new ValidationError({ [key("Product_Name")]: ["Invalid record reference."] });
-    // A deleted product keeps its stored reference (dangling-reference read policy).
-    if (!known(ref.id) && !previousProducts.has(ref.id))
-      throw new ValidationError({
-        [key("Product_Name")]: ["Referenced record does not exist in this organization."],
-      });
-    product = {
-      module: "Products",
-      id: ref.id,
-      ...(typeof ref.name === "string" ? { name: ref.name } : {}),
-    };
-  }
+  const product = toReference(raw.Product_Name, "Products", key("Product_Name"), known.Products);
+  const priceBook = toReference(
+    raw.Price_Book_Name,
+    "Price_Books",
+    key("Price_Book_Name"),
+    known.Price_Books,
+  );
   const num = (field: string): number | null | undefined => {
     const value = raw[field];
     if (value === undefined || value === null) return value as null | undefined;
@@ -60,26 +72,91 @@ function toItem(
     Discount: num("Discount"),
     Discount_Percentage: num("Discount_Percentage"),
     Line_Tax: (taxes ?? []).map((tax: unknown) => {
-      if (!isObject(tax) || typeof tax.name !== "string" || !findTax(tax.name))
+      if (!isObject(tax) || typeof tax.name !== "string")
         throw new ValidationError({
           [key("Line_Tax")]: [errorText("listedTax", "Choose a listed tax.")],
         });
       return { name: tax.name };
     }),
+    Price_Book_Name: priceBook,
   };
 }
 
-type StoredLine = Record<string, unknown>;
+type StoredLine = Stored;
 
-const productId = (row: StoredLine): string | null =>
-  isObject(row.Product_Name) && typeof row.Product_Name.id === "string"
-    ? row.Product_Name.id
-    : null;
+const referenceId = (row: StoredLine, field: string): string | null => {
+  const ref = row[field];
+  return isObject(ref) && typeof ref.id === "string" ? ref.id : null;
+};
+const productId = (row: StoredLine) => referenceId(row, "Product_Name");
 
 const taxNames = (row: StoredLine): string[] =>
   Array.isArray(row.Line_Tax)
     ? row.Line_Tax.flatMap((tax) => (isObject(tax) && typeof tax.name === "string" ? tax.name : []))
     : [];
+
+/** The rate a stored row was calculated with. */
+const storedRate = (rows: readonly StoredLine[], name: string): number | undefined => {
+  for (const row of rows)
+    for (const tax of Array.isArray(row.Line_Tax) ? row.Line_Tax : [])
+      if (isObject(tax) && tax.name === name && typeof tax.percentage === "number")
+        return tax.percentage;
+  return undefined;
+};
+
+/**
+ * A line with a price book gets its unit price from the book, never from the client. A line that
+ * was stored with the same product, book and quantity keeps the price it had.
+ */
+function applyPriceBooks(
+  items: readonly LineItemInput[],
+  kept: (item: LineItemInput, index: number) => readonly StoredLine[],
+  ctx: FixtureHookContext,
+  itemsField: string,
+): LineItemInput[] {
+  const errors: FieldErrorInput = {};
+  const priced = items.map((item, index) => {
+    const bookId = item.Price_Book_Name?.id;
+    const product = item.Product_Name?.id;
+    if (!bookId || !product) return bookId ? { ...item, Price_Book_Name: null } : item;
+    const same = kept(item, index).find(
+      (row) =>
+        productId(row) === product &&
+        referenceId(row, "Price_Book_Name") === bookId &&
+        row.Quantity === item.Quantity,
+    );
+    if (typeof same?.List_Price === "number") return { ...item, List_Price: same.List_Price };
+    const book = ctx.moduleStore("Price_Books").records.get(bookId)?.fields;
+    const only = ctx.priceBookProducts?.(bookId) ?? [];
+    if (book?.Active !== true) {
+      errors[`${itemsField}[${index}].Price_Book_Name`] = [
+        errorText("priceBookInactive", "This price book is not active."),
+      ];
+      return item;
+    }
+    if (only.length && !only.includes(product)) {
+      errors[`${itemsField}[${index}].Price_Book_Name`] = [
+        errorText("priceBookProduct", "This price book does not include the product."),
+      ];
+      return item;
+    }
+    const listPrice = ctx.moduleStore("Products").records.get(product)?.fields.Unit_Price;
+    return {
+      ...item,
+      List_Price: priceBookUnitPrice(
+        {
+          Pricing_Model: book.Pricing_Model as string | null,
+          Pricing_Details: (book.Pricing_Details ??
+            []) as unknown as PriceBookTerms["Pricing_Details"],
+        },
+        typeof listPrice === "number" ? listPrice : 0,
+        item.Quantity,
+      ),
+    };
+  });
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  return priced;
+}
 
 /**
  * A new or changed line may carry only its product's taxes. A stored line stays as it is, or
@@ -87,21 +164,24 @@ const taxNames = (row: StoredLine): string[] =>
  */
 function assertProductTaxes(
   items: readonly LineItemInput[],
-  kept: (item: LineItemInput) => readonly StoredLine[],
+  kept: (item: LineItemInput, index: number) => readonly StoredLine[],
   product: (id: string) => Readonly<Record<string, unknown>> | undefined,
   itemsField: string,
+  organisation: readonly TaxDefinition[],
 ): void {
   const errors: FieldErrorInput = {};
   items.forEach((item, index) => {
     const names = (item.Line_Tax ?? []).map((tax) => tax.name);
     const id = item.Product_Name?.id;
     if (names.length === 0 || !id) return;
-    const unchanged = kept(item).some(
+    const unchanged = kept(item, index).some(
       (row) => productId(row) === id && names.every((name) => taxNames(row).includes(name)),
     );
     if (unchanged) return;
     const stored = product(id);
-    const allowed = stored ? productTaxNames(stored as Parameters<typeof productTaxNames>[0]) : [];
+    const allowed = stored
+      ? productTaxNames(stored as Parameters<typeof productTaxNames>[0], organisation)
+      : [];
     const foreign = names.find((name) => !allowed.includes(name));
     if (foreign)
       errors[`${itemsField}[${index}].Line_Tax`] = [
@@ -112,8 +192,8 @@ function assertProductTaxes(
 }
 
 /**
- * `applyRules` for Quotes and Invoices: validates the inline rows, resolves taxes and
- * products, and recomputes every formula field from scratch on each write.
+ * `applyRules` for every document with product lines: validates the inline rows, resolves taxes,
+ * products and price books, and recomputes every formula field from scratch on each write.
  */
 export function lineItemRules(
   itemsField: string,
@@ -126,36 +206,61 @@ export function lineItemRules(
     const previousRows = Array.isArray(previous?.[itemsField])
       ? (previous?.[itemsField] as unknown as readonly JsonObject[])
       : [];
-    const previousProducts = new Set(
-      previousRows.flatMap((row) =>
-        isObject(row.Product_Name) && typeof row.Product_Name.id === "string"
-          ? [row.Product_Name.id]
-          : [],
-      ),
-    );
-    const items = rows.map((row, index) =>
-      toItem(row, index, itemsField, (id) => products.has(id), previousProducts),
-    );
     // A clone or a conversion repeats another record's rows, which arrive without ids.
     const source = options?.cloneFrom
       ? ctx.moduleStore(module).records.get(options.cloneFrom)?.fields[itemsField]
       : undefined;
     const copied = (ctx.copiedLines ??
       (Array.isArray(source) ? source : [])) as readonly StoredLine[];
-    assertProductTaxes(
-      items,
-      (item) =>
-        previous
-          ? (previousRows as unknown as StoredLine[]).filter((row) => row.id === item.id)
-          : copied,
-      (id) => products.get(id)?.fields,
-      itemsField,
+    const stored = previous ? (previousRows as unknown as StoredLine[]) : copied;
+    const named = (field: string) => new Set(stored.map((row) => referenceId(row, field)));
+    const storedProducts = named("Product_Name");
+    const storedBooks = named("Price_Book_Name");
+    // A deleted product or price book keeps its stored reference (dangling-reference read policy).
+    const checked = rows.map((row, index) =>
+      toItem(row, index, itemsField, {
+        Products: (id) => products.has(id) || storedProducts.has(id),
+        Price_Books: (id) => storedBooks.has(id) || ctx.moduleStore("Price_Books").records.has(id),
+      }),
     );
+    // A conversion keeps the order of its source, so its rows match one to one.
+    const kept = (item: LineItemInput, index: number): readonly StoredLine[] => {
+      if (ctx.copiedLines) return copied.slice(index, index + 1);
+      return previous ? stored.filter((row) => row.id === item.id) : copied;
+    };
+    const organisation = ctx.taxes?.() ?? organisationTaxes;
+    assertProductTaxes(checked, kept, (id) => products.get(id)?.fields, itemsField, organisation);
+    // A stored or converted row keeps the rate it was calculated with; every other row, a clone
+    // included, takes today's.
+    const keepsRates = Boolean(previous ?? ctx.copiedLines);
+    const items = applyPriceBooks(checked, kept, ctx, itemsField).map((item, index) => {
+      const own = kept(item, index).filter((row) => productId(row) === item.Product_Name?.id);
+      return {
+        ...item,
+        Line_Tax: (item.Line_Tax ?? []).map(({ name }) => {
+          const today = findTax(name, organisation)?.percentage;
+          const before = storedRate(own, name);
+          const percentage = keepsRates ? (before ?? today) : (today ?? before);
+          if (percentage === undefined)
+            throw new ValidationError({
+              [`${itemsField}[${index}].Line_Tax`]: [
+                errorText("listedTax", "Choose a listed tax."),
+              ],
+            });
+          return { name, percentage };
+        }),
+      };
+    });
     const headerTaxNames = fields.Header_Tax;
     if (headerTaxNames != null && !Array.isArray(headerTaxNames))
       throw new ValidationError({ Header_Tax: [errorText("listedTax", "Choose a listed tax.")] });
+    // A conversion hands over the rates of its source in the fields of the new document.
+    const rates = headerTaxRates(previous ?? (ctx.copiedLines ? fields : undefined));
     const headerTaxes = ((headerTaxNames ?? []) as unknown[]).map((name) => {
-      const tax = typeof name === "string" ? findTax(name) : undefined;
+      const tax =
+        typeof name === "string"
+          ? (findTax(name, rates) ?? findTax(name, organisation))
+          : undefined;
       if (!tax)
         throw new ValidationError({ Header_Tax: [errorText("listedTax", "Choose a listed tax.")] });
       return tax;
@@ -180,6 +285,7 @@ export function lineItemRules(
       used.add(id);
       return { id, ...line } as unknown as JsonObject;
     });
+    fields.Header_Tax_Rates = headerTaxes.map(({ name, percentage }) => ({ name, percentage }));
     fields.Sub_Total = totals.Sub_Total;
     fields.Discount = totals.Discount;
     fields.Discount_Percentage = totals.Discount_Percentage;

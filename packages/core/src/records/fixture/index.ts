@@ -36,6 +36,8 @@ import {
 import { validateCampaignFilter } from "../campaigns";
 import type {
   ActorRef,
+  ConversionTarget,
+  ConvertibleModule,
   ConvertLeadInput,
   DuplicateGroup,
   FieldDefinition,
@@ -44,6 +46,7 @@ import type {
   ListQuery,
   ListView,
   MergeInput,
+  ModuleMetadata,
   ModuleMetadataReader,
   RecordData,
   RecordId,
@@ -62,6 +65,7 @@ import {
   type PortalSelectQuery,
   type PortalSelectResult,
 } from "../portal-select";
+import type { ProductPriceBooks } from "../price-books";
 import type { RecordLinkService } from "../record-links";
 import type { RecycleBinService } from "../recycle-bin";
 import {
@@ -74,6 +78,13 @@ import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
+import {
+  checkedTaxes,
+  headerTaxRates,
+  organisationTaxes,
+  type TaxDefinition,
+  taxLabel,
+} from "../tax";
 import type {
   RecordMoves,
   RecordSet,
@@ -108,7 +119,7 @@ import { type FixtureHistoryOperation, historyBatch } from "./history-write";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
 import { fixtureLinkService } from "./link-service";
-import { convertLinks, linkHistory, mergeLinks, revertLinks } from "./links";
+import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
 import {
   fixtureSchemaCoordinator,
   readFixtureModuleProjection,
@@ -231,6 +242,79 @@ const dropIgnored = (
       )
     : input;
 
+interface DocumentConversion {
+  /** Line item fields of the source and of the target. */
+  items: readonly [string, string];
+  /** Field of the new document that names its source. */
+  link?: string;
+  mechanism: string;
+  /** Fields that only this pair shares, by source name. */
+  fields: Readonly<Record<string, string>>;
+}
+
+const DOCUMENT_CONVERSIONS: Readonly<
+  Record<ConvertibleModule, Readonly<Partial<Record<ConversionTarget, DocumentConversion>>>>
+> = {
+  Quotes: {
+    Sales_Orders: {
+      items: ["Quoted_Items", "Ordered_Items"],
+      link: "Quote_Name",
+      mechanism: "convert_quote",
+      fields: { Deal_Name: "Deal_Name", Carrier: "Carrier" },
+    },
+    Invoices: {
+      items: ["Quoted_Items", "Invoiced_Items"],
+      mechanism: "convert_quote",
+      fields: { Deal_Name: "Deal_Name__s" },
+    },
+  },
+  Sales_Orders: {
+    Invoices: {
+      items: ["Ordered_Items", "Invoiced_Items"],
+      link: "Sales_Order",
+      mechanism: "convert_sales_order",
+      fields: {
+        Deal_Name: "Deal_Name__s",
+        Purchase_Order: "Purchase_Order",
+        Due_Date: "Due_Date",
+        Excise_Duty: "Excise_Duty",
+        Sales_Commission: "Sales_Commission",
+      },
+    },
+  },
+};
+
+/** The link that shows that a document was converted. */
+const CONVERTED_BY: Readonly<
+  Record<ConvertibleModule, { module: ConversionTarget; field: string }>
+> = {
+  Quotes: { module: "Sales_Orders", field: "Quote_Name" },
+  Sales_Orders: { module: "Invoices", field: "Sales_Order" },
+};
+
+const COPIED_DOCUMENT_FIELDS: readonly string[] = [
+  "Subject",
+  "Account_Name",
+  "Contact_Name",
+  "Owner",
+  "Terms_and_Conditions",
+  "Description",
+  "Discount",
+  "Discount_Percentage",
+  "Header_Tax",
+  "Adjustment",
+  ...[
+    "Flat_House_No_Building_Apartment_Name",
+    "Street",
+    "City",
+    "State",
+    "Country",
+    "Code",
+    "Latitude",
+    "Longitude",
+  ].flatMap((part) => [`Billing_${part}`, `Shipping_${part}`]),
+];
+
 export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   /**
    * Record access policy source (ADR 0017 §6): applied in the single candidate-selection step
@@ -350,6 +434,32 @@ function effectiveBundle(
   return result;
 }
 
+const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
+const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
+
+/** The tax fields offer the taxes of the organisation; both definitions are replaced, not edited. */
+function withTaxChoices(
+  bundle: EffectiveBundle,
+  taxes: readonly TaxDefinition[] | undefined,
+): EffectiveBundle {
+  const taxed = (field: FieldDefinition) =>
+    TAX_FIELDS.has(field.apiName) && field.dataType === "multiselectpicklist";
+  if (!taxes || !bundle.metadata.fields.some(taxed)) return bundle;
+  const known = taxedBundles.get(taxes) ?? new Map<ModuleMetadata, EffectiveBundle>();
+  taxedBundles.set(taxes, known);
+  const cached = known.get(bundle.metadata);
+  if (cached) return cached;
+  const picklist = taxes.map((tax) => ({ displayValue: taxLabel(tax), storedValue: tax.name }));
+  const offer = (field: FieldDefinition) => (taxed(field) ? { ...field, picklist } : field);
+  const result: EffectiveBundle = {
+    ...bundle,
+    metadata: { ...bundle.metadata, fields: bundle.metadata.fields.map(offer) },
+    constrained: bundle.constrained.map(offer),
+  };
+  known.set(bundle.metadata, result);
+  return result;
+}
+
 function moduleBundle(module: string): FixtureModuleBundle {
   const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
   if (!bundle) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
@@ -361,7 +471,16 @@ export type FixtureRecordService = RecordService &
   Required<
     Pick<
       RecordService,
-      "convertQuoteToInvoice" | "atomically" | "createView" | "updateView" | "deleteView"
+      | "convertQuoteToInvoice"
+      | "convertDocument"
+      | "conversionTargets"
+      | "priceBooksOf"
+      | "listTaxes"
+      | "saveTaxes"
+      | "atomically"
+      | "createView"
+      | "updateView"
+      | "deleteView"
     >
   > &
   ModuleMetadataReader &
@@ -390,6 +509,11 @@ const FIXTURE_SERVICE_SHAPE = {
   atomically: "call",
   convertLead: "call",
   convertQuoteToInvoice: "call",
+  convertDocument: "call",
+  conversionTargets: "call",
+  priceBooksOf: "call",
+  listTaxes: "call",
+  saveTaxes: "call",
   merge: "call",
   findDuplicateGroups: "call",
   deduplicate: "call",
@@ -543,8 +667,12 @@ export function createFixtureRecordService(
   const moduleExists = (module: string) => {
     moduleBundle(module);
   };
+  const taxList = () => state.taxes.get("list") ?? organisationTaxes;
   const bundleFor = (module: string): EffectiveBundle =>
-    effectiveBundle(moduleBundle(module), schema, ctx.orgId, module);
+    withTaxChoices(
+      effectiveBundle(moduleBundle(module), schema, ctx.orgId, module),
+      state.taxes.get("list"),
+    );
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
   let transactionOriginal: Map<string, FixtureModuleStore> | undefined;
   let hookCopies = new Set<string>();
@@ -822,6 +950,8 @@ export function createFixtureRecordService(
     moduleStore: hookModuleStore,
     registeredModules: Object.keys(fixtureModules),
     timeZone,
+    taxes: taxList,
+    priceBookProducts: (bookId) => linkedIds(state.links, "Price_Books", bookId, "Products"),
   };
   const observer = options?.writeObserver;
   const assertUnlocked = async (
@@ -851,6 +981,7 @@ export function createFixtureRecordService(
     customization: state.customization,
     views: state.views,
     links: state.links,
+    taxes: state.taxes,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -2051,54 +2182,81 @@ export function createFixtureRecordService(
         })),
     );
   };
-  /** ADR 0016 §7: one atomic write; returns the new invoice id. The quote is not changed. */
-  const convertQuoteToInvoice = async (quoteId: string): Promise<string> => {
+  const conversionsOf = (source: string): readonly ConversionTarget[] =>
+    (Object.hasOwn(DOCUMENT_CONVERSIONS, source)
+      ? Object.keys(DOCUMENT_CONVERSIONS[source as ConvertibleModule])
+      : []) as ConversionTarget[];
+  /** Live documents made from this one. A deleted one no longer counts, so it can be made again. */
+  const convertedTo = (source: ConvertibleModule, id: string): readonly ConversionTarget[] => {
+    const { module, field } = CONVERTED_BY[source];
+    for (const record of state.modules.get(module)?.records.values() ?? []) {
+      const link = record.fields[field];
+      if (isJsonObject(link) && link.id === id) return [module];
+    }
+    return [];
+  };
+  /**
+   * One atomic write that returns the new id; the source is not changed (ADR 0022 §3). Whether the
+   * source was converted before is checked inside the write, so two at once give one document.
+   */
+  const convertDocument = async (
+    source: ConvertibleModule,
+    id: string,
+    target: ConversionTarget,
+  ): Promise<string> => {
     assertWebformCanMutate();
-    assertModuleWritable("Invoices");
-    const quote = recordFor("Quotes", quoteId);
-    const q = quote.fields;
-    const copied = [
-      "Subject",
-      "Account_Name",
-      "Contact_Name",
-      "Owner",
-      "Terms_and_Conditions",
-      "Description",
-      "Discount",
-      "Discount_Percentage",
-      "Header_Tax",
-      "Adjustment",
-      ...[
-        "Flat_House_No_Building_Apartment_Name",
-        "Street",
-        "City",
-        "State",
-        "Country",
-        "Code",
-        "Latitude",
-        "Longitude",
-      ].flatMap((part) => [`Billing_${part}`, `Shipping_${part}`]),
-    ];
-    const input: Record<string, FieldValue> = {};
-    for (const name of copied) if (q[name] != null) input[name] = copy(q[name]);
-    if (q.Deal_Name != null) input.Deal_Name__s = copy(q.Deal_Name);
-    input.Status = "Created";
-    input.Invoice_Date = zonedDay(clock(), timeZone);
-    const rows = Array.isArray(q.Quoted_Items) ? q.Quoted_Items : [];
-    // Rows drop their ids and every computed value; the rules recompute them.
-    input.Invoiced_Items = rows.map((row) => {
-      const { id: _id, ...rest } = row as Record<string, FieldValue>;
-      return copy(rest);
-    });
-    validateReferences("Invoices", input);
-    const invoice = await observedAtomic(
-      { module: "Invoices", mechanism: "convert_quote" },
-      () => insertRecord("Invoices", input, undefined, rows),
-      (record) => [{ module: "Invoices", kind: "create", record, previous: undefined }],
-      // The copied lines were checked on the quote; like before, no approval request follows.
+    if (isCadenceActor || isJourneyActor)
+      throw new ForbiddenError("This actor cannot convert records.", "permission_denied");
+    if (!conversionsOf(source).includes(target))
+      throw new ValidationError({
+        target: [errorText("conversionTarget", "This record cannot be converted to that module.")],
+      });
+    const conversion = DOCUMENT_CONVERSIONS[source][target] as DocumentConversion;
+    assertModuleWritable(target);
+    const acc = await accessFor();
+    if (acc && !acc.can(target, "create")) throw new ForbiddenError(undefined, "permission_denied");
+    await assertRecordLevel(source, [id], "read");
+    let rows: readonly unknown[] = [];
+    const created = await observedAtomic(
+      { module: target, mechanism: conversion.mechanism },
+      () => {
+        // Read here: a write that was waiting before this one may have changed the source.
+        const { fields } = recordFor(source, id);
+        if (convertedTo(source, id).length)
+          throw new ConflictError(
+            errorText("alreadyConverted", "This record has already been converted."),
+          );
+        const input: Record<string, FieldValue> = {};
+        for (const [from, to] of [
+          ...COPIED_DOCUMENT_FIELDS.map((name) => [name, name] as const),
+          ...Object.entries(conversion.fields),
+        ])
+          if (fields[from] != null) input[to] = copy(fields[from]);
+        input.Header_Tax_Rates = headerTaxRates(fields).map((tax) => ({ ...tax }));
+        input.Status = "Created";
+        if (conversion.link)
+          input[conversion.link] = {
+            module: source,
+            id,
+            name: String(fields[bundleFor(source).displayNameField] ?? ""),
+          };
+        if (target === "Invoices") input.Invoice_Date = zonedDay(clock(), timeZone);
+        rows = Array.isArray(fields[conversion.items[0]])
+          ? (fields[conversion.items[0]] as readonly unknown[])
+          : [];
+        // Rows drop their ids and every computed value; the rules recompute them.
+        input[conversion.items[1]] = rows.map((row) => {
+          const { id: _id, ...rest } = row as Record<string, FieldValue>;
+          return copy(rest);
+        });
+        validateReferences(target, input);
+        return insertRecord(target, input, undefined, rows);
+      },
+      (record) => [{ module: target, kind: "create", record, previous: undefined }],
+      // The copied lines were checked on the source; like before, no approval request follows.
       { allowEmptyLines: true },
     );
-    return invoice.id;
+    return created.id;
   };
   const submissionPayload = (options?: RecordWriteOptions) =>
     options?.webformSubmission ? { payload: { webform: options.webformSubmission.formName } } : {};
@@ -2172,7 +2330,77 @@ export function createFixtureRecordService(
   const service: FixtureRecordService = {
     atomically,
     convertLead,
-    convertQuoteToInvoice,
+    convertQuoteToInvoice: (id) => convertDocument("Quotes", id, "Invoices"),
+    convertDocument,
+    async conversionTargets(source, id) {
+      assertWebformCanRead();
+      const acc = await accessFor();
+      await assertRecordLevel(source, [id], "read");
+      recordFor(source, id);
+      return conversionsOf(source).filter(
+        (target) => acc?.can(target, "create") !== false && !convertedTo(source, id).length,
+      );
+    },
+    async priceBooksOf(productId) {
+      assertWebformCanRead();
+      const acc = await accessFor();
+      await assertRecordLevel("Products", [productId], "read");
+      const price = recordFor("Products", productId).fields.Unit_Price;
+      const listPrice =
+        typeof price === "number" && !acc?.hiddenFields("Products").has("Unit_Price")
+          ? price
+          : null;
+      const books = [...(state.modules.get("Price_Books")?.records.values() ?? [])]
+        .filter(({ id, fields }) => {
+          const only = linkedIds(state.links, "Price_Books", id, "Products");
+          return (
+            fields.Active === true &&
+            (!only.length || only.includes(productId)) &&
+            acc?.visible("Price_Books", fields) !== false
+          );
+        })
+        .map(({ id, fields }) => ({
+          id,
+          name: String(fields.Price_Book_Name ?? ""),
+          Pricing_Model: fields.Pricing_Model as string | null,
+          Pricing_Details: (fields.Pricing_Details ??
+            []) as unknown as ProductPriceBooks["books"][number]["Pricing_Details"],
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return copy({ listPrice, books });
+    },
+    async listTaxes() {
+      assertWebformCanRead();
+      return copy(taxList());
+    },
+    async saveTaxes(input) {
+      assertWebformCanMutate();
+      const acc = await accessFor();
+      if (acc ? !acc.admin("manageCurrencies") : ctx.role !== "admin" && !options?.system)
+        throw new ForbiddenError(undefined, "permission_denied");
+      return state.transact(() => {
+        const next = checkedTaxes(input);
+        const names = new Set(next.map((tax) => tax.name));
+        const used = taxList().find(
+          ({ name }) =>
+            !names.has(name) &&
+            [...(state.modules.get("Products")?.records.values() ?? [])].some(
+              ({ fields }) =>
+                Array.isArray(fields.Tax) && (fields.Tax as readonly unknown[]).includes(name),
+            ),
+        );
+        if (used)
+          throw new ValidationError({
+            taxes: [
+              errorText("taxInUse", `${used.name} is used by products. Remove it there first.`, {
+                tax: used.name,
+              }),
+            ],
+          });
+        state.taxes = new Map([["list", next]]);
+        return copy(next);
+      });
+    },
     portalSelect,
     attachmentLifecycle: {
       ...attachmentLifecycle,

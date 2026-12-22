@@ -49,6 +49,7 @@ import { notesHooks, removeNotesForParents, transferNotesToMaster } from "./note
 import { notesMetadata } from "./notes/metadata";
 import { generateFixtureNotes } from "./notes/seed";
 import { priceBooksMetadata } from "./price-books/metadata";
+import { priceBookRules } from "./price-books/rules";
 import { generateFixturePriceBooks, fullName as priceBooksFullName } from "./price-books/seed";
 import { priceBooksViews } from "./price-books/views";
 import { productsMetadata } from "./products/metadata";
@@ -65,6 +66,7 @@ import { generateFixtureQuotes, fullName as quotesFullName } from "./quotes/seed
 import { quotesViews } from "./quotes/views";
 import { salesOrdersMetadata } from "./sales-orders/metadata";
 import { generateFixtureSalesOrders, fullName as salesOrdersFullName } from "./sales-orders/seed";
+import { orderDemand } from "./sales-orders/stock";
 import { salesOrdersViews } from "./sales-orders/views";
 import { generateFixtureLeads, fullName as leadsFullName } from "./seed";
 import { solutionsMetadata } from "./solutions/metadata";
@@ -196,12 +198,15 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     fullName: quotesFullName,
     generateSeed: generateFixtureQuotes,
   }),
-  Sales_Orders: documentBundle("Sales_Orders", "Ordered_Items", "SO_Number", 395000000000000000n, {
-    metadata: salesOrdersMetadata,
-    views: salesOrdersViews,
-    fullName: salesOrdersFullName,
-    generateSeed: generateFixtureSalesOrders,
-  }),
+  Sales_Orders: {
+    ...documentBundle("Sales_Orders", "Ordered_Items", "SO_Number", 395000000000000000n, {
+      metadata: salesOrdersMetadata,
+      views: salesOrdersViews,
+      fullName: salesOrdersFullName,
+      generateSeed: generateFixtureSalesOrders,
+    }),
+    afterWrite: orderDemand,
+  },
   // The number of a purchase order is typed by the user.
   Purchase_Orders: {
     ...documentBundle("Purchase_Orders", "Purchase_Items", null, 415000000000000000n, {
@@ -232,6 +237,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
   },
   Price_Books: {
+    applyRules: priceBookRules,
     afterDelete: parentDeleteHook("Price_Books"),
     transferMergedRecords: parentMergeHook("Price_Books"),
     metadata: priceBooksMetadata,

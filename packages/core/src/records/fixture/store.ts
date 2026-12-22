@@ -4,6 +4,7 @@ import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordHistoryEvent } from "../history";
+import type { TaxDefinition } from "../tax";
 import type {
   RecordMoves,
   RecordSet,
@@ -49,6 +50,8 @@ export interface RecordState {
   views: ReadonlyMap<string, CustomView>;
   /** Many-to-many relations between records of two modules. */
   links: RecordLinks;
+  /** The tax list under the key `list`; no entry means the fixed list from before the setting. */
+  taxes: ReadonlyMap<string, readonly TaxDefinition[]>;
   events: Map<string, PendingWrites>;
 }
 
@@ -185,6 +188,12 @@ export class FixtureStore {
   }
   set links(value) {
     this.current.links = value;
+  }
+  get taxes() {
+    return this.current.taxes;
+  }
+  set taxes(value) {
+    this.current.taxes = value;
   }
   get events() {
     return this.current.events;

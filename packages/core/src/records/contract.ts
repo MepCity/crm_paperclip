@@ -1,10 +1,16 @@
 import type { OrgContext } from "../tenancy/types";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
+import type { ProductPriceBooks } from "./price-books";
+import type { TaxDefinition } from "./tax";
 
 export type ModuleApiName = string;
 /** Opaque; callers never parse or construct record identifiers. */
 export type RecordId = string;
+
+/** Documents that become another document, and what they become. */
+export type ConvertibleModule = "Quotes" | "Sales_Orders";
+export type ConversionTarget = "Sales_Orders" | "Invoices";
 
 /** Data types supported by the module record contract. */
 export type FieldDataType =
@@ -470,6 +476,23 @@ export interface RecordService {
   ): Promise<ConvertLeadResult>;
   /** Creates one invoice from a quote in one atomic write (ADR 0016 §7); returns the invoice id. */
   convertQuoteToInvoice?(quoteId: string, options?: RecordWriteOptions): Promise<string>;
+  /**
+   * Creates one document from another in one atomic write (ADR 0022 §3): quote to sales order,
+   * quote to invoice, sales order to invoice. Returns the new id.
+   */
+  convertDocument?(
+    source: ConvertibleModule,
+    id: RecordId,
+    target: ConversionTarget,
+    options?: RecordWriteOptions,
+  ): Promise<RecordId>;
+  /** What the document may still be converted to; empty once it has been. */
+  conversionTargets?(source: ConvertibleModule, id: RecordId): Promise<readonly ConversionTarget[]>;
+  /** The active price books a line of this product may use, with its list price. */
+  priceBooksOf?(productId: RecordId): Promise<ProductPriceBooks>;
+  /** Taxes of the organisation; every member reads them, `admin.manageCurrencies` changes them. */
+  listTaxes?(): Promise<readonly TaxDefinition[]>;
+  saveTaxes?(taxes: readonly TaxDefinition[]): Promise<readonly TaxDefinition[]>;
   deduplicate(
     module: ModuleApiName,
     fields: readonly string[],
