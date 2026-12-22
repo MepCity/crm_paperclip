@@ -35,7 +35,8 @@ export function FieldValueView({
   const dateOnly = useDayOnly(field);
   const effectiveOrgSlug = orgSlug ?? contextOrgSlug ?? undefined;
 
-  if (field.dataType === "boolean") {
+  // The captured detail page paints a dash for an unticked checkbox field, not an empty box.
+  if (field.dataType === "boolean" && value === true) {
     return (
       <span className="detail-field-value">
         <BooleanValue label={field.label} value={value} />
@@ -47,7 +48,7 @@ export function FieldValueView({
   if (automation !== undefined)
     return <span className="detail-field-value">{automation ?? EMPTY_FIELD_DISPLAY}</span>;
 
-  if (isFieldValueEmpty(field, value)) {
+  if (field.dataType === "boolean" || isFieldValueEmpty(field, value)) {
     return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;
   }
 
