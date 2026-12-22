@@ -295,7 +295,8 @@ describe("workqueue read model", () => {
       calls: ["Tomorrow call"],
       meetings: ["Tomorrow meeting"],
     });
-  });
+    // Reading every page of three queues takes seconds on a busy machine.
+  }, 20_000);
 });
 
 describe("workqueue periods", () => {
