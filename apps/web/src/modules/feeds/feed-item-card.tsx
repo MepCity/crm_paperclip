@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { changeText } from "@/lib/records/value-text";
 import { FeedComposer } from "./feed-composer";
 
 export interface FeedItemCardProps {
@@ -85,8 +86,8 @@ export function FeedItemCard(props: FeedItemCardProps) {
             <li key={c.apiName}>
               {t("feeds.changedField", {
                 field: c.label,
-                from: c.oldDisplay ?? t("feeds.emptyValue"),
-                to: c.newDisplay ?? t("feeds.emptyValue"),
+                from: changeText(c, "old", format) ?? t("feeds.emptyValue"),
+                to: changeText(c, "new", format) ?? t("feeds.emptyValue"),
               })}
             </li>
           ))}

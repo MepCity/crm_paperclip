@@ -31,6 +31,8 @@ export interface HistoryChange {
   apiName: string;
   label: string;
   dataType: FieldDataType;
+  /** The number is shown with a percent sign. */
+  percent?: true;
   old: FieldValue;
   new: FieldValue;
   oldDisplay: string | null;

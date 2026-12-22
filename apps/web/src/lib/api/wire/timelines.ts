@@ -332,7 +332,7 @@ export function encodeTimelineEvent(event: RecordHistoryEvent): WireTimelineEven
     field_history: event.changes.map((change) => ({
       api_name: change.apiName,
       field_label: change.label,
-      data_type: change.dataType,
+      data_type: change.percent ? "percent" : change.dataType,
       _value: { old: change.oldDisplay, new: change.newDisplay },
     })),
     automation: null,
@@ -396,7 +396,9 @@ export function decodeTimelinesPage(body: WireTimelinesResponse | null): RecordH
         changes: item.field_history.map((change) => ({
           apiName: change.api_name,
           label: change.field_label,
-          dataType: change.data_type as FieldDataType,
+          ...(change.data_type === "percent"
+            ? { dataType: "double" as const, percent: true as const }
+            : { dataType: change.data_type as FieldDataType }),
           old: change._value.old,
           new: change._value.new,
           oldDisplay: change._value.old,
