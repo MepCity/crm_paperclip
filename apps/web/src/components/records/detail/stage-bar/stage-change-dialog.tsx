@@ -14,6 +14,7 @@ import {
   StageChangeSubmitError,
 } from "./types";
 import "./stage-change-dialog.css";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 
@@ -65,6 +66,7 @@ export function StageChangeDialog({
   currencyPrefix = "$",
 }: StageChangeDialogProps) {
   const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
   const adapter = useMetadataDisplayAdapter();
   const shown = {
     amount: adapter.adaptField("Deals", amountField),
@@ -140,6 +142,7 @@ export function StageChangeDialog({
       [shown.amount, shown.closingDate],
       { Amount: values.amount, Closing_Date: values.closingDate },
       (field) => field.label,
+      validationTexts,
     );
     if (invalid.Amount) nextErrors.amount = invalid.Amount;
     if (invalid.Closing_Date) nextErrors.closingDate ??= invalid.Closing_Date;

@@ -221,3 +221,23 @@ test("required duration treats zero duration (00:00) as empty", () => {
     expect(validateRecordForm(optional, { Call_Duration: val }, (f) => f.label)).toEqual({});
   }
 });
+
+test("uses the interface-language texts for empty, format and lookup errors", () => {
+  const texts = {
+    empty: (label: string) => `${label} boş bırakılamaz.`,
+    format: (label: string) => `Lütfen geçerli bir ${label} girin.`,
+    lookup: (label: string) => `${label} için mevcut bir kayıt seçin.`,
+  };
+  const fields = [
+    field("Last_Name", "Soyadı", "text", true),
+    field("Email", "E-posta", "email"),
+    field("Account_Name", "Firma Adı", "lookup"),
+  ];
+  expect(
+    validateRecordForm(fields, { Email: "x@", Account_Name: "Acme" }, (f) => f.label, texts),
+  ).toEqual({
+    Last_Name: "Soyadı boş bırakılamaz.",
+    Email: "Lütfen geçerli bir E-posta girin.",
+    Account_Name: "Firma Adı için mevcut bir kayıt seçin.",
+  });
+});

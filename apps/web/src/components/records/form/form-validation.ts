@@ -16,6 +16,24 @@ export function validationLookupMessage(label: string): string {
   return `Choose an existing record for ${label}.`;
 }
 
+/** Validation sentences in the interface language; English when absent. */
+export type ValidationTexts = {
+  empty: (label: string) => string;
+  format: (label: string) => string;
+  lookup: (label: string) => string;
+};
+
+const ENGLISH_TEXTS: ValidationTexts = {
+  empty: validationEmptyMessage,
+  format: validationFormatMessage,
+  lookup: validationLookupMessage,
+};
+
+function textsFor(formatEmpty?: ((label: string) => string) | ValidationTexts): ValidationTexts {
+  if (!formatEmpty) return ENGLISH_TEXTS;
+  return typeof formatEmpty === "function" ? { ...ENGLISH_TEXTS, empty: formatEmpty } : formatEmpty;
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function isEmailFormatValid(value: string): boolean {
@@ -43,41 +61,38 @@ function validateField(
   field: FieldDefinition,
   value: FieldValue | undefined,
   label: string,
-  formatEmpty?: (label: string) => string,
+  texts: ValidationTexts,
 ): string | undefined {
   if (skippedField(field)) return undefined;
   const normalized = normalizeFormValue(field, value);
   if (field.required && (normalized === null || isZeroDuration(normalized)))
-    return formatEmpty ? formatEmpty(label) : validationEmptyMessage(label);
+    return texts.empty(label);
   if (normalized === null) return undefined;
 
   // Typed text that was never matched to a record must not be dropped by the save.
-  if (field.dataType === "lookup" && typeof normalized === "string")
-    return validationLookupMessage(label);
+  if (field.dataType === "lookup" && typeof normalized === "string") return texts.lookup(label);
 
   if (field.dataType === "email") {
     const text = textValue(value);
-    if (text && !isEmailFormatValid(text)) return validationFormatMessage(label);
+    if (text && !isEmailFormatValid(text)) return texts.format(label);
   }
 
   // The form input keeps the typed shape, so a day that never happened (`2026-02-30`) reaches the
   // model and is reported here rather than dropped. So does an entry that is not a full day yet
   // (`15.02.202`): it is not the same as a cleared field, which stays null above.
   if (field.dataType === "date") {
-    if (typeof normalized !== "string" || !isCalendarDate(normalized))
-      return validationFormatMessage(label);
+    if (typeof normalized !== "string" || !isCalendarDate(normalized)) return texts.format(label);
   }
 
   if (field.dataType === "datetime") {
-    if (typeof normalized !== "string" || !isRecordInstant(normalized))
-      return validationFormatMessage(label);
+    if (typeof normalized !== "string" || !isRecordInstant(normalized)) return texts.format(label);
   }
 
-  if (field.dataType === "ALARM" && isUnfinishedAlarm(value)) return validationFormatMessage(label);
+  if (field.dataType === "ALARM" && isUnfinishedAlarm(value)) return texts.format(label);
 
   // A numeric input hands over the typed text while it is not a number the field accepts.
   if (field.dataType === "integer") {
-    if (!Number.isInteger(normalized)) return validationFormatMessage(label);
+    if (!Number.isInteger(normalized)) return texts.format(label);
   }
 
   // A long integer stays digit text in the form, so anything else that was typed — a letter, a
@@ -85,12 +100,11 @@ function validateField(
   if (field.dataType === "bigint") {
     // A record-array field (Meeting participants) carries its own list shape.
     if (field.acceptsJsonArray && Array.isArray(normalized)) return undefined;
-    if (typeof normalized !== "string" || !/^\d+$/.test(normalized))
-      return validationFormatMessage(label);
+    if (typeof normalized !== "string" || !/^\d+$/.test(normalized)) return texts.format(label);
   }
 
   if (field.dataType === "double" || field.dataType === "currency") {
-    if (!Number.isFinite(normalized)) return validationFormatMessage(label);
+    if (!Number.isFinite(normalized)) return texts.format(label);
   }
 
   return undefined;
@@ -100,11 +114,12 @@ export function validateRecordForm(
   fields: readonly FieldDefinition[],
   values: Record<string, FieldValue | undefined>,
   resolveLabel: (field: FieldDefinition) => string,
-  formatEmpty?: (label: string) => string,
+  formatEmpty?: ((label: string) => string) | ValidationTexts,
 ): Record<string, string> {
+  const texts = textsFor(formatEmpty);
   const errors: Record<string, string> = {};
   for (const field of fields) {
-    const message = validateField(field, values[field.apiName], resolveLabel(field), formatEmpty);
+    const message = validateField(field, values[field.apiName], resolveLabel(field), texts);
     if (message) errors[field.apiName] = message;
   }
   // A repeat, and a reminder counted from the due date, mean nothing without that date.
@@ -117,7 +132,7 @@ export function validateRecordForm(
     });
     if (needsDate) {
       const label = resolveLabel(due);
-      errors.Due_Date = formatEmpty ? formatEmpty(label) : validationEmptyMessage(label);
+      errors.Due_Date = texts.empty(label);
     }
   }
   return errors;
@@ -129,6 +144,7 @@ export function validateRanges(
   values: Record<string, FieldValue | undefined>,
   errors: Record<string, string>,
   resolveLabel: (apiName: string) => string,
+  texts: ValidationTexts = ENGLISH_TEXTS,
 ): Record<string, string> {
   const next = { ...errors };
   for (const range of ranges ?? []) {
@@ -137,7 +153,7 @@ export function validateRanges(
     const end = values[range.end];
     if (typeof start !== "string" || typeof end !== "string") continue;
     if (Date.parse(end) < Date.parse(start))
-      next[range.end] = validationFormatMessage(resolveLabel(range.end));
+      next[range.end] = texts.format(resolveLabel(range.end));
   }
   return next;
 }

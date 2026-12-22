@@ -16,6 +16,7 @@ import {
   formSaveFieldErrors,
 } from "@/components/records/form/form-save-error";
 import { validateRanges, validateRecordForm } from "@/components/records/form/form-validation";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -70,6 +71,7 @@ export function MeetingInformationDialog({
   onCreated,
 }: MeetingInformationDialogProps) {
   const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
   const { timeZone } = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const router = useRouter();
@@ -147,12 +149,13 @@ export function MeetingInformationDialog({
 
   function validate(): boolean {
     const label = (field: FieldDefinition) => field.label;
-    const messages = validateRecordForm(fields, values, label);
+    const messages = validateRecordForm(fields, values, label, validationTexts);
     const checked = validateRanges(
       meetingsFormRules.ranges,
       values,
       messages,
       (apiName) => fields.find((f) => f.apiName === apiName)?.label ?? apiName,
+      validationTexts,
     );
     setErrors(checked);
     return Object.keys(checked).length === 0;

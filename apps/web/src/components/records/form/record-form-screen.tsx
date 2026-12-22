@@ -4,6 +4,7 @@ import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@crm/core/records";
 import { lookupTargetModules } from "@crm/core/records";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -219,6 +220,7 @@ function LoadedRecordForm({
   users: OwnerOption[];
 }) {
   const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
   const orgFormat = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const metadata = useMemo(
@@ -493,13 +495,14 @@ function LoadedRecordForm({
         .map((field) => ({ ...field, required: isRequired(field) })),
       values,
       (field) => labelsByField.get(field.apiName) ?? field.label,
-      (label) => t("records.form.fieldRequired", { field: label }),
+      validationTexts,
     );
     const checked = validateRanges(
       rules.ranges,
       values,
       messages,
       (apiName) => labelsByField.get(apiName) ?? apiName,
+      validationTexts,
     );
     if (subformField) {
       const lineErrors = validateLineItems(

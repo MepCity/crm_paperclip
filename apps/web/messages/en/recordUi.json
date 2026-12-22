@@ -387,5 +387,9 @@
     "webformUsageFailed": "Failed to load webform usage.",
     "cadencesFailed": "Failed to load cadences.",
     "journeysFailed": "Failed to load journeys."
+  },
+  "validation": {
+    "invalidValue": "Please enter a valid {field}.",
+    "chooseExistingRecord": "Choose an existing record for {field}."
   }
 }

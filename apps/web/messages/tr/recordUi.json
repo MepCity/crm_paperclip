@@ -387,5 +387,9 @@
     "webformUsageFailed": "Webform kullanımı yüklenemedi.",
     "cadencesFailed": "Cadence'ler yüklenemedi.",
     "journeysFailed": "Yolculuklar yüklenemedi."
+  },
+  "validation": {
+    "invalidValue": "Lütfen geçerli bir {field} girin.",
+    "chooseExistingRecord": "{field} için mevcut bir kayıt seçin."
   }
 }
