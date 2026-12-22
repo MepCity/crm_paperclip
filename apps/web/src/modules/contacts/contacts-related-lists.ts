@@ -111,7 +111,7 @@ export function createContactsRelatedLists(
       moduleKey: "P3", // Spec Module: '?', drawn with laterModule="P3"
       order: 2,
       targetId: "related-list-connected-records",
-      loadingText: "Loading...",
+      emptyStateText: "No records found",
     },
     {
       id: "attachments",
