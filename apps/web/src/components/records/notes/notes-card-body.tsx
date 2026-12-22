@@ -133,7 +133,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     [views.data],
   );
   // An account can also list the notes of its contacts and deals.
-  const [showAll, setShowAll] = useState(true);
+  const [showAll, setShowAll] = useState(false);
   const rollUpFrom = parentModule === "Accounts" && showAll ? parentRecord.id : null;
   const contacts = useAccountChildren("Contacts", rollUpFrom);
   const deals = useAccountChildren("Deals", rollUpFrom);

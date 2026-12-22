@@ -644,8 +644,9 @@ Closing QA: MEP-453 (Deals form, record detail, stage transitions, earlier modul
   the contact; tags are copied to every target. A match is offered by company, email or full name, and
   a contact with the same email is preselected because contact emails are unique. A converted lead is
   read-only and opens its contact. The account's Notes card lists its contacts' and deals' notes too; the
-  reference's "Show all Notes" check box is there and starts ticked, so a carried-over note is seen
-  at once and is still stored once. Files, tags, closed activities, the ticked box and the preselection have no reference evidence.
+  reference's "Show all Notes" check box is there and starts clear; the user ticks it to see a
+  carried-over note, which is stored once. Files, tags, closed activities and the preselection have no
+  reference evidence.
 - **New record from a picker:** "New <record>" opens the quick-create fields plus the required ones,
   prefilled with the searched text, and selects the saved record. Quotes and invoices need line items
   and offer no such button.
