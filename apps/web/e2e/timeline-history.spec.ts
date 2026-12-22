@@ -8,17 +8,15 @@ function px(value: string) {
   return Number.parseFloat(value);
 }
 
+/** Both boxes come from one frame: the page may still shift by part of a pixel between two reads. */
 async function surfaceOffset(surface: Locator, target: Locator) {
-  const origin = await surface.boundingBox();
-  const box = await target.boundingBox();
-  expect(origin).not.toBeNull();
-  expect(box).not.toBeNull();
-  return {
-    x: (box?.x ?? 0) - (origin?.x ?? 0),
-    y: (box?.y ?? 0) - (origin?.y ?? 0),
-    width: box?.width ?? 0,
-    height: box?.height ?? 0,
-  };
+  const origin = await surface.elementHandle();
+  if (!origin) throw new Error("The surface is missing");
+  return target.evaluate((element, base) => {
+    const from = (base as Element).getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return { x: box.x - from.x, y: box.y - from.y, width: box.width, height: box.height };
+  }, origin);
 }
 
 async function colorVar(page: import("@playwright/test").Page, token: string) {
