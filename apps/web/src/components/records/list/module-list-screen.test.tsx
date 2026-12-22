@@ -640,6 +640,39 @@ describe("ModuleListScreen", () => {
     }
   });
 
+  it("never loads the open page in a newly chosen size", async () => {
+    navigation.params = new URLSearchParams("page=2");
+    const records = createFixtureRecordService(ctx);
+    const listSpy = vi.spyOn(records, "list");
+    const user = userEvent.setup();
+    const listPath = leadsListPageConfig.paths.customList(ctx.orgSlug, "Leads", "all-leads");
+    window.history.replaceState(null, "", `${listPath}?page=2`);
+    try {
+      const screenOf = () => (
+        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="all-leads" />
+      );
+      const { rerender } = render(screenOf(), {
+        wrapper: wrapper(createClientRecordService(records, { listUsers: async () => [] })),
+      });
+      await user.click(await screen.findByRole("button", { name: "View Settings" }));
+      await user.click(await screen.findByRole("menuitem", { name: /Records Per Page/ }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "20" }));
+      await waitFor(() => expect(window.location.search).toContain("per_page=20"));
+      const sizes = () => listSpy.mock.calls.map(([, query]) => `${query?.page}/${query?.perPage}`);
+      expect(sizes()).not.toContain("2/20");
+      // The address reaches the screen: page 1 loads and the size is kept for later visits.
+      navigation.params = new URLSearchParams(window.location.search);
+      rerender(screenOf());
+      await waitFor(() => expect(sizes()).toContain("1/20"));
+      navigation.params = new URLSearchParams("page=3");
+      rerender(screenOf());
+      await waitFor(() => expect(sizes()).toContain("3/20"));
+      expect(sizes()).not.toContain("2/20");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("restores the applied filter and its panel row from the address after a reload", async () => {
     navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
     const records = createFixtureRecordService(ctx);
