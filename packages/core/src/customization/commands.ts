@@ -3,15 +3,33 @@ import { ADDABLE_FIELD_TYPES } from "./field-types";
 import { conversionMappingSchema, fieldSchema, layoutSchema, propertiesSchema } from "./schema";
 
 const id = z.string().min(1);
+/** What the field dialog lets anyone type; stored built-in definitions are not bound by it. */
+const MAX_LABEL = 100;
+const MAX_OPTION = 120;
+const MAX_API_NAME = 120;
+const option = propertiesSchema.shape.picklist.unwrap().element;
+const typed = {
+  label: id.max(MAX_LABEL),
+  picklist: z
+    .array(option.extend({ displayValue: id.max(MAX_OPTION), storedValue: id.max(MAX_OPTION) }))
+    .optional(),
+};
 const propertyPatch = propertiesSchema
+  .extend(typed)
   .partial()
   .refine(
     (value) =>
       Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
   );
-const field = fieldSchema
-  .omit({ id: true, lifecycle: true })
-  .extend({ dataType: z.enum(ADDABLE_FIELD_TYPES) });
+const field = fieldSchema.omit({ id: true, lifecycle: true }).extend({
+  ...typed,
+  // Every stored record object already answers to `constructor` or `toString`; such a field would
+  // seem filled on records that never had it, in search, filters and checks alike.
+  apiName: fieldSchema.shape.apiName
+    .max(MAX_API_NAME)
+    .refine((name) => !(name in Object.prototype)),
+  dataType: z.enum(ADDABLE_FIELD_TYPES),
+});
 const layout = { layout: layoutSchema.optional() };
 export const customizationCommandSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("field.create"), field, ...layout }),

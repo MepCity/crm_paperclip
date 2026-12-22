@@ -66,6 +66,15 @@ test.describe("webforms public routes and ingestion", () => {
     const { publicKey } = await keyRes.json();
     expect(publicKey).toBeDefined();
 
+    // A JSON body that is not one object is refused, never a server error.
+    for (const data of ["null", "[]", "1"]) {
+      const refused = await page.request.post(`/api/public/webforms/${publicKey}/submissions`, {
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        data,
+      });
+      expect(refused.status()).toBe(400);
+    }
+
     // 5. Open hosted form page
     await page.goto(`/f/${publicKey}`);
     await expect(page.getByRole("heading", { name: "Public Lead Capture" })).toBeVisible();
