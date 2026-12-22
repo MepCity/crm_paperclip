@@ -21,10 +21,18 @@ export function ThreadPane({ rootMessage, dataSource, conversationId, onClose }:
   const members = dataSource.membersOf(conversationId);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // The functions are stable; the data source itself is a new object after every answer, and
+  // depending on it would repeat these requests without end.
+  const { loadReplies, markThreadRead } = dataSource;
   useEffect(() => {
-    void dataSource.loadReplies(rootMessage.id);
-    void dataSource.markThreadRead(rootMessage.id);
-  }, [rootMessage.id, dataSource]);
+    // Best effort: replies also arrive with the next sync.
+    loadReplies(rootMessage.id).catch(() => {});
+  }, [rootMessage.id, loadReplies]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a reply shown in the open pane is read
+  useEffect(() => {
+    markThreadRead(rootMessage.id).catch(() => {});
+  }, [rootMessage.id, markThreadRead, replies.length]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll down when replies change
   useEffect(() => {

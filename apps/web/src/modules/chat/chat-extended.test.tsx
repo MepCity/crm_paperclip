@@ -209,6 +209,37 @@ describe("MEP-1421: Channels destination & flows", () => {
 });
 
 describe("MEP-1421: Threads destination & pane", () => {
+  test("an answer does not request the threads list or the replies again", async () => {
+    const base = createMockDataSource({ repliesOf: () => [], membersOf: () => [] });
+    const loadThreads = vi.fn(async () => {});
+    const loadReplies = vi.fn(async () => {});
+    const markThreadRead = vi.fn(async () => {});
+    // Every answer gives the panel a new data source object with the same functions.
+    const next = () => ({ ...base, loadThreads, loadReplies, markThreadRead });
+    const view = () => (
+      <>
+        <ChatPanel
+          destination="threads"
+          user={user}
+          dataSource={next()}
+          onClose={vi.fn()}
+          onDestinationChange={vi.fn()}
+        />
+        <ThreadPane
+          rootMessage={sampleMessage}
+          dataSource={next()}
+          conversationId="conv-1"
+          onClose={vi.fn()}
+        />
+      </>
+    );
+    const { rerender } = render(view());
+    for (let i = 0; i < 5; i++) rerender(view());
+    expect(loadThreads).toHaveBeenCalledTimes(1);
+    expect(loadReplies).toHaveBeenCalledTimes(1);
+    expect(markThreadRead).toHaveBeenCalledTimes(1);
+  });
+
   test("renders threads list with root snippet, replies count, and unread state", async () => {
     const ds = createMockDataSource({
       threads: [sampleMessage],

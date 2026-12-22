@@ -98,12 +98,12 @@ export function ChatPanel({
     }
   }, [destination]);
 
-  // Load threads when destination is threads
+  // Load threads once per visit; new messages refresh the open list. The data source is a new
+  // object after every answer, so depending on it would request the list again without end.
+  const { loadThreads } = dataSource;
   useEffect(() => {
-    if (destination === "threads") {
-      void dataSource.loadThreads();
-    }
-  }, [destination, dataSource]);
+    if (destination === "threads") void loadThreads();
+  }, [destination, loadThreads]);
 
   // Ctrl+Space or Cmd+Space focuses the search box (#8)
   useEffect(() => {
