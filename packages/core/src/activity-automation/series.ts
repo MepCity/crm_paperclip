@@ -299,11 +299,13 @@ async function openLater(
   wall: string,
 ): Promise<RecordData[]> {
   const records = deps.recordServiceFor(systemOrgContext(orgId));
+  const timeZone = await getOrganizationTimeZone(orgId);
   const open: RecordData[] = [];
   for (const row of await laterOccurrences(tx, orgId, seriesId, wall)) {
     try {
       const record = await records.get(row.recordModule, row.recordId);
-      if (activityState(row.recordModule, record, clock(deps)) === "open") open.push(record);
+      if (activityState(row.recordModule, record, clock(deps), timeZone) === "open")
+        open.push(record);
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error;
     }

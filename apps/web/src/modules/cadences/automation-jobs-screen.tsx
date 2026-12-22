@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -38,11 +38,26 @@ const ERRORS: Record<string, MessageKey> = {
 export function AutomationJobsScreen({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
   const format = useFormat();
-  const { data, error } = useQuery({
-    queryKey: ["automation-jobs", orgSlug],
-    queryFn: () => apiFetch(orgSlug, "/crm/v2.1/settings/automation_jobs") as Promise<JobsResponse>,
-    refetchInterval: 15_000,
-  });
+  const [data, setData] = useState<JobsResponse | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      apiFetch(orgSlug, "/crm/v2.1/settings/automation_jobs").then(
+        (result) => {
+          if (!active) return;
+          setData(result as JobsResponse);
+          setError(false);
+        },
+        () => active && setError(true),
+      );
+    void load();
+    const timer = setInterval(load, 15_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [orgSlug]);
   if (error)
     return (
       <p role="alert" className="p-6 text-sm text-danger">

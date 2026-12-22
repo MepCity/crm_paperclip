@@ -18,7 +18,7 @@ import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { computeDueAt, dueDateAfter } from "./delays";
+import { callToMake, computeDueAt, dueDateAfter } from "./delays";
 import { evaluateExitRules } from "./exit-rules";
 import type {
   CadenceCallStep,
@@ -418,6 +418,7 @@ export async function executeCadenceStep(
               {
                 Subject: callStep.subject,
                 Call_Type: callStep.callType,
+                ...callToMake(callStep.callType),
                 Call_Start_Time: now.toISOString(),
                 Owner: enrollment.enrolledBy,
                 ...((callStep as { description?: string }).description

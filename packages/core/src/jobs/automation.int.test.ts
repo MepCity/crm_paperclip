@@ -166,6 +166,12 @@ describe("time-based work through the durable queue", () => {
       ["completed", null],
     ]);
     const options = { recordService: records };
+    // The call is still to be made: due since now, not logged as done.
+    expect((await activities("Calls", "Ring"))[0]?.fields.Outgoing_Call_Status).toMatch(
+      /Scheduled|Overdue/,
+    );
+    const report = await cadences.getCadenceReport(ctx, cadenceId, options);
+    expect(report.stepMetrics[2]).toMatchObject({ callsCreated: 1, callsCompleted: 0 });
     const count = async () =>
       (await cadences.getCadenceReport(ctx, cadenceId, options)).stepMetrics.map((step) => [
         step.tasksCreated,
@@ -176,6 +182,14 @@ describe("time-based work through the durable queue", () => {
     expect((await count())[1]?.[2]).toBe(0);
     await records.update("Tasks", made?.id ?? "", { Status: "Completed" });
     expect((await count())[0]?.slice(0, 2)).toEqual([1, 1]);
+  });
+
+  it("also stores an inbound call step", async () => {
+    await enroll([
+      { id: "in", kind: "call", delay: minutes(0), subject: "Inbound", callType: "Inbound" },
+    ]);
+    expect((await run()).failures).toEqual([]);
+    expect(await activities("Calls", "Inbound")).toHaveLength(1);
   });
 
   it("uses the organization's own zone for the due day", async () => {

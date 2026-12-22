@@ -17,3 +17,13 @@ export function computeDueAt(baseDate: Date, delay: CadenceStepDelay, timeZone =
 export function dueDateAfter(from: Date, offsetDays: number, timeZone: string): string {
   return addDays(zonedDay(from, timeZone), offsetDays);
 }
+
+/**
+ * State of a call that automation asks the owner to make. Without it the record would count as a
+ * call already made. An inbound call cannot be planned, so it is logged without a duration.
+ */
+export function callToMake(callType: "Outbound" | "Inbound"): Record<string, string> {
+  return callType === "Inbound"
+    ? { Call_Duration: "00:00" }
+    : { Outgoing_Call_Status: "Scheduled" };
+}

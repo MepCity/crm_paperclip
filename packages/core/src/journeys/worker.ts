@@ -3,7 +3,7 @@ import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { can, canOnRecord } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { matchesCriteria } from "../approvals/criteria";
-import { dueDateAfter } from "../cadences/delays";
+import { callToMake, dueDateAfter } from "../cadences/delays";
 import { ForbiddenError, NotFoundError } from "../errors";
 import {
   type Job,
@@ -435,6 +435,7 @@ export async function executeActionEffect(
         {
           Subject: callAction.subject,
           Call_Type: callAction.callType,
+          ...callToMake(callAction.callType),
           Call_Start_Time: now.toISOString(),
           Owner: ownerId,
           ...(isContactOrLead
