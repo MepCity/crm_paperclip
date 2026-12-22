@@ -16,7 +16,7 @@ import { TextArea } from "@/components/ui/text-area";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { useModule, useUsers } from "@/lib/api/client/hooks";
+import { useModule, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
@@ -60,12 +60,11 @@ function RecordFields({ record }: { record: NonNullable<ApprovalDetail["record"]
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
-  const { data: users = [] } = useUsers();
+  const owners = useUserNames();
   // An approver without access to the module has no metadata: names and plain values remain.
   const { data: module } = useModule(record.module);
   const entries = Object.entries(record.fields);
   if (entries.length === 0) return null;
-  const owners = Object.fromEntries(users.map((user) => [user.userId, user.name]));
   return (
     <div className="mt-3 border-t border-border/50 pt-3">
       <span className="mb-2 block text-xs font-semibold text-text-muted">

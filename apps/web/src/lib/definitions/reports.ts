@@ -1,4 +1,4 @@
-import { listMembers, type OrgContext } from "@crm/core";
+import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import type { DefinitionResult, ReportInput } from "@crm/core/definitions";
 import { ForbiddenError } from "@crm/core/errors";
@@ -33,16 +33,13 @@ function unwrap<T>(result: DefinitionResult<T>): T {
   return result.value;
 }
 
-const memberNames = async (ctx: OrgContext) =>
-  new Map((await listMembers(ctx)).map((member) => [member.userId, member.name]));
-
 export async function listReportItems(ctx: OrgContext): Promise<ReportListItem[]> {
   const { reports } = await definitionPorts();
   const [saved, deleted, states, names, access] = await Promise.all([
     reports.list(ctx).then(unwrap),
     reports.listDeleted(ctx).then(unwrap),
     reports.states(ctx).then(unwrap),
-    memberNames(ctx),
+    userNameMap(ctx),
     reportAccess(ctx),
   ]);
   return listItems(saved, deleted, states, names, access, access.canViewModule);
@@ -55,7 +52,7 @@ export async function runReportInput(
   limit?: number,
 ): Promise<ReportResult> {
   return executeReport(getRecordService(ctx), input, {
-    ownerNames: await memberNames(ctx),
+    ownerNames: await userNameMap(ctx),
     timeZone: (await loadOrganizationFormat()).timeZone,
     ...(limit ? { limit } : {}),
   });
@@ -81,7 +78,7 @@ export async function runStoredReport(
     getRecordService(ctx),
     { ...readyMade.input, id },
     {
-      ownerNames: await memberNames(ctx),
+      ownerNames: await userNameMap(ctx),
       timeZone: (await loadOrganizationFormat()).timeZone,
       ...(limit ? { limit } : {}),
     },

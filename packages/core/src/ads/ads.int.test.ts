@@ -314,6 +314,15 @@ describe("Ads integration and webform attribution", () => {
       .from(schema.recordAttributions)
       .where(eq(schema.recordAttributions.organizationId, ctx.orgId));
     expect(attributionsAfter).toHaveLength(1);
+
+    // A campaign that a lead was attributed to can still be deleted; the lead keeps its
+    // attribution, unlinked. (The database's own "set null" would fail here.)
+    await adsService.deleteCampaign(ctx, campaign.id);
+    const [unlinked] = await db
+      .select()
+      .from(schema.recordAttributions)
+      .where(eq(schema.recordAttributions.organizationId, ctx.orgId));
+    expect(unlinked).toMatchObject({ campaignId: null, adGroupId: null, keywordId: null });
   });
 
   it("admin.manageIntegrations permission: administrator has true, standard member has false", async () => {

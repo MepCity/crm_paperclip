@@ -104,6 +104,8 @@ const hookState = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/client/hooks", () => ({
   useModule: () => hookState.module,
+  useUserNames: () =>
+    Object.fromEntries((hookState.users.data ?? []).map((u) => [u.userId, u.name])),
   useViews: () => hookState.views,
   useView: () => hookState.view,
   useUsers: () => hookState.users,

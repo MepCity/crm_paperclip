@@ -10,7 +10,7 @@ test("keeps the Tasks system filter rows (TL-20 - TL-24) without Activities or C
     "Touched Records",
     "Untouched Records",
   ]);
-  expect(tasksFilterGroups).toHaveLength(2);
+  expect(tasksFilterGroups[2]?.items.map((i) => i.relatedModule?.module)).toEqual(["Notes"]);
 });
 
 test("lists metadata fields alphabetically and resolves editors", () => {

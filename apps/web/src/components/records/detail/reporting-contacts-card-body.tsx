@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { Link } from "@/components/ui/link";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { useModule, useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useModule, useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 
 const LIST_PAGE_SIZE = 100;
@@ -27,6 +27,7 @@ export function ReportingContactsCardBody({
 }: ReportingContactsCardBodyProps) {
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
+  const ownerNames = useUserNames();
   const moduleQuery = useModule("Contacts");
   const viewsQuery = useViews("Contacts");
   const defaultViewId = useMemo(
@@ -114,6 +115,7 @@ export function ReportingContactsCardBody({
                   <FieldValueView
                     field={field}
                     value={row.fields[field.apiName] ?? null}
+                    ownerNames={ownerNames}
                     format={orgFormat}
                   />
                 </td>

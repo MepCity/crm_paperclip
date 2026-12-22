@@ -285,8 +285,6 @@ export interface FormRules {
   suppressLookupPrefix?: readonly string[];
   /** Subdued off-state appearance; selection and editability are unchanged. */
   subduedToggles?: readonly string[];
-  /** Fields marked required by layout rules even when not system-mandatory in metadata. */
-  requiredFields?: readonly string[];
   /** Fields rendered read-only in the form even in edit mode when metadata marks edit: false. */
   readOnlyFields?: readonly string[];
   /** Field column order overrides when service layout columns do not match the reference form. */

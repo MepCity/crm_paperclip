@@ -26,7 +26,11 @@ export const activityParentModules = new Set([
 
 /** Shared parent identity matching for activity reads and cascading deletion. */
 export function activityParentIds(module: ModuleApiName, record: RecordData): string[] {
-  if (!activityParentModules.has(module)) return [];
+  return activityParentModules.has(module) ? activityLinkIds(module, record) : [];
+}
+
+/** The records of `module` an activity names in Who_Id / What_Id, whatever the module. */
+export function activityLinkIds(module: ModuleApiName, record: RecordData): string[] {
   const ids = new Set<string>();
   for (const field of ["Who_Id", "What_Id"]) {
     const ref = record.fields[field];

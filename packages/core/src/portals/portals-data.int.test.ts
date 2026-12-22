@@ -160,11 +160,13 @@ async function seedOrg() {
           : module === "Quotes"
             ? {
                 Subject: subject,
+                Account_Name: ref("Accounts", accountId ?? accB),
                 ...link,
                 Quoted_Items: [{ Product_Name: product, Quantity: 1, List_Price: 10 }],
               }
             : {
                 Subject: subject,
+                Account_Name: ref("Accounts", accountId ?? accB),
                 ...link,
                 Invoiced_Items: [{ Product_Name: product, Quantity: 1, List_Price: 10 }],
               };

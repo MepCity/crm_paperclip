@@ -1228,6 +1228,26 @@ export async function deleteSharingRule(ctx: OrgContext, ruleId: string): Promis
 
 // --------------------------------------------------------- member assignment
 
+/** The caller's own profile and role names. Any member may read their own. */
+export async function getOwnAccessNames(
+  ctx: OrgContext,
+): Promise<{ profile: string; role: string } | null> {
+  return withOrg(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ profile: schema.accessProfiles.name, role: schema.accessRoles.name })
+      .from(schema.memberAccess)
+      .innerJoin(schema.accessProfiles, eq(schema.accessProfiles.id, schema.memberAccess.profileId))
+      .innerJoin(schema.accessRoles, eq(schema.accessRoles.id, schema.memberAccess.roleId))
+      .where(
+        and(
+          eq(schema.memberAccess.organizationId, ctx.orgId),
+          eq(schema.memberAccess.userId, ctx.userId),
+        ),
+      );
+    return row ?? null;
+  });
+}
+
 export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow[]> {
   return read(ctx, async (tx) => {
     const [org] = await tx

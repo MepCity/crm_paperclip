@@ -52,7 +52,7 @@ export const campaignsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isCampaignInlineEditable,
     lastUpdate: formatCampaignsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildAccountsRecordMoreMenuGroups,
+    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Campaign"),
     deleteTitle: CAMPAIGNS_DELETE_CONFIRM_TITLE,
     deleteMessage: CAMPAIGNS_DELETE_CONFIRM_MESSAGE,
     relatedLists: campaignsRelatedLists,

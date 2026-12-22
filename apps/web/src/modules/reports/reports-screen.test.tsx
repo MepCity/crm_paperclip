@@ -22,6 +22,7 @@ vi.mock("@/lib/definitions/ports", () => ({
 vi.mock("@crm/core", async (original) => ({
   ...(await original<object>()),
   listMembers: async () => backend().members,
+  userNameMap: async () => new Map(backend().members.map((user) => [user.userId, user.name])),
 }));
 vi.mock("@crm/core/access", async (original) => ({
   ...(await original<object>()),

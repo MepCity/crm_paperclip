@@ -55,3 +55,18 @@ export function buildExportModule(
   };
   return { metadata, picklists, views: table.views };
 }
+
+/**
+ * Fields the module's create layout makes mandatory although the field export does not flag
+ * them. Marking them required here makes every write path enforce them.
+ */
+export function withLayoutRequired<
+  T extends { fields: readonly { apiName: string; required: boolean }[] },
+>(metadata: T, apiNames: readonly string[]): T {
+  return {
+    ...metadata,
+    fields: metadata.fields.map((field) =>
+      apiNames.includes(field.apiName) ? { ...field, required: true } : field,
+    ),
+  };
+}

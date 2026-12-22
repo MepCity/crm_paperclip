@@ -7,7 +7,16 @@ import { ItemDetailPanel } from "./item-detail-panel";
 import type { ApprovalDetail } from "./types";
 
 vi.mock("@/lib/api/client/hooks", () => ({
-  useModule: () => ({ data: undefined }),
+  useUserNames: () => ({ "usr-1": "Ali Yılmaz", "usr-2": "Zeynep Kaya" }),
+  useModule: () => ({
+    data: {
+      fields: [
+        { apiName: "Deal_Name", label: "Deal Name", dataType: "text" },
+        { apiName: "Amount", label: "Amount", dataType: "currency" },
+        { apiName: "Owner", label: "Deal Owner", dataType: "ownerlookup" },
+      ],
+    },
+  }),
   useUsers: () => ({
     data: [
       { userId: "usr-1", name: "Ali Yılmaz", email: "ali@example.com" },
@@ -47,6 +56,7 @@ const mockDetail: ApprovalDetail = {
       Deal_Name: "Enterprise Subscription Deal",
       Amount: 1500000,
       Stage: "Negotiation",
+      Owner: "usr-2",
     },
   },
   steps: [
@@ -113,6 +123,9 @@ describe("ItemDetailPanel", () => {
     expect(screen.getByText("Büyük Anlaşma Onayı")).toBeTruthy();
     expect(screen.getAllByText("Yönetici Adımı").length).toBeGreaterThan(0);
     expect(screen.getByText(/Lütfen onaylayınız/)).toBeTruthy();
+
+    // People appear by name, also those a picker no longer offers.
+    expect(screen.getByText("Zeynep Kaya")).toBeTruthy();
 
     // Action buttons
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();

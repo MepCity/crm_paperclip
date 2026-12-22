@@ -18,7 +18,7 @@ test("Cases form rules configure owner, defaults, omitted fields, and titles", (
   expect(CASES_DELETE_CONFIRM_MESSAGE).toBe("Are you sure you want to delete this Case?");
 
   expect(casesFormRules.owner).toBe("Owner");
-  expect(casesFormRules.laterModuleFields).toEqual({ Product_Name: "P2" });
+  expect(casesFormRules.laterModuleFields).toBeUndefined();
 
   expect(buildCasesFormDefaults()).toEqual({
     Status: "New",

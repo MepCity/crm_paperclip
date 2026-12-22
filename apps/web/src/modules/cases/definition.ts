@@ -51,7 +51,7 @@ export const casesScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isCaseInlineEditable,
     lastUpdate: formatCasesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildAccountsRecordMoreMenuGroups,
+    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Case"),
     deleteTitle: CASES_DELETE_CONFIRM_TITLE,
     deleteMessage: CASES_DELETE_CONFIRM_MESSAGE,
     relatedLists: casesRelatedLists,

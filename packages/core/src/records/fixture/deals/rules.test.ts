@@ -5,7 +5,7 @@ import type { FieldValue, RecordInput } from "../../contract";
 import { createFixtureRecordService } from "../index";
 import { dealsMetadata } from "./metadata";
 import { dealsPicklists } from "./picklists";
-import { applyDealRules } from "./rules";
+import { applyDealRules, withSalesDurations } from "./rules";
 import { generateFixtureDeals } from "./seed";
 
 function setup() {
@@ -350,5 +350,32 @@ describe("Deals stage rules", () => {
       }
     }
     expect(transitions).toBeGreaterThan(1);
+  });
+});
+
+describe("sales durations", () => {
+  const deal = (fields: Record<string, string | number | null>) =>
+    withSalesDurations({ id: "d", fields }).fields;
+
+  it("counts creation to closing date, plus the lead conversion time overall", () => {
+    expect(
+      deal({ Created_Time: "2026-06-29T07:46:00.000Z", Closing_Date: "2026-06-30" }),
+    ).toMatchObject({ Sales_Cycle_Duration: 1, Overall_Sales_Duration: 1 });
+    expect(
+      deal({
+        Created_Time: "2026-06-01T07:00:00.000Z",
+        Closing_Date: "2026-06-11",
+        Lead_Conversion_Time: 4,
+      }),
+    ).toMatchObject({ Sales_Cycle_Duration: 10, Overall_Sales_Duration: 14 });
+  });
+
+  it("is never negative and stays empty without a closing date", () => {
+    expect(
+      deal({ Created_Time: "2026-06-29T07:00:00.000Z", Closing_Date: "2026-06-01" }),
+    ).toMatchObject({ Sales_Cycle_Duration: 0 });
+    expect(deal({ Created_Time: "2026-06-29T07:00:00.000Z" })).not.toHaveProperty(
+      "Sales_Cycle_Duration",
+    );
   });
 });

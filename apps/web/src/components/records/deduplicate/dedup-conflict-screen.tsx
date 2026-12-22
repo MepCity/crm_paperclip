@@ -27,7 +27,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
-import { useDuplicateGroups, useMergeRecords, useUsers } from "@/lib/api/client/hooks";
+import { useDuplicateGroups, useMergeRecords, useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import type { ModuleMergeDefinition } from "@/modules/types";
 import { DEDUP_MAX_MERGE_RECORDS, dedupConflictIntro, isDedupConflictGroup } from "./dedup-config";
@@ -63,7 +63,6 @@ export function DedupConflictGroups({
   const orgFormat = useFormat();
   const router = useRouter();
   const groupsQuery = useDuplicateGroups(module, apiNames);
-  const usersQuery = useUsers();
   const mergeMutation = useMergeRecords(module);
   const [step, setStep] = useState<Step>("groups");
   const [activeField, setActiveField] = useState<string>(apiNames[0] ?? "");
@@ -88,11 +87,7 @@ export function DedupConflictGroups({
     if (conflictGroups.length === 0) router.replace(listHref);
   }, [step, groupsQuery.isSuccess, conflictGroups.length, router, listHref]);
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const user of usersQuery.data ?? []) map[user.userId] = user.name;
-    return map;
-  }, [usersQuery.data]);
+  const ownerNames = useUserNames();
 
   const panelFields = useMemo(
     () =>

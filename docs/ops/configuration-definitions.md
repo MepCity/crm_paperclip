@@ -1,5 +1,10 @@
 # Configuration definition runtime
 
+CRM records use the same connection (ADR 0020). `pnpm dev` on its embedded cluster gives
+`crm_app` a login, keeps the password in `.data/crm-app-password` and passes
+`CRM_DATABASE_URL` itself; an explicit value is used unchanged. With an external
+`DATABASE_URL` the start fails until `CRM_DATABASE_URL` is set too.
+
 Reports, inactive assignment shells and unverified organization addresses use
 the approved Postgres definition adapter. Set `CRM_DATABASE_URL` to a dedicated
 `crm_app` connection to the migrated application database. `DATABASE_URL` remains

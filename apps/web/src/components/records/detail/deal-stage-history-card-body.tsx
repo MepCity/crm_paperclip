@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { useModule, useRecordList, useUsers, useViews } from "@/lib/api/client/hooks";
+import { useModule, useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 
 const LIST_PAGE_SIZE = 100;
@@ -34,7 +34,6 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
   const orgFormat = useFormat();
   const moduleQuery = useModule("DealHistory");
   const viewsQuery = useViews("DealHistory");
-  const usersQuery = useUsers();
   const defaultViewId = useMemo(
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? "all-deal-history",
     [viewsQuery.data],
@@ -56,14 +55,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
     () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
     [moduleQuery.data?.fields],
   );
-  const ownerNames = useMemo(
-    () =>
-      Object.fromEntries((usersQuery.data ?? []).map((user) => [user.userId, user.name])) as Record<
-        string,
-        string
-      >,
-    [usersQuery.data],
-  );
+  const ownerNames = useUserNames();
   const rows = list.data?.records ?? [];
 
   if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading) {

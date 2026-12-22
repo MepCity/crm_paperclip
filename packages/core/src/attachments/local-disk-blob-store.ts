@@ -136,6 +136,8 @@ export class LocalDiskBlobStore implements BlobStore {
           return buffer;
         });
       }
+      // The database commits the attachment as stored; its bytes must be on disk by then.
+      await handle.sync();
       await handle.close();
     } catch (error) {
       await handle.close().catch(() => undefined);

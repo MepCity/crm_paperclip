@@ -1,6 +1,7 @@
 import type { RecordHistoryEvent } from "../history";
 
 import type { RecordHistoryStore } from "../history-store";
+import { sameValue } from "../same-value";
 
 export function fixtureHistoryStore(events: Map<string, RecordHistoryEvent>): RecordHistoryStore {
   return {
@@ -13,8 +14,7 @@ export function fixtureHistoryStore(events: Map<string, RecordHistoryEvent>): Re
         const key = `${event.operationId}:${event.ordinal}`;
         const existing = staged.get(event.id) ?? keys.get(key);
         if (existing) {
-          if (JSON.stringify(existing) !== JSON.stringify(event))
-            throw new Error("Conflicting history event.");
+          if (!sameValue(existing, event)) throw new Error("Conflicting history event.");
           continue;
         }
         const snapshot = structuredClone(event);

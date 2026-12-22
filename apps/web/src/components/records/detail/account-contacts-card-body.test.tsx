@@ -12,6 +12,7 @@ const hookState = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/client/hooks", () => ({
   useModule: () => hookState.module,
+  useUserNames: () => ({}),
   useViews: () => hookState.views,
   useRecordList: () => hookState.list,
 }));

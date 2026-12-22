@@ -115,6 +115,7 @@ describe("convert lead operation", () => {
     ).records[0];
     if (!product) throw new Error("Product fixture required");
     const quote = await deps.records.create("Quotes", {
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
       Subject: "Test Quote",
       Quoted_Items: [
         { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 100 },

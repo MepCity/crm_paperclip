@@ -57,6 +57,8 @@ vi.mock("@crm/core", async (importOriginal) => {
       return ctx;
     }),
     listMembers: vi.fn(async () => [{ userId: "admin" }]),
+    listFormerMembers: vi.fn(async () => []),
+    userNameMap: vi.fn(async () => new Map([["admin", "Admin User"]])),
     parseEnv: vi.fn(() => ({ APP_URL: "http://app.test" })),
   };
 });

@@ -9,6 +9,7 @@ const { listCalls } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/client/hooks", () => ({
+  useUserNames: () => ({}),
   useModule: () => ({
     data: {
       fields: [

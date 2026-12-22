@@ -4,7 +4,7 @@ Sources: captures `invoices-list`, `invoices-create`, `m2d2-card-invoices`; modu
 
 ## 1. List (empty state)
 1. Title "Invoices"; heading "Create Invoices"; text: invoices are bills issued by a seller for goods/services at delivery. Buttons **Create**, **Import**. Finance-suite promo strip (not rebuilt).
-2. System views: **All Invoices**, **My Invoices**, **All Locked Invoices**. Populated columns/sort/mass actions unobserved (assume Subject, Status, Account, Invoice Date, Due Date, Grand Total, Owner — unverified).
+2. System views: **All Invoices**, **My Invoices**, **All Locked Invoices**. Populated sort and mass actions unobserved. Default columns come from the exported views: Subject, Status, Invoice Date, Grand Total, Contact Name, Account Name, Invoice Owner (My Invoices omits the owner).
 
 ## 2. Create / edit form ("Create Invoice")
 Header: title, "Edit page layout" link (not rebuilt), **Save**, **Save and New**, **Cancel**.

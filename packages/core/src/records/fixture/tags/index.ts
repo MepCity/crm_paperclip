@@ -19,7 +19,7 @@ interface Dependencies {
   moduleStore: (module: string) => FixtureModuleStore;
   assertModule: (module: string, write?: boolean) => void;
   assertRecord: (module: string, id: string, write?: boolean) => void;
-  atomic: <T>(module: string, write: () => T) => T;
+  atomic: <T>(module: string, write: () => T) => T | Promise<T>;
 }
 
 export function recordTags(store: FixtureModuleStore, id: string): Tag[] {
@@ -70,7 +70,10 @@ export function fixtureTagService(deps: Dependencies): TagService {
     assertModule(module, true);
     assertRecord(module, recordId, true);
     for (const id of ids) getTag(module, id);
-    atomic(module, () => {
+    return atomic(module, () => {
+      // Queued writes may have removed the record or a tag since the checks above.
+      assertRecord(module, recordId, true);
+      for (const id of ids) getTag(module, id);
       const store = moduleStore(module);
       const links = tagMembership([...(store.tagLinks?.get(recordId) ?? [])]);
       for (const id of ids) {
@@ -127,7 +130,7 @@ export function fixtureTagService(deps: Dependencies): TagService {
     async deleteTag(module, id) {
       assertModule(module, true);
       getTag(module, id);
-      atomic(module, () => {
+      await atomic(module, () => {
         const store = moduleStore(module);
         store.tags = new Map(store.tags);
         store.tags.delete(id);
@@ -143,10 +146,10 @@ export function fixtureTagService(deps: Dependencies): TagService {
       });
     },
     async addTags(module, recordId, ids) {
-      memberships(module, recordId, ids, true);
+      await memberships(module, recordId, ids, true);
     },
     async removeTags(module, recordId, ids) {
-      memberships(module, recordId, ids, false);
+      await memberships(module, recordId, ids, false);
     },
     async listRecordTags(module, recordId) {
       assertModule(module);

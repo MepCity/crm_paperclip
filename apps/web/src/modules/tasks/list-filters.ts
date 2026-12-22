@@ -2,6 +2,7 @@ import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
+import { relatedModuleGroup } from "../related-module-group";
 import { systemFilterProps } from "../system-filter-props";
 import type { ModuleScreenDefinition } from "../types";
 
@@ -50,7 +51,7 @@ function editor(field: FieldDefinition, input: Input): FilterEditorDefinition | 
 /**
  * Filter By Fields (TL-26, TL-53 - TL-61, TL-66): the field labels in the panel's own
  * alphabetical order, so Closed Time ... Priority, Related To, Status, Subject, Tag, Task Owner.
- * There is no Filter By Related Modules group.
+ * Filter By Related Modules lists Notes alone.
  */
 export function buildTasksFilterGroups(input: Input): readonly FilterGroup[] {
   const labels = new Map(
@@ -81,6 +82,7 @@ export function buildTasksFilterGroups(input: Input): readonly FilterGroup[] {
         };
       }),
     },
+    relatedModuleGroup("Tasks", ["Notes"]),
   ];
 }
 
