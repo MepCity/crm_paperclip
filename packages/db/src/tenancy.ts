@@ -9,6 +9,7 @@ export type TableContract = {
 /** Installed CRM families are always checked, including when another adapter starts. */
 export const definitionTableContracts: readonly TableContract[] = [
   { name: "report_definitions", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "report_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "assignment_shells", privileges: ["SELECT", "INSERT"] },
   { name: "organization_email_addresses", privileges: ["SELECT", "INSERT"] },
 ];

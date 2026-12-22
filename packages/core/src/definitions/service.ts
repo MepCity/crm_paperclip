@@ -1,27 +1,55 @@
 import { z } from "zod";
 import { adminPermitted } from "../access-gate";
 import type { AssignmentRule, ReadResult } from "../automation/types";
-import { isRecordDay } from "../format";
-import type { FieldDefinition } from "../records/contract";
+import type { Criteria } from "../records/contract";
+import { validateCriteria } from "../records/fixture/query";
 import type { OrgContext } from "../tenancy/types";
-import type {
-  AssignmentDefinitionPort,
-  DefinitionCode,
-  DefinitionDependencies,
-  DefinitionResult,
-  OrganizationAddress,
-  OrganizationAddressPort,
-  ReportDefinition,
-  ReportDefinitionPort,
+import { isReportDate, isReportGroupable, isReportNumber } from "./report-fields";
+import {
+  type AssignmentDefinitionPort,
+  type DefinitionCode,
+  type DefinitionDependencies,
+  type DefinitionResult,
+  MAX_REPORT_GROUPS,
+  type OrganizationAddress,
+  type OrganizationAddressPort,
+  REPORT_AGGREGATES,
+  REPORT_DATE_UNITS,
+  type ReportDefinition,
+  type ReportDefinitionPort,
+  type ReportInput,
 } from "./types";
 
 const text = z.string().trim().min(1).max(255);
 const shell = z.object({ module: text, name: text, description: z.string().max(4000) }).strict();
+const direction = z.enum(["asc", "desc"]);
+/** The shape only; `validateCriteria` checks fields, comparators and values like the lists do. */
+const criteriaShape: z.ZodType<Criteria> = z.lazy(() =>
+  z.union([
+    z
+      .object({
+        groupOperator: z.enum(["and", "or"]),
+        group: z.array(criteriaShape).min(1).max(100),
+      })
+      .strict(),
+    z.object({ field: text, comparator: text, value: z.json() }).strict(),
+  ]),
+) as never;
 const report = shell
   .extend({
     columns: z.array(text).min(1).max(100),
-    criteria: z.json().nullable(),
-    grouping: z.null(),
+    criteria: criteriaShape.nullable(),
+    grouping: z
+      .array(
+        z.object({ field: text, direction, unit: z.enum(REPORT_DATE_UNITS).optional() }).strict(),
+      )
+      .max(MAX_REPORT_GROUPS),
+    aggregates: z
+      .array(z.object({ field: text, function: z.enum(REPORT_AGGREGATES) }).strict())
+      .max(20)
+      .refine((list) => new Set(list.map((a) => `${a.function} ${a.field}`)).size === list.length),
+    sort: z.object({ field: text, direction }).strict().nullable(),
+    folder: z.string().trim().max(100),
   })
   .strict();
 const address = z
@@ -34,6 +62,7 @@ const address = z
   })
   .strict();
 const key = z.string().min(1).max(200);
+const reportKey = z.string().min(1).max(100);
 const uuid = z.uuid();
 const fail = <T>(code: DefinitionCode): DefinitionResult<T> => ({ ok: false, error: { code } });
 function reject(code: DefinitionCode): never {
@@ -58,94 +87,8 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   return result.success ? result.data : reject("validation");
 }
-function isCalendarDay(value: unknown): value is string {
-  return isRecordDay(value);
-}
-
-/** Bounded scalar criteria subset. Reject unsupported operators and malformed typed values. */
-function criteria(value: unknown, fields: ReadonlyMap<string, FieldDefinition>, depth = 0): void {
-  if (!value || typeof value !== "object" || Array.isArray(value) || depth > 10)
-    reject("validation");
-  const v = value as Record<string, unknown>;
-  if ("group" in v) {
-    if (
-      Object.keys(v).some((k) => !["group", "groupOperator"].includes(k)) ||
-      !["and", "or"].includes(v.groupOperator as string) ||
-      !Array.isArray(v.group) ||
-      !v.group.length ||
-      v.group.length > 100
-    )
-      reject("validation");
-    for (const child of v.group as unknown[]) criteria(child, fields, depth + 1);
-    return;
-  }
-  if (Object.keys(v).some((k) => !["field", "comparator", "value"].includes(k)))
-    reject("validation");
-  const field = fields.get(String(v.field));
-  if (
-    !field ||
-    ![
-      "equal",
-      "not_equal",
-      "contains",
-      "starts_with",
-      "ends_with",
-      "greater_than",
-      "less_than",
-      "is_empty",
-      "is_not_empty",
-      "between",
-    ].includes(String(v.comparator))
-  )
-    reject("validation");
-  if (["is_empty", "is_not_empty"].includes(String(v.comparator))) {
-    if (v.value !== null) reject("validation");
-    return;
-  }
-  const numeric = ["integer", "currency", "double"].includes(field.dataType);
-  // A date-time is filtered by whole days of the reader's time zone, as in the list filters.
-  const dated = ["date", "datetime"].includes(field.dataType);
-  if (["greater_than", "less_than"].includes(String(v.comparator)) && !numeric && !dated)
-    reject("validation");
-  if (v.comparator === "between") {
-    const [from, to] = Array.isArray(v.value) && v.value.length === 2 ? v.value : [];
-    if (!dated || !isCalendarDay(from) || !isCalendarDay(to) || from > to) reject("validation");
-    return;
-  }
-  if (
-    ["contains", "starts_with", "ends_with"].includes(String(v.comparator)) &&
-    !["text", "textarea", "email", "phone", "website"].includes(field.dataType)
-  )
-    reject("validation");
-  if (numeric) {
-    if (
-      typeof v.value !== "number" ||
-      !Number.isFinite(v.value) ||
-      (field.dataType === "integer" && !Number.isInteger(v.value))
-    )
-      reject("validation");
-  } else if (field.dataType === "boolean") {
-    if (typeof v.value !== "boolean") reject("validation");
-  } else if (
-    [
-      "text",
-      "textarea",
-      "email",
-      "phone",
-      "website",
-      "picklist",
-      "date",
-      "datetime",
-      "bigint",
-    ].includes(field.dataType)
-  ) {
-    if (typeof v.value !== "string" || v.value.length > 4000) reject("validation");
-    if (field.dataType === "picklist" && !field.picklist?.some((p) => p.storedValue === v.value))
-      reject("validation");
-    if (dated && !isCalendarDay(v.value)) reject("validation");
-    if (field.dataType === "bigint" && !/^-?\d+$/.test(v.value as string)) reject("validation");
-  } else reject("validation");
-}
+const depthOf = (criteria: Criteria): number =>
+  "group" in criteria ? 1 + Math.max(...criteria.group.map(depthOf)) : 1;
 
 /** Shared draft validation; preview never persists a report or bypasses record reads. */
 export async function validateReportDefinition(
@@ -170,8 +113,27 @@ export async function validateReportDefinition(
     input.columns.some((c) => !fields.has(c))
   )
     reject("validation");
-  if (input.criteria !== null) criteria(input.criteria, fields);
-  return input as Parameters<ReportDefinitionPort["create"]>[1];
+  if (input.criteria !== null) {
+    if (depthOf(input.criteria) > 10) reject("validation");
+    try {
+      validateCriteria(input.criteria, fields);
+    } catch {
+      reject("validation");
+    }
+  }
+  for (const group of input.grouping) {
+    const field = fields.get(group.field);
+    if (!field || !isReportGroupable(field) || isReportDate(field) !== (group.unit !== undefined))
+      reject("validation");
+  }
+  if (new Set(input.grouping.map((group) => group.field)).size !== input.grouping.length)
+    reject("validation");
+  for (const aggregate of input.aggregates) {
+    const field = fields.get(aggregate.field);
+    if (!field || !isReportNumber(field)) reject("validation");
+  }
+  if (input.sort && !fields.has(input.sort.field)) reject("validation");
+  return input as ReportInput;
 }
 
 export function createDefinitionPorts(deps: DefinitionDependencies): {
@@ -185,6 +147,12 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
   };
   const writer = async (ctx: OrgContext) => {
     if (ctx.role !== "admin" && !(await deps.canManageReports(ctx))) reject("forbidden");
+  };
+  /** Everybody with the manage permission writes their own reports; administrators write all. */
+  const own = async (ctx: OrgContext, row: unknown) => {
+    if (!row) reject("not_found");
+    if (ctx.role !== "admin" && (row as ReportDefinition).createdBy !== ctx.userId)
+      reject("forbidden");
   };
   const validateModule = async (ctx: OrgContext, module: string) => {
     try {
@@ -225,8 +193,41 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
         const { id, ...raw } = input;
         if (!uuid.safeParse(id).success) reject("not_found");
         const revision = parse(z.number().int().positive(), options?.expectedRevision);
-        if (!(await repo.get(ctx, "report_definitions", id))) reject("not_found");
+        await own(ctx, await repo.get(ctx, "report_definitions", id));
         return repo.updateReport(ctx, { ...(await validateReport(ctx, raw)), id }, revision);
+      }),
+    listDeleted: (ctx) =>
+      safe(async () => {
+        const rows = await repo.listDeletedReports(ctx);
+        return ctx.role === "admin" ? rows : rows.filter((row) => row.createdBy === ctx.userId);
+      }),
+    remove: (ctx, id) =>
+      safe(async () => {
+        await writer(ctx);
+        if (!uuid.safeParse(id).success) reject("not_found");
+        await own(ctx, await repo.get(ctx, "report_definitions", id));
+        await repo.setReportDeleted(ctx, id, true);
+        return null;
+      }),
+    restore: (ctx, id) =>
+      safe(async () => {
+        await writer(ctx);
+        const deleted = (await repo.listDeletedReports(ctx)).find((row) => row.id === id);
+        await own(ctx, deleted ?? null);
+        return repo.setReportDeleted(ctx, id, false);
+      }),
+    states: (ctx) => safe(() => repo.reportStates(ctx)),
+    setFavorite: (ctx, reportId, favorite) =>
+      safe(async () => {
+        await repo.setReportState(ctx, parse(reportKey, reportId), {
+          favorite: parse(z.boolean(), favorite),
+        });
+        return null;
+      }),
+    markViewed: (ctx, reportId) =>
+      safe(async () => {
+        await repo.setReportState(ctx, parse(reportKey, reportId), { viewed: true });
+        return null;
       }),
   };
   const organizationAddresses: OrganizationAddressPort = {

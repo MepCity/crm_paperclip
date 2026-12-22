@@ -5,10 +5,13 @@ import type {
   ApprovalHistoryItem,
   ApprovalListItem,
   ApprovalProcess,
+  ApproverOptions,
   DecisionAction,
   DecisionInput,
   HistoryMeta,
   Page,
+  ProcessKind,
+  UpdateProcessInput,
 } from "./types";
 
 function buildQuery(params: Record<string, string | number | undefined | null>): string {
@@ -33,12 +36,18 @@ export async function fetchQueue(
     type?: string;
     status?: string;
     module?: string;
+    scope?: "mine" | "all";
     cursor?: string;
     limit?: number;
   },
+  signal?: AbortSignal,
 ): Promise<Page<ApprovalListItem>> {
   const path = `/crm/v2.2/approvals${buildQuery(params)}`;
-  const res = (await apiFetch(orgSlug, path)) as Page<ApprovalListItem> | null;
+  const res = (await apiFetch(
+    orgSlug,
+    path,
+    signal ? { signal } : {},
+  )) as Page<ApprovalListItem> | null;
   return res ?? { items: [], nextCursor: null };
 }
 
@@ -91,114 +100,64 @@ export async function fetchHistory(
   return res ?? { items: [], nextCursor: null };
 }
 
-/* Setup API */
+/* Process setup: approval and review processes share one shape */
 
-export async function fetchApprovalProcesses(orgSlug: string): Promise<ApprovalProcess[]> {
-  const res = (await apiFetch(orgSlug, "/crm/v2.1/settings/approval_processes")) as {
-    approval_processes: ApprovalProcess[];
-  } | null;
-  return res?.approval_processes ?? [];
+const COLLECTION = { approval: "approval_processes", review: "review_processes" } as const;
+const setupPath = (kind: ProcessKind, rest = "") => `/crm/v2.1/settings/${COLLECTION[kind]}${rest}`;
+
+function processList(kind: ProcessKind, body: unknown): ApprovalProcess[] {
+  return (body as Record<string, ApprovalProcess[]> | null)?.[COLLECTION[kind]] ?? [];
 }
 
-export async function fetchApprovalProcess(orgSlug: string, id: string): Promise<ApprovalProcess> {
+export async function fetchProcesses(
+  orgSlug: string,
+  kind: ProcessKind,
+): Promise<ApprovalProcess[]> {
+  return processList(kind, await apiFetch(orgSlug, setupPath(kind)));
+}
+
+export async function fetchProcess(
+  orgSlug: string,
+  kind: ProcessKind,
+  id: string,
+): Promise<ApprovalProcess> {
   return (await apiFetch(
     orgSlug,
-    `/crm/v2.1/settings/approval_processes/${encodeURIComponent(id)}`,
+    setupPath(kind, `/${encodeURIComponent(id)}`),
   )) as ApprovalProcess;
 }
 
-export async function createApprovalProcess(
+/** Everyone a step may name; both process kinds share the list. */
+export async function fetchApproverOptions(orgSlug: string): Promise<ApproverOptions> {
+  return (await apiFetch(orgSlug, setupPath("approval", "/actions/options"))) as ApproverOptions;
+}
+
+export async function saveProcess(
   orgSlug: string,
-  data: unknown,
+  kind: ProcessKind,
+  id: string | undefined,
+  data: UpdateProcessInput,
 ): Promise<ApprovalProcess> {
-  return (await apiFetch(orgSlug, "/crm/v2.1/settings/approval_processes", {
-    method: "POST",
+  return (await apiFetch(orgSlug, setupPath(kind, id ? `/${encodeURIComponent(id)}` : ""), {
+    method: id ? "PATCH" : "POST",
     body: data,
   })) as ApprovalProcess;
 }
 
-export async function updateApprovalProcess(
-  orgSlug: string,
-  id: string,
-  data: unknown,
-): Promise<ApprovalProcess> {
-  return (await apiFetch(
-    orgSlug,
-    `/crm/v2.1/settings/approval_processes/${encodeURIComponent(id)}`,
-    {
-      method: "PATCH",
-      body: data,
-    },
-  )) as ApprovalProcess;
+export async function deleteProcess(orgSlug: string, kind: ProcessKind, id: string): Promise<void> {
+  await apiFetch(orgSlug, setupPath(kind, `/${encodeURIComponent(id)}`), { method: "DELETE" });
 }
 
-export async function deleteApprovalProcess(orgSlug: string, id: string): Promise<void> {
-  await apiFetch(orgSlug, `/crm/v2.1/settings/approval_processes/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
-}
-
-export async function reorderApprovalProcesses(
+export async function reorderProcesses(
   orgSlug: string,
+  kind: ProcessKind,
   ids: string[],
 ): Promise<ApprovalProcess[]> {
-  const res = (await apiFetch(orgSlug, "/crm/v2.1/settings/approval_processes/actions/reorder", {
-    method: "POST",
-    body: { ids },
-  })) as { approval_processes: ApprovalProcess[] } | null;
-  return res?.approval_processes ?? [];
-}
-
-/* Review processes Setup API */
-
-export async function fetchReviewProcesses(orgSlug: string): Promise<ApprovalProcess[]> {
-  const res = (await apiFetch(orgSlug, "/crm/v2.1/settings/review_processes")) as {
-    review_processes: ApprovalProcess[];
-  } | null;
-  return res?.review_processes ?? [];
-}
-
-export async function fetchReviewProcess(orgSlug: string, id: string): Promise<ApprovalProcess> {
-  return (await apiFetch(
-    orgSlug,
-    `/crm/v2.1/settings/review_processes/${encodeURIComponent(id)}`,
-  )) as ApprovalProcess;
-}
-
-export async function createReviewProcess(
-  orgSlug: string,
-  data: unknown,
-): Promise<ApprovalProcess> {
-  return (await apiFetch(orgSlug, "/crm/v2.1/settings/review_processes", {
-    method: "POST",
-    body: data,
-  })) as ApprovalProcess;
-}
-
-export async function updateReviewProcess(
-  orgSlug: string,
-  id: string,
-  data: unknown,
-): Promise<ApprovalProcess> {
-  return (await apiFetch(orgSlug, `/crm/v2.1/settings/review_processes/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body: data,
-  })) as ApprovalProcess;
-}
-
-export async function deleteReviewProcess(orgSlug: string, id: string): Promise<void> {
-  await apiFetch(orgSlug, `/crm/v2.1/settings/review_processes/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
-}
-
-export async function reorderReviewProcesses(
-  orgSlug: string,
-  ids: string[],
-): Promise<ApprovalProcess[]> {
-  const res = (await apiFetch(orgSlug, "/crm/v2.1/settings/review_processes/actions/reorder", {
-    method: "POST",
-    body: { ids },
-  })) as { review_processes: ApprovalProcess[] } | null;
-  return res?.review_processes ?? [];
+  return processList(
+    kind,
+    await apiFetch(orgSlug, setupPath(kind, "/actions/reorder"), {
+      method: "POST",
+      body: { ids },
+    }),
+  );
 }

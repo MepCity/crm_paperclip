@@ -889,11 +889,11 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <div>
                         <DecimalInput
-                          label="Deadline amount"
+                          label={t("modules.journeys.editor.deadlineAmount")}
                           required
                           minValue={1}
                           maximumFractionDigits={0}
-                          aria-label="Deadline amount"
+                          aria-label={t("modules.journeys.editor.deadlineAmount")}
                           className="w-full px-2.5 py-1 text-xs bg-background border border-border rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-primary text-foreground"
                           value={selectedState.deadline.amount}
                           onChange={(amount) => {
@@ -1035,10 +1035,10 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
                                     htmlFor={`due-offset-${act.id}`}
                                     className="block text-[11px] text-muted-foreground mb-0.5"
                                   >
-                                    Due Offset (Days)
+                                    {t("modules.journeys.editor.dueOffsetDays")}
                                     <DecimalInput
                                       id={`due-offset-${act.id}`}
-                                      label="Due Offset (Days)"
+                                      label={t("modules.journeys.editor.dueOffsetDays")}
                                       required
                                       minValue={0}
                                       maximumFractionDigits={0}

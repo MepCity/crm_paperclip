@@ -1,0 +1,108 @@
+import { ConflictError } from "@crm/core/errors";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { render } from "@/test/render";
+import { stubServer } from "@/test/server";
+import { ApprovalProcessListScreen } from "./approval-process-list-screen";
+import { ReviewProcessListScreen } from "./review-process-list-screen";
+import { testProcess } from "./test-process";
+import type { ApprovalProcess } from "./types";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+
+const PATH = "/crm/v2.1/settings/approval_processes";
+
+function serve(list: ApprovalProcess[], extra = {}) {
+  return stubServer({
+    [`GET ${PATH}`]: () => ({ approval_processes: list }),
+    ...extra,
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("process list", () => {
+  it("offers a first process when there is none", async () => {
+    serve([]);
+    render(<ApprovalProcessListScreen orgSlug="test-org" />);
+    await screen.findByText("You have no approval processes");
+    expect(screen.getByRole("link", { name: "+ New Approval Process" }).getAttribute("href")).toBe(
+      "/crm/test-org/settings/approval-processes/new",
+    );
+  });
+
+  it("speaks the user's language", async () => {
+    serve([]);
+    render(
+      <LanguageProvider language="tr">
+        <ApprovalProcessListScreen orgSlug="test-org" />
+      </LanguageProvider>,
+    );
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveProperty(
+      "textContent",
+      expect.stringMatching(/Onay/),
+    );
+  });
+
+  it("saves the new order and shows the order the server stored", async () => {
+    const user = userEvent.setup();
+    const first = testProcess({ id: "a", name: "First" });
+    const second = testProcess({ id: "b", name: "Second", position: 2 });
+    const { calls } = serve([first, second], {
+      [`POST ${PATH}/actions/reorder`]: () => ({ approval_processes: [second, first] }),
+    });
+    render(<ApprovalProcessListScreen orgSlug="test-org" />);
+    await screen.findByRole("link", { name: "First" });
+    await user.click(screen.getByRole("button", { name: "Reorder" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Move Second up" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === "POST")?.body).toEqual({ ids: ["b", "a"] }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      screen.getAllByRole("link", { name: /^(First|Second)$/ }).map((link) => link.textContent),
+    ).toEqual(["Second", "First"]);
+  });
+
+  it("switches a process off, and keeps a process whose delete the server refuses", async () => {
+    const user = userEvent.setup();
+    const process = testProcess();
+    const { calls } = serve([process], {
+      [`PATCH ${PATH}/process-1`]: () => ({ ...process, active: false }),
+      [`DELETE ${PATH}/process-1`]: () => {
+        throw new ConflictError("2 requests are open.");
+      },
+    });
+    render(<ApprovalProcessListScreen orgSlug="test-org" />);
+    await user.click(await screen.findByRole("switch", { name: /Big deals/ }));
+    await screen.findByText("Inactive");
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ active: false });
+
+    await user.click(screen.getByRole("button", { name: "Delete: Big deals" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("2 requests are open.");
+    expect(screen.getByRole("link", { name: "Big deals" })).toBeTruthy();
+  });
+
+  it("deletes a review process", async () => {
+    const user = userEvent.setup();
+    const { calls } = stubServer({
+      "GET /crm/v2.1/settings/review_processes": () => ({
+        review_processes: [testProcess({ kind: "review" })],
+      }),
+      "DELETE /crm/v2.1/settings/review_processes/process-1": () => null,
+    });
+    render(<ReviewProcessListScreen orgSlug="test-org" />);
+    await user.click(await screen.findByRole("button", { name: "Delete: Big deals" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await screen.findByRole("heading", { name: "Review Information Manually" });
+    expect(calls.at(-1)?.method).toBe("DELETE");
+  });
+});

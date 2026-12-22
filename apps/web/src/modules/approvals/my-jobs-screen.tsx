@@ -1,47 +1,101 @@
 "use client";
 
 import { formatDate } from "@crm/core/format";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { controlClass } from "@/components/records/criteria/control-class";
+import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { fetchApprovalCounts, fetchQueue } from "./api";
+import { errorText } from "./error-text";
 import { FilterCaret, FilterMenu } from "./filter-menu";
 import { ItemDetailPanel } from "./item-detail-panel";
+import { PROCESS_MODULES } from "./modules";
 import type { ApprovalCounts, ApprovalListItem, MyJobsTabKey } from "./types";
 
 interface MyJobsScreenProps {
   orgSlug: string;
+  /** Administrators may also list requests that wait for somebody else. */
+  isAdmin?: boolean;
 }
 
-const MODULE_OPTIONS = [
-  { id: "", label: "Tüm Modüller" },
-  { id: "Leads", label: "Müşteri Adayları" },
-  { id: "Contacts", label: "Kişiler" },
-  { id: "Accounts", label: "Firmalar" },
-  { id: "Deals", label: "Satış Fırsatları" },
-  { id: "Products", label: "Ürünler" },
-  { id: "Quotes", label: "Teklifler" },
-  { id: "Invoices", label: "Faturalar" },
-  { id: "Tasks", label: "Görevler" },
-  { id: "Meetings", label: "Toplantılar" },
-  { id: "Calls", label: "Aramalar" },
-  { id: "Campaigns", label: "Kampanyalar" },
-  { id: "Cases", label: "Servis Dosyaları" },
-  { id: "Solutions", label: "Çözümler" },
-];
+const thCls = "px-3 h-[52px] whitespace-nowrap text-[15px] font-semibold text-text";
+const tdCls = "px-3 py-3 text-[15px]";
 
-const REVIEW_STATUS_OPTIONS = [
-  { id: "", label: "Tüm Durum" },
-  { id: "waiting_review", label: "Gözden geçirme için bekliyor" },
-  { id: "in_review", label: "İnceleme Sürüyor" },
-  { id: "waiting_rereview", label: "Yeniden gözden geçirme için bekliyor" },
-  { id: "rejected", label: "Reddedildi" },
-];
+type QueueParams = Parameters<typeof fetchQueue>[1];
+const REVIEW_STATUSES = ["waiting_review", "in_review", "waiting_rereview", "approved"] as const;
 
-export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
-  const orgFormat = useFormat();
-  // Tabs: blueprint, approval, review, image_validation. Default is "review"
+/**
+ * The visible queue. Every load gets a number and only the newest one may write: switching tabs
+ * quickly otherwise lets a slow answer for the previous tab replace the current one.
+ */
+function useApprovalQueue(orgSlug: string, params: QueueParams) {
+  const t = useUiTranslations();
+  const { type, status, module, scope } = params;
+  const latest = useRef(0);
+  const pending = useRef<AbortController | null>(null);
+  const [state, setState] = useState<{
+    items: ApprovalListItem[];
+    cursor: string | null;
+    loading: boolean;
+    error: string | null;
+  }>({ items: [], cursor: null, loading: true, error: null });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `t` only words the failure.
+  const load = useCallback(
+    async (cursor?: string) => {
+      const request = ++latest.current;
+      pending.current?.abort();
+      const controller = new AbortController();
+      pending.current = controller;
+      // Rows of another tab or filter never stay under the new heading.
+      setState((current) => ({
+        ...current,
+        ...(cursor ? {} : { items: [], cursor: null }),
+        loading: true,
+        error: null,
+      }));
+      try {
+        const page = await fetchQueue(
+          orgSlug,
+          { type, status, module, scope, ...(cursor ? { cursor } : {}) },
+          controller.signal,
+        );
+        if (request !== latest.current) return;
+        setState((current) => ({
+          items: cursor ? [...current.items, ...page.items] : page.items,
+          cursor: page.nextCursor,
+          loading: false,
+          error: null,
+        }));
+      } catch (error) {
+        if (request !== latest.current) return;
+        setState((current) => ({
+          ...current,
+          loading: false,
+          error: errorText(error, t("approvals.loadError")),
+        }));
+      }
+    },
+    [orgSlug, type, status, module, scope],
+  );
+  useEffect(() => {
+    void load();
+    return () => {
+      latest.current += 1;
+      pending.current?.abort();
+    };
+  }, [load]);
+  return { ...state, load };
+}
+
+export function MyJobsScreen({ orgSlug, isAdmin = false }: MyJobsScreenProps) {
+  const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
+  const format = useFormat();
   const [activeTab, setActiveTab] = useState<MyJobsTabKey>("review");
   const [counts, setCounts] = useState<ApprovalCounts>({
     blueprint: 0,
@@ -49,75 +103,95 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
     review: 0,
     image_validation: 0,
   });
-
-  const [items, setItems] = useState<ApprovalListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Filters for Reviews tab
   const [statusFilter, setStatusFilter] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
-  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
-  const [moduleDropdownOpen, setModuleDropdownOpen] = useState(false);
-
-  // Detail panel selection
+  const [scope, setScope] = useState<"mine" | "all">("mine");
+  const [openFilter, setOpenFilter] = useState<"status" | "module" | null>(null);
   const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(null);
 
+  const { items, cursor, loading, error, load } = useApprovalQueue(orgSlug, {
+    type: activeTab,
+    status: statusFilter || undefined,
+    module: moduleFilter || undefined,
+    scope: scope === "all" ? "all" : undefined,
+  });
+
+  const countRequest = useRef(0);
   const loadCounts = useCallback(async () => {
+    const request = ++countRequest.current;
     try {
-      const res = await fetchApprovalCounts(orgSlug);
-      setCounts(res);
+      const next = await fetchApprovalCounts(orgSlug);
+      if (request === countRequest.current) setCounts(next);
     } catch {
-      // Ignore count fetch errors
+      // The badges keep their last value; the queue itself reports failures.
     }
   }, [orgSlug]);
-
-  const loadQueue = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await fetchQueue(orgSlug, {
-        type: activeTab,
-        status: statusFilter || undefined,
-        module: moduleFilter || undefined,
-      });
-      setItems(res.items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Kayıtlar yüklenemedi.");
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [orgSlug, activeTab, statusFilter, moduleFilter]);
-
   useEffect(() => {
-    loadCounts();
+    void loadCounts();
   }, [loadCounts]);
-
-  useEffect(() => {
-    loadQueue();
-  }, [loadQueue]);
 
   const handleTabChange = (tab: MyJobsTabKey) => {
     setActiveTab(tab);
     setStatusFilter("");
     setModuleFilter("");
+    setOpenFilter(null);
     setSelectedApprovalId(null);
   };
 
-  const activeStatusLabel =
-    REVIEW_STATUS_OPTIONS.find((o) => o.id === statusFilter)?.label ?? "Tüm Durum";
-  const activeModuleLabel =
-    MODULE_OPTIONS.find((o) => o.id === moduleFilter)?.label ?? "Tüm Modüller";
-
-  const tabs: { key: MyJobsTabKey; label: string; count: number }[] = [
-    { key: "blueprint", label: "Şema Geçişleri", count: counts.blueprint },
-    { key: "approval", label: "onaylar", count: counts.approval },
-    { key: "review", label: "İncelemeler", count: counts.review },
-    { key: "image_validation", label: "Görüntü Doğrulamaları", count: counts.image_validation },
+  const statusOptions = [
+    { id: "", label: t("approvals.jobs.allStatuses") },
+    ...REVIEW_STATUSES.map((id) => ({ id: id as string, label: t(`approvals.status.${id}`) })),
   ];
-  const thCls = "px-3 h-[52px] whitespace-nowrap text-[15px] font-semibold text-text";
-  const tdCls = "px-3 py-3 text-[15px]";
+  const moduleOptions = [
+    { id: "", label: t("approvals.allModules") },
+    ...PROCESS_MODULES.map((id) => ({ id: id as string, label: display.getModulePlural(id) })),
+  ];
+  const tabs = (["blueprint", "approval", "review", "image_validation"] as const).map((key) => ({
+    key,
+    label: t(`approvals.jobs.tabs.${key}`),
+    count: counts[key],
+  }));
+  const filterHead = (name: "status" | "module", align: "left" | "right" = "left") => {
+    const options = name === "status" ? statusOptions : moduleOptions;
+    const value = name === "status" ? statusFilter : moduleFilter;
+    const open = openFilter === name;
+    return (
+      <th className={`${thCls} relative`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpenFilter(open ? null : name)}
+          className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap font-semibold text-text"
+        >
+          <span>{options.find((option) => option.id === value)?.label}</span>
+          <FilterCaret open={open} />
+        </button>
+        {open && (
+          <FilterMenu
+            align={align}
+            options={options}
+            value={value}
+            onSelect={(id) => {
+              (name === "status" ? setStatusFilter : setModuleFilter)(id);
+              setOpenFilter(null);
+            }}
+          />
+        )}
+      </th>
+    );
+  };
+  const openRow = (id: string) => ({
+    onClick: () => setSelectedApprovalId(id),
+    className: "hover:bg-surface-secondary/40 cursor-pointer transition-colors",
+  });
+  /** The name is a real button, so the row also opens from the keyboard. */
+  const nameCell = (item: ApprovalListItem) => (
+    <td className={`${tdCls} font-semibold text-text`}>
+      <button type="button" className="cursor-pointer text-left hover:text-primary">
+        {item.recordLabel}
+      </button>
+    </td>
+  );
   const emptyRow = (cols: number, text: string) => (
     <tr>
       <td colSpan={cols} className="h-14 text-center text-[15px] font-normal text-[#7c8b9e]">
@@ -128,7 +202,7 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
   const loadingRow = (cols: number) => (
     <tr>
       <td colSpan={cols} className="py-6 text-center text-[15px] text-text-muted">
-        Yükleniyor...
+        {t("approvals.loading")}
       </td>
     </tr>
   );
@@ -173,14 +247,33 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
             href={`/crm/${orgSlug}/tab/Approvals/history`}
             className="text-base font-normal text-primary hover:underline whitespace-nowrap"
           >
-            Gözden Geçirme Günlükleri
+            {t("approvals.jobs.logs")}
           </Link>
         )}
       </div>
 
       <div className="flex-1 px-10 py-5 overflow-y-auto">
+        {isAdmin && (activeTab === "approval" || activeTab === "review") && (
+          <label className="mb-4 flex w-fit items-center gap-2 text-md text-text">
+            {t("approvals.jobs.scope")}
+            <select
+              className={controlClass}
+              value={scope}
+              onChange={(event) => {
+                setScope(event.target.value as "mine" | "all");
+                setSelectedApprovalId(null);
+              }}
+            >
+              <option value="mine">{t("approvals.jobs.scopeMine")}</option>
+              <option value="all">{t("approvals.jobs.scopeAll")}</option>
+            </select>
+          </label>
+        )}
         {error && (
-          <div className="mb-4 rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800"
+          >
             {error}
           </div>
         )}
@@ -191,87 +284,38 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
               <table className="w-full text-left">
                 <thead className="border-b border-border">
                   <tr>
-                    <th className={thCls}>Kayıt Adı</th>
-                    <th className={thCls}>Gözden Geçirilecek Alan Sayısı</th>
-                    <th className={`${thCls} relative`}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStatusDropdownOpen((v) => !v);
-                          setModuleDropdownOpen(false);
-                        }}
-                        className="inline-flex items-center gap-2 whitespace-nowrap font-semibold text-text cursor-pointer"
-                      >
-                        <span>{activeStatusLabel}</span>
-                        <FilterCaret open={statusDropdownOpen} />
-                      </button>
-                      {statusDropdownOpen && (
-                        <FilterMenu
-                          options={REVIEW_STATUS_OPTIONS}
-                          value={statusFilter}
-                          onSelect={(id) => {
-                            setStatusFilter(id);
-                            setStatusDropdownOpen(false);
-                          }}
-                        />
-                      )}
-                    </th>
-                    <th className={thCls}>Oluşturan</th>
-                    <th className={thCls}>Gönderme Tarihi</th>
-                    <th className={thCls}>İşlem Adı</th>
-                    <th className={`${thCls} relative`}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModuleDropdownOpen((v) => !v);
-                          setStatusDropdownOpen(false);
-                        }}
-                        className="inline-flex items-center gap-2 whitespace-nowrap font-semibold text-text cursor-pointer"
-                      >
-                        <span>{activeModuleLabel}</span>
-                        <FilterCaret open={moduleDropdownOpen} />
-                      </button>
-                      {moduleDropdownOpen && (
-                        <FilterMenu
-                          align="right"
-                          options={MODULE_OPTIONS}
-                          value={moduleFilter}
-                          onSelect={(id) => {
-                            setModuleFilter(id);
-                            setModuleDropdownOpen(false);
-                          }}
-                        />
-                      )}
-                    </th>
-                    <th className={`${thCls} text-right`}>Düzen</th>
+                    <th className={thCls}>{t("approvals.columns.record")}</th>
+                    <th className={thCls}>{t("approvals.columns.reviewFields")}</th>
+                    {filterHead("status")}
+                    <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
+                    <th className={thCls}>{t("approvals.columns.submittedAt")}</th>
+                    <th className={thCls}>{t("approvals.columns.process")}</th>
+                    {filterHead("module", "right")}
+                    <th className={`${thCls} text-right`}>{t("approvals.columns.layout")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {loading
+                  {loading && items.length === 0
                     ? loadingRow(8)
                     : items.length === 0
-                      ? emptyRow(8, "İnceleme Bekleyen Kayıt Yok")
+                      ? emptyRow(8, t("approvals.jobs.noReviews"))
                       : items.map((item) => (
-                          <tr
-                            key={item.id}
-                            onClick={() => setSelectedApprovalId(item.id)}
-                            className="hover:bg-surface-secondary/40 cursor-pointer transition-colors"
-                          >
-                            <td className={`${tdCls} font-semibold text-text`}>
-                              {item.recordLabel}
-                            </td>
-                            <td className={`${tdCls} text-text-muted`}>1</td>
+                          <tr key={item.id} {...openRow(item.id)}>
+                            {nameCell(item)}
+                            <td className={`${tdCls} text-text-muted`}>{item.reviewFieldCount}</td>
                             <td className={tdCls}>
                               <span className="inline-flex rounded px-2 py-0.5 text-xs font-semibold bg-surface-secondary text-text">
-                                {item.status}
+                                {t(`approvals.status.${item.status}`)}
                               </span>
                             </td>
                             <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
                             <td className={`${tdCls} text-text-muted`}>
-                              {formatDate(item.submittedAt, orgFormat)}
+                              {formatDate(item.submittedAt, format)}
                             </td>
                             <td className={`${tdCls} text-text`}>{item.processName}</td>
-                            <td className={`${tdCls} text-text-muted`}>{item.module}</td>
+                            <td className={`${tdCls} text-text-muted`}>
+                              {display.getModuleSingular(item.module)}
+                            </td>
                             <td className={`${tdCls} text-right text-text-muted`}>
                               <Icons.columns className="size-4 inline-block" />
                             </td>
@@ -287,42 +331,41 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
               <table className="w-full text-left">
                 <thead className="border-b border-border">
                   <tr>
-                    <th className={thCls}>Kayıt Adı</th>
-                    <th className={thCls}>Modül</th>
-                    <th className={thCls}>İşlem Adı</th>
-                    <th className={thCls}>Adım</th>
-                    <th className={thCls}>Gönderen</th>
-                    <th className={thCls}>Gönderme Tarihi</th>
-                    <th className={thCls}>Durum</th>
+                    <th className={thCls}>{t("approvals.columns.record")}</th>
+                    {filterHead("module")}
+                    <th className={thCls}>{t("approvals.columns.process")}</th>
+                    <th className={thCls}>{t("approvals.columns.step")}</th>
+                    <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
+                    <th className={thCls}>{t("approvals.columns.submittedAt")}</th>
+                    <th className={thCls}>{t("approvals.columns.status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {loading
+                  {loading && items.length === 0
                     ? loadingRow(7)
                     : items.length === 0
-                      ? emptyRow(7, "Bekleyen onay yok")
+                      ? emptyRow(7, t("approvals.jobs.noApprovals"))
                       : items.map((item) => (
                           <tr
                             key={item.id}
-                            onClick={() => setSelectedApprovalId(item.id)}
-                            className="hover:bg-surface-secondary/40 cursor-pointer transition-colors"
+                            {...openRow(item.id)}
                             data-testid={`approval-row-${item.id}`}
                           >
-                            <td className={`${tdCls} font-semibold text-text`}>
-                              {item.recordLabel}
+                            {nameCell(item)}
+                            <td className={`${tdCls} text-text-muted`}>
+                              {display.getModuleSingular(item.module)}
                             </td>
-                            <td className={`${tdCls} text-text-muted`}>{item.module}</td>
                             <td className={`${tdCls} text-text`}>{item.processName}</td>
                             <td className={`${tdCls} text-text-muted`}>
                               {item.step}. {item.stepName}
                             </td>
                             <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
                             <td className={`${tdCls} text-text-muted`}>
-                              {formatDate(item.submittedAt, orgFormat)}
+                              {formatDate(item.submittedAt, format)}
                             </td>
                             <td className={tdCls}>
                               <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                                {item.status === "pending" ? "Bekliyor" : item.status}
+                                {t(`approvals.status.${item.status}`)}
                               </span>
                             </td>
                           </tr>
@@ -337,19 +380,19 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
               <table className="w-full text-left">
                 <thead className="border-b border-border">
                   <tr>
-                    <th className={thCls}>Kayıt Adı</th>
-                    {caretHead("Tüm Modüller")}
-                    {caretHead("Tüm Sahipler")}
-                    {caretHead("Tümü")}
+                    <th className={thCls}>{t("approvals.columns.record")}</th>
+                    {caretHead(t("approvals.allModules"))}
+                    {caretHead(t("approvals.columns.owners"))}
+                    {caretHead(t("approvals.all"))}
                     <th className={thCls}>
                       <span className="inline-flex items-center gap-2">
-                        Şema <Icons.sort className="size-3.5" />
+                        {t("approvals.columns.blueprint")} <Icons.sort className="size-3.5" />
                       </span>
                     </th>
-                    <th className={thCls}>Eylemler</th>
+                    <th className={thCls}>{t("approvals.actions")}</th>
                   </tr>
                 </thead>
-                <tbody>{emptyRow(6, "Bekleyen onay yok")}</tbody>
+                <tbody>{emptyRow(6, t("approvals.jobs.noApprovals"))}</tbody>
               </table>
             </div>
           )}
@@ -359,18 +402,25 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
               <table className="w-full text-left">
                 <thead className="border-b border-border">
                   <tr>
-                    <th className={thCls}>Kayıt Adı</th>
-                    {caretHead("Tüm Modüller")}
-                    <th className={thCls}>Oluşturan:</th>
-                    <th className={thCls}>Hata Durumundaki Eylem</th>
-                    <th className={thCls}>Bekleyen Resim Sayısı</th>
+                    <th className={thCls}>{t("approvals.columns.record")}</th>
+                    {caretHead(t("approvals.allModules"))}
+                    <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
+                    <th className={thCls}>{t("approvals.columns.failureAction")}</th>
+                    <th className={thCls}>{t("approvals.columns.pendingImages")}</th>
                   </tr>
                 </thead>
-                <tbody>{emptyRow(5, "Bekleyen onay yok")}</tbody>
+                <tbody>{emptyRow(5, t("approvals.jobs.noApprovals"))}</tbody>
               </table>
             </div>
           )}
         </div>
+        {cursor && (
+          <div className="py-3 text-center">
+            <Button variant="ghost" isDisabled={loading} onPress={() => void load(cursor)}>
+              {t("approvals.loadMore")}
+            </Button>
+          </div>
+        )}
       </div>
 
       {selectedApprovalId && (
@@ -379,8 +429,8 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
           approvalId={selectedApprovalId}
           onClose={() => setSelectedApprovalId(null)}
           onDecided={() => {
-            loadQueue();
-            loadCounts();
+            void load();
+            void loadCounts();
             setSelectedApprovalId(null);
           }}
         />

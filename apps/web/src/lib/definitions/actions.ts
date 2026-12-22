@@ -1,6 +1,6 @@
 "use server";
 
-import { userNameMap } from "@crm/core";
+import type { OrgContext } from "@crm/core";
 import type { AssignmentRule } from "@crm/core/automation";
 import type {
   DefinitionResult,
@@ -11,6 +11,7 @@ import type {
 import { ForbiddenError } from "@crm/core/errors";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { requireOrgContext } from "@/lib/session";
+import type { ReportListItem, ReportResult } from "@/modules/reports/port";
 import { definitionMetadata, definitionPorts } from "./ports";
 
 const forbidden = { ok: false, error: { code: "forbidden" } } as const;
@@ -37,12 +38,12 @@ export async function saveReport(
   try {
     const { reports } = await definitionPorts();
     return "id" in options
-      ? reports.update(
+      ? await reports.update(
           ctx,
           { ...input, id: options.id },
           { expectedRevision: options.expectedRevision },
         )
-      : reports.create(ctx, input, options);
+      : await reports.create(ctx, input, options);
   } catch {
     return { ok: false, error: { code: "unavailable" } };
   }
@@ -81,13 +82,34 @@ export async function addOrganizationAddress(
   }
 }
 
+/** Fields and people for the report builder. */
 export async function reportFields(orgSlug: string, module: string) {
   const ctx = await requireOrgContext(orgSlug);
-  if (!(await passes(requireActionPermission(ctx, { feature: "reports", action: "manage" }))))
+  if (
+    !(await passes(
+      requireActionPermission(ctx, {
+        allOf: [
+          { feature: "reports", action: "manage" },
+          { module: typeof module === "string" ? module : "", action: "view" },
+        ],
+      }),
+    ))
+  )
     return forbidden;
   try {
     const { getRecordService } = await import("@/lib/records");
-    return { ok: true as const, value: (await getRecordService(ctx).getModule(module)).fields };
+    const { listMembers } = await import("@crm/core");
+    const [metadata, members] = await Promise.all([
+      getRecordService(ctx).getModule(module),
+      listMembers(ctx),
+    ]);
+    return {
+      ok: true as const,
+      value: {
+        fields: metadata.fields,
+        users: members.map((member) => ({ id: member.userId, name: member.name })),
+      },
+    };
   } catch {
     return { ok: false as const, error: { code: "unavailable" as const } };
   }
@@ -96,7 +118,7 @@ export async function reportFields(orgSlug: string, module: string) {
 export async function runReport(
   orgSlug: string,
   input: ReportInput,
-): Promise<DefinitionResult<import("@/modules/reports/port").ReportDetail>> {
+): Promise<DefinitionResult<ReportResult>> {
   const ctx = await requireOrgContext(orgSlug);
   // The caller picks the module, so the profile must also view it (ADR 0017 §4.1, MEP-1516).
   const module = typeof input?.module === "string" ? input.module : "";
@@ -113,20 +135,159 @@ export async function runReport(
     return forbidden;
   try {
     const { validateReportDefinition } = await import("@crm/core/definitions");
-    const { getRecordService } = await import("@/lib/records");
-    const { executeReport } = await import("@/modules/reports/record-port");
+    const { runReportInput } = await import("./reports");
     const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
-    const { loadOrganizationFormat } = await import("@/lib/format-settings");
-    return {
-      ok: true as const,
-      value: await executeReport(getRecordService(ctx), validated, {
-        format: await loadOrganizationFormat(ctx.timeZone),
-        ownerNames: await userNameMap(ctx),
-      }),
-    };
+    return { ok: true as const, value: await runReportInput(ctx, validated) };
   } catch (error) {
     const code =
       error && typeof error === "object" && "definitionCode" in error ? error.definitionCode : null;
     return { ok: false, error: { code: code === "validation" ? "validation" : "unavailable" } };
   }
+}
+
+/** One failure shape for every action on a stored report; each action states its permission. */
+async function reportAction<T>(
+  orgSlug: string,
+  permit: (ctx: OrgContext) => Promise<void>,
+  work: (
+    ctx: OrgContext,
+    reports: Awaited<ReturnType<typeof definitionPorts>>["reports"],
+  ) => Promise<DefinitionResult<T>>,
+): Promise<DefinitionResult<T>> {
+  const ctx = await requireOrgContext(orgSlug);
+  if (!(await passes(permit(ctx)))) return forbidden;
+  try {
+    return await work(ctx, (await definitionPorts()).reports);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return forbidden;
+    return { ok: false, error: { code: "unavailable" } };
+  }
+}
+
+export async function listReports(
+  orgSlug: string,
+): Promise<DefinitionResult<readonly ReportListItem[]>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
+    async (ctx) => {
+      const { listReportItems } = await import("./reports");
+      return { ok: true, value: await listReportItems(ctx) };
+    },
+  );
+}
+
+async function stored(
+  ctx: OrgContext,
+  id: string,
+  limit?: number,
+): Promise<DefinitionResult<ReportResult>> {
+  const { runStoredReport } = await import("./reports");
+  const value = await runStoredReport(ctx, id, limit);
+  return value ? { ok: true, value } : { ok: false, error: { code: "not_found" } };
+}
+
+export async function refreshReport(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<ReportResult>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
+    (ctx) => stored(ctx, id),
+  );
+}
+
+/** The rows for a file; the browser writes it in the person's own language and formats. */
+export async function exportReport(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<ReportResult>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "export" }),
+    async (ctx) => {
+      const { EXPORT_ROWS } = await import("@/modules/reports/record-port");
+      return stored(ctx, id, EXPORT_ROWS);
+    },
+  );
+}
+
+export async function favoriteReport(
+  orgSlug: string,
+  id: string,
+  favorite: boolean,
+): Promise<DefinitionResult<null>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
+    (ctx, reports) => reports.setFavorite(ctx, id, favorite),
+  );
+}
+
+export async function markReportViewed(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<null>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
+    (ctx, reports) => reports.markViewed(ctx, id),
+  );
+}
+
+export async function deleteReport(orgSlug: string, id: string): Promise<DefinitionResult<null>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
+    (ctx, reports) => reports.remove(ctx, id),
+  );
+}
+
+export async function restoreReport(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<ReportDefinition>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
+    (ctx, reports) => reports.restore(ctx, id),
+  );
+}
+
+export async function cloneReport(
+  orgSlug: string,
+  id: string,
+  name: string,
+): Promise<DefinitionResult<ReportDefinition>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
+    async (ctx, reports) => {
+      const { isCloneable, READY_MADE_REPORTS } = await import("@/modules/reports/ready-made");
+      const { reportAccess } = await import("./reports");
+      const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
+      if (readyMade && !isCloneable(readyMade)) return { ok: false, error: { code: "validation" } };
+      let source: ReportInput;
+      if (readyMade) source = readyMade.input;
+      else {
+        const found = await reports.get(ctx, id);
+        if (!found.ok) return found;
+        source = found.value;
+      }
+      if (!(await reportAccess(ctx)).canViewModule(source.module)) return forbidden;
+      const { description, module, columns, criteria, grouping, aggregates, sort, folder } = source;
+      const copy = { description, module, columns, criteria, grouping, aggregates, sort, folder };
+      // "Name (copy)", then "Name (copy) 2", … until one is free.
+      for (let count = 1; ; count++) {
+        const suffix = count === 1 ? "" : ` ${count}`;
+        const result = await reports.create(
+          ctx,
+          { ...copy, name: `${name.slice(0, 250)}${suffix}` },
+          { idempotencyKey: crypto.randomUUID() },
+        );
+        if (result.ok || result.error.code !== "conflict" || count >= 20) return result;
+      }
+    },
+  );
 }
