@@ -9,7 +9,7 @@ const propertyPatch = propertiesSchema
       Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
   );
 const field = fieldSchema
-  .omit({ id: true, lifecycle: true, lookup: true, acceptsJsonArray: true })
+  .omit({ id: true, lifecycle: true, lookup: true, acceptsJsonArray: true, decimalPlaces: true })
   .extend({
     dataType: z.enum([
       "text",

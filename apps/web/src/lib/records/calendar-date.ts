@@ -1,3 +1,5 @@
+import { isRecordDay } from "@crm/core/format";
+
 /**
  * The `DD.MM.YYYY` entry mask of a `date` field and the `YYYY-MM-DD` value the record contract
  * carries (`packages/core/src/records/contract.ts`).
@@ -44,16 +46,7 @@ export function calendarShapeToDisplayDate(value: string): string {
   return `${day}.${month}.${year}`;
 }
 
-/** True when `YYYY-MM-DD` is a real day: `2024-02-29` yes, `2026-02-30` no. */
+/** True when `YYYY-MM-DD` is a day a record accepts: `2024-02-29` yes, `2026-02-30` and `0006-12-31` no. */
 export function isCalendarDate(value: string): boolean {
-  const match = CALENDAR_SHAPE.exec(value);
-  if (!match) return false;
-  const [, rawYear, rawMonth, rawDay] = match;
-  if (!rawYear || !rawMonth || !rawDay) return false;
-  const year = Number(rawYear);
-  const month = Number(rawMonth);
-  const day = Number(rawDay);
-  if (year < 1 || month < 1 || month > 12) return false;
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return day >= 1 && day <= lastDay;
+  return isRecordDay(value);
 }

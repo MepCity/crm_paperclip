@@ -2,6 +2,7 @@
 
 import { NotFoundError } from "@crm/core/errors";
 import type { RecordId } from "@crm/core/records";
+import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
@@ -65,32 +66,34 @@ export function RecordPrintScreen({
   return (
     <div className="print-page" data-print-kind="record">
       <PrintToolbar title={title} moduleLabel={definition.singularLabel} />
-      {sections.map((section) => (
-        <section key={section.title} className="print-page__section">
-          <h2 className="print-page__section-title">{section.title}</h2>
-          <dl className="print-page__fields">
-            {section.fields.map((entry) => (
-              <div
-                key={entry.field.apiName}
-                className="print-page__field"
-                style={entry.column === "full" ? { gridColumn: "1 / -1" } : undefined}
-              >
-                <dt className="print-page__label">{entry.field.label}</dt>
-                <dd className="print-page__value">
-                  <FieldValueView
-                    field={entry.field}
-                    value={entry.value}
-                    ownerNames={ownerNames}
-                    format={orgFormat}
-                    auditTimestamp={entry.auditTimestamp}
-                    orgSlug={orgSlug}
-                  />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
+      <AllDayProvider value={record.fields.All_day === true}>
+        {sections.map((section) => (
+          <section key={section.title} className="print-page__section">
+            <h2 className="print-page__section-title">{section.title}</h2>
+            <dl className="print-page__fields">
+              {section.fields.map((entry) => (
+                <div
+                  key={entry.field.apiName}
+                  className="print-page__field"
+                  style={entry.column === "full" ? { gridColumn: "1 / -1" } : undefined}
+                >
+                  <dt className="print-page__label">{entry.field.label}</dt>
+                  <dd className="print-page__value">
+                    <FieldValueView
+                      field={entry.field}
+                      value={entry.value}
+                      ownerNames={ownerNames}
+                      format={orgFormat}
+                      auditTimestamp={entry.auditTimestamp}
+                      orgSlug={orgSlug}
+                    />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </AllDayProvider>
     </div>
   );
 }

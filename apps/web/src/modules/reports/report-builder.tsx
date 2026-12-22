@@ -1,13 +1,23 @@
 "use client";
 
 import type { DefinitionResult, ReportDefinition, ReportInput } from "@crm/core/definitions";
-import type { Comparator, Criteria, FieldDefinition } from "@crm/core/records";
+import { zonedDay } from "@crm/core/format";
+import {
+  type Comparator,
+  type Criteria,
+  type FieldDefinition,
+  fieldFractionDigits,
+} from "@crm/core/records";
 import { useEffect, useState } from "react";
+import { DateField } from "@/components/records/form/field-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useFormat } from "@/lib/format-context";
+import { isCalendarDate } from "@/lib/records/calendar-date";
 import type { ReportDetail } from "./port";
 
 const transportErrorCode = "unavailable";
@@ -20,9 +30,18 @@ export interface ReportBuilderActions {
   ): Promise<DefinitionResult<ReportDefinition>>;
   run(input: ReportInput): Promise<DefinitionResult<ReportDetail>>;
 }
-type Filter = { id: number; field: string; comparator: Comparator; value: string };
+type Filter = { id: number; field: string; comparator: Comparator; value: DecimalValue };
 const numeric = (f?: FieldDefinition) =>
   !!f && ["integer", "currency", "double"].includes(f.dataType);
+const dated = (f?: FieldDefinition) => !!f && (f.dataType === "date" || f.dataType === "datetime");
+/** Day of a stored date filter; reports saved with an exact instant show its day in the zone. */
+function filterDay(value: DecimalValue, timeZone: string): string | null {
+  if (typeof value !== "string") return null;
+  if (isCalendarDate(value)) return value;
+  return /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value))
+    ? zonedDay(new Date(value), timeZone)
+    : null;
+}
 const scalar = (f: FieldDefinition) =>
   [
     "text",
@@ -62,7 +81,12 @@ function initialFilters(criteria: Criteria | null): Filter[] {
             id,
             field: item.field,
             comparator: item.comparator,
-            value: item.value === null ? "" : String(item.value),
+            value:
+              typeof item.value === "number"
+                ? item.value
+                : item.value === null
+                  ? ""
+                  : String(item.value),
           },
         ]
       : [],
@@ -83,6 +107,7 @@ export function ReportBuilder({
   onSaved(report: ReportDefinition): void;
 }) {
   const t = useUiTranslations();
+  const { timeZone } = useFormat();
   const complexCriteria = !!(
     initial?.criteria &&
     "group" in initial.criteria &&
@@ -144,8 +169,8 @@ export function ReportBuilder({
         comparator: filter.comparator,
         value: empty
           ? null
-          : numeric(field)
-            ? Number(filter.value)
+          : dated(field)
+            ? filterDay(filter.value, timeZone)
             : field?.dataType === "boolean"
               ? filter.value === "true"
               : filter.value,
@@ -190,9 +215,15 @@ export function ReportBuilder({
       setBusy(false);
     }
   }
-  const validFilters = filters.every(
-    (f) => f.field && (["is_empty", "is_not_empty"].includes(f.comparator) || f.value.trim()),
-  );
+  const validFilters = filters.every((f) => {
+    if (!f.field) return false;
+    if (["is_empty", "is_not_empty"].includes(f.comparator)) return true;
+    const field = fields.find((candidate) => candidate.apiName === f.field);
+    // Text in a number filter is an entry the field could not read as a number.
+    if (numeric(field)) return typeof f.value === "number";
+    if (dated(field)) return filterDay(f.value, timeZone) !== null;
+    return typeof f.value === "string" && f.value.trim() !== "";
+  });
   return (
     <section
       className="min-h-full bg-bg text-md"
@@ -358,7 +389,7 @@ export function ReportBuilder({
             const operators = [
               "equal",
               "not_equal",
-              ...(numeric(field)
+              ...(numeric(field) || dated(field)
                 ? ["greater_than", "less_than"]
                 : field &&
                     ["text", "textarea", "email", "phone", "website"].includes(field.dataType)
@@ -399,7 +430,13 @@ export function ReportBuilder({
                 >
                   {operators.map((op) => (
                     <option key={op} value={op}>
-                      {t(`modules.definitionWrites.${operatorKeys[op]}`)}
+                      {t(
+                        dated(field) && op === "greater_than"
+                          ? "modules.definitionWrites.after"
+                          : dated(field) && op === "less_than"
+                            ? "modules.definitionWrites.before"
+                            : `modules.definitionWrites.${operatorKeys[op]}`,
+                      )}
                     </option>
                   ))}
                 </select>
@@ -408,7 +445,7 @@ export function ReportBuilder({
                     <select
                       aria-label={t("modules.definitionWrites.value", { count: index + 1 })}
                       className={inputClass}
-                      value={filter.value}
+                      value={String(filter.value ?? "")}
                       onChange={(e) => updateFilter(filter.id, { value: e.target.value })}
                     >
                       <option value="">{t("modules.definitionWrites.selectValue")}</option>
@@ -425,10 +462,25 @@ export function ReportBuilder({
                         ))
                       )}
                     </select>
+                  ) : field && numeric(field) ? (
+                    <DecimalField
+                      key={field.apiName}
+                      label={t("modules.definitionWrites.value", { count: index + 1 })}
+                      value={filter.value === "" ? null : filter.value}
+                      maximumFractionDigits={fieldFractionDigits(field)}
+                      onChange={(value) => updateFilter(filter.id, { value })}
+                    />
+                  ) : dated(field) ? (
+                    <DateField
+                      key={filter.field}
+                      label={t("modules.definitionWrites.value", { count: index + 1 })}
+                      value={filterDay(filter.value, timeZone) ?? String(filter.value ?? "")}
+                      onModelChange={(value) => updateFilter(filter.id, { value })}
+                    />
                   ) : (
                     <TextField
                       label={t("modules.definitionWrites.value", { count: index + 1 })}
-                      value={filter.value}
+                      value={String(filter.value ?? "")}
                       onChange={(value) => updateFilter(filter.id, { value })}
                     />
                   ))}

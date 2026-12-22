@@ -8,20 +8,31 @@ import { fixtureCompanyDetails, fixtureCompanyDetailsPort } from "./fixture-port
 import type { CompanyDetailsPort } from "./port";
 
 afterEach(cleanup);
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
+function Screen(props: { orgSlug: string; port?: CompanyDetailsPort }) {
+  return (
+    <CompanyDetailsScreen
+      timeZone="Europe/Istanbul"
+      onSaveTimeZone={async () => ({ status: "success" })}
+      {...props}
+    />
+  );
+}
 
 describe("CompanyDetailsScreen", () => {
   it("loads the read-only inventory with contact slots and only the evidenced locale field", async () => {
-    render(<CompanyDetailsScreen orgSlug="demo" />);
+    render(<Screen orgSlug="demo" />);
     expect(screen.getByRole("status").textContent).toContain("Loading");
     await screen.findByRole("heading", { name: fixtureCompanyDetails.name });
     expect(screen.getAllByRole("term")).toHaveLength(8);
     expect(screen.getByText("Fax")).toBeDefined();
     expect(screen.getByText("Address")).toBeDefined();
-    expect(screen.getByText(/Coordinated Universal Time/)).toBeDefined();
+    expect(screen.getByText(/\(GMT \+3:00\) Europe\/Istanbul/)).toBeDefined();
     for (const label of [
       "Edit organization details",
       "Edit access URL",
-      "Edit time zone",
       "Learn More",
       "Get Team User License",
     ]) {
@@ -49,7 +60,7 @@ describe("CompanyDetailsScreen", () => {
     };
     const readCompanyDetails = vi.fn().mockResolvedValue(data);
     render(
-      <CompanyDetailsScreen
+      <Screen
         orgSlug="demo"
         port={{ readCompanyDetails, readOrganizationFormat: async () => null }}
       />,
@@ -64,7 +75,7 @@ describe("CompanyDetailsScreen", () => {
 
   it("reports a clipboard failure without changing displayed data", async () => {
     const user = userEvent.setup();
-    render(<CompanyDetailsScreen orgSlug="demo" />);
+    render(<Screen orgSlug="demo" />);
     await screen.findByRole("heading", { name: fixtureCompanyDetails.name });
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Denied"));
     await user.click(screen.getByRole("button", { name: "Copy access URL" }));
@@ -87,15 +98,42 @@ describe("CompanyDetailsScreen", () => {
         throw new Error("Read failed");
       },
     };
-    const { rerender } = render(<CompanyDetailsScreen orgSlug="demo" port={oldPort} />);
-    rerender(<CompanyDetailsScreen orgSlug="demo" port={failedPort} />);
+    const { rerender } = render(<Screen orgSlug="demo" port={oldPort} />);
+    rerender(<Screen orgSlug="demo" port={failedPort} />);
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Company details could not be loaded.",
     );
     resolveOld?.(fixtureCompanyDetails);
     await waitFor(() => expect(screen.queryByText(fixtureCompanyDetails.name)).toBeNull());
-    rerender(<CompanyDetailsScreen orgSlug="demo" port={fixtureCompanyDetailsPort} />);
+    rerender(<Screen orgSlug="demo" port={fixtureCompanyDetailsPort} />);
     await screen.findByRole("heading", { name: fixtureCompanyDetails.name });
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("stores the chosen time zone and keeps the choice open when saving fails", async () => {
+    const user = userEvent.setup();
+    const onSaveTimeZone = vi
+      .fn()
+      .mockResolvedValueOnce({ status: "error", message: "No" })
+      .mockResolvedValueOnce({ status: "success" });
+    render(
+      <CompanyDetailsScreen
+        orgSlug="demo"
+        timeZone="Europe/Istanbul"
+        onSaveTimeZone={onSaveTimeZone}
+      />,
+    );
+    await user.click(await screen.findByRole("button", { name: "Edit time zone" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Time Zone" }),
+      "America/New_York",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("alert");
+    expect(refresh).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: "Edit time zone" });
+    expect(onSaveTimeZone).toHaveBeenLastCalledWith("America/New_York");
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

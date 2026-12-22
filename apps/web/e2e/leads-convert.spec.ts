@@ -3,7 +3,7 @@ import { LEADS_MODULE, moduleRecordPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
-test("convert a lead from its record detail and see the conversion on the timeline", async ({
+test("convert a lead from its record detail and be led to its contact afterwards", async ({
   page,
 }) => {
   await signUpNewUser(page);
@@ -24,9 +24,12 @@ test("convert a lead from its record detail and see the conversion on the timeli
   await page.getByRole("button", { name: "Convert", exact: true }).click();
   await expect(page).toHaveURL(/\/tab\/Contacts\/[^/]+$/);
 
+  // A converted lead opens its contact, and its convert page names the new records.
+  const contactPath = new URL(page.url()).pathname;
   await page.goto(moduleRecordPath(slug, LEADS_MODULE, leadId));
-  await expect(page.locator("[data-record-frame]")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Convert" })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Timeline" }).click();
-  await expect(page.getByText(/converted/i).first()).toBeVisible();
+  await expect(page).toHaveURL(contactPath);
+  await page.goto(`${moduleRecordPath(slug, LEADS_MODULE, leadId)}/convert`);
+  await expect(page.getByText("This lead is already converted.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Convert Co" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Convert", exact: true })).toHaveCount(0);
 });

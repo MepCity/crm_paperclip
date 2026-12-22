@@ -1,3 +1,4 @@
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import type { Locator } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
@@ -322,12 +323,14 @@ function captureNextBulkSearchParams(page: import("@playwright/test").Page) {
     .then((request) => new URL(request.url()).searchParams);
 }
 
-function isCreatedOnUtcToday(createdTime: string | null, now: Date): boolean {
+/** New organizations read their days in this zone. */
+const ORGANIZATION_ZONE = DEFAULT_ORGANIZATION_TIME_ZONE;
+
+function isCreatedToday(createdTime: string | null, now: Date): boolean {
   if (!createdTime) return false;
   const parsed = Date.parse(createdTime);
   if (Number.isNaN(parsed)) return false;
-  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return parsed >= start && parsed < start + 86_400_000;
+  return zonedDay(parsed, ORGANIZATION_ZONE) === zonedDay(now, ORGANIZATION_ZONE);
 }
 
 function firstPageFilterExpectations(
@@ -1312,7 +1315,7 @@ test.describe("Leads list page", () => {
     // Fixture seeds mixed Created_Time ages; Today expectation is computed from unfiltered rows only.
     const todayNow = new Date();
     const todayExpectations = firstPageFilterExpectations(unfilteredCatalog, perPage, (row) =>
-      isCreatedOnUtcToday(row.Created_Time, todayNow),
+      isCreatedToday(row.Created_Time, todayNow),
     );
     const todayResponses = waitForFilteredListResponses(page);
     await panel.getByRole("button", { name: "Apply Filter" }).click();

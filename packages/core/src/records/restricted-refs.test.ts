@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
-import { ValidationError } from "../errors";
+import { NotFoundError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "./fixture";
-import { RESTRICTED_NAME, RESTRICTED_PREFIX } from "./restricted";
+import { RESTRICTED_ID, RESTRICTED_NAME, RESTRICTED_PREFIX } from "./restricted";
 
 /** A link to a record the reader cannot see looks like "No access" (ADR 0017 §4.5). */
 let ORG = "org-restricted";
@@ -100,8 +100,12 @@ describe("links to records the reader cannot see", () => {
 
     const saved = await bob.update("Tasks", taskId, { Subject: "Called", Who_Id: shown });
     expect(link(saved).name).toBe(RESTRICTED_NAME);
-    // Clone: a new record from the shown values points at the same lead.
-    const clone = await bob.create("Tasks", { Subject: "Again", Owner: "bob", Who_Id: shown });
+    // Clone: the server copies the source's link.
+    const clone = await bob.create(
+      "Tasks",
+      { Subject: "Again", Owner: "bob", Who_Id: shown },
+      { cloneFrom: taskId },
+    );
     expect(link(clone).name).toBe(RESTRICTED_NAME);
     await bob.massUpdate("Tasks", [taskId], { Status: "Completed" });
 
@@ -112,13 +116,117 @@ describe("links to records the reader cannot see", () => {
     }
   });
 
-  it("still refuses a hidden id the reader was never shown, and a forged token", async () => {
-    const { bob, lead } = await linkedTask();
-    for (const id of [lead.id, `${RESTRICTED_PREFIX}AAAA`]) {
-      await expect(
-        bob.create("Tasks", { Subject: "x", Who_Id: { module: "Leads", id } }),
-      ).rejects.toBeInstanceOf(ValidationError);
-    }
+  const unknown = "999999999999999999";
+  const outcome = (write: () => Promise<unknown>) =>
+    write().then(
+      () => "accepted",
+      (error) => ({ name: error.constructor.name, ...error }),
+    );
+  type Setup = Awaited<ReturnType<typeof linkedTask>> & { plainId: string };
+  const lookup = (module: string, id: string) => ({ module, id });
+  /** Every way to write a lookup, other than leaving the same field of the same record alone. */
+  const writes: [string, (s: Setup, id: string) => Promise<unknown>][] = [
+    ["create", (s, id) => s.bob.create("Tasks", { Subject: "x", Who_Id: lookup("Leads", id) })],
+    [
+      "create a note",
+      (s, id) =>
+        s.bob.create("Notes", {
+          Note_Content: "x",
+          Parent_Id: lookup("Leads", id),
+        }),
+    ],
+    [
+      "create with an id of the import path",
+      (s, id) =>
+        s.bob.create(
+          "Tasks",
+          { Subject: "x", Who_Id: lookup("Leads", id) },
+          { sourceTimes: { createdTime: "2026-01-01T00:00:00Z" } },
+        ),
+    ],
+    [
+      "another record",
+      (s, id) => s.bob.update("Tasks", s.plainId, { Who_Id: lookup("Leads", id) }),
+    ],
+    [
+      "another field",
+      (s, id) => s.bob.update("Tasks", s.taskId, { What_Id: lookup("Accounts", id) }),
+    ],
+    [
+      "another user's update of an unlinked record",
+      (s, id) => s.alice.update("Tasks", s.plainId, { Who_Id: lookup("Leads", id) }),
+    ],
+    [
+      "mass update",
+      (s, id) => s.bob.massUpdate("Tasks", [s.taskId], { Who_Id: lookup("Leads", id) }),
+    ],
+    [
+      "clone of a record without the link",
+      (s, id) =>
+        s.bob.create(
+          "Tasks",
+          { Subject: "x", Who_Id: lookup("Leads", id) },
+          { cloneFrom: s.plainId },
+        ),
+    ],
+    [
+      "clone into another field",
+      (s, id) =>
+        s.bob.create(
+          "Tasks",
+          { Subject: "x", What_Id: lookup("Accounts", id) },
+          { cloneFrom: s.taskId },
+        ),
+    ],
+    [
+      "conversion",
+      (s, id) =>
+        s.bob.convertLead(s.bobLead.id, {
+          account: { create: { Account_Name: "New", Parent_Account: lookup("Accounts", id) } },
+          contact: { create: { Last_Name: "New" } },
+        }),
+    ],
+    [
+      "merge",
+      async (s, id) => {
+        const one = await s.bob.create("Contacts", { Last_Name: "Twin" });
+        const two = await s.bob.create("Contacts", { Last_Name: "Twin" });
+        return s.bob.merge("Contacts", {
+          masterId: one.id,
+          duplicateIds: [two.id],
+          values: { Account_Name: lookup("Accounts", id) },
+        });
+      },
+    ],
+  ];
+
+  it.each(writes)("refuses a marker like an unknown id: %s", async (_name, write) => {
+    const base = await linkedTask();
+    const plain = await base.alice.create("Tasks", { Subject: "Plain", Owner: "bob" });
+    const setup = { ...base, plainId: plain.id };
+    const marker = await outcome(() => write(setup, RESTRICTED_ID));
+    expect(marker).not.toBe("accepted");
+    expect(marker).toEqual(await outcome(() => write(setup, unknown)));
+  });
+
+  it("another organisation's marker stands for nothing", async () => {
+    const first = await linkedTask();
+    const shown = link(await first.bob.get("Tasks", first.taskId));
+    const second = await seed();
+    await expect(
+      second.bob.create("Tasks", { Subject: "x", Who_Id: shown }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("does not clone a record the caller cannot read", async () => {
+    const { alice, bob, lead } = await linkedTask();
+    const private_ = await alice.create("Tasks", {
+      Subject: "Private",
+      Who_Id: { module: "Leads", id: lead.id },
+    });
+    await expect(
+      bob.create("Tasks", { Subject: "x" }, { cloneFrom: private_.id }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("masks line-item products the reader's profile cannot view", async () => {

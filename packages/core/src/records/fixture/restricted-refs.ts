@@ -1,44 +1,8 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../contract";
-import { isRestrictedId, RESTRICTED_NAME, RESTRICTED_PREFIX } from "../restricted";
+import { isRestrictedId, RESTRICTED_ID, RESTRICTED_NAME, RESTRICTED_PREFIX } from "../restricted";
 
 type Ref = { module: string; id: string };
-
-// Shared by every bundle of one server process, so a token read by one request opens in the next.
-const holder = globalThis as { crmRestrictedKey?: Buffer };
-function key(): Buffer {
-  const secret = process.env.APP_SECRET;
-  if (secret) return createHmac("sha256", secret).update("restricted-refs").digest();
-  holder.crmRestrictedKey ??= randomBytes(32);
-  return holder.crmRestrictedKey;
-}
-
-/** Deterministic per organisation and target, so equal links still compare equal. */
-function seal(orgId: string, ref: Ref): string {
-  const plain = Buffer.from(`${ref.module}\0${ref.id}`);
-  const iv = createHmac("sha256", key())
-    .update(`${orgId}\0`)
-    .update(plain)
-    .digest()
-    .subarray(0, 12);
-  const cipher = createCipheriv("aes-256-gcm", key(), iv).setAAD(Buffer.from(orgId));
-  const body = Buffer.concat([cipher.update(plain), cipher.final()]);
-  return RESTRICTED_PREFIX + Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
-}
-
-function open(orgId: string, token: string): Ref | undefined {
-  try {
-    const data = Buffer.from(token.slice(RESTRICTED_PREFIX.length), "base64url");
-    const decipher = createDecipheriv("aes-256-gcm", key(), data.subarray(0, 12))
-      .setAAD(Buffer.from(orgId))
-      .setAuthTag(data.subarray(12, 28));
-    const plain = Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]);
-    const [module, id] = plain.toString().split("\0");
-    return module && id ? { module, id } : undefined;
-  } catch {
-    return undefined;
-  }
-}
+type Hidden = (module: string, id: string) => boolean;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -61,8 +25,8 @@ export function referenceFieldNames(fields: readonly FieldDefinition[]): Readonl
 /** Participant entries (meetings) name a Lead or Contact without the lookup shape. */
 const PARTICIPANT_MODULE: Readonly<Record<string, string>> = { lead: "Leads", contact: "Contacts" };
 
-function targetOf(value: Record<string, unknown>): Ref | undefined {
-  if (typeof value.id !== "string") return undefined;
+function targetOf(value: unknown): Ref | undefined {
+  if (!isObject(value) || typeof value.id !== "string") return undefined;
   const module =
     typeof value.module === "string" ? value.module : PARTICIPANT_MODULE[String(value.type ?? "")];
   return module ? { module, id: value.id } : undefined;
@@ -70,30 +34,30 @@ function targetOf(value: Record<string, unknown>): Ref | undefined {
 
 /**
  * Masks every reference (lookups, line-item rows, participants) to a record `hidden` reports.
+ * The marker carries nothing about the target; inside a list it only names the row's position.
  * `hidden` is an in-memory check, so a page of records costs no extra reads.
  */
 export function maskRestrictedRefs(
-  orgId: string,
   record: RecordData,
   names: ReadonlySet<string>,
-  hidden: (module: string, id: string) => boolean,
+  hidden: Hidden,
 ): RecordData {
-  const mask = (value: unknown): unknown => {
+  const mask = (value: unknown, row?: number): unknown => {
     if (Array.isArray(value)) {
-      const next = value.map(mask);
+      const next = value.map((item, index) => mask(item, index));
       return next.some((item, index) => item !== value[index]) ? next : value;
     }
     if (!isObject(value)) return value;
     const ref = targetOf(value);
     if (ref && hidden(ref.module, ref.id)) {
-      const id = seal(orgId, ref);
+      const id = row === undefined ? RESTRICTED_ID : `${RESTRICTED_PREFIX}${row}`;
       return typeof value.module === "string"
         ? { module: ref.module, id, name: RESTRICTED_NAME }
         : { type: value.type, id, name: RESTRICTED_NAME, email: null };
     }
     let changed = false;
     const entries = Object.entries(value).map(([name, item]) => {
-      const next = mask(item);
+      const next = mask(item, row);
       changed ||= next !== item;
       return [name, next] as const;
     });
@@ -111,48 +75,59 @@ export function maskRestrictedRefs(
 }
 
 /**
- * Turns tokens in a write back into the real references. A field that still points where it
- * did keeps its stored value untouched. `kept` lists `module:id` links the writer was shown
- * masked, which the "can you read the target" check must let through.
+ * Resolves markers against one source record: the record being updated, or the one being
+ * cloned. A marker only ever means "what this field of the source holds". Anything it cannot
+ * stand for is left in place and fails like any unknown id.
+ *
+ * On update an unchanged single lookup is dropped from the input. `kept` names the fields whose
+ * value was taken from the source.
  */
 export function restoreRestrictedRefs(
-  orgId: string,
   input: RecordInput,
   names: ReadonlySet<string>,
-  stored: Readonly<Record<string, FieldValue>> | undefined,
-  lookup: (module: string, id: string) => { name: string; email: string | null } | undefined,
+  source: Readonly<Record<string, FieldValue>>,
+  hidden: Hidden,
+  mode: "update" | "clone",
 ): { input: RecordInput; kept: ReadonlySet<string> } {
   const kept = new Set<string>();
-  const restore = (value: unknown, before: unknown): unknown => {
-    if (Array.isArray(value)) {
-      const rows = Array.isArray(before) ? before : [];
-      const next = value.map((item, index) => restore(item, rows[index]));
-      return next.some((item, index) => item !== value[index]) ? next : value;
-    }
-    if (!isObject(value)) return value;
-    if (isRestrictedId(value.id)) {
-      const ref = open(orgId, value.id as string);
-      if (!ref) return value;
-      kept.add(`${ref.module}:${ref.id}`);
-      if (isObject(before) && targetOf(before)?.id === ref.id) return before;
-      const target = lookup(ref.module, ref.id);
-      return "type" in value
-        ? { type: value.type, id: ref.id, name: target?.name ?? "", email: target?.email ?? null }
-        : { module: ref.module, id: ref.id, ...(target ? { name: target.name } : {}) };
-    }
-    let changed = false;
-    const entries = Object.entries(value).map(([name, item]) => {
-      const next = restore(item, isObject(before) ? before[name] : undefined);
-      changed ||= next !== item;
-      return [name, next] as const;
-    });
-    return changed ? Object.fromEntries(entries) : value;
+  const secret = (value: unknown) => {
+    const ref = targetOf(value);
+    return ref !== undefined && hidden(ref.module, ref.id);
   };
-  let changed = false;
-  const entries = Object.entries(input).map(([name, value]) => {
-    const next = names.has(name) ? restore(value, stored?.[name]) : value;
-    changed ||= next !== value;
-    return [name, next] as const;
-  });
-  return { input: changed ? (Object.fromEntries(entries) as RecordInput) : input, kept };
+  const marked = (value: unknown): value is Record<string, unknown> =>
+    isObject(value) && isRestrictedId(value.id);
+  const slot = (value: Record<string, unknown>) =>
+    Number((value.id as string).slice(RESTRICTED_PREFIX.length));
+
+  const restoreList = (items: readonly unknown[], before: unknown): unknown => {
+    const rows: readonly unknown[] = Array.isArray(before) ? before : [];
+    return items.map((item) => {
+      if (marked(item)) {
+        const stored = rows[slot(item)];
+        return secret(stored) ? stored : item;
+      }
+      if (!isObject(item)) return item;
+      return Object.fromEntries(
+        Object.entries(item).map(([name, value]) => {
+          if (!marked(value)) return [name, value];
+          const row = rows[slot(value)];
+          // An update must address the same row; a clone's rows are new and carry no id.
+          const same =
+            isObject(row) && (item.id === row.id || (mode === "clone" && item.id === undefined));
+          return [name, same && secret(row[name]) ? row[name] : value];
+        }),
+      );
+    });
+  };
+
+  const entries: [string, unknown][] = [];
+  for (const [name, value] of Object.entries(input)) {
+    if (!names.has(name)) entries.push([name, value]);
+    else if (Array.isArray(value)) entries.push([name, restoreList(value, source[name])]);
+    else if (marked(value) && value.id === RESTRICTED_ID && secret(source[name])) {
+      kept.add(name);
+      if (mode === "clone") entries.push([name, source[name]]);
+    } else entries.push([name, value]);
+  }
+  return { input: Object.fromEntries(entries) as RecordInput, kept };
 }

@@ -4,6 +4,7 @@ import { NotFoundError } from "@crm/core/errors";
 import { getAttribution } from "@/lib/ads";
 import { getCustomizationService } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
+import { moveLeadMailToContact } from "@/server/mail/service";
 import { operationPermission } from "./route-permissions";
 import { apiRoute } from "./server";
 import type { Operation } from "./wire/operations";
@@ -36,6 +37,12 @@ export function operationRoute(operation: Operation) {
                 await getAttribution().copyOnConversion(input.ctx, leadId, result);
               } catch (error) {
                 console.error("Ad attribution copy on lead conversion failed", error);
+              }
+              try {
+                if (result.contactId)
+                  await moveLeadMailToContact(input.ctx, leadId, result.contactId);
+              } catch (error) {
+                console.error("Moving emails on lead conversion failed", error);
               }
             },
           },

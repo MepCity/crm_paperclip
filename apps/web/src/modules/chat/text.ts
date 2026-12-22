@@ -2,6 +2,7 @@
  * Plain-text helpers for chat messages: auto-linking, mentions, day labels.
  * Refs: MEP-1420, ADR 0015 §7.3
  */
+import { zonedDay } from "@crm/core/format";
 import type { ChatMemberView } from "./data";
 
 export type TextPart =
@@ -46,17 +47,14 @@ export function extractMentions(
   return ids;
 }
 
-/** Local calendar day key, e.g. `2026-11-01`. */
-export function dayKey(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+/** Calendar day of the reader's zone, e.g. `2026-11-01`. */
+export function dayKey(iso: string, timeZone: string): string {
+  return zonedDay(new Date(iso), timeZone);
 }
 
-export function dayDiff(iso: string, now: Date = new Date()): number {
-  const d = new Date(iso);
-  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const b = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return Math.round((b - a) / 86_400_000);
+export function dayDiff(iso: string, timeZone: string, now: Date = new Date()): number {
+  const days = Date.parse(zonedDay(now, timeZone)) - Date.parse(dayKey(iso, timeZone));
+  return Math.round(days / 86_400_000);
 }
 
 export function initialsOf(name: string): string {

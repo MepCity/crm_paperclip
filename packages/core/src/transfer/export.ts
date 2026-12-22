@@ -1,8 +1,16 @@
 import { AppError, isAppError, ValidationError } from "../errors";
+import {
+  type FormatOptions,
+  formatNumberInput,
+  wallClockAsUtc,
+  zoneOffsetMinutes,
+} from "../format";
+import { isAllDayValue } from "../records/activities";
 import type {
   FieldDefinition,
   FieldValue,
   ModuleMetadata,
+  RecordData,
   RecordService,
 } from "../records/contract";
 import { serializeCsv } from "./csv";
@@ -40,6 +48,16 @@ export function exportFields(
         : !request.fields.exclude.includes(field.apiName)),
   );
 }
+/** `2026-06-02T00:30:00+03:00`: the reader's clock, and still an exact instant when read back. */
+function zonedIso(value: string, timeZone: string): string {
+  const at = Date.parse(value);
+  if (!Number.isFinite(at)) return value;
+  const minutes = zoneOffsetMinutes(at, timeZone);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  const size = Math.abs(minutes);
+  const wall = new Date(wallClockAsUtc(at, timeZone)).toISOString().slice(0, 19);
+  return `${wall}${minutes < 0 ? "-" : "+"}${pad(Math.floor(size / 60))}:${pad(size % 60)}`;
+}
 function text(value: FieldValue | undefined): string {
   if (value == null) return "";
   if (typeof value === "object") return "id" in value ? String(value.id) : JSON.stringify(value);
@@ -49,6 +67,10 @@ export interface ExportContext {
   locale?: TransferLocale;
   /** Members of the organization; owner ids are written as names. */
   actors?: readonly Actor[];
+  /** Zone in which date-times are written; omitted keeps the stored UTC text. */
+  timeZone?: string;
+  /** Notation of numbers; omitted means a decimal point. */
+  numberFormat?: FormatOptions;
 }
 export async function exportRecords(
   records: RecordService,
@@ -82,7 +104,11 @@ export async function exportRecords(
     return name;
   };
   /** Name column first; reference fields also get an id column beside it. */
-  const cells = async (field: FieldDefinition, value: FieldValue | undefined) => {
+  const cells = async (
+    field: FieldDefinition,
+    value: FieldValue | undefined,
+    record: RecordData,
+  ) => {
     if (field.picklist && typeof value === "string") {
       // Stage keys preserve the source stage even when its UI label is expanded.
       if (request.module === "Deals" && field.apiName === "Stage") return [value];
@@ -90,6 +116,16 @@ export async function exportRecords(
       const option = field.picklist.find((item) => item.storedValue === value);
       return [option?.displayValue ?? value];
     }
+    if (typeof value === "number" && context.numberFormat)
+      return [formatNumberInput(value, context.numberFormat)];
+    // An all-day event has a day and no clock, so its stored day is written as it is.
+    if (
+      field.dataType === "datetime" &&
+      typeof value === "string" &&
+      context.timeZone &&
+      !isAllDayValue(record, field.apiName)
+    )
+      return [zonedIso(value, context.timeZone)];
     if (!isReferenceType(field.dataType)) return [text(value)];
     if (value == null || value === "") return ["", ""];
     if (typeof value === "string")
@@ -130,7 +166,7 @@ export async function exportRecords(
     const row = [
       record.id,
       ...(
-        await Promise.all(fields.map((field) => cells(field, record.fields[field.apiName])))
+        await Promise.all(fields.map((field) => cells(field, record.fields[field.apiName], record)))
       ).flat(),
     ];
     // Serialize each complete row, preserving the serializer's newline and quoting rules.

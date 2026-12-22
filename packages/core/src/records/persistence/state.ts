@@ -73,7 +73,7 @@ function changedCollections(
         { kind, module, values: next },
       ]);
   };
-  const { modules, history, sequence, deletions, kanban, ...unknown } = after;
+  const { modules, history, sequence, deletions, kanban, events, ...unknown } = after;
   unknown satisfies Record<string, never>;
   for (const [module, store] of modules) {
     const old = before?.modules.get(module);
@@ -86,6 +86,7 @@ function changedCollections(
   add("history", "", before?.history ?? NONE, history);
   add("deletion", "", before?.deletions ?? NONE, deletions);
   add("kanban", "", before?.kanban ?? NONE, kanban);
+  add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
       "sequence",
@@ -167,12 +168,14 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     sequence: 0,
     deletions: new Map(),
     kanban: new Map(),
+    events: new Map(),
   };
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
     else if (kind === "deletion") state.deletions.set(key, value as never);
     else if (kind === "kanban") state.kanban.set(key, value as never);
+    else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {
       let store = state.modules.get(module);

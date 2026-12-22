@@ -1,7 +1,8 @@
 import { schema } from "@crm/db";
-import { and, count, desc, eq, gte, ilike, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, lt, ne, sql } from "drizzle-orm";
 import type { AccessSnapshot } from "../access/types";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { RecordService } from "../records";
 import { assertRecordEditable } from "../records/record-guard";
 import { withOrg } from "../tenancy";
@@ -1108,20 +1109,13 @@ export function createCadenceService() {
           eq(schema.cadenceEnrollments.cadenceId, cadenceId),
         ];
 
-        if (options?.startDate) {
-          const start = new Date(options.startDate);
-          if (!Number.isNaN(start.getTime())) {
-            enrollmentConditions.push(gte(schema.cadenceEnrollments.createdAt, start));
-          }
-        }
-        if (options?.endDate) {
-          const end = new Date(options.endDate);
-          if (!Number.isNaN(end.getTime())) {
-            const endOfDay = new Date(end);
-            endOfDay.setUTCHours(23, 59, 59, 999);
-            enrollmentConditions.push(lte(schema.cadenceEnrollments.createdAt, endOfDay));
-          }
-        }
+        const { from, before } = zonedDayRange(
+          options?.startDate,
+          options?.endDate,
+          ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
+        );
+        if (from) enrollmentConditions.push(gte(schema.cadenceEnrollments.createdAt, from));
+        if (before) enrollmentConditions.push(lt(schema.cadenceEnrollments.createdAt, before));
 
         const enrollments = await tx
           .select()
@@ -1156,20 +1150,8 @@ export function createCadenceService() {
             eq(schema.cadenceStepRuns.organizationId, ctx.orgId),
             inArray(schema.cadenceStepRuns.enrollmentId, enrollmentIds),
           ];
-          if (options?.startDate) {
-            const start = new Date(options.startDate);
-            if (!Number.isNaN(start.getTime())) {
-              stepRunConditions.push(gte(schema.cadenceStepRuns.executedAt, start));
-            }
-          }
-          if (options?.endDate) {
-            const end = new Date(options.endDate);
-            if (!Number.isNaN(end.getTime())) {
-              const endOfDay = new Date(end);
-              endOfDay.setUTCHours(23, 59, 59, 999);
-              stepRunConditions.push(lte(schema.cadenceStepRuns.executedAt, endOfDay));
-            }
-          }
+          if (from) stepRunConditions.push(gte(schema.cadenceStepRuns.executedAt, from));
+          if (before) stepRunConditions.push(lt(schema.cadenceStepRuns.executedAt, before));
 
           stepRuns = await tx
             .select()

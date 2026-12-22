@@ -57,7 +57,7 @@ submission. Field errors survive the server action boundary.
   module choices and reference operator menus remain unobserved.
 - Deleted By currently displays the service actor identity. Friendly actor-name
   resolution and name-based matching need a service/identity contract decision.
-- UTC dates are explicitly labelled UTC. Reference timezone and input-date/time
+- Dates are shown in the reader's time zone. Reference input-date/time
   matching semantics remain unknown; no local matching rule is invented.
 - ADR 0007 gate questions remain open: exact grants/ownership, purge cadence,
   retained-history disposition and persistent storage. This remains fixture-only.

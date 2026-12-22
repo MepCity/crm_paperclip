@@ -4,7 +4,6 @@ import {
   buildDealsBoardProps,
   buildDealCardRows as buildKeyedDealCardRows,
   buildOptimisticDealCard,
-  formatClosingDate,
   formatColumnTotal,
   isOverdueClosingDate,
 } from "./deals-board";
@@ -150,19 +149,6 @@ const ownerNames = {
   "user-1": "Alice Smith",
   "user-2": "Bob Jones",
 };
-
-describe("formatClosingDate", () => {
-  test("formats YYYY-MM-DD to dd.MM.yyyy", () => {
-    expect(formatClosingDate("2026-06-15")).toBe("15.06.2026");
-    expect(formatClosingDate("2026-12-31")).toBe("31.12.2026");
-    expect(formatClosingDate("2026-01-05T12:00:00.000Z")).toBe("05.01.2026");
-  });
-
-  test("handles empty or invalid inputs", () => {
-    expect(formatClosingDate("")).toBe("");
-    expect(formatClosingDate("  ")).toBe("");
-  });
-});
 
 describe("buildDealCardRows", () => {
   test("builds all 7 rows in exact order with links when all fields are populated", () => {
@@ -331,7 +317,16 @@ describe("overdue Closing Date", () => {
 
   test("past date in a closed stage stays plain", () => {
     expect(lastRow("2026-01-01", "Closed Won")).toEqual({ text: "01.01.2026" });
-    expect(isOverdueClosingDate("2026-01-01", true, now)).toBe(false);
+    expect(isOverdueClosingDate("2026-01-01", true, now, "Europe/Istanbul")).toBe(false);
+  });
+
+  test("the day turns at midnight of the organization zone, not of the browser", () => {
+    const at = (iso: string, zone: string) =>
+      isOverdueClosingDate("2026-09-19", false, new Date(iso), zone);
+    expect(at("2026-09-19T20:59:00Z", "Europe/Istanbul")).toBe(false);
+    expect(at("2026-09-19T21:00:00Z", "Europe/Istanbul")).toBe(true);
+    expect(at("2026-09-20T03:59:00Z", "America/New_York")).toBe(false);
+    expect(at("2026-09-20T04:00:00Z", "America/New_York")).toBe(true);
   });
 });
 

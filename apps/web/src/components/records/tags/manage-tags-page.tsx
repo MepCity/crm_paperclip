@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
 import type { Tag } from "@crm/core/records";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Icons } from "@/components/ui/icon";
 import { TextField } from "@/components/ui/text-field";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
+import { useFormat } from "@/lib/format-context";
 
 export interface ManageTagsPageProps {
   tags?: readonly Tag[];
@@ -48,6 +50,7 @@ export function ManageTagsPage({
   onHelp,
   onNewTag,
 }: ManageTagsPageProps) {
+  const orgFormat = useFormat();
   const copy = useUtilityLabel();
   const display = useMetadataDisplayAdapter();
   const moduleLabel = (name: string) => display.getModulePlural(name, name);
@@ -188,7 +191,7 @@ export function ManageTagsPage({
                   ) : null}
                 </td>
                 <td className="px-6 py-3">
-                  <time dateTime={tag.modifiedAt}>{new Date(tag.modifiedAt).toLocaleString()}</time>
+                  <time dateTime={tag.modifiedAt}>{formatDateTime(tag.modifiedAt, orgFormat)}</time>
                 </td>
               </tr>
             ))}

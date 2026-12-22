@@ -1,46 +1,41 @@
-/** Date-time form values travel as UTC ISO text; the form edits a local date and a local time. */
+import { startOfZonedDay, zonedDateTime, zonedDateTimeToInstant } from "@crm/core/format";
+
+/** Date-time form values travel as UTC ISO text; the form edits a day and a time of day in `timeZone`. */
 export interface DateTimeParts {
   date: string;
   time: string;
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 /** A day-only (All day) value is read in UTC so the stored day never shifts with the time zone. */
 export function isoToDateTimeParts(
   iso: string | null | undefined,
+  timeZone: string,
   dateOnly = false,
 ): DateTimeParts {
   if (!iso) return { date: "", time: "" };
   const parsed = new Date(iso);
   if (!Number.isFinite(parsed.getTime())) return { date: "", time: "" };
   if (dateOnly) return { date: parsed.toISOString().slice(0, 10), time: "" };
-  return {
-    date: `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`,
-    time: `${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`,
-  };
+  return zonedDateTime(parsed, timeZone);
 }
 
 /** Null while the entry is incomplete or not a real day / time. */
-export function dateTimePartsToIso(parts: DateTimeParts, dateOnly = false): string | null {
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parts.date);
-  if (!day) return null;
-  const [year, month, date] = [Number(day[1]), Number(day[2]), Number(day[3])];
-  if (dateOnly) {
-    const utc = new Date(Date.UTC(year, month - 1, date));
-    return utc.getUTCMonth() === month - 1 && utc.getUTCDate() === date ? utc.toISOString() : null;
-  }
-  const clock = /^(\d{2}):(\d{2})$/.exec(parts.time);
-  if (!clock) return null;
-  const local = new Date(year, month - 1, date, Number(clock[1]), Number(clock[2]));
-  return local.getMonth() === month - 1 && local.getDate() === date ? local.toISOString() : null;
+export function dateTimePartsToIso(
+  parts: DateTimeParts,
+  timeZone: string,
+  dateOnly = false,
+): string | null {
+  const instant = dateOnly
+    ? startOfZonedDay(parts.date, "UTC")
+    : zonedDateTimeToInstant(parts.date, parts.time, timeZone)?.getTime();
+  return instant !== undefined && Number.isFinite(instant) ? new Date(instant).toISOString() : null;
 }
 
-/** The next whole hour after `now`. */
-export function nextFullHour(now: Date = new Date()): Date {
-  const next = new Date(now);
-  next.setHours(next.getHours() + 1, 0, 0, 0);
-  return next;
+/** The next time the clock in `timeZone` shows a whole hour. */
+export function nextFullHour(timeZone: string, now: Date = new Date()): Date {
+  const minute = Number(zonedDateTime(now, timeZone).time.slice(3));
+  const started = Math.floor(now.getTime() / 60_000) * 60_000;
+  return new Date(started + (60 - minute) * 60_000);
 }
 
 export function addHours(date: Date, hours: number): Date {
@@ -51,8 +46,7 @@ export function addHours(date: Date, hours: number): Date {
  * Provisional rule when All day is cleared: From keeps its day at the next whole hour after
  * `now`, To is one hour later — the same calculation as a new Meeting Information window.
  */
-export function allDayClearedTime(index: 0 | 1, now: Date = new Date()): string {
-  const start = nextFullHour(now);
-  const at = index === 0 ? start : addHours(start, 1);
-  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+export function allDayClearedTime(index: 0 | 1, timeZone: string, now: Date = new Date()): string {
+  const start = nextFullHour(timeZone, now);
+  return zonedDateTime(index === 0 ? start : addHours(start, 1), timeZone).time;
 }

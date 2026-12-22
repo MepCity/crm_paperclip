@@ -12,12 +12,14 @@ import type {
   ModuleApiName,
   ModuleMetadata,
   ModuleReadProjection,
+  ModuleRecordReference,
   RecordData,
   RecordId,
   RecordInput,
   SearchQuery,
   SummaryQuery,
 } from "@crm/core/records";
+import { RESTRICTED_PREFIX } from "@crm/core/records/restricted";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { OrgMember } from "./http-record-service";
@@ -123,6 +125,42 @@ export function useAllRecordPages(
   });
 }
 
+/** The contract caps a criteria value list at this many entries. */
+const ACCOUNT_CHILD_LIMIT = 499;
+
+/** References of an account's contacts or deals; empty until loaded and without an account. */
+export function useAccountChildren(
+  module: "Contacts" | "Deals",
+  accountId: string | null,
+): readonly ModuleRecordReference[] {
+  const orgSlug = useOrgSlug();
+  const service = useClientRecordService();
+  const filters = { field: "Account_Name", comparator: "equal", value: accountId ?? "" } as const;
+  const children = useQuery({
+    queryKey: [
+      ...apiKeys.list(orgSlug, module, { viewId: "default", page: 1, perPage: 100, filters }),
+      "account-children",
+    ],
+    queryFn: async () => {
+      const views = await service.listViews(module);
+      const viewId = (views.find((view) => view.isDefault) ?? views[0])?.id ?? "";
+      const found: ModuleRecordReference[] = [];
+      for (let page = 1; found.length < ACCOUNT_CHILD_LIMIT; page += 1) {
+        const result = await service.list(module, { viewId, page, perPage: 100, filters });
+        for (const { id, fields } of result.records) {
+          const name = fields[module === "Deals" ? "Deal_Name" : "Full_Name"];
+          found.push({ module, id, ...(typeof name === "string" ? { name } : {}) });
+        }
+        if (!result.moreRecords || !result.records.length) break;
+      }
+      return found.slice(0, ACCOUNT_CHILD_LIMIT);
+    },
+    enabled: accountId !== null,
+  });
+  return children.data ?? NO_REFERENCES;
+}
+const NO_REFERENCES: readonly ModuleRecordReference[] = [];
+
 export function useRecordCount(
   module: ModuleApiName,
   query: Pick<
@@ -214,12 +252,16 @@ export function useRefreshModuleListData(module: ModuleApiName) {
   return () => invalidateModuleLists(queryClient, orgSlug, module);
 }
 
-export function useCreateRecord(module: ModuleApiName) {
+export function useCreateRecord(module: ModuleApiName, cloneFrom?: RecordId) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: RecordInput) => service.create(module, input),
+    // The server needs the source only to copy links this user was shown as restricted.
+    mutationFn: (input: RecordInput) =>
+      cloneFrom && JSON.stringify(input).includes(`"${RESTRICTED_PREFIX}`)
+        ? service.create(module, input, { cloneFrom })
+        : service.create(module, input),
     onSuccess: (record) => invalidateModuleLists(queryClient, orgSlug, module, record.id),
   });
 }
@@ -313,7 +355,18 @@ export function useConvertLead() {
       service.convertLead(leadId, input),
     onSuccess: (_result, { leadId }) => {
       invalidateModuleLists(queryClient, orgSlug, "Leads", leadId);
-      for (const module of ["Accounts", "Contacts", "Deals"])
+      // The lead's activities, notes and files move along with it.
+      for (const module of [
+        "Accounts",
+        "Contacts",
+        "Deals",
+        "Tasks",
+        "Events",
+        "Calls",
+        "Notes",
+        "Attachments",
+        "Campaigns",
+      ] as const)
         invalidateModuleLists(queryClient, orgSlug, module);
     },
   });

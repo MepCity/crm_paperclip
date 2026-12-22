@@ -4,6 +4,7 @@
  * that send the token back keep the stored link. Safe to import from client code.
  */
 export const RESTRICTED_PREFIX = "restricted:";
+export const RESTRICTED_ID = `${RESTRICTED_PREFIX}hidden`;
 export const RESTRICTED_NAME = "No access";
 
 export const isRestrictedId = (id: unknown): boolean =>

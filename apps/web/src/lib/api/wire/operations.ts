@@ -92,6 +92,13 @@ function writeOptions(body: Record<string, unknown>): [] | [RecordWriteOptions] 
     invalid("expectedRevision");
   return [{ expectedRevision: revisions as Record<string, string> }];
 }
+function createOptions(body: Record<string, unknown>): [] | [RecordWriteOptions] {
+  const [options] = writeOptions(body);
+  const source = body.clone_from;
+  if (source === undefined) return options ? [options] : [];
+  if (typeof source !== "string" || !/^[0-9]{1,32}$/.test(source)) invalid("clone_from");
+  return [{ ...options, cloneFrom: source }];
+}
 // Match the existing long-text field limit without narrowing searches to short labels.
 export const MAX_SEARCH_LENGTH = 2000;
 async function restrictions(
@@ -291,6 +298,7 @@ export const operations = {
         ...(account ? { account } : {}),
         ...(contact ? { contact } : {}),
         ...(deal ? { deal } : {}),
+        ...(typeof body.contactRole === "string" ? { contactRole: body.contactRole } : {}),
       };
       const leadId = recordIdOf(input);
       const result = await records.convertLead(leadId, request, ...writeOptions(body));
@@ -497,7 +505,7 @@ export const operations = {
       const record = await records.create(
         module,
         decodeInput(body.data[0], metadata),
-        ...writeOptions(body),
+        ...createOptions(body),
       );
       return ok(encodeRecordWriteResult(record, metadata, recordMembers, "record added"));
     },

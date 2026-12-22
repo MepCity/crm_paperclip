@@ -1,24 +1,27 @@
 import { type AdsSummary, aggregateAdsSummary } from "@crm/core/ads";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "@crm/core/format";
 import type { OrgContext } from "@crm/core/records";
 import { getAds, getAttribution } from "./ads";
 import { getRecordService } from "./records";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** `from`/`to` are inclusive calendar days (`YYYY-MM-DD`, UTC); either may be empty. */
-export function summaryRange(from?: string | null, to?: string | null) {
-  const parse = (value: string | null | undefined, field: string, nextDay: boolean) => {
-    if (!value) return null;
-    const date = DAY.test(value) ? new Date(`${value}T00:00:00.000Z`) : new Date(Number.NaN);
-    if (Number.isNaN(date.getTime())) throw new ValidationError({ [field]: ["Use YYYY-MM-DD."] });
-    if (nextDay) date.setUTCDate(date.getUTCDate() + 1);
-    return date;
+/** `from`/`to` are inclusive calendar days (`YYYY-MM-DD`) of `timeZone`; either may be empty. */
+export function summaryRange(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  timeZone: string,
+) {
+  const day = (value: string | null | undefined, field: string) => {
+    if (value && !(DAY.test(value) && Number.isFinite(Date.parse(value))))
+      throw new ValidationError({ [field]: ["Use YYYY-MM-DD."] });
+    return value || undefined;
   };
-  const range = { from: parse(from, "from", false), to: parse(to, "to", true) };
-  if (range.from && range.to && range.from >= range.to)
+  const range = zonedDayRange(day(from, "from"), day(to, "to"), timeZone);
+  if (range.from && range.before && range.from >= range.before)
     throw new ValidationError({ to: ["The end date must not be before the start date."] });
-  return range;
+  return { from: range.from, to: range.before };
 }
 
 function amountOf(value: unknown): number {
@@ -36,7 +39,7 @@ export async function loadAdsSummary(
   ctx: OrgContext,
   range: { from?: string | null; to?: string | null } = {},
 ): Promise<AdsSummary> {
-  const window = summaryRange(range.from, range.to);
+  const window = summaryRange(range.from, range.to, ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
   const [rows, tree] = await Promise.all([
     getAttribution().listCurrent(ctx, window),
     getAds().getTree(ctx),

@@ -2,6 +2,7 @@ import type { AdsSummary } from "@crm/core/ads";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import { AdsSummaryReportScreen, summaryToReport } from "./ads-summary-report-screen";
 
 vi.mock("./api", () => ({ fetchAdsSummary: vi.fn() }));
@@ -51,16 +52,21 @@ describe("ads summary report", () => {
   });
 
   it("maps the aggregation to one row per keyword bucket plus a grand total", () => {
-    const report = summaryToReport(summary, english as never, new Date("2026-11-12T00:00:00Z"));
+    const report = summaryToReport(
+      summary,
+      english as never,
+      DEFAULT_FORMAT,
+      new Date("2026-11-12T00:00:00Z"),
+    );
     expect(report.headings).toHaveLength(5);
     expect(report.rows).toEqual([
       ["Autumn Search › Brand › crm software", "2", "1", "1", "1,500.00"],
       ["No campaign › No ad group › No keyword", "1", "0", "0", "0.00"],
       ["Grand Total", "3", "1", "1", "1,500.00"],
     ]);
-    expect(summaryToReport({ rows: [], totals: summary.totals }, english as never).rows).toEqual(
-      [],
-    );
+    expect(
+      summaryToReport({ rows: [], totals: summary.totals }, english as never, DEFAULT_FORMAT).rows,
+    ).toEqual([]);
   });
 
   it("renders the report table and reloads with the applied date range", async () => {
