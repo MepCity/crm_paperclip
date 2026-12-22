@@ -1,7 +1,7 @@
 import { schema } from "@crm/db";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
-import { fixtureModules } from "../records/fixture/registry";
+import { createFixtureRecordService } from "../records/fixture";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { derivePublicKey } from "./tokens";
@@ -30,10 +30,13 @@ import {
   webformSettingsSchema,
 } from "./validation";
 
-export function getEligibleFieldsForModule(module: WebformModule): EligibleField[] {
-  const bundle = fixtureModules[module];
-  if (!bundle) return [];
-  return bundle.metadata.fields.filter(isFieldEligible).map((f) => ({
+/** The organization's own fields included; a form is not bound to one profile's field permissions. */
+export async function getEligibleFieldsForModule(
+  ctx: OrgContext,
+  module: WebformModule,
+): Promise<EligibleField[]> {
+  const { fields } = await createFixtureRecordService(ctx).getModule(module);
+  return fields.filter(isFieldEligible).map((f) => ({
     apiName: f.apiName,
     label: f.label,
     dataType: f.dataType,
@@ -105,9 +108,7 @@ function mapAutoResponseRule(
 
 export function createWebformService() {
   return {
-    getEligibleFields(module: WebformModule): EligibleField[] {
-      return getEligibleFieldsForModule(module);
-    },
+    getEligibleFields: getEligibleFieldsForModule,
 
     async listForms(ctx: OrgContext): Promise<Webform[]> {
       return withOrg(ctx, async (tx) => {
@@ -208,7 +209,7 @@ export function createWebformService() {
         }
 
         // Prepare default fields from layout-required fields
-        const eligible = getEligibleFieldsForModule(input.module);
+        const eligible = await getEligibleFieldsForModule(ctx, input.module);
         const requiredFields = eligible.filter((f) => f.required);
         const initialFields: WebformField[] = requiredFields.map((f) => ({
           fieldApiName: f.apiName,
@@ -505,7 +506,10 @@ export function createWebformService() {
             ),
           );
 
-        const eligibleFields = getEligibleFieldsForModule(formRow.module as WebformModule);
+        const eligibleFields = await getEligibleFieldsForModule(
+          ctx,
+          formRow.module as WebformModule,
+        );
 
         // Validate draft before publish
         validateForPublish({

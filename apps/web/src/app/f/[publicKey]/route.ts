@@ -8,6 +8,7 @@ import {
   type OrgContext,
   recordVisit,
   resolvePublicForm,
+  systemOrgContext,
   type Transaction,
   withOrg,
 } from "@crm/core";
@@ -168,10 +169,15 @@ export const GET = exemptRoute(
     });
 
     const numberFormat = await loadOrganizationFormat(undefined);
-    const eligibleFields = getEligibleFieldsForModule(resolved.form.module);
+    const eligibleFields = await getEligibleFieldsForModule(
+      systemOrgContext(resolved.form.organizationId),
+      resolved.form.module,
+    );
     const fieldDefMap = new Map(eligibleFields.map((f) => [f.apiName, f]));
 
-    const visibleFields = resolved.version.fields.filter((f) => !f.hidden);
+    const visibleFields = resolved.version.fields.filter(
+      (f) => !f.hidden && fieldDefMap.has(f.fieldApiName),
+    );
     const formFieldsHtml = visibleFields
       .map((field) => {
         const requiredAttr = field.required ? ' required aria-required="true"' : "";
@@ -186,8 +192,11 @@ export const GET = exemptRoute(
         let inputHtml = "";
 
         if (fieldDef?.picklistOptions && fieldDef.picklistOptions.length > 0) {
+          const several = fieldDef.dataType === "multiselectpicklist";
           const optionsHtml = [
-            `<option value="">${isTr ? "-- Seçin --" : "-- Select --"}</option>`,
+            ...(several
+              ? []
+              : [`<option value="">${isTr ? "-- Seçin --" : "-- Select --"}</option>`]),
             ...fieldDef.picklistOptions.map((opt) => {
               const isSelected = field.defaultValue === opt.storedValue ? " selected" : "";
               return `<option value="${escapeHtml(opt.storedValue)}"${isSelected}>${escapeHtml(opt.displayValue)}</option>`;
@@ -198,7 +207,7 @@ export const GET = exemptRoute(
           <select
             id="field-${escapeHtml(field.fieldApiName)}"
             name="${escapeHtml(field.fieldApiName)}"
-            ${requiredAttr}
+            ${several ? "multiple" : ""}${requiredAttr}
             style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; font-size: 0.875rem; border: 1px solid #cbd5e1; border-radius: 6px; outline: none; background: white;"
           >
             ${optionsHtml}
@@ -286,7 +295,7 @@ export const GET = exemptRoute(
             style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; font-size: 0.875rem; border: 1px solid #cbd5e1; border-radius: 6px; outline: none;"
           />`;
         } else if (fieldDef?.dataType === "boolean") {
-          const isChecked = field.defaultValue === true ? " checked" : "";
+          const isChecked = String(field.defaultValue) === "true" ? " checked" : "";
           inputHtml = `
           <input
             type="checkbox"

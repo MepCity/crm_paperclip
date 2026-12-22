@@ -9,6 +9,7 @@ import {
   recordVisit,
   resolveLocation,
   resolvePublicForm,
+  systemOrgContext,
   type Transaction,
   withOrg,
 } from "@crm/core";
@@ -144,17 +145,22 @@ export const GET = exemptRoute(
       challengeHash,
     });
 
-    const eligibleFields = getEligibleFieldsForModule(resolved.form.module);
+    const eligibleFields = await getEligibleFieldsForModule(
+      systemOrgContext(resolved.form.organizationId),
+      resolved.form.module,
+    );
     const fieldDefMap = new Map(eligibleFields.map((f) => [f.apiName, f]));
 
-    const enrichedFields = resolved.version.fields.map((f) => {
-      const def = fieldDefMap.get(f.fieldApiName);
-      return {
-        ...f,
-        dataType: def?.dataType ?? "text",
-        picklistOptions: def?.picklistOptions ?? null,
-      };
-    });
+    const enrichedFields = resolved.version.fields
+      .filter((f) => fieldDefMap.has(f.fieldApiName))
+      .map((f) => {
+        const def = fieldDefMap.get(f.fieldApiName);
+        return {
+          ...f,
+          dataType: def?.dataType ?? "text",
+          picklistOptions: def?.picklistOptions ?? null,
+        };
+      });
 
     const body = {
       form: {

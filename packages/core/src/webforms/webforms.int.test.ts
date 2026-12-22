@@ -1,6 +1,7 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { addTestFields, everyField, retireTestField } from "../customization/test-fields";
 import { getDb } from "../database";
 import { ForbiddenError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
@@ -847,5 +848,92 @@ describe("webforms backend integration", () => {
       .where(eq(schema.webformDailyStats.formId, form.id));
     expect(days.map((row) => row.day)).toContain("2026-06-01");
     expect(days.map((row) => row.day)).not.toContain("2026-06-02");
+  });
+
+  it("asks for and stores the fields an organization added, until they are deleted", async () => {
+    const { ctx } = await createTestOrganization();
+    await setOrganizationTimeZone(ctx, { timeZone: "Europe/Istanbul" });
+    await addTestFields(ctx, "Leads");
+    const service = createWebformService();
+    const eligible = await service.getEligibleFields(ctx, "Leads");
+    const own = everyField.filter((field) => eligible.some((e) => e.apiName === field.apiName));
+    // Links to records and people, and numbers given by the system, are not for visitors.
+    expect(everyField.filter((field) => !own.includes(field)).map((f) => f.apiName)).toEqual([
+      "Product",
+      "Engineer",
+      "Number",
+    ]);
+    const form = await service.createForm(ctx, { name: "Every field", module: "Leads" });
+    const field = (fieldApiName: string, extra = {}): WebformField => ({
+      fieldApiName,
+      label: fieldApiName,
+      required: false,
+      hidden: false,
+      ...extra,
+    });
+    const hidden = { Checked: "true", Choices: "z", Ratio: "2.5" };
+    await service.updateDraft(ctx, form.id, {
+      fields: [
+        field("Last_Name", { required: true }),
+        field("Company", { required: true }),
+        ...own.map(({ apiName }) =>
+          field(
+            apiName,
+            apiName in hidden
+              ? { hidden: true, defaultValue: hidden[apiName as keyof typeof hidden] }
+              : {},
+          ),
+        ),
+      ],
+    });
+    const published = await service.publish(ctx, form.id);
+    const { publicKey } = await service.regeneratePublicKey(ctx, form.id);
+    const submit = (data: Record<string, unknown>) =>
+      submitWebform({
+        publicKey,
+        data: {
+          _token: createRenderToken({
+            orgId: ctx.orgId,
+            formId: form.id,
+            versionId: published.publishedVersion?.id ?? "",
+            issuedAt: Date.now() - 5000,
+          }),
+          _hp: "",
+          Last_Name: "Visitor",
+          Company: "Example",
+          ...data,
+        },
+        origin: "https://example.com",
+        ip: "192.168.1.19",
+      });
+    expect((await submit({ Choice: "nope", Serial: "1,5" })).errors).toMatchObject({
+      Choice: expect.anything(),
+      Serial: expect.anything(),
+    });
+    const result = await submit({
+      Note: "N-1",
+      Share: "12,5",
+      Cost: "1.250,75",
+      Serial: "9007199254740993",
+      Day: "2026-03-01",
+      Moment: "2026-03-01T01:30",
+      Choice: "b",
+    });
+    expect(result).toMatchObject({ outcome: "accepted" });
+    const { fields } = await createFixtureRecordService(ctx).get("Leads", result.recordId ?? "");
+    expect(fields).toMatchObject({
+      Note: "N-1",
+      Share: 12.5,
+      Cost: 1250.75,
+      Serial: "9007199254740993",
+      Day: "2026-03-01",
+      Moment: "2026-02-28T22:30:00.000Z",
+      Choice: "b",
+      Choices: ["z"],
+      Checked: true,
+      Ratio: 2.5,
+    });
+    await retireTestField(ctx, "Leads", "Memo");
+    expect(await submit({ Memo: "late" })).toMatchObject({ outcome: "accepted" });
   });
 });

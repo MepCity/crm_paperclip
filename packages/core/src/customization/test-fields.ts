@@ -1,0 +1,94 @@
+import { createFixtureRecordService } from "../records/fixture";
+import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
+import type { OrgContext } from "../tenancy/types";
+import type { CustomizationCommand } from "./commands";
+import { CustomizationService } from "./service";
+
+const views = { view: true, create: true, edit: true, quickCreate: true };
+export const fieldBase = {
+  required: false,
+  readOnly: false,
+  unique: false,
+  massUpdate: true,
+  views,
+};
+export type NewField = Extract<CustomizationCommand, { type: "field.create" }>["field"];
+export const fieldOptions = (...names: string[]) =>
+  names.map((name) => ({ displayValue: `${name} label`, storedValue: name }));
+
+/** One field of every type an organization can add. */
+export const everyField: NewField[] = [
+  { ...fieldBase, apiName: "Note", label: "Note", dataType: "text", maxLength: 10, unique: true },
+  { ...fieldBase, apiName: "Memo", label: "Memo", dataType: "textarea" },
+  { ...fieldBase, apiName: "Mail", label: "Mail", dataType: "email" },
+  { ...fieldBase, apiName: "Line", label: "Line", dataType: "phone" },
+  { ...fieldBase, apiName: "Link", label: "Link", dataType: "website" },
+  { ...fieldBase, apiName: "Count", label: "Count", dataType: "integer", defaultValue: 3 },
+  { ...fieldBase, apiName: "Ratio", label: "Ratio", dataType: "double", decimalPlaces: 2 },
+  { ...fieldBase, apiName: "Share", label: "Share", dataType: "double", percent: true },
+  { ...fieldBase, apiName: "Cost", label: "Cost", dataType: "currency" },
+  { ...fieldBase, apiName: "Serial", label: "Serial", dataType: "bigint" },
+  { ...fieldBase, apiName: "Checked", label: "Checked", dataType: "boolean", defaultValue: true },
+  { ...fieldBase, apiName: "Day", label: "Day", dataType: "date", defaultValue: `\${TODAY}` },
+  { ...fieldBase, apiName: "Moment", label: "Moment", dataType: "datetime" },
+  {
+    ...fieldBase,
+    apiName: "Choice",
+    label: "Choice",
+    dataType: "picklist",
+    picklist: fieldOptions("a", "b"),
+  },
+  {
+    ...fieldBase,
+    apiName: "Choices",
+    label: "Choices",
+    dataType: "multiselectpicklist",
+    acceptsJsonArray: true,
+    picklist: fieldOptions("x", "y", "z"),
+  },
+  {
+    ...fieldBase,
+    apiName: "Product",
+    label: "Product",
+    dataType: "lookup",
+    lookup: { module: "Products" },
+  },
+  { ...fieldBase, apiName: "Engineer", label: "Engineer", dataType: "ownerlookup" },
+  {
+    ...fieldBase,
+    apiName: "Number",
+    label: "Number",
+    dataType: "autonumber",
+    readOnly: true,
+    autoNumber: { prefix: "K-", start: 7, suffix: "/26" },
+  },
+];
+
+/** Adds fields to a module the way the settings do; for tests of what shows them. */
+export async function addTestFields(
+  ctx: OrgContext,
+  module: string,
+  fields: readonly NewField[] = everyField,
+): Promise<void> {
+  const records = createFixtureRecordService(ctx);
+  const service = new CustomizationService(ctx, fixtureCustomizationPort(), true);
+  for (const field of fields) {
+    const expectedRevision = (await records.getModuleProjection(module)).revision;
+    const command = { type: "field.create", field } as const;
+    await service.execute(module, { expectedRevision, command }, [command.type]);
+  }
+}
+
+export async function retireTestField(
+  ctx: OrgContext,
+  module: string,
+  apiName: string,
+): Promise<void> {
+  const { fields, revision } = await createFixtureRecordService(ctx).getModuleProjection(module);
+  const fieldId = fields.find((field) => field.apiName === apiName)?.id ?? "";
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    module,
+    { expectedRevision: revision, command: { type: "field.retire", fieldId } },
+    ["field.retire"],
+  );
+}

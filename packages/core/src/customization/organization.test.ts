@@ -10,60 +10,12 @@ import {
 import type { OrgContext } from "../tenancy/types";
 import type { CustomizationCommand } from "./commands";
 import { CustomizationService } from "./service";
-
-const views = { view: true, create: true, edit: true, quickCreate: true };
-const base = { required: false, readOnly: false, unique: false, massUpdate: true, views };
-type NewField = Extract<CustomizationCommand, { type: "field.create" }>["field"];
-const options = (...names: string[]) =>
-  names.map((name) => ({ displayValue: `${name} label`, storedValue: name }));
-
-/** One field of every type an organization can add. */
-const every: NewField[] = [
-  { ...base, apiName: "Note", label: "Note", dataType: "text", maxLength: 10, unique: true },
-  { ...base, apiName: "Memo", label: "Memo", dataType: "textarea" },
-  { ...base, apiName: "Mail", label: "Mail", dataType: "email" },
-  { ...base, apiName: "Line", label: "Line", dataType: "phone" },
-  { ...base, apiName: "Link", label: "Link", dataType: "website" },
-  { ...base, apiName: "Count", label: "Count", dataType: "integer", defaultValue: 3 },
-  { ...base, apiName: "Ratio", label: "Ratio", dataType: "double", decimalPlaces: 2 },
-  { ...base, apiName: "Share", label: "Share", dataType: "double", percent: true },
-  { ...base, apiName: "Cost", label: "Cost", dataType: "currency" },
-  { ...base, apiName: "Serial", label: "Serial", dataType: "bigint" },
-  { ...base, apiName: "Checked", label: "Checked", dataType: "boolean", defaultValue: true },
-  { ...base, apiName: "Day", label: "Day", dataType: "date", defaultValue: `\${TODAY}` },
-  { ...base, apiName: "Moment", label: "Moment", dataType: "datetime" },
-  {
-    ...base,
-    apiName: "Choice",
-    label: "Choice",
-    dataType: "picklist",
-    picklist: options("a", "b"),
-  },
-  {
-    ...base,
-    apiName: "Choices",
-    label: "Choices",
-    dataType: "multiselectpicklist",
-    acceptsJsonArray: true,
-    picklist: options("x", "y", "z"),
-  },
-  {
-    ...base,
-    apiName: "Product",
-    label: "Product",
-    dataType: "lookup",
-    lookup: { module: "Products" },
-  },
-  { ...base, apiName: "Engineer", label: "Engineer", dataType: "ownerlookup" },
-  {
-    ...base,
-    apiName: "Number",
-    label: "Number",
-    dataType: "autonumber",
-    readOnly: true,
-    autoNumber: { prefix: "K-", start: 7, suffix: "/26" },
-  },
-];
+import {
+  fieldBase as base,
+  everyField as every,
+  type NewField,
+  fieldOptions as options,
+} from "./test-fields";
 
 function setup(now = () => new Date("2026-05-01T22:30:00.000Z")) {
   const ctx: OrgContext = {
