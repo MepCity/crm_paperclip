@@ -73,7 +73,9 @@ export function valueText(
   if (typeof value === "string") return value;
   // Text-only surfaces (boards, search results); lists and detail draw a checkbox instead.
   if (typeof value === "boolean")
-    return translator(format.language === "tr" ? "tr" : "en")(value ? "criteria.yes" : "criteria.no");
+    return translator(format.language === "tr" ? "tr" : "en")(
+      value ? "criteria.yes" : "criteria.no",
+    );
   if (typeof value === "number") return String(value);
   if (
     typeof value === "object" &&
