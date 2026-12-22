@@ -89,8 +89,20 @@ export function textValue(value: FieldValue | undefined): string {
   return typeof value === "string" ? value : "";
 }
 
+/** What a computed default needs to know about "now". */
+export interface FormDefaultsContext {
+  /** The zone the user works in; "today" and whole hours are read there. */
+  timeZone: string;
+  now?: Date;
+}
+
 export function numberValue(value: FieldValue | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** A numeric input's value: a number, or the typed text while it is not a valid number. */
+export function numberEntry(value: FieldValue | undefined): number | string | null {
+  return typeof value === "string" && value !== "" ? value : numberValue(value);
 }
 
 export function normalizeFormValue(
@@ -295,7 +307,10 @@ export interface FormRules {
   initialFocus?: string | false;
   defaultValues?:
     | Readonly<Record<string, FieldValue>>
-    | ((metadata?: ModuleMetadata) => Readonly<Record<string, FieldValue>>);
+    | ((
+        metadata: ModuleMetadata | undefined,
+        context: FormDefaultsContext,
+      ) => Readonly<Record<string, FieldValue>>);
 }
 
 function stageCategoryMatches(

@@ -15,6 +15,8 @@ import {
 import { FormRow } from "./form-row";
 import { FormSection } from "./form-section";
 
+type CoordinatesValue = Parameters<React.ComponentProps<typeof CoordinatesInput>["onChange"]>[0];
+
 afterEach(cleanup);
 test("prefix selector remains independent of text, including null and disabled", async () => {
   const user = userEvent.setup();
@@ -61,11 +63,25 @@ test("text prefix is visual and does not become part of the value", async () => 
   await user.type(screen.getByRole("textbox"), "demo");
   expect(change).toHaveBeenLastCalledWith("demo");
 });
+function Coordinates({ change }: { change: (value: CoordinatesValue) => void }) {
+  const [value, setValue] = useState<CoordinatesValue>({ latitude: 12.5, longitude: 24.5 });
+  return (
+    <CoordinatesInput
+      label="Coordinates"
+      {...value}
+      onChange={(next) => {
+        setValue(next);
+        change(next);
+      }}
+    />
+  );
+}
+
 test("coordinates edit independently, clear both, and respect disabled", async () => {
   const change = vi.fn();
   const user = userEvent.setup();
   const result = render(
-    <CoordinatesInput label="Coordinates" latitude={12.5} longitude={24.5} onChange={change} />,
+    <Coordinates change={change} />,
   );
   const latitude = screen.getByRole("textbox", { name: "Latitude" });
   await user.clear(latitude);
@@ -75,7 +91,7 @@ test("coordinates edit independently, clear both, and respect disabled", async (
   const longitude = screen.getByRole("textbox", { name: "Longitude" });
   await user.clear(longitude);
   await user.tab();
-  expect(change).toHaveBeenLastCalledWith({ latitude: 12.5, longitude: null });
+  expect(change).toHaveBeenLastCalledWith({ latitude: -2.5, longitude: null });
   await user.click(screen.getByRole("button", { name: "Clear All" }));
   expect(change).toHaveBeenLastCalledWith({ latitude: null, longitude: null });
   result.rerender(

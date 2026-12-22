@@ -3,7 +3,7 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
-  formatNumber,
+  formatNumberInput,
   formatNumericDate,
   formatNumericDateTime,
   formatRecordAuditDateTime,
@@ -12,6 +12,9 @@ import type { FieldDefinition, FieldValue, ModuleRecordReference } from "@crm/co
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
+
+/** The organization keeps a single currency (ADR 0016 §5). */
+const HOME_CURRENCY_CODE = "TRY";
 
 export const EMPTY_FIELD_DISPLAY = "—";
 
@@ -167,11 +170,12 @@ function valueText(
   }
 
   if (field.dataType === "currency" && typeof value === "number") {
-    if (options?.currencyCode) {
-      return formatCurrency(value, options.currencyCode, format);
-    }
-    return formatNumber(value, format);
+    return formatCurrency(value, options?.currencyCode ?? HOME_CURRENCY_CODE, format);
   }
+
+  // Integers and decimals carry no group sign in the reference; money always does.
+  if ((field.dataType === "integer" || field.dataType === "double") && typeof value === "number")
+    return formatNumberInput(value, format);
 
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);

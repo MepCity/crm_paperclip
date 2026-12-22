@@ -82,7 +82,7 @@ describe("computeLineItemTotals", () => {
   });
   it.each([
     [{ Quantity: 0, List_Price: 1 }, "Quoted_Items[0].Quantity"],
-    [{ Quantity: 1.234, List_Price: 1 }, "Quoted_Items[0].Quantity"],
+    [{ Quantity: 1.0123456789, List_Price: 1 }, "Quoted_Items[0].Quantity"],
     [{ Quantity: 1, List_Price: -1 }, "Quoted_Items[0].List_Price"],
     [{ Quantity: 1, List_Price: 5, Discount: 6 }, "Quoted_Items[0].Discount"],
     [

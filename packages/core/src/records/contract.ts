@@ -91,8 +91,18 @@ export interface FieldDefinition {
   readOnly: boolean;
   unique: boolean;
   maxLength?: number;
+  /** Decimals kept, when it differs from the data type's default (`fieldFractionDigits`). */
+  decimalPlaces?: number;
   picklist?: readonly PicklistOption[];
   lookup?: { module: ModuleApiName; modules?: readonly ModuleApiName[] };
+}
+
+/** Most decimals a numeric field keeps: none for integers, 2 for money, 9 for other decimals. */
+export function fieldFractionDigits(
+  field: Pick<FieldDefinition, "dataType" | "decimalPlaces">,
+): number {
+  if (field.decimalPlaces !== undefined) return field.decimalPlaces;
+  return field.dataType === "currency" ? 2 : field.dataType === "double" ? 9 : 0;
 }
 
 export interface LayoutSection {

@@ -1,5 +1,6 @@
-import type { FieldValue } from "@crm/core/records";
-import type { FormRules } from "@/components/records/form/form-model";
+import { zonedDay } from "@crm/core/format";
+import type { FieldValue, ModuleMetadata } from "@crm/core/records";
+import type { FormDefaultsContext, FormRules } from "@/components/records/form/form-model";
 
 export const INVOICES_FORM_CREATE_TITLE = "Create Invoice";
 export const INVOICES_FORM_EDIT_TITLE = "Edit Invoice";
@@ -46,14 +47,11 @@ export const INVOICES_FORM_INFORMATION_COLUMNS = [
   ["Excise_Duty", "Sales_Commission", "Status", "Account_Name", "Contact_Name"],
 ] as const;
 
-/** Today as `YYYY-MM-DD` in the user's local time zone (the form model's date shape). */
-function localToday(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-export function buildInvoicesFormDefaults(): Record<string, FieldValue> {
-  return { Status: "Created", Invoice_Date: localToday() };
+export function buildInvoicesFormDefaults(
+  _metadata: ModuleMetadata | undefined,
+  { timeZone, now = new Date() }: FormDefaultsContext,
+): Record<string, FieldValue> {
+  return { Status: "Created", Invoice_Date: zonedDay(now, timeZone) };
 }
 
 /**

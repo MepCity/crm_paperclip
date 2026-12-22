@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { FormatProvider } from "@/lib/format-context";
 import { LineItemEditor } from "./line-item-editor";
 import { EMPTY_HEADER, emptyRow } from "./line-item-model";
 import { LineItemTable } from "./line-item-table";
+
+const DOTTED = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
 
 afterEach(cleanup);
 
 describe("line item views", () => {
   it("shows stored values read-only", () => {
     render(
-      <LineItemTable
+      <FormatProvider format={DOTTED}><LineItemTable
         title="Quoted Items"
         items={[
           {
@@ -26,7 +30,7 @@ describe("line item views", () => {
           },
         ]}
         totals={{ Sub_Total: 216, Discount: 0, Tax: 0, Adjustment: 0, Grand_Total: 216 }}
-      />,
+      /></FormatProvider>,
     );
     expect(screen.getByText("Widget")).toBeTruthy();
     expect(document.querySelector('[data-total="grand"]')?.textContent).toBe("216,00");
@@ -41,13 +45,13 @@ describe("line item views", () => {
       quantity: "3",
     };
     render(
-      <LineItemEditor
+      <FormatProvider format={DOTTED}><LineItemEditor
         title="Quoted Items"
         rows={[row]}
         header={EMPTY_HEADER}
         onRowsChange={(next) => calls.push(next)}
         onHeaderChange={() => {}}
-      />,
+      /></FormatProvider>,
     );
     expect(document.querySelector('[data-total="grand"]')?.textContent).toBe("30,00");
     screen.getByText("Add row").click();

@@ -122,7 +122,7 @@ test("renders common field types for detail rows", () => {
 
   cleanup();
   show(field("Revenue", "currency"), 99.5);
-  expect(screen.getByText("99.5")).toBeTruthy();
+  expect(screen.getByText("TRY 99.50")).toBeTruthy();
 
   cleanup();
   show(field("Active", "boolean"), true);

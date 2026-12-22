@@ -26,12 +26,30 @@ export type FormatOptions = {
 };
 
 export {
+  formatNumberInput,
+  type NumberSeparators,
+  numberSeparators,
+  type ParsedNumber,
+  parseNumberInput,
+} from "./number-input";
+export {
   type DatePattern,
   DOTTED_DAY_FIRST_FORMAT,
   FormatSettingError,
   formatOptionsFromOrganization,
   type OrganizationFormat,
 } from "./organization";
+export {
+  addDays,
+  DEFAULT_ORGANIZATION_TIME_ZONE,
+  isValidTimeZone,
+  startOfZonedDay,
+  zonedDateTime,
+  zonedDateTimeToInstant,
+  zonedDay,
+  zoneOffsetLabel,
+  zoneOffsetMinutes,
+} from "./zone";
 
 /** A calendar day, `"YYYY-MM-DD"`: no time of day and no time zone. */
 export type CalendarDate = string;

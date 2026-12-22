@@ -8,14 +8,14 @@ import type {
   PicklistOption,
   RecordService,
 } from "@crm/core/records";
-import { lookupTargetModules } from "@crm/core/records";
+import { fieldFractionDigits, lookupTargetModules } from "@crm/core/records";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DecimalField } from "@/components/ui/decimal-field";
 import { Icons } from "@/components/ui/icon";
 import { laterModuleProps, type ModuleKey, useLaterModule } from "@/components/ui/later-module";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { NumberField } from "@/components/ui/number-field";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { SuggestionField } from "@/components/ui/suggestion-field";
@@ -26,8 +26,6 @@ import { TextField, type TextFieldProps } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { ClientRecordService } from "@/lib/api/client/provider";
-import { useFormat } from "@/lib/format-context";
-import { numberInputLocale } from "@/lib/locale";
 import {
   calendarShapeToDisplayDate,
   DATE_MASK_PLACEHOLDER,
@@ -225,7 +223,6 @@ export function FieldInput({
 }: FieldInputProps) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
-  const orgFormat = useFormat();
   const controlId = id ?? field.apiName;
   const common = {
     label: field.label,
@@ -262,7 +259,6 @@ export function FieldInput({
       : undefined;
 
   const text = typeof value === "string" ? value : "";
-  const number = typeof value === "number" ? value : Number.NaN;
   switch (field.dataType) {
     case "autonumber":
     case "text":
@@ -354,17 +350,15 @@ export function FieldInput({
     case "double":
     case "currency":
       return (
-        <NumberField
+        <DecimalField
           {...common}
-          value={number}
+          // Text is an entry that is not a number yet; validation reports it.
+          value={typeof value === "string" || typeof value === "number" ? value : null}
           placeholder={placeholder}
           isReadOnly={field.readOnly || undefined}
           minValue={numberLimits?.min}
           maxValue={numberLimits?.max}
-          // An integer field still accepts what is typed: `Save` rejects a decimal with
-          // `Please enter a valid <label>.`, which needs the value to survive in the input.
-          formatOptions={{ useGrouping: false, maximumFractionDigits: 20 }}
-          locale={field.dataType === "currency" ? numberInputLocale(orgFormat) : undefined}
+          maximumFractionDigits={fieldFractionDigits(field)}
           prefix={
             field.dataType === "currency" && currencyPrefix ? (
               <span className="record-currency-prefix">
@@ -412,7 +406,7 @@ export function FieldInput({
               </span>
             ) : undefined
           }
-          onChange={(next) => onChange(Number.isFinite(next) ? next : null)}
+          onChange={onChange}
         />
       );
     case "boolean":

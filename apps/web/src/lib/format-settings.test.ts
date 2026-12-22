@@ -1,10 +1,15 @@
-import { DOTTED_DAY_FIRST_FORMAT, formatCurrency, formatDate } from "@crm/core/format";
+import {
+  DOTTED_DAY_FIRST_FORMAT,
+  formatCurrency,
+  formatDate,
+  parseNumberInput,
+} from "@crm/core/format";
 import type { FieldDefinition } from "@crm/core/records";
 import { expect, it } from "vitest";
 import { formatFieldValue } from "@/components/records/field-format";
 import { fixtureCompanyDetailsPort } from "@/modules/settings-company/fixture-port";
 import { loadOrganizationFormat } from "./format-settings";
-import { DEFAULT_FORMAT, numberInputLocale } from "./locale";
+import { DEFAULT_FORMAT } from "./locale";
 
 const port = fixtureCompanyDetailsPort;
 
@@ -74,9 +79,8 @@ it("falls back to the default format when the setting is missing or unreadable",
   expect(await loadOrganizationFormat(broken)).toBe(DEFAULT_FORMAT);
 });
 
-it("parses typed numbers with the organization separators", () => {
-  const locale = numberInputLocale({ ...DOTTED_DAY_FIRST_FORMAT });
-  const parsed = new Intl.NumberFormat(locale).formatToParts(1234.56);
-  expect(parsed.find((p) => p.type === "decimal")?.value).toBe(",");
-  expect(numberInputLocale(DEFAULT_FORMAT)).toBe("en-US");
+it("parses typed numbers with the organization separators", async () => {
+  const format = await loadOrganizationFormat(port);
+  expect(parseNumberInput("2.500,50", format)).toEqual({ kind: "number", value: 2500.5 });
+  expect(parseNumberInput("2,500.50", DEFAULT_FORMAT)).toEqual({ kind: "number", value: 2500.5 });
 });

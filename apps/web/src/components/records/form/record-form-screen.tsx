@@ -19,6 +19,7 @@ import {
   useUsers,
 } from "@/lib/api/client/hooks";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
+import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
 import {
   allDayClearedTime,
@@ -57,7 +58,7 @@ import {
   formValuesEqual,
   initialFormValues,
   normalizeFormValue,
-  numberValue,
+  numberEntry,
   resolveFormRules,
   stageProbabilityWrite,
   textValue,
@@ -212,6 +213,7 @@ function LoadedRecordForm({
   users: OwnerOption[];
 }) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const metadata = useMemo(
     () => ({ ...adapter.adaptModule(rawMetadata), layout: rawMetadata.layout }),
@@ -265,7 +267,9 @@ function LoadedRecordForm({
 
   const byName = new Map(fields.map((field) => [field.apiName, field]));
   const ruleDefaults =
-    typeof rules.defaultValues === "function" ? rules.defaultValues(metadata) : rules.defaultValues;
+    typeof rules.defaultValues === "function"
+      ? rules.defaultValues(metadata, { timeZone: orgFormat.timeZone })
+      : rules.defaultValues;
   const emptyValues = () => {
     const started = initialFormValues(fields, {
       [rules.owner]: currentUserId,
@@ -449,9 +453,13 @@ function LoadedRecordForm({
       allDay.fields.forEach((apiName, index) => {
         const current = values[apiName];
         if (typeof current !== "string") return;
-        const parts = isoToDateTimeParts(current, !dayOnly);
-        const time = dayOnly ? "" : allDayClearedTime(index === 0 ? 0 : 1);
-        writes[apiName] = dateTimePartsToIso({ date: parts.date, time }, dayOnly);
+        const parts = isoToDateTimeParts(current, orgFormat.timeZone, !dayOnly);
+        const time = dayOnly ? "" : allDayClearedTime(index === 0 ? 0 : 1, orgFormat.timeZone);
+        writes[apiName] = dateTimePartsToIso(
+          { date: parts.date, time },
+          orgFormat.timeZone,
+          dayOnly,
+        );
       });
     }
     setValues((previous) => ({ ...previous, ...writes }));
@@ -496,11 +504,14 @@ function LoadedRecordForm({
     );
     if (subformField) {
       const lineErrors = validateLineItems(
-        rowsFromValue(values[subformField.apiName]),
-        headerFromValues(values),
+        rowsFromValue(values[subformField.apiName], orgFormat),
+        headerFromValues(values, orgFormat),
+        orgFormat,
       );
+      // `[0].Quantity` belongs to a row; `Adjustment` and `Discount` are the document's own.
       for (const [key, message] of Object.entries(lineErrors))
-        checked[`${subformField.apiName}${key}`] = message;
+        checked[key === "" || key.startsWith("[") ? `${subformField.apiName}${key}` : key] =
+          message;
     }
     if (Object.keys(checked).length === 0) return true;
     errorFocusPending.current = true;
@@ -674,8 +685,8 @@ function LoadedRecordForm({
               ? addressLabel(longitude, parent)
               : RECORD_FORM_COPY.longitudeFallback
           }
-          latitude={numberValue(values[field.apiName])}
-          longitude={numberValue(values[address.longitude])}
+          latitude={numberEntry(values[field.apiName])}
+          longitude={numberEntry(values[address.longitude])}
           disabled={saving || field.readOnly || longitude?.readOnly}
           longitudeId={`record-form-${address.longitude}`}
           longitudeErrorMessage={errors[address.longitude]}

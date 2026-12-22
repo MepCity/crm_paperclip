@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { getModuleScreens } from "../registry";
 import { invoicesScreenDefinition } from "./definition";
 import { buildInvoicesDetailSections } from "./invoices-detail-sections";
-import { INVOICES_FORM_SYSTEM_FIELDS, invoicesFormRules } from "./invoices-form-rules";
+import { buildInvoicesFormDefaults, INVOICES_FORM_SYSTEM_FIELDS, invoicesFormRules } from "./invoices-form-rules";
 import { isInvoiceInlineEditable } from "./invoices-inline-edit";
 import { invoicesRecordHeaderIdentity } from "./invoices-record-header";
 import { invoicesRelatedLists } from "./invoices-related-lists";
@@ -62,9 +62,12 @@ test("filters list system rows and field rows", () => {
 test("form rules keep the line-item section for the shared editor", () => {
   expect(invoicesFormRules.requiredFields).toContain("Account_Name");
   expect(invoicesFormRules.omittedSections).toBeUndefined();
-  const defaults = (invoicesFormRules.defaultValues as () => Record<string, unknown>)();
+  const defaults = buildInvoicesFormDefaults(undefined, {
+    timeZone: "Europe/Istanbul",
+    now: new Date("2026-06-01T21:30:00Z"),
+  });
   expect(defaults.Status).toBe("Created");
-  expect(defaults.Invoice_Date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(defaults.Invoice_Date).toBe("2026-06-02");
   expect(invoicesFormRules.currencies).toContain("Sales_Commission");
 });
 

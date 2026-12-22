@@ -46,6 +46,7 @@ import {
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
+import { coordinatesText } from "@/lib/records/composite-address";
 import {
   type RecordListContext,
   readRecordListContext,
@@ -334,6 +335,7 @@ export function RecordDetailScreen({
     orgSlug,
     currency: homeCurrencyQuery.data,
     currencySymbol: homeCurrencyQuery.data?.symbol,
+    format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(record, now, orgFormat);
   const businessFields = rules.businessCard(adaptedModule ?? module, displayRecord);
@@ -342,6 +344,10 @@ export function RecordDetailScreen({
     .map((section) => ({
       ...section,
       title: adapter.getLayoutSectionLabel(moduleApiName, section.title),
+      fields: section.fields.map((entry) => ({
+        ...entry,
+        value: coordinatesText(entry.field.apiName, displayRecord.fields, orgFormat) ?? entry.value,
+      })),
     }));
 
   async function persistRecord(input: RecordInput) {

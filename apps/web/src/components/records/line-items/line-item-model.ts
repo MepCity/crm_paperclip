@@ -1,3 +1,4 @@
+import { type FormatOptions, formatNumberInput, parseNumberInput } from "@crm/core/format";
 import {
   computeLineItemTotals,
   type DocumentTotals,
@@ -53,22 +54,28 @@ export function emptyRow(): LineRow {
   };
 }
 
-/** Parses typed numbers: comma or dot decimals; empty is NaN-free `null`. */
-export function parseNumber(text: string): number | null {
-  const trimmed = text.trim().replace(",", ".");
-  if (trimmed === "") return null;
-  const value = Number(trimmed);
-  return Number.isFinite(value) ? value : Number.NaN;
+/** Reads a typed number in the organization's notation; empty is `null`, anything else NaN. */
+export function parseNumber(text: string, format: FormatOptions): number | null {
+  const parsed = parseNumberInput(text, format);
+  return parsed.kind === "empty" ? null : parsed.kind === "number" ? parsed.value : Number.NaN;
 }
 
-function numberText(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : String(value);
+/** The input text of a stored number. NaN, an entry that is not a number, stays unreadable text. */
+export function numberText(value: number | null | undefined, format: FormatOptions): string {
+  return typeof value === "number" && Number.isNaN(value)
+    ? "NaN"
+    : formatNumberInput(value, format);
+}
+
+/** Zero is shown as an empty box in the optional inputs. */
+function optionalText(value: number | null | undefined, format: FormatOptions): string {
+  return value === 0 ? "" : numberText(value, format);
 }
 
 type Json = Record<string, unknown>;
 
 /** Server/record shape → editable rows. */
-export function rowsFromValue(value: unknown): LineRow[] {
+export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] {
   if (!Array.isArray(value)) return [];
   return value.map((entry: Json) => {
     const percent = entry.Discount_Percentage as number | null | undefined;
@@ -80,15 +87,13 @@ export function rowsFromValue(value: unknown): LineRow[] {
       id: typeof entry.id === "string" ? entry.id : undefined,
       product: (entry.Product_Name as LineRow["product"]) ?? null,
       description: typeof entry.Description === "string" ? entry.Description : "",
-      quantity: numberText(entry.Quantity as number | null),
-      listPrice: numberText(entry.List_Price as number | null),
+      quantity: numberText(entry.Quantity as number | null, format),
+      listPrice: numberText(entry.List_Price as number | null, format),
       discountMode: percent !== null && percent !== undefined ? "percent" : "amount",
       discountValue:
         percent !== null && percent !== undefined
-          ? numberText(percent)
-          : (entry.Discount as number) > 0
-            ? numberText(entry.Discount as number)
-            : "",
+          ? numberText(percent, format)
+          : optionalText(entry.Discount as number | null, format),
       taxes,
     } satisfies LineRow;
   });
@@ -102,17 +107,17 @@ function taxEntries(names: readonly string[]): { name: string; percentage: numbe
 }
 
 /** Editable rows → the payload shape sent to the record service (formula values omitted). */
-export function rowsToValue(rows: readonly LineRow[]): Json[] {
+export function rowsToValue(rows: readonly LineRow[], format: FormatOptions): Json[] {
   return rows.map((row) => {
     const entry: Json = {
       Product_Name: row.product,
       Description: row.description === "" ? null : row.description,
-      Quantity: parseNumber(row.quantity) ?? 0,
-      List_Price: parseNumber(row.listPrice) ?? 0,
+      Quantity: parseNumber(row.quantity, format) ?? 0,
+      List_Price: parseNumber(row.listPrice, format) ?? 0,
       Line_Tax: taxEntries(row.taxes),
     };
     if (row.id) entry.id = row.id;
-    const discount = parseNumber(row.discountValue) ?? 0;
+    const discount = parseNumber(row.discountValue, format) ?? 0;
     if (row.discountMode === "percent") {
       entry.Discount_Percentage = discount;
       entry.Discount = 0;
@@ -124,30 +129,31 @@ export function rowsToValue(rows: readonly LineRow[]): Json[] {
   });
 }
 
-export function headerFromValues(values: Readonly<Record<string, unknown>>): HeaderState {
+export function headerFromValues(
+  values: Readonly<Record<string, unknown>>,
+  format: FormatOptions,
+): HeaderState {
   const percent = values.Discount_Percentage as number | null | undefined;
   const discount = values.Discount as number | null | undefined;
   return {
     discountMode: percent !== null && percent !== undefined ? "percent" : "amount",
     discountValue:
       percent !== null && percent !== undefined
-        ? numberText(percent)
-        : discount
-          ? numberText(discount)
-          : "",
+        ? numberText(percent, format)
+        : optionalText(discount, format),
     taxes: Array.isArray(values.Header_Tax) ? (values.Header_Tax as string[]) : [],
-    adjustment: values.Adjustment ? numberText(values.Adjustment as number) : "",
+    adjustment: optionalText(values.Adjustment as number | null | undefined, format),
   };
 }
 
 /** Header state → record field writes. */
-export function headerToValues(header: HeaderState): Json {
-  const discount = parseNumber(header.discountValue) ?? 0;
+export function headerToValues(header: HeaderState, format: FormatOptions): Json {
+  const discount = parseNumber(header.discountValue, format) ?? 0;
   return {
     Discount: header.discountMode === "amount" ? discount : 0,
     Discount_Percentage: header.discountMode === "percent" ? discount : null,
     Header_Tax: header.taxes,
-    Adjustment: parseNumber(header.adjustment) ?? 0,
+    Adjustment: parseNumber(header.adjustment, format) ?? 0,
   };
 }
 
@@ -158,8 +164,8 @@ export interface LiveTotals {
   lines: (LineItemTotals | null)[];
 }
 
-function lineInput(row: LineRow): LineItemInput {
-  const entry = rowsToValue([row])[0] as Json;
+function lineInput(row: LineRow, format: FormatOptions): LineItemInput {
+  const entry = rowsToValue([row], format)[0] as Json;
   return {
     Product_Name: row.product ?? { module: "Products", id: "-" },
     Description: entry.Description as string | null,
@@ -172,17 +178,21 @@ function lineInput(row: LineRow): LineItemInput {
 }
 
 /** Live preview: never throws; rows with invalid numbers show blank formula cells. */
-export function liveTotals(rows: readonly LineRow[], header: HeaderState): LiveTotals {
+export function liveTotals(
+  rows: readonly LineRow[],
+  header: HeaderState,
+  format: FormatOptions,
+): LiveTotals {
   const lines = rows.map((row) => {
     try {
-      return computeLineItemTotals([lineInput(row)]).lines[0] ?? null;
+      return computeLineItemTotals([lineInput(row, format)]).lines[0] ?? null;
     } catch {
       return null;
     }
   });
   try {
     const headerTaxes: TaxDefinition[] = taxEntries(header.taxes);
-    const input = rowsToValue(rows) as unknown as LineItemInput[];
+    const input = rowsToValue(rows, format) as unknown as LineItemInput[];
     const totals = computeLineItemTotals(
       input.map((entry, index) => ({
         ...entry,
@@ -190,10 +200,10 @@ export function liveTotals(rows: readonly LineRow[], header: HeaderState): LiveT
       })),
       {
         ...(header.discountMode === "percent"
-          ? { Discount_Percentage: parseNumber(header.discountValue) ?? 0 }
-          : { Discount: parseNumber(header.discountValue) ?? 0 }),
+          ? { Discount_Percentage: parseNumber(header.discountValue, format) ?? 0 }
+          : { Discount: parseNumber(header.discountValue, format) ?? 0 }),
         Header_Tax: headerTaxes,
-        Adjustment: parseNumber(header.adjustment) ?? 0,
+        Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
     );
     return { ok: true, totals, lines };
@@ -229,6 +239,7 @@ export function pickLineItemExtras(
 export function validateLineItems(
   rows: readonly LineRow[],
   header: HeaderState,
+  format: FormatOptions,
 ): Record<string, string> {
   if (rows.length === 0) return { "": "Add at least one line item." };
   const errors: Record<string, string> = {};
@@ -238,12 +249,23 @@ export function validateLineItems(
       ["Quantity", row.quantity],
       ["List_Price", row.listPrice],
     ] as const) {
-      if (text.trim() !== "" && Number.isNaN(parseNumber(text)))
+      if (text.trim() !== "" && Number.isNaN(parseNumber(text, format)))
         errors[`[${index}].${field}`] = "Enter a number.";
     }
   });
+  // Every unreadable entry is named at once, on its own input.
+  const unreadable = (text: string) => Number.isNaN(parseNumber(text, format));
+  rows.forEach((row, index) => {
+    if (unreadable(row.discountValue))
+      errors[`[${index}].${row.discountMode === "percent" ? "Discount_Percentage" : "Discount"}`] =
+        "Enter a number.";
+  });
+  if (unreadable(header.discountValue))
+    errors[header.discountMode === "percent" ? "Discount_Percentage" : "Discount"] =
+      "Enter a number.";
+  if (unreadable(header.adjustment)) errors.Adjustment = "Enter a number.";
   const quantityBad = (row: LineRow) => {
-    const quantity = parseNumber(row.quantity);
+    const quantity = parseNumber(row.quantity, format);
     return quantity === null || Number.isNaN(quantity) || quantity <= 0;
   };
   rows.forEach((row, index) => {
@@ -252,7 +274,7 @@ export function validateLineItems(
   });
   if (Object.keys(errors).length > 0) return errors;
   try {
-    const input = rowsToValue(rows) as unknown as LineItemInput[];
+    const input = rowsToValue(rows, format) as unknown as LineItemInput[];
     computeLineItemTotals(
       input.map((entry, index) => ({
         ...entry,
@@ -260,10 +282,10 @@ export function validateLineItems(
       })),
       {
         ...(header.discountMode === "percent"
-          ? { Discount_Percentage: parseNumber(header.discountValue) ?? 0 }
-          : { Discount: parseNumber(header.discountValue) ?? 0 }),
+          ? { Discount_Percentage: parseNumber(header.discountValue, format) ?? 0 }
+          : { Discount: parseNumber(header.discountValue, format) ?? 0 }),
         Header_Tax: taxEntries(header.taxes),
-        Adjustment: parseNumber(header.adjustment) ?? 0,
+        Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
     );
   } catch (error) {

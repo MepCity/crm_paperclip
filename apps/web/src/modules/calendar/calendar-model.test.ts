@@ -4,6 +4,7 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { expect, test, vi } from "vitest";
 import { calendarEvent, loadCalendarEvents, shiftDate, visibleRange } from "./calendar-model";
 
+const ZONE = "Europe/Istanbul";
 const record = (id: string, fields = {}): RecordData => ({
   id,
   fields: {
@@ -32,10 +33,11 @@ test("all-day dates stay stable and inclusive stored end becomes exclusive", () 
         Start_DateTime: "2026-01-31T00:00:00Z",
         End_DateTime: "2026-02-01T23:59:59Z",
       }),
+      ZONE,
     ),
   ).toMatchObject({ start: "2026-01-31T00:00", end: "2026-02-02T00:00", allDay: true });
-  expect(calendarEvent(record("invalid", { Start_DateTime: "invalid" }))).toBeNull();
-  expect(calendarEvent(record("zero", { End_DateTime: "2026-01-31T09:00:00Z" }))).toBeNull();
+  expect(calendarEvent(record("invalid", { Start_DateTime: "invalid" }), ZONE)).toBeNull();
+  expect(calendarEvent(record("zero", { End_DateTime: "2026-01-31T09:00:00Z" }), ZONE)).toBeNull();
 });
 
 test("loads every record page through the port and includes only overlapping events", async () => {
@@ -55,6 +57,7 @@ test("loads every record page through the port and includes only overlapping eve
   const events = await loadCalendarEvents(
     service,
     { start: "2026-01-01", end: "2026-02-01" },
+    ZONE,
     "user-a",
   );
   expect(events.map((event) => event.id)).toEqual(["inside"]);
@@ -80,7 +83,32 @@ test("calendar queries satisfy the fixture port contract in both calendar scopes
     { now: () => new Date("2026-01-15T12:00:00Z") },
   );
   const range = { start: "2026-01-01", end: "2026-02-01" };
-  const all = await loadCalendarEvents(service, range);
+  const all = await loadCalendarEvents(service, range, ZONE);
   expect(all).toHaveLength(250);
-  await expect(loadCalendarEvents(service, range, "calendar-user")).resolves.toBeInstanceOf(Array);
+  await expect(loadCalendarEvents(service, range, ZONE, "calendar-user")).resolves.toBeInstanceOf(Array);
+});
+
+test("a meeting sits on the day and hour of the given zone", () => {
+  const late = record("late", {
+    Start_DateTime: "2026-01-31T21:30:00Z",
+    End_DateTime: "2026-01-31T22:30:00Z",
+  });
+  expect(calendarEvent(late, ZONE)).toMatchObject({
+    start: "2026-02-01T00:30",
+    end: "2026-02-01T01:30",
+  });
+  expect(calendarEvent(late, "America/New_York")).toMatchObject({ start: "2026-01-31T16:30" });
+});
+
+test("a meeting during the New York clock change stays on the calendar with its real length", () => {
+  // 01:30 EDT to 01:15 EST: 45 minutes, although the clock reads earlier at the end.
+  expect(
+    calendarEvent(
+      record("fall-back", {
+        Start_DateTime: "2026-11-01T05:30:00Z",
+        End_DateTime: "2026-11-01T06:15:00Z",
+      }),
+      "America/New_York",
+    ),
+  ).toMatchObject({ start: "2026-11-01T01:30", end: "2026-11-01T02:15" });
 });
