@@ -43,7 +43,7 @@
   },
   {
     "file": "apps/web/src/app/crm/[orgSlug]/calendar/page.tsx",
-    "line": 7,
+    "line": 14,
     "column": 34,
     "hash": "d5d0a30b517e3bea"
   },
@@ -133,7 +133,7 @@
   },
   {
     "file": "apps/web/src/app/crm/[orgSlug]/workqueue/page.tsx",
-    "line": 9,
+    "line": 10,
     "column": 34,
     "hash": "24984fe2592707f8"
   },
@@ -7855,7 +7855,7 @@
   },
   {
     "file": "apps/web/src/modules/meetings/meeting-information-dialog.tsx",
-    "line": 262,
+    "line": 270,
     "column": 34,
     "hash": "47d2a515ef2f05b8"
   },
@@ -11035,61 +11035,61 @@
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 17,
+    "line": 29,
     "column": 12,
     "hash": "b3a60e61a5233d05"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 26,
+    "line": 38,
     "column": 12,
     "hash": "bca705b63a3cf585"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 34,
+    "line": 46,
     "column": 12,
     "hash": "b73a5e2ca6458665"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 42,
+    "line": 54,
     "column": 12,
     "hash": "c1bfa8c861e7006d"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 50,
+    "line": 62,
     "column": 12,
     "hash": "6b0b54fb0b0177e0"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 58,
+    "line": 70,
     "column": 12,
     "hash": "f524834bfe5d914c"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 66,
+    "line": 78,
     "column": 12,
     "hash": "0f00a65d7184639c"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 74,
+    "line": 86,
     "column": 12,
     "hash": "bfad6bb30e1876c5"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 82,
+    "line": 94,
     "column": 12,
     "hash": "62dbbe20d70b93eb"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 90,
+    "line": 102,
     "column": 12,
     "hash": "5de4821ee3eccf0c"
   }
