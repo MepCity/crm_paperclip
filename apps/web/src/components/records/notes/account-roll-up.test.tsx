@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
+import type { OrgContext } from "@crm/core";
 import { type AccessData, buildAccessSnapshot, standardPermissions } from "@crm/core/access";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import type { OrgContext } from "@crm/core/tenancy/types";
 import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
