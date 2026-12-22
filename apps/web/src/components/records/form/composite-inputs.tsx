@@ -86,12 +86,16 @@ export function CoordinatesInput({
   disabled,
   longitudeId,
   longitudeErrorMessage,
-  latitudeLabel = "Latitude",
-  longitudeLabel = RECORD_FORM_COPY.longitudeFallback,
-  clearLabel = RECORD_FORM_COPY.clearAll,
+  latitudeLabel: latitudeLabelProp,
+  longitudeLabel: longitudeLabelProp,
+  clearLabel: clearLabelProp,
   hideClearAction = false,
   errorMessage,
 }: CoordinatesInputProps) {
+  const t = useUiTranslations();
+  const latitudeLabel = latitudeLabelProp ?? t("recordUi.form.latitude");
+  const longitudeLabel = longitudeLabelProp ?? t(RECORD_FORM_COPY.longitudeFallback);
+  const clearLabel = clearLabelProp ?? t(RECORD_FORM_COPY.clearAll);
   return (
     <fieldset aria-label={label} className="record-form-coordinates flex items-start gap-2">
       <DecimalField
@@ -200,10 +204,12 @@ export interface AddressFieldGroupsProps {
 export function AddressFieldGroups({
   groups,
   disabled,
-  clearLabel = RECORD_FORM_COPY.clearAll,
+  clearLabel: clearLabelProp,
   renderGroupFields,
   onClearGroup,
 }: AddressFieldGroupsProps) {
+  const t = useUiTranslations();
+  const clearLabel = clearLabelProp ?? t(RECORD_FORM_COPY.clearAll);
   const dual = groups.length > 1;
   return (
     <div

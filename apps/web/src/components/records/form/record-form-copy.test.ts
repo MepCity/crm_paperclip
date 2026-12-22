@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { translator } from "@/i18n/catalogs";
 import { RECORD_FORM_COPY } from "./record-form-copy";
+
+const english = translator("en");
 
 describe("RECORD_FORM_COPY", () => {
   it("provides expected copy strings for form actions and labels", () => {
-    expect(RECORD_FORM_COPY.copyAddress).toBe("Copy Address");
-    expect(RECORD_FORM_COPY.clearAll).toBe("Clear All");
-    expect(RECORD_FORM_COPY.currencyInformation).toBe("Currency information");
-    expect(RECORD_FORM_COPY.coordinatesFallback).toBe("Coordinates");
-    expect(RECORD_FORM_COPY.longitudeFallback).toBe("Longitude");
+    expect(english(RECORD_FORM_COPY.copyAddress)).toBe("Copy Address");
+    expect(english(RECORD_FORM_COPY.clearAll)).toBe("Clear All");
+    expect(english(RECORD_FORM_COPY.currencyInformation)).toBe("Currency information");
+    expect(english(RECORD_FORM_COPY.coordinatesFallback)).toBe("Coordinates");
+    expect(english(RECORD_FORM_COPY.longitudeFallback)).toBe("Longitude");
   });
 
   it("contains exactly the expected set of keys", () => {
@@ -22,7 +25,8 @@ describe("RECORD_FORM_COPY", () => {
   });
 
   it("has non-empty trimmed string values for every key", () => {
-    for (const value of Object.values(RECORD_FORM_COPY)) {
+    for (const key of Object.values(RECORD_FORM_COPY)) {
+      const value = english(key);
       expect(typeof value).toBe("string");
       expect(value.length).toBeGreaterThan(0);
       expect(value.trim()).toBe(value);

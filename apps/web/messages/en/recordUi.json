@@ -254,6 +254,33 @@
     "printMailingLabels": "Print Mailing Labels"
   },
   "common": {
-    "call": "Call"
+    "call": "Call",
+    "phone": "Phone"
+  },
+  "form": {
+    "coordinates": "Coordinates",
+    "longitude": "Longitude",
+    "latitude": "Latitude",
+    "currencyExample": "For example, {expression} gives {result}.",
+    "minutesOf": "{label} minutes",
+    "secondsOf": "{label} seconds",
+    "mm": "mm",
+    "ss": "ss"
+  },
+  "picker": {
+    "choose": "Choose {module}",
+    "nameColumn": "{module} Name",
+    "searchBy": "Search by {column}",
+    "newRecord": "New {module}",
+    "selectAllOnPage": "Select all on this page",
+    "selectedRecord": "Selected {module}:",
+    "totalRecords": "Total Records: {count}"
+  },
+  "relatedList": {
+    "customize": "Customize",
+    "expand": "Expand",
+    "addContact": "Add Contact",
+    "addContactRole": "Add Contact Role",
+    "selection": "Selection"
   }
 }

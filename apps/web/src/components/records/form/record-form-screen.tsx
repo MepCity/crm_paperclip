@@ -709,13 +709,13 @@ function LoadedRecordForm({
           label={
             coordinates && parent
               ? addressLabel(coordinates, parent)
-              : RECORD_FORM_COPY.coordinatesFallback
+              : t(RECORD_FORM_COPY.coordinatesFallback)
           }
           latitudeLabel={label}
           longitudeLabel={
             longitude && parent
               ? addressLabel(longitude, parent)
-              : RECORD_FORM_COPY.longitudeFallback
+              : t(RECORD_FORM_COPY.longitudeFallback)
           }
           latitude={numberEntry(values[field.apiName])}
           longitude={numberEntry(values[address.longitude])}
@@ -735,7 +735,7 @@ function LoadedRecordForm({
             label={
               coordinates && parent
                 ? addressLabel(coordinates, parent)
-                : RECORD_FORM_COPY.coordinatesFallback
+                : t(RECORD_FORM_COPY.coordinatesFallback)
             }
             controlId={id}
             column={column}
@@ -834,7 +834,7 @@ function LoadedRecordForm({
           currencyHelp={rules.currencyHelp?.[field.apiName]}
           currencyInformation={
             field.apiName === rules.currency || rules.currencies?.includes(field.apiName)
-              ? RECORD_FORM_COPY.currencyInformation
+              ? t(RECORD_FORM_COPY.currencyInformation)
               : undefined
           }
         />

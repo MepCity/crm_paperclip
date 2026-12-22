@@ -29,6 +29,7 @@ import {
   DATE_MASK_PLACEHOLDER,
   displayDateToModelShape,
 } from "@/lib/records/calendar-date";
+import { renderSlots, slotValues } from "@/lib/records/message-slots";
 import {
   REMINDER_CHANNELS,
   REMINDER_OFFSETS,
@@ -287,7 +288,11 @@ export function FieldInput({
           }
           endAction={
             field.readOnly ? (
-              <span role="img" className="record-input-end" aria-label="Locked">
+              <span
+                role="img"
+                className="record-input-end"
+                aria-label={t("recordUi.systemFilter.locked")}
+              >
                 <Icons.lock className="record-input-end-icon" aria-hidden />
               </span>
             ) : undefined
@@ -358,7 +363,11 @@ export function FieldInput({
           }
           endAction={
             field.readOnly ? (
-              <span role="img" className="record-input-end" aria-label="Locked">
+              <span
+                role="img"
+                className="record-input-end"
+                aria-label={t("recordUi.systemFilter.locked")}
+              >
                 <Icons.lock className="record-input-end-icon" aria-hidden />
               </span>
             ) : field.dataType === "currency" && currencyHelp ? (
@@ -367,13 +376,13 @@ export function FieldInput({
                   slot={null}
                   variant="ghost"
                   className="record-input-end"
-                  aria-label={`${field.label} information`}
+                  aria-label={t("records.kanban.information", { label: field.label })}
                   isDisabled={disabled}
                 >
                   <Icons.recordInfo className="record-input-end-icon" aria-hidden />
                 </Button>
                 <Popover
-                  title={`${field.label} information`}
+                  title={t("records.kanban.information", { label: field.label })}
                   hideTitle
                   placement="bottom end"
                   className="max-w-xs text-md text-text"
@@ -384,8 +393,13 @@ export function FieldInput({
                   />
                   <p>{currencyHelp.text}</p>
                   <p>
-                    For example, <strong>{currencyHelp.expression}</strong> gives{" "}
-                    <strong>{currencyHelp.result}</strong>.
+                    {renderSlots(
+                      t("recordUi.form.currencyExample", slotValues("expression", "result")),
+                      {
+                        expression: <strong>{currencyHelp.expression}</strong>,
+                        result: <strong>{currencyHelp.result}</strong>,
+                      },
+                    )}
                   </p>
                 </Popover>
               </PopoverTrigger>

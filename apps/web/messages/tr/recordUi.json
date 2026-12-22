@@ -254,6 +254,33 @@
     "printMailingLabels": "Posta Etiketlerini Yazdır"
   },
   "common": {
-    "call": "Ara"
+    "call": "Ara",
+    "phone": "Telefon"
+  },
+  "form": {
+    "coordinates": "Koordinatlar",
+    "longitude": "Boylam",
+    "latitude": "Enlem",
+    "currencyExample": "Örneğin, {expression} ifadesi {result} sonucunu verir.",
+    "minutesOf": "{label} dakika",
+    "secondsOf": "{label} saniye",
+    "mm": "dd",
+    "ss": "ss"
+  },
+  "picker": {
+    "choose": "{module} Seçin",
+    "nameColumn": "{module} Adı",
+    "searchBy": "{column} ile ara",
+    "newRecord": "Yeni {module}",
+    "selectAllOnPage": "Bu sayfadakilerin tümünü seç",
+    "selectedRecord": "Seçili {module}:",
+    "totalRecords": "Toplam Kayıtlar: {count}"
+  },
+  "relatedList": {
+    "customize": "Özelleştir",
+    "expand": "Genişlet",
+    "addContact": "Kişi Ekle",
+    "addContactRole": "Kişi Rolü Ekle",
+    "selection": "Seçim"
   }
 }

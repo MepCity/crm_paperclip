@@ -1,6 +1,7 @@
 "use client";
 
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { FieldInput } from "./field-input";
 
 type DurationPart = number | string | null;
@@ -57,16 +58,17 @@ export function DurationInput({
   errorMessage,
   disabled,
 }: DurationInputProps) {
+  const t = useUiTranslations();
   const { minutes, seconds } = parseDuration(value);
   return (
     <div className="record-duration-input" data-record-duration>
       <FieldInput
         id={id}
         hideLabel
-        field={part(field, "minutes", `${field.label} minutes`)}
+        field={part(field, "minutes", t("recordUi.form.minutesOf", { label: field.label }))}
         value={minutes}
         numberLimits={{ min: 0 }}
-        placeholder="mm"
+        placeholder={t("recordUi.form.mm")}
         errorMessage={errorMessage}
         disabled={disabled}
         onChange={(next) => onChange(formatDuration(durationPart(next), seconds))}
@@ -74,10 +76,10 @@ export function DurationInput({
       <FieldInput
         id={`${id}-seconds`}
         hideLabel
-        field={part(field, "seconds", `${field.label} seconds`)}
+        field={part(field, "seconds", t("recordUi.form.secondsOf", { label: field.label }))}
         value={seconds}
         numberLimits={{ min: 0, max: 59 }}
-        placeholder="ss"
+        placeholder={t("recordUi.form.ss")}
         disabled={disabled}
         onChange={(next) => onChange(formatDuration(minutes, durationPart(next)))}
       />
