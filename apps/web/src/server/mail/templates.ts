@@ -21,7 +21,9 @@ const PREVIEW_RECORDS = 50;
 /** Values that are not text a person would put in a message. */
 const NOT_TEXT = new Set(["subform", "profileimage", "multireminder", "ALARM", "RRULE"]);
 const isMergeField = (field: FieldDefinition) =>
-  !field.apiName.startsWith("$") && !field.acceptsJsonArray && !NOT_TEXT.has(field.dataType);
+  !field.apiName.startsWith("$") &&
+  (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
+  !NOT_TEXT.has(field.dataType);
 
 export async function listMergeFields(ctx: OrgContext, module: string) {
   if (!(EMAIL_TEMPLATE_MODULES as readonly string[]).includes(module)) throw new NotFoundError();

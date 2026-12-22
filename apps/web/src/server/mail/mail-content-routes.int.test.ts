@@ -1,6 +1,7 @@
 import path from "node:path";
 import { setOrganizationTimeZone } from "@crm/core";
 import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
+import { addTestFields, everyField } from "@crm/core/customization/test-fields";
 import { mergeToken } from "@crm/core/mail/merge";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
@@ -254,4 +255,51 @@ it("keeps a draft and refuses to send without a connected account", async () => 
     404,
   );
   expect((await call(org.admin.headers, "GET", "mail/mailboxes")).body).toEqual({ data: [] });
+});
+
+it("offers and fills every kind of field an organization added", async () => {
+  await addTestFields(org.ctx, "Contacts");
+  const offered = await call(
+    org.admin.headers,
+    "GET",
+    `${TEMPLATES}/merge_fields`,
+    {},
+    undefined,
+    "?module=Contacts",
+  );
+  const names = offered.body.data.map((field: { name: string }) => field.name);
+  expect(names).toEqual(expect.arrayContaining(everyField.map((field) => field.apiName)));
+  const contact = await getRecordService(org.ctx).create("Contacts", {
+    Last_Name: "Kaya",
+    Owner: org.ctx.userId,
+    Choices: ["x", "z"],
+    Choice: "a",
+    Engineer: org.ctx.userId,
+  });
+  const token = (name: string) => mergeToken("Contacts", name);
+  const created = await call(
+    org.admin.headers,
+    "POST",
+    TEMPLATES,
+    {},
+    {
+      module: "Contacts",
+      name: "Eklenen alanlar",
+      subject: `${token("Choice")} / ${token("Number")}`,
+      bodyHtml: `<p>${token("Choices")}</p>`,
+    },
+  );
+  const templateId = created.body.data.id as string;
+  const filled = await call(
+    org.admin.headers,
+    "POST",
+    `${TEMPLATES}/[templateId]/render`,
+    { templateId },
+    { record: { module: "Contacts", recordId: contact.id } },
+  );
+  expect(filled.status).toBe(200);
+  const text = JSON.stringify(filled.body);
+  expect(text).toContain("a label / K-7/26");
+  expect(text).toContain("x label");
+  expect(text).toContain("z label");
 });
