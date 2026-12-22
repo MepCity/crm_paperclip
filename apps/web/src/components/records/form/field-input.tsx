@@ -31,6 +31,7 @@ import {
   resolveModuleLaterKey,
   resolveModuleScreenByApiName,
 } from "@/modules/registry";
+import { picklistColor } from "../picklist-color";
 import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
 import { LookupField } from "./lookup-field";
@@ -112,11 +113,15 @@ export function moduleSingularLabel(module: string): string {
 }
 
 export function picklistChoices(options: readonly PicklistOption[], value: string | null) {
-  const choices: { value: string | null; label: string }[] = [
+  const choices: { value: string | null; label: string; color?: string }[] = [
     { value: null, label: "-None-" },
     ...options
       .filter((option) => option.storedValue !== "-None-")
-      .map((option) => ({ value: option.storedValue, label: option.displayValue })),
+      .map((option) => ({
+        value: option.storedValue,
+        label: option.displayValue,
+        color: picklistColor(option.color),
+      })),
   ];
   if (value !== null && !choices.some((option) => option.value === value))
     choices.push({ value, label: value });
@@ -443,6 +448,7 @@ export function FieldInput({
       const opts = (options ?? field.picklist ?? []).map((opt) => ({
         id: opt.storedValue,
         label: opt.displayValue,
+        color: picklistColor(opt.color),
       }));
       return (
         <MultiSelect

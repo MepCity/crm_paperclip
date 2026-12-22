@@ -299,7 +299,19 @@
     "deletedHelp": "The records keep the values of these fields until the field is restored.",
     "restore": "Restore",
     "restoreField": "Restore {field}",
-    "conversionMapping": "Lead Conversion Mapping"
+    "conversionMapping": "Lead Conversion Mapping",
+    "colorOf": "Color of {name}",
+    "colors": {
+      "none": "No color",
+      "gray": "Gray",
+      "blue": "Blue",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "purple": "Purple"
+    }
   },
   "layoutEditor": {
     "back": "Back to Layouts",

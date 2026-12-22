@@ -299,7 +299,19 @@
     "deletedHelp": "Kayıtlar, alan geri yüklenene kadar bu alanların değerlerini saklar.",
     "restore": "Geri yükle",
     "restoreField": "{field} alanını geri yükle",
-    "conversionMapping": "Müşteri Adayı Dönüştürme Eşlemesi"
+    "conversionMapping": "Müşteri Adayı Dönüştürme Eşlemesi",
+    "colorOf": "{name} rengi",
+    "colors": {
+      "none": "Renksiz",
+      "gray": "Gri",
+      "blue": "Mavi",
+      "green": "Yeşil",
+      "yellow": "Sarı",
+      "orange": "Turuncu",
+      "red": "Kırmızı",
+      "pink": "Pembe",
+      "purple": "Mor"
+    }
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",

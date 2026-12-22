@@ -1,3 +1,4 @@
+import { PICKLIST_COLORS } from "@crm/core/customization/field-types";
 import { ValidationError } from "@crm/core/errors";
 import type {
   Comparator,
@@ -13,6 +14,7 @@ import type {
   ListView,
   ListViewSummary,
   ModuleMetadata,
+  PicklistColor,
   RecordData,
   RecordInput,
   ViewAccess,
@@ -236,6 +238,7 @@ export function encodeField(
           pick_list_values: field.picklist.map((option) => ({
             display_value: option.displayValue,
             actual_value: option.storedValue,
+            ...(option.color ? { color: option.color } : {}),
             ...(option.stage === undefined
               ? {}
               : {
@@ -257,6 +260,12 @@ export function encodeField(
         }),
   };
 }
+function decodeColor(color: string | undefined): { color?: PicklistColor } {
+  if (color === undefined) return {};
+  const known = PICKLIST_COLORS.find((name) => name === color);
+  return known ? { color: known } : invalid("pick_list_values");
+}
+
 function decodeStage(option: NonNullable<WireField["pick_list_values"]>[number]): {
   stage?: import("@crm/core/records").PicklistStageMeta;
 } {
@@ -330,6 +339,7 @@ export function decodeField(field: WireField): FieldDefinition {
           picklist: field.pick_list_values.map((option) => ({
             displayValue: option.display_value,
             storedValue: option.actual_value,
+            ...decodeColor(option.color),
             ...decodeStage(option),
           })),
         }),

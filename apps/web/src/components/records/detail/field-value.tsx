@@ -8,6 +8,7 @@ import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
+import { coloredOptions } from "../picklist-color";
 import { useDayOnly } from "./all-day-context";
 import { useNumericDates } from "./numeric-dates-context";
 
@@ -51,6 +52,9 @@ export function FieldValueView({
   if (field.dataType === "boolean" || isFieldValueEmpty(field, value)) {
     return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;
   }
+
+  const colored = coloredOptions(field, value);
+  if (colored) return <span className="detail-field-value">{colored}</span>;
 
   const rendered = formatFieldValue(field, value, ownerNames, format, {
     auditTimestamp,

@@ -1,6 +1,6 @@
 import type { CustomizationField, FieldProperties } from "@crm/core/customization";
 import { UNIQUE_TYPES } from "@crm/core/customization/field-types";
-import type { FieldDefinition, FieldValue, PicklistOption } from "@crm/core/records";
+import type { FieldDefinition, FieldValue, PicklistColor, PicklistOption } from "@crm/core/records";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "@crm/core/records";
 import { normalizeFormValue } from "@/components/records/form/form-model";
 import { validateRecordForm } from "@/components/records/form/form-validation";
@@ -33,6 +33,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 export type DraftOption = {
   key: string;
   label: string;
+  color?: PicklistColor;
   /** An option that already exists keeps the value the records hold. */
   existing?: PicklistOption;
 };
@@ -68,6 +69,7 @@ export const newOption = (label = "", existing?: PicklistOption): DraftOption =>
   key: `option-${++optionKeys}`,
   label,
   ...(existing ? { existing } : {}),
+  ...(existing?.color ? { color: existing.color } : {}),
 });
 
 export function kindOf(field: Pick<FieldDefinition, "dataType" | "percent">): FieldKind {
@@ -156,11 +158,10 @@ export function draftOf(field: CustomizationField, section: string): FieldDraft 
 }
 
 function picklistOf(draft: FieldDraft): PicklistOption[] {
-  return draft.options.map(({ label, existing }) => {
+  return draft.options.map(({ label, color, existing }) => {
     const name = label.trim();
-    return existing
-      ? { ...existing, displayValue: name }
-      : { displayValue: name, storedValue: name };
+    const { color: _, ...kept } = existing ?? { storedValue: name };
+    return { ...kept, displayValue: name, ...(color ? { color } : {}) };
   });
 }
 
