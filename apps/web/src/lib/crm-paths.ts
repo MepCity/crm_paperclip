@@ -10,10 +10,9 @@ export function moduleTabPath(
   moduleApiName: string,
   ...segments: string[]
 ): string {
-  const tail = segments.map((segment) => encodeURIComponent(segment)).join("/");
-  return tail.length > 0
-    ? `${orgBasePath(orgSlug)}/tab/${encodeURIComponent(moduleApiName)}/${tail}`
-    : `${orgBasePath(orgSlug)}/tab/${encodeURIComponent(moduleApiName)}`;
+  // Meetings is the only module whose address differs from its API name.
+  const tab = moduleApiName === "Events" ? "Meetings" : moduleApiName;
+  return [orgBasePath(orgSlug), "tab", ...[tab, ...segments].map(encodeURIComponent)].join("/");
 }
 
 export function moduleListDefaultPath(orgSlug: string, moduleApiName: string): string {
@@ -115,7 +114,7 @@ export function withSearchParams(path: string, params: URLSearchParams): string 
 }
 
 export function moduleImportPath(orgSlug: string, moduleApiName: string): string {
-  return moduleTabPath(orgSlug, moduleApiName === "Events" ? "Meetings" : moduleApiName, "import");
+  return moduleTabPath(orgSlug, moduleApiName, "import");
 }
 
 export function importHistoryPath(orgSlug: string): string {

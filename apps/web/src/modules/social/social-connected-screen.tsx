@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -119,14 +120,14 @@ export function SocialConnectedScreen({
   }
 
   const source = state === "populated" ? monitorRows : [];
-  const q = query.trim().toLowerCase();
+  const q = foldCase(query.trim());
   const rows = source.filter(
     (r) =>
       r.kind === kind &&
       (network === networks[0] || r.network === network) &&
       (brand === brands[0] || r.brand === brand) &&
       (mod === crmModules[0] || r.module === mod) &&
-      (!q || r.text.toLowerCase().includes(q) || r.profile.toLowerCase().includes(q)),
+      (!q || foldCase(r.text).includes(q) || foldCase(r.profile).includes(q)),
   );
 
   return (

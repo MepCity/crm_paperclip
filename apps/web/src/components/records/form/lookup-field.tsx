@@ -7,6 +7,7 @@ import type {
   RecordData,
   RecordService,
 } from "@crm/core/records";
+import { sameText } from "@crm/core/text";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Popover } from "react-aria-components";
 import { TextField, type TextFieldProps } from "@/components/ui/text-field";
@@ -50,8 +51,7 @@ const text = (value: FieldValue | undefined): string =>
     : value && typeof value === "object" && "name" in value && typeof value.name === "string"
       ? value.name
       : "";
-const sameName = (left: string, right: string) =>
-  left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
+const sameName = (left: string, right: string) => sameText(left.trim(), right.trim());
 
 /** Lookup entry: type to search the target module, pick with the mouse or the keyboard. */
 export function LookupField({

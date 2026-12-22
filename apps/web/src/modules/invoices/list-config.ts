@@ -41,7 +41,6 @@ export const invoicesListPageConfig: ModuleListScreenConfig = {
   pinnedViews: ["All Invoices"],
   emptyState: { heading: INVOICES_EMPTY_HEADING, text: INVOICES_EMPTY_DESCRIPTION },
   badgeColumn: false,
-  selectionTags: true,
   inventory: {
     actions: [
       { id: "mass-transfer", label: "Mass Transfer" },

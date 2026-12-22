@@ -41,7 +41,6 @@ export const quotesListPageConfig: ModuleListScreenConfig = {
   pinnedViews: ["All Quotes"],
   emptyState: { heading: QUOTES_EMPTY_HEADING, text: QUOTES_EMPTY_DESCRIPTION },
   badgeColumn: false,
-  selectionTags: true,
   inventory: {
     actions: [
       { id: "mass-transfer", label: "Mass Transfer" },

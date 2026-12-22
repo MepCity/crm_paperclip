@@ -187,7 +187,7 @@ export function ChangeOwnerDialog({
           cancelLabel={t("common.actions.cancel")}
           doneLabel="Done"
           users={toSelectUserRecords(users)}
-          selectedId={ownerId ?? users[0]?.id ?? ""}
+          selectedId={ownerId ?? ""}
           onCancel={() => setPickerOpen(false)}
           onDone={(id) => {
             setOwnerId(id);

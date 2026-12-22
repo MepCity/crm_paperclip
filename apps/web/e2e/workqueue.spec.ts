@@ -227,10 +227,10 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
 
   // Safe pagination
   await page.getByRole("link", { name: "Next", exact: true }).click();
-  await expect(page).toHaveURL(`/crm/${slug}/workqueue?page=2`);
+  await expect(page).toHaveURL(`/crm/${slug}/workqueue?queue=tasks&page=2`);
   await expect(page.getByRole("region", { name: "Tasks queue" })).toBeVisible();
   await page.getByRole("link", { name: "Previous", exact: true }).click();
-  await expect(page).toHaveURL(`/crm/${slug}/workqueue?page=1`);
+  await expect(page).toHaveURL(`/crm/${slug}/workqueue?queue=tasks&page=1`);
 
   // Queue switching (WD01, WD05, WD07)
   await myDealsBtn.click();

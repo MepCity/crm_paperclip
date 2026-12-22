@@ -2,6 +2,7 @@
 
 import type { FieldPermissionRow, ProfileSummary } from "@crm/core/access";
 import { MANAGED_SYSTEM_FIELDS, OWNED_MODULES } from "@crm/core/access/catalogue";
+import { foldCase } from "@crm/core/text";
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -39,9 +40,9 @@ export function FieldPermissionsScreen({
       {(profiles) => {
         const profile: ProfileSummary | undefined =
           profiles.find((p) => p.id === profileId) ?? profiles[0];
-        const q = query.trim().toLowerCase();
+        const q = foldCase(query.trim());
         const fields = (fieldsByModule[module] ?? []).filter(
-          (f) => !q || f.label.toLowerCase().includes(q),
+          (f) => !q || foldCase(f.label).includes(q),
         );
         return (
           <div className="flex min-h-[32rem] flex-col rounded-lg border border-border bg-surface md:flex-row">

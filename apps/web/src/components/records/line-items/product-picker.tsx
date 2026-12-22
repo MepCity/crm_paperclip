@@ -1,6 +1,7 @@
 "use client";
 
 import type { ProductForLine } from "@crm/core/records/line-items";
+import { sameText } from "@crm/core/text";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -72,9 +73,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
   };
   const leave = () => {
     const typed = text.trim();
-    const exact = hits.filter(
-      (hit) => hit.Product_Name?.toLocaleLowerCase() === typed.toLocaleLowerCase(),
-    );
+    const exact = hits.filter((hit) => hit.Product_Name && sameText(hit.Product_Name, typed));
     if (typed && !loading && exact.length === 1 && exact[0]) pick(exact[0]);
     // With a product already chosen the entry goes back to its name.
     else setUnmatched(value ? "" : typed);

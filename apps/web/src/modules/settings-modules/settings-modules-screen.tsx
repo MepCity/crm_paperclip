@@ -1,6 +1,7 @@
 "use client";
 
 import { formatDate } from "@crm/core/format";
+import { foldCase } from "@crm/core/text";
 import {
   BarChart3,
   Briefcase,
@@ -76,10 +77,9 @@ export function SettingsModulesScreen({
   }, [port]);
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = foldCase(query.trim());
     return (rows ?? []).filter(
-      (r) =>
-        !q || r.displayLabel.toLowerCase().includes(q) || r.moduleName.toLowerCase().includes(q),
+      (r) => !q || foldCase(r.displayLabel).includes(q) || foldCase(r.moduleName).includes(q),
     );
   }, [rows, query]);
 

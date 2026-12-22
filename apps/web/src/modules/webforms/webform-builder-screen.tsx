@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -453,11 +454,11 @@ export function WebformBuilderScreen({
       apiName: f.apiName,
       label: f.label,
     });
-    const searchLower = fieldSearch.toLowerCase();
+    const searchLower = foldCase(fieldSearch);
     return (
-      f.label.toLowerCase().includes(searchLower) ||
-      displayLabel.toLowerCase().includes(searchLower) ||
-      f.apiName.toLowerCase().includes(searchLower)
+      foldCase(f.label).includes(searchLower) ||
+      foldCase(displayLabel).includes(searchLower) ||
+      foldCase(f.apiName).includes(searchLower)
     );
   });
 

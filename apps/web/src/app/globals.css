@@ -120,3 +120,25 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
 }
+
+/* Pages answer with their final HTTP status, so they have no streamed loading screen. A slow
+   client navigation shows this bar instead; the delay keeps quick ones quiet. */
+body:has([data-link-pending])::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 2px;
+  background: var(--color-primary);
+  transform-origin: left;
+  animation: link-pending 4s 200ms ease-out both;
+}
+
+@keyframes link-pending {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}

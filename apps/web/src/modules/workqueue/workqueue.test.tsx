@@ -73,6 +73,8 @@ it("dismisses the welcome for the session and switches queues without a write", 
   );
   await user.click(within(rail).getByRole("button", { name: "My Deals 0" }));
   expect(screen.getByRole("region", { name: "My Deals queue" })).toBeTruthy();
+  // The address follows at once, without waiting for the server.
+  expect(window.location.pathname + window.location.search).toBe("/crm/test/workqueue?queue=deals");
   expect(replace).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Refresh queue" }));
   expect(refresh).toHaveBeenCalledOnce();
@@ -100,7 +102,20 @@ it("resets paging when changing queue", async () => {
   sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   mount(2);
   await userEvent.click(screen.getByRole("button", { name: "My Deals 0" }));
-  expect(replace).toHaveBeenCalledWith("/crm/test/workqueue", { scroll: false });
+  expect(replace).toHaveBeenCalledWith("/crm/test/workqueue?queue=deals", { scroll: false });
+});
+it("opens the queue named by the address", () => {
+  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
+  render(
+    <Workqueue
+      orgSlug="test"
+      user={{ id: "user", name: "Test User", role: "Member" }}
+      queues={queues}
+      page={1}
+      queue="calls"
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Calls 0" }).getAttribute("aria-pressed")).toBe("true");
 });
 
 afterEach(cleanup);

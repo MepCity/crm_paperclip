@@ -129,6 +129,22 @@
     "deleteAttachment": "Eki Sil",
     "deleteAttachmentMessage": "Bu eki silmek istediğinizden emin misiniz?"
   },
+  "bulk": {
+    "notAvailable": "Henüz kullanılamıyor",
+    "selectFirst": "Önce kayıtları seçin",
+    "selectFirstHelp": "Listede kayıtları işaretleyin, ardından {action} seçeneğini kullanın.",
+    "createTask": "Görev Oluştur",
+    "taskHelp": "Seçilen {count} kaydın her biri için bir görev oluşturulur.",
+    "tasksCreated": "{count} görev oluşturuldu.",
+    "subject": "Konu",
+    "dueDate": "Bitiş Tarihi",
+    "priority": "Öncelik",
+    "convertHelp": "Seçilen {count} müşteri adayı kişiye ve firmaya dönüştürülür. Aynı adlı mevcut firma varsa o kullanılır.",
+    "convertDeal": "Her müşteri adayı için yeni bir Satış Fırsatı oluştur",
+    "converted": "{count} müşteri adayı dönüştürüldü.",
+    "progress": "{count} / {total} tamamlandı",
+    "failed": "{total} kayıttan {count} tanesi başarısız oldu. Diğerleri kaydedildi."
+  },
   "convert": {
     "title": "Müşteri Adayını Dönüştür",
     "account": "Firma",

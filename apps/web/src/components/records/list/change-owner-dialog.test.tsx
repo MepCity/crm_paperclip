@@ -106,6 +106,33 @@ describe("ChangeOwnerDialog", () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
+  it("lets the first user of the owner picker be chosen", async () => {
+    const service = createClientRecordService(createFixtureRecordService(ctx), {
+      listUsers: async () => [],
+    });
+    const user = userEvent.setup();
+    render(
+      <ChangeOwnerDialog
+        isOpen
+        onOpenChange={() => {}}
+        module="Leads"
+        recordIds={["a"]}
+        ownerField={ownerField}
+        users={users}
+        onSuccess={() => {}}
+      />,
+      { wrapper: wrapper(service) },
+    );
+    await user.click(screen.getByRole("button", { name: /owner picker/i }));
+    const [first] = await screen.findAllByRole("radio");
+    if (!first) throw new Error("Expected a user row.");
+    await user.click(first);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(
+      screen.getByRole("button", { name: "Change Owner" }).getAttribute("data-disabled"),
+    ).toBeNull();
+  });
+
   it("shows owner validation error on the field input", async () => {
     const records = createFixtureRecordService(ctx);
     vi.spyOn(records, "changeOwner").mockRejectedValue(

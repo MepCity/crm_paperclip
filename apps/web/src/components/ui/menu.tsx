@@ -168,6 +168,8 @@ export interface MenuAction {
   label: string;
   onAction: () => void;
   isDisabled?: boolean;
+  /** Why the action cannot run. The row is dimmed and shows the reason as its tooltip. */
+  unavailableReason?: string;
   laterModule?: ModuleKey;
 }
 

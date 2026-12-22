@@ -212,7 +212,17 @@ function convertCriteria(source: SourceCriteria | null): Criteria | null {
     value: typeof key === "string" ? (sourceTokens[key] ?? key) : key,
   };
 }
+/**
+ * The export gives the cancelled views no cancellation criterion, and meetings have no field or
+ * action that marks one as cancelled. No meeting can match, so the views are empty instead of
+ * listing every meeting. Replace this with the real criterion once meetings can be cancelled.
+ */
+const cancelledViewIds: ReadonlySet<string> = new Set([
+  "cancelled-meetings",
+  "my-cancelled-meetings",
+]);
+const noMeeting: Criteria = { field: "id", comparator: "is_empty", value: null };
 export const eventsViews: readonly ListView[] = eventsViewSource.map((view) => ({
   ...view,
-  criteria: convertCriteria(view.criteria),
+  criteria: cancelledViewIds.has(view.id) ? noMeeting : convertCriteria(view.criteria),
 }));

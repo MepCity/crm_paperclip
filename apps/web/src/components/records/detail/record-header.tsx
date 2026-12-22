@@ -55,7 +55,6 @@ export interface RecordHeaderProps {
   nextLabel: string;
   previousHref?: string;
   nextHref?: string;
-  addTags?: { label: string; laterModule?: ModuleKey };
   tagsContent?: import("react").ReactNode;
   showPortrait?: boolean;
   /** "inline" draws the portrait icon backgroundless at title height; default "tile". */
@@ -84,7 +83,6 @@ export function RecordHeader({
   nextLabel,
   previousHref,
   nextHref,
-  addTags,
   tagsContent,
   titleGlyph: TitleGlyph,
   titleHref,
@@ -186,15 +184,7 @@ export function RecordHeader({
             </>
           ) : null}
         </h1>
-        {tagsContent ??
-          (addTags ? (
-            <div className="mt-1 flex items-center gap-1.5">
-              <Icons.recordTag aria-hidden className="size-3.5 text-text-muted shrink-0" />
-              <Button variant="ghost" size="compact" laterModule={addTags.laterModule}>
-                {addTags.label}
-              </Button>
-            </div>
-          ) : null)}
+        {tagsContent}
       </div>
       <div data-record-commands className="flex shrink-0 items-center gap-(--size-button-gap)">
         {commands.map((command) => {

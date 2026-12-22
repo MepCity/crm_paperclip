@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useMemo, useState } from "react";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -21,8 +22,8 @@ export function FilterMenu({ options, value, onSelect, align = "left" }: FilterM
   const t = useUiTranslations();
   const [query, setQuery] = useState("");
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+    const q = foldCase(query.trim());
+    return q ? options.filter((o) => foldCase(o.label).includes(q)) : options;
   }, [options, query]);
 
   return (

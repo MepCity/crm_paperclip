@@ -1,11 +1,14 @@
+import { ForbiddenError, NotFoundError } from "@crm/core/errors";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
+  moduleBeginPage,
   moduleClonePage,
   moduleCreatePage,
   moduleDetailPage,
   moduleDraftsPage,
   moduleEditPage,
+  moduleIndexPage,
   moduleListPage,
   modulePageMetadata,
   moduleTagsPage,
@@ -17,10 +20,20 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
+  redirect: (href: string) => {
+    throw new Error(`REDIRECT ${href}`);
+  },
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
+const records = vi.hoisted(() => ({
+  get: vi.fn(),
+  getView: vi.fn(),
+  listViews: vi.fn(),
+  count: vi.fn(),
+}));
+vi.mock("@/lib/records", () => ({ getRecordService: () => records }));
 vi.mock("@/lib/session", () => ({
-  requireOrgContext: vi.fn(async () => ({ userId: "route-author" })),
+  requireOrgContext: async () => ({ userId: "route-author" }),
 }));
 vi.mock("@/components/shell/page-title", () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,
@@ -95,6 +108,14 @@ vi.mock("./module-form-client", () => ({
   ),
 }));
 
+beforeEach(() => {
+  vi.resetAllMocks();
+  records.listViews.mockResolvedValue([
+    { id: "other-samples", isDefault: false },
+    { id: "all-samples", isDefault: true },
+  ]);
+  records.count.mockResolvedValue(3);
+});
 afterEach(cleanup);
 
 const params = (extra = {}) =>
@@ -148,4 +169,41 @@ test.each([
       }),
     }),
   ).rejects.toThrow("NEXT_NOT_FOUND");
+});
+
+const DEFAULT_LIST = "REDIRECT /crm/sample-org/tab/SampleTab/custom-view/all-samples/list";
+
+test("a bare module address opens the default view", async () => {
+  await expect(moduleIndexPage({ params: params() })).rejects.toThrow(DEFAULT_LIST);
+  expect(records.count).toHaveBeenCalledWith("Specimens", { viewId: "all-samples" });
+});
+
+test("a module without records opens its begin page, which leaves once records exist", async () => {
+  records.count.mockResolvedValue(0);
+  await expect(moduleIndexPage({ params: params() })).rejects.toThrow(
+    "REDIRECT /crm/sample-org/tab/SampleTab/begin",
+  );
+  render(await moduleBeginPage({ params: params() }));
+  expect(screen.getByText("Specimens:list:default")).toBeTruthy();
+  records.count.mockResolvedValue(1);
+  await expect(moduleBeginPage({ params: params() })).rejects.toThrow(DEFAULT_LIST);
+});
+
+test("missing records and views answer not found before anything renders", async () => {
+  records.get.mockRejectedValue(new NotFoundError());
+  records.getView.mockRejectedValue(new NotFoundError());
+  for (const page of [moduleDetailPage, moduleEditPage, moduleClonePage])
+    await expect(page({ params: params({ recordId: "gone" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+  await expect(moduleListPage({ params: params({ viewId: "gone" }) })).rejects.toThrow(
+    "NEXT_NOT_FOUND",
+  );
+});
+
+test("a forbidden module is left to the client access message", async () => {
+  for (const read of [records.get, records.listViews]) read.mockRejectedValue(new ForbiddenError());
+  render(await moduleDetailPage({ params: params({ recordId: "hidden" }) }));
+  expect(screen.getByText("Specimens:detail:hidden:no ribbon")).toBeTruthy();
+  await expect(moduleIndexPage({ params: params() })).rejects.toThrow(
+    "REDIRECT /crm/sample-org/tab/SampleTab/list",
+  );
 });

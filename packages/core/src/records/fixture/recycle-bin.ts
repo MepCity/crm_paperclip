@@ -12,6 +12,7 @@ import {
   zonedDateTimeToInstant,
 } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
+import { containsText } from "../../text";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
 import type { RecycleBinEntry, RecycleBinQuery, RecycleBinService } from "../recycle-bin";
@@ -209,7 +210,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       )
         throw new ValidationError({ query: ["Choose valid search values."] });
       const range = deletedOnRange(query.deletedOn, ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
-      const actorContains = query.deletedByContains?.toLowerCase();
+      const actorContains = query.deletedByContains;
       const names = (await deps.userNames?.()) ?? new Map<string, string>();
       const nameOf = (userId: string) => names.get(userId);
       const entries = [...manifests().values()]
@@ -218,10 +219,10 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         .filter(
           (entry) =>
             (!query.module || entry.module === query.module) &&
-            (!query.name || entry.name.toLowerCase().includes(query.name.toLowerCase())) &&
+            (!query.name || containsText(entry.name, query.name)) &&
             (!query.deletedBy || entry.deletedBy === query.deletedBy) &&
             (actorContains === undefined ||
-              (nameOf(entry.deletedBy) ?? entry.deletedBy).toLowerCase().includes(actorContains)) &&
+              containsText(nameOf(entry.deletedBy) ?? entry.deletedBy, actorContains)) &&
             (!range ||
               (Date.parse(entry.deletedAt) >= range[0] && Date.parse(entry.deletedAt) < range[1])),
         )

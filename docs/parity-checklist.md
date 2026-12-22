@@ -228,13 +228,14 @@ client script M11 and the unresolved Sheet view P3 remain inert.
 
 Interim shared Leads rules: selection toolbar, page-size implementation,
 unobserved create-menu items, filter operators, empty state and additional
-header options. Drafts, Approve Contacts, Print View,
+header options.
 Show custom views as Dropdown and row ellipsis have no handler, following the
 existing shared screen boundary or the explicit delivery scope. Account cells
 use the merged lookup display: names are shown and link to the active Account
 record detail route (L-43, MEP-343).
 Mass menu actions never create selection; dialogs act only on selected rows.
-Print View retains its visual submenu arrow without opening a submenu. Unknown saved-view
+Without a selection they ask the user to select records first. Drafts opens the drafts page and
+Print View opens its submenu. Unknown saved-view
 columns have a read-only text rendering fallback; service-provided column lists
 remain authoritative.
 
@@ -319,8 +320,8 @@ landed after the MEP-355 walk and were verified in their own QA.
   names until the Deals screen definition ships in M4.
 - **Merge:** no note, attachment, or activity transfer and no email notification
   (each belongs to its module).
-- **Drafts, Approve Contacts:** not observed in reference captures;
-  behaviour unknown; drawn inert. Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
+- **Approve Contacts:** not observed in reference captures; opens the web form submissions
+  waiting for approval (ADR 0019 §3.7.1), as for Leads and Cases. Drafts opens the empty drafts page (nothing creates e-mail drafts yet). Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
 - **Shell:** only Home, Leads, Contacts, and Accounts; other tabs arrive with
   their modules.
 - **Database adapter** is not wired (ADR 0002 measurement pending); Contacts runs on
@@ -421,7 +422,7 @@ Save and New reset, the whole Edit Account form and the clone rule.
 | AL-04 | Sort popover by Account Name and field dictionary labels | `accounts-list.spec.ts`, `list-config.test.ts` |
 | AL-05–AL-11 | Seven shared view type icons: List, Kanban, Sheet, Chart, Timeline, Two horizontal bars, Down chevron | Shared component tests. AL-06 – AL-11: drawn inert; only list presentation is active (interim rule) |
 | AL-12, AL-13 | Create Account primary button; attached arrow dropdown (M6, inert) | `accounts-list.spec.ts` |
-| AL-14.1–AL-14.10 | 10 Actions menu items in reference order; Mass Update and Deduplicate Accounts dialogs open from Actions | `accounts-list.spec.ts`. Drafts and Print View close the menu without navigation (not observed open in reference; same as Contacts) |
+| AL-14.1–AL-14.10 | 10 Actions menu items in reference order; Mass Update and Deduplicate Accounts dialogs open from Actions | `accounts-list.spec.ts`. Drafts opens the drafts page, Print View its submenu; same as Contacts |
 | AL-15, AL-16, AL-20–AL-25 | System defined filter rows including Locked, Record Action, Related Records Action, Touched Records, Untouched Records, and Cadences (P3); no Activities/Campaigns/Latest Email Status (L-17–L-19 absent) | `list-filters.test.ts`, `accounts-list.spec.ts`. AL-20 – AL-24: rows drawn disabled; open filter behaviour not observed (same as Contacts) |
 | AL-26, AL-27, AL-53–AL-59 | Field filters with search and visible field rows (Account Name, Account Number, Account Owner, Account Site, Account Type, Annual Revenue, Billing Address, Billing Address - City; L-28–L-31 absent); no "Filter By Related Modules" | `list-filters.test.ts`, `accounts-list.spec.ts` |
 | AL-33 | View Settings gear button (M11, inert) | `accounts-list.spec.ts` |
@@ -453,11 +454,10 @@ merged since).
 **Known gaps**
 
 - **Later-module controls (M5+):** activity, note, attachment, and email / product card
-  behaviour; tags, export, page layout, Cadences, and Sheet view remain drawn in place and
-  inert when clicked. The Deals card and its rail row are active since MEP-415; Assign stays
+  behaviour; page layout and Sheet view remain drawn in place, dimmed with "Not available yet". The Deals card and its rail row are active since MEP-415; Assign stays
   handler-less, same as the Contacts card Assign.
 - **Not observed open in reference captures (same state as Contacts):** Share, Print Preview,
-  Drafts, Print View, the five system filters (Locked, Record Action, Related Records Action,
+  the five system filters (Locked, Record Action, Related Records Action,
   Touched Records, Untouched Records), and non-list view type icons.
 - **Hierarchy View (AD-115):** implemented in MEP-421; opens Contact Hierarchy modal with interim rules 1–9.
 - Connected To is omitted on the create form; synthetic seed data has no populated Timeline
@@ -514,7 +514,7 @@ DL-18 is not in the Deals inventory (the Campaigns system filter is absent).
 
 Temporary table rules (not painted in the Deals capture; Accounts table behaviour): row selection, Deal Name alphabet menu, pagination and total, refresh, row menu, Deal Name detail link, Account Name and Contact Name links, Amount drawn like the board card (`TRY 31,800.00`, empty stays empty; Deals only), Closing Date through the shared date cell (`Sep 26, 2026`, while board cards draw `dd.MM.yyyy`; the difference is a temporary rule), Stage as plain text. Selection, alphabet, paging, both links and the Amount filter are covered by `deals-list.spec.ts`.
 
-Later-module controls: DL-13 M6; DL-17 M5; DL-19 M10; DL-25 P3; DL-66 M7; Manage Tags M6; Export Deals M6; Create Client Script M11; Sheet view P3. View Settings is M11, same as Accounts. Drafts, Deduplicate Deals and Print View stay handler-less, same as Accounts.
+Later-module controls: DL-13 M6; DL-17 M5; DL-19 M10; DL-25 P3; DL-66 M7; Create Client Script M11; Sheet view P3. View Settings, Manage Tags, Export Deals, Drafts and Deduplicate Deals work; Print View is dimmed because Deals has no list print.
 
 ### Deals record detail — done; QA MEP-453 (MEP-412)
 
@@ -1083,11 +1083,11 @@ Closing QA 1/2 inventory result (MEP-852):
 | CL-06–CL-11 | Defect | Five alternate presentation tiles and the overflow arrow are disabled; activation leaves the list unchanged despite their M7 inventory assignment. |
 | CL-13 | Defect | The Create Campaign split arrow carries an inert M6 marker. Its reference menu contents were blocked by the capture guard, so only the M7 functionality threshold can be assessed. |
 | CL-14.1–CL-14.3, CL-14.5 | Pass for menu inventory and sampled behavior | Actions rows appear in reference order; the shared mass-update selection dialog and Drafts route are wired. |
-| CL-14.4, CL-14.7 | Defect | Manage Tags and Export Campaigns remain inert with M6 markers, although M6 is within the gate threshold. |
+| CL-14.4, CL-14.7 | Pass | Manage Tags and Export Campaigns work. |
 | CL-14.6, CL-14.8 | Pass | M11/P3 actions stay inert. |
-| CL-14.9 | Defect | Print View has the reference chevron but opens no submenu and performs no action. |
+| CL-14.9 | Pass | Print View opens its submenu. |
 | CL-17–CL-20, CL-30 | Defect | Four system filters and Expected Response are visibly disabled; the reference paints checkbox controls and the inventory assigns them to M7. Their reference criteria were not operated. |
-| Populated selection strip | Defect | Selection and Mass Update work, but Tags and row Notes still carry inert M6 markers. The populated strip itself has no reference Campaigns screenshot. |
+| Populated selection strip | Defect | Selection, Mass Update and Tags work, but row Notes still carries an inert M6 marker. The populated strip itself has no reference Campaigns screenshot. |
 
 ### Campaigns create / edit form
 
@@ -1313,7 +1313,7 @@ verified against the current `main` filter definitions and merged fixes:
 | SL-30 | **Open / board-deferred to P2:** Product Name has no editor and remains disabled with P2 marker until Products supports reference matching; tracked by MEP-982 | `solutions/list-filters.ts`; MEP-933 final scope decision |
 
 **Closed:** SL-14.4 Manage Tags by MEP-974/MEP-933; selection-bar Tags for
-Solutions and Cases by MEP-933 (`selectionTags: true`); SL-14.7 Export Solutions
+every module (one shared rule: the module has a Tag field and the user may edit); SL-14.7 Export Solutions
 and Export Cases by MEP-968 (`2ece36de`, merged by `8c1c455b`). Evidence:
 both list configs, `inventory-manage-tags.spec.ts` and
 `inventory-selection-tags-filter.spec.ts`.

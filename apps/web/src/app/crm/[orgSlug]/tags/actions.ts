@@ -2,7 +2,7 @@
 
 import type { Tag } from "@crm/core/records";
 import { revalidatePath } from "next/cache";
-import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
+import { requireActionPermission } from "@/lib/access/action-guard";
 import { toActionState } from "@/lib/action";
 import { getTagService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ExportJob, TransferModule } from "@crm/core";
+import { exportableFields } from "@crm/core/transfer/mapping";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "@/components/ui/toast";
@@ -42,9 +43,10 @@ export function ExportLauncher({
   );
   const fields = useMemo(
     () =>
-      (moduleQuery.data?.fields ?? [])
-        .filter((field) => field.views.view)
-        .map((field) => ({ apiName: field.apiName, label: adapter.getFieldLabel(module, field) })),
+      exportableFields(moduleQuery.data?.fields ?? []).map((field) => ({
+        apiName: field.apiName,
+        label: adapter.getFieldLabel(module, field),
+      })),
     [moduleQuery.data, adapter, module],
   );
   const views = useMemo(
