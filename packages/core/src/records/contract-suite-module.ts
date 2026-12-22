@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FieldValue, RecordInput } from "./contract";
 
 export type RecordServiceContractSystemFields = {
@@ -556,10 +557,15 @@ export const productsRecordServiceContractModule: RecordServiceContractModuleDef
   singularLabel: "Product",
   pluralLabel: "Products",
   expectedFieldCount: 32,
-  buildMinimalValidInput: (extra = {}) => ({ Product_Name: "Example product", ...extra }),
+  // Product Name is unique (reference metadata), so every contract product gets its own name and
+  // the filter marker lives in Product Code, which several products may share.
+  buildMinimalValidInput: (extra = {}) => ({
+    Product_Name: `Example product ${randomUUID()}`,
+    ...extra,
+  }),
   systemFields: leadsSystemFields,
   filterMarker: {
-    field: "Product_Name",
+    field: "Product_Code",
     sample: "Contract sample",
     updated: "Contract updated",
     tenantOther: "Other tenant",

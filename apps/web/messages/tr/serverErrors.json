@@ -106,6 +106,7 @@
     "requiredField": "Bu alan zorunludur.",
     "invalidEmail": "Geçerli bir e-posta adresi girin.",
     "coordinateRange": "-{limit} ile {limit} arasında bir değer girin.",
-    "parentAccountLoop": "Bir firma kendisinin ya da kendi üst firmalarının üst firması olamaz."
+    "parentAccountLoop": "Bir firma kendisinin ya da kendi üst firmalarının üst firması olamaz.",
+    "duplicateProductName": "Bu adla bir ürün zaten var."
   }
 }

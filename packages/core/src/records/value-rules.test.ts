@@ -123,3 +123,28 @@ describe("account hierarchy", () => {
     expect(moved.fields.Parent_Account).toMatchObject({ id: other.id });
   });
 });
+
+describe("product name", () => {
+  it("refuses a new or renamed product with another product's name, any letter case", async () => {
+    const service = make();
+    const name = `Valve ${randomUUID()}`;
+    const first = await service.create("Products", { Product_Name: name });
+    const message = "A product with this name already exists.";
+    expect(
+      await fieldError(
+        service.create("Products", { Product_Name: name.toUpperCase() }),
+        "Product_Name",
+      ),
+    ).toBe(message);
+    const second = await service.create("Products", { Product_Name: `${name} B` });
+    expect(
+      await fieldError(
+        service.update("Products", second.id, { Product_Name: name }),
+        "Product_Name",
+      ),
+    ).toBe(message);
+    // Saving a product with its own unchanged name is never refused.
+    const same = await service.update("Products", first.id, { Product_Name: name });
+    expect(same.fields.Product_Name).toBe(name);
+  });
+});

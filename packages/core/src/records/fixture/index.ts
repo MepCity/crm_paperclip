@@ -15,6 +15,7 @@ import {
 } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
+import { foldCase } from "../../text";
 import {
   type ChildLevelResolver,
   createRecordAccessChecker,
@@ -1034,6 +1035,26 @@ export function createFixtureRecordService(
       );
   };
   /** New work belongs to the contact, account or deal, never to the closed lead. */
+  /**
+   * Product Name is unique in the reference metadata (A7-6): a new or renamed product may not take
+   * another product's name. Names already shared before this rule stay editable.
+   */
+  const assertUniqueProductName = (module: string, id: string | undefined, input: RecordInput) => {
+    if (module !== "Products" || typeof input.Product_Name !== "string") return;
+    const key = foldCase(input.Product_Name.trim());
+    const records = moduleStore("Products").records;
+    const current = id === undefined ? undefined : records.get(id)?.fields.Product_Name;
+    if (typeof current === "string" && foldCase(current.trim()) === key) return;
+    for (const [otherId, record] of records) {
+      const name = record.fields.Product_Name;
+      if (otherId !== id && typeof name === "string" && foldCase(name.trim()) === key)
+        throw new ValidationError({
+          Product_Name: [
+            errorText("duplicateProductName", "A product with this name already exists."),
+          ],
+        });
+    }
+  };
   /** An account may not be its own parent, directly or through its own child accounts. */
   const assertNoParentLoop = (module: string, id: string, input: RecordInput) => {
     if (module !== "Accounts" || !Object.hasOwn(input, "Parent_Account")) return;
@@ -2764,6 +2785,7 @@ export function createFixtureRecordService(
         bundle.managedFields,
       );
       validateValueRules(normalized, bundle.metadata.fields);
+      assertUniqueProductName(module, undefined, normalized);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
@@ -2820,6 +2842,7 @@ export function createFixtureRecordService(
       );
       validateValueRules(normalized, bundle.metadata.fields, recordFor(module, id).fields);
       assertNoParentLoop(module, id, normalized);
+      assertUniqueProductName(module, id, normalized);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);

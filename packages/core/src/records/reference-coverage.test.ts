@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
@@ -93,9 +94,13 @@ const NAMES: Record<string, RecordInput> = {
   Products: { Product_Name: "P" },
 };
 
-/** A deal needs an account of its own. */
+/** A deal needs an account of its own; every product needs a name of its own (unique field). */
 const linked = (module: string, input: RecordInput, ids: Record<string, string>): RecordInput =>
-  module === "Deals" ? { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") } : input;
+  module === "Deals"
+    ? { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") }
+    : module === "Products"
+      ? { ...input, Product_Name: `P ${randomUUID()}` }
+      : input;
 
 async function scene() {
   org++;

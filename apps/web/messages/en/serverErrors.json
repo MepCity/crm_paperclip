@@ -106,6 +106,7 @@
     "requiredField": "This field is required.",
     "invalidEmail": "Enter a valid e-mail address.",
     "coordinateRange": "Enter a value between -{limit} and {limit}.",
-    "parentAccountLoop": "An account cannot be its own parent or the parent of its parent accounts."
+    "parentAccountLoop": "An account cannot be its own parent or the parent of its parent accounts.",
+    "duplicateProductName": "A product with this name already exists."
   }
 }
