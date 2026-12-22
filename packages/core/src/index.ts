@@ -46,6 +46,7 @@ export {
   type InvitationPreview,
   listInvitations,
   listMembers,
+  listOrganizationIds,
   listOrganizationsForUser,
   type Member,
   type Organization,

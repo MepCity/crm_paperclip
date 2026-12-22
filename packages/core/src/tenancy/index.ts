@@ -6,7 +6,7 @@ import { buildAccessSnapshot } from "../access/evaluate";
 import { bumpAccessVersion, rootRoleId, systemProfileId } from "../access/seed";
 import { loadAccessData } from "../access/store";
 import { requireUser, type SessionUser } from "../auth";
-import { getDb } from "../database";
+import { getDb, getReservedDb } from "../database";
 import {
   ConflictError,
   ForbiddenError,
@@ -185,7 +185,26 @@ export async function withOrg<T>(
     return turn;
   }
   // A different organisation never shares a connection: `app.org_id` scopes row security.
-  return getDb().transaction(async (tx) => {
+  return topLevel(getDb(), ctx, work);
+}
+
+/**
+ * `withOrg` in a transaction of its own on a reserved connection, for work that record writes
+ * wait for (ADR 0020). `work` must not wait for a record write.
+ */
+export function withReservedOrg<T>(
+  ctx: OrgContext,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return orgFrames.exit(() => topLevel(getReservedDb(), ctx, work));
+}
+
+function topLevel<T>(
+  db: ReturnType<typeof getDb>,
+  ctx: OrgContext,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.org_id', ${ctx.orgId}, true)`);
     return runInFrame(tx, ctx.orgId, work);
   });
@@ -249,6 +268,12 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
       .orderBy(schema.users.name, schema.users.id);
     return rows.map((row) => ({ ...row, role: row.role as OrgRole }));
   });
+}
+
+/** Every organization's id, for start-up work of the server process itself. */
+export async function listOrganizationIds(): Promise<string[]> {
+  const rows = await getDb().select({ id: schema.organizations.id }).from(schema.organizations);
+  return rows.map((row) => row.id);
 }
 
 /** The member an organization was created by; null for organizations stored without one. */
