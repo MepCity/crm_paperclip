@@ -21,4 +21,20 @@ test("module addresses redirect and unknown ones answer 404", async ({ page }) =
   }
   for (const missing of ["unknown", "tab/Unknown", "tab/Unknown/list", "settings/unknown"])
     expect((await status(missing)).status, missing).toBe(404);
+  const unknownId = "00000000-0000-4000-8000-000000000000";
+  for (const section of [
+    "roles",
+    "profiles",
+    "review-processes",
+    "cadences",
+    "webforms",
+    "workflow-rules",
+    "assignment-rules",
+    "commandcenter/journey-builder",
+  ])
+    for (const id of ["nope", unknownId]) {
+      const missing = `settings/${section}/${id}`;
+      expect((await status(missing)).status, missing).toBe(404);
+    }
+  expect((await status("tab/Visits/nope")).status).toBe(404);
 });

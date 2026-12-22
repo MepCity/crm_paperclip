@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
@@ -15,6 +16,7 @@ export default async function WorkflowRuleDetailPage({
   const { orgSlug, ruleId } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   const result = await readWorkflowRule(createAutomationPort(), ctx, ruleId);
+  if (!result.ok && result.error.code === "not_found") notFound();
 
   return (
     <>
