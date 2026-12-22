@@ -31,12 +31,14 @@ import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
+import { toast } from "@/components/ui/toast";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { CallCreateDialog } from "@/modules/calls/calls-create-control";
 import { MeetingInformationDialog } from "@/modules/meetings/meeting-information-dialog";
+import { CalendarImportDialog } from "./calendar-import-dialog";
 import {
   CALENDAR_KINDS,
   CALENDAR_MODULE,
@@ -56,6 +58,7 @@ import {
   visibleRange,
   wallTime,
 } from "./calendar-model";
+import { exportOwnMeetings } from "./calendar-transfer";
 import { minuteOfTime } from "./preferences";
 import "./calendar.css";
 
@@ -116,6 +119,21 @@ export function CalendarScreen({
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  async function exportCalendar() {
+    setOptionsOpen(false);
+    try {
+      const file = await exportOwnMeetings(service, window.location.hostname);
+      const url = URL.createObjectURL(new Blob([file], { type: "text/calendar;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "calendar.ics";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast({ variant: "danger", title: t("modules.calendar.exportFailed") });
+    }
+  }
   /** Where a saved move put an item, shown until the calendar is read again. */
   const [moved, setMoved] = useState<Record<string, { start: string; end: string }>>({});
 
@@ -568,6 +586,23 @@ export function CalendarScreen({
                 <Button
                   variant="ghost"
                   className="justify-start"
+                  onPress={() => {
+                    setOptionsOpen(false);
+                    setImportOpen(true);
+                  }}
+                >
+                  {t("modules.calendar.import")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  onPress={() => void exportCalendar()}
+                >
+                  {t("modules.calendar.export")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
                   onPress={() => router.push(`/crm/${orgSlug}/settings/calendar-booking`)}
                 >
                   {t("shell.calendar-booking")}
@@ -894,6 +929,14 @@ export function CalendarScreen({
           }}
         />
       )}
+      <CalendarImportDialog
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => void refresh()}
+        service={service}
+        ownerId={userId}
+        timeZone={timeZone}
+      />
       {settingsOpen && (
         <CalendarSettingsDialog
           value={preferences}

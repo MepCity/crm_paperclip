@@ -316,7 +316,19 @@
     "dayItems": "Activities on {day}",
     "noOverdue": "No overdue activities.",
     "notice": "Calendar notice",
-    "settingsFailed": "Calendar settings could not be saved. Try again."
+    "settingsFailed": "Calendar settings could not be saved. Try again.",
+    "import": "Import",
+    "export": "Export",
+    "importTitle": "Import calendar",
+    "importHint": "Choose an iCalendar (.ics) file of at most 1 MB. Its events become your meetings; events you already have are skipped.",
+    "importFile": "Calendar file",
+    "importTooLarge": "The file is larger than 1 MB.",
+    "importNotCalendar": "This is not an iCalendar file.",
+    "importTooMany": "The file has more than 500 events.",
+    "importFound": "{count, plural, one {# event found.} other {# events found.}}",
+    "importRun": "Import",
+    "importDone": "{created} added, {skipped} already in your calendar, {failed} could not be added.",
+    "exportFailed": "Your meetings could not be exported."
   },
   "setup": {
     "setup": "Setup",
