@@ -1,10 +1,35 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
+import { RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
+import type { OrgContext } from "../../tenancy/types";
 import type { RecordHistoryEvent } from "../history";
+import type {
+  RecordMoves,
+  RecordSet,
+  RecordWriteEvent,
+  RecordWriteObserver,
+} from "../write-observer";
 import type { fixtureHistoryReader } from "./history-read";
 import type { FixtureModuleStore } from "./hooks";
 import type { ModuleKanbanState } from "./kanban-views";
 import type { DeletionManifest } from "./recycle-bin";
+
+/**
+ * What the write observers still have to hear about one commit. Stored in that commit, so a
+ * crash cannot lose it; removed once the observers are done.
+ */
+export interface PendingWrites {
+  id: string;
+  actor: OrgContext;
+  writes: readonly RecordWriteEvent[];
+  deletions: readonly RecordSet[];
+  /** Absent in entries stored before restores were announced. */
+  restored?: readonly RecordSet[];
+  /** False while the records wait for their approval request; they are locked until then. */
+  submitted: boolean;
+  /** Failed deliveries to `afterWrite` and `afterDelete`. */
+  attempts: number;
+}
 
 /** Everything a write may change. Commits replace these collections, never edit them in place. */
 export interface RecordState {
@@ -13,12 +38,18 @@ export interface RecordState {
   sequence: number;
   deletions: Map<string, DeletionManifest>;
   kanban: Map<string, ModuleKanbanState>;
+  events: Map<string, PendingWrites>;
+}
+
+interface Notice {
+  observer: RecordWriteObserver;
+  entry: PendingWrites;
 }
 
 export interface RecordUnit {
   state: RecordState;
   open: boolean;
-  deferred: (() => Promise<void>)[];
+  notice?: Notice;
 }
 
 /** Durable side of one organization's store (ADR 0020); absent in the pure in-memory adapter. */
@@ -26,23 +57,46 @@ export interface StorePersistence {
   units: AsyncLocalStorage<RecordUnit>;
   /** Resolves only after the change is durable. */
   commit(before: RecordState, after: RecordState): Promise<void>;
+  /** Runs `work` while no other process can commit; only from the store's own write queue. */
+  exclusively<T>(work: () => Promise<T>): Promise<T>;
   /** Whether memory can no longer be trusted to match the database after this failure. */
   outdated(error: unknown): boolean;
   reload(): Promise<RecordState>;
+  /** The application's observer for writes whose own service is gone (after a restart). */
+  observer(actor: OrgContext): RecordWriteObserver | undefined;
+  /** Runs observers outside the caller's transaction and unit. */
+  detached<T>(work: () => T): T;
 }
 
-export interface CompletedUnit<T> {
-  result: T;
-  before: RecordState;
-  after: RecordState;
-  /** Work that had to wait for the commit (write observers). */
-  deferred: readonly (() => Promise<void>)[];
+const movesOf = (entry: PendingWrites): RecordMoves => ({
+  deleted: entry.deletions,
+  restored: entry.restored ?? [],
+});
+
+const DELIVERY_ATTEMPTS = 10;
+const RETRY_MS = 5_000;
+const LONGEST_RETRY_MS = 300_000;
+
+/** `before` with the id counters of `after`: an id that was given out is never given out again. */
+export function undone(before: RecordState, after: RecordState): RecordState {
+  const modules = new Map(before.modules);
+  for (const [name, store] of after.modules) {
+    const prior = before.modules.get(name);
+    if (prior === store) continue;
+    modules.set(name, {
+      ...(prior ?? { records: new Map() }),
+      nextId: store.nextId,
+      ...(store.nextAutoNumber === undefined ? {} : { nextAutoNumber: store.nextAutoNumber }),
+    });
+  }
+  return { ...before, modules, sequence: after.sequence };
 }
 
 /**
  * One organization's record state. Without persistence a write runs synchronously on the state.
  * With it, writes queue up one at a time: each works on its own copy, is stored, and only then
- * becomes visible, so a failed store leaves nothing to undo and readers never see it.
+ * becomes visible, so a failed store leaves nothing to undo and readers never see it. The
+ * observer's `submit` also runs before the change becomes visible and before the next write.
  */
 export class FixtureStore {
   schema?: InMemorySchemaCoordinator;
@@ -53,6 +107,9 @@ export class FixtureStore {
   stale = false;
   private committed: RecordState;
   private tail: Promise<unknown> = Promise.resolve();
+  private delivering = new Set<string>();
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private retryMs = RETRY_MS;
 
   constructor(
     state: RecordState,
@@ -99,36 +156,83 @@ export class FixtureStore {
     this.current.kanban = value;
   }
 
-  /** Runs one synchronous write; with persistence the promise resolves after the commit. */
-  transact<T>(work: () => T): T | Promise<T> {
-    if (!this.persistence || this.unit()) return work();
-    return this.run(work).then((unit) => unit.result);
+  get events() {
+    return this.current.events;
+  }
+  set events(value) {
+    this.current.events = value;
   }
 
-  /** Runs several writes as one commit. Undefined inside another unit and without persistence. */
-  startUnit<T>(work: () => Promise<T>): Promise<CompletedUnit<T>> | undefined {
+  /** Whether the record's write, delete or restore still waits for its approval request. */
+  awaitsApproval(recordId: string): boolean {
+    for (const entry of this.current.events.values())
+      if (
+        !entry.submitted &&
+        (entry.writes.some((write) => write.record.id === recordId) ||
+          [...entry.deletions, ...(entry.restored ?? [])].some((set) => set.ids.includes(recordId)))
+      )
+        return true;
+    return false;
+  }
+
+  /**
+   * Tells the observer about writes, deletes and restores of the running commit, once they are
+   * stored. False without persistence: then the caller notifies it.
+   */
+  announce(
+    observer: RecordWriteObserver,
+    actor: OrgContext,
+    writes: readonly RecordWriteEvent[],
+    { deleted, restored }: RecordMoves,
+  ): boolean {
+    const unit = this.unit();
+    if (!unit) return false;
+    if (unit.notice && unit.notice.observer !== observer)
+      throw new Error("The writes of one commit report to one observer.");
+    const { orgId, orgSlug, orgName, userId, role, timeZone } = actor;
+    const entry = unit.notice?.entry ?? {
+      id: crypto.randomUUID(),
+      actor: { orgId, orgSlug, orgName, userId, role, ...(timeZone ? { timeZone } : {}) },
+      writes: [],
+      deletions: [],
+      restored: [],
+      submitted: true,
+      attempts: 0,
+    };
+    unit.notice = {
+      observer,
+      entry: {
+        ...entry,
+        writes: [...entry.writes, ...writes],
+        deletions: [...entry.deletions, ...deleted],
+        restored: [...(entry.restored ?? []), ...restored],
+        submitted: entry.submitted && !observer.submit,
+      },
+    };
+    return true;
+  }
+
+  /**
+   * Runs one synchronous write; with persistence the promise resolves after the commit. `work`
+   * runs again when another process wrote first.
+   */
+  transact<T>(work: () => T): T | Promise<T> {
+    if (!this.persistence || this.unit()) return work();
+    return this.run(work);
+  }
+
+  /**
+   * Runs several writes as one commit; like `transact`, `work` can run again. Undefined inside
+   * another unit and without persistence.
+   */
+  startUnit<T>(work: () => Promise<T>): Promise<T> | undefined {
     if (!this.persistence || this.unit()) return undefined;
     return this.run(work);
   }
 
-  /** Inside a unit: postpones `work` until the commit and returns true. */
-  defer(work: () => Promise<void>): boolean {
-    const unit = this.unit();
-    unit?.deferred.push(work);
-    return unit !== undefined;
-  }
-
-  /** Loads the stored state again, after every queued write. */
+  /** Loads the stored state again if needed and finishes what a crash or an outage left open. */
   refresh(): Promise<void> {
-    return this.exclusive(async () => {
-      if (this.stale) await this.reload();
-    });
-  }
-
-  private async reload(): Promise<void> {
-    if (!this.persistence) return;
-    this.committed = await this.persistence.reload();
-    this.stale = false;
+    return this.exclusive(() => this.prepare());
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
@@ -137,31 +241,184 @@ export class FixtureStore {
     return result;
   }
 
-  private run<T>(work: () => T | Promise<T>): Promise<CompletedUnit<T>> {
+  private async prepare(): Promise<void> {
+    const { persistence } = this;
+    if (!persistence) return;
+    if (this.stale) {
+      this.committed = await persistence.reload();
+      this.stale = false;
+    }
+    for (const entry of [...this.committed.events.values()]) {
+      if (this.delivering.has(entry.id)) continue;
+      const observer = persistence.observer(entry.actor);
+      if (!observer) continue;
+      if (!entry.submitted) {
+        try {
+          await persistence.detached(async () => observer.submit?.(entry.writes, movesOf(entry)));
+          const events = new Map(this.committed.events).set(entry.id, {
+            ...entry,
+            submitted: true,
+          });
+          const next = { ...this.committed, events };
+          await persistence.commit(this.committed, next);
+          this.committed = next;
+        } catch (error) {
+          // Another process may just be finishing the same writes; that is not worth a log line.
+          if (!(error instanceof RecordsChangedError))
+            console.error("Stored record writes are still waiting for approval", error);
+          this.scheduleRetry();
+          if (!persistence.outdated(error)) continue;
+          this.stale = true;
+          return;
+        }
+      }
+      // Not awaited: these observers write records, and that waits for this turn to end.
+      this.delivering.add(entry.id);
+      void this.deliver(entry.id, observer);
+    }
+  }
+
+  /** After a commit with an unknown or refused outcome; on failure the next use tries again. */
+  private async reload(): Promise<void> {
+    this.stale = true;
+    await this.prepare().catch((error) => console.error("Record state was not reloaded", error));
+  }
+
+  private scheduleRetry(): void {
+    if (this.retry) return;
+    this.retry = setTimeout(() => {
+      this.retry = undefined;
+      this.refresh().catch(() => this.scheduleRetry());
+    }, this.retryMs);
+    this.retry.unref?.();
+    this.retryMs = Math.min(this.retryMs * 2, LONGEST_RETRY_MS);
+  }
+
+  private async run<T>(work: () => T | Promise<T>): Promise<T> {
     const { persistence } = this;
     if (!persistence) throw new Error("A record unit needs persistence.");
-    return this.exclusive(async () => {
-      if (this.stale) await this.reload();
-      const before = { ...this.committed };
-      const unit: RecordUnit = { state: { ...before }, open: true, deferred: [] };
-      let result: T;
+    const { result, notice } = await this.exclusive(async () => {
+      await this.prepare();
       try {
-        result = await persistence.units.run(unit, async () => work());
-      } finally {
-        // A stray continuation must not write into a finished unit.
-        unit.open = false;
-      }
-      try {
-        await persistence.commit(before, unit.state);
+        return await this.commit(persistence, work);
       } catch (error) {
-        if (persistence.outdated(error)) {
-          this.stale = true;
-          await this.reload().catch(() => undefined);
-        }
-        throw error;
+        if (!(error instanceof RecordsChangedError)) throw error;
+        // Another process was faster: once more on its data, while it cannot write.
+        return persistence.exclusively(async () => {
+          await this.reload();
+          if (this.stale) throw error;
+          return this.commit(persistence, work);
+        });
       }
-      this.committed = unit.state;
-      return { result, before, after: { ...unit.state }, deferred: unit.deferred };
     });
+    if (notice) await this.deliver(notice.entry.id, notice.observer);
+    return result;
+  }
+
+  private async commit<T>(
+    persistence: StorePersistence,
+    work: () => T | Promise<T>,
+  ): Promise<{ result: T; notice: Notice | undefined }> {
+    const before = { ...this.committed };
+    const unit: RecordUnit = { state: { ...before }, open: true };
+    let result: T;
+    try {
+      result = await persistence.units.run(unit, async () => work());
+    } finally {
+      // A stray continuation must not write into a finished unit.
+      unit.open = false;
+    }
+    const { state, notice } = unit;
+    if (notice) state.events = new Map(state.events).set(notice.entry.id, notice.entry);
+    try {
+      await persistence.commit(before, state);
+    } catch (error) {
+      if (error instanceof RecordsChangedError) this.stale = true;
+      else if (persistence.outdated(error)) await this.reload();
+      throw error;
+    }
+    if (notice) this.delivering.add(notice.entry.id);
+    if (notice && !notice.entry.submitted) await this.submit(before, state, notice);
+    else this.committed = state;
+    return { result, notice };
+  }
+
+  /** The fail-closed step of a stored commit: publishes it, or undoes it and throws. */
+  private async submit(
+    before: RecordState,
+    after: RecordState,
+    { observer, entry }: Notice,
+  ): Promise<void> {
+    const { persistence } = this;
+    if (!persistence) return;
+    try {
+      await persistence.detached(async () => observer.submit?.(entry.writes, movesOf(entry)));
+      const events = new Map(after.events).set(entry.id, { ...entry, submitted: true });
+      this.committed = { ...after, events };
+      return;
+    } catch (refusal) {
+      const next = undone(before, after);
+      try {
+        await persistence.commit(after, next);
+        this.committed = next;
+      } catch (error) {
+        console.error("A refused record write was not undone", error);
+        if (persistence.outdated(error)) await this.reload();
+        else this.committed = after;
+        const left = this.committed.events.get(entry.id);
+        if (!this.stale && !left) {
+          // Another process has submitted and finished these writes; otherwise the undo arrived.
+          if (error instanceof RecordsChangedError) return;
+          this.delivering.delete(entry.id);
+          throw refusal;
+        }
+        if (!this.stale && left?.submitted) return;
+        // Still stored and locked; the retry submits it instead of leaving it without a request.
+        this.delivering.delete(entry.id);
+        this.scheduleRetry();
+        throw new RecordLockedForApprovalError(
+          "The change is saved but stays locked until its approval request can be submitted.",
+        );
+      }
+      this.delivering.delete(entry.id);
+      throw refusal;
+    }
+  }
+
+  /**
+   * Tells the observers about a visible commit, then forgets the entry. Never throws. The caller
+   * has put the id in `delivering`.
+   */
+  private async deliver(id: string, observer: RecordWriteObserver): Promise<void> {
+    const { persistence } = this;
+    const entry = this.committed.events.get(id);
+    try {
+      if (!persistence || !entry?.submitted) return;
+      let failed = false;
+      const attempt = async (work: () => Promise<void> | undefined) => {
+        try {
+          await persistence.detached(async () => work());
+        } catch (error) {
+          failed = true;
+          console.error("Record write observer failed", error);
+        }
+      };
+      for (const write of entry.writes) await attempt(() => observer.afterWrite(write));
+      for (const deletion of entry.deletions) await attempt(() => observer.afterDelete?.(deletion));
+      const attempts = entry.attempts + 1;
+      await this.run(() => {
+        const events = new Map(this.events);
+        if (!events.delete(id)) return;
+        if (failed && attempts < DELIVERY_ATTEMPTS) events.set(id, { ...entry, attempts });
+        this.events = events;
+      });
+      if (failed) this.scheduleRetry();
+      else this.retryMs = RETRY_MS;
+    } catch (error) {
+      console.error("Record write delivery was not completed", error);
+      this.scheduleRetry();
+    } finally {
+      this.delivering.delete(id);
+    }
   }
 }

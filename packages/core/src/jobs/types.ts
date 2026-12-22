@@ -92,6 +92,9 @@ export interface JobQueue {
   succeed(fence: JobFence): Promise<boolean>;
   fail(fence: JobFence, failure: JobFailure): Promise<boolean>;
   cancel(fence: JobFence): Promise<boolean>;
+  /** Final failures whose domain row does not show them yet. Durable queues only. */
+  unsettledFailures?(limit: number): Promise<Job[]>;
+  settle?(job: Job): Promise<void>;
 }
 
 export class JobContractError extends Error {

@@ -31,6 +31,7 @@ describe("record port type boundary", () => {
       "baselineLayoutId",
       "campaignMemberStatuses",
       "computeLineItemTotals",
+      "fieldFractionDigits",
       "findTax",
       "isJsonArray",
       "isJsonObject",

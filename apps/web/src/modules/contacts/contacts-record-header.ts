@@ -22,7 +22,12 @@ export function contactsRecordHeaderIdentity(
   const name =
     text("Full_Name") || [text("First_Name"), text("Last_Name")].filter(Boolean).join(" ");
   const salutation = text("Salutation");
-  const title = [salutation === "-None-" ? "" : salutation, name].filter(Boolean).join(" ");
+  // The stored full name already starts with the salutation; a name built from parts does not.
+  const prefix =
+    salutation === "-None-" || name === salutation || name.startsWith(`${salutation} `)
+      ? ""
+      : salutation;
+  const title = [prefix, name].filter(Boolean).join(" ");
   const subtitle = contactLookupName(record.fields.Account_Name);
   if (!subtitle) return { title };
   const rawRef = record.fields.Account_Name;

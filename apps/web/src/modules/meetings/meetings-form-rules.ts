@@ -1,5 +1,5 @@
 import type { FieldValue, ModuleMetadata } from "@crm/core/records";
-import type { FormRules } from "@/components/records/form/form-model";
+import type { FormDefaultsContext, FormRules } from "@/components/records/form/form-model";
 import { addHours, nextFullHour } from "@/lib/records/datetime-parts";
 import { MEETING_PARTICIPANT_MODULES } from "@/lib/records/meeting-participants";
 
@@ -33,10 +33,10 @@ export const MEETINGS_FORM_OMITTED_FIELDS = [
  * session through `rules.owner`.
  */
 export function buildMeetingsFormDefaults(
-  _metadata?: ModuleMetadata,
-  now: Date = new Date(),
+  _metadata: ModuleMetadata | undefined,
+  { timeZone, now }: FormDefaultsContext,
 ): Record<string, FieldValue> {
-  const start = nextFullHour(now);
+  const start = nextFullHour(timeZone, now);
   return {
     Event_Title: MEETINGS_FORM_TITLE_DEFAULT,
     Meeting_Venue__s: MEETINGS_FORM_VENUE_DEFAULT,
@@ -53,5 +53,4 @@ export const meetingsFormRules: FormRules = {
   ranges: [{ start: "Start_DateTime", end: "End_DateTime" }],
   allDay: { flag: "All_day", fields: ["Start_DateTime", "End_DateTime"] },
   participantModules: { Participants: MEETING_PARTICIPANT_MODULES },
-  laterModuleFields: { Recurring_Activity: "P3" },
 };

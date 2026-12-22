@@ -48,6 +48,17 @@ describe("parentActivityCriteria", () => {
       value: { module, id: "7" },
     });
   });
+  it("adds one condition per child record", () => {
+    expect(
+      parentActivityCriteria("Accounts", "7", [{ module: "Deals", id: "9", name: "D" }]),
+    ).toEqual({
+      groupOperator: "or",
+      group: [
+        { field: "What_Id", comparator: "equal", value: { module: "Accounts", id: "7" } },
+        { field: "What_Id", comparator: "equal", value: { module: "Deals", id: "9" } },
+      ],
+    });
+  });
   it("returns null elsewhere", () => {
     expect(parentActivityCriteria("Tasks", "1")).toBeNull();
   });

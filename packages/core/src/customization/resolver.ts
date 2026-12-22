@@ -166,6 +166,7 @@ export function resolveEffectiveModule(
         picklist,
         lookup,
         acceptsJsonArray,
+        decimalPlaces,
       } = field;
       fields.push({
         id,
@@ -182,6 +183,7 @@ export function resolveEffectiveModule(
         ...(picklist !== undefined ? { picklist } : {}),
         ...(lookup ? { lookup } : {}),
         ...(acceptsJsonArray !== undefined ? { acceptsJsonArray } : {}),
+        ...(decimalPlaces !== undefined ? { decimalPlaces } : {}),
       });
     }
   }

@@ -1,5 +1,9 @@
 # Ephemeral worker skeleton
 
+> Scheduled work does not run here. The durable PostgreSQL queue and its worker run inside the web
+> server (`apps/web/src/server/automation`); ADR 0010 "Implementation" says why. This package only
+> keeps the bootstrap for a later separate process.
+
 This slice implements ADR 0010 direction A behind `@crm/core/jobs`. It adds no
 PostgreSQL driver, schema, migrations, role grants, provider connection or real
 mail handler. ADR 0002 acceptance and separate persistence review remain required.

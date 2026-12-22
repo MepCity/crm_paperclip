@@ -1,3 +1,4 @@
+import { type FormatOptions, formatNumberInput, numberSeparators } from "@crm/core/format";
 import type { FieldValue } from "@crm/core/records";
 
 /** Sub-fields joined for composite address display (excludes coordinates). */
@@ -63,4 +64,22 @@ export function formatCompositeAddress(
       addressSubfieldApiName(parentApiName, suffix),
     );
   return formatCompositeAddressFromFieldList(fields, apiNames);
+}
+
+/**
+ * Text of a `…Coordinates` row. The pair is stored only as latitude and longitude, so the row is
+ * derived; null for any other field and while neither part is set.
+ */
+export function coordinatesText(
+  apiName: string,
+  fields: Readonly<Record<string, FieldValue | undefined>>,
+  format: FormatOptions,
+): string | null {
+  const prefix = /^(|.+_)Coordinates$/.exec(apiName)?.[1];
+  if (prefix === undefined) return null;
+  const parts = COMPOSITE_ADDRESS_COORDINATE_SUFFIXES.map((suffix) => fields[prefix + suffix]);
+  if (!parts.some((part) => typeof part === "number")) return null;
+  return parts
+    .map((part) => (typeof part === "number" ? formatNumberInput(part, format) : "-"))
+    .join(numberSeparators(format).decimal === "," ? "; " : ", ");
 }

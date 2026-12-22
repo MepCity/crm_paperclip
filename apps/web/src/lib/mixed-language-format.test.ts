@@ -68,8 +68,8 @@ describe("mixed language × organization format matrix", () => {
       expect(formatRelativeTime(fiveMinAgo, now, options)).toBe("5 dakika önce");
 
       // Workqueue overdue label uses UI translation
-      expect(overdueLabel("2026-10-24", now, t)).toBe("1 gün geç");
-      expect(overdueLabel("2026-10-22", now, t)).toBe("3 gün geç");
+      expect(overdueLabel("2026-10-24", "2026-10-25", t)).toBe("1 gün geç");
+      expect(overdueLabel("2026-10-22", "2026-10-25", t)).toBe("3 gün geç");
 
       // UI relative term "Today" resolves to "Bugün"
       expect(t("modules.home.today")).toBe("Bugün");
@@ -130,8 +130,8 @@ describe("mixed language × organization format matrix", () => {
       expect(formatRelativeTime(fiveMinAgo, now, options)).toBe("5 minutes ago");
 
       // Workqueue overdue label in English
-      expect(overdueLabel("2026-10-24", now, t)).toBe("Late by 1 day");
-      expect(overdueLabel("2026-10-22", now, t)).toBe("Late by 3 days");
+      expect(overdueLabel("2026-10-24", "2026-10-25", t)).toBe("Late by 1 day");
+      expect(overdueLabel("2026-10-22", "2026-10-25", t)).toBe("Late by 3 days");
 
       // UI relative term "Today" resolves to "Today"
       expect(t("modules.home.today")).toBe("Today");

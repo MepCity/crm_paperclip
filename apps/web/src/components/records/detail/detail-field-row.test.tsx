@@ -46,7 +46,7 @@ test.each<{
   { dataType: "text", value: "Example company", text: "Example company" },
   { dataType: "integer", value: 42, text: "42" },
   { dataType: "double", value: 12.5, text: "12.5" },
-  { dataType: "currency", value: 99.5, text: "99.5" },
+  { dataType: "currency", value: 99.5, text: "TRY 99.50" },
   { dataType: "phone", value: "555-0100", text: "555-0100" },
   { dataType: "ownerlookup", value: "owner-1", text: "Test Owner" },
   { dataType: "picklist", value: "web", text: "Web form" },

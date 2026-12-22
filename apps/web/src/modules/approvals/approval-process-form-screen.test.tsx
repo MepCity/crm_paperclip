@@ -1,60 +1,165 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
-import * as api from "./api";
+import { stubServer } from "@/test/server";
 import { ApprovalProcessFormScreen } from "./approval-process-form-screen";
+import { PROCESS_MODULES } from "./modules";
+import { ReviewProcessFormScreen } from "./review-process-form-screen";
+import { testProcess } from "./test-process";
+import type { ApprovalProcess } from "./types";
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
-}));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
 
-vi.mock("@/lib/api/client/hooks", () => ({
-  useUsers: () => ({ data: [] }),
-}));
+const PATH = "/crm/v2.1/settings/approval_processes";
+const GROUP = "22222222-2222-4222-8222-222222222222";
 
-vi.mock("./api", () => ({
-  createApprovalProcess: vi.fn(),
-  fetchApprovalProcess: vi.fn(),
-  updateApprovalProcess: vi.fn(),
-}));
-
-const listGroups = vi.fn();
-vi.mock("../settings-access/api", () => ({
-  createAccessClient: () => ({ listGroups }),
-}));
-
-describe("ApprovalProcessFormScreen group approvers (MEP-1518)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+/** Only the network is replaced: the screen brings its own hooks and providers. */
+function serve(stored?: ApprovalProcess) {
+  return stubServer({
+    [`GET ${PATH}/actions/options`]: () => ({
+      users: [{ id: "user-1", name: "Ada Admin", email: "ada@example.test" }],
+      roles: [{ id: "11111111-1111-4111-8111-111111111111", name: "Sales Manager" }],
+      groups: [{ id: GROUP, name: "Finance" }],
+    }),
+    [`GET ${PATH}/process-1`]: () => stored,
+    [`POST ${PATH}`]: (call) => ({ ...testProcess(), ...(call.body as object) }),
+    [`PATCH ${PATH}/process-1`]: (call) => ({ ...testProcess(), ...(call.body as object) }),
+    "POST /crm/v2.1/settings/review_processes": (call) => call.body,
   });
+}
+const saved = (server: ReturnType<typeof serve>, method = "POST") =>
+  server.calls.find((call) => call.method === method)?.body as Record<string, unknown>;
+const save = () => screen.getByRole("button", { name: "Save" });
 
-  afterEach(() => {
-    cleanup();
-  });
+afterEach(() => {
+  cleanup();
+  push.mockClear();
+  vi.unstubAllGlobals();
+});
 
-  it("picks real groups by id instead of storing a placeholder ref", async () => {
+describe("process form", () => {
+  it("creates a process with conditions, two steps and field updates", async () => {
     const user = userEvent.setup();
-    listGroups.mockResolvedValue([
-      { id: "11111111-1111-4111-8111-111111111111", name: "Satış Yöneticileri", members: [] },
-      { id: "22222222-2222-4222-8222-222222222222", name: "Finans", members: [] },
-    ]);
-    vi.mocked(api.createApprovalProcess).mockResolvedValue({} as never);
-
+    const server = serve();
     render(<ApprovalProcessFormScreen orgSlug="test-org" />);
+    await user.type(await screen.findByLabelText("Process name"), "Discounts");
+    await user.click(screen.getByLabelText("Records that meet these conditions"));
+    await screen.findByRole("option", { name: "Amount" });
+    await user.selectOptions(screen.getByLabelText("Field 1"), "Amount");
+    await user.selectOptions(screen.getByLabelText("Operator 1"), "greater_equal");
+    await user.type(screen.getByLabelText("Value 1"), "50000");
+    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    await user.selectOptions(screen.getByLabelText("Match conditions"), "or");
+    await user.selectOptions(screen.getByLabelText("Field 2"), "Stage");
+    await user.selectOptions(screen.getByLabelText("Value 2"), "Closed Won");
+    await user.click(screen.getByRole("checkbox", { name: /Ada Admin/ }));
+    await user.click(screen.getByRole("button", { name: "+ Add Step" }));
+    await user.selectOptions(screen.getByLabelText("Step 2 approver type"), "groups");
+    await user.click(screen.getByRole("checkbox", { name: "Finance" }));
+    await user.selectOptions(screen.getByLabelText("Step 2 rule"), "all");
+    const approved = within(screen.getByRole("group", { name: "When Approved" }));
+    await user.click(approved.getByRole("button", { name: "+ Add Field Update" }));
+    await user.selectOptions(approved.getByLabelText("Field to update 1"), "Next_Step");
+    await user.type(approved.getByLabelText("New value 1"), "Send contract");
+    await user.click(save());
 
-    await user.type(screen.getByLabelText(/İşlem Adı/), "Grup onayı");
-    await user.selectOptions(screen.getByLabelText("Onaylayan Türü"), "groups");
-    await user.click(await screen.findByRole("checkbox", { name: "Finans" }));
-    await user.click(screen.getAllByRole("button", { name: "Kaydet" })[0] as HTMLElement);
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/crm/test-org/settings/approval-processes"),
+    );
+    expect(saved(server)).toEqual({
+      name: "Discounts",
+      module: "Deals",
+      trigger: "create_or_edit",
+      active: true,
+      criteria: {
+        kind: "criteria",
+        criteria: {
+          groupOperator: "or",
+          group: [
+            { field: "Amount", comparator: "greater_equal", value: 50000 },
+            { field: "Stage", comparator: "equal", value: "Closed Won" },
+          ],
+        },
+      },
+      steps: [
+        { name: "Step 1", approvers: { kind: "users", refs: ["user-1"] }, rule: "any" },
+        { name: "Step 2", approvers: { kind: "groups", refs: [GROUP] }, rule: "all" },
+      ],
+      onApprove: [{ kind: "field_update", field: "Next_Step", value: "Send contract" }],
+      onReject: [],
+    });
+  });
 
-    await waitFor(() => expect(api.createApprovalProcess).toHaveBeenCalled());
-    const payload = vi.mocked(api.createApprovalProcess).mock.calls[0]?.[1] as {
-      steps: { approvers: { kind: string; refs: string[] } }[];
+  it("says what is missing instead of sending a half-filled process", async () => {
+    const user = userEvent.setup();
+    const server = serve();
+    render(<ApprovalProcessFormScreen orgSlug="test-org" />);
+    await screen.findByRole("option", { name: "Leads" });
+    await user.click(await screen.findByLabelText("Records that meet these conditions"));
+    await waitFor(() => expect(save()).toHaveProperty("disabled", false));
+    await user.click(save());
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Enter a process name.");
+    expect(alert.textContent).toContain("Complete every condition");
+    expect(alert.textContent).toContain("Choose at least one approver for step 1.");
+    expect(saved(server)).toBeUndefined();
+  });
+
+  it("loads a stored process, keeps nested conditions and saves only the change", async () => {
+    const user = userEvent.setup();
+    const criteria: ApprovalProcess["criteria"] = {
+      kind: "criteria",
+      criteria: {
+        groupOperator: "and",
+        group: [
+          { field: "Amount", comparator: "greater_than", value: 10 },
+          {
+            groupOperator: "or",
+            group: [
+              { field: "Stage", comparator: "equal", value: "Closed Won" },
+              { field: "Stage", comparator: "equal", value: "Closed Lost" },
+            ],
+          },
+        ],
+      },
     };
-    expect(payload.steps[0]?.approvers).toEqual({
-      kind: "groups",
-      refs: ["22222222-2222-4222-8222-222222222222"],
+    const server = serve(testProcess({ criteria }));
+    render(<ApprovalProcessFormScreen orgSlug="test-org" processId="process-1" />);
+    const name = await screen.findByLabelText("Process name");
+    expect(name).toHaveProperty("value", "Big deals");
+    expect(screen.getByText(/These conditions are nested/)).toBeTruthy();
+    await user.clear(name);
+    await user.type(name, "Renamed");
+    await waitFor(() => expect(save()).toHaveProperty("disabled", false));
+    await user.click(save());
+    await waitFor(() => expect(saved(server, "PATCH")).toBeTruthy());
+    expect(saved(server, "PATCH")).toMatchObject({ name: "Renamed", criteria });
+  });
+
+  it.each(PROCESS_MODULES)("offers the fields of %s", async (module) => {
+    const user = userEvent.setup();
+    serve();
+    render(<ReviewProcessFormScreen orgSlug="test-org" />);
+    await user.selectOptions(await screen.findByLabelText("Module"), module);
+    const fields = screen.getByRole("region", { name: "Fields to Review" });
+    await waitFor(() => expect(within(fields).getAllByRole("checkbox").length).toBeGreaterThan(3));
+  });
+
+  it("creates a review process with the fields to check", async () => {
+    const user = userEvent.setup();
+    const server = serve();
+    render(<ReviewProcessFormScreen orgSlug="test-org" />);
+    await user.type(await screen.findByLabelText("Process name"), "Check deals");
+    await user.click(await screen.findByRole("checkbox", { name: "Amount" }));
+    await user.selectOptions(screen.getByLabelText("Step 1 approver type"), "record_owner_manager");
+    await user.click(save());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(saved(server)).toMatchObject({
+      reviewFields: ["Amount"],
+      criteria: { kind: "all_records" },
+      steps: [{ approvers: { kind: "record_owner_manager", refs: [] } }],
     });
   });
 });

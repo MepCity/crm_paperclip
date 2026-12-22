@@ -1,4 +1,5 @@
 import { AppError, ForbiddenError, isAppError, NotFoundError, ValidationError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import { CsvError, parseCsv, serializeCsv } from "./csv";
@@ -174,9 +175,21 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         undoable: false,
         rows: [],
       };
+      const clean = copy(job);
       const locale = await localeOf(ctx);
+      // Starts from nothing each time: it runs again when another process wrote meanwhile.
       const run = () =>
-        importRows(ctx, records, deps, upload, copy(settings), metadata, matchField, job, locale);
+        importRows(
+          ctx,
+          deps.records(ctx),
+          deps,
+          upload,
+          copy(settings),
+          metadata,
+          matchField,
+          Object.assign(job, copy(clean)),
+          locale,
+        );
       // Refused rows are reported; a failure that stops the run keeps none of its rows.
       const createdIds = await (records.atomically ? records.atomically(run) : run());
       state(ctx).imports.set(job.id, { job, createdIds });
@@ -206,6 +219,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const records = deps.records(ctx);
       const createdIds = entry.createdIds;
       const undo = async () => {
+        entry.createdIds = createdIds;
         for (const recordId of [...entry.createdIds]) {
           await deps.authorize(ctx, entry.job.module, "delete");
           try {
@@ -236,6 +250,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const fields = exportFields(metadata.fields, request);
       const now = clock();
       const locale = await localeOf(ctx);
+      const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+      const numberFormat = await deps.numberFormat?.(ctx);
       const scope = request.ids
         ? "Selected records"
         : (request.viewId
@@ -250,7 +266,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         createdAt: now.toISOString(),
         status: "completed" as "completed" | "failed",
         rowCount: 0,
-        fileName: `${locale.moduleLabel?.(request.module) ?? request.module}_${now.toISOString().slice(0, 10)}.csv`,
+        fileName: `${locale.moduleLabel?.(request.module) ?? request.module}_${zonedDay(now, timeZone)}.csv`,
       };
       const entry: import("./history").StoredExport = {
         job,
@@ -259,6 +275,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       try {
         const result = await exportRecords(records, request, fields, limits, {
           locale,
+          timeZone,
+          ...(numberFormat ? { numberFormat } : {}),
           actors: await deps.listActors(ctx),
         });
         await deps.authorize(ctx, request.module, "export");

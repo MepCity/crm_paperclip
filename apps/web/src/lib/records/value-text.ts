@@ -3,14 +3,17 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
-  formatNumber,
+  formatNumberInput,
   formatNumericDate,
   formatNumericDateTime,
 } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 
-/** A field value as plain text, the way lists and details show it; null when there is none. */
-export function fieldValueText(
+/** The organization keeps a single currency (ADR 0016 §5). */
+const HOME_CURRENCY_CODE = "TRY";
+
+/** The text of a value as lists and reports show it; null when it is empty. */
+export function valueText(
   field: FieldDefinition,
   value: FieldValue,
   ownerNames: Readonly<Record<string, string>>,
@@ -32,11 +35,11 @@ export function fieldValueText(
   }
 
   if (field.dataType === "datetime" && typeof value === "string") {
-    if (options?.numericDates) {
-      return options.dateOnly
-        ? formatNumericDate(value, format)
-        : formatNumericDateTime(value, format);
+    if (options?.dateOnly) {
+      const day = value.slice(0, 10);
+      return options.numericDates ? formatNumericDate(day, format) : formatDate(day, format);
     }
+    if (options?.numericDates) return formatNumericDateTime(value, format);
     return formatDateTime(value, format);
   }
 
@@ -56,11 +59,12 @@ export function fieldValueText(
   }
 
   if (field.dataType === "currency" && typeof value === "number") {
-    if (options?.currencyCode) {
-      return formatCurrency(value, options.currencyCode, format);
-    }
-    return formatNumber(value, format);
+    return formatCurrency(value, options?.currencyCode ?? HOME_CURRENCY_CODE, format);
   }
+
+  // Integers and decimals carry no group sign in the reference; money always does.
+  if ((field.dataType === "integer" || field.dataType === "double") && typeof value === "number")
+    return formatNumberInput(value, format);
 
   if (typeof value === "string") return value;
   // Text-only surfaces (boards, search results); lists and detail draw a checkbox instead.

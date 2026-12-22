@@ -1,4 +1,4 @@
-import type { Criteria, FieldValue, RecordData } from "@crm/core/records";
+import type { Criteria, FieldValue, ModuleRecordReference, RecordData } from "@crm/core/records";
 
 export type ActivityKind = "task" | "meeting" | "call";
 export interface ParentActivityRow {
@@ -23,8 +23,26 @@ export type ActivityVariant = "open" | "closed";
 
 const KINDS: readonly ActivityKind[] = ["task", "meeting", "call"];
 
+/** Rows whose lookup points at any of the records; the API takes one reference per condition. */
+export function referenceCriteria(
+  field: string,
+  references: readonly ModuleRecordReference[],
+): Criteria {
+  const conditions = references.map(
+    ({ module, id }): Criteria => ({ field, comparator: "equal", value: { module, id } }),
+  );
+  return conditions.length === 1 && conditions[0]
+    ? conditions[0]
+    : { groupOperator: "or", group: conditions };
+}
+
 /** Leads and Contacts link through Who_Id; Accounts and Deals through What_Id. */
-export function parentActivityCriteria(parentModule: string, parentId: string): Criteria | null {
+export function parentActivityCriteria(
+  parentModule: string,
+  parentId: string,
+  /** Records below the parent whose activities it shows too, such as an account's deals. */
+  children: readonly ModuleRecordReference[] = [],
+): Criteria | null {
   const field =
     parentModule === "Leads" || parentModule === "Contacts"
       ? "Who_Id"
@@ -35,11 +53,7 @@ export function parentActivityCriteria(parentModule: string, parentId: string): 
         ? "What_Id"
         : null;
   if (!field) return null;
-  return {
-    field,
-    comparator: "equal",
-    value: { module: parentModule, id: parentId },
-  } as Criteria;
+  return referenceCriteria(field, [{ module: parentModule, id: parentId }, ...children]);
 }
 
 export interface BuildParentActivityCategoriesInput {
@@ -70,10 +84,6 @@ function sortDate(kind: ActivityKind, record: RecordData): string | null {
   return text(record.fields[apiName]);
 }
 
-function sameDay(a: string, b: string): boolean {
-  return a.slice(0, 10) === b.slice(0, 10);
-}
-
 function dateText(
   kind: ActivityKind,
   record: RecordData,
@@ -85,12 +95,13 @@ function dateText(
   if (kind === "call") return input.formatDateTime(start);
   const end = text(record.fields.End_DateTime);
   if (record.fields.All_day === true) {
-    const first = input.formatDate(start);
-    if (!end || sameDay(start, end)) return first;
-    return `${first} – ${input.formatDate(end)}`;
+    // The stored day, without a clock: it reads the same in every zone.
+    const first = input.formatDate(start.slice(0, 10));
+    const last = end ? input.formatDate(end.slice(0, 10)) : first;
+    return first === last ? first : `${first} – ${last}`;
   }
   if (!end) return input.formatDateTime(start);
-  if (sameDay(start, end)) {
+  if (input.formatDate(start) === input.formatDate(end)) {
     const startText = input.formatDateTime(start);
     const endText = input.formatDateTime(end);
     // Same day: the end side shows the time only (the part after the date).

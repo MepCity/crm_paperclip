@@ -4,12 +4,15 @@ import { createTenantDatabase } from "@crm/db/tenancy";
 import type { CustomizationPort } from "../customization/types";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { createDefinitionPorts } from "./service";
+import type { DefinitionDependencies } from "./types";
 
 let shared: Promise<ReturnType<typeof createPostgresDefinitionRepository>> | undefined;
 
 /** Dedicated restricted connection; never fall back to the identity/owner pool. */
 export async function getPersistentDefinitionPorts(
   customization: Pick<CustomizationPort, "readEffective"> = fixtureCustomizationPort(),
+  /** Whether the actor's profile allows writing reports; administrators always may. */
+  canManageReports: DefinitionDependencies["canManageReports"] = async () => false,
 ) {
   shared ??= (async () => {
     const url = process.env.CRM_DATABASE_URL;
@@ -29,7 +32,6 @@ export async function getPersistentDefinitionPorts(
   return createDefinitionPorts({
     repository: await shared,
     customization,
-    // Until report-manage permissions exist, only admins may write reports.
-    canManageReports: async () => false,
+    canManageReports,
   });
 }

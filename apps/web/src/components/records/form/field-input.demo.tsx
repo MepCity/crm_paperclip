@@ -2,6 +2,7 @@
 
 import type { FieldDataType, FieldDefinition, FieldValue } from "@crm/core/records";
 import { useState } from "react";
+import type { DecimalValue } from "@/components/ui/decimal-field";
 import { CoordinatesInput, PrefixInput, TextPrefixInput } from "./composite-inputs";
 import { FieldInput } from "./field-input";
 
@@ -146,8 +147,8 @@ export default function FieldInputDemo() {
   const [prefix, setPrefix] = useState<string | null>(null);
   const [handle, setHandle] = useState("example");
   const [coordinates, setCoordinates] = useState<{
-    latitude: number | null;
-    longitude: number | null;
+    latitude: DecimalValue;
+    longitude: DecimalValue;
   }>({ latitude: 12.5, longitude: 24.5 });
   return (
     <div className="space-y-6">

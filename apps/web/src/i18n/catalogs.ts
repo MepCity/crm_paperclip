@@ -1,18 +1,24 @@
 import { createTranslator } from "next-intl";
+import approvalsEn from "../../messages/en/approvals.json";
 import chatEn from "../../messages/en/chat.json";
 import commonEn from "../../messages/en/common.json";
+import criteriaEn from "../../messages/en/criteria.json";
 import feedsEn from "../../messages/en/feeds.json";
 import metadataEn from "../../messages/en/metadata.json";
 import modulesEn from "../../messages/en/modules.json";
 import recordsEn from "../../messages/en/records.json";
+import reportsEn from "../../messages/en/reports.json";
 import settingsEn from "../../messages/en/settings.json";
 import shellEn from "../../messages/en/shell.json";
+import approvalsTr from "../../messages/tr/approvals.json";
 import chatTr from "../../messages/tr/chat.json";
 import commonTr from "../../messages/tr/common.json";
+import criteriaTr from "../../messages/tr/criteria.json";
 import feedsTr from "../../messages/tr/feeds.json";
 import metadataTr from "../../messages/tr/metadata.json";
 import modulesTr from "../../messages/tr/modules.json";
 import recordsTr from "../../messages/tr/records.json";
+import reportsTr from "../../messages/tr/reports.json";
 import settingsTr from "../../messages/tr/settings.json";
 import shellTr from "../../messages/tr/shell.json";
 import type { UiLanguage } from "./resolve-language";
@@ -20,22 +26,28 @@ import type { UiLanguage } from "./resolve-language";
 export const english = {
   common: commonEn,
   shell: shellEn,
+  reports: reportsEn,
   settings: settingsEn,
   metadata: metadataEn,
   records: recordsEn,
   modules: modulesEn,
   chat: chatEn,
   feeds: feedsEn,
+  approvals: approvalsEn,
+  criteria: criteriaEn,
 };
 export const turkish = {
   common: commonTr,
   shell: shellTr,
+  reports: reportsTr,
   settings: settingsTr,
   metadata: metadataTr,
   records: recordsTr,
   modules: modulesTr,
   chat: chatTr,
   feeds: feedsTr,
+  approvals: approvalsTr,
+  criteria: criteriaTr,
 };
 export type Messages = typeof english;
 type Paths<T> = {

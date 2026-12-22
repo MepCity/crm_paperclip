@@ -1,0 +1,431 @@
+import { schema } from "@crm/db";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import { JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
+import { runDueJobs } from "../jobs/testing";
+import { NotificationService } from "../notifications";
+import type { FieldValue, RecordService } from "../records";
+import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
+import { listMemberIds, type OrgContext, systemOrgContext, withOrg } from "../tenancy";
+import { addTestMember, createTestOrganization } from "../testing";
+import {
+  type ActivityAutomationDeps,
+  activityJobDefinitions,
+  activityWriteObserver,
+  applyToUpcoming,
+  createReminderHandler,
+  createSeriesHandler,
+  deleteFromHere,
+  reconcileActivities,
+  seriesInfo,
+} from "./index";
+
+const catalog = new JobCatalog(activityJobDefinitions);
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+
+describe("activity automation", () => {
+  let ctx: OrgContext;
+  let now: Date;
+  let deps: ActivityAutomationDeps;
+  let handlers: JobHandler[];
+  let records: RecordService;
+
+  const recordsWith = (options: object = {}) =>
+    createFixtureRecordService(ctx, {
+      system: true,
+      now: () => now,
+      listMemberIds: () => listMemberIds(ctx.orgId),
+      ...options,
+    });
+  const run = () =>
+    runDueJobs({
+      queue: deps.jobQueue as PostgresJobQueue,
+      catalog,
+      handlers,
+      organizationId: ctx.orgId,
+    });
+  const at = (iso: string) => {
+    now = new Date(iso);
+  };
+  const inbox = async (userId = ctx.userId) =>
+    (await new NotificationService().list({ ...ctx, userId })).items;
+  const task = (fields: Record<string, FieldValue> = {}) =>
+    records.create("Tasks", {
+      Subject: "Write offer",
+      Status: "Not Started",
+      Owner: ctx.userId,
+      Due_Date: "2026-12-10",
+      ...fields,
+    });
+  const titled = async (module: "Tasks" | "Events", title: string) => {
+    const field = module === "Tasks" ? "Subject" : "Event_Title";
+    const viewId = module === "Tasks" ? "all-tasks" : "all-meetings";
+    const found = [];
+    for (let page = 1; ; page++) {
+      const listed = await recordsWith().list(module, { viewId, page, perPage: 100 });
+      found.push(...listed.records.filter((record) => record.fields[field] === title));
+      if (!listed.moreRecords) break;
+    }
+    const date = module === "Tasks" ? "Due_Date" : "Start_DateTime";
+    return found.sort((a, b) => String(a.fields[date]).localeCompare(String(b.fields[date])));
+  };
+  const days = async (title = "Write offer") =>
+    (await titled("Tasks", title)).map((record) => record.fields.Due_Date);
+
+  beforeEach(async () => {
+    ({ ctx } = await createTestOrganization());
+    at("2026-12-01T08:00:00.000Z");
+    deps = {
+      jobQueue: new PostgresJobQueue(
+        catalog,
+        () => now.getTime(),
+        () => 1,
+      ),
+      now: () => now,
+      recordServiceFor: (system) =>
+        createFixtureRecordService(system, {
+          system: true,
+          actorName: "Recurring activity",
+          source: "recurrence",
+          now: () => now,
+          listMemberIds: () => listMemberIds(system.orgId),
+        }),
+    };
+    handlers = [createReminderHandler(deps), createSeriesHandler(deps)];
+    records = recordsWith({ writeObserver: activityWriteObserver(ctx, deps) });
+  });
+
+  describe("reminders", () => {
+    const REMIND = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=09:00" };
+
+    it("notifies the task's owner at the chosen time, once, and nobody else", async () => {
+      const other = await addTestMember(ctx, "member");
+      const saved = await task({ Remind_At: REMIND, Owner: other.ctx.userId });
+      at("2026-12-09T05:59:59.000Z");
+      await run();
+      expect(await inbox(other.ctx.userId)).toEqual([]);
+      at("2026-12-09T06:00:00.000Z");
+      await run();
+      await run();
+      expect(await inbox(other.ctx.userId)).toMatchObject([
+        {
+          kind: "activity_reminder",
+          actor: null,
+          subject: {
+            recordModule: "Tasks",
+            recordId: saved.id,
+            title: "Write offer",
+            startsAt: "2026-12-10",
+          },
+        },
+      ]);
+      expect(await inbox()).toEqual([]);
+    });
+
+    it("follows the record: moved, completed, removed and deleted reminders stay silent", async () => {
+      const moved = await task({ Subject: "Moved", Remind_At: REMIND });
+      const completed = await task({ Subject: "Completed", Remind_At: REMIND });
+      const cleared = await task({ Subject: "Cleared", Remind_At: REMIND });
+      const deleted = await task({ Subject: "Deleted", Remind_At: REMIND });
+      await records.update("Tasks", moved.id, { Due_Date: "2026-12-20" });
+      await records.update("Tasks", completed.id, { Status: "Completed" });
+      await records.update("Tasks", cleared.id, { Remind_At: null });
+      await records.delete("Tasks", [deleted.id]);
+      at("2026-12-09T07:00:00.000Z");
+      await run();
+      expect(await inbox()).toEqual([]);
+      at("2026-12-19T07:00:00.000Z");
+      await run();
+      expect((await inbox()).map((item) => item.subject.title)).toEqual(["Moved"]);
+    });
+
+    it("says that the email was not sent while no account can send", async () => {
+      await task({ Remind_At: { ALARM: "FREQ=NONE;ACTION=EMAIL;TRIGGER=-P1D;TIME=09:00" } });
+      at("2026-12-09T06:00:00.000Z");
+      await run();
+      expect((await inbox())[0]?.subject).toMatchObject({ emailNotSent: true });
+      const [row] = await withOrg(systemOrgContext(ctx.orgId), (tx) =>
+        tx
+          .select()
+          .from(schema.activityReminders)
+          .where(eq(schema.activityReminders.organizationId, ctx.orgId)),
+      );
+      expect(row).toMatchObject({ emailOutcome: "not_sent", reason: "no_mail_account" });
+    });
+
+    it("delivers a reminder missed during downtime once, and repeats go on from now", async () => {
+      await task({ Remind_At: { ALARM: "FREQ=DAILY;ACTION=POPUP;TRIGGER=-P1D;TIME=09:00" } });
+      at("2026-12-12T12:00:00.000Z");
+      await run();
+      expect(await inbox()).toHaveLength(1);
+      at("2026-12-13T06:00:00.000Z");
+      await run();
+      expect(await inbox()).toHaveLength(2);
+    });
+
+    it("reminds the host and the participants of a meeting, and the owner of a call", async () => {
+      const guest = await addTestMember(ctx, "member");
+      await records.create("Events", {
+        Event_Title: "Site visit",
+        Meeting_Venue__s: "Client location",
+        Owner: ctx.userId,
+        Start_DateTime: "2026-12-05T10:00:00.000Z",
+        End_DateTime: "2026-12-05T11:00:00.000Z",
+        Participants: [
+          { type: "user", id: guest.ctx.userId, name: "Guest", email: "guest@example.test" },
+          { type: "email", id: null, name: "Outside", email: "outside@example.test" },
+        ],
+        Remind_At: [{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" }],
+        Remind_Participants: [{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT5M" }],
+      });
+      await records.create("Calls", {
+        Subject: "Ring back",
+        Owner: ctx.userId,
+        Call_Type: "Outbound",
+        Outgoing_Call_Status: "Scheduled",
+        Call_Start_Time: "2026-12-05T10:00:00.000Z",
+        Reminder: "30 mins",
+      });
+      at("2026-12-05T09:30:00.000Z");
+      await run();
+      expect((await inbox()).map((item) => item.subject.title)).toEqual(["Ring back"]);
+      at("2026-12-05T09:45:00.000Z");
+      await run();
+      expect((await inbox()).map((item) => item.subject.title)).toContain("Site visit");
+      expect(await inbox(guest.ctx.userId)).toEqual([]);
+      at("2026-12-05T09:55:00.000Z");
+      await run();
+      // The outside participant has no account here, so theirs is an email that cannot be sent.
+      expect(await inbox(guest.ctx.userId)).toHaveLength(1);
+    });
+
+    it("finds a reminder no observer saw and never repeats a delivered one", async () => {
+      await recordsWith().create("Tasks", {
+        Subject: "Imported",
+        Owner: ctx.userId,
+        Due_Date: "2026-12-02",
+        Remind_At: REMIND,
+      });
+      at("2026-12-01T08:30:00.000Z");
+      const own = async () =>
+        (await inbox()).filter((item) => item.subject.title === "Imported").length;
+      await records.update("Tasks", (await titled("Tasks", "Imported"))[0]?.id ?? "", {
+        Remind_At: { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=12:00" },
+      });
+      at("2026-12-01T09:00:00.000Z");
+      await reconcileActivities(deps, ctx.orgId);
+      await run();
+      expect(await own()).toBe(1);
+      await reconcileActivities(deps, ctx.orgId);
+      await run();
+      expect(await own()).toBe(1);
+    });
+  });
+
+  describe("repeating activities", () => {
+    const DAILY = { RRULE: "FREQ=DAILY;INTERVAL=1" };
+
+    it("makes the next occurrences and adds one as each day passes", async () => {
+      await task({ Recurring_Activity: DAILY, Priority: "High" });
+      await run();
+      expect(await days()).toEqual([
+        "2026-12-10",
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-14",
+        "2026-12-15",
+      ]);
+      const second = (await titled("Tasks", "Write offer"))[1];
+      expect(second?.fields).toMatchObject({ Priority: "High", Status: "Not Started" });
+      at("2026-12-10T22:00:00.000Z"); // 01:00 on the 11th in Istanbul
+      await run();
+      expect((await days()).at(-1)).toBe("2026-12-15");
+      at("2026-12-11T21:00:00.000Z");
+      await run();
+      expect((await days()).at(-1)).toBe("2026-12-16");
+    });
+
+    it("names the repeat rule as the author in the history", async () => {
+      await task({ Recurring_Activity: DAILY });
+      await run();
+      const second = (await titled("Tasks", "Write offer"))[1];
+      const history = await createFixtureRecordHistoryService(ctx, { system: true }).list(
+        "Tasks",
+        second?.id ?? "",
+        { perPage: 10 },
+      );
+      expect(history.events.at(-1)).toMatchObject({
+        kind: "record_created",
+        actor: { name: "Recurring activity" },
+        source: "recurrence",
+      });
+    });
+
+    it("stops at the chosen number and does not make up for missed days", async () => {
+      await task({ Recurring_Activity: { RRULE: "FREQ=DAILY;INTERVAL=1;COUNT=3" } });
+      await run();
+      expect(await days()).toEqual(["2026-12-10", "2026-12-11", "2026-12-12"]);
+      await task({ Subject: "Weekly", Recurring_Activity: { RRULE: "FREQ=WEEKLY;INTERVAL=1" } });
+      at("2027-02-01T08:00:00.000Z");
+      await run();
+      expect((await days("Weekly")).slice(0, 2)).toEqual(["2026-12-10", "2027-02-04"]);
+    });
+
+    it("a crash between the record and its row makes no second record", async () => {
+      await task({ Recurring_Activity: DAILY });
+      let crash = true;
+      const flaky: ActivityAutomationDeps = {
+        ...deps,
+        recordServiceFor: (system) => {
+          const service = deps.recordServiceFor(system);
+          return {
+            ...service,
+            create: async (...input: Parameters<RecordService["create"]>) => {
+              const created = await service.create(...input);
+              if (crash) throw new Error("the process died here");
+              return created;
+            },
+          } as RecordService;
+        },
+      };
+      handlers = [createReminderHandler(flaky), createSeriesHandler(flaky)];
+      const first = await run();
+      expect(first.failures.length).toBeGreaterThan(0);
+      // The orphan names its series, so the search for missed activities leaves it alone.
+      await reconcileActivities(deps, ctx.orgId);
+      crash = false;
+      now = new Date(now.getTime() + 60 * MINUTE);
+      await run();
+      expect(new Set(await days()).size).toBe((await days()).length);
+      expect(await days()).toHaveLength(6);
+    });
+
+    it("gives every occurrence its own reminder", async () => {
+      await task({
+        Recurring_Activity: DAILY,
+        Remind_At: { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=DATE-TIME:2026-12-09T06:00:00.000Z" },
+      });
+      await run();
+      at("2026-12-10T06:00:00.000Z");
+      await run();
+      expect(await inbox()).toHaveLength(2);
+    });
+
+    it("turning Repeat off removes the later ones and keeps this and the earlier ones", async () => {
+      await task({ Recurring_Activity: DAILY });
+      await run();
+      const third = (await titled("Tasks", "Write offer"))[2];
+      await records.update("Tasks", third?.id ?? "", { Recurring_Activity: null });
+      expect(await days()).toEqual(["2026-12-10", "2026-12-11", "2026-12-12"]);
+      now = new Date(now.getTime() + 30 * DAY);
+      await run();
+      expect(await days()).toHaveLength(3);
+    });
+
+    it("a changed rule starts again from the edited occurrence", async () => {
+      await task({ Recurring_Activity: DAILY });
+      await run();
+      const second = (await titled("Tasks", "Write offer"))[1];
+      await records.update("Tasks", second?.id ?? "", {
+        Recurring_Activity: { RRULE: "FREQ=WEEKLY;INTERVAL=1;COUNT=2" },
+      });
+      await run();
+      expect(await days()).toEqual(["2026-12-10", "2026-12-11", "2026-12-18"]);
+    });
+
+    it("copies an edit to the later ones and to those still to come, only when asked", async () => {
+      await task({ Recurring_Activity: DAILY });
+      await run();
+      const second = (await titled("Tasks", "Write offer"))[1];
+      if (!second) throw new Error("expected an occurrence");
+      await records.update("Tasks", second.id, { Priority: "Low" });
+      const priorities = async () =>
+        (await titled("Tasks", "Write offer")).map((record) => record.fields.Priority ?? null);
+      expect((await priorities()).filter((value) => value === "Low")).toHaveLength(1);
+      expect((await seriesInfo(deps, ctx.orgId, "Tasks", second.id))?.upcoming).toBe(4);
+      expect(
+        await applyToUpcoming(deps, ctx.orgId, records, "Tasks", second.id, [
+          "Priority",
+          "Due_Date",
+        ]),
+      ).toBe(4);
+      at("2026-12-12T08:00:00.000Z");
+      await run();
+      expect((await priorities()).slice(1).every((value) => value === "Low")).toBe(true);
+      expect(new Set(await days()).size).toBe((await days()).length);
+    });
+
+    it("deletes one occurrence for good, or this one and the later ones", async () => {
+      await task({ Recurring_Activity: DAILY });
+      await run();
+      const all = await titled("Tasks", "Write offer");
+      await records.delete("Tasks", [all[1]?.id ?? ""]);
+      at("2026-12-11T08:00:00.000Z");
+      await run();
+      expect(await days()).not.toContain("2026-12-11");
+      expect(await deleteFromHere(deps, ctx.orgId, records, "Tasks", all[3]?.id ?? "")).toBe(3);
+      expect(await days()).toEqual(["2026-12-10", "2026-12-12"]);
+      expect(await seriesInfo(deps, ctx.orgId, "Tasks", all[0]?.id ?? "")).toBeNull();
+    });
+
+    it("ends when every occurrence was deleted", async () => {
+      await task({ Recurring_Activity: DAILY });
+      await run();
+      await records.delete(
+        "Tasks",
+        (await titled("Tasks", "Write offer")).map((record) => record.id),
+      );
+      at("2026-12-12T08:00:00.000Z");
+      await run();
+      expect(await days()).toEqual([]);
+    });
+
+    it("keeps an all-day meeting one day long", async () => {
+      await records.create("Events", {
+        Event_Title: "Fair",
+        Meeting_Venue__s: "Client location",
+        Owner: ctx.userId,
+        All_day: true,
+        Start_DateTime: "2026-12-07T00:00:00.000Z",
+        End_DateTime: "2026-12-07T00:00:00.000Z",
+        Recurring_Activity: { RRULE: "FREQ=DAILY;INTERVAL=1;COUNT=2" },
+      });
+      await run();
+      expect((await titled("Events", "Fair"))[1]?.fields).toMatchObject({
+        Start_DateTime: "2026-12-08T00:00:00.000Z",
+        End_DateTime: "2026-12-08T23:59:59.000Z",
+      });
+    });
+
+    it("repeats a meeting at the same local time and moves the later ones by time of day", async () => {
+      const meeting = await records.create("Events", {
+        Event_Title: "Weekly sync",
+        Meeting_Venue__s: "Client location",
+        Owner: ctx.userId,
+        Start_DateTime: "2026-12-07T07:00:00.000Z",
+        End_DateTime: "2026-12-07T07:30:00.000Z",
+        Recurring_Activity: { RRULE: "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=4" },
+      });
+      await run();
+      const times = async () =>
+        (await titled("Events", "Weekly sync")).map((record) => [
+          record.fields.Start_DateTime,
+          record.fields.End_DateTime,
+        ]);
+      expect((await times()).map(([start]) => start)).toEqual([
+        "2026-12-07T07:00:00.000Z",
+        "2026-12-10T07:00:00.000Z",
+        "2026-12-14T07:00:00.000Z",
+        "2026-12-17T07:00:00.000Z",
+      ]);
+      await records.update("Events", meeting.id, {
+        Start_DateTime: "2026-12-07T12:00:00.000Z",
+        End_DateTime: "2026-12-07T13:00:00.000Z",
+      });
+      await applyToUpcoming(deps, ctx.orgId, records, "Events", meeting.id, ["Start_DateTime"]);
+      expect((await times())[3]).toEqual(["2026-12-17T12:00:00.000Z", "2026-12-17T13:00:00.000Z"]);
+    });
+  });
+});

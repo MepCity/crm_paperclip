@@ -103,7 +103,7 @@ describe("CadenceReportScreen", () => {
     expect(screen.getByTestId("cadence-action-metrics")).toBeDefined();
     expect(screen.getByTestId("metric-executed-step-1").textContent).toBe("95");
     expect(screen.getByTestId("metric-skipped-step-1").textContent).toContain("5");
-    expect(screen.getByText(/missing_email: 4/)).toBeDefined();
+    expect(screen.getByText(/No email address: 4/)).toBeDefined();
     expect(screen.getByText(/Emails Sent: 95/)).toBeDefined();
     expect(screen.getByText(/Replies: 10/)).toBeDefined();
 

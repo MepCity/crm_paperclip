@@ -11,6 +11,7 @@ import type {
 } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
@@ -21,6 +22,16 @@ import { RecordPageFrame } from "@/components/records/detail/record-page-frame";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { TimelineSurface } from "@/components/records/detail/timeline";
 import { supportsRecordPrint } from "@/components/records/print/print-modules";
+import {
+  type SeriesScope,
+  SeriesScopeDialog,
+} from "@/components/records/series/series-scope-dialog";
+import {
+  deleteSeriesFromHere,
+  fetchSeries,
+  hasSeries,
+  type SeriesInfo,
+} from "@/components/records/series/use-series";
 import { RecordTags } from "@/components/records/tags/record-tags";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { Button } from "@/components/ui/button";
@@ -40,6 +51,7 @@ import {
   useModule,
   useRecord,
   useRecordList,
+  useRefreshModuleListData,
   useUpdateRecord,
   useUserNames,
   useUsers,
@@ -48,6 +60,7 @@ import {
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
+import { coordinatesText } from "@/lib/records/composite-address";
 import {
   type RecordListContext,
   readRecordListContext,
@@ -175,6 +188,9 @@ export function RecordDetailScreen({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const updateRecord = useUpdateRecord(moduleApiName);
   const deleteRecords = useDeleteRecords(moduleApiName);
+  const refreshModuleLists = useRefreshModuleListData(moduleApiName);
+  const [series, setSeries] = useState<SeriesInfo | null>(null);
+  const [seriesBusy, setSeriesBusy] = useState(false);
   const convertQuoteToInvoiceMutation = useConvertQuoteToInvoice();
   const listContext = useModuleListContext(orgSlug, moduleApiName);
   const viewsQueryEnabled = listContext === null;
@@ -334,6 +350,7 @@ export function RecordDetailScreen({
     orgSlug,
     currency: homeCurrencyQuery.data,
     currencySymbol: homeCurrencyQuery.data?.symbol,
+    format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(record, now, orgFormat);
   const businessFields = rules.businessCard(adaptedModule ?? module, displayRecord);
@@ -342,6 +359,10 @@ export function RecordDetailScreen({
     .map((section) => ({
       ...section,
       title: adapter.getLayoutSectionLabel(moduleApiName, section.title),
+      fields: section.fields.map((entry) => ({
+        ...entry,
+        value: coordinatesText(entry.field.apiName, displayRecord.fields, orgFormat) ?? entry.value,
+      })),
     }));
 
   async function persistRecord(input: RecordInput) {
@@ -360,15 +381,22 @@ export function RecordDetailScreen({
     saveRecord: persistRecord,
   });
 
-  function openDeleteDialog() {
+  async function openDeleteDialog() {
     setDeleteError(null);
+    if (hasSeries(moduleApiName)) {
+      // Without an answer the plain question is asked: it deletes this occurrence only.
+      setSeries(await fetchSeries(orgSlug, moduleApiName, recordId).catch(() => null));
+    }
     setDeleteOpen(true);
   }
 
-  async function confirmDelete() {
+  async function confirmDelete(scope: SeriesScope = "this") {
     setDeleteError(null);
     try {
-      await deleteRecords.mutateAsync([recordId]);
+      if (scope === "later") {
+        await deleteSeriesFromHere(orgSlug, moduleApiName, recordId);
+        refreshModuleLists();
+      } else await deleteRecords.mutateAsync([recordId]);
       removeRecordFromListContext(orgSlug, moduleApiName, recordId);
       setDeleteOpen(false);
       router.push(backHref);
@@ -410,7 +438,7 @@ export function RecordDetailScreen({
   const moreMenuGroups = rules.moreOptions({
     onEdit: () => router.push(paths.edit(orgSlug, definition.tab, recordId)),
     onClone: () => router.push(paths.clone(orgSlug, definition.tab, recordId)),
-    onDelete: openDeleteDialog,
+    onDelete: () => void openDeleteDialog(),
     onEnrollCadence: canEnrollCadence ? () => setEnrollCadenceOpen(true) : undefined,
     ...(definition.merge
       ? {
@@ -430,76 +458,78 @@ export function RecordDetailScreen({
   const lastUpdateInTabRow = rules.lastUpdatePlacement === "tab-row";
   const overview = (
     <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
-      <RecordCallProvider
-        value={
-          ACTIVITY_PARENT_MODULES.includes(moduleApiName)
-            ? () =>
-                openActivityCreate(
-                  orgSlug,
-                  "Calls",
-                  moduleApiName,
-                  record,
-                  (path) => router.push(path),
-                  paths.record(orgSlug, definition.tab, recordId),
-                )
-            : null
-        }
-      >
-        {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
-        {statusField && StatusSection ? (
-          <StatusSection
-            module={moduleApiName}
-            recordId={recordId}
-            field={statusField}
-            value={displayStatus}
-            onValueChange={setStatusOverride}
-          />
-        ) : null}
-        <InlineEditProvider
-          key={recordId}
-          eligible={(field) => canEdit && !field.readOnly && rules.inlineEditable(field)}
-          users={(usersQuery.data ?? []).map((user) => ({
-            id: user.userId,
-            name: user.name,
-            email: user.email,
-          }))}
-          ownerNames={ownerNames}
-          recordPath={(targetModule, id) => {
-            const targetDef = resolveModuleScreenByApiName(targetModule);
-            return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
-          }}
-          save={persistRecord}
+      <AllDayProvider value={record.fields.All_day === true}>
+        <RecordCallProvider
+          value={
+            ACTIVITY_PARENT_MODULES.includes(moduleApiName)
+              ? () =>
+                  openActivityCreate(
+                    orgSlug,
+                    "Calls",
+                    moduleApiName,
+                    record,
+                    (path) => router.push(path),
+                    paths.record(orgSlug, definition.tab, recordId),
+                  )
+              : null
+          }
         >
-          {detailSlots?.overviewPrefix}
-          <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
-          {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-          {detailSlots?.contactSummary ??
-            (rules.linkedContactSummary && linkedContactSummaryPath ? (
-              <AccountsLinkedContactSummary
-                accountRecord={displayRecord}
-                contactRecordPath={linkedContactSummaryPath}
-              />
-            ) : null)}
-          <DetailsCard
-            sections={detailSections}
-            ownerNames={ownerNames}
-            format={orgFormat}
-            railLayout={railVisible ? "shown" : "hidden"}
-            activity={activityLayout}
-          />
-          {relatedLists.length > 0 ? (
-            <RelatedCardsContainer
-              relatedLists={relatedLists}
-              context={{
-                orgSlug,
-                record,
-                module: moduleApiName,
-                recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
-              }}
+          {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
+          {statusField && StatusSection ? (
+            <StatusSection
+              module={moduleApiName}
+              recordId={recordId}
+              field={statusField}
+              value={displayStatus}
+              onValueChange={setStatusOverride}
             />
           ) : null}
-        </InlineEditProvider>
-      </RecordCallProvider>
+          <InlineEditProvider
+            key={recordId}
+            eligible={(field) => canEdit && !field.readOnly && rules.inlineEditable(field)}
+            users={(usersQuery.data ?? []).map((user) => ({
+              id: user.userId,
+              name: user.name,
+              email: user.email,
+            }))}
+            ownerNames={ownerNames}
+            recordPath={(targetModule, id) => {
+              const targetDef = resolveModuleScreenByApiName(targetModule);
+              return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
+            }}
+            save={persistRecord}
+          >
+            {detailSlots?.overviewPrefix}
+            <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
+            {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+            {detailSlots?.contactSummary ??
+              (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                <AccountsLinkedContactSummary
+                  accountRecord={displayRecord}
+                  contactRecordPath={linkedContactSummaryPath}
+                />
+              ) : null)}
+            <DetailsCard
+              sections={detailSections}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              railLayout={railVisible ? "shown" : "hidden"}
+              activity={activityLayout}
+            />
+            {relatedLists.length > 0 ? (
+              <RelatedCardsContainer
+                relatedLists={relatedLists}
+                context={{
+                  orgSlug,
+                  record,
+                  module: moduleApiName,
+                  recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
+                }}
+              />
+            ) : null}
+          </InlineEditProvider>
+        </RecordCallProvider>
+      </AllDayProvider>
     </NumericDatesProvider>
   );
 
@@ -602,7 +632,22 @@ export function RecordDetailScreen({
           }}
         />
       ) : null}
-      {deleteOpen ? (
+      {deleteOpen && series ? (
+        <SeriesScopeDialog
+          action="delete"
+          busy={seriesBusy}
+          errorMessage={deleteError}
+          onCancel={() => setDeleteOpen(false)}
+          onChoose={(scope) => {
+            setSeriesBusy(true);
+            // `confirmDelete` shows the error in the dialog.
+            void confirmDelete(scope)
+              .catch(() => {})
+              .finally(() => setSeriesBusy(false));
+          }}
+        />
+      ) : null}
+      {deleteOpen && !series ? (
         <ConfirmDialog
           isOpen
           onOpenChange={(open) => {
@@ -615,7 +660,7 @@ export function RecordDetailScreen({
           tone="danger"
           busy={deleteRecords.isPending}
           errorMessage={deleteError}
-          onConfirm={confirmDelete}
+          onConfirm={() => confirmDelete()}
         />
       ) : null}
       {enrollCadenceOpen && ["Leads", "Contacts", "Accounts", "Deals"].includes(moduleApiName) ? (

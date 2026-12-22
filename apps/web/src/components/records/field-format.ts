@@ -2,7 +2,7 @@ import { type FormatOptions, formatRecordAuditDateTime } from "@crm/core/format"
 import type { FieldDefinition, FieldValue, ModuleRecordReference } from "@crm/core/records";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { fieldValueText } from "@/lib/records/field-value-text";
+import { valueText } from "@/lib/records/value-text";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 
 export const EMPTY_FIELD_DISPLAY = "—";
@@ -52,7 +52,7 @@ export function formatFieldValue(
     orgSlug?: string;
     /** Activities list cells: zero-padded `dd.mm.yyyy` dates and 12-hour times. */
     numericDates?: boolean;
-    /** With `numericDates`, datetime cells show only the date (all-day events). */
+    /** A datetime shows only its day, the same one in every zone (all-day events). */
     dateOnly?: boolean;
   },
 ): FieldFormattedValue {
@@ -86,7 +86,7 @@ export function formatFieldValue(
   }
 
   if (options?.href) {
-    const text = fieldValueText(field, value, ownerNames, format, options);
+    const text = valueText(field, value, ownerNames, format, options);
     if (text === null) return { kind: "empty" };
     return { kind: "link", link: { href: options.href, text } };
   }
@@ -101,7 +101,7 @@ export function formatFieldValue(
     if (href) return { kind: "link", link: { href, text: value } };
   }
 
-  const text = fieldValueText(field, value, ownerNames, format, options);
+  const text = valueText(field, value, ownerNames, format, options);
   if (text === null) return { kind: "empty" };
   if (options?.multiline || field.dataType === "textarea") {
     return { kind: "multiline", text };

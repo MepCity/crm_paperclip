@@ -4,6 +4,7 @@
  * what `Intl` produces for the locale.
  */
 import type { FormatOptions } from "./index";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "./zone";
 
 /** Thrown for a date pattern or a separator the formatter cannot honour. */
 export class FormatSettingError extends RangeError {
@@ -86,7 +87,7 @@ export function formatOptionsFromOrganization(settings: OrganizationFormat): For
 /** Observed in the reference CRM: `30.06.2026`, `TL 250.000,00`, 12-hour clock. */
 export const DOTTED_DAY_FIRST_FORMAT: OrganizationFormat = {
   locale: "en-US",
-  timeZone: "UTC",
+  timeZone: DEFAULT_ORGANIZATION_TIME_ZONE,
   decimalSeparator: ",",
   groupSeparator: ".",
   datePattern: "dd.MM.yyyy",

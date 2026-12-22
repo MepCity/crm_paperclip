@@ -38,7 +38,17 @@ export async function createMailState(
   };
 }
 
-const states = new Map<string, ReturnType<typeof createMailState>>();
+// On globalThis: the background worker and the routes are separate bundles of one process.
+const statesKey = Symbol.for("crm.mail.states");
+const shared = globalThis as typeof globalThis & {
+  [statesKey]?: Map<string, ReturnType<typeof createMailState>>;
+};
+shared[statesKey] ??= new Map();
+const states = shared[statesKey];
+/** The organization's mail state if a user has opened it; background work never creates one. */
+export function openedMailState(orgId: string) {
+  return states.get(orgId);
+}
 export function getMailState(ctx: OrgContext) {
   let state = states.get(ctx.orgId);
   if (!state) {

@@ -22,23 +22,43 @@ tags, history, the recycle bin and attachment metadata.
 3. **Loading.** The first use of an organization loads it once; concurrent callers share the load.
    A failed load is retried by the next request. There is no fallback to memory.
 4. **Fence.** A commit names the revision it is based on. When another process has written, the
-   change is refused with a conflict and the state is reloaded. The same reload settles a commit
-   whose answer was lost.
+   state is reloaded and the write runs once more on it, while a lock keeps other processes from
+   committing. If that fails too, the caller gets `records_changed` (409), which is not a
+   duplicate-value conflict. The same reload settles a commit whose answer was lost.
 5. **First state.** The synthetic records are stored once, when an organization has no head row
    (`CRM_DEMO_RECORDS`, default: outside production). They are ordinary records afterwards.
 6. **Values.** Dates, big integers, sets, maps, bytes, `undefined` and text that JSONB refuses are
    tagged. JSONB does not keep key order, so engine comparisons ignore it.
-7. Approval and journey observers run after the commit. When a fail-closed observer refuses, a
-   second transaction takes the change back.
+7. **Observers.** What approvals, journeys and portals must hear about a commit is an `event`
+   entry of the same commit, and leaves when they are done.
+   - `submit` (the approval request) is a condition of the write. It runs before the write is
+     visible and before the organization's next write, for all records of the commit in one
+     transaction. When it fails, a second commit takes everything back except the id counters: an
+     id is never given out twice.
+   - Closing the requests of deleted, merged and converted records and reopening those of
+     restored ones is part of `submit` too. It follows the order of the commits, so a delete that
+     is delivered late cannot close a request that a restore has reopened.
+   - If that second commit fails as well, the records stay stored but locked, the caller is told
+     so, and submission is repeated until it succeeds.
+   - `afterWrite` and `afterDelete` run once the write is visible, never refuse it, and are
+     repeated up to 10 times.
+   - At start, and when an organization is loaded, entries left by a crash are delivered again.
+     Observers therefore derive the ids of what they store from the event id: the first action of
+     a request, a journey instance, a journey step.
+
+   One transaction for records and requests was considered. The record connection (`crm_app`)
+   cannot read memberships, which approver resolution needs, and journeys write records and send
+   mail, so they need the stored event in any case.
 
 ## Limits
 
-- One server process may write. A second one is fenced, not merged, and a process does not see
-  another one's writes until its own next write. The worker process must not write records.
+- Several processes can write safely, but each conflict loads the organization again, and a
+  process does not see another one's writes until its own next write. Plan for one process.
 - Every organization in use is held in memory completely, and loading time grows with it.
 - One writer at a time per organization. An import blocks other saves of that organization, and
   its computation occupies the process: about 5 s for 4,000 rows.
-- A crash between a commit and its observer leaves the record without its approval request or
-  journey step. A crash before the second transaction of a refusal leaves the refused change.
+- Every observed write costs a second commit, and other writes of the organization wait while its
+  approval request is stored.
+- An approval decision and the field updates it causes are still two transactions.
 - Attachment bytes stay on local disk (20 MB per file) and need their own backup.
 - Import history and undo information are still in memory.

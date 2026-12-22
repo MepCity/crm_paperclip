@@ -59,7 +59,7 @@ describe("formatDate", () => {
     }
   });
 
-  it("rejects a value that is not a date", () => {
+  it("shows a stored value that is not a date as it is", () => {
     const values = [
       "not a date",
       "",
@@ -73,7 +73,9 @@ describe("formatDate", () => {
 
     for (const locale of ["en-US", "tr-TR"]) {
       for (const value of values) {
-        expect(() => formatDate(value, { locale, timeZone: "UTC" })).toThrow(RangeError);
+        expect(formatDate(value, { locale, timeZone: "UTC" })).toBe(
+          typeof value === "string" ? value : "",
+        );
       }
     }
   });
@@ -139,10 +141,12 @@ describe("formatDateTime", () => {
     }
   });
 
-  it("rejects a value that is not a date", () => {
+  it("shows a stored value that is not a date as it is", () => {
     for (const locale of ["en-US", "tr-TR"]) {
       for (const value of ["not a date", "2026-03-01 22:30:00", "03/01/2026", new Date("nope")]) {
-        expect(() => formatDateTime(value, { locale, timeZone: "UTC" })).toThrow(RangeError);
+        expect(formatDateTime(value, { locale, timeZone: "UTC" })).toBe(
+          typeof value === "string" ? value : "",
+        );
       }
     }
   });
@@ -172,10 +176,12 @@ describe("formatTime", () => {
     }
   });
 
-  it("rejects a value that is not a date", () => {
+  it("shows a stored value that is not a date as it is", () => {
     for (const locale of ["en-US", "tr-TR"]) {
       for (const value of ["not a date", "2026-03-01T22:30:00", new Date("nope")]) {
-        expect(() => formatTime(value, { locale, timeZone: "UTC" })).toThrow(RangeError);
+        expect(formatTime(value, { locale, timeZone: "UTC" })).toBe(
+          typeof value === "string" ? value : "",
+        );
       }
     }
   });
@@ -246,11 +252,11 @@ describe("formatRelativeTime", () => {
     }
   });
 
-  it("rejects a value or a `now` that is not a date", () => {
+  it("shows a value that is not a date as it is and rejects such a `now`", () => {
     const options = { locale: "en-US", timeZone: "UTC" };
-    expect(() => formatRelativeTime("not a date", NOW, options)).toThrow(RangeError);
+    expect(formatRelativeTime("not a date", NOW, options)).toBe("not a date");
     expect(() => formatRelativeTime(NOW, new Date("nope"), options)).toThrow(RangeError);
-    expect(() => formatRelativeTime("2026-03-01T11:00:00", NOW, options)).toThrow(RangeError);
+    expect(formatRelativeTime("2026-03-01T11:00:00", NOW, options)).toBe("2026-03-01T11:00:00");
   });
 });
 

@@ -346,7 +346,10 @@ export function createHttpRecordService({
       ]);
       return (await request(
         operationPath(operations.convertLead, { module: "Leads", recordId: leadId }),
-        { method: operations.convertLead.method, body: { account, contact, deal } },
+        {
+          method: operations.convertLead.method,
+          body: { account, contact, deal, contactRole: input.contactRole ?? undefined },
+        },
       )) as ConvertLeadResult;
     },
     async convertQuoteToInvoice(quoteId) {

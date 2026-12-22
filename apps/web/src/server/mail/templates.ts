@@ -7,7 +7,7 @@ import { sanitizeNoteHtml } from "@crm/core/records/note-html";
 import { z } from "zod";
 import { loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
-import { fieldValueText } from "@/lib/records/field-value-text";
+import { valueText } from "@/lib/records/value-text";
 import { recordName } from "@/server/record-name";
 
 export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx);
@@ -59,7 +59,7 @@ async function mergeValues(
       const text =
         audit && typeof value === "string"
           ? (people[value] ?? "")
-          : fieldValueText(field, value, people, format);
+          : valueText(field, value, people, format);
       texts.set(field.apiName, text ?? "");
     }
     name = recordName(module, record);

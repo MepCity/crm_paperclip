@@ -81,6 +81,12 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/settings/email_templates/preview": {
     POST: { body: (t) => ({ module: "Leads", subject: "", bodyHtml: "", recordId: t.record }) },
   },
+  "v2.1/[module]/[recordId]/series": {
+    GET: lead,
+    POST: { ...lead, body: () => ({ fields: ["Description"] }) },
+    DELETE: lead,
+  },
+  "v2.1/settings/automation_jobs": { GET: { list: true } },
   "v2.1/settings/cadences/[id]/enroll": {
     POST: {
       params: (t) => ({ id: t.cadence }),
@@ -189,7 +195,12 @@ describe("record routes apply record-level access", () => {
           cadences: { view: true, manage: true },
           journeys: { view: true },
         },
-        admin: { ...permissions.admin, manageJourneys: true, manageTemplates: true },
+        admin: {
+          ...permissions.admin,
+          manageJourneys: true,
+          manageAutomation: true,
+          manageTemplates: true,
+        },
       },
     });
     return clone.id;
@@ -237,6 +248,20 @@ describe("record routes apply record-level access", () => {
           currentStateId: "start",
         })
         .returning();
+      await tx.insert(schema.jobs).values({
+        ...owner,
+        kind: "activity_reminder",
+        payloadVersion: 1,
+        payload: { moduleRef: "Leads", recordId },
+        idempotencyKey: "probe",
+        status: "failed",
+        attempts: 5,
+        maxAttempts: 5,
+        retrySafe: true,
+        finishedAt: new Date(),
+        lastErrorCode: "transient",
+        lastErrorAt: new Date(),
+      });
       if (!enrollment || !started) throw new Error("Seeding failed");
       return {
         cadence: cadence.id,

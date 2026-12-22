@@ -30,7 +30,7 @@ async function PendingInvitations({ orgSlug }: { orgSlug: string }) {
   const org = await requireOrgContext(orgSlug);
   const [invitations, orgFormat] = await Promise.all([
     listInvitations(org),
-    loadOrganizationFormat(),
+    loadOrganizationFormat(org.timeZone),
   ]);
   return (
     <ActivateUsersScreen

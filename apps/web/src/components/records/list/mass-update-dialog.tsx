@@ -5,6 +5,7 @@ import type { FieldDefinition, FieldValue, ModuleApiName, RecordId } from "@crm/
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FieldInput, type OwnerOption } from "@/components/records/form/field-input";
 import { normalizeFormValue } from "@/components/records/form/form-model";
+import { validateRecordForm } from "@/components/records/form/form-validation";
 import { Button } from "@/components/ui/button";
 import { claimOpeningFocus } from "@/components/ui/opening-focus";
 import { RecordChoice } from "@/components/ui/record-choice";
@@ -91,6 +92,15 @@ export function MassUpdateDialog({
     setGeneralError(null);
     if (isEmptyValue(selectedField, value)) {
       setFieldError(t("records.form.fieldRequired", { field: selectedField.label }));
+      return;
+    }
+    const invalid = validateRecordForm(
+      [selectedField],
+      { [selectedField.apiName]: value },
+      (field) => field.label,
+    )[selectedField.apiName];
+    if (invalid) {
+      setFieldError(invalid);
       return;
     }
     setFieldError(null);

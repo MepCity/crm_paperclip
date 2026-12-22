@@ -9,6 +9,7 @@ export type TableContract = {
 /** Installed CRM families are always checked, including when another adapter starts. */
 export const definitionTableContracts: readonly TableContract[] = [
   { name: "report_definitions", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "report_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "assignment_shells", privileges: ["SELECT", "INSERT"] },
   { name: "organization_email_addresses", privileges: ["SELECT", "INSERT"] },
 ];
@@ -116,6 +117,17 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
+/** Durable job queue (ADR 0010); claims cross organizations only through its three functions. */
+export const jobTableContracts: readonly TableContract[] = [
+  { name: "jobs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const activityAutomationTableContracts: readonly TableContract[] = [
+  { name: "activity_reminders", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "activity_series", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "activity_occurrences", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 const identityTables = new Set([
   "users",
   "accounts",
@@ -187,6 +199,8 @@ export async function assertRuntimeCatalog(
     ...adsTableContracts,
     ...portalTableContracts,
     ...recordStoreTableContracts,
+    ...jobTableContracts,
+    ...activityAutomationTableContracts,
     ...documentTableContracts,
     ...mailContentTableContracts,
   ];

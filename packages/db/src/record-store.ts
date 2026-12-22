@@ -30,6 +30,7 @@ export class RecordStoreUnknownOutcomeError extends Error {
 }
 
 const CHUNK = 2_000;
+const LOCK = "select pg_advisory_xact_lock(hashtextextended('record_store:' || $1, 0))";
 
 async function upsert(
   tx: OrgTransaction,
@@ -84,6 +85,17 @@ export function createRecordStoreRepository(db: TenantDatabase) {
       });
     },
 
+    /** Whether any entry of this kind is stored; does not lock or load the organization. */
+    async has(orgId: string, kind: string): Promise<boolean> {
+      return db.withOrg({ orgId }, async (tx) => {
+        const found = await tx.query(
+          "select 1 from record_store_entries where organization_id = $1 and kind = $2 limit 1",
+          [orgId, kind],
+        );
+        return found.rows.length > 0;
+      });
+    },
+
     /** Stores the first state of an organization; false when another caller was first. */
     async initialize(orgId: string, entries: readonly RecordStoreEntry[]): Promise<boolean> {
       return db.withOrg({ orgId }, async (tx) => {
@@ -98,12 +110,29 @@ export function createRecordStoreRepository(db: TenantDatabase) {
       });
     },
 
+    /**
+     * Keeps commits of every other process waiting until `work` ends, so a process that fell
+     * behind can load and commit without losing the race again. Commits inside pass `locked`.
+     */
+    async exclusive<T>(orgId: string, work: () => Promise<T>): Promise<T> {
+      return db.withOrg({ orgId }, async (tx) => {
+        await tx.query(LOCK, [orgId]);
+        return work();
+      });
+    },
+
     /** Applies one commit on top of `revision`, all or nothing; returns the new revision. */
-    async commit(orgId: string, revision: number, changes: RecordStoreChanges): Promise<number> {
+    async commit(
+      orgId: string,
+      revision: number,
+      changes: RecordStoreChanges,
+      locked = false,
+    ): Promise<number> {
       const next = revision + 1;
       let applied = false;
       try {
         return await db.withOrg({ orgId }, async (tx) => {
+          if (!locked) await tx.query(LOCK, [orgId]);
           const head = await tx.query(
             `update record_store_heads set revision = $3, updated_at = now()
              where organization_id = $1 and revision = $2`,

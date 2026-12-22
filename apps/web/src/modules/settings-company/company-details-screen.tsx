@@ -11,10 +11,14 @@ import {
   Printer,
   Smartphone,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
+import { TimeZoneSelect, timeZoneLabel } from "@/components/ui/time-zone-select";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import type { ActionState } from "@/lib/action";
 import { fixtureCompanyDetailsPort } from "./fixture-port";
 import type { CompanyDetails, CompanyDetailsPort } from "./port";
 
@@ -30,9 +34,14 @@ const tabs = [
 
 export function CompanyDetailsScreen({
   orgSlug,
+  timeZone,
+  onSaveTimeZone,
   port = fixtureCompanyDetailsPort,
 }: {
   orgSlug: string;
+  /** The organization's stored zone. */
+  timeZone: string;
+  onSaveTimeZone(timeZone: string): Promise<ActionState>;
   port?: CompanyDetailsPort;
 }) {
   const copy = useSettingsLabel();
@@ -172,12 +181,8 @@ export function CompanyDetailsScreen({
             <dl>
               <div className="flex flex-wrap items-center gap-4 md:pl-24">
                 <dt className="text-text-muted">{copy("Time Zone")}</dt>
-                <dd className="flex items-center gap-3">
-                  <span>
-                    ({details.timeZone.offset}) {details.timeZone.name} (
-                    {details.timeZone.identifier})
-                  </span>
-                  <EditButton label={copy("Edit time zone")} />
+                <dd>
+                  <TimeZoneSetting timeZone={timeZone} onSave={onSaveTimeZone} />
                 </dd>
               </div>
             </dl>
@@ -204,6 +209,67 @@ export function CompanyDetailsScreen({
           </section>
         </div>
       )}
+    </div>
+  );
+}
+
+function TimeZoneSetting({
+  timeZone,
+  onSave,
+}: {
+  timeZone: string;
+  onSave(timeZone: string): Promise<ActionState>;
+}) {
+  const copy = useSettingsLabel();
+  const t = useUiTranslations();
+  const router = useRouter();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    if (draft === null) return;
+    setPending(true);
+    setFailed(false);
+    const result = await onSave(draft).catch(() => null);
+    setPending(false);
+    if (result?.status !== "success") {
+      setFailed(true);
+      return;
+    }
+    setDraft(null);
+    router.refresh();
+  }
+  if (draft === null)
+    return (
+      <div className="flex items-center gap-3">
+        <span data-testid="organization-time-zone">{timeZoneLabel(timeZone)}</span>
+        <Button
+          variant="icon"
+          aria-label={copy("Edit time zone")}
+          onPress={() => setDraft(timeZone)}
+        >
+          <Pencil aria-hidden="true" className="size-4" />
+        </Button>
+      </div>
+    );
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <label className="sr-only" htmlFor="organization-time-zone">
+        {copy("Time Zone")}
+      </label>
+      <TimeZoneSelect
+        id="organization-time-zone"
+        value={draft}
+        onChange={setDraft}
+        disabled={pending}
+      />
+      <Button isPending={pending} onPress={() => void save()}>
+        {t("common.actions.save")}
+      </Button>
+      <Button variant="secondary" isDisabled={pending} onPress={() => setDraft(null)}>
+        {t("common.actions.cancel")}
+      </Button>
+      {failed && <p role="alert">{t("settings.saveError")}</p>}
     </div>
   );
 }

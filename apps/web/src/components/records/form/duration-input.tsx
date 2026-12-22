@@ -3,21 +3,26 @@
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { FieldInput } from "./field-input";
 
-/** Splits an `MM:SS` text value; anything else reads as empty boxes. */
+type DurationPart = number | string | null;
+
+/** Splits an `MM:SS` text value; a part that is not a whole number stays text. */
 export function parseDuration(value: FieldValue | undefined): {
-  minutes: number | null;
-  seconds: number | null;
+  minutes: DurationPart;
+  seconds: DurationPart;
 } {
-  const match = typeof value === "string" ? /^(\d+):(\d{1,2})$/.exec(value) : null;
-  return match
-    ? { minutes: Number(match[1]), seconds: Number(match[2]) }
-    : { minutes: null, seconds: null };
+  const match = typeof value === "string" ? /^([^:]*):(.*)$/.exec(value) : null;
+  const read = (text = ""): DurationPart =>
+    text === "" ? null : /^\d+$/.test(text) ? Number(text) : text;
+  return { minutes: read(match?.[1]), seconds: read(match?.[2]) };
 }
 
-/** Joins the two boxes into `MM:SS`; both empty is an empty value. */
-export function formatDuration(minutes: number | null, seconds: number | null): string | null {
+/**
+ * Joins the two boxes into `MM:SS`; both empty is an empty value. Text that is not a number is kept
+ * so that the save is refused instead of storing another duration.
+ */
+export function formatDuration(minutes: DurationPart, seconds: DurationPart): string | null {
   if (minutes === null && seconds === null) return null;
-  const pad = (part: number | null) => String(Math.max(0, Math.trunc(part ?? 0))).padStart(2, "0");
+  const pad = (part: DurationPart) => String(part ?? 0).padStart(2, "0");
   return `${pad(minutes)}:${pad(seconds)}`;
 }
 
@@ -30,6 +35,9 @@ function part(field: FieldDefinition, suffix: string, label: string): FieldDefin
     required: false,
   };
 }
+
+const durationPart = (value: FieldValue): DurationPart =>
+  typeof value === "number" || typeof value === "string" ? value : null;
 
 export interface DurationInputProps {
   field: FieldDefinition;
@@ -61,9 +69,7 @@ export function DurationInput({
         placeholder="mm"
         errorMessage={errorMessage}
         disabled={disabled}
-        onChange={(next) =>
-          onChange(formatDuration(typeof next === "number" ? next : null, seconds))
-        }
+        onChange={(next) => onChange(formatDuration(durationPart(next), seconds))}
       />
       <FieldInput
         id={`${id}-seconds`}
@@ -73,9 +79,7 @@ export function DurationInput({
         numberLimits={{ min: 0, max: 59 }}
         placeholder="ss"
         disabled={disabled}
-        onChange={(next) =>
-          onChange(formatDuration(minutes, typeof next === "number" ? next : null))
-        }
+        onChange={(next) => onChange(formatDuration(minutes, durationPart(next)))}
       />
     </div>
   );

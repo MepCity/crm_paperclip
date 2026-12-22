@@ -1,0 +1,109 @@
+import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { validateRecordForm } from "./form-validation";
+import { ReminderInput } from "./reminder-input";
+import { RepeatInput } from "./repeat-input";
+
+afterEach(cleanup);
+
+function setup(Input: typeof ReminderInput | typeof RepeatInput, initial: FieldValue = null) {
+  const change = vi.fn();
+  function Harness() {
+    const [value, setValue] = useState<FieldValue>(initial);
+    return (
+      <Input
+        label="Example"
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          change(next);
+        }}
+      />
+    );
+  }
+  render(<Harness />);
+  const user = userEvent.setup();
+  return {
+    user,
+    last: () => change.mock.calls.at(-1)?.[0],
+    choose: async (label: string, option: string) => {
+      await user.click(screen.getByRole("button", { name: new RegExp(label) }));
+      await user.click(screen.getByRole("option", { name: option }));
+    },
+  };
+}
+
+describe("ReminderInput", () => {
+  test("stores the day, the time, the repetition and the way of notifying", async () => {
+    const { user, last, choose } = setup(ReminderInput);
+    await user.click(screen.getByRole("switch", { name: "Example" }));
+    expect(last()).toEqual({ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P0D;TIME=09:00" });
+    await choose("^Remind", "2 days before");
+    const time = screen.getByRole("textbox", { name: "Time" });
+    await user.clear(time);
+    await user.type(time, "14:3");
+    // An unfinished time changes nothing yet.
+    expect(last()).toEqual({ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P2D;TIME=09:00" });
+    await user.type(time, "0");
+    await choose("Repeat reminder", "Every day");
+    await choose("Notify by", "Email");
+    expect(last()).toEqual({ ALARM: "FREQ=DAILY;ACTION=EMAIL;TRIGGER=-P2D;TIME=14:30" });
+    await user.click(screen.getByRole("switch", { name: "Example" }));
+    expect(last()).toBeNull();
+  });
+
+  test("an unfinished date is reported instead of dropping the reminder", async () => {
+    const { last, choose } = setup(ReminderInput, {
+      ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=09:00",
+    });
+    await choose("^Remind", "On a chosen date");
+    expect(screen.getByRole("switch", { name: "Example" })).toBeTruthy();
+    const field = { apiName: "Remind_At", label: "Reminder", dataType: "ALARM" } as FieldDefinition;
+    expect(validateRecordForm([field], { Remind_At: last() }, (item) => item.label)).toHaveProperty(
+      "Remind_At",
+    );
+  });
+});
+
+describe("RepeatInput", () => {
+  test("stores weekdays and an end after a number of times", async () => {
+    const { user, last, choose } = setup(RepeatInput);
+    await user.click(screen.getByRole("switch", { name: "Example" }));
+    await choose("^Repeats", "Weekly");
+    await user.click(screen.getByRole("button", { name: "Thursday" }));
+    await user.click(screen.getByRole("button", { name: "Monday" }));
+    await choose("^Ends", "After a number of times");
+    const count = screen.getByRole("textbox", { name: "Number of times" });
+    await user.clear(count);
+    await user.type(count, "4");
+    expect(last()).toEqual({ RRULE: "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=4" });
+  });
+
+  test("keeps the last full date while another one is typed", async () => {
+    const { user, last } = setup(RepeatInput, {
+      RRULE: "FREQ=MONTHLY;INTERVAL=1;BYDAY=2TU;UNTIL=20270131",
+    });
+    const until = screen.getByRole("textbox", { name: "Last date" });
+    expect((until as HTMLInputElement).value).toBe("31.01.2027");
+    await user.clear(until);
+    await user.type(until, "28.02.2027");
+    expect(last()).toEqual({ RRULE: "FREQ=MONTHLY;INTERVAL=1;BYDAY=2TU;UNTIL=20270228" });
+  });
+});
+
+test.each([
+  ["Recurring_Activity", "RRULE", { RRULE: "FREQ=DAILY;INTERVAL=1" }],
+  ["Remind_At", "ALARM", { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=09:00" }],
+] as const)("%s asks for the due date it counts from", (apiName, dataType, value) => {
+  const fields = [
+    { apiName: "Due_Date", label: "Due Date", dataType: "date" },
+    { apiName, label: apiName, dataType },
+  ] as FieldDefinition[];
+  const errors = (due: string | null) =>
+    validateRecordForm(fields, { Due_Date: due, [apiName]: value }, (item) => item.label);
+  expect(errors(null)).toHaveProperty("Due_Date");
+  expect(errors("2026-12-24")).toEqual({});
+});
