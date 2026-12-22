@@ -19,7 +19,8 @@ export interface DraftsPageProps {
 /**
  * Drafts unwired empty page component (PS-07–PS-16).
  * Displays header, collapsible Criteria card with disabled first criterion row,
- * and an empty results card.
+ * and an empty results card. Drafts are e-mail drafts, which nothing can create yet: controls
+ * without a handler are disabled so the page never offers a click that does nothing.
  */
 export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPageProps) {
   const copy = useUtilityLabel();
@@ -47,8 +48,9 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
           <button
             type="button"
             aria-label={copy("Information")}
+            disabled={!onInfo}
             onClick={onInfo}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Icons.info className="h-4 w-4" aria-hidden />
           </button>
@@ -56,9 +58,10 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
         {/* PS-09: Help */}
         <button
           type="button"
+          disabled={!onHelp}
           onClick={onHelp}
           aria-label={copy("Help")}
-          className="inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm font-normal text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          className="inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm font-normal text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Icons.info className="h-4 w-4" aria-hidden />
           <span>{copy("Help")}</span>
@@ -100,8 +103,9 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
               {/* PS-12: Field selector showing None */}
               <button
                 type="button"
+                disabled={!onAddCriterion}
                 aria-label={copy("Field selector")}
-                className="flex h-8 w-52 items-center justify-between rounded border border-border bg-surface px-3 text-sm text-text transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="flex h-8 w-52 items-center justify-between rounded border border-border bg-surface px-3 text-sm text-text transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span>{copy("None")}</span>
                 <Icons.chevronDown className="h-3.5 w-3.5 text-text-muted" aria-hidden />
@@ -133,8 +137,9 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
               <button
                 type="button"
                 aria-label={copy("Add criterion")}
+                disabled={!onAddCriterion}
                 onClick={onAddCriterion}
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-success text-success transition-colors hover:bg-success/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-success text-success transition-colors hover:bg-success/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Icons.plus className="h-4 w-4" aria-hidden />
               </button>
