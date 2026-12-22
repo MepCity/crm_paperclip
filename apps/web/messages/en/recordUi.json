@@ -1,1 +1,26 @@
-{}
+{
+  "attachments": {
+    "attachSource": "Attach source",
+    "attachFromLink": "Attach From Link",
+    "invalidUrl": "Please enter a valid URL.",
+    "attachLinkFailed": "Could not attach the link.",
+    "budget": "You can attach up to 10 files with a total size of 100 MB at a time.",
+    "tooLarge": "File size exceeds the limit.",
+    "unsupportedType": "This file type is not supported.",
+    "attachFileFailed": "Could not attach the file.",
+    "downloadFailed": "Could not download the file.",
+    "loadFailed": "Could not load attachments.",
+    "uploading": "Uploading {name}",
+    "deleteNamed": "Delete {name}",
+    "cloudTitle": "Attach from Cloud Drives",
+    "cloudProviders": "Cloud drive providers",
+    "cloudUnavailable": "Cloud drives are not available yet.",
+    "connectAccount": "Connect your account",
+    "notConnected": "Your {provider} account is not connected.",
+    "consent": "By clicking on this button you agree to the provider's {terms} and {privacy}.",
+    "termsOfUse": "Terms of use",
+    "privacyPolicy": "Privacy policy",
+    "authenticate": "Authenticate {provider}",
+    "noFilesSelected": "No files selected"
+  }
+}

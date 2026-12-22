@@ -1,1 +1,26 @@
-{}
+{
+  "attachments": {
+    "attachSource": "Ekleme kaynağı",
+    "attachFromLink": "Bağlantıdan Ekle",
+    "invalidUrl": "Lütfen geçerli bir URL girin.",
+    "attachLinkFailed": "Bağlantı eklenemedi.",
+    "budget": "Tek seferde toplam boyutu 100 MB olan en fazla 10 dosya ekleyebilirsiniz.",
+    "tooLarge": "Dosya boyutu sınırı aşıyor.",
+    "unsupportedType": "Bu dosya türü desteklenmiyor.",
+    "attachFileFailed": "Dosya eklenemedi.",
+    "downloadFailed": "Dosya indirilemedi.",
+    "loadFailed": "Eklentiler yüklenemedi.",
+    "uploading": "{name} yükleniyor",
+    "deleteNamed": "{name} sil",
+    "cloudTitle": "Bulut Sürücülerinden Ekle",
+    "cloudProviders": "Bulut sürücü sağlayıcıları",
+    "cloudUnavailable": "Bulut sürücüleri henüz kullanılamıyor.",
+    "connectAccount": "Hesabınızı bağlayın",
+    "notConnected": "{provider} hesabınız bağlı değil.",
+    "consent": "Bu düğmeye tıklayarak sağlayıcının {terms} ve {privacy} kabul etmiş olursunuz.",
+    "termsOfUse": "Kullanım koşullarını",
+    "privacyPolicy": "Gizlilik politikasını",
+    "authenticate": "{provider} Kimliğini Doğrula",
+    "noFilesSelected": "Dosya seçilmedi"
+  }
+}
