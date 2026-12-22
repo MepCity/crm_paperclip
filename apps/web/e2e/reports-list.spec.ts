@@ -130,6 +130,9 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   await page.getByRole("button", { name: "All Reports", exact: true }).click();
   await page.getByRole("option", { name: "Recently Deleted", exact: true }).click();
   await action("Restore");
+  // It leaves the deleted list once the server has answered; an earlier reload reads the old list.
+  // Not by role: an open menu hides the rest of the page from the accessibility tree.
+  await expect(page.locator("table").getByText("Pipeline", { exact: true })).toHaveCount(0);
   await page.reload();
   await expect(link).toBeVisible();
 });
