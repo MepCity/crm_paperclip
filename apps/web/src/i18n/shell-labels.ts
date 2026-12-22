@@ -23,6 +23,13 @@ const keys: Record<string, keyof typeof english.shell> = {
   campaigns: "campaigns",
   solutions: "solutions",
   cases: "cases",
+  products: "products",
+  quotes: "quotes",
+  invoices: "invoices",
+  "price-books": "price-books",
+  "sales-orders": "sales-orders",
+  "purchase-orders": "purchase-orders",
+  vendors: "vendors",
   documents: "documents",
   visits: "visits",
   social: "social",
@@ -56,6 +63,9 @@ const keys: Record<string, keyof typeof english.shell> = {
   Campaigns: "campaign",
   Solutions: "solution",
   Cases: "case",
+  Products: "product",
+  Quotes: "quote",
+  Invoices: "invoice",
 };
 export function useShellLabel() {
   const t = useUiTranslations();

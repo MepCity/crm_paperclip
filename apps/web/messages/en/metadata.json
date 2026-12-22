@@ -51,6 +51,30 @@
     "Products": {
       "singular": "Product",
       "plural": "Products"
+    },
+    "Quotes": {
+      "singular": "Quote",
+      "plural": "Quotes"
+    },
+    "Invoices": {
+      "singular": "Invoice",
+      "plural": "Invoices"
+    },
+    "Price_Books": {
+      "singular": "Price Book",
+      "plural": "Price Books"
+    },
+    "Sales_Orders": {
+      "singular": "Sales Order",
+      "plural": "Sales Orders"
+    },
+    "Purchase_Orders": {
+      "singular": "Purchase Order",
+      "plural": "Purchase Orders"
+    },
+    "Vendors": {
+      "singular": "Vendor",
+      "plural": "Vendors"
     }
   },
   "fields": {
@@ -297,7 +321,49 @@
     "Sales_Cycle_Duration": "Sales Cycle Duration",
     "Overall_Sales_Duration": "Overall Sales Duration",
     "Reason_For_Loss__s": "Reason For Loss",
-    "Reporting_To": "Reporting To"
+    "Reporting_To": "Reporting To",
+    "Product_Owner": "Product Owner",
+    "Product_Code": "Product Code",
+    "Product_Active": "Product Active",
+    "Manufacturer": "Manufacturer",
+    "Product_Category": "Product Category",
+    "Sales_Start_Date": "Sales Start Date",
+    "Sales_End_Date": "Sales End Date",
+    "Support_Start_Date": "Support Start Date",
+    "Support_End_Date": "Support End Date",
+    "Unit_Price": "Unit Price",
+    "Commission_Rate": "Commission Rate",
+    "Tax": "Tax",
+    "Usage_Unit": "Usage Unit",
+    "Qty_Ordered": "Qty Ordered",
+    "Quantity_in_Stock": "Quantity in Stock",
+    "Reorder_Level": "Reorder Level",
+    "Handler": "Handler",
+    "Quantity_in_Demand": "Quantity in Demand",
+    "Taxable": "Taxable",
+    "Product_Image": "Product Image",
+    "Quote_Number": "Quote Number",
+    "Quote_Stage": "Quote Stage",
+    "Valid_Until": "Valid Until",
+    "Team": "Team",
+    "Carrier": "Carrier",
+    "Quote_Owner": "Quote Owner",
+    "Sub_Total": "Sub Total",
+    "Adjustment": "Adjustment",
+    "Grand_Total": "Grand Total",
+    "Terms_and_Conditions": "Terms and Conditions",
+    "Discount": "Discount",
+    "Quoted_Items": "Quoted Items",
+    "Discount_Percentage": "Discount Percentage",
+    "Header_Tax": "Header Tax",
+    "Invoice_Number": "Invoice Number",
+    "Sales_Order": "Sales Order",
+    "Invoice_Date": "Invoice Date",
+    "Purchase_Order": "Purchase Order",
+    "Excise_Duty": "Excise Duty",
+    "Sales_Commission": "Sales Commission",
+    "Invoice_Owner": "Invoice Owner",
+    "Invoiced_Items": "Invoiced Items"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -319,7 +385,16 @@
     "Account Image": "Account Image",
     "Purpose Of Outgoing Call": "Purpose Of Outgoing Call",
     "Outcome Of Outgoing Call": "Outcome Of Outgoing Call",
-    "Meeting Additional Information": "Meeting Additional Information"
+    "Meeting Additional Information": "Meeting Additional Information",
+    "Product Image": "Product Image",
+    "Product Information": "Product Information",
+    "Price Information": "Price Information",
+    "Stock Information": "Stock Information",
+    "Quote Information": "Quote Information",
+    "Quoted Items": "Quoted Items",
+    "Terms and Conditions": "Terms and Conditions",
+    "Invoice Information": "Invoice Information",
+    "Invoiced Items": "Invoiced Items"
   },
   "relatedLists": {
     "overview": "Overview",
@@ -353,6 +428,8 @@
     "emails": "Emails",
     "competitors": "Competitors",
     "webformUsage": "Webform Usage",
-    "webform-usage": "Webform Usage"
+    "webform-usage": "Webform Usage",
+    "priceBooks": "Price Books",
+    "vendors": "Vendors"
   }
 }

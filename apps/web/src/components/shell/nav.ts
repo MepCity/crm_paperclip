@@ -151,7 +151,7 @@ function flatNavLinks(): NavLink[] {
     ...moduleNavLinks("flat"),
     {
       id: "social",
-      label: "Social",
+      label: english.shell.social,
       icon: Icons.messageSquare,
       href: (slug) => moduleTabPath(slug, "Social"),
       activePrefix: (slug) => moduleTabPath(slug, "Social"),
@@ -181,7 +181,7 @@ function flatNavLinks(): NavLink[] {
 const documentsLink: NavLink = {
   id: "documents",
   feature: "documents",
-  label: "Documents",
+  label: english.shell.documents,
   icon: Icons.folder,
   href: (slug: string) => moduleTabPath(slug, "Documents"),
   activePrefix: (slug: string) => moduleTabPath(slug, "Documents"),
@@ -208,7 +208,7 @@ export const shellNav: NavConfig = {
   links: [
     {
       id: "home",
-      label: "Home",
+      label: english.shell.home,
       icon: Icons.home,
       href: (slug) => `/crm/${slug}`,
       match: "exact",
@@ -216,7 +216,7 @@ export const shellNav: NavConfig = {
     },
     {
       id: "workqueue",
-      label: "Workqueue",
+      label: english.shell.workqueue,
       icon: Icons.task,
       href: (slug) => `/crm/${slug}/workqueue`,
       match: "exact",
@@ -225,7 +225,7 @@ export const shellNav: NavConfig = {
     {
       id: "reports",
       feature: "reports",
-      label: "Reports",
+      label: english.shell.reports,
       icon: Icons.file,
       href: (slug) => moduleTabPath(slug, "Reports"),
       match: "prefix",
@@ -234,7 +234,7 @@ export const shellNav: NavConfig = {
     {
       id: "analytics",
       feature: "analytics",
-      label: "Analytics",
+      label: english.shell.analytics,
       icon: Icons.barChart,
       href: (slug) => moduleTabPath(slug, "Dashboards"),
       match: "prefix",
@@ -244,18 +244,18 @@ export const shellNav: NavConfig = {
   sections: [
     {
       id: "teamspace",
-      label: "Teamspace",
+      label: english.shell.teamspace,
       groups: [
-        navGroup("sales", "Sales"),
-        navGroup("activities", "Activities"),
+        navGroup("sales", english.shell.sales),
+        navGroup("activities", english.shell.activities),
         {
           id: "integrations",
-          label: "Integrations",
+          label: english.shell.integrations,
           icon: Icons.folder,
           links: [
             {
               id: "visits",
-              label: "Visits",
+              label: english.shell.visits,
               icon: Icons.activity,
               href: (slug) => moduleTabPath(slug, "Visits"),
               activePrefix: (slug) => moduleTabPath(slug, "Visits"),
@@ -272,7 +272,7 @@ export const shellNav: NavConfig = {
 export const settingsNav: readonly NavLink[] = [
   {
     id: "general",
-    label: "General",
+    label: english.shell.general,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings`,
     match: "exact",
@@ -289,7 +289,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "personal-settings",
-    label: "Personal Settings",
+    label: english.shell["personal-settings"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/personal-settings`,
     match: "exact",
@@ -297,7 +297,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "company-details",
-    label: "Company Details",
+    label: english.shell["company-details"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/company-details`,
     match: "exact",
@@ -305,7 +305,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "currencies",
-    label: "Currencies",
+    label: english.shell.currencies,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/currencies`,
     match: "exact",
@@ -313,7 +313,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "calendar-booking",
-    label: "Calendar Booking",
+    label: english.shell["calendar-booking"],
     icon: Icons.calendar,
     href: (slug) => `/crm/${slug}/settings/calendar-booking`,
     match: "exact",
@@ -321,7 +321,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "email",
-    label: "Email",
+    label: english.shell.email,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/email-configuration`,
     activePrefix: (slug) => `/crm/${slug}/settings/email-configuration`,
@@ -348,7 +348,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "import-history",
-    label: "Import History",
+    label: english.shell["import-history"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/import-history`,
     match: "exact",
@@ -356,7 +356,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "export-history",
-    label: "Export History",
+    label: english.shell["export-history"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/export-history`,
     match: "exact",
@@ -364,7 +364,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "modules-and-fields",
-    label: "Modules and Fields",
+    label: english.shell["modules-and-fields"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/modules`,
     match: "exact",
@@ -372,7 +372,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "workflow-rules",
-    label: "Workflow Rules",
+    label: english.shell["workflow-rules"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/workflow-rules`,
     activePrefix: (slug) => `/crm/${slug}/settings/workflow-rules`,
@@ -381,7 +381,7 @@ export const settingsNav: readonly NavLink[] = [
   },
   {
     id: "assignment-rules",
-    label: "Assignment Rules",
+    label: english.shell["assignment-rules"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/assignment-rules`,
     match: "exact",

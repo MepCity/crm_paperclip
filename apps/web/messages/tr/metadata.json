@@ -51,6 +51,30 @@
     "Products": {
       "singular": "Ürün",
       "plural": "Ürünler"
+    },
+    "Quotes": {
+      "singular": "Teklif",
+      "plural": "Teklifler"
+    },
+    "Invoices": {
+      "singular": "Fatura",
+      "plural": "Faturalar"
+    },
+    "Price_Books": {
+      "singular": "Fiyat Listesi",
+      "plural": "Fiyat Listeleri"
+    },
+    "Sales_Orders": {
+      "singular": "Satış Siparişi",
+      "plural": "Satış Siparişleri"
+    },
+    "Purchase_Orders": {
+      "singular": "Satın Alma Siparişi",
+      "plural": "Satın Alma Siparişleri"
+    },
+    "Vendors": {
+      "singular": "Tedarikçi",
+      "plural": "Tedarikçiler"
     }
   },
   "fields": {
@@ -297,7 +321,49 @@
     "Sales_Cycle_Duration": "Satış Döngüsü Süresi",
     "Overall_Sales_Duration": "Toplam Satış Süresi",
     "Reason_For_Loss__s": "Kayıp Sebebi",
-    "Reporting_To": "Raporlama Yapılan Kişi"
+    "Reporting_To": "Raporlama Yapılan Kişi",
+    "Product_Owner": "Ürün Sahibi",
+    "Product_Code": "Ürün Kodu",
+    "Product_Active": "Ürün Aktif",
+    "Manufacturer": "Üretici",
+    "Product_Category": "Ürün Kategorisi",
+    "Sales_Start_Date": "Satış Başlangıç Tarihi",
+    "Sales_End_Date": "Satış Bitiş Tarihi",
+    "Support_Start_Date": "Destek Başlangıç Tarihi",
+    "Support_End_Date": "Destek Bitiş Tarihi",
+    "Unit_Price": "Birim Fiyat",
+    "Commission_Rate": "Komisyon Oranı",
+    "Tax": "Vergi",
+    "Usage_Unit": "Kullanım Birimi",
+    "Qty_Ordered": "Sipariş Edilen Miktar",
+    "Quantity_in_Stock": "Stoktaki Miktar",
+    "Reorder_Level": "Yeniden Sipariş Düzeyi",
+    "Handler": "Sorumlu",
+    "Quantity_in_Demand": "Talep Edilen Miktar",
+    "Taxable": "Vergilendirilebilir",
+    "Product_Image": "Ürün Resim",
+    "Quote_Number": "Teklif Numarası",
+    "Quote_Stage": "Teklif Aşaması",
+    "Valid_Until": "Geçerlilik Tarihi",
+    "Team": "Ekip",
+    "Carrier": "Taşıyıcı",
+    "Quote_Owner": "Teklif Sahibi",
+    "Sub_Total": "Ara Toplam",
+    "Adjustment": "Düzeltme",
+    "Grand_Total": "Genel Toplam",
+    "Terms_and_Conditions": "Şartlar ve Koşullar",
+    "Discount": "İndirim",
+    "Quoted_Items": "Teklif Edilen Ürünler",
+    "Discount_Percentage": "İndirim Yüzdesi",
+    "Header_Tax": "Genel Vergi",
+    "Invoice_Number": "Fatura Numarası",
+    "Sales_Order": "Satış Siparişi",
+    "Invoice_Date": "Fatura Tarihi",
+    "Purchase_Order": "Satın Alma Siparişi",
+    "Excise_Duty": "Tüketim Vergisi",
+    "Sales_Commission": "Satış Komisyonu",
+    "Invoice_Owner": "Fatura Sahibi",
+    "Invoiced_Items": "Faturalanan Ürünler"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -319,7 +385,16 @@
     "Account Image": "Firma Resim",
     "Purpose Of Outgoing Call": "Giden Aramanın Amacı",
     "Outcome Of Outgoing Call": "Giden Aramanın Sonucu",
-    "Meeting Additional Information": "Toplantı Ek Bilgileri"
+    "Meeting Additional Information": "Toplantı Ek Bilgileri",
+    "Product Image": "Ürün Resim",
+    "Product Information": "Ürün Bilgisi",
+    "Price Information": "Fiyat Bilgisi",
+    "Stock Information": "Stok Bilgisi",
+    "Quote Information": "Teklif Bilgisi",
+    "Quoted Items": "Teklif Edilen Ürünler",
+    "Terms and Conditions": "Şartlar ve Koşullar",
+    "Invoice Information": "Fatura Bilgisi",
+    "Invoiced Items": "Faturalanan Ürünler"
   },
   "relatedLists": {
     "overview": "Genel Bakış",
@@ -353,6 +428,8 @@
     "emails": "E-postalar",
     "competitors": "Rakipler",
     "webformUsage": "Webform Kullanımı",
-    "webform-usage": "Webform Kullanımı"
+    "webform-usage": "Webform Kullanımı",
+    "priceBooks": "Fiyat Listeleri",
+    "vendors": "Tedarikçiler"
   }
 }

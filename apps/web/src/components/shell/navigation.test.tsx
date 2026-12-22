@@ -1,12 +1,16 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { shellNav } from "./nav";
 import { Navigation } from "./navigation";
 
 const navigation = vi.hoisted(() => ({ path: "/crm/acme" }));
-vi.mock("next/navigation", () => ({ usePathname: () => navigation.path }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.path,
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 beforeEach(() => {
   navigation.path = "/crm/acme";
@@ -89,4 +93,17 @@ test("keeps Visits highlighted with aria-current on visit detail subroute", () =
   const current = screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current"));
   expect(current).toHaveLength(1);
   expect(current[0]?.textContent).toBe("Visits");
+});
+
+test("shows the commerce module names in Turkish", () => {
+  render(
+    <LanguageProvider language="tr">
+      <Navigation orgSlug="acme" />
+    </LanguageProvider>,
+  );
+  const nav = screen.getByRole("navigation", { name: "Ana gezinme" });
+  for (const name of ["Ürünler", "Teklifler", "Faturalar"]) {
+    expect(within(nav).getByRole("link", { name })).toBeTruthy();
+  }
+  expect(within(nav).queryByRole("link", { name: "Quotes" })).toBeNull();
 });
