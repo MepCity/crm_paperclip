@@ -412,7 +412,7 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
 
               {/* 3 Columns */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl w-full mb-10">
-                {/* Column 1: Form Oluşturma */}
+                {/* Column 1: form creation */}
                 <div className="flex flex-col items-center text-center px-3">
                   <div className="w-56 h-36 flex items-center justify-center mb-4">
                     <FormCreationIllustration />

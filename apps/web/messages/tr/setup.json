@@ -202,5 +202,33 @@
   },
   "campaigns": {
     "organizeDetails": "Kampanya Detaylarını Düzenle"
+  },
+  "emailSettings": {
+    "signatureToolbar": {
+      "bold": "Kalın",
+      "italic": "İtalik",
+      "underline": "Altı Çizili",
+      "strikethrough": "Üstü Çizili",
+      "alignment": "Hizalama",
+      "numberedList": "Numaralı liste",
+      "bulletedList": "Madde işaretli liste",
+      "font": "Yazı Tipi",
+      "fontSize": "Yazı tipi boyutu",
+      "link": "Bağlantı",
+      "table": "Tablo",
+      "source": "Kaynak",
+      "image": "Görsel",
+      "quote": "Alıntı"
+    },
+    "sharingFor": "{name} için paylaşım",
+    "sharedWithFor": "{name} ile paylaşılanlar"
+  },
+  "webforms": {
+    "embed": {
+      "noPublicKey": "Etkin genel anahtar yok. Lütfen aşağıdan anahtarı yeniden oluşturun."
+    },
+    "builder": {
+      "notFound": "Form bulunamadı"
+    }
   }
 }

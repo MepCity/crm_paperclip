@@ -445,7 +445,7 @@ function Sharing({ data }: { data: EmailSettingsSnapshot }) {
                   <td className="p-3">{systemLabel(user.configuration)}</td>
                   <td className="min-w-40 p-3">
                     <ClosedSetting
-                      label={`Sharing for ${user.name}`}
+                      label={t("setup.emailSettings.sharingFor", { name: user.name })}
                       value={systemLabel(user.sharing)}
                     />
                   </td>
@@ -456,7 +456,7 @@ function Sharing({ data }: { data: EmailSettingsSnapshot }) {
                         variant="ghost"
                         size="compact"
                         isDisabled
-                        aria-label={`Shared with for ${user.name}`}
+                        aria-label={t("setup.emailSettings.sharedWithFor", { name: user.name })}
                       >
                         {systemLabel(user.sharedWith)}
                       </Button>

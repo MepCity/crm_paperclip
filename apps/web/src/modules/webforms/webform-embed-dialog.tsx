@@ -225,7 +225,7 @@ export function WebformEmbedDialog({
                       data-testid="embed-snippet-script"
                       className="p-3 bg-muted/30 rounded border border-border text-xs font-mono overflow-x-auto max-h-48 text-foreground select-all whitespace-pre-wrap"
                     >
-                      {scriptCode || "/* No active public key. Please regenerate key below. */"}
+                      {scriptCode || `/* ${t("setup.webforms.embed.noPublicKey")} */`}
                     </pre>
                   </div>
                   <div className="flex justify-end">
@@ -259,7 +259,7 @@ export function WebformEmbedDialog({
                       data-testid="embed-snippet-iframe"
                       className="p-3 bg-muted/30 rounded border border-border text-xs font-mono overflow-x-auto max-h-48 text-foreground select-all whitespace-pre-wrap"
                     >
-                      {iframeCode || "/* No active public key. Please regenerate key below. */"}
+                      {iframeCode || `/* ${t("setup.webforms.embed.noPublicKey")} */`}
                     </pre>
                   </div>
                   <div className="flex justify-end">
@@ -293,7 +293,7 @@ export function WebformEmbedDialog({
                       data-testid="embed-snippet-url"
                       className="text-xs font-mono text-foreground break-all select-all"
                     >
-                      {hostedUrl || "No active public key. Please regenerate key below."}
+                      {hostedUrl || t("setup.webforms.embed.noPublicKey")}
                     </span>
                   </div>
                   <div className="flex justify-end items-center gap-2">

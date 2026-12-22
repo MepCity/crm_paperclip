@@ -92,11 +92,11 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
             data-testid="report-back-button"
           >
             <Icons.arrowLeft className="size-4" />
-            {t("modules.cadences.reports.backToEditor") || "Back to Cadence"}
+            {t("modules.cadences.reports.backToEditor")}
           </Link>
           <div className="h-4 w-px bg-border" />
           <h1 className="text-lg font-semibold text-foreground" data-testid="report-cadence-title">
-            {report?.cadence.name ?? "Cadence"} - {t("modules.cadences.reports.title") || "Reports"}
+            {report?.cadence.name ?? "Cadence"} - {t("modules.cadences.reports.title")}
           </h1>
           {report?.cadence && <Badge variant="neutral">{report.cadence.module}</Badge>}
           {report?.cadence && (
@@ -127,7 +127,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
               onClick={() => setDateRange("7d")}
               data-testid="report-range-7d"
             >
-              {t("modules.cadences.reports.dateRange7d") || "Last 7 days"}
+              {t("modules.cadences.reports.dateRange7d")}
             </button>
             <button
               type="button"
@@ -139,7 +139,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
               onClick={() => setDateRange("30d")}
               data-testid="report-range-30d"
             >
-              {t("modules.cadences.reports.dateRange30d") || "Last 30 days"}
+              {t("modules.cadences.reports.dateRange30d")}
             </button>
             <button
               type="button"
@@ -151,7 +151,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
               onClick={() => setDateRange("90d")}
               data-testid="report-range-90d"
             >
-              {t("modules.cadences.reports.dateRange90d") || "Last 90 days"}
+              {t("modules.cadences.reports.dateRange90d")}
             </button>
             <button
               type="button"
@@ -163,7 +163,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
               onClick={() => setDateRange("all")}
               data-testid="report-range-all"
             >
-              {t("modules.cadences.reports.dateRangeAll") || "All time"}
+              {t("modules.cadences.reports.dateRangeAll")}
             </button>
           </div>
         </div>
@@ -183,12 +183,12 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
             id="summary-heading"
             className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3"
           >
-            {t("modules.cadences.reports.summaryTitle") || "Enrollment Summary"}
+            {t("modules.cadences.reports.summaryTitle")}
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.cadences.reports.totalEnrolled") || "Total Enrolled"}
+                {t("modules.cadences.reports.totalEnrolled")}
               </span>
               <span className="text-2xl font-bold text-foreground" data-testid="kpi-enrolled">
                 {summary.enrolled}
@@ -197,7 +197,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.cadences.reports.active") || "Active"}
+                {t("modules.cadences.reports.active")}
               </span>
               <span className="text-2xl font-bold text-success" data-testid="kpi-active">
                 {summary.active}
@@ -206,7 +206,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.cadences.reports.completed") || "Completed"}
+                {t("modules.cadences.reports.completed")}
               </span>
               <span className="text-2xl font-bold text-foreground" data-testid="kpi-completed">
                 {summary.completed}
@@ -215,7 +215,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.cadences.reports.exited") || "Exited"}
+                {t("modules.cadences.reports.exited")}
               </span>
               <span className="text-2xl font-bold text-danger" data-testid="kpi-exited">
                 {summary.exited}
@@ -224,7 +224,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.cadences.reports.stopped") || "Stopped"}
+                {t("modules.cadences.reports.stopped")}
               </span>
               <span className="text-2xl font-bold text-muted-foreground" data-testid="kpi-stopped">
                 {summary.stopped}
@@ -233,7 +233,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.cadences.reports.paused") || "Paused"}
+                {t("modules.cadences.reports.paused")}
               </span>
               <span className="text-2xl font-bold text-muted-foreground" data-testid="kpi-paused">
                 {summary.paused}
@@ -250,13 +250,13 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
         >
           <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
             <h2 id="funnel-heading" className="text-base font-semibold text-foreground">
-              {t("modules.cadences.reports.funnelTitle") || "Follow-up Funnel"}
+              {t("modules.cadences.reports.funnelTitle")}
             </h2>
           </div>
 
           {stepMetrics.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {t("modules.cadences.reports.noMetrics") || "No steps configured in this cadence."}
+              {t("modules.cadences.reports.noMetrics")}
             </div>
           ) : (
             <div className="flex flex-col gap-4">
@@ -280,11 +280,10 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
                     </div>
                     <div className="flex items-center gap-3 text-muted-foreground font-mono">
                       <span>
-                        {t("modules.cadences.reports.entered") || "Entered"}: {step.enteredCount}
+                        {t("modules.cadences.reports.entered")}: {step.enteredCount}
                       </span>
                       <span>
-                        {t("modules.cadences.reports.colExecuted") || "Executed"}:{" "}
-                        {step.completedCount}
+                        {t("modules.cadences.reports.colExecuted")}: {step.completedCount}
                       </span>
                       <span className="font-bold text-foreground">{step.conversionRate}%</span>
                     </div>
@@ -311,31 +310,26 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
         >
           <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
             <h2 id="metrics-heading" className="text-base font-semibold text-foreground">
-              {t("modules.cadences.reports.actionMetricsTitle") || "Action Metrics"}
+              {t("modules.cadences.reports.actionMetricsTitle")}
             </h2>
           </div>
 
           {stepMetrics.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {t("modules.cadences.reports.noMetrics") ||
-                "No execution metrics recorded for this period."}
+              {t("modules.cadences.reports.noMetrics")}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
+                    <th className="pb-2 font-semibold">{t("modules.cadences.reports.colStep")}</th>
+                    <th className="pb-2 font-semibold">{t("modules.cadences.reports.colType")}</th>
                     <th className="pb-2 font-semibold">
-                      {t("modules.cadences.reports.colStep") || "Step"}
+                      {t("modules.cadences.reports.colExecuted")}
                     </th>
                     <th className="pb-2 font-semibold">
-                      {t("modules.cadences.reports.colType") || "Type"}
-                    </th>
-                    <th className="pb-2 font-semibold">
-                      {t("modules.cadences.reports.colExecuted") || "Executed"}
-                    </th>
-                    <th className="pb-2 font-semibold">
-                      {t("modules.cadences.reports.colSkipped") || "Skipped"}
+                      {t("modules.cadences.reports.colSkipped")}
                     </th>
                     <th className="pb-2 font-semibold">
                       {t("modules.cadences.reports.colFailed")}
@@ -396,24 +390,21 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
                       <td className="py-2.5 text-right font-mono text-muted-foreground">
                         {step.stepKind === "email" && (
                           <span>
-                            {t("modules.cadences.reports.colEmails") || "Emails Sent"}:{" "}
-                            {step.emailsSent ?? 0} | {t("modules.cadences.reports.emailsNotSent")}:{" "}
-                            {step.skipped} | {t("modules.cadences.reports.colReplies") || "Replies"}
-                            : {step.replies ?? 0}
+                            {t("modules.cadences.reports.colEmails")}: {step.emailsSent ?? 0} |{" "}
+                            {t("modules.cadences.reports.emailsNotSent")}: {step.skipped} |{" "}
+                            {t("modules.cadences.reports.colReplies")}: {step.replies ?? 0}
                           </span>
                         )}
                         {step.stepKind === "task" && (
                           <span>
-                            {t("modules.cadences.reports.colTasks") || "Tasks Created"}:{" "}
-                            {step.tasksCreated ?? 0} | {t("modules.cadences.reports.colCompleted")}:{" "}
-                            {step.tasksCompleted ?? 0}
+                            {t("modules.cadences.reports.colTasks")}: {step.tasksCreated ?? 0} |{" "}
+                            {t("modules.cadences.reports.colCompleted")}: {step.tasksCompleted ?? 0}
                           </span>
                         )}
                         {step.stepKind === "call" && (
                           <span>
-                            {t("modules.cadences.reports.colCalls") || "Calls Created"}:{" "}
-                            {step.callsCreated ?? 0} | {t("modules.cadences.reports.colCompleted")}:{" "}
-                            {step.callsCompleted ?? 0}
+                            {t("modules.cadences.reports.colCalls")}: {step.callsCreated ?? 0} |{" "}
+                            {t("modules.cadences.reports.colCompleted")}: {step.callsCompleted ?? 0}
                           </span>
                         )}
                       </td>

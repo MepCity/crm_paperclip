@@ -202,5 +202,33 @@
   },
   "campaigns": {
     "organizeDetails": "Organize Campaigns Details"
+  },
+  "emailSettings": {
+    "signatureToolbar": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strikethrough": "Strikethrough",
+      "alignment": "Alignment",
+      "numberedList": "Numbered list",
+      "bulletedList": "Bulleted list",
+      "font": "Font",
+      "fontSize": "Font size",
+      "link": "Link",
+      "table": "Table",
+      "source": "Source",
+      "image": "Image",
+      "quote": "Quote"
+    },
+    "sharingFor": "Sharing for {name}",
+    "sharedWithFor": "Shared with for {name}"
+  },
+  "webforms": {
+    "embed": {
+      "noPublicKey": "No active public key. Please regenerate key below."
+    },
+    "builder": {
+      "notFound": "Form not found"
+    }
   }
 }
