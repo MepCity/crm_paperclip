@@ -225,7 +225,7 @@ describe.each(Object.entries(parentInputs))("%s activity deletion contract", (mo
 });
 
 // Conversion has no service operation yet; converted fixture records remain on the update path.
-it("preserves activities when an already converted Lead is updated", async () => {
+it("refuses an update to a converted Lead and leaves its activities alone", async () => {
   const service = make();
   const lead = (await service.list("Leads", { viewId: "converted-leads", page: 1, perPage: 10 }))
     .records[0];
@@ -235,7 +235,7 @@ it("preserves activities when an already converted Lead is updated", async () =>
     Subject: "Synthetic activity",
     Who_Id: { module: "Leads", id: lead.id },
   });
-  await service.update("Leads", lead.id, { Phone: "5550100" });
+  await expect(service.update("Leads", lead.id, { Phone: "5550100" })).rejects.toThrow("converted");
   expect((await service.get("Tasks", task.id)).fields.Who_Id).toMatchObject({
     module: "Leads",
     id: lead.id,
