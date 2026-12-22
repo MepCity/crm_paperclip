@@ -22,6 +22,7 @@ export {
   productLineDefaults,
 } from "./line-items";
 export { baselineFieldId, baselineLayoutId } from "./metadata";
+export type * from "./record-links";
 export type * from "./recycle-bin";
 export { roundMoneyTwoDecimals } from "./rounding";
 export type * from "./tags";

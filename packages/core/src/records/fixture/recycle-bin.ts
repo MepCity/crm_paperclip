@@ -7,6 +7,7 @@ import type { RecycleBinEntry, RecycleBinQuery, RecycleBinService } from "../rec
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureHistoryOperation } from "./history-write";
 import type { FixtureModuleStore } from "./hooks";
+import { purgeLinks, type RecordLinks } from "./links";
 import type { FixtureModuleBundle } from "./registry";
 import { assertUniqueFieldValues } from "./unique";
 
@@ -21,6 +22,7 @@ interface Dependencies {
   now: () => Date;
   modules: () => Map<string, FixtureModuleStore>;
   manifests: () => Map<string, DeletionManifest>;
+  links: { get(): RecordLinks; set(links: RecordLinks): void };
   moduleStore: (module: string) => FixtureModuleStore;
   bundle: (module: string) => FixtureModuleBundle;
   atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T | Promise<T>;
@@ -141,6 +143,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
           store.deletedTagLinks.delete(ref.id);
         }
         manifests().delete(manifest.entry.id);
+        deps.links.set(purgeLinks(deps.links.get(), manifest.graph));
       }
       const attachments = moduleStore("Attachments");
       const referenced = new Set(
