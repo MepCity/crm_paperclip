@@ -251,6 +251,15 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
   });
 }
 
+/** The member an organization was created by; null for organizations stored without one. */
+export async function organizationOwner(orgId: string): Promise<string | null> {
+  const [org] = await getDb()
+    .select({ ownerUserId: schema.organizations.ownerUserId })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  return org?.ownerUserId ?? null;
+}
+
 const memberChangeInput = z.object({ userId: uuidInput, role: roleInput });
 const memberIdInput = z.object({ userId: uuidInput });
 

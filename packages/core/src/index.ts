@@ -51,6 +51,7 @@ export {
   type Organization,
   type OrgContext,
   type OrgRole,
+  organizationOwner,
   removeMember,
   requireOrgContext,
   revokeInvitation,

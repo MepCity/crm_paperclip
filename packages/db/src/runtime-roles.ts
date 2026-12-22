@@ -24,3 +24,14 @@ export async function provisionRuntimeRoles(adminUrl: string): Promise<void> {
     await client.end();
   }
 }
+
+/** Gives crm_app a login on the embedded development cluster. Never call it on a shared server. */
+export async function setLocalAppPassword(adminUrl: string, password: string): Promise<void> {
+  const client = new pg.Client({ connectionString: adminUrl });
+  await client.connect();
+  try {
+    await client.query(`alter role crm_app password ${client.escapeLiteral(password)}`);
+  } finally {
+    await client.end();
+  }
+}

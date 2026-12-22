@@ -174,17 +174,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         undoable: false,
         rows: [],
       };
-      const createdIds = await importRows(
-        ctx,
-        records,
-        deps,
-        upload,
-        copy(settings),
-        metadata,
-        matchField,
-        job,
-        await localeOf(ctx),
-      );
+      const locale = await localeOf(ctx);
+      const run = () =>
+        importRows(ctx, records, deps, upload, copy(settings), metadata, matchField, job, locale);
+      // Refused rows are reported; a failure that stops the run keeps none of its rows.
+      const createdIds = await (records.atomically ? records.atomically(run) : run());
       state(ctx).imports.set(job.id, { job, createdIds });
       return copy(job);
     },
@@ -210,7 +204,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       if (!entry.job.undoable) throw new AppError("not_undoable", "This import cannot be undone.");
       entry.job.undoable = false;
       const records = deps.records(ctx);
-      try {
+      const createdIds = entry.createdIds;
+      const undo = async () => {
         for (const recordId of [...entry.createdIds]) {
           await deps.authorize(ctx, entry.job.module, "delete");
           try {
@@ -221,9 +216,14 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           }
           entry.createdIds = entry.createdIds.filter((candidate) => candidate !== recordId);
         }
+      };
+      try {
+        await (records.atomically ? records.atomically(undo) : undo());
         entry.job.status = "undone";
       } catch (error) {
-        entry.job.undoable = entry.createdIds.length > 0;
+        // A retry skips the records that are already gone.
+        entry.createdIds = createdIds;
+        entry.job.undoable = createdIds.length > 0;
         throw error;
       }
       return copy(entry.job);

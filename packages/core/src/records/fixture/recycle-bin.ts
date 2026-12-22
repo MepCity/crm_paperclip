@@ -22,7 +22,7 @@ interface Dependencies {
   manifests: () => Map<string, DeletionManifest>;
   moduleStore: (module: string) => FixtureModuleStore;
   bundle: (module: string) => FixtureModuleBundle;
-  atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T;
+  atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T | Promise<T>;
   validate: (module: string, record: RecordData) => void;
   validateOwners: (records: readonly RecordData[]) => Promise<void>;
   /** Access decisions of ADR 0017 §7.3; `undefined` = system actor (legacy admin rule). */
@@ -127,7 +127,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     admin();
     const selected = selection(ids);
     if (!selected.length) return;
-    atomic({ module: selected[0]?.entry.module ?? "", mechanism: "purge" }, () => {
+    return atomic({ module: selected[0]?.entry.module ?? "", mechanism: "purge" }, () => {
       const files: RecordData[] = [];
       for (const manifest of selected) {
         for (const ref of manifest.graph) {
@@ -216,7 +216,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       );
       // Membership resolution can yield. Re-resolve visibility, expiry and graph at commit.
       const current = selection(ids);
-      atomic({ module: current[0]?.entry.module ?? "", mechanism: "restore" }, () => {
+      await atomic({ module: current[0]?.entry.module ?? "", mechanism: "restore" }, () => {
         const restored: { module: string; record: RecordData }[] = [];
         for (const manifest of current) {
           for (const ref of manifest.graph) {
@@ -281,12 +281,12 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     },
     async purge(ids) {
       await refresh();
-      purge(ids);
+      await purge(ids);
     },
     async empty() {
       await refresh();
       admin();
-      purge([...manifests().values()].filter(visible).map((item) => item.entry.id));
+      await purge([...manifests().values()].filter(visible).map((item) => item.entry.id));
     },
   };
 }

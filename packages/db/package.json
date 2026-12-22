@@ -15,7 +15,8 @@
     "./sysv-ipc": "./src/sysv-ipc.ts",
     "./runtime-roles": "./src/runtime-roles.ts",
     "./tenancy": "./src/tenancy.ts",
-    "./definitions": "./src/definitions.ts"
+    "./definitions": "./src/definitions.ts",
+    "./record-store": "./src/record-store.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"

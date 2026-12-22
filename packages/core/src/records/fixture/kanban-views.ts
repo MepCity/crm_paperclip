@@ -9,18 +9,12 @@ import {
   type KanbanViewInput,
   type KanbanViewUser,
 } from "../kanban-views";
+import type { FixtureStore } from "./store";
 
-interface ModuleKanbanState {
-  views: KanbanView[];
+export interface ModuleKanbanState {
+  views: readonly KanbanView[];
   nextId: bigint;
 }
-
-const storeKey = Symbol.for("mepcity.records.fixture.kanban-views");
-const runtime = globalThis as typeof globalThis & {
-  [storeKey]?: Map<string, Map<string, ModuleKanbanState>>;
-};
-runtime[storeKey] ??= new Map();
-const stores = runtime[storeKey];
 
 const FIRST_ID = 6000000000000000001n;
 const NUMERIC_TYPES = new Set(["currency", "integer", "double", "bigint"]);
@@ -46,27 +40,20 @@ const seeds: Readonly<Record<string, KanbanViewInput & { sharedTo: KanbanSharedT
 
 const copy = <T>(value: T): T => structuredClone(value);
 
-function stateFor(orgId: string, module: string, user: KanbanViewUser): ModuleKanbanState {
-  let org = stores.get(orgId);
-  if (!org) {
-    org = new Map();
-    stores.set(orgId, org);
-  }
-  let state = org.get(module);
-  if (!state) {
-    state = { views: [], nextId: FIRST_ID };
-    const seed = seeds[module];
-    if (seed)
-      state.views.push({
-        id: String(state.nextId++),
-        ...copy(seed),
-        sharedTo: "everyone",
-        createdBy: { ...user },
-        modifiedBy: { ...user },
-      });
-    org.set(module, state);
-  }
-  return state;
+/** The views every organization starts with, created by its first user. */
+export function seedKanbanViews(userId: string): Map<string, ModuleKanbanState> {
+  const user: KanbanViewUser = { id: userId, name: userId };
+  return new Map(
+    Object.entries(seeds).map(([module, seed]) => [
+      module,
+      {
+        views: [
+          { id: String(FIRST_ID), ...copy(seed), createdBy: { ...user }, modifiedBy: { ...user } },
+        ],
+        nextId: FIRST_ID + 1n,
+      },
+    ]),
+  );
 }
 
 /** Interim rules; validation errors use the same field-code shape as record forms. */
@@ -117,19 +104,20 @@ function validate(
 export interface FixtureKanbanViews {
   list(module: string): readonly KanbanView[];
   get(module: string, id: string): KanbanView;
-  create(module: string, input: KanbanViewInput): KanbanView;
-  update(module: string, id: string, input: KanbanViewInput): KanbanView;
+  create(module: string, input: KanbanViewInput): KanbanView | Promise<KanbanView>;
+  update(module: string, id: string, input: KanbanViewInput): KanbanView | Promise<KanbanView>;
 }
 
 /** Org-scoped Kanban view store with the same lifetime as the fixture records. */
 export function createFixtureKanbanViews(
   ctx: OrgContext,
   metadataOf: (module: string) => { metadata: ModuleMetadata; displayNameField: string },
+  store: Pick<FixtureStore, "kanban" | "transact">,
 ): FixtureKanbanViews {
   const user: KanbanViewUser = { id: ctx.userId, name: ctx.userId };
-  const state = (module: string) => {
+  const state = (module: string): ModuleKanbanState => {
     metadataOf(module);
-    return stateFor(ctx.orgId, module, user);
+    return store.kanban.get(module) ?? { views: [], nextId: FIRST_ID };
   };
   /** "Only me" views are visible to their creator alone. */
   const visible = (view: KanbanView) =>
@@ -139,35 +127,39 @@ export function createFixtureKanbanViews(
     if (!view) throw new NotFoundError("View not found.");
     return view;
   };
+  const save = (module: string, next: ModuleKanbanState) => {
+    store.kanban = new Map(store.kanban).set(module, next);
+  };
   return {
     list: (module) => copy(state(module).views.filter(visible)),
     get: (module, id) => copy(find(module, id)),
-    create(module, input) {
-      const moduleState = state(module);
-      const { metadata, displayNameField } = metadataOf(module);
-      const valid = validate(metadata, displayNameField, input, moduleState.views);
-      const view: KanbanView = {
-        id: String(moduleState.nextId++),
-        ...valid,
-        createdBy: { ...user },
-        modifiedBy: { ...user },
-      };
-      moduleState.views.push(view);
-      return copy(view);
-    },
-    update(module, id, input) {
-      const moduleState = state(module);
-      const current = find(module, id);
-      const { metadata, displayNameField } = metadataOf(module);
-      const valid = validate(
-        metadata,
-        displayNameField,
-        input,
-        moduleState.views.filter((view) => view.id !== id),
-      );
-      const { sharedTo: _sharedTo, ...rest } = valid;
-      Object.assign(current, rest, { modifiedBy: { ...user } });
-      return copy(current);
-    },
+    create: (module, input) =>
+      store.transact(() => {
+        const { views, nextId } = state(module);
+        const { metadata, displayNameField } = metadataOf(module);
+        const view: KanbanView = {
+          id: String(nextId),
+          ...validate(metadata, displayNameField, input, views),
+          createdBy: { ...user },
+          modifiedBy: { ...user },
+        };
+        save(module, { views: [...views, view], nextId: nextId + 1n });
+        return copy(view);
+      }),
+    update: (module, id, input) =>
+      store.transact(() => {
+        const { views, nextId } = state(module);
+        const current = find(module, id);
+        const { metadata, displayNameField } = metadataOf(module);
+        const { sharedTo: _sharedTo, ...rest } = validate(
+          metadata,
+          displayNameField,
+          input,
+          views.filter((view) => view.id !== id),
+        );
+        const updated: KanbanView = { ...current, ...rest, modifiedBy: { ...user } };
+        save(module, { views: views.map((view) => (view.id === id ? updated : view)), nextId });
+        return copy(updated);
+      }),
   };
 }
