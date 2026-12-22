@@ -185,6 +185,7 @@ export function EmailTemplatesScreen({
               role="tab"
               aria-selected={false}
               aria-disabled="true"
+              title={t("settings.notAvailable")}
               data-later-module="P2"
               onClick={(e) => e.preventDefault()}
               className="cursor-default pb-1 text-text-muted transition-colors hover:text-text"
@@ -196,6 +197,7 @@ export function EmailTemplatesScreen({
               role="tab"
               aria-selected={false}
               aria-disabled="true"
+              title={t("settings.notAvailable")}
               data-later-module="M10"
               onClick={(e) => e.preventDefault()}
               className="cursor-default pb-1 text-text-muted transition-colors hover:text-text"
@@ -246,6 +248,7 @@ export function EmailTemplatesScreen({
             type="button"
             aria-label={t("modules.templates.help")}
             aria-disabled="true"
+            title={t("settings.notAvailable")}
             data-later-module="M10"
             onClick={(e) => e.preventDefault()}
             className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
@@ -320,6 +323,7 @@ export function EmailTemplatesScreen({
               type="button"
               aria-label={t("modules.templates.reorder")}
               aria-disabled="true"
+              title={t("settings.notAvailable")}
               data-later-module="M10"
               onClick={(e) => e.preventDefault()}
               className="inline-flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
@@ -351,6 +355,7 @@ export function EmailTemplatesScreen({
                       aria-label={t("modules.templates.selectAll")}
                       disabled
                       aria-disabled="true"
+                      title={t("settings.notAvailable")}
                       data-later-module="M10"
                       className="size-4 rounded border-border"
                     />

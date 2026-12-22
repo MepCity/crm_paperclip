@@ -2,7 +2,9 @@ import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
-test("Email settings routes, tabs and accepted gaps stay read only", async ({ page }, testInfo) => {
+test("Email settings keep signatures and state what is not available", async ({
+  page,
+}, testInfo) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
   const base = `/crm/${org.slug}/settings`;
@@ -10,20 +12,17 @@ test("Email settings routes, tabs and accepted gaps stay read only", async ({ pa
   await page.getByRole("link", { name: "Email", exact: true }).last().click();
   await expect(page).toHaveURL(`${base}/email-configuration/email-compose-settings`);
   await expect(page.getByRole("heading", { name: "Compose Settings" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Default From Address/ })).toBeDisabled();
+  await expect(page.getByText(/No mail account is connected/)).toHaveCount(2);
   await page.getByRole("button", { name: "Add New Signature" }).click();
   await page.getByRole("textbox", { name: "Signature name" }).fill("Team signature");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "New email signature" }).getByRole("alert"),
-  ).toHaveText("En az bir Gönderen adresini ilişkilendirin.");
-  await page.screenshot({ path: testInfo.outputPath("signature-validation.png"), fullPage: true });
-  await page.getByRole("alert").getByRole("button", { name: "Close", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "New email signature" }).getByRole("alert"),
-  ).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Signature name" })).toHaveValue("Team signature");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByText("This field is required.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Signature body" }).fill("Ada Lovelace, Sales");
+  await page.screenshot({ path: testInfo.outputPath("signature.png"), fullPage: true });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit signature Team signature" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Ada Lovelace, Sales")).toBeVisible();
 
   const mutations: string[] = [];
   page.on("request", (request) => {
@@ -33,10 +32,9 @@ test("Email settings routes, tabs and accepted gaps stay read only", async ({ pa
   await page.getByRole("tab", { name: "Email Sharing", exact: true }).click();
   await expect(page).toHaveURL(`${base}/email-configuration/email-sharing`);
   await expect(page.getByRole("heading", { name: "Email Sharing Permissions" })).toBeVisible();
-  await expect(page.getByRole("row")).toHaveCount(4);
+  await expect(page.getByRole("row")).toHaveCount(2);
   await page.getByRole("searchbox", { name: "Search User, Profile" }).fill("no-match");
   await expect(page.getByText("No users found.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Mass Update" })).toBeDisabled();
 
   await page.getByRole("tab", { name: "Organization Emails", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Organization Email Addresses" })).toBeVisible();
@@ -63,10 +61,7 @@ test("Email settings routes, tabs and accepted gaps stay read only", async ({ pa
   expect(mutations).toEqual([]);
 });
 
-test("Turkish signature switch retains the unsaved body and sender validation", async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 2048, height: 1163 });
+test("the default signature starts a new message, in Turkish too", async ({ page }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
   const language = await page.request.put("/api/personal-settings/language", {
@@ -74,21 +69,17 @@ test("Turkish signature switch retains the unsaved body and sender validation", 
     data: { language: "tr" },
   });
   expect(language.ok()).toBe(true);
-  await page.goto(`/crm/${org.slug}/settings/email-configuration/email-compose-settings`);
+  await page.goto(`/crm/${org.slug}/settings/personal-settings`);
   await page.getByRole("button", { name: "Yeni İmza Ekle", exact: true }).click();
-  await page.getByRole("textbox", { name: "İmza adı" }).fill("Team signature");
-  await page.getByRole("textbox", { name: "İmza içeriği" }).fill("Regards");
-  await page.getByRole("button", { name: "Düz metin", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "İmza içeriği" })).toHaveValue("Regards");
-  await page.getByRole("button", { name: "HTML", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "İmza içeriği" })).toHaveText("Regards");
+  await page.getByRole("textbox", { name: "İmza adı" }).fill("İş");
+  await page.getByRole("textbox", { name: "İmza içeriği" }).fill("Saygılarımla");
   await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "Yeni e-posta imzası" }).getByRole("alert"),
-  ).toHaveText("En az bir Gönderen adresini ilişkilendirin.");
-  await expect(page.getByRole("button", { name: "Düz metin", exact: true })).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("signature-validation-tr.png"),
-    fullPage: true,
-  });
+  await expect(page.getByRole("button", { name: "İş imzasını düzenle" })).toBeVisible();
+  await page.goto(`/crm/${org.slug}/tab/Emails`);
+  await page
+    .getByRole("button", { name: /yeni e-posta|e-posta (oluştur|yaz)/i })
+    .first()
+    .click();
+  await expect(page.getByRole("combobox", { name: "İmza" })).toHaveValue(/.+/);
+  await expect(page.getByText("Saygılarımla")).toBeVisible();
 });

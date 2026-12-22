@@ -1,4 +1,5 @@
-import { signUpNewUser } from "./support/auth";
+import { createStandardManagerUser } from "@crm/core/testing";
+import { signIn, signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -28,4 +29,60 @@ test("Calendar Booking settings page opens prerequisite dialog and Cancel closes
   await cancelButton.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { name: "Business Hours Not Configured" })).toHaveCount(0);
+});
+
+test("business hours and holidays reach the calendar of a restricted member", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const settings = `/crm/${org.slug}/settings`;
+  await page.goto(`${settings}/calendar-booking`);
+  await page.getByRole("button", { name: "Configure Business Hours" }).click();
+  await expect(page).toHaveURL(`${settings}/business-hours`);
+  await page.getByLabel("Week starts on").selectOption("3");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Business hours saved.")).toBeVisible();
+  await page.getByRole("tab", { name: "Holidays" }).click();
+  await page.getByRole("button", { name: "Add holiday" }).click();
+  await page.getByRole("textbox", { name: "Date" }).fill("24.12.2026");
+  await page.getByRole("textbox", { name: "Holiday" }).fill("Winter Day");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Winter Day" })).toBeVisible();
+  await page.goto(`${settings}/calendar-booking`);
+  await expect(page.getByText(/booking pages are not available/)).toBeVisible();
+
+  const member = await createStandardManagerUser(org.slug);
+  const context = await browser.newContext();
+  const user = await context.newPage();
+  try {
+    await signIn(user, member);
+    await user.goto(`/crm/${org.slug}/calendar?view=week&date=2026-12-24`);
+    await expect(user.getByText(/Winter Day/)).toBeVisible();
+    await expect(user.getByRole("button", { name: /^Open day/ }).first()).toHaveAttribute(
+      "aria-label",
+      "Open day 2026-12-23",
+    );
+    // The company's own pages stay closed, and the settings home says so.
+    const denied = await user.goto(`${settings}/business-hours`);
+    expect(denied?.status()).toBe(404);
+    await user.goto(settings);
+    const home = user.locator("#main-content");
+    await expect(home.getByRole("link", { name: "Personal Settings" })).toBeVisible();
+    await expect(home.getByRole("link", { name: "Company Details" })).toHaveCount(0);
+    await expect(
+      home.getByTitle("Your profile does not allow opening this page.").first(),
+    ).toBeVisible();
+    // Personal settings are theirs to change.
+    await user.goto(`${settings}/personal-settings`);
+    await user.getByRole("button", { name: "Add New Signature" }).click();
+    await user.getByRole("textbox", { name: "Signature name" }).fill("Mine");
+    await user.getByRole("textbox", { name: "Signature body" }).fill("Member");
+    await user.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(user.getByRole("button", { name: "Edit signature Mine" })).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });
