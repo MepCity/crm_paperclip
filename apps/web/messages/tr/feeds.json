@@ -48,6 +48,6 @@
   "bellReminder": "Hatırlatma: {title}",
   "bellReminderNoTitle": "Hatırlatma",
   "bellEmailNotSent": "E-posta gönderilmedi: bağlı bir posta hesabı yok",
-  "bellJourney": "Journey: {title}",
+  "bellJourney": "Yolculuk: {title}",
   "bellJourneyNoTitle": "Bir journey size bildirim gönderdi"
 }

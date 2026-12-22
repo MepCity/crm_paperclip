@@ -51,6 +51,27 @@ describe("interface language and catalogs", () => {
       expect(args(parse(tr[key] ?? "")), key).toEqual(args(parse(value)));
     }
   });
+  it("leaves no English sentence in the Turkish catalog except names and shared words", () => {
+    // Product and brand names, abbreviations, words spelled the same in Turkish, and the
+    // user audit headings the reference keeps in English and the signature validation it paints
+    // in Turkish in both interface languages.
+    const shared = new Set([
+      ...["Avatar", "Webhook", "URL", "KPI", "PDF", "CPQ", "HTML", "iFrame", "Webform", "Normal"],
+      ...["Alarm", "Twitter", "Google", "Google Ads", "Google Chat", "Microsoft", "Facebook"],
+      ...["LinkedIn", "TikTok", "QuickBooks", "Motivator", "Kiosk Studio", "Canvas", "Teamspace"],
+      ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
+      ...["Custom AI Studio", "Journey Builder", "PathFinder", "BCC Dropbox", "Verdana⌄"],
+      ...["Audit Information", "Invited By", "Confirmed Time"],
+      ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
+    ]);
+    const en = leaves(english);
+    const tr = leaves(turkish);
+    const untranslated = Object.keys(en).filter((key) => {
+      const words = en[key]?.replace(/\{[^}]*\}/g, "");
+      return tr[key] === en[key] && /\p{L}{2}/u.test(words ?? "") && !shared.has(en[key] ?? "");
+    });
+    expect(untranslated).toEqual([]);
+  });
   it("deep-merges missing/empty/invalid leaves and uses English plural rules", () => {
     const merged = mergeCatalog(english, { common: { actions: { save: "Kaydet" }, selected: "" } });
     expect(merged.fallbacks.has("common.selected")).toBe(true);
