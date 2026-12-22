@@ -54,16 +54,13 @@ export const CASES_FORM_INFORMATION_COLUMNS = [
 
 /**
  * Status, Case Origin and Subject are required by metadata; Owner defaults to the signed-in
- * user; Product Name is an unregistered module (P2 laterModule, no picker drawn). Case Number
+ * user; Product Name is a product lookup. Case Number
  * is drawn locked and blank on create. Interim (not observed): edit = create form filled with
  * the record, and no Email requirement when Case Origin is Email.
  */
 export const casesFormRules: FormRules = {
   owner: "Owner",
   readOnlyFields: ["Case_Number"],
-  laterModuleFields: {
-    Product_Name: "P2",
-  },
   editShownFields: ["Case_Number"],
   omittedSections: ["Comment Information"],
   omitted: [

@@ -34,7 +34,7 @@ export const SOLUTIONS_FORM_OMITTED_SYSTEM_FIELDS = [
 /**
  * Spec column order for Solution Information (SF-05–SF-11).
  * Left column: Solution Number (SF-05, locked), Solution Title (SF-07, required), Status (SF-08)
- * Right column: Solution Owner (SF-09/SF-10), Product Name (SF-11/SF-12, P2 laterModule)
+ * Right column: Solution Owner (SF-09/SF-10), Product Name (SF-11/SF-12)
  */
 export const SOLUTIONS_FORM_INFORMATION_COLUMNS = [
   ["Solution_Number", "Solution_Title", "Status"],
@@ -53,15 +53,12 @@ export function buildSolutionsFormDefaults(): Record<string, FieldValue> {
  * Solution Number is drawn locked (SF-05, SF-06) and preserved in edit;
  * Owner defaults to the signed-in user and receives initial focus (SF-09, SF-10);
  * Status picklist defaults to Draft (SF-08.1);
- * Product Name is an unregistered module lookup (P2 laterModule, SF-11);
+ * Product Name is a product lookup (SF-11);
  * Published, Add Comment, Comments, image section, and system audit fields are omitted (item 5).
  */
 export const solutionsFormRules: FormRules = {
   owner: "Owner",
   initialFocus: "Owner",
-  laterModuleFields: {
-    Product_Name: "P2",
-  },
   requiredFields: ["Solution_Title", "Question", "Answer"],
   readOnlyFields: ["Solution_Number"],
   fallbackColumns: {
