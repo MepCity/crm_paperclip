@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { ReportInput } from "@crm/core/definitions";
-import type { RecordInput, RecordService } from "@crm/core/records";
+import type { RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it } from "vitest";
 import type { ReportResult } from "./port";
 import { READY_MADE_REPORTS } from "./ready-made";
-import { executeReport, type ReportRunOptions } from "./record-port";
+import { executeReport, type ReportRunOptions, type ReportSource } from "./record-port";
 
 const TAG = "Report test";
 const base: ReportInput = {
@@ -67,7 +67,7 @@ function setup(instant = "2026-03-15T12:00:00Z") {
   const run = (
     input: Partial<ReportInput>,
     extra: ReportRunOptions = {},
-    reader: RecordService = scoped,
+    reader: ReportSource = scoped,
   ) => executeReport(reader, { ...base, ...input }, { ...options, ...extra });
   const runReady = (number: number) => {
     const report = READY_MADE_REPORTS[number - 1];
@@ -77,7 +77,7 @@ function setup(instant = "2026-03-15T12:00:00Z") {
   return { scoped, create, deal, run, runReady };
 }
 /** The same service as a person sees it whose profile hides one field. */
-function without(service: RecordService, hidden: string): RecordService {
+function without(service: ReportSource, hidden: string): ReportSource {
   return new Proxy(service, {
     get(target, key) {
       if (key === "getModule")

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../../errors";
 import type { Comparator, Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
+import { dealsMetadata } from "./deals/metadata";
 import { duplicateGroups, matchesGlobalSearch } from "./discovery";
 import { leadsMetadata } from "./metadata";
 import { matches, matchesSearch, sortRecords, validateCriteria } from "./query";
@@ -298,4 +299,20 @@ describe("days of the reader's time zone", () => {
     expect(holds(event, over, "2026-06-03T03:00:00Z", "America/New_York")).toBe(false);
     expect(holds(event, over, "2026-06-03T04:00:01Z", "America/New_York")).toBe(true);
   });
+});
+
+it("a stage category matches every stage of that category", () => {
+  const fields = new Map(dealsMetadata.fields.map((field) => [field.apiName, field]));
+  const hits = (name: string) =>
+    ["Qualification", "Id. Decision Makers", "Closed Won", "Closed Lost", null].filter((stage) =>
+      matches(
+        record("Stage", stage),
+        { field: "Stage", comparator: "equal", value: { token: "CATEGORY", name } },
+        runtime,
+        fields,
+      ),
+    );
+  expect(hits("Open")).toEqual(["Qualification", "Id. Decision Makers"]);
+  expect(hits("Closed Won")).toEqual(["Closed Won"]);
+  expect(hits("Closed Lost")).toEqual(["Closed Lost"]);
 });

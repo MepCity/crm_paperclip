@@ -48,7 +48,7 @@ function wallTime(value: string, timeZone: string): string | null {
 const isDay = (value: FieldValue) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 export function createReportPresenter(
-  result: ReportResult,
+  result: Pick<ReportResult, "module" | "ownerNames" | "currency">,
   t: (key: MessageKey, values?: MessageValues) => string,
   display: MetadataDisplayAdapter,
   format: FormatOptions,
@@ -72,7 +72,10 @@ export function createReportPresenter(
     return shown.kind === "audit" ? shown.name : shown.text;
   }
 
-  function groupLabel(grouping: ReportGrouping, node: ReportGroupNode): string {
+  function groupLabel(
+    grouping: ReportGrouping,
+    node: Pick<ReportGroupNode, "key" | "value">,
+  ): string {
     if (node.key === null) return t("reports.emptyGroup");
     if (!grouping.unit) return cell(grouping.field, node.value) || node.key;
     const [year = "", month = "1"] = node.key.split("-");
