@@ -664,7 +664,7 @@ export function CalendarScreen({
                         }}
                       >
                         <Icon aria-hidden className="size-4 shrink-0" />
-                        <span className="truncate font-medium">{titleOf(item)}</span>
+                        <span className="truncate font-semibold">{titleOf(item)}</span>
                         <span className="ml-auto shrink-0 text-xs text-danger">{whenOf(item)}</span>
                       </button>
                     </li>
