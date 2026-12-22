@@ -122,6 +122,21 @@ describe("MetadataDisplayAdapter", () => {
     expect(adapted.layout[0]?.label).toBe("Lead Information");
   });
 
+  it("names related-module filters in Turkish, including Child (Relation) pairs", () => {
+    const adapter = createMetadataDisplayAdapter(translator("tr"), "tr");
+    expect(adapter.getNamedLabel("Notes")).toBe("Notlar");
+    expect(adapter.getNamedLabel("Calls")).toBe("Aramalar");
+    expect(adapter.getNamedLabel("Accounts (Connected Records)")).toBe("Firmalar (Bağlı Kayıtlar)");
+    expect(adapter.getNamedLabel("Lead Product Relation (Products)")).toBe(
+      "Müşteri Adayı Ürün İlişkisi (Ürünler)",
+    );
+    expect(adapter.getNamedLabel("Custom Thing (Products)")).toBe("Custom Thing (Products)");
+    const english = createMetadataDisplayAdapter(translator("en"), "en");
+    expect(english.getNamedLabel("Accounts (Connected Records)")).toBe(
+      "Accounts (Connected Records)",
+    );
+  });
+
   it("translates related list titles in Turkish and preserves unknown titles", () => {
     const t = translator("tr");
     const adapter = createMetadataDisplayAdapter(t, "tr");

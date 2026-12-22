@@ -68,7 +68,24 @@ export function createMetadataDisplayAdapter(
     if (builtIn === label && isTr) {
       return t(`metadata.fields.${labelKey}` as MessageKey);
     }
-    return label;
+    return (isTr && relationText(label)) || label;
+  }
+
+  /** Related-list titles, module plurals and their `Child (Relation)` pairs. */
+  function relationText(label: string): string | undefined {
+    const listKey = Object.entries(english.metadata.relatedLists).find(
+      ([, value]) => value === label,
+    )?.[0];
+    if (listKey) return t(`metadata.relatedLists.${listKey}` as MessageKey);
+    const moduleKey = Object.entries(english.metadata.modules).find(
+      ([, names]) => names.plural === label,
+    )?.[0];
+    if (moduleKey) return t(`metadata.modules.${moduleKey}.plural` as MessageKey);
+    const pair = /^(.+) \((.+)\)$/.exec(label);
+    if (!pair?.[1] || !pair[2]) return undefined;
+    const child = relationText(pair[1]);
+    const relation = relationText(pair[2]);
+    return child && relation ? `${child} (${relation})` : undefined;
   }
 
   function getFieldLabel(

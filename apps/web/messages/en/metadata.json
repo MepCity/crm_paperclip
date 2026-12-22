@@ -434,6 +434,12 @@
     "leadsConvertedLeads": "Leads (Converted Leads)",
     "inviteesInvitedMeetings": "Invitees (Invited Meetings)",
     "dealContactRole": "Deal Contact Role (Contact Roles)",
-    "badges": "Badges"
+    "badges": "Badges",
+    "leadProductRelation": "Lead Product Relation",
+    "contactProductRelation": "Contact Product Relation",
+    "accountProductRelation": "Account Product Relation",
+    "dealProductRelation": "Deal Product Relation",
+    "reportingContacts": "Reporting Contacts",
+    "convertedLeads": "Converted Leads"
   }
 }

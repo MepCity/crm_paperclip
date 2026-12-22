@@ -434,6 +434,12 @@
     "leadsConvertedLeads": "Müşteri Adayları (Dönüştürülen Müşteri Adayları)",
     "inviteesInvitedMeetings": "Davetliler (Davet Edilen Toplantılar)",
     "dealContactRole": "Satış Fırsatı Kişi Rolü (Kişi Roller)",
-    "badges": "Rozetler"
+    "badges": "Rozetler",
+    "leadProductRelation": "Müşteri Adayı Ürün İlişkisi",
+    "contactProductRelation": "Kişi Ürün İlişkisi",
+    "accountProductRelation": "Firma Ürün İlişkisi",
+    "dealProductRelation": "Satış Fırsatı Ürün İlişkisi",
+    "reportingContacts": "Kişiler Raporlama",
+    "convertedLeads": "Dönüştürülen Müşteri Adayları"
   }
 }
