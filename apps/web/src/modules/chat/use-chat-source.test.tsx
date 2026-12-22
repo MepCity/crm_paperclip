@@ -136,6 +136,52 @@ describe("useChatSource sync loop", () => {
     expect(result.current.mentions.map((m) => m.body)).toEqual(["@Self look"]);
   });
 
+  test("an older mentions answer that arrives last never replaces a newer one", async () => {
+    const answers: ((rows: ChatMessageWire[]) => void)[] = [];
+    const mentions = vi.fn(
+      () => new Promise<ChatMessageWire[]>((resolve) => answers.push(resolve)),
+    );
+    const { result } = setup(fakeApi({ mentions }));
+    await flush();
+    act(() => {
+      result.current.setPanelOpen(true);
+      void result.current.loadMentions();
+      void result.current.loadMentions();
+    });
+    const newer = { ...wireMessage(2, "@Self newer"), mentions: [SELF] };
+    const older = { ...wireMessage(1, "@Self older"), mentions: [SELF] };
+    await act(async () => {
+      answers[1]?.([newer, older]);
+      await vi.advanceTimersByTimeAsync(0);
+      answers[0]?.([older]);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.mentions.map((m) => m.body)).toEqual(["@Self newer", "@Self older"]);
+  });
+
+  test("a closed panel stops refreshing the lists it had open", async () => {
+    const incoming: ChatMessageWire[] = [];
+    const mentions = vi.fn(async () => []);
+    const api = fakeApi({
+      mentions,
+      sync: vi.fn(async () => emptySync({ messages: incoming.splice(0) })),
+    });
+    const { result } = setup(api);
+    await flush();
+    await act(async () => {
+      result.current.setPanelOpen(true);
+      await result.current.loadMentions();
+      result.current.setPanelOpen(false);
+    });
+    incoming.push({ ...wireMessage(1, "@Self later"), mentions: [SELF] });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_IDLE_MS * 2);
+    });
+    expect(api.sync).toHaveBeenCalled();
+    expect(incoming).toHaveLength(0);
+    expect(mentions).toHaveBeenCalledTimes(1);
+  });
+
   test("passes the cursor on and merges changes into the snapshot", async () => {
     const sync = vi
       .fn<ChatApi["sync"]>()
