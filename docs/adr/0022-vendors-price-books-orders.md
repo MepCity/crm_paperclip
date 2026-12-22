@@ -44,6 +44,8 @@ marked *assumption* below was not seen.
    organisations without a stored list keep the rates they had (0 % and 20 %).
    - Rows store their rates in `Line_Tax`, documents in the internal field `Header_Tax_Rates`. An
      edit or a conversion keeps them, a new document or a clone takes today's.
+   - An order that names a quote, and an invoice that names an order, may repeat the taxes of that
+     document even after the product lost them, but takes the rates of today.
    - Order of calculation: line discount, line tax, subtotal, document discount, document tax,
      adjustment. That tax follows the discount is an *assumption*, because both rates of the
      reference are 0 %; the totals block lists them in that order on orders.
