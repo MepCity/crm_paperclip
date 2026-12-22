@@ -66,6 +66,10 @@ export function settingsModuleOf(label: string): AllowedSettingsModule | undefin
   return (SETTINGS_MODULES as Record<string, AllowedSettingsModule>)[label];
 }
 
+/** The name of a listed module in the message catalog: its label, or its API name when they differ. */
+export const listedApiName = (label: string): string =>
+  label.includes(" ") ? (settingsModuleOf(label) ?? label) : label;
+
 /** The menu label of a module, as used by the settings vocabulary. */
 export function settingsModuleLabel(module: string): string {
   return Object.entries(SETTINGS_MODULES).find(([, name]) => name === module)?.[0] ?? module;

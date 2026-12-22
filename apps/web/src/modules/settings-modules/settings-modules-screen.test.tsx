@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider, ModuleNamesProvider } from "@/i18n/client-provider";
-import { settingsModuleOf } from "./fields-model";
+import { listedApiName, settingsModuleOf } from "./fields-model";
 import { LISTED_MODULES, type ModuleSummary } from "./port";
 import { SettingsModulesScreen } from "./settings-modules-screen";
 
@@ -18,7 +18,7 @@ afterEach(() => {
 const modules = LISTED_MODULES.map((label): ModuleSummary => {
   const module = settingsModuleOf(label);
   return {
-    apiName: label,
+    apiName: listedApiName(label),
     label,
     lastModifiedAt: label === "Leads" ? "2026-10-14T09:00:00.000Z" : null,
     ...(module ? { editor: { module, revision: "v1:3" } } : {}),
@@ -43,6 +43,19 @@ describe("SettingsModulesScreen", () => {
     expect(create.title).toBe("Creating modules is not available in this CRM yet.");
     expect(screen.queryByRole("button", { name: "Create module using assistant" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Leads status" })).toHaveProperty("disabled", true);
+  });
+
+  it("lists the stock modules under their translated names, each with its editor", () => {
+    render(<LanguageProvider language="tr">{list}</LanguageProvider>);
+    for (const [name, module] of [
+      ["Satış Siparişleri", "Sales_Orders"],
+      ["Satın Alma Siparişleri", "Purchase_Orders"],
+      ["Tedarikçiler", "Vendors"],
+      ["Fiyat Listeleri", "Price_Books"],
+    ])
+      expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
+        `/crm/acme/settings/modules/${module}/fields`,
+      );
   });
 
   it("shows icons per row, avatar only with a date, legend icons", () => {

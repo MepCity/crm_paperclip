@@ -4,7 +4,7 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
-import { settingsModuleOf } from "@/modules/settings-modules/fields-model";
+import { listedApiName, settingsModuleOf } from "@/modules/settings-modules/fields-model";
 import { LISTED_MODULES, type ModuleSummary } from "@/modules/settings-modules/port";
 import { SettingsModulesScreen } from "@/modules/settings-modules/settings-modules-screen";
 
@@ -24,7 +24,7 @@ export default async function ModulesSettingsPage({
     const module = settingsModuleOf(label);
     if (!module) return { apiName: label, label, lastModifiedAt: null };
     return {
-      apiName: label,
+      apiName: listedApiName(label),
       label,
       lastModifiedAt: port.auditEntries(ctx.orgId, module).at(-1)?.timestamp ?? null,
       ...(allowed ? { editor: { module, revision: port.revision(ctx.orgId, module) } } : {}),
