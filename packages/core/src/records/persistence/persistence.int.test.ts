@@ -219,6 +219,24 @@ describe("restart", () => {
     expect(initialize).toHaveBeenCalledTimes(1);
   });
 
+  it("does not take jsonb's key order for a change", async () => {
+    const ctx = context();
+    const account = await service(ctx).create("Accounts", { Account_Name: "Parent" });
+    const reference = { module: "Accounts", id: account.id };
+    const contact = await service(ctx).create("Contacts", {
+      Last_Name: "Child",
+      Account_Name: reference,
+    });
+    restart();
+    await service(ctx).update("Contacts", contact.id, { Account_Name: reference });
+    const page = await createFixtureRecordHistoryService(ctx).list("Contacts", contact.id, {
+      perPage: 25,
+    });
+    expect(
+      JSON.stringify(page.events.filter((event) => event.kind !== "record_created")),
+    ).not.toContain("Account_Name");
+  });
+
   it("starts empty without the synthetic records", async () => {
     install(false);
     const ctx = context();

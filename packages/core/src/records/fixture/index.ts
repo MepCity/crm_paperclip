@@ -60,6 +60,7 @@ import {
   validateRelatedModules,
 } from "../related-module-filters";
 import { roundMoneyTwoDecimals } from "../rounding";
+import { sameValue } from "../same-value";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
 import { isWriteObserverFailure, type RecordWriteObserver } from "../write-observer";
@@ -1591,7 +1592,7 @@ export function createFixtureRecordService(
             };
             bundle.applyRules?.(fields, normalized, copy(existing.fields), hookContext);
             fields[bundle.displayNameField] = bundle.fullName(fields);
-            if (JSON.stringify(fields) === JSON.stringify(existing.fields)) record = existing;
+            if (sameValue(fields, existing.fields)) record = existing;
             else {
               assertUniqueFieldValues(
                 bundle.metadata.fields,
