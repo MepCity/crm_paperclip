@@ -77,11 +77,12 @@ export async function addTestFields(
     const expectedRevision = (await records.getModuleProjection(module)).revision;
     const [current] = (await port.readEffective(ctx.orgId, module)).layouts;
     if (!current) throw new Error("Missing layout.");
-    // At the end of the first section, where the settings put a new field as well.
+    // At the end of the first section that is not the record's picture, as the settings do.
+    const target = current.sections.findIndex((section) => !/ Image$/.test(section.label));
     const layout = {
       ...current,
       sections: current.sections.map((section, index) =>
-        index
+        index !== target
           ? section
           : {
               ...section,

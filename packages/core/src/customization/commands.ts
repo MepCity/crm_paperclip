@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ADDABLE_FIELD_TYPES } from "./resolver";
+import { ADDABLE_FIELD_TYPES } from "./field-types";
 import { conversionMappingSchema, fieldSchema, layoutSchema, propertiesSchema } from "./schema";
 
 const id = z.string().min(1);

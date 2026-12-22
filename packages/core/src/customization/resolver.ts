@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "../errors";
-import type { Criteria, FieldDataType, ListView } from "../records/contract";
+import type { Criteria, ListView } from "../records/contract";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
+import { ADDABLE_FIELD_TYPES, DECIMAL_TYPES, DEFAULTLESS_TYPES, UNIQUE_TYPES } from "./field-types";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
   CustomizationField,
@@ -12,46 +13,6 @@ import type {
   ModuleBaseline,
   SavedViewDefinition,
 } from "./types";
-
-/** Types an organization can add; percent is a decimal and a user field an owner lookup. */
-export const ADDABLE_FIELD_TYPES = [
-  "text",
-  "textarea",
-  "email",
-  "phone",
-  "website",
-  "picklist",
-  "multiselectpicklist",
-  "integer",
-  "currency",
-  "double",
-  "bigint",
-  "boolean",
-  "date",
-  "datetime",
-  "lookup",
-  "ownerlookup",
-  "autonumber",
-] as const satisfies readonly FieldDataType[];
-/** Fields whose values identify a record can be unique. */
-const UNIQUE_TYPES: ReadonlySet<string> = new Set([
-  "text",
-  "email",
-  "phone",
-  "website",
-  "integer",
-  "bigint",
-  "double",
-  "currency",
-]);
-const DECIMAL_TYPES: ReadonlySet<string> = new Set(["currency", "double"]);
-const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
-  "lookup",
-  "ownerlookup",
-  "autonumber",
-  "subform",
-  "profileimage",
-]);
 
 export function invalid(message: string): never {
   throw new ValidationError({ customization: [message] });

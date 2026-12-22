@@ -260,6 +260,14 @@ interface EffectiveBundle extends FixtureModuleBundle {
 // By definition object: a publication replaces it, and nothing else does.
 const effectiveBundles = new WeakMap<EffectiveModuleDefinition, EffectiveBundle>();
 const NO_NAMES: ReadonlySet<string> = new Set();
+/** Added fields of these types are found by the search box; a long text or a choice is filtered. */
+const SEARCHED_TYPES: ReadonlySet<string> = new Set([
+  "text",
+  "email",
+  "phone",
+  "website",
+  "autonumber",
+]);
 
 function effectiveBundle(
   bundle: FixtureModuleBundle,
@@ -283,6 +291,9 @@ function effectiveBundle(
     return apiName;
   };
   const baseline = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
+  const fields = effective.fields.map((field) =>
+    baseline.has(field.apiName) ? field : { ...field, custom: true },
+  );
   const result: EffectiveBundle = {
     ...bundle,
     metadata: {
@@ -292,7 +303,7 @@ function effectiveBundle(
       businessCardFields: bundle.metadata.businessCardFields.filter((field) =>
         effective.fields.some((candidate) => candidate.apiName === field),
       ),
-      fields: effective.fields,
+      fields,
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout
         : (effective.layouts[0]?.sections.map((section) => ({
@@ -303,11 +314,16 @@ function effectiveBundle(
           })) ?? []),
     },
     views: effective.views.map((view) => viewWithApiNames(effective, view)),
-    searchFields: bundle.searchFields.filter((apiName) =>
-      effective.fields.some((field) => field.apiName === apiName),
-    ),
-    added: effective.fields.filter((field) => !baseline.has(field.apiName)),
-    constrained: effective.fields.filter((field) => {
+    searchFields: [
+      ...bundle.searchFields.filter((apiName) =>
+        effective.fields.some((field) => field.apiName === apiName),
+      ),
+      ...fields.flatMap((field) =>
+        field.custom && SEARCHED_TYPES.has(field.dataType) ? [field.apiName] : [],
+      ),
+    ],
+    added: fields.filter((field) => !baseline.has(field.apiName)),
+    constrained: fields.filter((field) => {
       const original = baseline.get(field.apiName);
       return (
         !original ||
@@ -1142,6 +1158,9 @@ export function createFixtureRecordService(
       : undefined;
     const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
     const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const hiddenFields = acc?.hiddenFields(module);
+    // A search that found records by a hidden value would tell what the value is.
+    const searchFields = bundle.searchFields.filter((name) => !hiddenFields?.has(name));
     const storedRows = [...moduleStore(module).records.values()];
     bundle.orderRows?.(storedRows);
     return storedRows
@@ -1159,7 +1178,7 @@ export function createFixtureRecordService(
             options?.canReadRecord?.(module, record.id) !== false) &&
           (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
           (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
-          matchesSearch(record, query.search, bundle.searchFields) &&
+          matchesSearch(record, query.search, searchFields) &&
           (!relatedRows || relatedRows(record.id)) &&
           (!campaignMembers || campaignMembers.has(record.id)) &&
           (!query.activityFilter ||

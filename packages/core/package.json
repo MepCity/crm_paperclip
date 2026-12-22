@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./customization": "./src/customization/index.ts",
+    "./customization/field-types": "./src/customization/field-types.ts",
     "./customization/test-fields": "./src/customization/test-fields.ts",
     "./access": "./src/access/index.ts",
     "./access/catalogue": "./src/access/catalogue.ts",
@@ -33,6 +34,7 @@
     "./records/note-html": "./src/records/note-html.ts",
     "./records/activities": "./src/records/activities.ts",
     "./records/record-guard": "./src/records/record-guard.ts",
+    "./records/conversion-fit": "./src/records/conversion-fit.ts",
     "./records/fixture": "./src/records/fixture/index.ts",
     "./records/view-states": "./src/records/view-states.ts",
     "./records/persistence": "./src/records/persistence/index.ts",

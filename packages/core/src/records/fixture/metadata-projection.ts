@@ -2,11 +2,12 @@ import {
   InMemorySchemaCoordinator,
   type SchemaRecordSource,
 } from "../../customization/coordinator";
+import { ADDABLE_FIELD_TYPES } from "../../customization/field-types";
 import {
   type CustomizationStorage,
   InMemoryCustomizationAdapter,
 } from "../../customization/memory";
-import { ADDABLE_FIELD_TYPES, viewWithApiNames } from "../../customization/resolver";
+import { viewWithApiNames } from "../../customization/resolver";
 import type { CustomizationPort, ModuleBaseline } from "../../customization/types";
 import { NotFoundError } from "../../errors";
 import type { Criteria, ModuleReadProjection } from "../contract";

@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { type FieldErrors, ValidationError } from "../errors";
 import type { FieldDefinition } from "../records/contract";
 import { validateCriteria } from "../records/fixture/query";
+import { acceptsFieldValue } from "../records/fixture/validation";
 import {
   type AssignmentRuleInput,
   assignmentInputSchema,
@@ -47,11 +48,19 @@ function criteriaProblem(
 /** Why a value cannot be stored in a field, before any record is involved. */
 function valueProblem(
   field: FieldDefinition | undefined,
-  value: string | number | boolean | null,
+  value: Extract<RuleAction, { kind: "field_update" }>["value"],
 ): string | null {
   if (!field || !isRuleWritable(field)) return "field";
   if (value === null || value === "") return field.required ? "required" : null;
   switch (field.dataType) {
+    case "multiselectpicklist":
+      return Array.isArray(value) &&
+        value.every((item) => field.picklist?.some((option) => option.storedValue === item))
+        ? null
+        : "value";
+    case "bigint":
+    case "lookup":
+      return acceptsFieldValue(field, value) ? null : "value";
     case "integer":
       return Number.isSafeInteger(value) ? null : "value";
     case "currency":

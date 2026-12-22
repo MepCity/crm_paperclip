@@ -40,6 +40,17 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const fieldName = z.string().min(1).max(100);
 const plainValue = z.union([z.string().max(32_000), z.number().finite(), z.boolean(), z.null()]);
 
+/** A value a rule or a decision writes; pick lists with several choices hold a list, lookups a record. */
+export const fieldUpdateValueSchema = z.union([
+  plainValue,
+  z.array(z.string().max(255)).max(200),
+  z.strictObject({
+    id: z.string().min(1).max(64),
+    module: z.string().min(1).max(100),
+    name: z.string().max(1000).optional(),
+  }),
+]);
+
 const criteriaSchema = z.object({
   rows: z
     .array(
@@ -61,7 +72,7 @@ const criteriaSchema = z.object({
           "between",
           "not_between",
         ]),
-        value: z.union([plainValue, z.array(plainValue).max(2)]),
+        value: z.union([plainValue, z.array(plainValue).max(200)]),
       }),
     )
     .min(1)
@@ -111,7 +122,7 @@ export const recipientSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const actionSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("field_update"), field: fieldName, value: plainValue }),
+  z.object({ kind: z.literal("field_update"), field: fieldName, value: fieldUpdateValueSchema }),
   z.object({
     kind: z.literal("create_task"),
     subject: text(255),
@@ -274,19 +285,25 @@ const WRITABLE_TYPES = [
   "picklist",
   "boolean",
   "integer",
+  "bigint",
   "currency",
   "double",
   "date",
   "datetime",
   "ownerlookup",
+  "multiselectpicklist",
 ];
 
-/** Fields a rule may write: editable on the record form and holding one plain value. */
+/**
+ * Fields a rule or a decision may write: editable on the record form and holding one plain value
+ * or a set of choices. Lookups the organization added can be set to one record.
+ */
 export const isRuleWritable = (field: FieldDefinition): boolean =>
   !field.readOnly &&
   field.views.edit &&
-  !field.acceptsJsonArray &&
-  WRITABLE_TYPES.includes(field.dataType);
+  (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
+  (WRITABLE_TYPES.includes(field.dataType) ||
+    (field.custom === true && field.dataType === "lookup"));
 
 /** The tree the record engine evaluates; null matches every record. */
 export const criteriaTree = (criteria: RuleCriteria | null) =>

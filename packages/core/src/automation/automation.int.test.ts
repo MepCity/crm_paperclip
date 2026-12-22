@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalService } from "../approvals";
+import { addTestFields } from "../customization/test-fields";
 import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
@@ -122,7 +123,10 @@ const rule = (values: Partial<WorkflowRuleInput> = {}): WorkflowRuleInput => ({
   branches: [{ criteria: null, actions: [set("Description", "set by rule")], scheduled: [] }],
   ...values,
 });
-const set = (field: string, value: string | number | boolean | null): RuleAction => ({
+const set = (
+  field: string,
+  value: Extract<RuleAction, { kind: "field_update" }>["value"],
+): RuleAction => ({
   kind: "field_update",
   field,
   value,
@@ -149,6 +153,69 @@ describe("workflow rules", () => {
     expect(await rules.runs(ctx, saved.id)).toMatchObject([
       { trigger: "create", status: "done", recordId: created.id, actions: [{ state: "done" }] },
     ]);
+  });
+
+  it("tests and sets the fields an organization added, of every kind", async () => {
+    const { ctx, rules, records, lead } = await setup();
+    await addTestFields(ctx, "Leads");
+    const product = await records().create("Products", { Product_Name: "Boiler" });
+    const values = {
+      Note: "N-1",
+      Memo: "Long",
+      Count: 4,
+      Ratio: 2.5,
+      Share: 12.5,
+      Cost: 1250.75,
+      Serial: "9007199254740993",
+      Checked: false,
+      Day: "2026-03-01",
+      Moment: "2026-03-01T10:00:00.000Z",
+      Choice: "b",
+      Choices: ["x", "z"],
+      Product: { module: "Products", id: product.id },
+      Engineer: ctx.userId,
+    };
+    for (const wrong of [set("Choices", ["nope"]), set("Serial", "1,5"), set("Number", "K-1")])
+      await expect(rules.saveWorkflow(ctx, rule({ branches: only(wrong) }))).rejects.toThrow();
+    await rules.saveWorkflow(
+      ctx,
+      rule({
+        branches: [
+          {
+            criteria: {
+              rows: [
+                { field: "Choice", comparator: "equal", value: "a" },
+                { field: "Ratio", comparator: "greater_than", value: 1 },
+                { field: "Choices", comparator: "equal", value: ["y"] },
+              ],
+              pattern: "1 and 2 and 3",
+            },
+            actions: [
+              {
+                kind: "create_task",
+                subject: `Ask \${Engineer} about \${Choices} (\${Choice})`,
+                dueInDays: null,
+                priority: null,
+                status: null,
+                ownerId: null,
+                description: "",
+              },
+              ...Object.entries(values).map(([field, value]) => set(field, value)),
+            ],
+            scheduled: [],
+          },
+        ],
+      }),
+    );
+    const other = await lead({ Choice: "a", Ratio: 2 });
+    expect((await records().get("Leads", other.id)).fields.Memo).toBeNull();
+    const { id } = await lead({ Choice: "a", Ratio: 2, Choices: ["y"], Engineer: ctx.userId });
+    expect((await records().get("Leads", id)).fields).toMatchObject(values);
+    const tasks = await records().list("Tasks", { viewId: "all-tasks", page: 1, perPage: 10 });
+    const [me] = await listMembers(ctx);
+    expect(tasks.records.map((task) => task.fields.Subject)).toContain(
+      `Ask ${me?.name} about y label (a label)`,
+    );
   });
 
   it("runs the first condition that matches, with an OR pattern", async () => {
