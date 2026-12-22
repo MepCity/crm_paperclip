@@ -86,7 +86,12 @@ export function useViewActions({
     }
     setOpen(null);
     if (id === viewId) router.push(config.paths.defaultList(orgSlug, config.module));
-    refresh(id);
+    void queryClient.invalidateQueries({ queryKey: apiKeys.views(orgSlug, config.module) });
+    // The page that is being left still shows the view; asking for it again would only fail.
+    void queryClient.invalidateQueries({
+      queryKey: apiKeys.view(orgSlug, config.module, id),
+      refetchType: "none",
+    });
   };
   const askDelete = (id: string) => {
     setDeleteError(null);
