@@ -1,7 +1,10 @@
 import { formatDate } from "@crm/core/format";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { DEFAULT_FORMAT } from "@/lib/locale";
+import { render as renderUi } from "@/test/render";
 import type { WebformAnalyticsSummary, WebformDetail } from "./types";
 import { WebformAnalyticsScreen } from "./webform-analytics-screen";
 
@@ -102,6 +105,16 @@ vi.mock("./api", () => ({
   fetchWebform: (...args: unknown[]) => mockFetchWebform(...args),
   fetchWebformAnalytics: (...args: unknown[]) => mockFetchWebformAnalytics(...args),
 }));
+
+const submissions = vi.fn();
+vi.mock("@/lib/api/client/fetch", async (original) => ({
+  ...(await original<typeof import("@/lib/api/client/fetch")>()),
+  apiFetch: (...args: unknown[]) => submissions(...args),
+}));
+const render = (ui: ReactElement) => {
+  submissions.mockResolvedValue({ submissions: [], total: 0, page: 1, perPage: 20 });
+  return renderUi(<ApiProvider orgSlug="test-org">{ui}</ApiProvider>);
+};
 
 describe("WebformAnalyticsScreen", () => {
   beforeEach(() => {

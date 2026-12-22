@@ -7,11 +7,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useModulePermission } from "@/lib/access/permissions";
 import { useFormat } from "@/lib/format-context";
 import type { RelatedListControlDefinition } from "@/modules/types";
-import { fetchComposeMailboxes } from "../compose/http-port";
-import { MailCompose } from "../compose/mail-compose";
-import type { ComposeMailbox } from "../compose/port";
+import { DraftList, useDrafts } from "../compose/draft-list";
+import { RecordCompose } from "../compose/record-compose";
 import type { EmailConversation } from "../inbox/view-model";
 import { EMAIL_CARD_TABS, loadEmailRecordCardFixture } from "./fixtures";
 import type {
@@ -67,31 +67,19 @@ export function EmailsRecordCard({
   subtabRowEndControl,
   initialTab = "mails",
   onTabChange,
-  recipientEmail,
+  recipient,
   load,
   loader,
 }: EmailsRecordCardProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
-  const [composeOpen, setComposeOpen] = useState(false);
-  const [composeMailboxesList, setComposeMailboxesList] = useState<readonly ComposeMailbox[]>([]);
+  const canSend = useModulePermission(parentModule, "sendEmail");
+  /** The open compose window: a new message or a stored draft. */
+  const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
   const [sent, setSent] = useState(false);
   const [activeTab, setActiveTab] = useState<EmailTabKey>(initialTab);
 
-  useEffect(() => {
-    if (!composeOpen) return;
-    let live = true;
-    void fetchComposeMailboxes()
-      .then((data) => {
-        if (live) setComposeMailboxesList(data);
-      })
-      .catch(() => {
-        if (live) setComposeMailboxesList([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [composeOpen]);
+  const drafts = useDrafts(parentModule, recordId);
 
   const isCustomLoader = loader !== undefined || load !== undefined;
   const effectiveLoader = loader ?? load ?? loadEmailRecordCardFixture;
@@ -184,25 +172,28 @@ export function EmailsRecordCard({
           </h3>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="relatedAction"
-            size="relatedAction"
-            aria-label={t("modules.emails.composeEmail")}
-            onPress={() => {
-              setSent(false);
-              setComposeOpen(true);
-            }}
-          >
-            <span data-related-action-label>{t("modules.emails.composeEmail")}</span>
-          </Button>
+          {canSend ? (
+            <Button
+              variant="relatedAction"
+              size="relatedAction"
+              aria-label={t("modules.emails.composeEmail")}
+              onPress={() => {
+                setSent(false);
+                setCompose({});
+              }}
+            >
+              <span data-related-action-label>{t("modules.emails.composeEmail")}</span>
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      {composeOpen && (
-        <MailCompose
-          initialTo={recipientEmail}
-          mailboxes={composeMailboxesList}
-          onClose={() => setComposeOpen(false)}
+      {compose && (
+        <RecordCompose
+          recipient={recipient}
+          record={parentModule && recordId ? { module: parentModule, id: recordId } : undefined}
+          draftId={compose.draftId}
+          onClose={() => setCompose(null)}
           onSent={() => setSent(true)}
         />
       )}
@@ -301,6 +292,15 @@ export function EmailsRecordCard({
               })}
             </ul>
           )
+        ) : activeTab === "drafts" ? (
+          <DraftList
+            state={drafts}
+            emptyText={t("modules.emails.noRecords")}
+            onOpen={(draftId) => {
+              setSent(false);
+              setCompose({ draftId });
+            }}
+          />
         ) : (
           <div data-part="empty" className="py-8 text-center text-md text-text-empty">
             {t("modules.emails.noRecords")}

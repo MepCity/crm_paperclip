@@ -1,8 +1,9 @@
-import type { FieldDefinition, RelatedFilterModule } from "@crm/core/records";
+import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
+import { relatedModuleGroup } from "../related-module-group";
 import type { ModuleScreenDefinition } from "../types";
 
 type Input = Parameters<ModuleScreenDefinition["buildFilterGroups"]>[0];
@@ -47,104 +48,6 @@ const initialFieldLabels = [
 const fieldModuleKeys: Readonly<Record<string, ModuleKey>> = {
   "Product Name": "P2",
 };
-
-const relatedModuleRows: readonly {
-  label: string;
-  laterModule?: ModuleKey;
-  module?: RelatedFilterModule;
-  fieldModule?: string;
-  fieldLabels?: readonly string[];
-}[] = [
-  {
-    label: "Calls",
-    module: "Calls",
-    fieldModule: "Calls",
-    fieldLabels: [
-      "Call Agenda",
-      "Call Duration",
-      "Call Duration (in seconds)",
-      "Call Owner",
-      "Call Purpose",
-      "Call Result",
-      "Call Start Time",
-      "Call Type",
-      "Caller ID",
-      "Created By",
-      "Created Time",
-      "Dialled Number",
-      "Last Activity Time",
-      "Modified By",
-      "Modified Time",
-      "Outgoing Call Status",
-      "Scheduled in CRM",
-      "Subject",
-      "Tag",
-    ],
-  },
-  { label: "Emails", laterModule: "M10" },
-  {
-    label: "Meetings",
-    module: "Meetings",
-    fieldModule: "Events",
-    fieldLabels: [
-      "All day",
-      "Check-In Address",
-      "Check-In By",
-      "Check-In City",
-      "Check-In Country",
-      "Check-In State",
-      "Check-In Sub-Locality",
-      "Check-In Time",
-      "Checked In Status",
-      "Created By",
-      "Created Time",
-      "From",
-      "Host",
-      "Last Activity Time",
-      "Location",
-      "Meeting Venue",
-      "Modified By",
-      "Modified Time",
-      "Provider",
-      "Tag",
-      "Title",
-      "To",
-      "Zip Code",
-    ],
-  },
-  {
-    label: "Notes",
-    module: "Notes",
-    fieldModule: "Notes",
-    fieldLabels: [
-      "Created By",
-      "Created Time",
-      "Modified By",
-      "Modified Time",
-      "Note Owner",
-      "Note Title",
-    ],
-  },
-  {
-    label: "Tasks",
-    module: "Tasks",
-    fieldModule: "Tasks",
-    fieldLabels: [
-      "Closed Time",
-      "Created By",
-      "Created Time",
-      "Due Date",
-      "Last Activity Time",
-      "Modified By",
-      "Modified Time",
-      "Priority",
-      "Status",
-      "Subject",
-      "Tag",
-      "Task Owner",
-    ],
-  },
-];
 
 function editor(field: FieldDefinition, input: Input): FilterEditorDefinition | undefined {
   if (field.apiName === "Product_Name") {
@@ -245,26 +148,7 @@ export function buildCasesFilterGroups(input: Input): readonly FilterGroup[] {
         };
       }),
     },
-    {
-      id: "related",
-      label: "Filter By Related Modules",
-      items: relatedModuleRows.map((row, index) => ({
-        id: `related-${index}`,
-        label: row.label,
-        ...(row.module && row.fieldModule && row.fieldLabels
-          ? {
-              relatedModule: {
-                module: row.module,
-                fieldModule: row.fieldModule,
-                parentLabel: "Cases",
-                fieldLabels: row.fieldLabels,
-              },
-            }
-          : row.laterModule
-            ? { laterModule: row.laterModule }
-            : { disabled: true }),
-      })),
-    },
+    relatedModuleGroup("Cases"),
   ];
 }
 

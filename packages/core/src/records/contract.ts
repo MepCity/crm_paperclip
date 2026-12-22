@@ -259,7 +259,23 @@ export interface SystemFiltersValue {
 
 /** A single field condition (a leaf of `Criteria`), evaluated on a child module's fields. */
 export type FieldCriterion = Extract<Criteria, { field: string }>;
-export type RelatedFilterModule = "Calls" | "Meetings" | "Notes" | "Tasks";
+/** Wire name of a relation; `related-module-filters.ts` says which records it links. */
+export type RelatedFilterModule =
+  | "Calls"
+  | "Cases"
+  | "Child_Campaigns"
+  | "Contact_Roles"
+  | "Contacts"
+  | "Converted_Leads"
+  | "Deals"
+  | "Invited_Meetings"
+  | "Invoices"
+  | "Meetings"
+  | "Member_Accounts"
+  | "Notes"
+  | "Quotes"
+  | "Reporting_Contacts"
+  | "Tasks";
 export interface RelatedModuleFilter {
   module: RelatedFilterModule;
   presence: "with" | "without";
@@ -331,6 +347,8 @@ export interface RecordWriteOptions {
    * restricted are copied from it by the server.
    */
   cloneFrom?: RecordId;
+  /** The write takes over a reviewed web form submission; its history entry says so. */
+  webformSubmission?: { formName: string };
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;

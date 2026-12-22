@@ -8,6 +8,7 @@ import { getTransferService } from "@/lib/api/transfer-route";
 import { operations } from "@/lib/api/wire/operations";
 import { getAutomation, getAutomationRules, webformAutomation } from "./automation";
 import { getRecordService } from "./records";
+import { getSubmissionReview } from "./webforms";
 
 const appOrigin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 
@@ -125,7 +126,22 @@ describe("automation on every way in", () => {
     });
   });
 
-  it("assigns and works on what a public web form brings in", async () => {
+  // research/specs/automation-rules.md, from the reference's help articles D2 and D3.
+  it('leaves hand-made records alone: "Rules apply to imported, webform and API records rather than ordinary manual creation"', async () => {
+    const { ctx, workflow } = await setup();
+    await workflow();
+    const { fields } = await getRecordService(ctx).create("Leads", {
+      Last_Name: "Manual",
+      Company: "Mep",
+      Owner: ctx.userId,
+    });
+    expect(fields.Owner).toBe(ctx.userId);
+  });
+
+  it.each([
+    { how: "accepts at once", approval: "none" },
+    { how: "waits for a member", approval: "all" },
+  ] as const)("assigns and works on what a public web form $how", async ({ approval }) => {
     const { ctx, people, workflow, assignment } = await setup();
     const rule = await workflow();
     const forms = createWebformService();
@@ -139,7 +155,12 @@ describe("automation on every way in", () => {
         required: true,
         hidden: false,
       })),
-      settings: { ...draft.settings, ownerKind: "assignment_rule", ownerRef: assignment.id },
+      settings: {
+        ...draft.settings,
+        ownerKind: "assignment_rule",
+        ownerRef: assignment.id,
+        approval,
+      },
     });
     const published = await forms.publish(ctx, form.id);
     const { publicKey } = await forms.regeneratePublicKey(ctx, form.id);
@@ -161,8 +182,18 @@ describe("automation on every way in", () => {
       ip: "10.0.0.9",
       automation: webformAutomation,
     });
-    expect(result.recordId).toBeTruthy();
-    const { fields } = await getRecordService(ctx).get("Leads", result.recordId ?? "");
+    let { recordId } = result;
+    if (approval === "all") {
+      expect(result.outcome).toBe("pending_approval");
+      expect(await getAutomationRules().runs(ctx, rule.id)).toEqual([]);
+      const [waiting] = (await getSubmissionReview().list(ctx, { formId: form.id })).submissions;
+      const decided = await getSubmissionReview().decide(ctx, waiting?.id ?? "", {
+        action: "approve",
+      });
+      recordId = decided.recordId ?? undefined;
+    }
+    expect(recordId).toBeTruthy();
+    const { fields } = await getRecordService(ctx).get("Leads", recordId ?? "");
     expect(people).toContain(fields.Owner);
     expect(fields.Description).toBe("by rule");
     expect(await getAutomationRules().runs(ctx, rule.id)).toHaveLength(1);

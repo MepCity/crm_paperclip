@@ -101,18 +101,40 @@ test("compose validates recipients and posts through the HTTP port", async ({ pa
   });
   expect(sent[0]?.body).not.toHaveProperty("bodyRef");
   await expect(
-    page.getByRole("status").filter({ hasText: "Message sent (fixture)" }),
+    page.getByRole("status").filter({ hasText: "Message queued for sending" }),
   ).toBeVisible();
 });
 
-test("a disconnected mailbox uses the existing empty state", async ({ page }) => {
-  await page.route("**/crm/v2.2/mail/conversations?*", (route) =>
-    route.fulfill({ json: { connected: false, data: [] } }),
-  );
+test("without a mail account a message is kept as a draft and never reported as sent", async ({
+  page,
+  pageErrors,
+}) => {
+  await page.unrouteAll();
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/tab/Emails`);
   await expect(page.getByRole("heading", { name: "No mailbox connected" })).toBeVisible();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
+  const compose = page.getByRole("dialog", { name: "Compose Email" });
+  await expect(compose.getByText(/No mail account is connected/)).toBeVisible();
+  await compose.getByRole("textbox", { name: "To", exact: true }).fill("recipient@example.com");
+  await compose.getByRole("textbox", { name: "Subject" }).fill("Kept draft");
+  await compose.getByRole("textbox", { name: "Message", exact: true }).fill("Synthetic body");
+  await compose.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(compose.getByRole("alert")).toHaveText(
+    "Not sent: no mail account is connected. The message is kept in Drafts.",
+  );
+  await compose.getByRole("button", { name: "Close", exact: true }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Drafts 1" }).click();
+  await page.getByRole("button", { name: /Kept draft/ }).click();
+  await expect(compose.getByRole("textbox", { name: "Message", exact: true })).toHaveText(
+    "Synthetic body",
+  );
+  await compose.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Drafts 0" })).toBeVisible();
+  ignoreFailedResponses(pageErrors, [409]);
 });
 
 test("an HTTP permission failure uses the denied dialog", async ({ page, pageErrors }) => {
@@ -233,7 +255,7 @@ test("emails inbox control inventory (E-01..E-38) matches what Module 10 renders
   await composeButton.click();
   const composeDialog = page.getByRole("dialog", { name: "Compose Email" });
   await expect(composeDialog).toBeVisible();
-  await composeDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await composeDialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(composeDialog).not.toBeVisible();
 
   // Safe navigation on E-31 (Calendar link in top bar)

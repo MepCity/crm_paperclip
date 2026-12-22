@@ -323,27 +323,37 @@ test.describe("Deals record detail", () => {
     ignoreFailedResponses(pageErrors, [400]);
   });
 
-  test("laterModule related card control does not navigate", async ({ page, pageErrors }) => {
+  test("adds a product to the deal and removes it", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openDealDetail(page, org.slug, PRIMARY_DEAL_ID);
     const url = page.url();
     const products = page.getByRole("region", { name: "Products" });
     await products.scrollIntoViewIfNeeded();
-    await products.getByRole("button", { name: "Add Products" }).click({ force: true });
+    await products.getByRole("button", { name: "Add Products" }).click();
+    const picker = page.getByRole("dialog", { name: "Add Products" });
+    const product = picker.getByRole("row").nth(1);
+    const name = (await product.locator(".select-user-td-name").innerText()).trim();
+    await product.locator("label").first().click();
+    await picker.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(products.getByRole("link", { name })).toBeVisible();
+    await page.reload();
+    await products.scrollIntoViewIfNeeded();
+    await products.getByRole("button", { name: `Remove ${name}` }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    await expect(products.getByRole("link", { name })).toHaveCount(0);
     await expect(page).toHaveURL(url);
     ignoreFailedResponses(pageErrors, [400]);
   });
 
-  test("laterModule control does not navigate", async ({ page, pageErrors }) => {
+  test("Send Email opens a message to the deal's contact", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openDealDetail(page, org.slug, PRIMARY_DEAL_ID);
     const url = page.url();
-    await page
-      .locator("[data-record-header]")
-      .getByRole("button", { name: "Send Email" })
-      .click({ force: true });
+    await page.locator("[data-record-header]").getByRole("button", { name: "Send Email" }).click();
+    const compose = page.getByRole("dialog", { name: "Compose Email" });
+    await expect(compose.getByRole("textbox", { name: "To", exact: true })).toHaveValue(/@/);
     await expect(page).toHaveURL(url);
     ignoreFailedResponses(pageErrors, [400]);
   });

@@ -56,7 +56,9 @@ test("shows the disconnected mailbox state returned by the loader", async () => 
   const load = vi.fn<InboxLoader>().mockResolvedValue({ connected: false, conversations: [] });
   render(<InboxClient load={load} />);
   expect(await screen.findByRole("heading", { name: "No mailbox connected" })).toBeTruthy();
-  expect(screen.queryByRole("navigation", { name: "Email folders" })).toBeNull();
+  // Drafts can be written without a mailbox, so the folders stay.
+  expect(screen.getByRole("button", { name: "Drafts 0" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Compose" })).toBeTruthy();
 });
 
 test("reloads on folder changes, keeps selection local, and preserves other query parameters", async () => {

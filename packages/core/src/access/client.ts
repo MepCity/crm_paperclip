@@ -32,6 +32,7 @@ export function toClientPermissions(
       merge: tool(p.tools.findAndMerge),
       print: tool(p.tools.printView),
       enrollCadence: tool(p.tools.enrollInCadence),
+      sendEmail: tool(p.email.send),
     };
   }
   return {

@@ -797,6 +797,30 @@
     "unmatched": "No matching record for \"{text}\". Choose a record for {field} from the list.",
     "noResults": "No records found."
   },
+  "links": {
+    "add": "Add {title}",
+    "addConfirm": "Add",
+    "search": "Search {title}",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}",
+    "removeTitle": "Remove from list",
+    "removeMessage": "{name} is removed from this list. The record itself is not deleted.",
+    "actions": "Actions",
+    "loading": "Loading...",
+    "empty": "No records found",
+    "failed": "The change could not be saved.",
+    "page": "Page {page} of {pages} ({total} records)",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "picker": {
+    "columns": "Table columns",
+    "filter": "Filter",
+    "loadFailed": "Records could not be loaded.",
+    "ascending": "Sort ascending",
+    "descending": "Sort descending",
+    "columnOptions": "{column} column options"
+  },
   "print": {
     "quoteNumber": "Quote #{number}",
     "invoiceNumber": "Invoice #{number}",

@@ -21,6 +21,7 @@ import { type RecordCommand, RecordHeader } from "@/components/records/detail/re
 import { RecordPageFrame } from "@/components/records/detail/record-page-frame";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { TimelineSurface } from "@/components/records/detail/timeline";
+import { useLinkCounts } from "@/components/records/links/use-record-links";
 import { supportsRecordPrint } from "@/components/records/print/print-modules";
 import {
   type SeriesScope,
@@ -39,6 +40,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
+import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -69,6 +71,7 @@ import {
 import { recordNeighborsOnPage } from "@/lib/records/record-neighbors";
 import { openActivityCreate } from "@/modules/activity-add-new";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
@@ -179,6 +182,7 @@ export function RecordDetailScreen({
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
   const [headerConfirm, setHeaderConfirm] = useState<HeaderConfirmRequest | null>(null);
   const [headerConfirmBusy, setHeaderConfirmBusy] = useState(false);
   const [headerConfirmError, setHeaderConfirmError] = useState<string | null>(null);
@@ -235,12 +239,19 @@ export function RecordDetailScreen({
     [adapter, moduleQuery.data],
   );
 
+  const permissions = usePermissions();
   const rawRelatedLists = useMemo(() => {
     if (recordQuery.data && buildRelatedLists) return buildRelatedLists(recordQuery.data);
     return rules.relatedLists ?? [];
   }, [buildRelatedLists, recordQuery.data, rules.relatedLists]);
+  const linkCounts = useLinkCounts(
+    moduleApiName,
+    recordId,
+    rawRelatedLists.flatMap(({ linkedModule }) => linkedModule ?? []),
+  );
   const relatedLists = useMemo(() => {
-    return rawRelatedLists.map((item) => {
+    return rawRelatedLists.flatMap((item) => {
+      if (item.linkedModule && permissions?.modules[item.linkedModule]?.view === false) return [];
       let upperControls = item.upperControls;
       let railAction = item.railAction;
       if (item.id === "cadences") {
@@ -257,10 +268,11 @@ export function RecordDetailScreen({
         ...item,
         upperControls,
         railAction,
+        ...(item.linkedModule ? { countBadge: linkCounts[item.linkedModule] || undefined } : {}),
         title: adapter.getRelatedListTitle(item.id, item.title),
       };
     });
-  }, [adapter, rawRelatedLists]);
+  }, [adapter, linkCounts, permissions, rawRelatedLists]);
   const hasRelatedLists = relatedLists.length > 0;
   const relatedEntries = useMemo(() => {
     const selfModuleKey = resolveModuleLaterKey(moduleApiName);
@@ -305,7 +317,6 @@ export function RecordDetailScreen({
     (viewsQueryEnabled && viewsQuery.isLoading) ||
     (!listContext && fallbackListQuery !== null && fallbackList.isLoading && !fallbackList.data);
 
-  const permissions = usePermissions();
   if (loading) return <RecordLoadingShell definition={definition} />;
 
   if (recordQuery.isError) {
@@ -418,6 +429,7 @@ export function RecordDetailScreen({
     ["Leads", "Contacts", "Accounts", "Deals"].includes(moduleApiName) &&
     (moduleFlags?.enrollCadence ?? true) &&
     canEdit;
+  const canSendEmail = moduleFlags?.sendEmail ?? true;
   const showTimeline = permissions ? permissions.tools.recordTimeline : true;
   const hiddenActionIds = new Set<string>([
     ...(canEdit ? [] : ["edit"]),
@@ -428,6 +440,7 @@ export function RecordDetailScreen({
     ...(canMerge ? [] : ["find-merge-duplicates"]),
     ...(canPrint ? [] : ["print-preview", "share"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
+    ...(canSendEmail ? [] : ["send-email"]),
   ]);
 
   const moreMenuGroups = rules.moreOptions({
@@ -667,6 +680,14 @@ export function RecordDetailScreen({
           recordIds={[recordId]}
         />
       ) : null}
+      {composeOpen ? (
+        <RecordCompose
+          record={{ module: moduleApiName, id: recordId }}
+          recipient={recordRecipient(displayRecord.fields)}
+          onClose={() => setComposeOpen(false)}
+          onSent={() => toast({ variant: "success", title: t("modules.emails.sendSuccess") })}
+        />
+      ) : null}
       <RecordPageFrame
         header={
           <RecordHeader
@@ -719,6 +740,10 @@ export function RecordDetailScreen({
               .filter((command) => !hiddenActionIds.has(command.id))
               .map((command): RecordCommand => {
                 const label = recordLabel(command.label);
+                if (command.id === "send-email") {
+                  const { id, variant } = command;
+                  return { id, label, variant, onPress: () => setComposeOpen(true) };
+                }
                 if (command.menu) {
                   return {
                     ...command,
@@ -739,7 +764,11 @@ export function RecordDetailScreen({
               .filter((group) => group.items.length > 0)
               .map((group) => ({
                 ...group,
-                items: group.items.map((item) => ({ ...item, label: recordLabel(item.label) })),
+                items: group.items.map((item) => ({
+                  ...item,
+                  label: recordLabel(item.label),
+                  ...(item.id === "send-email" ? { onAction: () => setComposeOpen(true) } : {}),
+                })),
               }))}
             moreLabel={t("records.actions.moreOptions")}
             previousLabel={t("records.detail.previousRecord")}

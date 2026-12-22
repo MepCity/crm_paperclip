@@ -43,7 +43,7 @@ test("empty state has no badge or column headers", () => {
   expect(document.querySelector("[data-part=count]")).toBeNull();
 });
 
-test("menu opens, flips chevron, lists four sources, Documents disabled", async () => {
+test("menu opens, flips chevron, and offers the four sources", async () => {
   const user = userEvent.setup();
   const p = setup();
   const btn = screen.getByRole("button", { name: "Attach" });
@@ -52,9 +52,6 @@ test("menu opens, flips chevron, lists four sources, Documents disabled", async 
   expect(btn.querySelector("[data-chevron=up]")).toBeTruthy();
   const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
   expect(items).toEqual(["Upload File", "Documents", "Other Cloud Drives", "Link (URL)"]);
-  expect(
-    screen.getByRole("menuitem", { name: "Documents" }).hasAttribute("data-later-module"),
-  ).toBe(true);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   await user.click(btn);

@@ -57,14 +57,18 @@ export function RuleFrame({
     setResult(outcome);
     if (outcome.ok) done(outcome.value);
   };
+  const title = existing
+    ? head.name
+    : t(kind === "workflow" ? "automation.newWorkflow" : "automation.newAssignment");
   return (
-    <section className="min-h-screen space-y-6 rounded-lg border border-border bg-surface p-6 shadow-xs">
+    <section
+      aria-label={title}
+      className="min-h-screen space-y-6 rounded-lg border border-border bg-surface p-6 shadow-xs"
+    >
       <Link href={list}>{t("automation.back")}</Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-xl font-semibold text-text">
-          {existing
-            ? head.name
-            : t(kind === "workflow" ? "automation.newWorkflow" : "automation.newAssignment")}
+          {title}
           <span className="ml-3 text-md font-normal text-text-muted">
             {display.getModulePlural(module)}
           </span>

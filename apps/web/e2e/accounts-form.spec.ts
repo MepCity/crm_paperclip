@@ -327,14 +327,19 @@ test("laterModule controls do not navigate or open dialogs", async ({ page }) =>
   await page.getByRole("button", { name: "Open Parent Account lookup", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
-  const handset = dialog.getByRole("button", { name: "Phone" }).first();
+  const handset = dialog.getByRole("button", { name: "Phone", exact: true }).first();
   await expect(handset).toBeVisible();
   await handset.click({ force: true });
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
-  // AF-11.4 and AF-11.13 were never exercised in the reference capture.
-  for (const name of ["Table columns", "Filter"]) {
-    await dialog.getByRole("button", { name, exact: true }).click({ force: true });
-  }
+  // AF-11.4 and AF-11.13: the picker uses the list's own column chooser and field filter.
+  await dialog.getByRole("button", { name: "Table columns", exact: true }).click();
+  const columns = page.getByRole("dialog", { name: /columns/i });
+  await columns.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(columns).toBeHidden();
+  await dialog.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(dialog.getByText("Filter By Fields")).toBeVisible();
+  await dialog.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(dialog.getByText("Filter By Fields")).toBeHidden();
   // AF-11.3: New Account creates in place; cancelling it returns to the picker.
   await dialog.getByRole("button", { name: "New Account", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "Create Account" })).toBeVisible();

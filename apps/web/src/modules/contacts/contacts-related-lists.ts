@@ -21,6 +21,7 @@ import {
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
 import { emailsCard } from "../emails/record-card";
+import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import { SocialRecordCardBody } from "../social/social-record-card";
@@ -255,22 +256,7 @@ export function createContactsRelatedLists(
       targetId: "related-list-invited-meetings",
       emptyStateText: "No records found",
     },
-    {
-      id: "products",
-      title: "Products",
-      moduleKey: "P2",
-      order: 9,
-      targetId: "related-list-products",
-      upperControls: [
-        {
-          id: "add-products",
-          label: "Add Products",
-          type: "button",
-          moduleKey: "P2",
-        },
-      ],
-      emptyStateText: "No records found",
-    },
+    linkedRecordsList("Contacts", "Products", 9),
     {
       id: "cases",
       renderBody: ({ record, recordPath }) =>

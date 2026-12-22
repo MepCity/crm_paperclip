@@ -6,15 +6,17 @@ import {
   createSeriesHandler,
   reconcileActivities,
 } from "@crm/core/activity-automation";
+import { createAutomationHandlers } from "@crm/core/automation";
 import {
   type CadenceWorkerDeps,
   createCadenceStepHandler,
   sweepAudienceCustomViews,
   sweepDueEnrollments,
 } from "@crm/core/cadences";
-import { HandlerRegistry, pruneJobs, Worker } from "@crm/core/jobs";
+import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createInMemoryMailRepository } from "@crm/core/mail/repository";
+import { getAutomation } from "@/lib/automation";
 import { journeyDeps } from "@/lib/journeys";
 import { openedMailState } from "@/server/mail/state";
 import { jobCatalog, jobQueue } from "./queue";
@@ -31,6 +33,7 @@ const cadenceDeps: CadenceWorkerDeps = {
   recordServiceFor: (ctx, cadence) =>
     automationRecords(ctx, {
       name: cadence.name,
+      step: `cadence:${cadence.id}`,
       actor: {
         kind: "cadence",
         id: cadence.id,
@@ -46,6 +49,15 @@ const cadenceDeps: CadenceWorkerDeps = {
     getAccessSnapshot({ ...ctx, userId, accessVersion: undefined }),
 };
 
+/** What the worker does for each kind of job. */
+export const jobHandlers = (): JobHandler[] => [
+  createCadenceStepHandler(cadenceDeps),
+  createJourneyActionHandler(journeyDeps),
+  createReminderHandler(activityAutomation),
+  createSeriesHandler(activityAutomation),
+  ...createAutomationHandlers(getAutomation()),
+];
+
 /**
  * Puts due work back on the queue that a crash or an older version left without a job, enrolls new
  * members of cadence views, and removes old finished jobs. Every part can be repeated safely.
@@ -56,8 +68,9 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   await sweepDueJourneyActions(ctx, { deps: journeyDeps });
   await sweepAudienceCustomViews(ctx, {
     ...cadenceDeps,
-    recordService: automationRecords(ctx, { name: "Cadence" }),
+    recordService: automationRecords(ctx, { name: "Cadence", step: "cadence:audience" }),
   });
+  await getAutomation().recover(orgId);
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
     await pruneJobs(orgId);
@@ -85,12 +98,7 @@ export function startAutomation(): Runtime {
     concurrency: 4,
     pollMs: POLL_MS,
     drainMs: 5_000,
-    handlers: new HandlerRegistry([
-      createCadenceStepHandler(cadenceDeps),
-      createJourneyActionHandler(journeyDeps),
-      createReminderHandler(activityAutomation),
-      createSeriesHandler(activityAutomation),
-    ]),
+    handlers: new HandlerRegistry(jobHandlers()),
     onEvent: (event) => {
       if (event !== "ownership_lost") console.error(`automation: ${event}`);
     },

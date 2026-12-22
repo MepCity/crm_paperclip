@@ -48,12 +48,6 @@
     "hash": "d5d0a30b517e3bea"
   },
   {
-    "file": "apps/web/src/app/crm/[orgSlug]/loading.tsx",
-    "line": 10,
-    "column": 30,
-    "hash": "ba7d61388ac8c05b"
-  },
-  {
     "file": "apps/web/src/app/crm/[orgSlug]/search/page.tsx",
     "line": 6,
     "column": 10,
@@ -115,13 +109,13 @@
   },
   {
     "file": "apps/web/src/app/crm/[orgSlug]/tab/Visits/[visitId]/page.tsx",
-    "line": 5,
+    "line": 7,
     "column": 34,
     "hash": "1c8ac867f052ea4a"
   },
   {
     "file": "apps/web/src/app/crm/[orgSlug]/tab/Visits/[visitId]/page.tsx",
-    "line": 16,
+    "line": 19,
     "column": 24,
     "hash": "f514c310bd9e7f02"
   },
@@ -1015,7 +1009,7 @@
   },
   {
     "file": "apps/web/src/components/records/attachments/attachments-card-container.tsx",
-    "line": 41,
+    "line": 43,
     "column": 41,
     "hash": "0f45c019f4ff2765"
   },
@@ -1165,13 +1159,13 @@
   },
   {
     "file": "apps/web/src/components/records/attachments/use-attachments.ts",
-    "line": 173,
+    "line": 177,
     "column": 43,
     "hash": "9cbae3a2135e184e"
   },
   {
     "file": "apps/web/src/components/records/cadences/cadences-card-body.tsx",
-    "line": 132,
+    "line": 206,
     "column": 41,
     "hash": "ff8059dc6752afdd"
   },
@@ -1519,67 +1513,67 @@
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 60,
+    "line": 62,
     "column": 27,
     "hash": "b3a60e61a5233d05"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 61,
+    "line": 63,
     "column": 30,
     "hash": "bca705b63a3cf585"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 62,
+    "line": 64,
     "column": 27,
     "hash": "b73a5e2ca6458665"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 140,
+    "line": 143,
     "column": 18,
     "hash": "f2d6f282280807c8"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 145,
+    "line": 148,
     "column": 15,
     "hash": "295792b505b5a691"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 161,
+    "line": 164,
     "column": 29,
     "hash": "0d06623e0f35ddd1"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 171,
+    "line": 174,
     "column": 31,
     "hash": "5cdade423526da32"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 227,
+    "line": 232,
     "column": 56,
     "hash": "ccbc71b9028c6abd"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 234,
+    "line": 239,
     "column": 57,
     "hash": "c510f3fa8c8a90a0"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 248,
+    "line": 253,
     "column": 31,
     "hash": "c0cf0be0d5422316"
   },
   {
     "file": "apps/web/src/components/records/detail/activity-relation-panel.tsx",
-    "line": 276,
+    "line": 281,
     "column": 27,
     "hash": "c7634afcce2a39ab"
   },
@@ -1867,121 +1861,103 @@
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 132,
+    "line": 123,
     "column": 27,
     "hash": "6e11774990b553e6"
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 299,
+    "line": 290,
     "column": 72,
     "hash": "a424e33d90931d1e"
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 370,
+    "line": 361,
     "column": 72,
     "hash": "a424e33d90931d1e"
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 395,
+    "line": 386,
     "column": 22,
     "hash": "74d2d951a827ab7f"
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 396,
+    "line": 387,
     "column": 76,
     "hash": "64ea62de2928a9ac"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 399,
+    "line": 485,
     "column": 23,
     "hash": "88b1f05771e7dd9e"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 420,
-    "column": 28,
-    "hash": "9a76bed40d74fc13"
-  },
-  {
-    "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 431,
+    "line": 519,
     "column": 41,
     "hash": "2a78025de6aae5e7"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 463,
-    "column": 28,
-    "hash": "638e249f4a15ebb8"
-  },
-  {
-    "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 480,
-    "column": 98,
-    "hash": "decc9a3569158be4"
-  },
-  {
-    "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 526,
+    "line": 623,
     "column": 34,
     "hash": "63dceb8800b2dd4a"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 588,
+    "line": 685,
     "column": 22,
     "hash": "7d9eb7acb13e2462"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 601,
+    "line": 698,
     "column": 19,
     "hash": "f148224ae44fb843"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 638,
+    "line": 736,
     "column": 36,
     "hash": "d7cbbb688b2e506c"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 641,
+    "line": 739,
     "column": 61,
     "hash": "57fd7a0cf33f2666"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 690,
+    "line": 846,
     "column": 26,
     "hash": "a57b08a480b822a0"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 702,
+    "line": 858,
     "column": 26,
     "hash": "1ff57a29d7c9d11b"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 723,
+    "line": 879,
     "column": 16,
     "hash": "a57b08a480b822a0"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 726,
+    "line": 882,
     "column": 41,
     "hash": "0a30a815d67d7dd2"
   },
   {
     "file": "apps/web/src/components/records/form/select-record-dialog.tsx",
-    "line": 732,
+    "line": 888,
     "column": 16,
     "hash": "1ff57a29d7c9d11b"
   },
@@ -2179,19 +2155,19 @@
   },
   {
     "file": "apps/web/src/components/records/line-items/product-picker.tsx",
-    "line": 97,
+    "line": 96,
     "column": 23,
     "hash": "c93bf45d3c0cb0c9"
   },
   {
     "file": "apps/web/src/components/records/line-items/product-picker.tsx",
-    "line": 129,
+    "line": 128,
     "column": 50,
     "hash": "ba3bbbe10d8bef66"
   },
   {
     "file": "apps/web/src/components/records/line-items/product-picker.tsx",
-    "line": 131,
+    "line": 130,
     "column": 50,
     "hash": "47b8f544affc419e"
   },
@@ -2413,50 +2389,20 @@
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 886,
-    "column": 31,
-    "hash": "2836cfca8acae68d"
-  },
-  {
-    "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 887,
-    "column": 33,
-    "hash": "5a9133cebfab7531"
-  },
-  {
-    "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 895,
-    "column": 14,
+    "line": 930,
+    "column": 16,
     "hash": "75c4d64dd295ea85"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 902,
+    "line": 935,
     "column": 14,
     "hash": "fee59ce0ce197df2"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 905,
-    "column": 42,
-    "hash": "d22a513c3f7305ec"
-  },
-  {
-    "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 906,
-    "column": 40,
-    "hash": "97330d2cf2b46bb8"
-  },
-  {
-    "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 907,
-    "column": 32,
-    "hash": "07c60b2f79382eb1"
-  },
-  {
-    "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 908,
-    "column": 34,
+    "line": 944,
+    "column": 16,
     "hash": "86a94a959b984925"
   },
   {
@@ -2527,55 +2473,55 @@
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 72,
+    "line": 76,
     "column": 24,
     "hash": "0695b563acde461f"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 73,
+    "line": 77,
     "column": 27,
     "hash": "1216b2a88975f9d3"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 212,
+    "line": 236,
     "column": 38,
     "hash": "c4a9f2cd40748a02"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 226,
+    "line": 250,
     "column": 62,
     "hash": "a43619f321175f57"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 233,
+    "line": 257,
     "column": 23,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 339,
+    "line": 363,
     "column": 15,
     "hash": "2b505597daa736f1"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 374,
+    "line": 398,
     "column": 18,
     "hash": "fa51fd49abf67705"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 377,
+    "line": 401,
     "column": 75,
     "hash": "ebaf58a7c1edff86"
   },
   {
     "file": "apps/web/src/components/records/list/related-module-filter-editor.tsx",
-    "line": 410,
+    "line": 434,
     "column": 8,
     "hash": "41bdcc21222034c1"
   },
@@ -3079,7 +3025,7 @@
   },
   {
     "file": "apps/web/src/components/records/notes/notes-card-body.tsx",
-    "line": 312,
+    "line": 314,
     "column": 16,
     "hash": "2059fd54613f0414"
   },
@@ -3199,43 +3145,43 @@
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-filter-panel.tsx",
-    "line": 173,
+    "line": 174,
     "column": 18,
     "hash": "997fbbed708c8fbe"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-filter-panel.tsx",
-    "line": 178,
+    "line": 179,
     "column": 58,
     "hash": "76c86c4c32432be3"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-filter-panel.tsx",
-    "line": 180,
+    "line": 181,
     "column": 17,
     "hash": "a67f6147d43922ec"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-filter-panel.tsx",
-    "line": 182,
+    "line": 183,
     "column": 23,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-filter-panel.tsx",
-    "line": 208,
+    "line": 209,
     "column": 58,
     "hash": "d7a6dfbf48e1fd96"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-filter-panel.tsx",
-    "line": 246,
+    "line": 247,
     "column": 67,
     "hash": "fa8f08b9e1f675cc"
   },
   {
     "file": "apps/web/src/components/records/search/advanced-search-filter-panel.tsx",
-    "line": 249,
+    "line": 250,
     "column": 69,
     "hash": "83b12c2216efb4fd"
   },
@@ -3475,97 +3421,97 @@
   },
   {
     "file": "apps/web/src/components/records/transfer/export/export-dialog.tsx",
-    "line": 174,
+    "line": 173,
     "column": 19,
     "hash": "eb6b42f54c42d283"
   },
   {
     "file": "apps/web/src/components/records/transfer/export/export-dialog.tsx",
-    "line": 175,
+    "line": 174,
     "column": 63,
     "hash": "b338f6776fab63ae"
   },
   {
     "file": "apps/web/src/components/records/transfer/export/export-dialog.tsx",
-    "line": 182,
+    "line": 181,
     "column": 47,
     "hash": "3ad3031f5503a440"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 106,
+    "line": 107,
     "column": 23,
     "hash": "cb6afaa7b350586b"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 115,
+    "line": 116,
     "column": 86,
     "hash": "486ccb299d1b31e2"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 136,
+    "line": 137,
     "column": 31,
     "hash": "66d7e4a1c738f0b1"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 137,
+    "line": 138,
     "column": 61,
     "hash": "66d7e4a1c738f0b1"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 162,
+    "line": 163,
     "column": 35,
     "hash": "201d338f963b270d"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 166,
+    "line": 167,
     "column": 78,
     "hash": "decc9a3569158be4"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 230,
+    "line": 231,
     "column": 98,
     "hash": "8779ec1621b004db"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 237,
+    "line": 238,
     "column": 45,
     "hash": "fc3643b3b1750876"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 240,
+    "line": 241,
     "column": 45,
     "hash": "1e97cbdd983868fd"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 279,
+    "line": 280,
     "column": 20,
     "hash": "4a64aa74a3ec92ca"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 285,
+    "line": 286,
     "column": 15,
     "hash": "291842b9a7592311"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 292,
+    "line": 293,
     "column": 17,
     "hash": "291842b9a7592311"
   },
   {
     "file": "apps/web/src/components/shell/global-search.tsx",
-    "line": 297,
+    "line": 298,
     "column": 23,
     "hash": "291842b9a7592311"
   },
@@ -3715,13 +3661,13 @@
   },
   {
     "file": "apps/web/src/components/ui/checkbox.tsx",
-    "line": 41,
+    "line": 43,
     "column": 10,
     "hash": "83632b0808ff9b69"
   },
   {
     "file": "apps/web/src/components/ui/checkbox.tsx",
-    "line": 43,
+    "line": 45,
     "column": 16,
     "hash": "f52d11daf237a0d2"
   },
@@ -3775,7 +3721,7 @@
   },
   {
     "file": "apps/web/src/components/ui/multi-select.tsx",
-    "line": 69,
+    "line": 70,
     "column": 45,
     "hash": "6b0cc904d081a8c1"
   },
@@ -3823,7 +3769,7 @@
   },
   {
     "file": "apps/web/src/components/ui/radio-group.tsx",
-    "line": 32,
+    "line": 33,
     "column": 16,
     "hash": "f52d11daf237a0d2"
   },
@@ -3853,13 +3799,13 @@
   },
   {
     "file": "apps/web/src/components/ui/switch.tsx",
-    "line": 31,
+    "line": 32,
     "column": 10,
     "hash": "83632b0808ff9b69"
   },
   {
     "file": "apps/web/src/components/ui/switch.tsx",
-    "line": 32,
+    "line": 33,
     "column": 16,
     "hash": "f52d11daf237a0d2"
   },
@@ -4369,373 +4315,361 @@
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 51,
+    "line": 52,
     "column": 12,
     "hash": "9024c197d84940e4"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 52,
+    "line": 53,
     "column": 39,
     "hash": "b8c42654c8ce61a0"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 57,
+    "line": 58,
     "column": 55,
     "hash": "e0e31ce86d0b155c"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 58,
+    "line": 59,
     "column": 48,
     "hash": "969ccbd3cf6300ec"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 59,
+    "line": 60,
     "column": 50,
     "hash": "63dceb8800b2dd4a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 60,
+    "line": 61,
     "column": 26,
     "hash": "cbaad3cf4a6507e5"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 61,
+    "line": 62,
     "column": 23,
     "hash": "00d84ab46e6345e1"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 62,
+    "line": 63,
     "column": 32,
     "hash": "90b8b09ae6709abe"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 117,
+    "line": 118,
     "column": 14,
     "hash": "96d741b61505fddc"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 124,
+    "line": 125,
     "column": 14,
     "hash": "893a48f90e1e083a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 133,
+    "line": 134,
     "column": 14,
     "hash": "d09bc8ad384c8b51"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 140,
+    "line": 141,
     "column": 14,
     "hash": "d1186c9926ccdc62"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 155,
+    "line": 156,
     "column": 14,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 162,
+    "line": 163,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 170,
+    "line": 171,
     "column": 14,
     "hash": "2108240e6f54d4f4"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 179,
+    "line": 180,
     "column": 14,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 186,
+    "line": 187,
     "column": 18,
     "hash": "d406ade2958cb5b6"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 203,
+    "line": 204,
     "column": 14,
     "hash": "145603eb8a0bfa98"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 211,
+    "line": 212,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 218,
+    "line": 219,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 225,
+    "line": 226,
     "column": 18,
     "hash": "e4b2f6c8d687c65d"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 243,
+    "line": 244,
     "column": 14,
     "hash": "b450645debe2cf0a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 251,
+    "line": 252,
     "column": 18,
     "hash": "ff8f9c66114472c6"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 259,
+    "line": 260,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 266,
+    "line": 267,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 273,
+    "line": 274,
     "column": 18,
     "hash": "464c4ffd019e1e96"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 280,
+    "line": 281,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 287,
+    "line": 288,
     "column": 18,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 300,
+    "line": 301,
     "column": 14,
     "hash": "373197624e9dd578"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 307,
+    "line": 308,
     "column": 18,
     "hash": "0e216164aa1991a8"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 313,
+    "line": 314,
     "column": 31,
     "hash": "e1dd7fef1179c4fd"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 314,
+    "line": 315,
     "column": 32,
     "hash": "f592e6a4db3c6638"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 315,
+    "line": 316,
     "column": 35,
     "hash": "4724f344c1c0e4a1"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 319,
+    "line": 320,
     "column": 16,
     "hash": "c16bc82bf1f04ede"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 328,
+    "line": 329,
     "column": 14,
     "hash": "c7634afcce2a39ab"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 336,
+    "line": 337,
     "column": 18,
     "hash": "c1dc92c680d9eae8"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 342,
+    "line": 343,
     "column": 18,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 348,
+    "line": 349,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 355,
+    "line": 356,
     "column": 18,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 366,
+    "line": 367,
     "column": 14,
     "hash": "b51b3696ac1bb6d3"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 374,
+    "line": 375,
     "column": 18,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 380,
+    "line": 381,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 387,
+    "line": 388,
     "column": 18,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 397,
-    "column": 14,
-    "hash": "4edc8bfafc6bd936"
-  },
-  {
-    "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 404,
-    "column": 18,
-    "hash": "0d7b5d5d70fd10a0"
-  },
-  {
-    "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 413,
+    "line": 399,
     "column": 14,
     "hash": "8dc37869d63b05bd"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 420,
+    "line": 406,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 426,
+    "line": 412,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 444,
+    "line": 430,
     "column": 14,
     "hash": "3de162de1fec4684"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 451,
+    "line": 437,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 457,
+    "line": 443,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 466,
+    "line": 452,
     "column": 14,
     "hash": "b80355750958f901"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 472,
+    "line": 458,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 478,
+    "line": 464,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 484,
+    "line": 470,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 510,
+    "line": 496,
     "column": 14,
     "hash": "eabe6df766e4afad"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 516,
+    "line": 502,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 523,
+    "line": 509,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 541,
+    "line": 527,
     "column": 14,
     "hash": "2249bd503ec47d72"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 548,
+    "line": 534,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 554,
+    "line": 540,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/accounts/accounts-related-lists.ts",
-    "line": 564,
+    "line": 550,
     "column": 14,
     "hash": "f1b7505afa5c9e2b"
   },
@@ -4748,18 +4682,12 @@
   {
     "file": "apps/web/src/modules/accounts/definition.ts",
     "line": 65,
-    "column": 23,
-    "hash": "50b0cb6154712db2"
-  },
-  {
-    "file": "apps/web/src/modules/accounts/definition.ts",
-    "line": 67,
-    "column": 34,
+    "column": 49,
     "hash": "5908bccf22118371"
   },
   {
     "file": "apps/web/src/modules/accounts/definition.ts",
-    "line": 86,
+    "line": 83,
     "column": 16,
     "hash": "b4b0d6b86e455ef3"
   },
@@ -4866,24 +4794,6 @@
     "hash": "d6e645b7d2b2da64"
   },
   {
-    "file": "apps/web/src/modules/cadences/cadence-report-screen.tsx",
-    "line": 339,
-    "column": 67,
-    "hash": "45989de49fb7f66d"
-  },
-  {
-    "file": "apps/web/src/modules/cadences/cadence-report-screen.tsx",
-    "line": 397,
-    "column": 53,
-    "hash": "8f20d6dfaa3e9a25"
-  },
-  {
-    "file": "apps/web/src/modules/cadences/cadence-report-screen.tsx",
-    "line": 403,
-    "column": 53,
-    "hash": "8f20d6dfaa3e9a25"
-  },
-  {
     "file": "apps/web/src/modules/cadences/enroll-cadence-dialog.tsx",
     "line": 117,
     "column": 12,
@@ -4969,12 +4879,6 @@
   },
   {
     "file": "apps/web/src/modules/calls/definition.ts",
-    "line": 56,
-    "column": 23,
-    "hash": "50b0cb6154712db2"
-  },
-  {
-    "file": "apps/web/src/modules/calls/definition.ts",
     "line": 63,
     "column": 22,
     "hash": "99294ee394c5e518"
@@ -4999,7 +4903,7 @@
   },
   {
     "file": "apps/web/src/modules/calls/definition.ts",
-    "line": 106,
+    "line": 107,
     "column": 42,
     "hash": "d746d985c3f53614"
   },
@@ -5461,159 +5365,123 @@
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 60,
+    "line": 59,
     "column": 37,
     "hash": "631916d1e0e8561f"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 61,
+    "line": 60,
     "column": 35,
     "hash": "530a52df6978414f"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 62,
+    "line": 61,
     "column": 35,
     "hash": "5a264945a25df60f"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 63,
+    "line": 62,
     "column": 28,
     "hash": "7a3cc33f849676fc"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 64,
+    "line": 63,
     "column": 30,
     "hash": "f592e6a4db3c6638"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 65,
+    "line": 64,
     "column": 34,
     "hash": "170091c2d41b044c"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 66,
+    "line": 65,
     "column": 31,
     "hash": "0d00d6539c96da45"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 67,
+    "line": 66,
     "column": 37,
     "hash": "a2ea0bb768278e03"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 68,
+    "line": 67,
     "column": 30,
     "hash": "e1f7567d358ef9d5"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 69,
+    "line": 68,
     "column": 29,
     "hash": "1fb76997e6bdc5e7"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 72,
+    "line": 71,
     "column": 16,
     "hash": "1029a1a7a81b987e"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 75,
+    "line": 74,
     "column": 41,
     "hash": "28ddd0ae2c86ee30"
   },
   {
     "file": "apps/web/src/modules/cases/list-config.ts",
-    "line": 76,
+    "line": 75,
     "column": 40,
     "hash": "97330d2cf2b46bb8"
   },
   {
     "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 59,
-    "column": 12,
-    "hash": "b73a5e2ca6458665"
-  },
-  {
-    "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 84,
-    "column": 12,
-    "hash": "373197624e9dd578"
-  },
-  {
-    "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 86,
-    "column": 12,
-    "hash": "bca705b63a3cf585"
-  },
-  {
-    "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 116,
-    "column": 12,
-    "hash": "8a7525b1492fb848"
-  },
-  {
-    "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 129,
-    "column": 12,
-    "hash": "b3a60e61a5233d05"
-  },
-  {
-    "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 198,
+    "line": 101,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 223,
+    "line": 126,
     "column": 41,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 224,
+    "line": 127,
     "column": 47,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 225,
+    "line": 128,
     "column": 41,
     "hash": "b3a60e61a5233d05"
   },
   {
     "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 226,
+    "line": 129,
     "column": 42,
     "hash": "bca705b63a3cf585"
   },
   {
     "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 227,
+    "line": 130,
     "column": 41,
     "hash": "b73a5e2ca6458665"
   },
   {
     "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 235,
+    "line": 138,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
-  },
-  {
-    "file": "apps/web/src/modules/cases/list-filters.ts",
-    "line": 250,
-    "column": 14,
-    "hash": "ae33b6f5a1d38103"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-detail-sections.ts",
@@ -5713,343 +5581,331 @@
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 64,
+    "line": 65,
     "column": 14,
     "hash": "96d741b61505fddc"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 71,
+    "line": 72,
     "column": 14,
     "hash": "893a48f90e1e083a"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 80,
+    "line": 81,
     "column": 14,
     "hash": "d09bc8ad384c8b51"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 87,
+    "line": 88,
     "column": 14,
     "hash": "d1186c9926ccdc62"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 97,
+    "line": 98,
     "column": 14,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 103,
+    "line": 104,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 110,
+    "line": 111,
     "column": 14,
     "hash": "2108240e6f54d4f4"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 119,
+    "line": 120,
     "column": 14,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 126,
+    "line": 127,
     "column": 18,
     "hash": "d406ade2958cb5b6"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 139,
+    "line": 140,
     "column": 14,
     "hash": "75c4d64dd295ea85"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 146,
+    "line": 147,
     "column": 18,
     "hash": "11edf9e1e378013b"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 163,
+    "line": 164,
     "column": 14,
     "hash": "145603eb8a0bfa98"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 172,
+    "line": 173,
     "column": 18,
     "hash": "e4b2f6c8d687c65d"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 183,
+    "line": 184,
     "column": 14,
     "hash": "c7634afcce2a39ab"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 191,
+    "line": 192,
     "column": 18,
     "hash": "c1dc92c680d9eae8"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 197,
+    "line": 198,
     "column": 18,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 203,
+    "line": 204,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 210,
+    "line": 211,
     "column": 18,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 221,
+    "line": 222,
     "column": 14,
     "hash": "b51b3696ac1bb6d3"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 229,
+    "line": 230,
     "column": 18,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 235,
+    "line": 236,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 242,
+    "line": 243,
     "column": 18,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 252,
+    "line": 253,
     "column": 14,
     "hash": "2e54ba5c2259d8ec"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 260,
-    "column": 14,
-    "hash": "4edc8bfafc6bd936"
-  },
-  {
-    "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 267,
-    "column": 18,
-    "hash": "0d7b5d5d70fd10a0"
-  },
-  {
-    "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 284,
+    "line": 270,
     "column": 14,
     "hash": "2249bd503ec47d72"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 290,
+    "line": 276,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 297,
+    "line": 283,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 303,
+    "line": 289,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 313,
+    "line": 299,
     "column": 14,
     "hash": "8dc37869d63b05bd"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 320,
+    "line": 306,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 326,
+    "line": 312,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 344,
+    "line": 330,
     "column": 14,
     "hash": "3de162de1fec4684"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 351,
+    "line": 337,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 357,
+    "line": 343,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 366,
+    "line": 352,
     "column": 14,
     "hash": "c170aa7107707acc"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 373,
+    "line": 359,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 379,
+    "line": 365,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 389,
+    "line": 375,
     "column": 14,
     "hash": "373197624e9dd578"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 396,
+    "line": 382,
     "column": 18,
     "hash": "0e216164aa1991a8"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 402,
+    "line": 388,
     "column": 31,
     "hash": "e1dd7fef1179c4fd"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 403,
+    "line": 389,
     "column": 32,
     "hash": "f592e6a4db3c6638"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 404,
+    "line": 390,
     "column": 35,
     "hash": "4724f344c1c0e4a1"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 410,
+    "line": 396,
     "column": 14,
     "hash": "b80355750958f901"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 416,
+    "line": 402,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 422,
+    "line": 408,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 428,
+    "line": 414,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 450,
+    "line": 436,
     "column": 14,
     "hash": "30e9a089397b25b0"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 459,
+    "line": 445,
     "column": 16,
     "hash": "e471970ffb99444e"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 465,
+    "line": 451,
     "column": 18,
     "hash": "e471970ffb99444e"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 474,
+    "line": 460,
     "column": 14,
     "hash": "f1b7505afa5c9e2b"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 491,
+    "line": 477,
     "column": 14,
     "hash": "77eee0f230ff47ff"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 497,
+    "line": 483,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 504,
+    "line": 490,
     "column": 18,
     "hash": "ff8f9c66114472c6"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 512,
+    "line": 498,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 522,
+    "line": 508,
     "column": 14,
     "hash": "6f27966c49a8c353"
   },
   {
     "file": "apps/web/src/modules/contacts/contacts-related-lists.ts",
-    "line": 530,
+    "line": 516,
     "column": 16,
     "hash": "16bc703b1b1193cd"
   },
@@ -6068,18 +5924,12 @@
   {
     "file": "apps/web/src/modules/contacts/definition.ts",
     "line": 62,
-    "column": 23,
-    "hash": "50b0cb6154712db2"
-  },
-  {
-    "file": "apps/web/src/modules/contacts/definition.ts",
-    "line": 64,
-    "column": 34,
+    "column": 49,
     "hash": "5908bccf22118371"
   },
   {
     "file": "apps/web/src/modules/contacts/definition.ts",
-    "line": 81,
+    "line": 78,
     "column": 16,
     "hash": "b4b0d6b86e455ef3"
   },
@@ -6373,373 +6223,361 @@
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 52,
+    "line": 53,
     "column": 25,
     "hash": "de838855e4a6e04e"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 53,
+    "line": 54,
     "column": 26,
     "hash": "49e96d7cdf58069c"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 54,
+    "line": 55,
     "column": 31,
     "hash": "de7e6ede95e9d456"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 55,
+    "line": 56,
     "column": 36,
     "hash": "f907af14a3bab24b"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 56,
+    "line": 57,
     "column": 32,
     "hash": "d051f5254fbf94b7"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 57,
+    "line": 58,
     "column": 48,
     "hash": "a3ec482579641abc"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 58,
+    "line": 59,
     "column": 33,
     "hash": "42dacf45e7d3f6fd"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 59,
+    "line": 60,
     "column": 31,
     "hash": "6015680f13679068"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 63,
+    "line": 64,
     "column": 31,
     "hash": "e0e31ce86d0b155c"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 64,
+    "line": 65,
     "column": 31,
     "hash": "038440b0a1ea0043"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 65,
+    "line": 66,
     "column": 25,
     "hash": "63dceb8800b2dd4a"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 66,
+    "line": 67,
     "column": 25,
     "hash": "969ccbd3cf6300ec"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 67,
+    "line": 68,
     "column": 28,
     "hash": "1c05faf01fdbbcd9"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 95,
+    "line": 96,
     "column": 14,
     "hash": "96d741b61505fddc"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 102,
+    "line": 103,
     "column": 14,
     "hash": "893a48f90e1e083a"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 111,
+    "line": 112,
     "column": 14,
     "hash": "d09bc8ad384c8b51"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 118,
+    "line": 119,
     "column": 14,
     "hash": "d1186c9926ccdc62"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 133,
+    "line": 134,
     "column": 14,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 139,
+    "line": 140,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 146,
+    "line": 147,
     "column": 14,
     "hash": "2108240e6f54d4f4"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 155,
+    "line": 156,
     "column": 14,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 162,
+    "line": 163,
     "column": 18,
     "hash": "d406ade2958cb5b6"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 173,
+    "line": 174,
     "column": 14,
     "hash": "4969e49ed7b7a970"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 181,
+    "line": 182,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 192,
+    "line": 193,
     "column": 14,
     "hash": "e699b0b54366257f"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 199,
+    "line": 200,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 212,
+    "line": 213,
     "column": 14,
     "hash": "75c4d64dd295ea85"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 218,
+    "line": 219,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 224,
+    "line": 225,
     "column": 18,
     "hash": "11edf9e1e378013b"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 234,
+    "line": 235,
     "column": 14,
     "hash": "c7634afcce2a39ab"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 242,
+    "line": 243,
     "column": 18,
     "hash": "c1dc92c680d9eae8"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 254,
+    "line": 255,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 261,
+    "line": 262,
     "column": 18,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 272,
+    "line": 273,
     "column": 14,
     "hash": "b51b3696ac1bb6d3"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 280,
+    "line": 281,
     "column": 18,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 286,
+    "line": 287,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 293,
+    "line": 294,
     "column": 18,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 303,
-    "column": 14,
-    "hash": "4edc8bfafc6bd936"
-  },
-  {
-    "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 310,
-    "column": 18,
-    "hash": "0d7b5d5d70fd10a0"
-  },
-  {
-    "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 319,
+    "line": 305,
     "column": 14,
     "hash": "8dc37869d63b05bd"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 326,
+    "line": 312,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 332,
+    "line": 318,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 350,
+    "line": 336,
     "column": 14,
     "hash": "3de162de1fec4684"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 356,
+    "line": 342,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 362,
+    "line": 348,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 368,
+    "line": 354,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 394,
+    "line": 380,
     "column": 14,
     "hash": "c53d5c96801a6e33"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 401,
+    "line": 387,
     "column": 18,
     "hash": "73995de057547557"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 407,
+    "line": 393,
     "column": 18,
     "hash": "08123e16b451b0ad"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 413,
+    "line": 399,
     "column": 18,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 425,
+    "line": 411,
     "column": 14,
     "hash": "373197624e9dd578"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 432,
+    "line": 418,
     "column": 18,
     "hash": "0e216164aa1991a8"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 438,
+    "line": 424,
     "column": 31,
     "hash": "e1dd7fef1179c4fd"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 439,
+    "line": 425,
     "column": 32,
     "hash": "f592e6a4db3c6638"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 440,
+    "line": 426,
     "column": 35,
     "hash": "4724f344c1c0e4a1"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 460,
+    "line": 446,
     "column": 14,
     "hash": "2249bd503ec47d72"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 467,
+    "line": 453,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 473,
+    "line": 459,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 483,
+    "line": 469,
     "column": 14,
     "hash": "b80355750958f901"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 489,
+    "line": 475,
     "column": 16,
     "hash": "9fd728c66c9a256b"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 495,
+    "line": 481,
     "column": 18,
     "hash": "8ece895c9b32c643"
   },
   {
     "file": "apps/web/src/modules/deals/deals-related-lists.ts",
-    "line": 501,
+    "line": 487,
     "column": 18,
     "hash": "18fdd549b2ed367a"
   },
@@ -6752,18 +6590,12 @@
   {
     "file": "apps/web/src/modules/deals/definition.ts",
     "line": 55,
-    "column": 23,
-    "hash": "50b0cb6154712db2"
-  },
-  {
-    "file": "apps/web/src/modules/deals/definition.ts",
-    "line": 57,
-    "column": 34,
+    "column": 49,
     "hash": "5908bccf22118371"
   },
   {
     "file": "apps/web/src/modules/deals/definition.ts",
-    "line": 75,
+    "line": 72,
     "column": 16,
     "hash": "b4b0d6b86e455ef3"
   },
@@ -6870,20 +6702,8 @@
     "hash": "d24f9918adf14063"
   },
   {
-    "file": "apps/web/src/modules/email-templates/email-templates-screen.tsx",
-    "line": 292,
-    "column": 36,
-    "hash": "ea713ecd8537f77e"
-  },
-  {
-    "file": "apps/web/src/modules/email-templates/email-templates-screen.tsx",
-    "line": 357,
-    "column": 36,
-    "hash": "c465e186dd7b0fd9"
-  },
-  {
     "file": "apps/web/src/modules/emails/compose/mail-compose.tsx",
-    "line": 228,
+    "line": 392,
     "column": 26,
     "hash": "8db71ed28b0f2f14"
   },
@@ -6913,7 +6733,7 @@
   },
   {
     "file": "apps/web/src/modules/emails/record-card/emails-record-card.tsx",
-    "line": 283,
+    "line": 274,
     "column": 68,
     "hash": "1b9f384c1436f607"
   },
@@ -7057,61 +6877,61 @@
   },
   {
     "file": "apps/web/src/modules/invoices/list-config.ts",
-    "line": 47,
+    "line": 46,
     "column": 37,
     "hash": "631916d1e0e8561f"
   },
   {
     "file": "apps/web/src/modules/invoices/list-config.ts",
-    "line": 48,
+    "line": 47,
     "column": 35,
     "hash": "530a52df6978414f"
   },
   {
     "file": "apps/web/src/modules/invoices/list-config.ts",
-    "line": 49,
+    "line": 48,
     "column": 35,
     "hash": "5a264945a25df60f"
   },
   {
     "file": "apps/web/src/modules/invoices/list-config.ts",
-    "line": 50,
+    "line": 49,
     "column": 28,
     "hash": "7a3cc33f849676fc"
   },
   {
     "file": "apps/web/src/modules/invoices/list-config.ts",
-    "line": 51,
+    "line": 50,
     "column": 30,
     "hash": "6f123ab799b991d1"
   },
   {
     "file": "apps/web/src/modules/invoices/list-config.ts",
-    "line": 52,
+    "line": 51,
     "column": 29,
     "hash": "1029a1a7a81b987e"
   },
   {
     "file": "apps/web/src/modules/invoices/list-filters.ts",
-    "line": 74,
+    "line": 75,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/invoices/list-filters.ts",
-    "line": 81,
+    "line": 82,
     "column": 35,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/invoices/list-filters.ts",
-    "line": 82,
+    "line": 83,
     "column": 41,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/invoices/list-filters.ts",
-    "line": 89,
+    "line": 90,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -7483,19 +7303,13 @@
   },
   {
     "file": "apps/web/src/modules/leads/definition.ts",
-    "line": 55,
-    "column": 23,
-    "hash": "50b0cb6154712db2"
-  },
-  {
-    "file": "apps/web/src/modules/leads/definition.ts",
-    "line": 68,
+    "line": 66,
     "column": 22,
     "hash": "5cd425f518c2e59a"
   },
   {
     "file": "apps/web/src/modules/leads/definition.ts",
-    "line": 73,
+    "line": 71,
     "column": 28,
     "hash": "464c4ffd019e1e96"
   },
@@ -7687,109 +7501,109 @@
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 46,
+    "line": 47,
     "column": 14,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 52,
+    "line": 53,
     "column": 14,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 59,
+    "line": 60,
     "column": 14,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 75,
+    "line": 76,
     "column": 14,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 84,
+    "line": 85,
     "column": 14,
     "hash": "c7634afcce2a39ab"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 90,
+    "line": 91,
     "column": 33,
     "hash": "c1dc92c680d9eae8"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 97,
+    "line": 98,
     "column": 14,
     "hash": "b51b3696ac1bb6d3"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 107,
+    "line": 108,
     "column": 14,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 111,
+    "line": 112,
     "column": 46,
     "hash": "d406ade2958cb5b6"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 117,
+    "line": 118,
     "column": 14,
     "hash": "373197624e9dd578"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 124,
+    "line": 125,
     "column": 18,
     "hash": "0e216164aa1991a8"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 130,
+    "line": 131,
     "column": 31,
     "hash": "e1dd7fef1179c4fd"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 131,
+    "line": 132,
     "column": 32,
     "hash": "f592e6a4db3c6638"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 132,
+    "line": 133,
     "column": 35,
     "hash": "4724f344c1c0e4a1"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 142,
+    "line": 143,
     "column": 14,
     "hash": "30e9a089397b25b0"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 150,
+    "line": 151,
     "column": 16,
     "hash": "e471970ffb99444e"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 156,
+    "line": 157,
     "column": 18,
     "hash": "e471970ffb99444e"
   },
   {
     "file": "apps/web/src/modules/leads/leads-related-lists.ts",
-    "line": 166,
+    "line": 168,
     "column": 14,
     "hash": "f1b7505afa5c9e2b"
   },
@@ -7963,37 +7777,31 @@
   },
   {
     "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 149,
+    "line": 144,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 154,
+    "line": 149,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
+  },
+  {
+    "file": "apps/web/src/modules/leads/list-filters.ts",
+    "line": 160,
+    "column": 12,
+    "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/leads/list-filters.ts",
     "line": 165,
     "column": 12,
-    "hash": "18cffea83fbcc0f5"
-  },
-  {
-    "file": "apps/web/src/modules/leads/list-filters.ts",
-    "line": 170,
-    "column": 12,
     "hash": "d7a6dfbf48e1fd96"
   },
   {
     "file": "apps/web/src/modules/meetings/definition.tsx",
-    "line": 49,
-    "column": 23,
-    "hash": "50b0cb6154712db2"
-  },
-  {
-    "file": "apps/web/src/modules/meetings/definition.tsx",
-    "line": 65,
+    "line": 66,
     "column": 42,
     "hash": "d746d985c3f53614"
   },
@@ -8137,73 +7945,73 @@
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 60,
+    "line": 59,
     "column": 18,
     "hash": "772b53ef50442d18"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 67,
+    "line": 66,
     "column": 30,
     "hash": "3f696ebb87cead1e"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 70,
+    "line": 69,
     "column": 37,
     "hash": "631916d1e0e8561f"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 71,
+    "line": 70,
     "column": 35,
     "hash": "530a52df6978414f"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 72,
+    "line": 71,
     "column": 35,
     "hash": "5a264945a25df60f"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 73,
+    "line": 72,
     "column": 28,
     "hash": "7a3cc33f849676fc"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 74,
+    "line": 73,
     "column": 30,
     "hash": "f592e6a4db3c6638"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 75,
+    "line": 74,
     "column": 30,
     "hash": "576cc7ac4a663760"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 76,
+    "line": 75,
     "column": 29,
     "hash": "1fb76997e6bdc5e7"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 79,
+    "line": 78,
     "column": 16,
     "hash": "1029a1a7a81b987e"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 82,
+    "line": 81,
     "column": 41,
     "hash": "28ddd0ae2c86ee30"
   },
   {
     "file": "apps/web/src/modules/products/list-config.ts",
-    "line": 83,
+    "line": 82,
     "column": 40,
     "hash": "97330d2cf2b46bb8"
   },
@@ -8251,85 +8059,85 @@
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 17,
+    "line": 20,
     "column": 12,
     "hash": "9024c197d84940e4"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 18,
+    "line": 21,
     "column": 39,
     "hash": "b8c42654c8ce61a0"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 46,
+    "line": 49,
     "column": 43,
     "hash": "3c41dd4a71018673"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 49,
+    "line": 52,
     "column": 14,
     "hash": "c5276e27afba47df"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 56,
+    "line": 59,
     "column": 14,
     "hash": "07548c2c6511d4d1"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 67,
+    "line": 70,
     "column": 12,
     "hash": "2108240e6f54d4f4"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 75,
+    "line": 79,
     "column": 12,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 83,
+    "line": 89,
     "column": 12,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 91,
+    "line": 100,
     "column": 12,
     "hash": "c4d0dc51dc4857e6"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 100,
+    "line": 109,
     "column": 12,
     "hash": "c7634afcce2a39ab"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 105,
+    "line": 114,
     "column": 31,
     "hash": "c1dc92c680d9eae8"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 113,
+    "line": 122,
     "column": 12,
     "hash": "b51b3696ac1bb6d3"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 164,
+    "line": 173,
     "column": 12,
     "hash": "8dc37869d63b05bd"
   },
   {
     "file": "apps/web/src/modules/products/products-related-lists.ts",
-    "line": 179,
+    "line": 188,
     "column": 12,
     "hash": "b80355750958f901"
   },
@@ -8389,61 +8197,61 @@
   },
   {
     "file": "apps/web/src/modules/quotes/list-config.ts",
-    "line": 47,
+    "line": 46,
     "column": 37,
     "hash": "631916d1e0e8561f"
   },
   {
     "file": "apps/web/src/modules/quotes/list-config.ts",
-    "line": 48,
+    "line": 47,
     "column": 35,
     "hash": "530a52df6978414f"
   },
   {
     "file": "apps/web/src/modules/quotes/list-config.ts",
-    "line": 49,
+    "line": 48,
     "column": 35,
     "hash": "5a264945a25df60f"
   },
   {
     "file": "apps/web/src/modules/quotes/list-config.ts",
-    "line": 50,
+    "line": 49,
     "column": 28,
     "hash": "7a3cc33f849676fc"
   },
   {
     "file": "apps/web/src/modules/quotes/list-config.ts",
-    "line": 51,
+    "line": 50,
     "column": 30,
     "hash": "48137445114f2818"
   },
   {
     "file": "apps/web/src/modules/quotes/list-config.ts",
-    "line": 52,
+    "line": 51,
     "column": 29,
     "hash": "1029a1a7a81b987e"
   },
   {
     "file": "apps/web/src/modules/quotes/list-filters.ts",
-    "line": 73,
+    "line": 74,
     "column": 14,
     "hash": "18cffea83fbcc0f5"
   },
   {
     "file": "apps/web/src/modules/quotes/list-filters.ts",
-    "line": 80,
+    "line": 81,
     "column": 35,
     "hash": "8a7525b1492fb848"
   },
   {
     "file": "apps/web/src/modules/quotes/list-filters.ts",
-    "line": 81,
+    "line": 82,
     "column": 41,
     "hash": "634de114775082f0"
   },
   {
     "file": "apps/web/src/modules/quotes/list-filters.ts",
-    "line": 88,
+    "line": 89,
     "column": 14,
     "hash": "d7a6dfbf48e1fd96"
   },
@@ -8629,133 +8437,133 @@
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 18,
+    "line": 19,
     "column": 30,
     "hash": "cf8d2d856900e000"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 19,
+    "line": 20,
     "column": 29,
     "hash": "ca1048507ded5d1d"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 20,
+    "line": 21,
     "column": 26,
     "hash": "e43a5f8abe7cba61"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 38,
+    "line": 39,
     "column": 33,
     "hash": "14688ba5dde1a12b"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 49,
+    "line": 50,
     "column": 73,
     "hash": "76c86c4c32432be3"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 50,
+    "line": 51,
     "column": 31,
     "hash": "76c86c4c32432be3"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 74,
+    "line": 75,
     "column": 28,
     "hash": "6902614f9cee5f26"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 80,
+    "line": 81,
     "column": 18,
     "hash": "6f7cb7b186500043"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 86,
+    "line": 87,
     "column": 18,
     "hash": "14688ba5dde1a12b"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 90,
+    "line": 91,
     "column": 25,
     "hash": "c2a29dbceda905b7"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 96,
+    "line": 97,
     "column": 25,
     "hash": "d696a35bdd1883da"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 111,
+    "line": 112,
     "column": 32,
     "hash": "ae0215400b52c4bb"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 112,
+    "line": 113,
     "column": 33,
     "hash": "ae0215400b52c4bb"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 118,
+    "line": 119,
     "column": 79,
     "hash": "64e945a913597205"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 189,
+    "line": 190,
     "column": 60,
     "hash": "ba3bbbe10d8bef66"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 219,
+    "line": 220,
     "column": 51,
     "hash": "def7a15bb5e12728"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 221,
+    "line": 222,
     "column": 31,
     "hash": "2791be6450744f26"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 224,
+    "line": 225,
     "column": 20,
     "hash": "2d4b87972ac23045"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 233,
+    "line": 234,
     "column": 55,
     "hash": "616f48c1db195b6f"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 250,
+    "line": 251,
     "column": 73,
     "hash": "89db19f651b18285"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 273,
+    "line": 274,
     "column": 71,
     "hash": "1509f561f2416598"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 283,
+    "line": 284,
     "column": 12,
     "hash": "19766ed6ccb2f4a3"
   },
@@ -9355,85 +9163,85 @@
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 70,
+    "line": 71,
     "column": 30,
     "hash": "d3663280e101b56d"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 71,
+    "line": 72,
     "column": 29,
     "hash": "526e0087cc3f254d"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 73,
+    "line": 74,
     "column": 21,
     "hash": "a633832c58ae30ce"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 80,
+    "line": 81,
     "column": 52,
     "hash": "61d30d997d13f63d"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 116,
+    "line": 117,
     "column": 33,
     "hash": "535e52e4a2616ebe"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 123,
+    "line": 122,
     "column": 23,
     "hash": "c5998e334fbe9340"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 131,
+    "line": 130,
     "column": 25,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 132,
+    "line": 131,
     "column": 31,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 139,
+    "line": 138,
     "column": 79,
     "hash": "cfeed6691c4defed"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 146,
+    "line": 145,
     "column": 34,
     "hash": "a423b47777783386"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 147,
+    "line": 146,
     "column": 34,
     "hash": "12702be6831b9518"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 148,
+    "line": 147,
     "column": 34,
     "hash": "dfd60b9aa5ca29f4"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 149,
+    "line": 148,
     "column": 34,
     "hash": "6015680f13679068"
   },
   {
     "file": "apps/web/src/modules/settings-access/profiles-screen.tsx",
-    "line": 152,
+    "line": 151,
     "column": 59,
     "hash": "c5233e0c72c84e6b"
   },
@@ -9673,271 +9481,271 @@
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 136,
+    "line": 137,
     "column": 21,
     "hash": "6e07a34f319ff2ca"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 154,
+    "line": 155,
     "column": 76,
     "hash": "31527ebb90114034"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 165,
+    "line": 166,
     "column": 32,
     "hash": "f57c41b7266c0034"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 177,
+    "line": 178,
     "column": 45,
     "hash": "f11fc8567667cbba"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 186,
+    "line": 187,
     "column": 23,
     "hash": "5236895593a9448c"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 198,
+    "line": 199,
     "column": 26,
     "hash": "e4bb77af4bc57267"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 199,
+    "line": 200,
     "column": 27,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 205,
+    "line": 206,
     "column": 26,
     "hash": "6b0cc904d081a8c1"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 207,
+    "line": 208,
     "column": 72,
     "hash": "ce0171e51b07c9d6"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 246,
+    "line": 247,
     "column": 65,
     "hash": "08b041935798fbf6"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 306,
+    "line": 307,
     "column": 101,
     "hash": "cd55f733e210a64a"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 310,
+    "line": 311,
     "column": 131,
     "hash": "cd55f733e210a64a"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 375,
+    "line": 376,
     "column": 28,
     "hash": "05b88d18fc0d8eb2"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 393,
+    "line": 394,
     "column": 55,
     "hash": "9feceb9333b5ff62"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 434,
+    "line": 435,
     "column": 26,
     "hash": "d9d17b8264af6ed3"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 435,
+    "line": 436,
     "column": 24,
     "hash": "96ce6e6193a04726"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 436,
+    "line": 437,
     "column": 24,
     "hash": "f55563b386a39dc3"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 437,
+    "line": 438,
     "column": 24,
     "hash": "969ccbd3cf6300ec"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 442,
+    "line": 443,
     "column": 24,
     "hash": "14736a2eb9f4159f"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 443,
+    "line": 444,
     "column": 24,
     "hash": "d696a35bdd1883da"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 444,
+    "line": 445,
     "column": 24,
     "hash": "b19e02e9502bbe5a"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 445,
+    "line": 446,
     "column": 24,
     "hash": "63dceb8800b2dd4a"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 446,
+    "line": 447,
     "column": 24,
     "hash": "cbaad3cf4a6507e5"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 447,
+    "line": 448,
     "column": 24,
     "hash": "b5a229ac8becc603"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 448,
+    "line": 449,
     "column": 24,
     "hash": "00d84ab46e6345e1"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 449,
+    "line": 450,
     "column": 24,
     "hash": "fdc739f52650c2c8"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 451,
+    "line": 452,
     "column": 26,
     "hash": "fb82e2f02e7fce77"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 452,
+    "line": 453,
     "column": 24,
     "hash": "c666591df0537cf2"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 453,
+    "line": 454,
     "column": 24,
     "hash": "fc33f73246f48295"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 454,
+    "line": 455,
     "column": 24,
     "hash": "a3b50c476732c740"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 455,
+    "line": 456,
     "column": 24,
     "hash": "a8fca6c77cabd144"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 456,
+    "line": 457,
     "column": 24,
     "hash": "701d021d08c54579"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 458,
+    "line": 459,
     "column": 26,
     "hash": "95015bf4fedba16e"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 459,
+    "line": 460,
     "column": 24,
     "hash": "dfd60b9aa5ca29f4"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 460,
+    "line": 461,
     "column": 24,
     "hash": "6015680f13679068"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 461,
+    "line": 462,
     "column": 24,
     "hash": "3ffa444cffc9214a"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 462,
+    "line": 463,
     "column": 24,
     "hash": "d19e9b0fd1621b24"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 464,
+    "line": 465,
     "column": 26,
     "hash": "031c2d79d71a06af"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 465,
+    "line": 466,
     "column": 24,
     "hash": "a4fe65264ef7dbb3"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 466,
+    "line": 467,
     "column": 24,
     "hash": "7525e706b521c568"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 467,
+    "line": 468,
     "column": 24,
     "hash": "75643a210b6595a7"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 468,
+    "line": 469,
     "column": 24,
     "hash": "c93f7ba4644529a1"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 471,
+    "line": 472,
     "column": 24,
     "hash": "2545516e175b818b"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 473,
+    "line": 474,
     "column": 26,
     "hash": "39bbb719fa2b9d22"
   },
   {
     "file": "apps/web/src/modules/settings-access/users-screen.tsx",
-    "line": 474,
+    "line": 475,
     "column": 24,
     "hash": "74ad5a16135be83a"
   },
@@ -10963,55 +10771,55 @@
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 49,
+    "line": 48,
     "column": 37,
     "hash": "631916d1e0e8561f"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 50,
+    "line": 49,
     "column": 35,
     "hash": "530a52df6978414f"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 51,
+    "line": 50,
     "column": 35,
     "hash": "5a264945a25df60f"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 52,
+    "line": 51,
     "column": 28,
     "hash": "7a3cc33f849676fc"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 53,
+    "line": 52,
     "column": 30,
     "hash": "f592e6a4db3c6638"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 54,
+    "line": 53,
     "column": 37,
     "hash": "a2ea0bb768278e03"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 55,
+    "line": 54,
     "column": 30,
     "hash": "6ba4aaec8d106b8f"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 56,
+    "line": 55,
     "column": 29,
     "hash": "1fb76997e6bdc5e7"
   },
   {
     "file": "apps/web/src/modules/solutions/list-config.ts",
-    "line": 57,
+    "line": 56,
     "column": 29,
     "hash": "1029a1a7a81b987e"
   },
@@ -11113,12 +10921,6 @@
   },
   {
     "file": "apps/web/src/modules/tasks/definition.ts",
-    "line": 48,
-    "column": 23,
-    "hash": "50b0cb6154712db2"
-  },
-  {
-    "file": "apps/web/src/modules/tasks/definition.ts",
     "line": 54,
     "column": 22,
     "hash": "95c52d7cde425414"
@@ -11131,7 +10933,7 @@
   },
   {
     "file": "apps/web/src/modules/tasks/definition.ts",
-    "line": 76,
+    "line": 77,
     "column": 42,
     "hash": "d746d985c3f53614"
   },
@@ -11233,61 +11035,61 @@
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 14,
+    "line": 17,
     "column": 12,
     "hash": "b3a60e61a5233d05"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 23,
+    "line": 26,
     "column": 12,
     "hash": "bca705b63a3cf585"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 31,
+    "line": 34,
     "column": 12,
     "hash": "b73a5e2ca6458665"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 39,
+    "line": 42,
     "column": 12,
     "hash": "c1bfa8c861e7006d"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 47,
+    "line": 50,
     "column": 12,
     "hash": "6b0b54fb0b0177e0"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 55,
+    "line": 58,
     "column": 12,
     "hash": "f524834bfe5d914c"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 63,
+    "line": 66,
     "column": 12,
     "hash": "0f00a65d7184639c"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 71,
+    "line": 74,
     "column": 12,
     "hash": "bfad6bb30e1876c5"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 79,
+    "line": 82,
     "column": 12,
     "hash": "62dbbe20d70b93eb"
   },
   {
     "file": "apps/web/src/modules/workqueue/queues.ts",
-    "line": 87,
+    "line": 90,
     "column": 12,
     "hash": "5de4821ee3eccf0c"
   }

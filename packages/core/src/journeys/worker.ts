@@ -18,6 +18,7 @@ import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
+import type { WriteOrigin } from "../records/write-observer";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { instantOfWallTime } from "../time-zone";
@@ -41,6 +42,8 @@ export interface JourneysWorkerDeps {
   recordServiceFor?: (
     ctx: OrgContext,
     journey: { id: string; versionId: string; module: string },
+    /** Origin of the automated write that moved the record in the journey. */
+    cause?: WriteOrigin | null,
   ) => RecordService;
   mailRepository?: MailRepository;
   outboxOptions?: OutboxOptions;
@@ -149,15 +152,19 @@ export async function addJourneyDateWaits(
 /** Records as the journey sees them; history names the journey as the author. */
 function journeyRecords(
   ctx: OrgContext,
-  instance: { journeyId: string; versionId: string; recordModule: string },
+  instance: { journeyId: string; versionId: string; recordModule: string; cause?: unknown },
   deps: JourneysWorkerDeps | undefined,
 ): RecordService {
   return (
-    deps?.recordServiceFor?.(ctx, {
-      id: instance.journeyId,
-      versionId: instance.versionId,
-      module: instance.recordModule,
-    }) ??
+    deps?.recordServiceFor?.(
+      ctx,
+      {
+        id: instance.journeyId,
+        versionId: instance.versionId,
+        module: instance.recordModule,
+      },
+      instance.cause as WriteOrigin | null | undefined,
+    ) ??
     deps?.recordService ??
     createFixtureRecordService(ctx, {
       actor: {
@@ -181,6 +188,8 @@ export interface ExecuteTransitionParams {
   jobFence?: JobFence;
   deps?: JourneysWorkerDeps;
   record?: RecordData;
+  /** Origin of the write behind this move, null for a person's; undefined keeps the stored one. */
+  cause?: WriteOrigin | null;
 }
 
 export type TransitionExecutionResult =
@@ -282,6 +291,7 @@ export async function executeActionEffect(
     recordModule: string;
     recordId: string;
     generation: number;
+    cause?: unknown;
   },
   action: JourneyAction,
   record: RecordData,
@@ -528,6 +538,7 @@ export async function executeJourneyTransition(
     if (instance.status !== "active") {
       return { status: "aborted", reason: `instance_${instance.status}` };
     }
+    if (params.cause !== undefined) instance.cause = params.cause;
 
     if (instance.generation !== params.generation) {
       return { status: "aborted", reason: "generation_mismatch" };
@@ -677,6 +688,7 @@ export async function executeJourneyTransition(
         currentStateId: targetState.id,
         stateEnteredAt: now,
         deadlineAt,
+        cause: instance.cause,
         updatedAt: now,
       })
       .where(

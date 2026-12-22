@@ -1,16 +1,39 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { isAppError } from "@crm/core/errors";
+import { formatDateTime } from "@crm/core/format";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { NoteColorPicker } from "@/components/records/notes/note-color-picker";
+import { isNoteContentEmpty } from "@/components/records/notes/note-editor-commands";
+import { NoteFormatToolbar } from "@/components/records/notes/note-format-toolbar";
+import { NoteLinkPopover } from "@/components/records/notes/note-link-popover";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Form } from "@/components/ui/form";
 import { Select, SelectItem } from "@/components/ui/select";
-import { TextArea } from "@/components/ui/text-area";
+import { Spinner } from "@/components/ui/spinner";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
+import { saveBlob } from "@/lib/save-blob";
+import { formatSize } from "@/modules/documents/file-types";
+import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
+import { createHttpTemplatesPort } from "@/modules/email-templates/http-port";
+import type { EmailTemplateItem, EmailTemplatesPort } from "@/modules/email-templates/port";
 import { resolveAllowedType } from "../../../../../../packages/core/src/attachments/file-policy";
+import { htmlToPlainText } from "../../../../../../packages/core/src/mail/html-text";
 import { parseRecipientList } from "../../../../../../packages/core/src/mail/recipient-list";
+import { RichTextEditor, type RichTextEditorHandle } from "../rich-text-editor";
+import {
+  createHttpDraftsPort,
+  createMemoryDraftsPort,
+  type DraftAttachment,
+  type DraftContent,
+  type MailDraft,
+  type MailDraftsPort,
+  type RecordRef,
+} from "./drafts-port";
 import { browserComposeOrg, createHttpComposePort } from "./http-port";
 import {
   type ComposeMailbox,
@@ -19,65 +42,142 @@ import {
   fixtureComposePort,
   type MailComposePort,
 } from "./port";
+import { TemplatePicker } from "./template-picker";
+import { useDraft } from "./use-draft";
 
 const recipientFields = ["To", "Cc", "Bcc"] as const;
 
-export function MailCompose({
-  mailboxes,
-  port,
-  initialTo = "",
-  onClose,
-  onSent,
-}: {
+export interface MailComposeProps {
   mailboxes: readonly ComposeMailbox[];
   port?: MailComposePort;
+  drafts?: MailDraftsPort;
+  templates?: EmailTemplatesPort;
   initialTo?: string;
+  /** The record the message is about: its values fill templates and its card lists the draft. */
+  record?: RecordRef;
+  /** Reopens a stored draft instead of starting a new message. */
+  draftId?: string;
   onClose: () => void;
   onSent: (result: { id: string }) => void;
+}
+
+export function MailCompose(props: MailComposeProps) {
+  const t = useUiTranslations();
+  const { port, drafts, templates, draftId, onClose } = props;
+  const orgSlug = browserComposeOrg();
+  const ports = useMemo(
+    () => ({
+      // Existing app mounts pass the fixture; organization routes use the HTTP default.
+      port:
+        (!port || port === fixtureComposePort) && orgSlug
+          ? createHttpComposePort(orgSlug)
+          : (port ?? fixtureComposePort),
+      drafts: drafts ?? (orgSlug ? createHttpDraftsPort(orgSlug) : createMemoryDraftsPort()),
+      templates:
+        templates ?? (orgSlug ? createHttpTemplatesPort(orgSlug) : createFixtureTemplatesPort()),
+    }),
+    [port, drafts, templates, orgSlug],
+  );
+  const [draft, setDraft] = useState<MailDraft | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!draftId) return;
+    let live = true;
+    ports.drafts.get(draftId).then(
+      (found) => live && setDraft(found),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [ports, draftId]);
+
+  if (draftId && !draft) {
+    return (
+      <TopAlignedModal isOpen onOpenChange={(open) => !open && onClose()}>
+        <div className="space-y-4 p-6">
+          {failed ? <p role="alert">{t("modules.emails.draftGone")}</p> : <Spinner />}
+          <Button variant="secondary" onPress={onClose}>
+            {t("common.actions.close")}
+          </Button>
+        </div>
+      </TopAlignedModal>
+    );
+  }
+  return <ComposeWindow {...props} {...ports} draft={draft} />;
+}
+
+function ComposeWindow({
+  mailboxes,
+  port,
+  drafts,
+  templates,
+  initialTo = "",
+  record,
+  draft,
+  onClose,
+  onSent,
+}: Omit<MailComposeProps, "port" | "drafts" | "templates" | "draftId"> & {
+  port: MailComposePort;
+  drafts: MailDraftsPort;
+  templates: EmailTemplatesPort;
+  draft: MailDraft | null;
 }) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const titleId = useId();
-  const orgSlug = browserComposeOrg();
-  // Existing app mounts pass the fixture; organization routes use the HTTP default.
-  // Explicit custom ports and demos outside the app retain their injected behavior.
-  const sendPort =
-    (!port || port === fixtureComposePort) && orgSlug
-      ? createHttpComposePort(orgSlug)
-      : (port ?? fixtureComposePort);
+  const [id] = useState(() => draft?.id ?? crypto.randomUUID());
+  const about = draft ? draft.record : (record ?? null);
+  const { status, change, flush, store, discard } = useDraft(drafts, id, draft?.updatedAt);
+
   const [mailboxId, setMailboxId] = useState(mailboxes[0]?.id ?? "");
-  const activeMailboxId = mailboxes.some((m) => m.id === mailboxId)
-    ? mailboxId
-    : (mailboxes[0]?.id ?? "");
-  const [values, setValues] = useState({ To: initialTo, Cc: "", Bcc: "" });
-  const [visible, setVisible] = useState({ Cc: false, Bcc: false });
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
-  const [files, setFiles] = useState<(File & { composeId: string })[]>([]);
+  const mailbox = mailboxes.find((item) => item.id === mailboxId) ?? mailboxes[0];
+  const [content, setContent] = useState<DraftContent>(() => ({
+    to: draft?.to ?? initialTo,
+    cc: draft?.cc ?? "",
+    bcc: draft?.bcc ?? "",
+    subject: draft?.subject ?? "",
+    bodyHtml: draft?.bodyHtml ?? "",
+    record: about,
+  }));
+  const latest = useRef(content);
+  const [visible, setVisible] = useState({
+    Cc: Boolean(draft?.cc),
+    Bcc: Boolean(draft?.bcc),
+  });
+  const [files, setFiles] = useState<readonly DraftAttachment[]>(draft?.attachments ?? []);
+  const [uploading, setUploading] = useState<{ name: string; share: number } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const sending = useRef(false);
-  const [intent] = useState(() => crypto.randomUUID());
+  const [dialog, setDialog] = useState<"template" | "discard" | "unsaved" | null>(null);
+  const busy = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const dirty =
-    values.To !== initialTo ||
-    values.Cc ||
-    values.Bcc ||
-    subject ||
-    body ||
-    files.length ||
-    activeMailboxId !== (mailboxes[0]?.id ?? "");
-  function changed() {
+  const editor = useRef<RichTextEditorHandle>(null);
+  const locked = pending || uploading !== null;
+
+  function update(part: Partial<DraftContent>) {
     setError("");
+    latest.current = { ...latest.current, ...part };
+    setContent(latest.current);
+    change(latest.current);
   }
-  function requestClose() {
-    if (sending.current) return;
-    if (dirty) setConfirmDiscard(true);
-    else onClose();
+
+  /** The draft stays; only a text that could not be stored asks before it is lost. */
+  async function close() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    const safe = await flush();
+    busy.current = false;
+    setPending(false);
+    if (safe) onClose();
+    else setDialog("unsaved");
   }
+
   async function send() {
-    if (sending.current) return;
-    const parsed = recipientFields.map((field) => parseRecipientList(values[field]));
+    if (busy.current) return;
+    const { to, cc, bcc, subject, bodyHtml } = latest.current;
+    const parsed = [to, cc, bcc].map(parseRecipientList);
     if (parsed.some((field) => field.invalid.length)) {
       setError(t("modules.emails.invalidRecipients"));
       return;
@@ -87,42 +187,104 @@ export function MailCompose({
       setError(count ? t("modules.emails.recipientLimit") : t("modules.emails.requireRecipient"));
       return;
     }
-    const mailbox = mailboxes.find((item) => item.id === activeMailboxId);
-    if (!mailbox) {
-      setError(t("modules.emails.selectMailbox"));
-      return;
-    }
-    sending.current = true;
+    busy.current = true;
     setPending(true);
     setError("");
-    const input: ComposeMailInput = {
-      idempotencyKey: intent,
-      mailboxId: activeMailboxId,
-      from: { address: mailbox.address, ...(mailbox.name ? { name: mailbox.name } : {}) },
+    const body = htmlToPlainText(bodyHtml);
+    const input = {
+      idempotencyKey: id,
       to: parsed[0]?.recipients ?? [],
       cc: parsed[1]?.recipients ?? [],
       bcc: parsed[2]?.recipients ?? [],
       subject,
       body,
       summary: body.slice(0, 2000),
-      attachments: files.map((file, index) => ({
-        id: `attachment-${index}`,
+      attachments: files.map((file) => ({
+        id: file.id,
         name: file.name,
         size: file.size,
-        contentType: resolveAllowedType({ fileName: file.name, mediaType: file.type }).mediaType,
-        blobRef: `fixture:${intent}:${index}`,
+        contentType: resolveAllowedType({ fileName: file.name }).mediaType,
+        blobRef: `draft:${id}:${file.id}`,
       })),
     };
+    // Whatever the answer is, the message is in Drafts first.
+    const kept = await store(latest.current);
     try {
-      const result = await sendPort.send(input);
+      const from = mailbox && {
+        mailboxId: mailbox.id,
+        from: { address: mailbox.address, ...(mailbox.name ? { name: mailbox.name } : {}) },
+      };
+      const result = await port.send(from ? ({ ...input, ...from } as ComposeMailInput) : input);
+      await discard().catch(() => {});
       onSent(result);
       onClose();
-    } catch {
-      setError(t("modules.emails.sendError"));
+    } catch (failure) {
+      const reason =
+        isAppError(failure) && failure.code === "mail_not_connected"
+          ? t("modules.emails.notConnectedError")
+          : t("modules.emails.sendError");
+      setError(`${reason} ${t(kept ? "modules.emails.keptInDrafts" : "modules.emails.notKept")}`);
     } finally {
-      sending.current = false;
+      busy.current = false;
       setPending(false);
     }
+  }
+
+  async function attach(picked: readonly File[]) {
+    if (picked.length === 0) return;
+    setError("");
+    const total = [...files, ...picked].reduce((sum, file) => sum + file.size, 0);
+    if (files.length + picked.length > 50 || total > composeAttachmentByteLimit) {
+      setError(t("modules.emails.attachmentLimitError"));
+      return;
+    }
+    try {
+      for (const file of picked) {
+        if (!file.name || file.name.length > 255) throw new Error("name");
+        resolveAllowedType({ fileName: file.name, mediaType: file.type });
+      }
+    } catch {
+      setError(t("modules.emails.attachmentTypeError"));
+      return;
+    }
+    try {
+      for (const [index, file] of picked.entries()) {
+        setUploading({ name: file.name, share: 0 });
+        // The files belong to the stored draft, so it has to exist first.
+        if (index === 0 && !(await store(latest.current))) throw new Error("draft");
+        const stored = await drafts.attach(id, file, (share) =>
+          setUploading({ name: file.name, share }),
+        );
+        setFiles((current) => [...current, stored]);
+      }
+    } catch (failure) {
+      setError(
+        t(
+          isAppError(failure) && failure.code === "validation"
+            ? "modules.emails.attachmentRefused"
+            : "modules.emails.attachmentFailed",
+        ),
+      );
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function detach(file: DraftAttachment) {
+    setError("");
+    try {
+      await drafts.detach(id, file.id);
+      setFiles((current) => current.filter((entry) => entry.id !== file.id));
+    } catch {
+      setError(t("modules.emails.attachmentFailed"));
+    }
+  }
+
+  async function insertTemplate(template: EmailTemplateItem) {
+    const filled = await templates.render(template.id, about);
+    if (isNoteContentEmpty(latest.current.bodyHtml)) editor.current?.replace(filled.bodyHtml);
+    else editor.current?.insertHtml(filled.bodyHtml);
+    if (!latest.current.subject.trim()) update({ subject: filled.subject.slice(0, 998) });
   }
 
   const fieldLabel = (field: "To" | "Cc" | "Bcc") =>
@@ -131,13 +293,14 @@ export function MailCompose({
       : field === "Cc"
         ? t("modules.emails.ccField")
         : t("modules.emails.bccField");
+  const partOf = { To: "to", Cc: "cc", Bcc: "bcc" } as const;
 
   return (
     <>
       <TopAlignedModal
         isOpen
         onOpenChange={(open) => {
-          if (!open) requestClose();
+          if (!open) void close();
         }}
         aria-labelledby={titleId}
         panelClassName="max-w-full"
@@ -146,7 +309,6 @@ export function MailCompose({
           <h2 id={titleId} className="mb-4 text-xl font-semibold">
             {t("modules.emails.composeTitle")}
           </h2>
-          <p className="mb-3 text-sm text-text-muted">{t("modules.emails.fixtureMode")}</p>
           <Form
             validationBehavior="aria"
             onKeyDown={(event) => {
@@ -160,39 +322,43 @@ export function MailCompose({
               void send();
             }}
           >
-            <Select
-              label={t("modules.emails.fromField")}
-              items={mailboxes}
-              value={activeMailboxId}
-              onChange={(key) => {
-                changed();
-                setMailboxId(String(key));
-              }}
-              isDisabled={pending}
-            >
-              {(mailbox) => (
-                <SelectItem id={mailbox.id} textValue={mailbox.address}>
-                  {mailbox.address}
-                </SelectItem>
-              )}
-            </Select>
+            {mailbox ? (
+              <Select
+                label={t("modules.emails.fromField")}
+                items={mailboxes}
+                value={mailbox.id}
+                onChange={(key) => setMailboxId(String(key))}
+                isDisabled={locked}
+              >
+                {(item) => (
+                  <SelectItem id={item.id} textValue={item.address}>
+                    {item.address}
+                  </SelectItem>
+                )}
+              </Select>
+            ) : (
+              <p data-no-mailbox className="rounded-md bg-accent-yellow/10 p-3 text-sm">
+                {t("modules.emails.notConnectedNotice")}
+              </p>
+            )}
             {recipientFields.map((field) => {
               if (field !== "To" && !visible[field]) return null;
-              const parsed = parseRecipientList(values[field]);
+              const part = partOf[field];
+              const parsed = parseRecipientList(content[part]);
               return (
                 <div key={field}>
                   <TextField
                     label={fieldLabel(field)}
-                    value={values[field]}
+                    value={content[part]}
                     isDisabled={pending}
-                    onChange={(value) => {
-                      changed();
-                      setValues((previous) => ({ ...previous, [field]: value }));
-                    }}
+                    onChange={(value) => update({ [part]: value })}
                     isInvalid={parsed.invalid.length > 0}
                     errorMessage={t("modules.emails.enterValidEmail")}
                   />
-                  <ul aria-label={`${field} recipients`} className="mt-1 flex flex-wrap gap-1">
+                  <ul
+                    aria-label={t("modules.emails.recipientsOf", { field: fieldLabel(field) })}
+                    className="mt-1 flex flex-wrap gap-1"
+                  >
                     {parsed.recipients.map((recipient) => (
                       <li
                         key={recipient.address}
@@ -205,15 +371,13 @@ export function MailCompose({
                           variant="ghost"
                           size="sm"
                           aria-label={t("modules.emails.removeRecipient", {
-                            field,
+                            field: fieldLabel(field),
                             address: recipient.address,
                           })}
                           isDisabled={pending}
-                          onPress={() => {
-                            changed();
-                            setValues((previous) => ({
-                              ...previous,
-                              [field]: [
+                          onPress={() =>
+                            update({
+                              [part]: [
                                 ...parsed.recipients
                                   .filter((item) => item.address !== recipient.address)
                                   .map((item) =>
@@ -223,8 +387,8 @@ export function MailCompose({
                                   ),
                                 ...parsed.invalid,
                               ].join("; "),
-                            }));
-                          }}
+                            })
+                          }
                         >
                           ×
                         </Button>
@@ -251,28 +415,42 @@ export function MailCompose({
             </div>
             <TextField
               label={t("modules.emails.subject")}
-              value={subject}
+              value={content.subject}
               maxLength={998}
-              onChange={(value) => {
-                changed();
-                setSubject(value);
-              }}
+              onChange={(subject) => update({ subject })}
               isDisabled={pending}
             />
-            <TextArea
-              label={t("modules.emails.message")}
-              value={body}
-              rows={8}
-              onChange={(value) => {
-                changed();
-                setBody(value);
-              }}
-              isDisabled={pending}
-            />
+            <div className="rounded-md border border-border">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-1">
+                <NoteFormatToolbar
+                  colorPicker={NoteColorPicker}
+                  linkPopover={NoteLinkPopover}
+                  onCommand={(command, value, text) =>
+                    editor.current?.command(command, value, text)
+                  }
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  isDisabled={locked}
+                  onPress={() => setDialog("template")}
+                >
+                  {t("modules.emails.insertTemplate")}
+                </Button>
+              </div>
+              <RichTextEditor
+                ref={editor}
+                label={t("modules.emails.message")}
+                initial={content.bodyHtml}
+                isDisabled={pending}
+                onChange={(bodyHtml) => update({ bodyHtml })}
+                className="min-h-48 overflow-auto p-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              />
+            </div>
             <div>
               <Button
                 variant="secondary"
-                isDisabled={pending}
+                isDisabled={locked}
                 onPress={() => fileInput.current?.click()}
               >
                 {t("modules.emails.attachFiles")}
@@ -283,54 +461,49 @@ export function MailCompose({
                 multiple
                 hidden
                 aria-label={t("modules.emails.attachFiles")}
-                disabled={pending}
+                disabled={locked}
                 onChange={(event) => {
-                  const next = [
-                    ...files,
-                    ...Array.from(event.target.files ?? []).map((file) =>
-                      Object.assign(file, { composeId: crypto.randomUUID() }),
-                    ),
-                  ];
+                  const picked = Array.from(event.target.files ?? []);
                   event.target.value = "";
-                  if (
-                    next.length > 50 ||
-                    next.reduce((total, file) => total + file.size, 0) > composeAttachmentByteLimit
-                  ) {
-                    setError(t("modules.emails.attachmentLimitError"));
-                    return;
-                  }
-                  try {
-                    for (const file of next) {
-                      if (!file.name || file.name.length > 255) throw new Error("name");
-                      resolveAllowedType({ fileName: file.name, mediaType: file.type });
-                    }
-                  } catch {
-                    setError(t("modules.emails.attachmentTypeError"));
-                    return;
-                  }
-                  changed();
-                  setFiles(next);
+                  void attach(picked);
                 }}
               />
               <p className="text-sm text-text-muted">{t("modules.emails.attachmentsLimit")}</p>
               <ul aria-label={t("modules.emails.attachments")}>
                 {files.map((file, index) => (
-                  <li key={file.composeId} className="flex items-center justify-between gap-2">
-                    <span>{file.name}</span>
+                  <li key={file.id} className="flex items-center justify-between gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onPress={() =>
+                        drafts.readAttachment(id, file.id).then(
+                          (blob) => saveBlob(blob, file.name),
+                          () => setError(t("modules.emails.attachmentFailed")),
+                        )
+                      }
+                    >
+                      {file.name}
+                    </Button>
+                    <span className="ml-auto text-sm text-text-muted">
+                      {formatSize(file.size, orgFormat.language ?? orgFormat.locale)}
+                    </span>
                     <Button
                       variant="ghost"
                       size="sm"
                       aria-label={t("modules.emails.removeAttachment", { index: index + 1 })}
-                      isDisabled={pending}
-                      onPress={() => {
-                        changed();
-                        setFiles(files.filter((_, i) => i !== index));
-                      }}
+                      isDisabled={locked}
+                      onPress={() => void detach(file)}
                     >
                       {t("modules.emails.remove")}
                     </Button>
                   </li>
                 ))}
+                {uploading ? (
+                  <li className="text-sm text-text-muted">
+                    {uploading.name}{" "}
+                    <progress max={1} value={uploading.share} aria-label={uploading.name} />
+                  </li>
+                ) : null}
               </ul>
             </div>
             {error && (
@@ -338,31 +511,67 @@ export function MailCompose({
                 {error}
               </p>
             )}
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" isDisabled={pending} onPress={requestClose}>
-                {t("modules.emails.cancel")}
+            <div className="flex items-center justify-end gap-2">
+              <p role="status" className="mr-auto text-sm text-text-muted">
+                {status.state === "saving"
+                  ? t("modules.emails.draftSaving")
+                  : status.state === "saved"
+                    ? t("modules.emails.draftSaved", { time: formatDateTime(status.at, orgFormat) })
+                    : status.state === "failed"
+                      ? t("modules.emails.draftFailed")
+                      : ""}
+              </p>
+              <Button variant="ghost" isDisabled={locked} onPress={() => setDialog("discard")}>
+                {t("modules.emails.discardConfirm")}
               </Button>
-              <Button
-                variant="primary"
-                type="submit"
-                isPending={pending}
-                isDisabled={pending || mailboxes.length === 0}
-              >
-                {pending ? t("modules.emails.sending") : t("modules.emails.send")}
+              <Button variant="secondary" isDisabled={locked} onPress={() => void close()}>
+                {t("common.actions.close")}
+              </Button>
+              <Button variant="primary" type="submit" isPending={pending} isDisabled={locked}>
+                {t("modules.emails.send")}
               </Button>
             </div>
           </Form>
         </div>
       </TopAlignedModal>
-      <ConfirmDialog
-        isOpen={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title={t("modules.emails.discardTitle")}
-        message={t("modules.emails.discardMessage")}
-        confirmLabel={t("modules.emails.discardConfirm")}
-        cancelLabel={t("modules.emails.keepEditing")}
-        onConfirm={onClose}
-      />
+      {dialog === "template" ? (
+        <TemplatePicker
+          port={templates}
+          module={about?.module}
+          onSelect={insertTemplate}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === "discard" || dialog === "unsaved" ? (
+        <ConfirmDialog
+          isOpen
+          onOpenChange={(open) => !open && setDialog(null)}
+          title={t(
+            dialog === "discard" ? "modules.emails.discardTitle" : "modules.emails.unsavedTitle",
+          )}
+          message={t(
+            dialog === "discard"
+              ? "modules.emails.discardMessage"
+              : "modules.emails.unsavedMessage",
+          )}
+          confirmLabel={t(
+            dialog === "discard"
+              ? "modules.emails.discardConfirm"
+              : "modules.emails.closeWithoutSaving",
+          )}
+          cancelLabel={t("modules.emails.keepEditing")}
+          onConfirm={async () => {
+            if (dialog === "unsaved") return onClose();
+            try {
+              await discard();
+              onClose();
+            } catch {
+              setDialog(null);
+              setError(t("modules.emails.discardFailed"));
+            }
+          }}
+        />
+      ) : null}
     </>
   );
 }

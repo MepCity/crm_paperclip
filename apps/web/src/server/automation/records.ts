@@ -1,17 +1,23 @@
-import { listMemberIds, type OrgContext } from "@crm/core";
+import { afterOrgTransaction, listMemberIds, type OrgContext } from "@crm/core";
 import type { ActivityAutomationDeps } from "@crm/core/activity-automation";
+import { automatedOrigin } from "@crm/core/automation";
 import type { ActorRef, HistorySource, RecordService } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import type { WriteOrigin } from "@crm/core/records/write-observer";
+import { getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { jobQueue } from "./queue";
 
 /**
- * Records for automated work. It writes as the system under a name that history shows, without the
- * write observers: an automated write must not start approvals or automation again.
+ * Records for automated work. It writes as the system under a name that history shows, and only
+ * workflow rules hear of the write: it must not start approvals, journeys or cadences again.
+ * `step` names the author in the chain that keeps rules from running in a circle. The rules' own
+ * writes wait until the author's transaction ends, because they may need the rows it holds.
  */
 export function automationRecords(
   ctx: OrgContext,
-  author: { name: string; actor?: ActorRef; source?: HistorySource },
+  author: { name: string; step: string; actor?: ActorRef; source?: HistorySource },
+  cause?: WriteOrigin | null,
 ): RecordService {
   return createFixtureRecordService(ctx, {
     ...(author.actor ? { actor: author.actor } : { system: true }),
@@ -19,11 +25,19 @@ export function automationRecords(
     source: author.source,
     schema: getCustomizationCoordinator(),
     listMemberIds: () => listMemberIds(ctx.orgId),
+    writeObserver: getAutomation().observer(ctx, {
+      defer: afterOrgTransaction(),
+      origin: automatedOrigin(author.step, cause),
+    }),
   });
 }
 
 export const activityAutomation: ActivityAutomationDeps = {
   jobQueue,
   recordServiceFor: (ctx) =>
-    automationRecords(ctx, { name: "Recurring activity", source: "recurrence" }),
+    automationRecords(ctx, {
+      name: "Recurring activity",
+      step: "recurrence:series",
+      source: "recurrence",
+    }),
 };

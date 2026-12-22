@@ -1,91 +1,102 @@
-import type { EmailTemplateFolder, EmailTemplateItem, EmailTemplatesPort } from "./port";
+import type { EmailTemplateContent, EmailTemplateFolder, EmailTemplatesPort } from "./port";
 
-export const FIXTURE_TEMPLATE_FOLDERS: readonly EmailTemplateFolder[] = [
-  { id: "all", name: "All Templates" },
-  { id: "favorites", name: "Favorites" },
-  { id: "associated", name: "Associated Templates" },
-  { id: "created-by-me", name: "Created by me" },
-  { id: "shared-with-me", name: "Shared with me" },
-  { id: "public", name: "Public Email Templates" },
-];
+const DAY = Date.parse("2026-10-20T09:00:00Z");
 
-export const FIXTURE_TEMPLATE_MODULES: readonly string[] = [
-  "All Modules",
-  "Leads",
-  "Contacts",
-  "Accounts",
-  "Deals",
-  "Tasks",
-  "Meetings",
-  "Calls",
-];
-
-const FIXTURE_TEMPLATES: readonly EmailTemplateItem[] = [
-  {
-    id: "tpl-1",
-    name: "Big Deal Alert",
-    description: "Big Deal Alert",
-    module: "Deals",
-    modifiedBy: { name: "Alex Morgan" },
-    modifiedAt: "Jun 29",
-    lastUsedAt: "Jul 09",
-    isFavorite: false,
-    folderIds: ["all", "associated", "public"],
-  },
-  {
-    id: "tpl-2",
-    name: "Lead Welcome Notice",
-    description: "Welcome email sent to new incoming leads",
+/** Templates kept in memory, for component tests. */
+export function createFixtureTemplatesPort(
+  seed: readonly (Partial<EmailTemplateContent> & { name: string })[] = [],
+  folders: EmailTemplateFolder[] = [],
+): EmailTemplatesPort {
+  let count = 0;
+  const make = (input: Partial<EmailTemplateContent> & { name: string }): EmailTemplateContent => ({
+    id: `template-${++count}`,
+    subject: "",
+    bodyHtml: "",
     module: "Leads",
-    modifiedBy: { name: "Sam Lee" },
-    modifiedAt: "Oct 12",
-    lastUsedAt: "Oct 20",
-    isFavorite: true,
-    folderIds: ["all", "favorites", "created-by-me", "public"],
-  },
-  {
-    id: "tpl-3",
-    name: "Quarterly Review Invite",
-    description: "Review meeting agenda and next quarter goals",
-    module: "Accounts",
-    modifiedBy: { name: "Casey Adams" },
-    modifiedAt: "Oct 01",
-    lastUsedAt: "Oct 18",
-    isFavorite: false,
-    folderIds: ["all", "shared-with-me", "public"],
-  },
-  {
-    id: "tpl-4",
-    name: "Contact Follow-up",
-    description: "Follow-up message after initial consultation",
-    module: "Contacts",
-    modifiedBy: { name: "Jordan Blake" },
-    modifiedAt: "Sep 28",
+    status: "active",
+    visibility: "private",
+    folderId: null,
+    createdBy: "Alex Morgan",
+    modifiedBy: "Alex Morgan",
+    modifiedAt: new Date(DAY - count * 86_400_000).toISOString(),
     lastUsedAt: null,
-    isFavorite: true,
-    folderIds: ["all", "favorites", "created-by-me"],
-  },
-  {
-    id: "tpl-5",
-    name: "Task Escalation Reminder",
-    description: "Priority notice for overdue assignments",
-    module: "Tasks",
-    modifiedBy: { name: "Taylor Vance" },
-    modifiedAt: "Aug 14",
-    lastUsedAt: "Aug 22",
     isFavorite: false,
-    folderIds: ["all", "associated"],
-  },
-];
-
-export const fixtureEmailTemplatesPort: EmailTemplatesPort = {
-  async listFolders() {
-    return FIXTURE_TEMPLATE_FOLDERS;
-  },
-  async listModules() {
-    return FIXTURE_TEMPLATE_MODULES;
-  },
-  async listTemplates() {
-    return FIXTURE_TEMPLATES;
-  },
-};
+    isMine: true,
+    isAssociated: false,
+    ...input,
+  });
+  const templates = new Map(seed.map(make).map((row) => [row.id, row]));
+  const shares = new Map<string, { type: "user" | "role"; id: string; name: string }[]>();
+  const users = [{ id: "user-1", name: "Sam Lee" }];
+  const roles = [{ id: "role-1", name: "Manager" }];
+  const find = (id: string) => {
+    const row = templates.get(id);
+    if (!row) throw new Error("No such template");
+    return row;
+  };
+  const change = (id: string, input: Partial<EmailTemplateContent>) => {
+    const row = { ...find(id), ...input };
+    templates.set(id, row);
+    return row;
+  };
+  const add = (row: EmailTemplateContent) => {
+    templates.set(row.id, row);
+    return row;
+  };
+  return {
+    list: async () => ({ templates: [...templates.values()], folders: [...folders] }),
+    get: async (id) => find(id),
+    create: async (input) => add(make(input)),
+    update: async (id, input) => change(id, input),
+    clone: async (id, name) => {
+      const { id: _id, ...source } = find(id);
+      return add(
+        make({ ...source, name, visibility: "private", isFavorite: false, isAssociated: false }),
+      );
+    },
+    remove: async (id) => void templates.delete(id),
+    setFavorite: async (id, isFavorite) => void change(id, { isFavorite }),
+    getSharing: async (id) => ({
+      visibility: find(id).visibility,
+      shares: shares.get(id) ?? [],
+      targets: { users, roles },
+    }),
+    async setSharing(id, sharing) {
+      change(id, { visibility: sharing.visibility });
+      shares.set(
+        id,
+        sharing.shares.map((share) => ({
+          ...share,
+          name: [...users, ...roles].find((entry) => entry.id === share.id)?.name ?? "",
+        })),
+      );
+    },
+    async createFolder(name) {
+      const folder = { id: `folder-${folders.length + 1}`, name, isMine: true };
+      folders.push(folder);
+      return folder;
+    },
+    async renameFolder(id, name) {
+      for (const folder of folders) if (folder.id === id) folder.name = name;
+    },
+    async removeFolder(id) {
+      folders.splice(
+        folders.findIndex((folder) => folder.id === id),
+        1,
+      );
+      for (const row of templates.values())
+        if (row.folderId === id) change(row.id, { folderId: null });
+    },
+    listMergeFields: async (module) => [
+      { module, name: "Last_Name", label: "Last Name" },
+      { module, name: "Company", label: "Company" },
+    ],
+    preview: async ({ subject, bodyHtml }) => ({
+      subject: subject.replace(/\$\{[^}]+\}/g, "Value"),
+      bodyHtml: bodyHtml.replace(/\$\{[^}]+\}/g, "Value"),
+      recordId: "record-1",
+      records: [{ id: "record-1", name: "Example Record" }],
+    }),
+    render: async (id) => ({ subject: find(id).subject, bodyHtml: find(id).bodyHtml }),
+  };
+}

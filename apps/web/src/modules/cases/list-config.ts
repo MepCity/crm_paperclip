@@ -62,7 +62,7 @@ export const casesListPageConfig: ModuleListScreenConfig = {
       { id: "tags", label: "Manage Tags" },
       { id: "drafts", label: "Drafts" },
       { id: "mass-email", label: "Mass Email", laterModule: "M10" },
-      { id: "approve", label: "Approve Cases", laterModule: "P3" },
+      { id: "approve", label: "Approve Cases" },
       { id: "client-script", label: "Create Client Script", laterModule: "M11" },
       { id: "export", label: "Export Cases" },
       { id: "sheet", label: "Sheet view", laterModule: "P3" },
