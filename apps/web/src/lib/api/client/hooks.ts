@@ -291,9 +291,13 @@ export function useCreateRecord(module: ModuleApiName, cloneFrom?: RecordId) {
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   return useMutation({
-    // The server needs the source only to copy links this user was shown as restricted.
+    // The server needs the source to copy links this user was shown as restricted, and to
+    // accept the taxes of copied quote and invoice lines.
     mutationFn: (input: RecordInput) =>
-      cloneFrom && JSON.stringify(input).includes(`"${RESTRICTED_PREFIX}`)
+      cloneFrom &&
+      (input.Quoted_Items !== undefined ||
+        input.Invoiced_Items !== undefined ||
+        JSON.stringify(input).includes(`"${RESTRICTED_PREFIX}`))
         ? service.create(module, input, { cloneFrom })
         : service.create(module, input),
     onSuccess: (record) => invalidateModuleLists(queryClient, orgSlug, module, record.id),

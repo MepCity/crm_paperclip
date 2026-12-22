@@ -23,6 +23,8 @@ export interface FixtureHookContext {
   /** Zone of the acting user; UTC when omitted. */
   timeZone?: string;
   moduleStore: (module: string) => FixtureModuleStore;
+  /** Stored lines this write copies from another record (conversion); their taxes stay valid. */
+  copiedLines?: readonly unknown[];
 }
 
 export interface FixtureModuleHooks {

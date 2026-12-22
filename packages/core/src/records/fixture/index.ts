@@ -1502,6 +1502,7 @@ export function createFixtureRecordService(
     module: string,
     normalized: Record<string, FieldValue>,
     options?: RecordWriteOptions,
+    copiedLines?: readonly unknown[],
   ): RecordData => {
     const bundle = bundleFor(module);
     const moduleState = moduleStore(module);
@@ -1510,7 +1511,7 @@ export function createFixtureRecordService(
       bundle.metadata.fields.map((field) => [field.apiName, null]),
     );
     const stamp = clock().toISOString();
-    Object.assign(fields, normalized, bundle.createDefaults(stamp), {
+    Object.assign(fields, normalized, bundle.createDefaults(stamp, normalized), {
       id,
       ...(bundle.metadata.fields.some((field) => field.apiName === "Owner")
         ? { Owner: normalized.Owner ?? ctx.userId }
@@ -1525,10 +1526,11 @@ export function createFixtureRecordService(
       fields.Modified_Time = sourceTimes.modifiedTime;
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
     assignAddedAutoNumbers(moduleState, bundle.added, fields);
+    const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {
-      bundle.applyRules?.(fields, normalized, undefined, hookContext, options);
+      bundle.applyRules?.(fields, normalized, undefined, context, options);
     } else {
-      bundle.applyRules?.(fields, normalized, undefined, hookContext);
+      bundle.applyRules?.(fields, normalized, undefined, context);
     }
     assertNoteParentVisible(module, fields);
     fields[bundle.displayNameField] = bundle.fullName(fields);
@@ -2060,7 +2062,7 @@ export function createFixtureRecordService(
     validateReferences("Invoices", input);
     const invoice = await observedAtomic(
       { module: "Invoices", mechanism: "convert_quote" },
-      () => insertRecord("Invoices", input),
+      () => insertRecord("Invoices", input, undefined, rows),
       (record) => [{ module: "Invoices", kind: "create", record, previous: undefined }],
       // The copied lines were checked on the quote; like before, no approval request follows.
       { allowEmptyLines: true },

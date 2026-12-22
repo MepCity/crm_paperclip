@@ -27,7 +27,7 @@ One pure function in `packages/core` (`computeLineItemTotals`) is used by the se
 Rationale: the reference's table shows Amount / Discount / Tax / Total per row, so the row Total is the net total and the Sub Total sums them; header tax then applies only to header-level selections, which avoids counting line tax twice.
 
 ### 4. Taxes
-Organisation tax definitions `{name, percentage}` are fixture data: seeded `Sales Tax 0 %` and `Vat 20 %`, read-only (no Setup tax page in this feature; open question). `Products.Tax` is a multi-select of these names, displayed `Name - P %`. Picking a product on a line fills `Line_Tax` from the product's taxes when `Taxable` is true, empty otherwise; the user can change line taxes in the row tax popup.
+Organisation tax definitions `{name, percentage}` are fixture data: seeded `Sales Tax 0 %` and `Vat 20 %`, read-only (no Setup tax page in this feature; open question). `Products.Tax` is a multi-select of these names, displayed `Name - P %`. Picking a product on a line fills `Line_Tax` from the product's taxes when `Taxable` is true, empty otherwise; the user can change line taxes in the row tax popup. A line offers only those taxes (`Taxable` and `Tax` of its product), and the service rejects any other on a new or changed line. A stored line keeps its taxes, or loses some, while its product stays the same; clones and conversions copy them unchanged. The discount and tax popups (line and document) apply on Done and discard on Cancel, Escape or a click outside.
 
 ### 5. Currency
 Single currency TRY, symbol `TL`, 2 decimals, Turkish separators, through the existing currency formatting (`settings-currencies`). Column headers show the unit `(TL)`. No multi-currency.

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ValidationError } from "../../errors";
 import type { FieldValue, JsonObject } from "../contract";
-import { computeLineItemTotals, type LineItemInput } from "../line-items";
+import { computeLineItemTotals, type LineItemInput, productTaxNames } from "../line-items";
 import { findTax } from "../tax";
 import type { FixtureModuleHooks } from "./hooks";
 
@@ -65,11 +65,54 @@ function toItem(
   };
 }
 
+type StoredLine = Record<string, unknown>;
+
+const productId = (row: StoredLine): string | null =>
+  isObject(row.Product_Name) && typeof row.Product_Name.id === "string"
+    ? row.Product_Name.id
+    : null;
+
+const taxNames = (row: StoredLine): string[] =>
+  Array.isArray(row.Line_Tax)
+    ? row.Line_Tax.flatMap((tax) => (isObject(tax) && typeof tax.name === "string" ? tax.name : []))
+    : [];
+
+/**
+ * A new or changed line may carry only its product's taxes. A stored line stays as it is, or
+ * loses taxes, as long as its product is the same: `kept` holds the rows it may repeat.
+ */
+function assertProductTaxes(
+  items: readonly LineItemInput[],
+  kept: (item: LineItemInput) => readonly StoredLine[],
+  product: (id: string) => Readonly<Record<string, unknown>> | undefined,
+  itemsField: string,
+): void {
+  const errors: Record<string, string[]> = {};
+  items.forEach((item, index) => {
+    const names = (item.Line_Tax ?? []).map((tax) => tax.name);
+    const id = item.Product_Name?.id;
+    if (names.length === 0 || !id) return;
+    const unchanged = kept(item).some(
+      (row) => productId(row) === id && names.every((name) => taxNames(row).includes(name)),
+    );
+    if (unchanged) return;
+    const stored = product(id);
+    const allowed = stored ? productTaxNames(stored as Parameters<typeof productTaxNames>[0]) : [];
+    const foreign = names.find((name) => !allowed.includes(name));
+    if (foreign)
+      errors[`${itemsField}[${index}].Line_Tax`] = [`${foreign} is not a tax of this product.`];
+  });
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+}
+
 /**
  * `applyRules` for Quotes and Invoices: validates the inline rows, resolves taxes and
  * products, and recomputes every formula field from scratch on each write.
  */
-export function lineItemRules(itemsField: string): NonNullable<FixtureModuleHooks["applyRules"]> {
+export function lineItemRules(
+  itemsField: string,
+  module: string,
+): NonNullable<FixtureModuleHooks["applyRules"]> {
   return (fields, _input, previous, ctx, options) => {
     const raw = fields[itemsField];
     const rows: readonly unknown[] = Array.isArray(raw) ? raw : [];
@@ -86,6 +129,21 @@ export function lineItemRules(itemsField: string): NonNullable<FixtureModuleHook
     );
     const items = rows.map((row, index) =>
       toItem(row, index, itemsField, (id) => products.has(id), previousProducts),
+    );
+    // A clone or a conversion repeats another record's rows, which arrive without ids.
+    const source = options?.cloneFrom
+      ? ctx.moduleStore(module).records.get(options.cloneFrom)?.fields[itemsField]
+      : undefined;
+    const copied = (ctx.copiedLines ??
+      (Array.isArray(source) ? source : [])) as readonly StoredLine[];
+    assertProductTaxes(
+      items,
+      (item) =>
+        previous
+          ? (previousRows as unknown as StoredLine[]).filter((row) => row.id === item.id)
+          : copied,
+      (id) => products.get(id)?.fields,
+      itemsField,
     );
     const headerTaxNames = fields.Header_Tax;
     if (headerTaxNames != null && !Array.isArray(headerTaxNames))
