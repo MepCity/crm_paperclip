@@ -4,6 +4,7 @@ import { and, count, desc, eq, gte, ilike, inArray, lte, sql } from "drizzle-orm
 import { getAccessSnapshot } from "../access";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import type { RecordData } from "../records";
+import { derivedId } from "../records/derived-id";
 import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -197,6 +198,26 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
     });
     activeJourneysCache.set(ctx.orgId, { fetchedAt: now, journeys: activeJourneys });
     return activeJourneys.filter((j) => j.module === module);
+  }
+  async function hasTransitionRun(
+    ctx: OrgContext,
+    instanceId: string,
+    eventId: string,
+  ): Promise<boolean> {
+    const runs = await withOrg(ctx, (tx) =>
+      tx
+        .select({ id: schema.journeyTransitionRuns.id })
+        .from(schema.journeyTransitionRuns)
+        .where(
+          and(
+            eq(schema.journeyTransitionRuns.organizationId, ctx.orgId),
+            eq(schema.journeyTransitionRuns.instanceId, instanceId),
+            eq(schema.journeyTransitionRuns.eventId, eventId),
+          ),
+        )
+        .limit(1),
+    );
+    return runs.length > 0;
   }
   return {
     async listJourneys(
@@ -1144,7 +1165,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
 
     async enterActiveJourneys(
       ctx: OrgContext,
-      input: { module: string; recordId: string; record: RecordData },
+      input: { module: string; recordId: string; record: RecordData; eventId?: string | undefined },
     ): Promise<string[]> {
       const activeJourneys = await getActiveJourneysForModule(ctx, input.module);
       if (activeJourneys.length === 0) return [];
@@ -1156,6 +1177,41 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
 
         for (const journey of activeJourneys) {
           if (!journey.activeVersionId) continue;
+
+          // An instance of this very write exists when the event is delivered again after a crash:
+          // only its first transition may be missing, and that one runs at most once.
+          const derived = input.eventId ? derivedId("journey", input.eventId, journey.id) : null;
+          if (derived) {
+            const [entered] = await tx
+              .select()
+              .from(schema.journeyInstances)
+              .where(
+                and(
+                  eq(schema.journeyInstances.organizationId, ctx.orgId),
+                  eq(schema.journeyInstances.id, derived),
+                ),
+              );
+            if (entered) {
+              const [version] = await tx
+                .select()
+                .from(schema.journeyVersions)
+                .where(
+                  and(
+                    eq(schema.journeyVersions.organizationId, ctx.orgId),
+                    eq(schema.journeyVersions.id, entered.versionId),
+                  ),
+                );
+              const missing = ((version?.transitions as JourneyTransition[]) ?? []).find(
+                (t) =>
+                  entered.generation === 1 &&
+                  t.from === entered.currentStateId &&
+                  normalizeTriggerKind(t.trigger) === "record_created",
+              );
+              if (missing)
+                recordCreatedTransitions.push({ instanceId: entered.id, transitionId: missing.id });
+              continue;
+            }
+          }
 
           // Check partial unique index: only 1 active instance per (journey, module, recordId)
           const [existingActive] = await tx
@@ -1199,6 +1255,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           const [newInstance] = await tx
             .insert(schema.journeyInstances)
             .values({
+              ...(derived ? { id: derived } : {}),
               organizationId: ctx.orgId,
               journeyId: journey.id,
               versionId: version.id,
@@ -1321,6 +1378,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           module: event.module,
           recordId: event.record.id,
           record: event.record,
+          eventId: event.eventId,
         });
       } else if (event.kind === "edit") {
         const activeJourneys = await getActiveJourneysForModule(ctx, event.module);
@@ -1341,6 +1399,9 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
         });
 
         for (const inst of activeInstances) {
+          const eventId = `update_${inst.id}_${event.eventId ?? randomUUID()}`;
+          // Delivered again after a crash: the move this write caused is already made.
+          if (await hasTransitionRun(ctx, inst.id, eventId)) continue;
           const version = await withOrg(ctx, async (tx) => {
             const [v] = await tx
               .select()
@@ -1363,7 +1424,6 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           );
 
           for (const t of matchingTransitions) {
-            const eventId = `update_${inst.id}_${Date.now()}_${randomUUID().slice(0, 8)}`;
             const res = await executeJourneyTransition(ctx, {
               instanceId: inst.id,
               transitionId: t.id,

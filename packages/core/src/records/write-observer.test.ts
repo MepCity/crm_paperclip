@@ -86,7 +86,7 @@ describe("record write observer", () => {
 
   it("undoes a create and rethrows when a fail-closed observer refuses it", async () => {
     const spy = observer({
-      afterWrite: vi.fn(async () => {
+      submit: vi.fn(async () => {
         throw new WriteObserverFailure("approval down", new Error("NUL byte"));
       }),
     });
@@ -102,7 +102,7 @@ describe("record write observer", () => {
   it("undoes an edit, a mass update and an owner change refused by a fail-closed observer", async () => {
     let refuse = false;
     const spy = observer({
-      afterWrite: vi.fn(async () => {
+      submit: vi.fn(async () => {
         if (refuse) throw new WriteObserverFailure("approval down");
       }),
     });
@@ -130,7 +130,7 @@ describe("record write observer", () => {
     });
     let hold = true;
     const spy = observer({
-      afterWrite: vi.fn(async (event) => {
+      submit: vi.fn(async ([event]) => {
         if (hold && event.kind === "edit") {
           hold = false;
           await gate;
@@ -158,7 +158,7 @@ describe("record write observer", () => {
     let hold = false;
     let held = false;
     const spy = observer({
-      afterWrite: vi.fn(async (event) => {
+      submit: vi.fn(async ([event]) => {
         if (hold && event.kind === "edit") {
           hold = false;
           held = true;
@@ -332,9 +332,9 @@ describe("parent delete cascade rights", () => {
 
   it("announces every deleted and restored record, cascaded activities and merged duplicates included", async () => {
     const afterDelete = vi.fn(async () => {});
-    const afterRestore = vi.fn(async () => {});
+    const submit = vi.fn(async () => {});
     const records = createFixtureRecordService(ctx(), {
-      writeObserver: observer({ afterDelete, afterRestore }),
+      writeObserver: observer({ afterDelete, submit }),
     });
     const parent = await records.create("Leads", lead);
     const task = await records.create("Tasks", {
@@ -349,12 +349,15 @@ describe("parent delete cascade rights", () => {
     ]);
     const entry = (await records.recycleBin.list({ module: "Leads" })).entries[0];
     await records.recycleBin.restore([entry?.id ?? ""]);
-    expect(afterRestore.mock.calls).toEqual(
-      expect.arrayContaining([
-        [{ module: "Leads", ids: [parent.id] }],
-        [{ module: "Tasks", ids: [task.id] }],
-      ]),
-    );
+    const both = [
+      { module: "Leads", ids: [parent.id] },
+      { module: "Tasks", ids: [task.id] },
+    ];
+    expect(submit).toHaveBeenCalledWith([], { deleted: both, restored: [] });
+    expect(submit).toHaveBeenLastCalledWith([], {
+      deleted: [],
+      restored: expect.arrayContaining(both),
+    });
     const duplicate = await records.create("Leads", lead);
     await records.merge("Leads", { masterId: parent.id, duplicateIds: [duplicate.id], values: {} });
     expect(afterDelete).toHaveBeenLastCalledWith({ module: "Leads", ids: [duplicate.id] });
@@ -363,8 +366,8 @@ describe("parent delete cascade rights", () => {
   it("undoes a delete whose follow-up could not be stored", async () => {
     const records = createFixtureRecordService(ctx(), {
       writeObserver: observer({
-        afterDelete: async () => {
-          throw new WriteObserverFailure("not stored");
+        submit: async (_events, { deleted }) => {
+          if (deleted.length) throw new WriteObserverFailure("not stored");
         },
       }),
     });

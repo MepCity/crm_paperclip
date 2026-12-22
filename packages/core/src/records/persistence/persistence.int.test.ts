@@ -30,7 +30,6 @@ const initialize = vi.fn();
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
-  await admin.query("alter role crm_app password 'test-runtime'");
   // Refuses any row holding the marker, like a failing disk would refuse a commit.
   await admin.query(`create function refuse_marker() returns trigger language plpgsql as $$
     begin
@@ -110,6 +109,7 @@ function snapshot(ctx: OrgContext) {
     history: list(store.history),
     deletions: list(store.deletions),
     kanban: list(store.kanban),
+    events: list(store.events),
     sequence: store.sequence,
   };
 }
@@ -345,15 +345,10 @@ describe("commit", () => {
       ],
       deletes: [],
     });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      await expect(service(ctx).update("Leads", id, { City: "A" })).rejects.toMatchObject({
-        code: "conflict",
-      });
-    } finally {
-      log.mockRestore();
-    }
-    await service(ctx).update("Leads", id, { City: "B" });
+    // The write runs again on top of the other process's data.
+    await service(ctx).update("Leads", id, { City: "A" });
+    restart();
+    expect((await service(ctx).get("Leads", id)).fields.City).toBe("A");
     expect((await service(ctx).get("Leads", "777")).fields.Last_Name).toBe("Theirs");
   });
 
@@ -383,19 +378,23 @@ describe("commit", () => {
     const records = service(ctx, {
       writeObserver: {
         assertEditable: async () => {},
+        submit: async ([event]) => {
+          if (event?.label === "Refused") throw new WriteObserverFailure("no request");
+        },
         afterWrite: async ({ record }) => {
           // The observer runs on a stored record and may write through the service itself.
           events.push(String((await service(ctx).get("Leads", record.id)).fields.Last_Name));
           await service(ctx).update("Leads", record.id, { City: "Observed" });
-          if (record.fields.Last_Name === "Refused") throw new WriteObserverFailure("no request");
         },
       },
     });
     const accepted = await records.create("Leads", lead("Accepted"));
     await expect(records.create("Leads", lead("Refused"))).rejects.toThrow("no request");
-    expect(events).toEqual(["Accepted", "Refused"]);
+    expect(events).toEqual(["Accepted"]);
     restart();
     expect((await service(ctx).get("Leads", accepted.id)).fields.City).toBe("Observed");
+    const refused = await service(ctx).search({ text: "Refused", modules: ["Leads"] });
+    expect(refused.flatMap((group) => group.records)).toEqual([]);
   });
 
   it("separates organizations", async () => {
@@ -482,10 +481,11 @@ describe("several writes as one", () => {
     const records = service(ctx, {
       writeObserver: {
         assertEditable: async () => {},
-        afterWrite: async ({ record }) => {
-          seen.push(record);
-          if (seen.length === 2) throw new WriteObserverFailure("refused");
+        submit: async (events) => {
+          seen.push(...events.map((event) => event.record));
+          throw new WriteObserverFailure("refused");
         },
+        afterWrite: async () => {},
       },
     });
     await expect(
@@ -495,8 +495,22 @@ describe("several writes as one", () => {
         await records.create("Leads", lead("Second"));
       }),
     ).rejects.toThrow("refused");
-    expect(snapshot(ctx)).toEqual(before);
-    expect(await reopened(ctx)).toEqual(before);
+    expect(seen).toHaveLength(2);
+    // Everything is as before except the counters: a refused id is never given out again.
+    const counters = /^(nextId|nextAutoNumber)$/;
+    const data = (state: ReturnType<typeof snapshot>) => ({
+      ...state,
+      sequence: 0,
+      modules: state.modules.map(([name, entries]) => [
+        name,
+        (entries as [string, unknown][]).filter(([key]) => !counters.test(key)),
+      ]),
+    });
+    const after = snapshot(ctx);
+    expect(data(after)).toEqual(data(before));
+    expect(await reopened(ctx)).toEqual(after);
+    const next = await service(ctx).create("Leads", lead("Next"));
+    expect(BigInt(next.id)).toBe(BigInt(String(seen[1]?.id)) + 1n);
   });
 });
 

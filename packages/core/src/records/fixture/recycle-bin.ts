@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
+import {
+  ForbiddenError,
+  NotFoundError,
+  RecordLockedForApprovalError,
+  ValidationError,
+} from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
 import type { RecycleBinEntry, RecycleBinQuery, RecycleBinService } from "../recycle-bin";
+import type { RecordSet } from "../write-observer";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureHistoryOperation } from "./history-write";
 import type { FixtureModuleStore } from "./hooks";
@@ -28,8 +34,14 @@ interface Dependencies {
   validateOwners: (records: readonly RecordData[]) => Promise<void>;
   /** Access decisions of ADR 0017 §7.3; `undefined` = system actor (legacy admin rule). */
   access?: () => Promise<RecordAccessChecker | undefined>;
-  /** Announces the records a restore brought back. */
-  afterRestore?: (restored: ReadonlyMap<string, readonly string[]>) => Promise<void>;
+  /** Runs a restore as one atomic write that the write observer hears about. */
+  restoring: (
+    operation: FixtureHistoryOperation,
+    restored: readonly RecordSet[],
+    write: () => void,
+  ) => Promise<void>;
+  /** Whether the record's delete or restore still waits for its approval request. */
+  awaitsApproval: (recordId: string) => boolean;
 }
 
 /** Move canonical rows into the deleted partition; the manifest contains references only. */
@@ -228,10 +240,13 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       for (const manifest of current)
         for (const ref of manifest.graph)
           restoredIds.set(ref.module, [...(restoredIds.get(ref.module) ?? []), ref.id]);
-      await atomic({ module: current[0]?.entry.module ?? "", mechanism: "restore" }, () => {
+      const operation = { module: current[0]?.entry.module ?? "", mechanism: "restore" };
+      const sets = [...restoredIds].map(([module, ids]) => ({ module, ids }));
+      await deps.restoring(operation, sets, () => {
         const restored: { module: string; record: RecordData }[] = [];
         for (const manifest of current) {
           for (const ref of manifest.graph) {
+            if (deps.awaitsApproval(ref.id)) throw new RecordLockedForApprovalError();
             const store = moduleStore(ref.module);
             const record = store.deletedRecords?.get(ref.id);
             if (!record || store.records.has(ref.id))
@@ -290,7 +305,6 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         }
         for (const manifest of current) manifests().delete(manifest.entry.id);
       });
-      await deps.afterRestore?.(restoredIds);
     },
     async purge(ids) {
       await refresh();

@@ -215,6 +215,36 @@ describe("MyJobsScreen", () => {
     expect(screen.queryByText("Late review row")).toBeNull();
   });
 
+  it("adds the next page of a long queue and stops at its end", async () => {
+    const user = userEvent.setup();
+    const row = (id: string) => ({
+      id,
+      kind: "approval" as const,
+      recordId: id,
+      recordLabel: `Deal ${id}`,
+      module: "Deals",
+      processId: "p",
+      processName: "Process",
+      reviewFieldCount: 0,
+      step: 1,
+      stepName: "Step",
+      status: "pending" as const,
+      submitter: { id: "u", name: "User" },
+      submittedAt: "2026-11-05T08:00:00Z",
+    });
+    vi.mocked(api.fetchQueue).mockImplementation(async (_org, query) =>
+      query?.cursor === "after-1"
+        ? { items: [row("2")], nextCursor: null }
+        : { items: [row("1")], nextCursor: "after-1" },
+    );
+    render(<MyJobsScreen orgSlug="test-org" />);
+    await user.click(screen.getByRole("tab", { name: /Approvals/ }));
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Deal 2")).toBeTruthy();
+    expect(screen.getByText("Deal 1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
   it("lets only an administrator list everybody's requests", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<MyJobsScreen orgSlug="test-org" />);

@@ -95,6 +95,7 @@ test("Report detail over a module with seeded records displays formatted values"
 
   await createRecord(page, org.slug, "Campaigns", {
     Campaign_Name: "Synthetic Outreach Campaign",
+    Type: "Email",
     Num_sent: "2500",
     Expected_Response: "350",
     Budgeted_Cost: 12500,
@@ -132,6 +133,7 @@ test("Report detail respects tenant scope: records from another organization do 
   const org1 = await createOrganization(page);
   await createRecord(page, org1.slug, "Campaigns", {
     Campaign_Name: "Confidential Org1 Campaign",
+    Type: "Email",
     Num_sent: "500",
   });
 

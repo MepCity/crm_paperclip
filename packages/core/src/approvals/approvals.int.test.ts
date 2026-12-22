@@ -299,22 +299,22 @@ describe("requests of deleted, restored and converted records", () => {
     const item = await onlyRequest(s, s.c);
     await s.service.decide(s.c, item.id, "approve");
     const observer = s.service.writeObserver(s.admin);
-    await observer.afterDelete?.(event("1"));
+    await observer.submit?.([], { deleted: [event("1")], restored: [] });
     expect((await s.service.counts(s.d)).approval).toBe(0);
     expect((await s.service.listQueue(s.d, { type: "approval" })).items).toEqual([]);
     await expect(s.service.decide(s.d, item.id, "approve")).rejects.toBeInstanceOf(ConflictError);
     expect((await s.service.detail(s.admin, item.id)).actions.at(-1)?.action).toBe(
       "record_deleted",
     );
-    await observer.afterRestore?.(event("1"));
+    await observer.submit?.([], { deleted: [], restored: [event("1")] });
     expect(await onlyRequest(s, s.d)).toMatchObject({ step: 2, status: "pending" });
     await expect(s.service.assertEditable(s.b, "Deals", ["1"], "update")).rejects.toBeInstanceOf(
       RecordLockedForApprovalError,
     );
     await s.service.decide(s.d, item.id, "approve");
     // A decided request stays decided, whatever happens to the record later.
-    await observer.afterDelete?.(event("1"));
-    await observer.afterRestore?.(event("1"));
+    await observer.submit?.([], { deleted: [event("1")], restored: [] });
+    await observer.submit?.([], { deleted: [], restored: [event("1")] });
     expect((await s.service.detail(s.admin, item.id)).request.status).toBe("approved");
   });
 
@@ -325,8 +325,8 @@ describe("requests of deleted, restored and converted records", () => {
     const item = await onlyRequest(s, s.c);
     await s.service.decide(s.b, item.id, "recall");
     const observer = s.service.writeObserver(s.admin);
-    await observer.afterDelete?.(event("1"));
-    await observer.afterRestore?.(event("1"));
+    await observer.submit?.([], { deleted: [event("1")], restored: [] });
+    await observer.submit?.([], { deleted: [], restored: [event("1")] });
     expect((await s.service.detail(s.admin, item.id)).request.status).toBe("recalled");
   });
 

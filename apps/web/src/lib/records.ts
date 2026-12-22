@@ -14,11 +14,20 @@ import {
   createFixtureRecordService,
   createFixtureTagService,
 } from "@crm/core/records/fixture";
-import { combineWriteObservers } from "@crm/core/records/write-observer";
+import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
 
 import { getApprovals } from "./approvals";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
+
+/** Everything that reacts to a record write, delete or restore, bound to the acting user. */
+export function recordWriteObserver(ctx: OrgContext): RecordWriteObserver {
+  return combineWriteObservers(
+    getApprovals().writeObserver(ctx),
+    getJourneys().writeObserver(ctx),
+    portalContactDeleteObserver(ctx),
+  );
+}
 
 /** The single application adapter selection point for record data. */
 export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadataReader {
@@ -28,15 +37,6 @@ export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadat
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     writeObserver: recordWriteObserver(ctx),
   });
-}
-
-/** Everything that follows a user's record write, delete or restore. */
-export function recordWriteObserver(ctx: OrgContext) {
-  return combineWriteObservers(
-    getApprovals().writeObserver(ctx),
-    getJourneys().writeObserver(ctx),
-    portalContactDeleteObserver(ctx),
-  );
 }
 
 const USER_FIELD_TYPES = new Set(["ownerlookup"]);
