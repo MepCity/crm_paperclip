@@ -60,6 +60,22 @@ interface LoadState {
   conversations: EmailConversation[];
 }
 
+/** Mounted with its tab only: a record page does not ask for drafts nobody is looking at. */
+function RecordDrafts({
+  module,
+  recordId,
+  emptyText,
+  onOpen,
+}: {
+  module?: string;
+  recordId?: string;
+  emptyText: string;
+  onOpen: (id: string) => void;
+}) {
+  const state = useDrafts(module, recordId);
+  return <DraftList state={state} emptyText={emptyText} onOpen={onOpen} />;
+}
+
 export function EmailsRecordCard({
   parentModule,
   recordId,
@@ -78,8 +94,6 @@ export function EmailsRecordCard({
   const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
   const [sent, setSent] = useState(false);
   const [activeTab, setActiveTab] = useState<EmailTabKey>(initialTab);
-
-  const drafts = useDrafts(parentModule, recordId);
 
   const isCustomLoader = loader !== undefined || load !== undefined;
   const effectiveLoader = loader ?? load ?? loadEmailRecordCardFixture;
@@ -293,8 +307,9 @@ export function EmailsRecordCard({
             </ul>
           )
         ) : activeTab === "drafts" ? (
-          <DraftList
-            state={drafts}
+          <RecordDrafts
+            module={parentModule}
+            recordId={recordId}
             emptyText={t("modules.emails.noRecords")}
             onOpen={(draftId) => {
               setSent(false);

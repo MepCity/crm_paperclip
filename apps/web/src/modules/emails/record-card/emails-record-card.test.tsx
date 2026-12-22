@@ -116,6 +116,27 @@ describe("EmailsRecordCard component", () => {
     expect(empty.getAttribute("data-part")).toBe("empty");
   });
 
+  it("asks for the record's drafts only once the Drafts tab is opened", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.pushState({}, "", "/crm/test-org/tab/Contacts/c-1");
+    const draftCalls = () =>
+      fetchMock.mock.calls.filter((call) => String((call as unknown[])[0]).includes("/mail/drafts"));
+    try {
+      render(<EmailsRecordCard parentModule="Contacts" recordId="c-1" />);
+      await act(async () => {});
+      expect(draftCalls()).toHaveLength(0);
+
+      await user.click(screen.getByRole("tab", { name: "Drafts" }));
+      expect(await screen.findByText(EMPTY_STATE_TEXT)).toBeTruthy();
+      expect(draftCalls()).toHaveLength(1);
+    } finally {
+      window.history.pushState({}, "", "/");
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("switches tabs on click with local state and shows empty state in each tab", async () => {
     const user = userEvent.setup();
     const onTabChange = vi.fn();
