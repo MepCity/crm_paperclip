@@ -12,6 +12,7 @@ import {
   type FieldRow,
   filterFieldRows,
   groupAddressRows,
+  isAllowedSettingsModule,
   LEAD_FIELD_LIST_ORDER,
   MODULE_TABS,
   SIDEBAR_MODULES,
@@ -135,13 +136,17 @@ function FieldsScreenBody({
                   >
                     {copy(m)}
                   </span>
-                ) : (
+                ) : isAllowedSettingsModule(m) ? (
                   <Link
                     href={`/crm/${orgSlug}/settings/modules/${encodeURIComponent(m)}/fields`}
                     className="block px-2 py-2 text-sm text-text-muted hover:text-text"
                   >
                     {copy(m)}
                   </Link>
+                ) : (
+                  <span aria-disabled="true" className="block px-2 py-2 text-sm text-text-muted/60">
+                    {copy(m)}
+                  </span>
                 )}
               </li>
             ))}

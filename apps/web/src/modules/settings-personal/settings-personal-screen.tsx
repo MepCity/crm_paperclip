@@ -6,7 +6,7 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { fixturePersonalSettingsPort } from "./fixture-port";
 import { LanguageEditor } from "./language-editor";
-import type { PersonalSettings, PersonalSettingsPort } from "./port";
+import type { PersonalSettings, PersonalSettingsPort, PersonalSettingsUser } from "./port";
 
 const localeRows: [string, keyof PersonalSettings["locale"]][] = [
   ["Language", "language"],
@@ -65,7 +65,7 @@ export function SettingsPersonalScreen({
   user,
   port = fixturePersonalSettingsPort,
 }: {
-  user: { name: string; email: string };
+  user: PersonalSettingsUser;
   port?: PersonalSettingsPort;
 }) {
   const copy = useSettingsLabel();
