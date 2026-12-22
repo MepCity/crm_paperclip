@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { LanguageProvider } from "./client-provider";
-import { useRecordLabel } from "./record-labels";
+import { moduleSuffixLabel, useRecordLabel } from "./record-labels";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -17,6 +17,8 @@ test("translates organize-details, namespace labels and module names in Turkish"
   expect(label("Organize Quotes Details")).toBe("Teklif Detaylarını Düzenle");
   expect(label("Compose Email")).toBe("E-posta Oluştur");
   expect(label("Mails")).toBe("Postalar");
+  expect(moduleSuffixLabel(" - Contacts", label)).toBe(" - Kişiler");
+  expect(moduleSuffixLabel("%", label)).toBe("%");
   expect(label("Customize")).not.toBe("Customize");
   expect(label("Export Quotes")).not.toBe("Export Quotes");
   expect(label("Invoice")).toBe("Fatura");

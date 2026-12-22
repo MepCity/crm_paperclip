@@ -49,6 +49,12 @@ export function useRecordLabel() {
   };
 }
 
+/** A " - Contacts" relation suffix with the module name in the interface language. */
+export function moduleSuffixLabel(suffix: string, recordLabel: (label: string) => string): string {
+  const match = /^(\s*-\s+)(.+)$/.exec(suffix);
+  return match?.[1] && match[2] ? `${match[1]}${recordLabel(match[2])}` : suffix;
+}
+
 export function builtInViewLabel(
   view: Pick<ListView, "name" | "systemDefined" | "isDefault">,
   plural: string,

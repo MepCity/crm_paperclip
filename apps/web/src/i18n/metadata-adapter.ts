@@ -129,7 +129,7 @@ export function createMetadataDisplayAdapter(
             ([_, title]) => title === fallbackTitle,
           )?.[0];
     if (!key) {
-      return fallbackTitle;
+      return (isTr && relationText(fallbackTitle)) || fallbackTitle;
     }
     const builtIn = (english.metadata.relatedLists as Record<string, string>)[key];
     if (!builtIn || fallbackTitle !== builtIn) {

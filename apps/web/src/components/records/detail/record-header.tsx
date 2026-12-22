@@ -14,6 +14,7 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import { useUiLanguage } from "@/i18n/client-provider";
+import { moduleSuffixLabel, useRecordLabel } from "@/i18n/record-labels";
 
 export type RecordCommand = {
   id: string;
@@ -88,6 +89,7 @@ export function RecordHeader({
   titleHref,
   titleSuffix,
 }: RecordHeaderProps) {
+  const recordLabel = useRecordLabel();
   const language = useUiLanguage();
   const inlinePortrait = showPortrait && portraitAppearance === "inline";
   const groups = menuGroups.filter((group) => group.items.length > 0);
@@ -159,7 +161,7 @@ export function RecordHeader({
           )}
           {titleSuffix ? (
             <span className="text-md font-normal text-text" data-record-title-suffix>
-              {titleSuffix}
+              {moduleSuffixLabel(titleSuffix, recordLabel)}
             </span>
           ) : null}
           {subtitle ? (

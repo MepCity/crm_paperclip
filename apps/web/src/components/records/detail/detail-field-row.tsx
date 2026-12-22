@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { moduleSuffixLabel, useRecordLabel } from "@/i18n/record-labels";
 import { isFieldValueEmpty } from "../field-format";
 import { FieldPencil } from "./field-pencil";
 import { FieldValueView } from "./field-value";
@@ -41,6 +42,7 @@ export function DetailFieldRow({
   onEdit,
 }: DetailFieldRowProps) {
   const t = useUiTranslations();
+  const recordLabel = useRecordLabel();
   const adapter = useMetadataDisplayAdapter();
   const inline = useInlineEdit();
   const openCall = useRecordCall();
@@ -162,7 +164,7 @@ export function DetailFieldRow({
             )}
             {(suffix ?? valueSuffix) && !isFieldValueEmpty(field, value) ? (
               <span className="detail-field-value" data-field-suffix style={{ whiteSpace: "pre" }}>
-                {` ${(suffix ?? valueSuffix)?.trimStart()}`}
+                {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}
               </span>
             ) : null}
             {callAction && !isFieldValueEmpty(field, value) ? (

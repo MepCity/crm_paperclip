@@ -158,6 +158,7 @@ describe("MetadataDisplayAdapter", () => {
     expect(adapter.getRelatedListTitle("Leads", "Leads (Converted Leads)")).toBe(
       "Müşteri Adayları (Dönüştürülen Müşteri Adayları)",
     );
+    expect(adapter.getRelatedListTitle("leads", "Leads")).toBe("Müşteri Adayları");
     expect(adapter.getRelatedListTitle("Invitees", "Invitees (Invited Meetings)")).toBe(
       "Davetliler (Davet Edilen Toplantılar)",
     );
