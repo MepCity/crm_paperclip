@@ -6,6 +6,14 @@ import { validateCriteria } from "../records/fixture/query";
 import type { OrgContext } from "../tenancy/types";
 import { isReportDate, isReportGroupable, isReportNumber } from "./report-fields";
 import {
+  isRelatedReportModule,
+  linksTo,
+  MAX_CHILD_RELATIONS,
+  MAX_PARENT_RELATIONS,
+  relatedField,
+  relationKey,
+} from "./report-relations";
+import {
   type AssignmentDefinitionPort,
   type DefinitionCode,
   type DefinitionDependencies,
@@ -38,6 +46,14 @@ const criteriaShape: z.ZodType<Criteria> = z.lazy(() =>
     z.object({ field: text, comparator: text, value: z.json() }).strict(),
   ]),
 ) as never;
+const relationShape = z
+  .object({
+    type: z.enum(["parent", "child"]),
+    module: text.refine(isRelatedReportModule),
+    link: text,
+    include: z.enum(["all", "matching"]),
+  })
+  .strict();
 const report = shell
   .extend({
     columns: z.array(text).min(1).max(100),
@@ -49,6 +65,15 @@ const report = shell
       .refine((list) => new Set(list.map((a) => `${a.function} ${a.field}`)).size === list.length),
     sort: z.object({ field: text, direction }).strict().nullable(),
     folder: z.string().trim().max(100),
+    related: z
+      .array(relationShape)
+      .refine((list) => new Set(list.map(relationKey)).size === list.length)
+      .refine(
+        (list) =>
+          list.filter(({ type }) => type === "parent").length <= MAX_PARENT_RELATIONS &&
+          list.filter(({ type }) => type === "child").length <= MAX_CHILD_RELATIONS,
+      )
+      .optional(),
   })
   .strict();
 const address = z
@@ -95,18 +120,28 @@ export async function validateReportDefinition(
   ctx: OrgContext,
   raw: unknown,
 ) {
-  const input = parse(report, raw);
-  let metadata: Awaited<ReturnType<typeof customization.readEffective>>;
-  try {
-    metadata = await customization.readEffective(ctx.orgId, input.module);
-  } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "not_found")
-      reject("validation");
-    throw error;
+  const { related = [], ...input } = parse(report, raw);
+  const read = async (module: string) => {
+    try {
+      const { fields } = await customization.readEffective(ctx.orgId, module);
+      return new Map(fields.filter((f) => f.lifecycle === "active").map((f) => [f.apiName, f]));
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "not_found")
+        reject("validation");
+      throw error;
+    }
+  };
+  const own = await read(input.module);
+  const fields = new Map(own);
+  for (const relation of related) {
+    const known = await read(relation.module);
+    const [from, to] = relation.type === "parent" ? [own, relation.module] : [known, input.module];
+    if (!linksTo(from.get(relation.link), to)) reject("validation");
+    for (const field of known.values()) {
+      const joined = relatedField(relationKey(relation), field);
+      fields.set(joined.apiName, joined);
+    }
   }
-  const fields = new Map(
-    metadata.fields.filter((f) => f.lifecycle === "active").map((f) => [f.apiName, f]),
-  );
   if (
     new Set(input.columns).size !== input.columns.length ||
     input.columns.some((c) => !fields.has(c))
@@ -132,7 +167,7 @@ export async function validateReportDefinition(
     if (!field || !isReportNumber(field)) reject("validation");
   }
   if (input.sort && !fields.has(input.sort.field)) reject("validation");
-  return input as ReportInput;
+  return { ...input, ...(related.length ? { related } : {}) } as ReportInput;
 }
 
 export function createDefinitionPorts(deps: DefinitionDependencies): {

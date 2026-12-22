@@ -1,0 +1,136 @@
+import type { Criteria, FieldDefinition } from "../records/contract";
+
+/** Record modules a report can be built on, by the record service's API name. */
+export const REPORT_MODULES = [
+  "Leads",
+  "Contacts",
+  "Accounts",
+  "Deals",
+  "Tasks",
+  "Events",
+  "Calls",
+  "Products",
+  "Quotes",
+  "Invoices",
+  "Campaigns",
+  "Cases",
+  "Solutions",
+  "Notes",
+] as const;
+
+/**
+ * Records that join two others, with every link of theirs. They are only offered as related
+ * records, and one that names a record the reader may not see is left out like in a related list.
+ */
+export const REPORT_JOIN_LINKS: Readonly<Record<string, readonly string[]>> = {
+  Campaign_Members: ["Campaign", "Lead", "Contact"],
+  Contact_Roles: ["Deal", "Contact"],
+};
+const RELATED_MODULES: readonly string[] = [...REPORT_MODULES, ...Object.keys(REPORT_JOIN_LINKS)];
+export const isRelatedReportModule = (module: string) => RELATED_MODULES.includes(module);
+
+/** As the reference CRM limits them. */
+export const MAX_PARENT_RELATIONS = 5;
+/** Every further child multiplies the rows of the others. */
+export const MAX_CHILD_RELATIONS = 2;
+
+/** A module one step away from the module of the report (ADR 0021). */
+export interface ReportRelation {
+  /** `parent`: `link` is a lookup of the report's module. `child`: a lookup of `module` to it. */
+  type: "parent" | "child";
+  module: string;
+  link: string;
+  /** `matching` leaves out the records without a related record, `all` keeps them. */
+  include: "all" | "matching";
+}
+
+/** Identity of a relation inside one report; no field name holds `<` or `>`. */
+export const relationKey = ({ type, module, link }: Omit<ReportRelation, "include">) =>
+  type === "parent" ? `${link}>${module}` : `${module}<${link}`;
+const PATH = /^([^.]*[<>][^.]*)\.(.+)$/;
+/** Name of a related field in columns, criteria, grouping, summaries and order. */
+export const relatedPath = (relation: string, field: string) => `${relation}.${field}`;
+export function splitPath(path: string): { relation: string | null; field: string } {
+  const [, relation, field] = PATH.exec(path) ?? [];
+  return relation && field ? { relation, field } : { relation: null, field: path };
+}
+
+/** The field under the name the report uses for it. */
+export const relatedField = <T extends FieldDefinition>(relation: string, field: T): T => ({
+  ...field,
+  apiName: relatedPath(relation, field.apiName),
+});
+
+const targets = (field: FieldDefinition): readonly string[] =>
+  field.dataType === "lookup" && field.lookup
+    ? (field.lookup.modules ?? [field.lookup.module])
+    : [];
+/** Whether these records can be joined through `field`, a field of the module that links. */
+export const linksTo = (field: FieldDefinition | undefined, module: string) =>
+  field !== undefined && targets(field).includes(module);
+
+export interface ReportRelationOption extends Omit<ReportRelation, "include"> {
+  linkField: FieldDefinition;
+}
+/** Every relation of `primary`, from the lookups in the metadata of the modules. */
+export function relationOptions(
+  primary: string,
+  modules: readonly { apiName: string; fields: readonly FieldDefinition[] }[],
+): ReportRelationOption[] {
+  const known = new Set(modules.map((module) => module.apiName));
+  const own = modules.find((module) => module.apiName === primary)?.fields ?? [];
+  return [
+    ...own.flatMap((linkField) =>
+      targets(linkField)
+        .filter((module) => known.has(module) && !REPORT_JOIN_LINKS[module])
+        .map((module) => ({ type: "parent" as const, module, link: linkField.apiName, linkField })),
+    ),
+    ...modules.flatMap(({ apiName, fields }) =>
+      fields
+        .filter((field) => linksTo(field, primary))
+        .map((linkField) => ({
+          type: "child" as const,
+          module: apiName,
+          link: linkField.apiName,
+          linkField,
+        })),
+    ),
+  ];
+}
+
+export const criteriaFields = (criteria: Criteria | null): string[] =>
+  !criteria ? [] : "group" in criteria ? criteria.group.flatMap(criteriaFields) : [criteria.field];
+
+type Referenced = {
+  module: string;
+  columns: readonly string[];
+  criteria: Criteria | null;
+  grouping: readonly { field: string }[];
+  aggregates: readonly { field: string }[];
+  sort: { field: string } | null;
+  related?: readonly ReportRelation[] | undefined;
+};
+/** Every module a report reads. A reader needs all of them. */
+export const reportModules = (report: Pick<Referenced, "module" | "related">): string[] => [
+  ...new Set([report.module, ...(report.related ?? []).map((relation) => relation.module)]),
+];
+/** Every field a report names, wherever it is used, and the links it reads through. */
+export function reportFieldNames(report: Referenced): { module: string; field: string }[] {
+  const related = new Map((report.related ?? []).map((item) => [relationKey(item), item]));
+  return [
+    ...[
+      ...report.columns,
+      ...criteriaFields(report.criteria),
+      ...report.grouping.map((group) => group.field),
+      ...report.aggregates.map((item) => item.field),
+      ...(report.sort ? [report.sort.field] : []),
+    ].map((path) => {
+      const { relation, field } = splitPath(path);
+      return { module: (relation && related.get(relation)?.module) || report.module, field };
+    }),
+    ...[...related.values()].map(({ type, module, link }) => ({
+      module: type === "parent" ? report.module : module,
+      field: link,
+    })),
+  ];
+}
