@@ -6,6 +6,7 @@ import { createCadenceService } from "@crm/core/cadences";
 import { EmailTemplateStore } from "@crm/core/mail";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { createWebformService } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -23,6 +24,8 @@ type Target = {
   instance: string;
   cadence: string;
   journey: string;
+  /** Waits for the member's own decision; only the record it is merged into varies. */
+  submission: string;
   template: string;
 };
 type Probe = {
@@ -40,6 +43,8 @@ const record = (module: string) => (t: Target) => ({ module, recordId: t.record 
 const lead: Probe = { params: record("Leads") };
 const instance = (t: Target) => ({ id: t.journey, instanceId: t.instance });
 
+const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" });
+
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/ad_attribution": {
     GET: lead,
@@ -49,6 +54,17 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/cadences": { GET: lead },
   "v2.1/[module]/[recordId]/journeys": { GET: lead },
   "v2.1/[module]/[recordId]/webform_usage": { GET: lead },
+  "v2.1/webform_submissions/[id]/actions/[action]": {
+    POST: {
+      params: (t) => ({ id: t.submission, action: "merge" }),
+      body: (t) => ({ recordId: t.record, fields: ["Company"] }),
+    },
+  },
+  "v2.2/[module]/[recordId]/links/[related]": {
+    GET: { params: productsOf },
+    POST: { params: productsOf, body: () => ({ ids: ["none"] }) },
+    DELETE: { params: productsOf, body: () => ({ ids: ["none"] }) },
+  },
   "v2.2/[module]/[recordId]": {
     GET: lead,
     PUT: { ...lead, body: () => ({ data: [{ Last_Name: "Probe" }] }) },
@@ -144,6 +160,7 @@ describe("record routes apply record-level access", () => {
     instance: "",
     cadence: "",
     journey: "",
+    submission: "",
     template: "",
   };
   const missing: Target = {
@@ -152,23 +169,27 @@ describe("record routes apply record-level access", () => {
     instance: "",
     cadence: "",
     journey: "",
+    submission: "",
     template: "",
   };
 
   beforeAll(async () => {
     org = await createTestOrganization();
-    restricted = (await addAccessTestMember(org.ctx, { profile: await powerfulProfile() })).headers;
+    const member = await addAccessTestMember(org.ctx, { profile: await powerfulProfile() });
+    restricted = member.headers;
     const lead = await createFixtureRecordService(org.ctx).create("Leads", {
       Last_Name: "Hidden",
       Company: "Probe",
     });
     hidden.record = lead.id;
     Object.assign(hidden, await seedAutomation(lead.id));
+    hidden.submission = await seedSubmission(member.ctx.userId);
     const templates = new EmailTemplateStore(org.ctx);
     const template = await templates.create({ module: "Leads", name: "Probe" });
     await templates.setSharing(template.id, { visibility: "public" });
     hidden.template = template.id;
     Object.assign(missing, {
+      submission: hidden.submission,
       cadence: hidden.cadence,
       journey: hidden.journey,
       template: hidden.template,
@@ -205,6 +226,57 @@ describe("record routes apply record-level access", () => {
     });
     return clone.id;
   }
+
+  /** A submission the member may decide, because its record would be theirs. */
+  async function seedSubmission(ownerId: string) {
+    const forms = createWebformService();
+    const form = await forms.createForm(org.ctx, { name: "Probe", module: "Leads" });
+    await forms.updateDraft(org.ctx, form.id, {
+      fields: ["Last_Name", "Company"].map((name) => ({
+        fieldApiName: name,
+        label: name,
+        required: true,
+        hidden: false,
+      })),
+      settings: {
+        buttonLabel: "Send",
+        ownerKind: "user",
+        ownerRef: ownerId,
+        notifyOwner: false,
+        challenge: false,
+        restrictLocations: false,
+        captureAttribution: false,
+        approval: "all",
+        doubleOptIn: false,
+        acknowledgement: { kind: "message", text: "Thanks" },
+      },
+    });
+    const version = (await forms.publish(org.ctx, form.id)).publishedVersion;
+    if (!version) throw new Error("No published form version");
+    return withOrg(org.ctx, async (tx) => {
+      const [submission] = await tx
+        .insert(schema.webformSubmissions)
+        .values({
+          organizationId: org.ctx.orgId,
+          formId: form.id,
+          versionId: version.id,
+          location: "hosted",
+          outcome: "pending_approval",
+          recordModule: "Leads",
+          payload: { Last_Name: "Probe", Company: "Probe" },
+          clientHash: "probe",
+        })
+        .returning();
+      if (!submission) throw new Error("Seeding failed");
+      return submission.id;
+    });
+  }
+
+  it("lets the member open the submission whose merge is probed", async () => {
+    const key = "v2.1/webform_submissions/[id]";
+    const probe: Probe = { params: (t) => ({ id: t.submission }) };
+    expect((await call(key, "GET", probe, hidden, restricted)).status).toBe(200);
+  });
 
   /** A published cadence and journey, each holding the hidden record. */
   async function seedAutomation(recordId: string) {

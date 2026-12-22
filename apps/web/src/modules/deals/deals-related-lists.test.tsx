@@ -203,12 +203,10 @@ describe("RelatedCardsContainer with Deals card set", () => {
     render(<RelatedCardsContainer relatedLists={dealsRelatedLists} />);
     const cadences = screen.getByRole("region", { name: "Cadences" });
     await user.click(within(cadences).getByRole("button", { name: "Enroll" }));
-    const products = screen.getByRole("region", { name: "Products" });
-    expect(
-      within(products)
-        .getByRole("button", { name: "Add Products" })
-        .getAttribute("data-later-module"),
-    ).toBe("P2");
+    expect(dealsRelatedLists.find((card) => card.id === "products")).toMatchObject({
+      linkedModule: "Products",
+      renderCard: expect.any(Function),
+    });
   });
 
   it("does not render Show More on Notes", () => {

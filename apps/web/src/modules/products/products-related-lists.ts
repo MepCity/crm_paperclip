@@ -5,6 +5,7 @@ import { RelatedQuotesCardBody } from "@/components/records/detail/related-quote
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
@@ -190,13 +191,7 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     targetId: "related-list-invoices",
     emptyStateText: "No records found",
   },
-  // Many-to-many product links are not stored yet, so these lists stay empty.
-  ...["Contacts", "Leads", "Deals", "Accounts"].map((title, index) => ({
-    id: title.toLowerCase(),
-    title,
-    moduleKey: "P2" as const,
-    order: 16 + index,
-    targetId: `related-list-${title.toLowerCase()}`,
-    emptyStateText: english.records.chrome.noRecords,
-  })),
+  ...(["Contacts", "Leads", "Deals", "Accounts"] as const).map((module, index) =>
+    linkedRecordsList("Products", module, 16 + index),
+  ),
 ];

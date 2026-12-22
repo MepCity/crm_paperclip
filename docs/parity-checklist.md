@@ -132,8 +132,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | Filter panel: email operators for blocked addresses | M10 | `list-views.md` › Filter operators by field type |
 | Home components (onboarding and setup steps) | M14 | `app-shell.md` › Home components currently shown |
 | Social card; ad-platform lead sync entries | M15 | `record-detail.md` › Related-list structure and use; `list-views.md` › Actions |
-| Products card | P2 | `record-detail.md` › Related-list structure and use |
-| Cadences card and Enroll to Cadence; Approve Leads and Review History; Voice of the Customer card; Add Kiosk and Create Client Script; applications menu, extensions entry and team-space controls | P3 | `record-detail.md` › Related-list structure and use; `leads.md` › Actions; `app-shell.md` › Actions |
+| Cadences card and Enroll to Cadence; Review History; Voice of the Customer card; Add Kiosk and Create Client Script; applications menu, extensions entry and team-space controls | P3 | `record-detail.md` › Related-list structure and use; `leads.md` › Actions; `app-shell.md` › Actions |
 | Deleting a Lead also deletes its notes and activities; a change of owner can carry the Lead's open activities | M5, M6 | `leads-write-behaviour.md` › A1, A5 |
 | Mandatory-fields form opened by a layout rule during inline edit; duplicate alert on unique fields with its link to the existing record (no unique field is configured today) | M11 | `leads-write-behaviour.md` › A8, A10 |
 | Overwrite and Append choice when a multi-select field is mass updated (Leads has no such field) | with the first module that has one | `leads-write-behaviour.md` › A4 |
@@ -229,7 +228,7 @@ client script M11 and the unresolved Sheet view P3 remain inert.
 
 Interim shared Leads rules: selection toolbar, page-size implementation,
 unobserved create-menu items, filter operators, empty state and additional
-header options. Approve Contacts,
+header options.
 Show custom views as Dropdown and row ellipsis have no handler, following the
 existing shared screen boundary or the explicit delivery scope. Account cells
 use the merged lookup display: names are shown and link to the active Account
@@ -321,8 +320,8 @@ landed after the MEP-355 walk and were verified in their own QA.
   names until the Deals screen definition ships in M4.
 - **Merge:** no note, attachment, or activity transfer and no email notification
   (each belongs to its module).
-- **Approve Contacts:** not observed in reference captures; behaviour unknown; drawn dimmed
-  with "Not available yet". Drafts opens the empty drafts page (nothing creates e-mail drafts yet). Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
+- **Approve Contacts:** not observed in reference captures; opens the web form submissions
+  waiting for approval (ADR 0019 §3.7.1), as for Leads and Cases. Drafts opens the empty drafts page (nothing creates e-mail drafts yet). Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
 - **Shell:** only Home, Leads, Contacts, and Accounts; other tabs arrive with
   their modules.
 - **Database adapter** is not wired (ADR 0002 measurement pending); Contacts runs on

@@ -85,6 +85,11 @@ export interface RelatedListBodyContext {
 
 export interface RelatedListDefinition {
   /** Replaces the whole card (header included); return null or undefined to use the generic card. */
+  /**
+   * The list shows records linked many-to-many to this module: the record page adds the count
+   * and leaves the list out for members who cannot view the module.
+   */
+  linkedModule?: ModuleApiName;
   renderCard?: (
     context: RelatedListBodyContext & { definition: RelatedListDefinition },
   ) => ReactNode;

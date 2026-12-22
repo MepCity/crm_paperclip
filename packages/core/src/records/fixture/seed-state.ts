@@ -42,6 +42,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     sequence: 0,
     deletions: new Map(),
     kanban: seedKanbanViews(userId),
+    links: new Map(),
     events: new Map(),
   };
   const seedContext: FixtureHookContext = {

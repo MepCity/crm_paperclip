@@ -34,7 +34,7 @@ test("list config names the link column, labels and Actions rows for Cases", () 
   const massEmail = casesListPageConfig.inventory?.actions.find((a) => a.id === "mass-email");
   expect(massEmail?.laterModule).toBe("M10");
   const approve = casesListPageConfig.inventory?.actions.find((a) => a.id === "approve");
-  expect(approve?.laterModule).toBe("P3");
+  expect(approve?.laterModule).toBeUndefined();
   const sheet = casesListPageConfig.inventory?.actions.find((a) => a.id === "sheet");
   expect(sheet?.laterModule).toBe("P3");
   const print = casesListPageConfig.inventory?.actions.find((a) => a.id === "print");

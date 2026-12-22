@@ -2,6 +2,7 @@
 
 import { addDays, formatDate, formatNumber, zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
+import { SubmissionsPanel } from "@/components/records/submissions/submissions-panel";
 import { Badge } from "@/components/ui/badge";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -451,6 +452,12 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
             )}
           </>
         )}
+        <section className="p-5 bg-card border border-border rounded-lg flex flex-col gap-3">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t("modules.webforms.submissions.tab")}
+          </h3>
+          <SubmissionsPanel formId={formId} />
+        </section>
       </div>
     </div>
   );

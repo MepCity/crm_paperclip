@@ -103,6 +103,11 @@ export function moduleDraftsPath(orgSlug: string, moduleApiName: string): string
   return moduleTabPath(orgSlug, moduleApiName, "drafts");
 }
 
+/** Web form submissions of a module that wait for approval. */
+export function moduleSubmissionsPath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "submissions");
+}
+
 export function withSearchParams(path: string, params: URLSearchParams): string {
   const query = params.toString();
   return query.length > 0 ? `${path}?${query}` : path;

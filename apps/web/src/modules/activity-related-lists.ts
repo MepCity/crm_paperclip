@@ -29,7 +29,7 @@ export function activityRelatedLists(
       upperControls: [
         { id: "attach", label: english.records.attachments.attach, type: "split-button" },
       ],
-      emptyStateText: "No Attachment",
+      emptyStateText: english.records.chrome.noAttachment,
     },
   ];
 }

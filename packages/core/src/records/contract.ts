@@ -342,6 +342,8 @@ export interface RecordWriteOptions {
   allowEmptyLines?: boolean;
   /** Optional idempotency key for deduplication across retried operations. */
   idempotencyKey?: string;
+  /** The write takes over a reviewed web form submission; its history entry says so. */
+  webformSubmission?: { formName: string };
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;
