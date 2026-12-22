@@ -7,6 +7,7 @@ import type {
   CampaignFilterValue,
   Criteria,
   FieldDefinition,
+  ListQuery,
   ListResult,
   ModuleApiName,
   ModuleMetadata,
