@@ -198,6 +198,52 @@ describe("activity automation", () => {
       ]);
     });
 
+    it("reads e-mail addresses only of members of the organization (P22 #6)", async () => {
+      const repository = createInMemoryMailRepository();
+      await repository.createMailbox({
+        organizationId: ctx.orgId,
+        id: "box",
+        ownerUserId: ctx.userId,
+        provider: "google",
+        status: "connected",
+        credentialRef: "ref",
+        lastSyncAt: null,
+        lastError: null,
+      });
+      const send = outboxReminderMail({
+        repository,
+        queue: new InMemoryJobQueue(createMailJobCatalog()),
+        sender: { send: async () => ({ status: "unknown" as const }) },
+        recordAddressLookup: { findByAddress: async () => [] },
+        canReadRecord: () => true,
+      });
+      const { ctx: elsewhere } = await createTestOrganization();
+      const record = { id: "t1", fields: { Owner: ctx.userId, Subject: "Member check" } };
+      // A user of another organization is no recipient here.
+      expect(
+        await send(ctx, {
+          module: "Tasks",
+          record,
+          to: [{ userId: elsewhere.userId, address: null }],
+          idempotencyKey: "outsider",
+        }),
+      ).toBe("not_sent");
+      const member = await addTestMember(ctx, "member");
+      expect(
+        await send(ctx, {
+          module: "Tasks",
+          record,
+          to: [
+            { userId: member.ctx.userId, address: null },
+            { userId: elsewhere.userId, address: null },
+          ],
+          idempotencyKey: "member",
+        }),
+      ).toBe("queued");
+      const { messages } = await repository.read(ctx.orgId);
+      expect(messages.at(-1)?.to).toEqual([{ address: member.user.email }]);
+    });
+
     it("delivers both reminders of a meeting, each at its own time", async () => {
       const own = async () =>
         (await inbox()).filter((item) => item.subject.title === "Two reminders").length;

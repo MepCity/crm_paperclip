@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import { withOrg } from "../tenancy";
 import { type ActivityAutomationDeps, TITLE_FIELDS } from "./reminders";
@@ -21,10 +21,18 @@ export function outboxReminderMail(
     );
     if (!mailbox) return "not_sent";
     const ids = [owner, ...to.flatMap(({ userId }) => (userId ? [userId] : []))];
+    // P22 #6: addresses only of members of this organization, never of a stray user id.
     const users = await withOrg(ctx, (tx) =>
       tx
         .select({ id: schema.users.id, email: schema.users.email })
         .from(schema.users)
+        .innerJoin(
+          schema.memberships,
+          and(
+            eq(schema.memberships.userId, schema.users.id),
+            eq(schema.memberships.organizationId, ctx.orgId),
+          ),
+        )
         .where(inArray(schema.users.id, ids)),
     );
     const emailOf = new Map(users.map((user) => [user.id, user.email]));
