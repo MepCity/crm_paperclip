@@ -8,8 +8,8 @@ const TABS = [
   { id: "Company Details", path: "company-details" },
   { id: "Fiscal Year" },
   { id: "Domain Mapping" },
-  { id: "Business hours" },
-  { id: "Holidays" },
+  { id: "Business hours", path: "business-hours" },
+  { id: "Holidays", path: "holidays" },
   { id: "Currencies", path: "currencies" },
   { id: "Hierarchy Preference" },
 ] as const satisfies readonly { id: string; path?: string }[];

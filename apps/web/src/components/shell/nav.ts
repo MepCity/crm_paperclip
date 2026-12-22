@@ -60,6 +60,8 @@ export interface NavLink {
 /** Settings links hidden without this administrator permission (ADR 0017 §8). */
 const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]>> = {
   members: "userManagement",
+  "company-details": "userManagement",
+  "calendar-booking": "emailSettings",
   currencies: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
   "workflow-rules": "manageAutomation",
@@ -300,6 +302,10 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["company-details"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/company-details`,
+    alsoActive: (slug) => [
+      `/crm/${slug}/settings/business-hours`,
+      `/crm/${slug}/settings/holidays`,
+    ],
     match: "exact",
     group: "General",
   },

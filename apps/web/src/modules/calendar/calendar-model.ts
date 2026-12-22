@@ -40,7 +40,8 @@ export interface CalendarItem extends CalendarEvent {
   ownerId: string | null;
 }
 
-export interface CalendarPreferences {
+/** A week as people work it. */
+export interface WorkWeek {
   /** Sunday 0 … Saturday 6. */
   weekStartsOn: number;
   /** Working days, Sunday 0 … Saturday 6. */
@@ -50,12 +51,19 @@ export interface CalendarPreferences {
   workEnd: string;
 }
 
+/** What one user chose; the rest of the organization is not affected. */
+export interface CalendarPreferences extends WorkWeek {
+  /** What the calendar shows when it is opened without a choice. */
+  defaultView: CalendarView;
+}
+
 /** As observed in the reference: Monday weeks, 09:00–17:00. The working weekdays are a guess. */
 export const DEFAULT_CALENDAR_PREFERENCES: CalendarPreferences = {
   weekStartsOn: 1,
   workDays: [1, 2, 3, 4, 5],
   workStart: "09:00",
   workEnd: "17:00",
+  defaultView: "day",
 };
 
 export function shiftDate(date: string, view: CalendarView, direction: number): string {
@@ -374,6 +382,7 @@ const isDay = (value: string) => {
 export function parseCalendarLocation(
   params: Readonly<Record<string, string | string[] | undefined>>,
   today: string,
+  defaultView: CalendarView = "day",
 ): CalendarLocation {
   const one = (name: string) => {
     const value = params[name];
@@ -387,7 +396,7 @@ export function parseCalendarLocation(
       ? CALENDAR_KINDS
       : CALENDAR_KINDS.filter((kind) => types.split(",").includes(kind));
   return {
-    view: CALENDAR_VIEWS.includes(view as CalendarView) ? (view as CalendarView) : "day",
+    view: CALENDAR_VIEWS.includes(view as CalendarView) ? (view as CalendarView) : defaultView,
     date: isDay(date) ? date : today,
     mine: one("calendar") !== "all",
     kinds,

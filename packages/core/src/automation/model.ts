@@ -80,7 +80,7 @@ const criteriaSchema = z.object({
   pattern: z.string().min(1).max(500),
 });
 
-const unit = z.enum(["minutes", "hours", "days", "weeks", "months"]);
+const unit = z.enum(["minutes", "hours", "days", "business_days", "weeks", "months"]);
 const amount = z.number().int().min(0).max(1000);
 
 export const triggerSchema = z.discriminatedUnion("kind", [

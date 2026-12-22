@@ -417,5 +417,20 @@
     "none": "Henüz imzanız yok.",
     "help": "Varsayılan imza yazdığınız her yeni iletiye eklenir. İmzalarınızı yalnızca siz görür ve kullanırsınız.",
     "useByDefault": "Yeni iletilere ekle"
+  },
+  "businessHours": {
+    "saved": "Çalışma saatleri kaydedildi.",
+    "help": "Kendi saatlerini seçene kadar herkesin takvimi bu saatlerle başlar. İş akışı kuralları iş günlerini bunlara göre sayar.",
+    "unset": "Çalışma saatleri henüz ayarlanmadı. Kaydedene kadar aşağıdaki değerler yalnızca öneridir."
+  },
+  "holidays": {
+    "help": "Tatiller her takvimde çalışılmayan gün olarak görünür; iş akışı kurallarındaki iş günleri bunları atlar.",
+    "date": "Tarih",
+    "name": "Tatil",
+    "none": "Henüz tatil yok.",
+    "add": "Tatil ekle",
+    "edit": "{name} tatilini düzenle",
+    "remove": "{name} tatilini sil",
+    "removeMessage": "Bu gün yeniden normal çalışma günü olur."
   }
 }

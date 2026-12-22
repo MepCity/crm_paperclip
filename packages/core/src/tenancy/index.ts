@@ -63,6 +63,15 @@ export type {
   Transaction,
 } from "./types";
 export { createInvitationToken, hashInvitationToken, slugInput } from "./validation";
+export {
+  type BusinessHours,
+  deleteHoliday,
+  getWorkCalendar,
+  type Holiday,
+  saveBusinessHours,
+  saveHoliday,
+  type WorkCalendar,
+} from "./work-calendar";
 
 /**
  * Creates an internal system/worker OrgContext for background tasks and intake triggers (ADR 0013 §3).
@@ -320,7 +329,7 @@ export function outsideOrg<T>(work: () => Promise<T>): Promise<T> {
   return orgFrames.exit(work);
 }
 
-async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
+export async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
   const [row] = await tx
     .select({ role: schema.memberships.role })
     .from(schema.memberships)

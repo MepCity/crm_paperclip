@@ -318,7 +318,10 @@
     "dayItems": "{day} etkinlikleri",
     "noOverdue": "Süresi geçmiş etkinlik yok.",
     "notice": "Takvim bildirimi",
-    "settingsFailed": "Takvim ayarları kaydedilemedi. Yeniden deneyin."
+    "settingsFailed": "Takvim ayarları kaydedilemedi. Yeniden deneyin.",
+    "defaultView": "Varsayılan görünüm",
+    "useBusinessHours": "Kuruluşun çalışma saatlerini kullan",
+    "holiday": "{day} · {name}"
   },
   "setup": {
     "setup": "Ayarlar",
@@ -1047,7 +1050,8 @@
     "fromHelp": "İletiler bu hesaptan gider, yanıtlar da ona gelir.",
     "sharingUnavailable": "Paylaşım, kişiler kendi posta hesaplarını bağladığında anlam kazanır; bu CRM'de henüz bu yok.",
     "customUnavailable": "Bu seçim bu CRM'de henüz değiştirilemez.",
-    "accountUnavailable": "Kullanılamıyor: kişisel posta hesabı bağlamak için bu CRM'de kurulu bir posta sağlayıcısı gerekir."
+    "accountUnavailable": "Kullanılamıyor: kişisel posta hesabı bağlamak için bu CRM'de kurulu bir posta sağlayıcısı gerekir.",
+    "bookingUnavailable": "Çalışma saatleri ayarlı, ancak randevu sayfaları bu CRM'de henüz kullanılamıyor."
   },
   "templates": {
     "templates": "Şablonlar",

@@ -417,5 +417,20 @@
     "none": "You have no signature yet.",
     "help": "The default signature is added to every new message you write. Only you see and use your signatures.",
     "useByDefault": "Add to new messages"
+  },
+  "businessHours": {
+    "saved": "Business hours saved.",
+    "help": "Everyone's calendar starts from these hours until they choose their own. Workflow rules count business days with them.",
+    "unset": "Business hours are not set yet. The values below are a suggestion until you save them."
+  },
+  "holidays": {
+    "help": "Holidays show as days off in every calendar, and business days in workflow rules skip them.",
+    "date": "Date",
+    "name": "Holiday",
+    "none": "No holidays yet.",
+    "add": "Add holiday",
+    "edit": "Edit {name}",
+    "remove": "Delete {name}",
+    "removeMessage": "The day becomes a normal working day again."
   }
 }

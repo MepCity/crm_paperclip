@@ -21,7 +21,7 @@ export async function saveOrganizationTimeZoneAction(
   }
   // The zone is saved; date rules that could not be moved still check it when they are due.
   await getAutomation()
-    .zoneChanged(org.orgId)
+    .daysChanged(org.orgId)
     .catch((error) => console.error("Date rules were not moved to the new time zone", error));
   // Every screen of the organization shows times, so all of them are stale now.
   revalidatePath(`/crm/${orgSlug}`, "layout");

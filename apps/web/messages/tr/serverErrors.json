@@ -119,6 +119,9 @@
     "homeCurrencyRate": "Yerel para birimi her zaman etkindir ve kuru her zaman 1'dir.",
     "currencyInactive": "Bu para birimi etkin değil. Başka birini seçin.",
     "signatureNameTaken": "Bu adda bir imzanız zaten var.",
-    "signatureLimit": "En fazla {max} imza tutabilirsiniz."
+    "signatureLimit": "En fazla {max} imza tutabilirsiniz.",
+    "holidayDate": "Geçerli bir tarih girin.",
+    "holidayTaken": "Bu gün zaten tatil.",
+    "holidayLimit": "En fazla {max} tatil tutulabilir."
   }
 }

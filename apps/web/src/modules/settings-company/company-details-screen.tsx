@@ -31,6 +31,12 @@ const tabs = [
   "Currencies",
   "Hierarchy Preference",
 ];
+const TAB_PATHS: Readonly<Record<string, string>> = {
+  "Company Details": "company-details",
+  "Business hours": "business-hours",
+  Holidays: "holidays",
+  Currencies: "currencies",
+};
 
 export function CompanyDetailsScreen({
   orgSlug,
@@ -83,10 +89,10 @@ export function CompanyDetailsScreen({
         className="flex flex-wrap gap-4 border-b border-border px-6"
       >
         {tabs.map((tab) =>
-          tab === "Company Details" || tab === "Currencies" ? (
+          tab in TAB_PATHS ? (
             <Link
               key={tab}
-              href={`/crm/${orgSlug}/settings/${tab === "Currencies" ? "currencies" : "company-details"}`}
+              href={`/crm/${orgSlug}/settings/${TAB_PATHS[tab]}`}
               aria-current={tab === "Company Details" ? "page" : undefined}
               className={`py-4 text-md ${tab === "Company Details" ? "border-b-2 border-primary font-semibold text-text" : "text-text-muted"}`}
             >

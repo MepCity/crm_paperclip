@@ -62,7 +62,7 @@ describe("CalendarBookingScreen", () => {
     });
     await user.click(configureButton);
 
-    expect(routerMock.push).toHaveBeenCalledWith("/crm/acme/settings");
+    expect(routerMock.push).toHaveBeenCalledWith("/crm/acme/settings/business-hours");
   });
 
   it("calls custom onConfigure callback when provided", async () => {
@@ -78,5 +78,11 @@ describe("CalendarBookingScreen", () => {
 
     expect(onConfigure).toHaveBeenCalledTimes(1);
     expect(routerMock.push).not.toHaveBeenCalled();
+  });
+
+  it("says that booking pages are unavailable once business hours are set", () => {
+    render(<CalendarBookingScreen orgSlug="acme" hasBusinessHours />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/booking pages are not available in this CRM yet/)).toBeTruthy();
   });
 });

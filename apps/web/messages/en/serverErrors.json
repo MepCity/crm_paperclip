@@ -119,6 +119,9 @@
     "homeCurrencyRate": "The home currency is always active and its rate is always 1.",
     "currencyInactive": "This currency is not active. Choose another one.",
     "signatureNameTaken": "You already have a signature with this name.",
-    "signatureLimit": "You can keep at most {max} signatures."
+    "signatureLimit": "You can keep at most {max} signatures.",
+    "holidayDate": "Enter a valid date.",
+    "holidayTaken": "This day is already a holiday.",
+    "holidayLimit": "At most {max} holidays can be kept."
   }
 }
