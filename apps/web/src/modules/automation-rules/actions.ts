@@ -19,7 +19,6 @@ async function managed<T>(
 ): Promise<RuleResult<T>> {
   const ctx = await requireOrgContext(orgSlug);
   try {
-    await requireActionPermission(ctx, { admin: "manageAutomation" });
     return { ok: true, value: await work(ctx) };
   } catch (error) {
     // By code: the rules may have been set up by another copy of the error classes.
@@ -41,10 +40,10 @@ export async function saveWorkflowRule(
   input: WorkflowRuleInput,
   existing?: Existing,
 ): Promise<RuleResult<string>> {
-  return managed(
-    orgSlug,
-    async (ctx) => (await getAutomationRules().saveWorkflow(ctx, input, existing)).id,
-  );
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return (await getAutomationRules().saveWorkflow(ctx, input, existing)).id;
+  });
 }
 
 export async function saveAssignmentRule(
@@ -52,10 +51,10 @@ export async function saveAssignmentRule(
   input: AssignmentRuleInput,
   existing?: Existing,
 ): Promise<RuleResult<string>> {
-  return managed(
-    orgSlug,
-    async (ctx) => (await getAutomationRules().saveAssignment(ctx, input, existing)).id,
-  );
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return (await getAutomationRules().saveAssignment(ctx, input, existing)).id;
+  });
 }
 
 export async function setRuleActive(
@@ -64,7 +63,10 @@ export async function setRuleActive(
   id: string,
   active: boolean,
 ): Promise<RuleResult<void>> {
-  return managed(orgSlug, (ctx) => getAutomationRules().setActive(ctx, kind, id, active));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getAutomationRules().setActive(ctx, kind, id, active);
+  });
 }
 
 export async function deleteRule(
@@ -72,7 +74,10 @@ export async function deleteRule(
   kind: RuleKind,
   id: string,
 ): Promise<RuleResult<void>> {
-  return managed(orgSlug, (ctx) => getAutomationRules().remove(ctx, kind, id));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getAutomationRules().remove(ctx, kind, id);
+  });
 }
 
 export async function cloneRule(
@@ -81,7 +86,10 @@ export async function cloneRule(
   id: string,
   copyName: string,
 ): Promise<RuleResult<string>> {
-  return managed(orgSlug, (ctx) => getAutomationRules().clone(ctx, kind, id, copyName));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getAutomationRules().clone(ctx, kind, id, copyName);
+  });
 }
 
 export async function reorderRules(
@@ -89,19 +97,28 @@ export async function reorderRules(
   module: string,
   ids: readonly string[],
 ): Promise<RuleResult<void>> {
-  return managed(orgSlug, (ctx) => getAutomationRules().reorder(ctx, module, ids));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getAutomationRules().reorder(ctx, module, ids);
+  });
 }
 
 export async function setWebhookDelivery(
   orgSlug: string,
   enabled: boolean,
 ): Promise<RuleResult<void>> {
-  return managed(orgSlug, (ctx) => getAutomationRules().setWebhooksEnabled(ctx, enabled));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getAutomationRules().setWebhooksEnabled(ctx, enabled);
+  });
 }
 
 export async function loadRuns(
   orgSlug: string,
   ruleId: string,
 ): Promise<RuleResult<AutomationRun[]>> {
-  return managed(orgSlug, (ctx) => getAutomationRules().runs(ctx, ruleId));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getAutomationRules().runs(ctx, ruleId);
+  });
 }
