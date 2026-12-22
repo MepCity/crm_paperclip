@@ -362,4 +362,23 @@ describe("convertLead related data", () => {
       service.create("Tasks", { Subject: "Late", Who_Id: ref("Leads", lead.id) }),
     ).rejects.toThrow(message);
   });
+  it("records the days the lead took to convert on the lead and the new deal", async () => {
+    let now = new Date("2026-12-01T09:00:00.000Z");
+    const service = make({ now: () => now });
+    const lead = await service.create("Leads", { Last_Name: "Slow", Company: "Slow Co" });
+    now = new Date("2026-12-06T15:00:00.000Z");
+    const result = await service.convertLead(lead.id, {
+      account: { create: {} },
+      contact: { create: {} },
+      deal: {
+        create: { Deal_Name: "Slow deal", Closing_Date: "2027-01-10", Stage: "Qualification" },
+      },
+    });
+    expect((await service.get("Leads", lead.id)).fields.Lead_Conversion_Time).toBe(5);
+    const deal = await service.get("Deals", result.dealId as string);
+    expect(deal.fields.Lead_Conversion_Time).toBe(5);
+    expect(deal.fields.Overall_Sales_Duration).toBe(
+      (deal.fields.Sales_Cycle_Duration as number) + 5,
+    );
+  });
 });

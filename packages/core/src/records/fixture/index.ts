@@ -90,6 +90,7 @@ import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
 import { createFixtureCustomViews, type ViewViewer } from "./custom-views";
+import { calendarDays } from "./deals/history";
 import { deferredService } from "./deferred-service";
 import {
   automaticMaster,
@@ -1927,6 +1928,9 @@ export function createFixtureRecordService(
         assertNotConverted(lead);
         assertWritable(lead);
         const stamp = clock().toISOString();
+        const created = lead.fields.Created_Time;
+        const conversionDays =
+          typeof created === "string" ? Math.max(0, calendarDays(created, stamp)) : null;
         const refs: Record<string, FieldValue> = {};
         const ids: Record<string, string | null> = {};
         let account: FieldValue | undefined;
@@ -1978,6 +1982,14 @@ export function createFixtureRecordService(
               bundle.metadata.fields,
             );
             record = insertRecord(module, normalized);
+            if (module === "Deals" && conversionDays !== null) {
+              // The deal remembers how long its lead took (its sales summary adds it up).
+              record = {
+                ...record,
+                fields: { ...record.fields, Lead_Conversion_Time: conversionDays },
+              };
+              moduleState.records.set(record.id, record);
+            }
             const raw = moduleState.records.get(record.id) ?? record;
             observed.push({ module, kind: "create", record: raw, previous: undefined });
           }
@@ -2014,6 +2026,7 @@ export function createFixtureRecordService(
             ...refs,
             Converted__s: true,
             Converted_Date_Time: stamp,
+            ...(conversionDays === null ? {} : { Lead_Conversion_Time: conversionDays }),
             Modified_By: ctx.userId,
             Modified_Time: stamp,
           },
