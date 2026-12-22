@@ -303,11 +303,10 @@ not evidence of reference CRM behavior and must not determine screen parity.
   120 and no picklist property. Contacts and Accounts share the exported 248-country
   and 3,954-state catalogs. Country-to-state dependency behavior remains unobserved;
   no dependency constraint is inferred. Seed address values remain null.
-- Unsubscribed Mode deliberately publishes 3 of 4 options, in spec order. The
-  fourth contains a forbidden product name and cannot enter this repository.
-  Unsubscribed_Mode/Unsubscribed_Time are system-managed and seeded null.
-  Contacts publishes the fourth Unsubscribed_Mode stored value under neutral
-  wording (`reference CRM campaigns`) so the picklist inventory stays complete.
+- Unsubscribed Mode publishes all four options on Leads and Contacts. The fourth
+  carries a product name in the export and is published under neutral wording
+  (`Campaigns`). Unsubscribed_Mode/Unsubscribed_Time are system-managed and seeded
+  null.
 - Mailing Labels selects five columns absent from Leads field metadata:
   `Old_Street`, `Old_City`, `Old_State`, `Old_Country`, `Old_Zip_Code`. They are
   not published. The captured table shows Salutation, Lead Name and Company
