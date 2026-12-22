@@ -333,7 +333,9 @@
     "none": "None",
     "channel": "Delivery channel",
     "channels": {
-      "EMAIL": "Email"
+      "EMAIL": "Email",
+      "POPUP": "Pop-up",
+      "EMAILANDPOPUP": "Email and pop-up"
     }
   },
   "utilities": {
@@ -663,5 +665,99 @@
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",
     "undoFailed": "The import could not be undone.",
     "detailsCounts": "Counts"
+  },
+  "reminder": {
+    "when": "Remind",
+    "time": "Time",
+    "repeat": "Repeat reminder",
+    "notify": "Notify by",
+    "onDue": "On the due date",
+    "daysBeforeDue": "{count, plural, one {# day before} other {# days before}}",
+    "onDate": "On a chosen date",
+    "atStart": "At start",
+    "daysText": "{count, plural, =0 {On the due date} one {# day before} other {# days before}}, {time}",
+    "minutesBefore": "{count, plural, one {# minute before} other {# minutes before}}",
+    "hoursBefore": "{count, plural, one {# hour before} other {# hours before}}",
+    "daysBefore": "{count, plural, one {# day before} other {# days before}}",
+    "repeats": {
+      "NONE": "Once",
+      "DAILY": "Every day",
+      "WEEKLY": "Every week",
+      "MONTHLY": "Every month",
+      "YEARLY": "Every year"
+    },
+    "actions": {
+      "POPUP": "Pop-up",
+      "EMAIL": "Email",
+      "EMAILANDPOPUP": "Email and pop-up"
+    }
+  },
+  "repeat": {
+    "frequency": "Repeats",
+    "frequencies": {
+      "DAILY": "Daily",
+      "WEEKLY": "Weekly",
+      "MONTHLY": "Monthly",
+      "YEARLY": "Yearly"
+    },
+    "interval": {
+      "DAILY": "Every how many days",
+      "WEEKLY": "Every how many weeks",
+      "MONTHLY": "Every how many months",
+      "YEARLY": "Every how many years"
+    },
+    "every": {
+      "DAILY": "{count, plural, one {Every day} other {Every # days}}",
+      "WEEKLY": "{count, plural, one {Every week} other {Every # weeks}}",
+      "MONTHLY": "{count, plural, one {Every month} other {Every # months}}",
+      "YEARLY": "{count, plural, one {Every year} other {Every # years}}"
+    },
+    "onDays": "On",
+    "days": {
+      "MO": "Monday",
+      "TU": "Tuesday",
+      "WE": "Wednesday",
+      "TH": "Thursday",
+      "FR": "Friday",
+      "SA": "Saturday",
+      "SU": "Sunday"
+    },
+    "monthly": {
+      "same": "Same day as the activity",
+      "day": "Day of the month",
+      "last": "Last day of the month",
+      "weekday": "A weekday of the month"
+    },
+    "nthLabel": "Week",
+    "weekday": "Weekday",
+    "nth": {
+      "1": "First",
+      "2": "Second",
+      "3": "Third",
+      "4": "Fourth",
+      "-1": "Last"
+    },
+    "onDay": "on day {day}",
+    "onLastDay": "on the last day of the month",
+    "onNth": "{nth} {day}",
+    "ends": "Ends",
+    "end": {
+      "never": "Never",
+      "count": "After a number of times",
+      "until": "On a date"
+    },
+    "countLabel": "Number of times",
+    "untilLabel": "Last date",
+    "countText": "{count, plural, one {# time} other {# times}}",
+    "untilText": "until {date}"
+  },
+  "series": {
+    "editTitle": "Edit repeating activity",
+    "editMessage": "This activity repeats. Apply the changes to which ones?",
+    "deleteTitle": "Delete repeating activity",
+    "deleteMessage": "This activity repeats. Which ones do you want to delete?",
+    "onlyThis": "Only this one",
+    "thisAndLater": "This and the later ones",
+    "partial": "This one was saved, but the later ones could not all be changed."
   }
 }

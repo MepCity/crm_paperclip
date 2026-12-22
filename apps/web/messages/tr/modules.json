@@ -1393,7 +1393,16 @@
       "actionPause": "Duraklat",
       "actionResume": "Devam Ettir",
       "actionUnenroll": "Kaydı İptal Et",
-      "enroll": "Kaydet"
+      "enroll": "Kaydet",
+      "steps": "Adımlar",
+      "stepDone": "Yapıldı",
+      "stepSkipped": "Atlandı",
+      "stepEmailNotSent": "Gönderilmedi",
+      "stepFailed": "Başarısız",
+      "stepNext": "Zamanı: {date}",
+      "stepWaiting": "Bekliyor",
+      "openTask": "Görevi aç",
+      "openCall": "Aramayı aç"
     },
     "reports": {
       "title": "Cadence Raporları",
@@ -1423,7 +1432,53 @@
       "colReplies": "Yanıtlar",
       "colTasks": "Oluşturulan Görev",
       "colCalls": "Oluşturulan Arama",
-      "noMetrics": "Bu dönem için kaydedilmiş eylem metriği bulunmuyor."
+      "noMetrics": "Bu dönem için kaydedilmiş eylem metriği bulunmuyor.",
+      "colFailed": "Başarısız",
+      "colDetails": "Ayrıntılar",
+      "colCompleted": "Tamamlandı",
+      "emailsNotSent": "Gönderilmedi"
+    },
+    "reasons": {
+      "manual_unenroll": "Kullanıcı çıkardı",
+      "reply": "Yanıt alındı",
+      "meeting_booked": "Toplantı planlandı",
+      "field_condition": "Alan koşulu sağlandı",
+      "record_deleted": "Kayıt silindi",
+      "record_missing": "Kayıt artık yok",
+      "lead_converted": "Müşteri adayı dönüştürüldü",
+      "step_failed": "Bir adım başarısız oldu",
+      "no_mail_account": "Posta hesabı yok",
+      "missing_email": "E-posta adresi yok",
+      "missing_mailbox_address": "Gönderen adresi yok",
+      "actor_lost_access": "Kaydeden kullanıcı erişimini yitirdi",
+      "other": "Diğer"
+    },
+    "jobs": {
+      "title": "Zamanlanmış işler",
+      "description": "Zamanını bekleyen cadence adımları, journey beklemeleri, hatırlatmalar ve yinelenen aktiviteler ile başarısız olanlar.",
+      "waiting": "Bekleyen",
+      "running": "Çalışan",
+      "failed": "Başarısız",
+      "noFailures": "Başarısız iş yok.",
+      "colWork": "İş",
+      "colReason": "Neden",
+      "colAttempts": "Deneme",
+      "colTime": "Başarısız olduğu zaman",
+      "link": "Zamanlanmış işler",
+      "loadError": "Zamanlanmış işler yüklenemedi.",
+      "kinds": {
+        "cadence_step": "Cadence adımı",
+        "journey_action": "Journey eylemi",
+        "activity_reminder": "Hatırlatma",
+        "activity_series": "Yinelenen aktivite",
+        "other": "Diğer"
+      },
+      "errors": {
+        "transient": "Geçici bir hata sınıra kadar yinelendi",
+        "lease_expired": "Sunucu iş sırasında durdu",
+        "delivery_unknown": "İşin yapılıp yapılmadığı bilinmiyor",
+        "other": "Beklenmeyen hata"
+      }
     }
   },
   "journeys": {
