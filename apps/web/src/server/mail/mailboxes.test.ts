@@ -88,7 +88,7 @@ const makeBox = (
   ...overrides,
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("APP_URL", "http://localhost:3000");
   vi.stubEnv("DATABASE_URL", "postgres://localhost/example");
   vi.stubEnv("APP_SECRET", "x".repeat(40));
@@ -99,6 +99,11 @@ beforeEach(() => {
     name: "User Example",
   };
   mockMembers = [];
+  // No account exists until somebody connects one.
+  const { repository } = await getMailState(ctx);
+  if ((await repository.read(ctx.orgId)).mailboxes.length === 0) {
+    await repository.createMailbox(makeBox({ id: "mailbox-demo" }));
+  }
 });
 
 afterEach(() => {

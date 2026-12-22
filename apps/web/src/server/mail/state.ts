@@ -1,14 +1,21 @@
 import type { OrgContext } from "@crm/core";
 import { InMemoryJobQueue } from "@crm/core/jobs";
 import { createMailJobCatalog } from "@crm/core/mail/outbox";
+import { createInMemoryMailRepository } from "@crm/core/mail/repository";
 import { createMailSeed } from "./seed";
 
 /** Ephemeral staging state only. No worker consumes this queue and no provider is connected. */
 export async function createMailState(
   ctx: OrgContext,
-  options: { includeMessages?: boolean } = {},
+  options: { includeMessages?: boolean; demoMailbox?: boolean } = {},
 ) {
-  const seed = await createMailSeed(ctx, { includeMessages: options.includeMessages ?? false });
+  const seed =
+    options.demoMailbox === false
+      ? {
+          repository: createInMemoryMailRepository(),
+          content: new Map<string, { body: string; unread: boolean }>(),
+        }
+      : await createMailSeed(ctx, { includeMessages: options.includeMessages ?? false });
   let tail = Promise.resolve();
   return {
     ...seed,
@@ -35,7 +42,8 @@ const states = new Map<string, ReturnType<typeof createMailState>>();
 export function getMailState(ctx: OrgContext) {
   let state = states.get(ctx.orgId);
   if (!state) {
-    state = createMailState(ctx);
+    // Nobody has connected an account, so none is shown; the seed is for tests.
+    state = createMailState(ctx, { demoMailbox: false });
     states.set(ctx.orgId, state);
     void state.catch(() => states.delete(ctx.orgId));
   }

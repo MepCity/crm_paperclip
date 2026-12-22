@@ -27,7 +27,8 @@ export type ErrorCode =
   | "invalid_match_field"
   | "export_too_large"
   | "field_not_allowed"
-  | "not_undoable";
+  | "not_undoable"
+  | "mail_not_connected";
 
 /** Messages per input field, keyed by the field's name in the service input. */
 export type FieldErrors = Record<string, string[]>;
