@@ -363,7 +363,10 @@
     "Excise_Duty": "Excise Duty",
     "Sales_Commission": "Sales Commission",
     "Invoice_Owner": "Invoice Owner",
-    "Invoiced_Items": "Invoiced Items"
+    "Invoiced_Items": "Invoiced Items",
+    "List_Price": "List Price",
+    "Closed_Time": "Closed Time",
+    "Send_Notification_Email": "Send Notification Email"
   },
   "sections": {
     "Lead Information": "Lead Information",

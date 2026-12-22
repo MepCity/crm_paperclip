@@ -125,6 +125,8 @@ describe("MetadataDisplayAdapter", () => {
   it("names related-module filters in Turkish, including Child (Relation) pairs", () => {
     const adapter = createMetadataDisplayAdapter(translator("tr"), "tr");
     expect(adapter.getNamedLabel("Notes")).toBe("Notlar");
+    expect(adapter.getNamedLabel("Closed Time")).toBe("Kapanma Zamanı");
+    expect(adapter.getNamedLabel("List Price")).toBe("Liste Fiyatı");
     expect(adapter.getNamedLabel("Calls")).toBe("Aramalar");
     expect(adapter.getNamedLabel("Accounts (Connected Records)")).toBe("Firmalar (Bağlı Kayıtlar)");
     expect(adapter.getNamedLabel("Lead Product Relation (Products)")).toBe(

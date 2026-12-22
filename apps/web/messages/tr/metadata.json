@@ -363,7 +363,10 @@
     "Excise_Duty": "Tüketim Vergisi",
     "Sales_Commission": "Satış Komisyonu",
     "Invoice_Owner": "Fatura Sahibi",
-    "Invoiced_Items": "Faturalanan Ürünler"
+    "Invoiced_Items": "Faturalanan Ürünler",
+    "List_Price": "Liste Fiyatı",
+    "Closed_Time": "Kapanma Zamanı",
+    "Send_Notification_Email": "Bildirim E-postası Gönder"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
