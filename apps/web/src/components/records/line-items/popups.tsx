@@ -9,6 +9,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import { currencySymbol } from "@/lib/records/record-format";
 import { formatMoney } from "./money";
 
 interface DraftPopupProps<T> {
@@ -79,6 +80,7 @@ export interface DiscountPopupProps extends DiscountChoice {
 /** Discount popup: percent or amount (ADR 0016 §3). */
 export function DiscountPopup({ label, mode, value, ...rest }: DiscountPopupProps) {
   const t = useUiTranslations();
+  const unit = currencySymbol(useFormat());
   return (
     <DraftPopup<DiscountChoice> label={label} value={{ mode, value }} {...rest}>
       {(draft, setDraft) => (
@@ -98,7 +100,7 @@ export function DiscountPopup({ label, mode, value, ...rest }: DiscountPopupProp
                 />
                 {option === "percent"
                   ? t("recordUi.lineItems.percent")
-                  : t("recordUi.lineItems.amountTl")}
+                  : t("recordUi.lineItems.amountIn", { unit })}
               </label>
             ))}
           </div>

@@ -95,7 +95,7 @@
     "popupType": "{label} type",
     "popupValue": "{label} value",
     "percent": "Percent (%)",
-    "amountTl": "Amount (TL)",
+    "amountIn": "Amount ({unit})",
     "searchProduct": "Search product",
     "noProducts": "No active products found",
     "atLeastOne": "Add at least one line item.",

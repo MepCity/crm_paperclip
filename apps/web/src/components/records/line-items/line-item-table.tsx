@@ -5,6 +5,7 @@ import { LINE_ITEM_DECIMALS } from "@crm/core/records/line-items";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { currencySymbol } from "@/lib/records/record-format";
 import { formatMoney } from "./money";
 import "./line-items.css";
 
@@ -21,12 +22,13 @@ export interface LineItemTableProps {
   };
 }
 
-const UNIT = "(TL)";
 const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** Read-only variant for detail pages. Server values are shown as stored. */
 export function LineItemTable({ title, items, totals }: LineItemTableProps) {
   const format = useFormat();
+  // Documents are kept in the home currency (ADR 0016 §5).
+  const unit = `(${currencySymbol(format)})`;
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
   return (
@@ -38,19 +40,19 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
             <th className="line-items__col-product">{t("records.print.productName")}</th>
             <th className="line-items__num">{t("records.print.quantity")}</th>
             <th className="line-items__num">
-              {t("records.print.listPrice")} {UNIT}
+              {t("records.print.listPrice")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.convert.amount")} {UNIT}
+              {t("records.convert.amount")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.print.discount")} {UNIT}
+              {t("records.print.discount")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.print.tax")} {UNIT}
+              {t("records.print.tax")} {unit}
             </th>
             <th className="line-items__num">
-              {t("records.print.total")} {UNIT}
+              {t("records.print.total")} {unit}
             </th>
           </tr>
         </thead>
@@ -78,31 +80,31 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
       <dl className="line-items__totals" aria-label={t("recordUi.lineItems.totals")}>
         <div>
           <dt>
-            {t("records.print.subTotal")} {UNIT}
+            {t("records.print.subTotal")} {unit}
           </dt>
           <dd data-total="sub">{formatMoney(num(totals.Sub_Total), format)}</dd>
         </div>
         <div>
           <dt>
-            {t("records.print.discount")} {UNIT}
+            {t("records.print.discount")} {unit}
           </dt>
           <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
         </div>
         <div>
           <dt>
-            {t("records.print.tax")} {UNIT}
+            {t("records.print.tax")} {unit}
           </dt>
           <dd data-total="tax">{formatMoney(num(totals.Tax) ?? 0, format)}</dd>
         </div>
         <div>
           <dt>
-            {t("records.print.adjustment")} {UNIT}
+            {t("records.print.adjustment")} {unit}
           </dt>
           <dd data-total="adjustment">{formatMoney(num(totals.Adjustment) ?? 0, format)}</dd>
         </div>
         <div className="line-items__grand">
           <dt>
-            {t("records.print.grandTotal")} {UNIT}
+            {t("records.print.grandTotal")} {unit}
           </dt>
           <dd data-total="grand">{formatMoney(num(totals.Grand_Total), format)}</dd>
         </div>
