@@ -140,8 +140,14 @@ test("record controls retain measured geometry and never cover the page footer",
     expect(topBox?.height).toBe(37);
     expect((topBox?.y ?? 0) + (topBox?.height ?? 0)).toBeLessThanOrEqual((footerBox?.y ?? 0) - 16);
     const lastCard = page.locator("[data-related-cards-container] > [data-related-card]").last();
-    const lastCardBox = await lastCard.boundingBox();
-    expect(topBox?.y).toBeGreaterThanOrEqual((lastCardBox?.y ?? 0) + (lastCardBox?.height ?? 0));
+    // Related cards grow while their records arrive, so measure at the bottom of the settled page.
+    await expect(async () => {
+      await footer.scrollIntoViewIfNeeded();
+      const settledTop = await top.boundingBox();
+      const lastCardBox = await lastCard.boundingBox();
+      if (!settledTop || !lastCardBox) throw new Error("No layout");
+      expect(settledTop.y).toBeGreaterThanOrEqual(lastCardBox.y + lastCardBox.height);
+    }).toPass({ timeout: 15_000 });
     if (module === "Leads")
       await page.screenshot({ path: test.info().outputPath("record-buttons.png") });
     await page.goto(moduleCreatePath(org.slug, module));
