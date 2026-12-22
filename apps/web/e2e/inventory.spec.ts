@@ -30,7 +30,9 @@ async function pickFirst(page: Page, field: string): Promise<string> {
   const name = await dialog.getByRole("radio").first().getAttribute("aria-label");
   if (!name) throw new Error(`No record offered for ${field}`);
   await dialog.getByRole("row", { name }).click();
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  // The account window takes the row itself; the general one asks to confirm it.
+  const done = dialog.getByRole("button", { name: "Done", exact: true });
+  if (field !== "Account Name") await done.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   return name;
 }

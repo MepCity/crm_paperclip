@@ -5,6 +5,7 @@ import { buildAccessSnapshot, standardPermissions } from "../access";
 import type { OrgContext } from "../tenancy/types";
 import type { RecordInput } from "./contract";
 import { createFixtureRecordService } from "./fixture";
+import { fixtureModules } from "./fixture/registry";
 
 const context = (over: Partial<OrgContext> = {}): OrgContext => ({
   orgId: randomUUID(),
@@ -357,5 +358,18 @@ describe("price books", () => {
     await expect(book(make(), { Pricing_Details } as RecordInput)).rejects.toMatchObject({
       fieldErrors: { [`Pricing_Details${key}`]: [expect.any(String)] },
     });
+  });
+});
+
+describe("seeded records", () => {
+  it("hold only fields of their module", () => {
+    for (const [module, bundle] of Object.entries(fixtureModules)) {
+      const known = new Set(bundle.metadata.fields.map((field) => field.apiName));
+      for (const { fields } of bundle.generateSeed(new Date("2026-01-01T00:00:00Z")))
+        expect(
+          Object.keys(fields).filter((name) => name !== "id" && !known.has(name)),
+          module,
+        ).toEqual([]);
+    }
   });
 });

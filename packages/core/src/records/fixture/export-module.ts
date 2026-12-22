@@ -26,7 +26,7 @@ export function buildExportModule(
   names: { apiName: string; singularLabel: string; pluralLabel: string },
   businessCardFields: readonly string[] = [],
 ) {
-  const picklists: Record<string, readonly PicklistOption[]> = {
+  const offered: Record<string, readonly PicklistOption[]> = {
     ...table.picklists,
     Country: accountsPicklists.Billing_Country ?? [],
     State: accountsPicklists.Billing_State ?? [],
@@ -37,6 +37,10 @@ export function buildExportModule(
     Tax: taxOptions,
     Header_Tax: taxOptions,
   };
+  // Seeds walk these lists, so a list without a field would give records an unknown value.
+  const picklists = Object.fromEntries(
+    Object.entries(offered).filter(([name]) => table.fields.some((f) => f.apiName === name)),
+  );
   const metadata: ModuleMetadata = {
     ...names,
     businessCardFields,
