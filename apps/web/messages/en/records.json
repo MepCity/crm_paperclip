@@ -375,6 +375,11 @@
       "EMAILANDPOPUP": "Email and pop-up"
     }
   },
+  "noteScope": {
+    "label": "Notes to show",
+    "all": "All Modules",
+    "accounts": "Only Accounts"
+  },
   "utilities": {
     "addANote": "Add a note",
     "recentLast": "Recent Last",
@@ -501,8 +506,7 @@
     "editMemberStatus": "Edit Member Status",
     "memberStatus": "Member Status",
     "removeCampaign": "Remove Campaign",
-    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?",
-    "showAllNotes": "Show all Notes"
+    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?"
   },
   "transfer": {
     "recordId": "Record Id",

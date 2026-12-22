@@ -375,6 +375,11 @@
       "EMAILANDPOPUP": "E-posta ve açılır bildirim"
     }
   },
+  "noteScope": {
+    "label": "Gösterilecek notlar",
+    "all": "Tüm Modüller",
+    "accounts": "Yalnızca Firmalar"
+  },
   "utilities": {
     "addANote": "Bir not ekleyin",
     "recentLast": "En Son Sonra",
@@ -501,8 +506,7 @@
     "editMemberStatus": "Üye Durumunu Düzenle",
     "memberStatus": "Üye Durumu",
     "removeCampaign": "Kampanyayı Kaldır",
-    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?",
-    "showAllNotes": "Tüm Notları göster"
+    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?"
   },
   "transfer": {
     "recordId": "Kayıt Id",

@@ -18,7 +18,7 @@ import {
 import { Button, type ButtonProps } from "./button";
 import { laterModuleProps, type ModuleKey, useLaterModule } from "./later-module";
 
-export { MenuTrigger };
+export { MenuSection, MenuTrigger };
 
 /**
  * `openSubmenu` receives the key of the submenu trigger node, which the collection generates
