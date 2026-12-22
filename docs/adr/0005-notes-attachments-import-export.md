@@ -316,6 +316,10 @@ text. `Created_Time` and `Modified_Time` are importable and travel through
 `RecordWriteOptions.sourceTimes` (ISO 8601 UTC, validated); Created By and Modified By remain
 managed. Each row is counted once in `counts`, and exports write picklists as display labels.
 
+Export offers every visible field plus Salutation, First Name and Last Name of Leads and Contacts.
+Those three are form-only in metadata (pages show Full Name); without them an export could not be
+imported again, because Last Name is required and a joined name cannot be split safely.
+
 Third CSV correction: dotted `.id` columns are excluded before header normalization, including
 when no name column exists. Explicit Turkish source aliases cover composite addresses, employee
 count, ticker, industry code and source timestamps in either UI language. Source timestamps

@@ -7,7 +7,7 @@ import type {
 } from "../records/contract";
 import { serializeCsv } from "./csv";
 import { allView, nameFieldOf } from "./import";
-import { isReferenceType } from "./mapping";
+import { exportableFields, isReferenceType } from "./mapping";
 import {
   type Actor,
   type ExportRequest,
@@ -21,9 +21,7 @@ export function exportFields(
   request: ExportRequest,
 ): FieldDefinition[] {
   // The identifier is always emitted once as the first column. Subforms (e.g. line items) are not part of CSV.
-  const allowed = fields.filter(
-    (field) => field.apiName !== "id" && field.views.view && field.dataType !== "subform",
-  );
+  const allowed = exportableFields(fields);
   const selected =
     request.fields === "all"
       ? []
