@@ -100,19 +100,20 @@ test("day grid: keyboard slots and items, an hour from a click, now line and off
   eventButton.focus();
   await user.keyboard("{Enter}");
   expect(onEventClick).toHaveBeenCalledWith(meeting, eventButton);
-  screen.getByRole("button", { name: `Create event ${date}T23:30` }).focus();
+  // A click takes the full hour it falls in, and says which slot was pressed.
+  const last = screen.getByRole("button", { name: `Create event ${date}T23:30` });
+  last.focus();
   await user.keyboard("{Enter}");
-  expect(onSelect).toHaveBeenLastCalledWith({
-    allDay: false,
-    start: `${date}T23:30`,
-    end: "2026-10-23T00:30",
-  });
-  await user.click(screen.getByRole("button", { name: `Create event ${date}T11:30` }));
-  expect(onSelect).toHaveBeenLastCalledWith({
-    allDay: false,
-    start: `${date}T11:30`,
-    end: `${date}T12:30`,
-  });
+  expect(onSelect).toHaveBeenLastCalledWith(
+    { allDay: false, start: `${date}T23:00`, end: "2026-10-23T00:00" },
+    last,
+  );
+  const slot = screen.getByRole("button", { name: `Create event ${date}T11:30` });
+  await user.click(slot);
+  expect(onSelect).toHaveBeenLastCalledWith(
+    { allDay: false, start: `${date}T11:00`, end: `${date}T12:00` },
+    slot,
+  );
   await user.click(screen.getByRole("button", { name: `Create all-day event ${date}` }));
   expect(onSelect).toHaveBeenLastCalledWith({ allDay: true, startDay: date, endDay: date });
   await user.click(screen.getByRole("button", { name: `Open day ${date}` }));

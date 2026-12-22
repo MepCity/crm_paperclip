@@ -39,6 +39,12 @@ vi.mock("@/modules/meetings/meeting-information-dialog", () => ({
   ),
 }));
 
+vi.mock("@/modules/calls/calls-create-control", () => ({
+  CallCreateDialog: ({ mode, start }: { mode: string; start?: string }) => (
+    <div role="dialog" aria-label="Call">{`${mode} ${start}`}</div>
+  ),
+}));
+
 beforeEach(() => {
   window.history.replaceState(null, "", "/crm/acme/calendar");
 });
@@ -182,17 +188,64 @@ test("draws meetings, calls and tasks, filters types and opens an item with its 
   expect(push).toHaveBeenCalledWith("/crm/acme/tab/Meetings/meeting-a/edit");
 });
 
-test("a slot click and the Create menu open the meeting window with the picked time", async () => {
+test("a slot click asks for the activity and opens its form with the full hour", async () => {
+  data({});
+  const user = userEvent.setup();
+  mount();
+  await screen.findByRole("grid");
+  const slot = () => screen.getByRole("button", { name: "Create event 2026-01-31T23:30" });
+  await user.click(slot());
+  const menu = await screen.findByRole("menu", { name: "Create event" });
+  const choices = within(menu).getAllByRole("menuitem");
+  expect(choices.map((item) => [item.textContent, item.getAttribute("aria-disabled")])).toEqual([
+    ["New meeting", null],
+    ["Schedule a call", null],
+    ["New appointment", "true"],
+    ["Mark as unavailable", "true"],
+  ]);
+  // Escape leaves without a form.
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(slot());
+  await user.click(await screen.findByRole("menuitem", { name: "Schedule a call" }));
+  expect((await screen.findByRole("dialog", { name: "Call" })).textContent).toBe(
+    "schedule 2026-01-31T20:00:00.000Z",
+  );
+});
+
+test("a drag keeps its own range and opens the meeting window at once", async () => {
+  data({});
+  mount();
+  await screen.findByRole("grid");
+  layOut();
+  drag(
+    screen.getByRole("button", { name: "Create event 2026-01-31T10:30" }),
+    10.5 * 48,
+    11.75 * 48,
+  );
+  expect((await screen.findByRole("dialog", { name: "Meeting Information" })).textContent).toBe(
+    JSON.stringify({
+      All_day: false,
+      Start_DateTime: "2026-01-31T07:30:00.000Z",
+      End_DateTime: "2026-01-31T08:45:00.000Z",
+    }),
+  );
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test("a slot and the Create menu open the meeting window with the picked time", async () => {
   data({});
   const user = userEvent.setup();
   mount();
   await screen.findByRole("grid");
   await user.click(screen.getByRole("button", { name: "Create event 2026-01-31T23:30" }));
+  await user.click(await screen.findByRole("menuitem", { name: "New meeting" }));
   expect((await screen.findByRole("dialog", { name: "Meeting Information" })).textContent).toBe(
     JSON.stringify({
       All_day: false,
-      Start_DateTime: "2026-01-31T20:30:00.000Z",
-      End_DateTime: "2026-01-31T21:30:00.000Z",
+      Start_DateTime: "2026-01-31T20:00:00.000Z",
+      End_DateTime: "2026-01-31T21:00:00.000Z",
     }),
   );
   cleanup();

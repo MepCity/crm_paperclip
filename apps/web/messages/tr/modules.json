@@ -266,6 +266,8 @@
     "overdueEvents": "Süresi Geçmiş Etkinlikler",
     "options": "Seçenekler",
     "createMenu": "Etkinlik oluştur",
+    "newMeeting": "Yeni toplantı",
+    "newAppointment": "Yeni randevu",
     "markUnavailable": "Uygun Değil Olarak İşaretle",
     "allDayCount": "Tüm Gün ({count})",
     "overdueActivities": "Süresi Geçmiş Etkinlikler ({count})",

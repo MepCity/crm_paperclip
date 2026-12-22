@@ -83,16 +83,22 @@ export function CallsCreateControl(props: {
   );
 }
 
-function CallCreateDialog({
+export function CallCreateDialog({
   orgSlug,
   currentUserId,
   mode,
+  start,
   onClose,
+  onCreated,
 }: {
   orgSlug: string;
   currentUserId: string;
   mode: "schedule" | "log";
+  /** Start as UTC ISO text; the next full hour when nothing was picked. */
+  start?: string;
   onClose: () => void;
+  /** Called instead of opening the new call, by a screen that stays where it is. */
+  onCreated?: () => void;
 }) {
   const t = useUiTranslations();
   const { timeZone } = useFormat();
@@ -108,7 +114,7 @@ function CallCreateDialog({
   const [values, setValues] = useState<Record<string, FieldValue>>(() => ({
     ...buildCallsFormDefaults(),
     Owner: currentUserId,
-    Call_Start_Time: nextFullHour(timeZone).toISOString(),
+    Call_Start_Time: start ?? nextFullHour(timeZone).toISOString(),
     Subject: autoSubject,
     ...(scheduled ? {} : { Outgoing_Call_Status: "Completed" }),
   }));
@@ -154,7 +160,8 @@ function CallCreateDialog({
     try {
       const record = await create.mutateAsync(formPayload(fields, values));
       onClose();
-      router.push(moduleRecordPath(orgSlug, "Calls", record.id));
+      if (onCreated) onCreated();
+      else router.push(moduleRecordPath(orgSlug, "Calls", record.id));
     } catch {
       setError(t("common.error"));
     }

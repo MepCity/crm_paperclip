@@ -22,5 +22,10 @@ Evidence limits / open questions:
   endpoint has no captured payload contract, so a new wire shape is not invented.
 - Overdue task summaries, unexplained hatching, Options, invitation delivery,
   recurrence expansion and external calendar settings are outside this slice.
+- Observed later: a click on an empty slot opens a menu (meeting, call, appointment,
+  unavailable) and takes the full hour it falls in; working hours default to 09:00–17:00.
+  Appointments and unavailable time do not exist here, so those two entries are disabled.
+  What a drag, an all-day click or a click on a month day opens there is unknown; here they
+  open the meeting window.
 - All-day values follow the existing meeting form's inclusive stored end day;
   conversion to the grid's exclusive end happens in the calendar model.

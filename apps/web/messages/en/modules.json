@@ -266,6 +266,8 @@
     "overdueEvents": "Overdue Events",
     "options": "Options",
     "createMenu": "Create event",
+    "newMeeting": "New meeting",
+    "newAppointment": "New appointment",
     "markUnavailable": "Mark as unavailable",
     "allDayCount": "All-Day ({count})",
     "overdueActivities": "Overdue Activities ({count})",

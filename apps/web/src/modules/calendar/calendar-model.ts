@@ -50,12 +50,12 @@ export interface CalendarPreferences {
   workEnd: string;
 }
 
-/** Guess where the reference is silent: Monday weeks (its mini calendar), 09:00–18:00 on weekdays. */
+/** As observed in the reference: Monday weeks, 09:00–17:00. The working weekdays are a guess. */
 export const DEFAULT_CALENDAR_PREFERENCES: CalendarPreferences = {
   weekStartsOn: 1,
   workDays: [1, 2, 3, 4, 5],
   workStart: "09:00",
-  workEnd: "18:00",
+  workEnd: "17:00",
 };
 
 export function shiftDate(date: string, view: CalendarView, direction: number): string {
