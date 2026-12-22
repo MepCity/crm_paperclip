@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { RecordChoice } from "@/components/ui/record-choice";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import {
   useCreateRecord,
@@ -221,6 +221,8 @@ function LoadedRecordForm({
 }) {
   const t = useUiTranslations();
   const validationTexts = useValidationTexts();
+  // The stacked label lines are the English layout; other languages show the translated label.
+  const language = useUiLanguage();
   const orgFormat = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const metadata = useMemo(
@@ -879,7 +881,7 @@ function LoadedRecordForm({
             ) : undefined
           }
           label={
-            rules.labelLines?.[field.apiName]
+            language === "en" && rules.labelLines?.[field.apiName]
               ? rules.labelLines[field.apiName]?.map((line) => (
                   <span className="record-form-label-line" key={line}>
                     {line}
