@@ -20,7 +20,7 @@ function expectedTotals() {
       ...(line.discount?.mode === "percent"
         ? { Discount_Percentage: Number(line.discount.value) }
         : { Discount: line.discount ? Number(line.discount.value) : 0 }),
-      Line_Tax: "tax" in line ? [{ name: "Vat" }] : [],
+      Line_Tax: "tax" in line ? [{ name: "Vat", percentage: 20 }] : [],
     })),
     { Discount: HEADER_DISCOUNT, Adjustment: ADJUSTMENT },
   );

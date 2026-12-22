@@ -1,9 +1,6 @@
-import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { createElement } from "react";
 import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-card-body";
 import { english } from "@/i18n/catalogs";
-import { moduleCreatePath } from "@/lib/crm-paths";
-import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import { attachmentsCard } from "../attachments-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
@@ -74,17 +71,6 @@ export function relatedRecordsList(
       return noRecords;
     },
   };
-}
-
-/** The new record names the open one, and takes over what both have in common. */
-export function openRelatedCreate(
-  orgSlug: string,
-  module: ModuleApiName,
-  fields: RecordData["fields"],
-  navigate: (path: string) => void,
-): void {
-  writeRecordCreatePrefill(orgSlug, { module, fields });
-  navigate(moduleCreatePath(orgSlug, module));
 }
 
 export const inventoryRail = (singular: string): RelatedListRailChromeDefinition => ({
