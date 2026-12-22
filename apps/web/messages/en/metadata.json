@@ -366,7 +366,8 @@
     "Invoiced_Items": "Invoiced Items",
     "List_Price": "List Price",
     "Closed_Time": "Closed Time",
-    "Send_Notification_Email": "Send Notification Email"
+    "Send_Notification_Email": "Send Notification Email",
+    "Stage_Duration_Calendar_Days": "Stage Duration (Calendar Days)"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -397,7 +398,8 @@
     "Quoted Items": "Quoted Items",
     "Terms and Conditions": "Terms and Conditions",
     "Invoice Information": "Invoice Information",
-    "Invoiced Items": "Invoiced Items"
+    "Invoiced Items": "Invoiced Items",
+    "Comment Information": "Comment Information"
   },
   "relatedLists": {
     "overview": "Overview",

@@ -366,7 +366,8 @@
     "Invoiced_Items": "Faturalanan Ürünler",
     "List_Price": "Liste Fiyatı",
     "Closed_Time": "Kapanma Zamanı",
-    "Send_Notification_Email": "Bildirim E-postası Gönder"
+    "Send_Notification_Email": "Bildirim E-postası Gönder",
+    "Stage_Duration_Calendar_Days": "Aşama Süresi (Takvim Günleri)"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -397,7 +398,8 @@
     "Quoted Items": "Teklif Edilen Ürünler",
     "Terms and Conditions": "Şartlar ve Koşullar",
     "Invoice Information": "Fatura Bilgisi",
-    "Invoiced Items": "Faturalanan Ürünler"
+    "Invoiced Items": "Faturalanan Ürünler",
+    "Comment Information": "Yorum Bilgisi"
   },
   "relatedLists": {
     "overview": "Genel Bakış",

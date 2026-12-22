@@ -14,6 +14,9 @@ test("translates organize-details, namespace labels and module names in Turkish"
   const { result } = renderHook(() => useRecordLabel(), { wrapper: turkish });
   const label = result.current;
   expect(label("Organize Quote Details")).toBe("Teklif Detaylarını Düzenle");
+  expect(label("Organize Quotes Details")).toBe("Teklif Detaylarını Düzenle");
+  expect(label("Compose Email")).toBe("E-posta Oluştur");
+  expect(label("Mails")).toBe("Postalar");
   expect(label("Customize")).not.toBe("Customize");
   expect(label("Export Quotes")).not.toBe("Export Quotes");
   expect(label("Invoice")).toBe("Fatura");

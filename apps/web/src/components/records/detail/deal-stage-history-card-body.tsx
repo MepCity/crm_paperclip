@@ -4,6 +4,7 @@ import type { Criteria, RecordId } from "@crm/core/records";
 import { useMemo } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useModule, useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -31,6 +32,7 @@ function dealHistoryFilter(dealId: RecordId): Criteria {
 }
 
 export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyProps) {
+  const fieldLabels = useMetadataDisplayAdapter();
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
   const moduleQuery = useModule("DealHistory");
@@ -90,7 +92,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
           <tr className="border-b border-panel-border text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold text-text-strong">
-                {field.label}
+                {fieldLabels.getFieldLabel("Stage_History", field)}
               </th>
             ))}
           </tr>

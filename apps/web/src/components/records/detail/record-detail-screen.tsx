@@ -584,7 +584,7 @@ export function RecordDetailScreen({
       variant="icon"
       size="compact"
       aria-label={
-        railChrome?.organizeAriaLabel ??
+        (railChrome?.organizeAriaLabel && recordLabel(railChrome.organizeAriaLabel)) ||
         t("records.chrome.organizeDetails", { module: t("metadata.modules.Contacts.singular") })
       }
       laterModule="M11"

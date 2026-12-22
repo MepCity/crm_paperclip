@@ -10,6 +10,7 @@ const LABEL_GROUPS: readonly (readonly [string, Record<string, unknown>])[] = [
   ["work.labels", english.work.labels],
   ["work.calls", english.work.calls],
   ["crm.list", english.crm.list],
+  ["modules.emails", english.modules.emails],
 ];
 
 export function useRecordLabel() {
@@ -31,7 +32,11 @@ export function useRecordLabel() {
       if (hit) return t(`${prefix}.${hit[0]}` as MessageKey);
     }
     for (const [module, names] of Object.entries(english.metadata.modules)) {
-      if (label === `Organize ${names.singular} Details`)
+      // Some modules name the rail control with the plural; the Turkish wording uses the singular.
+      if (
+        label === `Organize ${names.singular} Details` ||
+        label === `Organize ${names.plural} Details`
+      )
         return t("records.chrome.organizeDetails", {
           module: t(`metadata.modules.${module}.singular` as MessageKey),
         });
