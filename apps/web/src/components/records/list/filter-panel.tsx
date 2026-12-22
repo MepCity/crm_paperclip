@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import "./filter-panel.css";
 
 import type {
@@ -256,7 +257,7 @@ export function FilterPanel({
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>
-        adapter.getNamedLabel(item.label).toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+        foldCase(adapter.getNamedLabel(item.label)).includes(foldCase(query)),
       ),
     }))
     .filter((group) => group.items.length > 0);

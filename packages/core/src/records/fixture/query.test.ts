@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../../errors";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
-import { matches, validateCriteria } from "./query";
+import { duplicateGroups, matchesGlobalSearch } from "./discovery";
+import { leadsMetadata } from "./metadata";
+import { matches, matchesSearch, sortRecords, validateCriteria } from "./query";
 
 const runtime = { now: new Date("2026-01-05T12:00:00.000Z"), userId: "test-owner" };
 const record = (field: string, value: FieldValue): RecordData => ({
@@ -157,5 +159,41 @@ describe("inventory text filters", () => {
     validateCriteria(criterion, fields);
     expect(matches(record("Solution_Number", "SOL-1002"), criterion, runtime, fields)).toBe(true);
     expect(matches(record("Solution_Number", "SOL-2001"), criterion, runtime, fields)).toBe(false);
+  });
+});
+
+describe("Turkish and English text rules", () => {
+  const cities = ["İstanbul", "ILGAZ", "INFO"] as const;
+  it.each([
+    ["İstanbul", ["istanbul", "İSTANBUL", "ISTANBUL"]],
+    ["ILGAZ", ["ılgaz", "ilgaz", "Ilgaz"]],
+    ["INFO", ["info", "Info"]],
+  ] as const)("finds %s in every spelling of its case", (stored, queries) => {
+    const row = record("City", stored);
+    const city = leadsMetadata.fields.filter((field) => field.apiName === "City");
+    for (const query of queries) {
+      for (const comparator of ["equal", "contains", "starts_with", "ends_with"] as const)
+        expect(matches(row, { field: "City", comparator, value: query }, runtime)).toBe(true);
+      expect(
+        matches(row, { field: "City", comparator: "not_contains", value: query }, runtime),
+      ).toBe(false);
+      expect(matchesSearch(row, query, ["City"])).toBe(true);
+      expect(matchesGlobalSearch(row, city, query)).toBe(true);
+      const twin = { id: "2", fields: { City: query } };
+      expect(duplicateGroups([row, twin], ["City"], city, new Set())).toHaveLength(1);
+    }
+    for (const other of cities.filter((name) => name !== stored))
+      expect(matchesSearch(row, other, ["City"])).toBe(false);
+  });
+
+  it("sorts by the Turkish alphabet and keeps empty values last", () => {
+    const rows = ["Zebra", "Çınar", null, "Cem", "şahin", "Isparta", "İzmir", "Oya", "Öz"].map(
+      (value, index) => ({ id: String(index + 1), fields: { City: value } }),
+    );
+    const order = (direction: "asc" | "desc") =>
+      sortRecords(rows, { field: "City", order: direction }).map((row) => row.fields.City);
+    const ascending = ["Cem", "Çınar", "Isparta", "İzmir", "Oya", "Öz", "şahin", "Zebra"];
+    expect(order("asc")).toEqual([...ascending, null]);
+    expect(order("desc")).toEqual([...ascending.reverse(), null]);
   });
 });

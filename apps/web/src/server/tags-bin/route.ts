@@ -1,6 +1,7 @@
 import { listMembers } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { foldCase } from "@crm/core/text";
 import type { PermissionSpec } from "@/lib/access/route-permission";
 import { TAGS_BIN_PERMISSIONS } from "@/lib/api/route-permissions";
 import { apiRoute } from "@/lib/api/server";
@@ -85,9 +86,9 @@ export function tagsBinRoute(operation: TagsBinOperation) {
       if (operation === "tags") {
         const { page, perPage } = paging(query);
         const all = await tags.listTags(module);
-        const name = query.name?.toLowerCase();
+        const name = query.name === undefined ? undefined : foldCase(query.name);
         const matching =
-          name === undefined ? all : all.filter((tag) => tag.name.toLowerCase().includes(name));
+          name === undefined ? all : all.filter((tag) => foldCase(tag.name).includes(name));
         const start = (page - 1) * perPage;
         return collection(
           "tags",

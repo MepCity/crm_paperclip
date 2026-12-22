@@ -24,7 +24,8 @@ groups support `and` and `or`. Existing scalar `equal` values for picklists,
 owner IDs, null and other metadata field types remain supported for callers.
 Panel picklist/owner membership uses nonempty arrays of strings. Equality on
 picklists and owner IDs is case-sensitive; text-family comparisons are
-case-insensitive (`toLowerCase`, no locale).
+case-insensitive by `foldCase` of `@crm/core/text`: `I`, `İ`, `ı` and `i` are one letter, so
+Turkish and English data both match in any case; other accents stay significant.
 
 ## Interim panel filter operators
 
@@ -256,7 +257,7 @@ not evidence of reference CRM behavior and must not determine screen parity.
   in `research/specs/list-views.md`. `Email_Opt_Out` stays null unless the caller
   sends it.
 - Search trims input; blank means no restriction. Otherwise it matches a
-  case-insensitive substring (`toLowerCase`, no locale) in Full_Name, Company,
+  case-insensitive substring (`foldCase`) in Full_Name, Company,
   Email or Phone. It combines with view criteria and filters using `and`.
 - Full_Name is recomputed at create/update by joining populated Salutation,
   First_Name and Last_Name in that order with a single separating space. This
@@ -286,8 +287,8 @@ not evidence of reference CRM behavior and must not determine screen parity.
   field. Invalid sort or filter fields, unknown comparators and comparator/type
   mismatches raise keyed validation errors. Equal values keep the default
   id-descending order. That tie break remains interim.
-- Numbers compare numerically, booleans false before true, strings by lowercase
-  code-unit order (no localeCompare/Intl), timestamps chronologically, object
+- Numbers compare numerically, booleans false before true, strings in Turkish
+  alphabetical order ignoring case (`compareText` of `@crm/core/text`), timestamps chronologically, object
   references by ID. Equal values preserve id-descending order. Null and empty
   strings sort last in either order.
 - Page must be a positive integer and perPage one of 10, 20, 30, 40, 50, 100.
@@ -380,7 +381,7 @@ Deals validates and resolves Account_Name and Contact_Name against registered fi
 ## Search and duplicates
 
 `search` searches every registered module unless `modules` restricts it, using
-trimmed, case-insensitive substring matching (three characters minimum). Name
+trimmed, case-insensitive (`foldCase`) substring matching (three characters minimum). Name
 scope searches only the computed record name. Paging defaults to page 1 and 30
 rows per module; positive integer page sizes are accepted. Totals precede paging,
 and a matching module remains present when the requested page is empty. Filters,
@@ -394,7 +395,7 @@ raises `ValidationError` for the whole call (keyed `fields`, `sort` or `filters`
 Callers that use a module-specific field select that single module with `modules`.
 
 `findDuplicateGroups` requires one to three distinct known fields, with nonempty,
-case-insensitive equality on every selected field. Conflicts compare nonempty
+case-insensitive (`foldCase`) equality on every selected field. Conflicts compare nonempty
 business values, read-only fields included: the merge cannot select those either,
 but a differing read-only value still tells the records apart. System attribution,
 the computed record name, `id` and the `Locked__s` write-lock flag stay out of the

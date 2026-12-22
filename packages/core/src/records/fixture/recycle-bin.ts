@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
+import { containsText } from "../../text";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
 import type { RecycleBinEntry, RecycleBinQuery, RecycleBinService } from "../recycle-bin";
@@ -176,17 +177,16 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       )
         throw new ValidationError({ query: ["Choose valid search values."] });
       const range = deletedOnRange(query.deletedOn);
-      const actorContains = query.deletedByContains?.toLowerCase();
+      const actorContains = query.deletedByContains;
       const entries = [...manifests().values()]
         .filter(visible)
         .map((item) => item.entry)
         .filter(
           (entry) =>
             (!query.module || entry.module === query.module) &&
-            (!query.name || entry.name.toLowerCase().includes(query.name.toLowerCase())) &&
+            (!query.name || containsText(entry.name, query.name)) &&
             (!query.deletedBy || entry.deletedBy === query.deletedBy) &&
-            (actorContains === undefined ||
-              entry.deletedBy.toLowerCase().includes(actorContains)) &&
+            (actorContains === undefined || containsText(entry.deletedBy, actorContains)) &&
             (!range ||
               (Date.parse(entry.deletedAt) >= range[0] && Date.parse(entry.deletedAt) < range[1])),
         )

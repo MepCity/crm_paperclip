@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -13,8 +14,8 @@ import "./create-records.css";
 
 /** Interim: case-insensitive substring on the label. No search term was observed in the reference. */
 function matchesEntry(entry: CreateRecordEntry, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  return needle === "" || entry.label.toLowerCase().includes(needle);
+  const needle = foldCase(query.trim());
+  return needle === "" || foldCase(entry.label).includes(needle);
 }
 
 export function CreateRecordsMenu({

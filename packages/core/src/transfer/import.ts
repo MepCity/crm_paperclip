@@ -9,6 +9,7 @@ import type {
 } from "../records/contract";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { OrgContext } from "../tenancy/types";
+import { foldCase } from "../text";
 import type { Upload } from "./history";
 import { matchPicklistOption, normalizeKey } from "./mapping";
 import {
@@ -506,7 +507,7 @@ export async function importRows(
       }
       for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
       const key = raw[matchField] ?? "";
-      const canonical = matchField === "id" ? key : key.toLowerCase();
+      const canonical = matchField === "id" ? key : foldCase(key);
       if (key && used.has(canonical)) {
         job.counts.skipped++;
         job.rows.push({

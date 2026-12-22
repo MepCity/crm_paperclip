@@ -1,10 +1,11 @@
 import { ConflictError } from "../../errors";
+import { foldCase } from "../../text";
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
 
 const uniqueComparableKey = (field: FieldDefinition, value: FieldValue): string | null => {
   if (value == null) return null;
   if (typeof value === "string") {
-    return field.dataType === "email" ? value.toLowerCase() : value;
+    return field.dataType === "email" ? foldCase(value) : value;
   }
   if (typeof value === "object" && "id" in value && typeof value.id === "string") return value.id;
   return String(value);

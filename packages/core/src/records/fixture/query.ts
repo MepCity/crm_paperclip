@@ -1,4 +1,5 @@
 import { ValidationError } from "../../errors";
+import { compareText, containsText, foldCase, sameText } from "../../text";
 import type {
   Comparator,
   Criteria,
@@ -448,16 +449,12 @@ function matchesEqual(
     typeof value === "string" &&
     typeof expected === "string"
   )
-    return value.toLowerCase() === expected.toLowerCase();
+    return sameText(value, expected);
   return equalValues(value, expected);
 }
 
 function matchesContains(value: FieldValue, expected: CriteriaValue): boolean {
-  return (
-    typeof value === "string" &&
-    typeof expected === "string" &&
-    value.toLowerCase().includes(expected.toLowerCase())
-  );
+  return typeof value === "string" && typeof expected === "string" && containsText(value, expected);
 }
 
 function matchesAge(value: FieldValue, expected: CriteriaValue, runtime: CriteriaRuntime): boolean {
@@ -612,8 +609,8 @@ export function matches(
         typeof value === "string" &&
         typeof criteria.value === "string" &&
         (criteria.comparator === "starts_with"
-          ? value.toLowerCase().startsWith(criteria.value.toLowerCase())
-          : value.toLowerCase().endsWith(criteria.value.toLowerCase()))
+          ? foldCase(value).startsWith(foldCase(criteria.value))
+          : foldCase(value).endsWith(foldCase(criteria.value)))
       );
     case "less_than": {
       const fieldDef = fields.get(criteria.field);
@@ -681,11 +678,11 @@ export function matchesSearch(
   search?: string,
   fields: readonly string[] = ["Full_Name", "Company", "Email", "Phone"],
 ): boolean {
-  const needle = search?.trim().toLowerCase();
+  const needle = search?.trim();
   if (!needle) return true;
   return fields.some((field) => {
     const value = record.fields[field];
-    return typeof value === "string" && value.toLowerCase().includes(needle);
+    return typeof value === "string" && containsText(value, needle);
   });
 }
 
@@ -719,22 +716,29 @@ export function sortRecords(
       if (!("id" in value)) return null;
       return field.dataType === "lookup"
         ? typeof value.name === "string"
-          ? value.name.toLowerCase() || null
+          ? value.name || null
           : null
         : typeof value.id === "string"
-          ? value.id.toLowerCase()
+          ? value.id
           : null;
     }
     if (["date", "datetime"].includes(field.dataType) && typeof value === "string")
       return Date.parse(value);
-    return typeof value === "string" ? value.toLowerCase() : value;
+    return value;
   };
   copy.sort((a, b) => {
     const left = normalize(a.fields[sort.field] ?? null);
     const right = normalize(b.fields[sort.field] ?? null);
     if (left === null) return right === null ? 0 : 1;
     if (right === null) return -1;
-    const comparison = left < right ? -1 : left > right ? 1 : 0;
+    const comparison =
+      typeof left === "string" && typeof right === "string"
+        ? compareText(left, right)
+        : left < right
+          ? -1
+          : left > right
+            ? 1
+            : 0;
     return direction * comparison;
   });
   return copy;
