@@ -7,6 +7,8 @@ export const NOTIFICATION_KINDS = [
   "approval_decided",
   "review_assigned",
   "review_decided",
+  "webform_submission",
+  "workflow_rule",
   "journey_notification",
   "activity_reminder",
 ] as const;

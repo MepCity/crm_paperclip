@@ -1,5 +1,6 @@
 import { createTranslator } from "next-intl";
 import approvalsEn from "../../messages/en/approvals.json";
+import automationEn from "../../messages/en/automation.json";
 import chatEn from "../../messages/en/chat.json";
 import commonEn from "../../messages/en/common.json";
 import criteriaEn from "../../messages/en/criteria.json";
@@ -12,6 +13,7 @@ import reportsEn from "../../messages/en/reports.json";
 import settingsEn from "../../messages/en/settings.json";
 import shellEn from "../../messages/en/shell.json";
 import approvalsTr from "../../messages/tr/approvals.json";
+import automationTr from "../../messages/tr/automation.json";
 import chatTr from "../../messages/tr/chat.json";
 import commonTr from "../../messages/tr/common.json";
 import criteriaTr from "../../messages/tr/criteria.json";
@@ -37,6 +39,7 @@ export const english = {
   dashboards: dashboardsEn,
   feeds: feedsEn,
   approvals: approvalsEn,
+  automation: automationEn,
   criteria: criteriaEn,
 };
 export const turkish = {
@@ -51,6 +54,7 @@ export const turkish = {
   dashboards: dashboardsTr,
   feeds: feedsTr,
   approvals: approvalsTr,
+  automation: automationTr,
   criteria: criteriaTr,
 };
 export type Messages = typeof english;

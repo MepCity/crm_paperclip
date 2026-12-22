@@ -21,6 +21,8 @@
     "./transfer/mapping": "./src/transfer/mapping.ts",
     "./testing": "./src/testing.ts",
     "./automation": "./src/automation/index.ts",
+    "./automation/model": "./src/automation/model.ts",
+    "./automation/pattern": "./src/automation/pattern.ts",
     "./attachments": "./src/attachments/index.ts",
     "./attachments/modules": "./src/attachments/modules.ts",
     "./records": "./src/records/index.ts",

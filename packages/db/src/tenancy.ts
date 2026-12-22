@@ -119,6 +119,16 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
+/** Workflow and assignment rules with their execution log (ADR 0013). */
+export const automationTableContracts: readonly TableContract[] = [
+  { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "assignment_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "automation_timers", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Durable job queue (ADR 0010); claims cross organizations only through its three functions. */
 export const jobTableContracts: readonly TableContract[] = [
   { name: "jobs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -201,6 +211,7 @@ export async function assertRuntimeCatalog(
     ...adsTableContracts,
     ...portalTableContracts,
     ...recordStoreTableContracts,
+    ...automationTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
     ...documentTableContracts,

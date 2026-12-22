@@ -126,7 +126,7 @@ The layout (`.../[orgSlug]/layout.tsx:18`) calls `requireOrgContext` once for th
 `apps/worker/src/main.ts`: mail send handler and mail sync handler (`createMailSendHandler`, `createMailSyncHandler` in `packages/core/src/mail`). Guard: job carries `organizationId` + mailbox id; `isCurrentContext` re-checks tenant and connection; no user permission is re-evaluated at run time.
 
 ### 2.13 Not exposed over HTTP but holding CRM data (no entry point yet)
-Automation (`packages/core/src/automation/memory.ts`: workflow rules, assignment rules), report definitions and calendar (`packages/core/src/calendar`) have service code and RLS tables (`report_definitions`, `assignment_shells`) but **no route handler**; they are reachable only through the pages/actions in 2.10–2.11. When routes are added they must go through the same engine.
+Automation rules (`packages/core/src/automation`) are read and changed only through the server actions in `apps/web/src/modules/automation-rules/actions.ts` and the pages of 2.10. Both the action and `AutomationRules` check `manageAutomation`; turning webhook delivery on also needs an administrator. Rules act as the system principal: they bypass record access but not approval locks. `automation_*`, `workflow_rules` and `assignment_*` tables have tenant RLS. `GET /crm/v2.1/settings/webforms/assignment_rules` lists names of active assignment rules (`manageWebforms`). Report definitions and calendar (`packages/core/src/calendar`) have service code and RLS tables (`report_definitions`) but **no route handler**; they are reachable only through the pages/actions in 2.10–2.11. When routes are added they must go through the same engine.
 
 ### Counts
 | Group | Route handlers | Method bindings / actions | Guard today |

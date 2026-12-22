@@ -31,7 +31,8 @@ All table names come from a fixed adapter allowlist and all values are bound.
   without enabling writes on legacy synthetic workflow readers. Its assignment
   list/get read the same persisted shells. Workflow definitions are outside this
   adapter. Assignment pagination scopes its cursor to tenant, actor, module and
-  kind. Shells are permanently inactive, empty and without fallback.
+  kind. Shells are permanently inactive, empty and without fallback. The app no longer
+  creates them: `packages/core/src/automation` holds the rules that act (ADR 0013).
 - `organizationAddresses.add(ctx, input, { idempotencyKey })` and list require
   admin. Addresses normalize to lowercase, remain unverified and grant no send
   capability. There is no provider integration or background work.

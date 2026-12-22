@@ -65,9 +65,16 @@ export type SystemRecords = Pick<RecordService, "get" | "update"> &
   Partial<ModuleMetadataReader> &
   Partial<FieldUpdateValidator>;
 
+/** The decision whose field updates a system write belongs to. */
+export interface ApprovalDecision {
+  processId: string;
+  /** Collects work that must wait until the decision is stored and the record unlocked. */
+  defer(work: () => Promise<void>): void;
+}
+
 export type ApprovalServiceDeps = {
   /** Record access for system-actor field updates; never wired to the write observer. */
-  systemRecords?: (ctx: OrgContext) => SystemRecords;
+  systemRecords?: (ctx: OrgContext, decision?: ApprovalDecision) => SystemRecords;
   notifications?: NotificationService;
   directory?: ApproverDirectory;
 };
@@ -155,11 +162,14 @@ export class ApprovalService {
 
   // ---------------------------------------------------------------- record write path
 
-  /** The generic observer for every module (ADR 0018 §5), bound to the writing user. */
-  writeObserver(ctx: OrgContext): RecordWriteObserver {
+  /**
+   * The generic observer for every module (ADR 0018 §5), bound to the writing user. A write that
+   * follows from the decision of one of the `decided` processes does not start it again.
+   */
+  writeObserver(ctx: OrgContext, decided: readonly string[] = []): RecordWriteObserver {
     return {
       assertEditable: (input) => this.assertEditable(ctx, input.module, input.ids, input.operation),
-      submit: (events, moves) => this.submitWrites(ctx, events, moves),
+      submit: (events, moves) => this.submitWrites(ctx, events, moves, decided),
       afterWrite: async () => {},
     };
   }
@@ -206,6 +216,7 @@ export class ApprovalService {
     ctx: OrgContext,
     events: readonly RecordWriteEvent[],
     moves: RecordMoves = { deleted: [], restored: [] },
+    decided: readonly string[] = [],
   ): Promise<void> {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -213,7 +224,7 @@ export class ApprovalService {
           for (const { module, ids } of moves.deleted)
             await this.closeRequests(tx, ctx, module, ids, "record_deleted");
           for (const set of moves.restored) await this.reopenRequests(tx, ctx, set);
-          if (events.length) await this.submitAll(tx, ctx, events);
+          if (events.length) await this.submitAll(tx, ctx, events, decided);
         });
         return;
       } catch (error) {
@@ -229,6 +240,7 @@ export class ApprovalService {
     tx: Transaction,
     ctx: OrgContext,
     events: readonly RecordWriteEvent[],
+    decided: readonly string[],
   ): Promise<void> {
     const processes = await this.processes.activeProcesses(tx, ctx.orgId);
     const actionIds = events.flatMap((event) => submissionId(event) ?? []);
@@ -270,6 +282,7 @@ export class ApprovalService {
       const process = processes.find(
         (candidate) =>
           candidate.module === event.module &&
+          !decided.includes(candidate.id) &&
           (candidate.trigger === "create_or_edit" ||
             (candidate.trigger === "create") === (event.kind === "create")) &&
           matchesCondition(event.record.fields, candidate.criteria, ctx.timeZone),
@@ -523,6 +536,7 @@ export class ApprovalService {
     process: ApprovalProcess,
     outcome: "approved" | "rejected",
     actorId: string | null,
+    later: (() => Promise<void>)[],
   ): Promise<void> {
     const status =
       outcome === "approved"
@@ -543,16 +557,23 @@ export class ApprovalService {
     });
     // Last: the record store is outside this transaction, so nothing may fail after it.
     const updates = outcome === "approved" ? process.onApprove : process.onReject;
-    if (updates.length > 0) await this.applyFieldUpdates(ctx, request, updates);
+    if (updates.length > 0) await this.applyFieldUpdates(ctx, request, updates, later);
   }
 
-  /** On-approve and on-reject updates run as the system actor, never through the write observer. */
+  /**
+   * On-approve and on-reject updates run as the system actor, past the lock and without a new
+   * request. The rules they start (ADR 0013) wait in `later` for the end of this transaction.
+   */
   private async applyFieldUpdates(
     ctx: OrgContext,
     request: RequestRow,
     updates: ApprovalProcess["onApprove"],
+    later: (() => Promise<void>)[],
   ): Promise<void> {
-    const records = this.deps.systemRecords?.(ctx);
+    const records = this.deps.systemRecords?.(ctx, {
+      processId: request.processId,
+      defer: (work) => later.push(work),
+    });
     if (!records) return;
     const input = Object.fromEntries(updates.map((update) => [update.field, update.value]));
     try {
@@ -829,6 +850,7 @@ export class ApprovalService {
     const parsed = decisionSchema.safeParse(rawInput);
     if (!parsed.success) throw new ValidationError({ body: ["Send a valid decision."] });
     const input = parsed.data;
+    const later: (() => Promise<void>)[] = [];
     await withOrg(ctx, async (tx) => {
       const request = await this.loadRequest(tx, ctx, id, true);
       const relation = await this.relation(tx, ctx, request);
@@ -948,9 +970,9 @@ export class ApprovalService {
               AND state = 'pending'`,
       );
       if (action === "reject") {
-        await this.finalize(tx, ctx, request, process, "rejected", ctx.userId);
+        await this.finalize(tx, ctx, request, process, "rejected", ctx.userId, later);
       } else if (request.step >= process.steps.length) {
-        await this.finalize(tx, ctx, request, process, "approved", ctx.userId);
+        await this.finalize(tx, ctx, request, process, "approved", ctx.userId, later);
       } else {
         const record = await this.currentRecord(ctx, request);
         const following = await this.resolveApprovers(tx, ctx.orgId, process.steps[request.step], {
@@ -959,6 +981,8 @@ export class ApprovalService {
         await this.openStep(tx, ctx, request, process, request.step + 1, following, ctx.userId);
       }
     });
+    for (const work of later)
+      await work().catch((error) => console.error("Work after a decision failed", error));
     return this.detail(ctx, id);
   }
 
