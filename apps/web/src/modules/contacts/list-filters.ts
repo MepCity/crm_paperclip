@@ -3,6 +3,7 @@ import type { FilterEditorDefinition } from "@/components/records/list/filter-ed
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
+import { englishCrm } from "../leads/crm-i18n";
 import { relatedModuleGroup } from "../related-module-group";
 import { systemFilterProps } from "../system-filter-props";
 import type { ModuleScreenDefinition } from "../types";
@@ -74,7 +75,7 @@ export function buildContactsFilterGroups(input: Input): readonly FilterGroup[] 
   return [
     {
       id: "system",
-      label: "System Defined Filters",
+      label: englishCrm("records.filter.systemDefined"),
       items: systemRows.map(([label, laterModule], index) => {
         if (label === "Activities") {
           return {
@@ -101,7 +102,7 @@ export function buildContactsFilterGroups(input: Input): readonly FilterGroup[] 
     },
     {
       id: "fields",
-      label: "Filter By Fields",
+      label: englishCrm("records.filter.byFields"),
       items: [...initialFieldLabels, ...remaining].map((label, index) => {
         const field = labels.get(label);
         const definition = field ? editor(field, input) : undefined;

@@ -1,4 +1,13 @@
 {
+  "accounts": {
+    "assignDeals": {
+      "assignError": "Could not assign the selected deals.",
+      "empty": "No deals available.",
+      "loadError": "Unable to load deals.",
+      "loading": "Loading...",
+      "title": "Assign Deals"
+    }
+  },
   "convert": {
     "closingDateRequired": "Closing Date is required.",
     "converted": "Lead converted",
@@ -54,7 +63,8 @@
     "scheduled": "Scheduled",
     "sent": "Sent",
     "stageDuration": "Stage Duration (Calendar Days)",
-    "voiceOfCustomer": "Voice of the Customer"
+    "voiceOfCustomer": "Voice of the Customer",
+    "voiceOfCustomerIntro": "Voice of the Customer provides various visualizations based on individual customer feedback. Gain deeper insights into your customer's voices through Voice of the Customer feature."
   },
   "timeline": {
     "manual": "Manual",

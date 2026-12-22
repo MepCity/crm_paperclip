@@ -1,4 +1,13 @@
 {
+  "accounts": {
+    "assignDeals": {
+      "assignError": "Seçilen satış fırsatları atanamadı.",
+      "empty": "Kullanılabilir satış fırsatı yok.",
+      "loadError": "Satış fırsatları yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Satış Fırsatları Ata"
+    }
+  },
   "convert": {
     "closingDateRequired": "Kapanış Tarihi zorunludur.",
     "converted": "Müşteri adayı dönüştürüldü",
@@ -54,7 +63,8 @@
     "scheduled": "Zamanlandı",
     "sent": "Gönderilen",
     "stageDuration": "Aşama Süresi (Takvim Günleri)",
-    "voiceOfCustomer": "Müşterinin Sesi"
+    "voiceOfCustomer": "Müşterinin Sesi",
+    "voiceOfCustomerIntro": "Voice of the Customer bireysel müşteri geri bildirimini esas alarak çeşitli görselleştirmeler sağlar. Voice of the Customer özelliği yoluyla müşterileriniz sesine daha fazla kulak kabartın."
   },
   "timeline": {
     "manual": "Manuel",

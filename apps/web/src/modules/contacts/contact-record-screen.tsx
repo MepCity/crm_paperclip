@@ -11,6 +11,8 @@ import {
 } from "@/components/records/detail/record-detail-screen";
 import { useRecordCount, useViews } from "@/lib/api/client/hooks";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
+import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
+import { contactsDetailTexts } from "./contacts-detail-texts";
 import {
   openCaseCreateWithContact,
   openContactCreateWithReportingTo,
@@ -37,6 +39,8 @@ function useContactDealsBadge(contactId: string) {
 
 export function ContactRecordScreen({ definition, ...props }: ContactRecordScreenProps) {
   const router = useRouter();
+  const t = useCrmTranslate();
+  const localized = useLocalizedDefinition(definition, contactsDetailTexts);
   const dealsBadge = useContactDealsBadge(props.recordId);
   const activityBadges = useParentActivityBadges("Contacts", props.recordId);
   const campaigns = useCampaignsCard("Contacts", props.recordId);
@@ -68,17 +72,14 @@ export function ContactRecordScreen({ definition, ...props }: ContactRecordScree
           onAddCampaigns: campaigns.onAdd,
         },
         { deals: dealsBadge, campaigns: campaigns.badge, ...activityBadges },
+        t,
       ),
-    [dealsBadge, activityBadges, campaigns.badge, campaigns.onAdd, props.orgSlug, router],
+    [dealsBadge, activityBadges, campaigns.badge, campaigns.onAdd, props.orgSlug, router, t],
   );
 
   return (
     <>
-      <RecordDetailScreen
-        {...props}
-        definition={definition}
-        buildRelatedLists={buildRelatedLists}
-      />
+      <RecordDetailScreen {...props} definition={localized} buildRelatedLists={buildRelatedLists} />
       {campaigns.dialog}
       {hierarchyOpen ? (
         <ContactHierarchyModal
