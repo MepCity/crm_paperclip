@@ -182,8 +182,7 @@ export async function computeComponent(
   try {
     const component = await withReport(stored, options);
     if (!component) return unavailable("reportMissing");
-    const queries = component.type === "monitor" ? component.rows : [component];
-    if (queries.some((query) => !options.canViewModule(query.module)))
+    if (component.type !== "monitor" && !options.canViewModule(component.module))
       return unavailable("forbidden");
     const { current, previous } = rangesOf(component, options);
     const run = (query: DashboardQuery, range: DayRange | null, grouping: ReportGroup | null) =>
@@ -204,16 +203,25 @@ export async function computeComponent(
       const shown = { from: range.from > first ? range.from : first, to: range.to };
       const results = await Promise.all(
         component.rows.map((row) =>
-          run(row, shown, { field: row.dateField, direction: "asc", unit: "month" }),
+          options.canViewModule(row.module)
+            ? run(row, shown, { field: row.dateField, direction: "asc", unit: "month" })
+            : null,
         ),
       );
-      if (results.some(isRestricted)) return unavailable("restricted");
-      const lines = results.map((result, index): MonitorLine => {
-        const row = component.rows[index] as (typeof component.rows)[number];
+      const lines = component.rows.map((row, index): MonitorLine => {
+        const result = results[index];
+        const line = { title: row.title, module: row.module };
+        if (!result || isRestricted(result))
+          return {
+            ...line,
+            measure: { function: row.measure.function, field: null },
+            amounts: months.map(() => null),
+            hidden: true,
+          };
         const byMonth = new Map(result.groups.map((group) => [group.key, group]));
         return {
-          title: row.title,
-          module: row.module,
+          ...line,
+          hidden: false,
           measure: measureInfo(row, result),
           amounts: months.map((month) => {
             const group = byMonth.get(month);
@@ -225,13 +233,16 @@ export async function computeComponent(
           }),
         };
       });
+      if (lines.every((line) => line.hidden)) return unavailable("restricted");
       return {
         id,
         state: "monitor",
         months,
         lines,
         range: shown,
-        currency: results.find((result) => result.currency)?.currency ?? null,
+        currency: lines.some((line) => line.measure.field?.dataType === "currency")
+          ? (await service.getHomeCurrency()).isoCode
+          : null,
         ownerNames: {},
       };
     }

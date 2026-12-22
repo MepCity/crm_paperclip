@@ -142,7 +142,7 @@ function AxisChart({
       <div className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
         <div
           className="relative h-full"
-          style={{ minWidth: `${items.length * (type === "line" ? 28 : 44)}px` }}
+          style={{ minWidth: `${items.length * (type === "line" ? 28 : 52)}px` }}
         >
           <div className="absolute inset-x-0 top-0 bottom-10">
             {ticks.map((tick) => (
@@ -206,11 +206,19 @@ function AxisChart({
                         }
                   }
                 >
+                  {type !== "line" && (
+                    <span
+                      aria-hidden
+                      className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap text-text group-hover:hidden"
+                    >
+                      {item.amount === null ? "" : tickText(item.amount)}
+                    </span>
+                  )}
                   <span
                     aria-hidden
-                    className={`absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap px-1 text-text ${type === "line" ? "z-10 hidden rounded bg-surface shadow-sm group-hover:block" : ""}`}
+                    className="absolute bottom-full left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded border border-border bg-surface px-1 text-text group-hover:block"
                   >
-                    {item.amount === null ? "" : tickText(item.amount)}
+                    {item.text}
                   </span>
                 </Element>
               );
@@ -457,7 +465,12 @@ function MonitorTable({
                 <th scope="row" className="py-1.5 text-left font-normal text-text-muted">
                   {title}
                 </th>
-                {line.amounts.map((amount, index) => {
+                {line.hidden && (
+                  <td colSpan={result.months.length} className="pl-2 text-right text-text-muted">
+                    {t("dashboards.unavailable.line")}
+                  </td>
+                )}
+                {(line.hidden ? [] : line.amounts).map((amount, index) => {
                   const key = result.months[index] as string;
                   const text = presenter.amount(line.measure, amount);
                   return (
@@ -653,7 +666,10 @@ function Drawing({
     <AxisChart
       items={items}
       type={component.type === "line" || component.type === "waterfall" ? component.type : "column"}
-      tickText={(value) => formatNumber(Number(value.toFixed(2)), format)}
+      // Room is short above a column; pointing at it shows the exact value.
+      tickText={(value) =>
+        formatNumber(Number(value.toFixed(Math.abs(value) >= 1000 ? 0 : 2)), format)
+      }
     />
   );
 }

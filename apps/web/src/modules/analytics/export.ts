@@ -40,7 +40,7 @@ export function dashboardRows(
         : label;
     };
     if (result.state === "monitor") {
-      for (const line of result.lines)
+      for (const line of result.lines.filter((item) => !item.hidden))
         for (const [index, amount] of line.amounts.entries())
           rows.push({
             cells: [

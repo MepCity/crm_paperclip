@@ -1,6 +1,7 @@
 import type { DayRange } from "@crm/core/dashboards/period";
 import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards/types";
 import { type FormatOptions, formatDate, formatNumber } from "@crm/core/format";
+import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { createReportPresenter } from "@/modules/reports/present";
@@ -32,7 +33,7 @@ export function createComponentPresenter(
   const presenter = createReportPresenter(result, t, display, format);
   const amount = (measure: MeasureInfo, value: number | null) =>
     value === null
-      ? t("modules.analytics.noDataAvailable")
+      ? EMPTY_FIELD_DISPLAY
       : measure.field
         ? presenter.aggregateValue({ field: measure.field }, value)
         : formatNumber(value, format);

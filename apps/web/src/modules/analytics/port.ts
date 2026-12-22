@@ -38,6 +38,8 @@ export interface MonitorLine {
   measure: MeasureInfo;
   /** One per month of the result; null: a month without a value. */
   amounts: readonly (number | null)[];
+  /** The line needs records or fields this person may not see. */
+  hidden: boolean;
 }
 export type ComponentResult =
   | (Computed & {

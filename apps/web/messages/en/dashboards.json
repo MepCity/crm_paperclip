@@ -86,6 +86,7 @@
     "loading": "Loading…"
   },
   "unavailable": {
+    "line": "Not visible to you",
     "forbidden": "You have no access to the records of this component.",
     "restricted": "This component uses a field you may not see.",
     "reportMissing": "The report behind this component was deleted or changed its module.",

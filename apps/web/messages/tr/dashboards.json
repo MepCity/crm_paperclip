@@ -86,6 +86,7 @@
     "loading": "Yükleniyor…"
   },
   "unavailable": {
+    "line": "Size görünür değil",
     "forbidden": "Bu bileşenin kayıtlarını görme yetkiniz yok.",
     "restricted": "Bu bileşen, göremediğiniz bir alanı kullanıyor.",
     "reportMissing": "Bu bileşenin dayandığı rapor silinmiş veya modülü değişmiş.",

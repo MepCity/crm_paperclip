@@ -22,6 +22,10 @@ All table names come from a fixed adapter allowlist and all values are bound.
   stored and ready-made reports alike. List/get expose definitions,
   never report results. RecordService remains responsible for permission-scoped
   report execution; this family has no execution method.
+- Dashboards (`@crm/core/dashboards`, table `dashboards`) follow the same rules and
+  add sharing: private, chosen people and roles, or everyone. Their components are
+  validated as reports and computed by the report engine of the web application,
+  for the person who looks. Favourites and the default dashboard are kept per person.
 - `automation.createAssignmentShell(ctx, input, { idempotencyKey })` requires
   admin. `AssignmentDefinitionPort` extends the existing read-only AutomationPort
   without enabling writes on legacy synthetic workflow readers. Its assignment
