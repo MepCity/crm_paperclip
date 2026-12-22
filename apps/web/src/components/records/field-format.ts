@@ -9,6 +9,7 @@ import {
   formatRecordAuditDateTime,
 } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, ModuleRecordReference } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
@@ -70,6 +71,9 @@ export function formatFieldValue(
     if (isFieldValueEmpty(field, value)) return { kind: "empty" };
     const ref = value as ModuleRecordReference;
     const name = ref.name?.trim() ?? "";
+    // A record the viewer cannot see: neutral text, never a link.
+    if (isRestrictedId(ref.id))
+      return { kind: "text", text: format.locale.startsWith("tr") ? "Erişim yok" : name };
     const targetModule = ref.module || field.lookup?.module || "";
     const registered = resolveModuleScreenByApiName(targetModule);
     if (registered) {

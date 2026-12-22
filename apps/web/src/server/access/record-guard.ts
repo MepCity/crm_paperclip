@@ -1,7 +1,8 @@
 import { getAccessSnapshot } from "@crm/core/access";
-import { NotFoundError } from "@crm/core/errors";
+import { ForbiddenError, NotFoundError } from "@crm/core/errors";
 import type { OrgContext } from "@crm/core/records";
 import { assertRecordEditable } from "@crm/core/records/record-guard";
+import { RESTRICTED_NAME, RESTRICTED_PREFIX } from "@crm/core/records/restricted";
 import { getRecordService } from "@/lib/records";
 
 /**
@@ -57,4 +58,39 @@ export async function readableRecordRows<T extends { recordModule: string; recor
     }),
   );
   return rows.filter((_, index) => readable[index]);
+}
+
+/**
+ * For values read by the system on the caller's behalf (the approver's preview): links to
+ * records the caller cannot open read "No access".
+ */
+export async function maskUnreadableLookups(
+  ctx: OrgContext,
+  fields: Readonly<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
+  const entries = await Promise.all(
+    Object.entries(fields).map(async ([name, value]) => {
+      const ref = value as { module?: unknown; id?: unknown } | null;
+      if (!ref || typeof ref.module !== "string" || typeof ref.id !== "string")
+        return [name, value] as const;
+      try {
+        await getRecordService(ctx).get(ref.module, ref.id);
+        return [name, value] as const;
+      } catch (error) {
+        if (!(error instanceof NotFoundError) && !(error instanceof ForbiddenError)) throw error;
+        const id = `${RESTRICTED_PREFIX}hidden`;
+        return [name, { module: ref.module, id, name: RESTRICTED_NAME }] as const;
+      }
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+/** An approval detail as the caller may see it. */
+export async function maskApprovalDetail<
+  T extends { record: { fields: Record<string, unknown> } | null },
+>(ctx: OrgContext, detail: T): Promise<T> {
+  if (!detail.record) return detail;
+  const fields = await maskUnreadableLookups(ctx, detail.record.fields);
+  return { ...detail, record: { ...detail.record, fields } };
 }

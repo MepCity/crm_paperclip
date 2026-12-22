@@ -1,6 +1,7 @@
 "use client";
 
 import type { Criteria, ModuleApiName, ModuleRecordReference, RecordData } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { useMemo, useState } from "react";
 import {
   type ActivityRelationDeal,
@@ -38,7 +39,9 @@ function tabOf(module: string): string {
  */
 export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; orgSlug: string }) {
   const orgFormat = useFormat();
-  const personRef = asRef(record.fields.Who_Id) ?? asRef(record.fields.What_Id);
+  const linked = asRef(record.fields.Who_Id) ?? asRef(record.fields.What_Id);
+  // A person the viewer cannot see gets no side panel.
+  const personRef = isRestrictedId(linked?.id) ? undefined : linked;
   const personQuery = useRecord(
     (personRef?.module ?? "Contacts") as ModuleApiName,
     personRef?.id ?? "",

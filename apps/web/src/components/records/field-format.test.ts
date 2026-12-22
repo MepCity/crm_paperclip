@@ -79,3 +79,12 @@ test("multiselectpicklist formats options as comma-separated labels and empty ar
   const multi = formatFieldValue(field, ["Sales Tax", "Vat"], {}, format);
   expect(multi).toEqual({ kind: "text", text: "Sales Tax - 0 %, Vat - 20 %" });
 });
+
+test("a record the viewer cannot see is neutral text, never a link", () => {
+  const field = { apiName: "Who_Id", label: "Name", dataType: "lookup" } as never;
+  const value = { module: "Leads", id: "restricted:abc", name: "No access" };
+  expect(formatFieldValue(field, value, {}, DEFAULT_FORMAT)).toEqual({
+    kind: "text",
+    text: "No access",
+  });
+});
