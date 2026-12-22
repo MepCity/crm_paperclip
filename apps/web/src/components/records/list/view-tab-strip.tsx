@@ -8,22 +8,26 @@ import { Menu, MenuDivider, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { TextField } from "@/components/ui/text-field";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import type { ViewActions } from "./module-list-custom-view";
+import { type TabMenuActions, ViewTabMenu } from "./view-tab-menu";
 
 type StripView = Pick<ListView, "id" | "name"> & Partial<ListView>;
 
-export interface ViewTabStripProps extends ViewActions {
+export interface ViewTabStripProps {
   viewName: string;
   /** Tells views with the same name apart; without it the name decides. */
   viewId?: string;
   views?: readonly StripView[];
   onViewChange?: (id: string) => void;
+  /** Ids of the views that keep a tab of their own. */
   pinnedViews?: readonly string[];
   /** Draws a Search box above the views that filters the rows by name. */
   searchable?: boolean;
-  hideEmptyCreatedGroup?: boolean;
   /** Manage-views permission is off: the New/Manage entries are not rendered (ADR 0017 §8). */
   hideViewManagement?: boolean;
+  onNew?: () => void;
+  onManage?: () => void;
+  /** Commands of the view on screen; an entry without a handler is drawn muted. */
+  tabMenu?: TabMenuActions;
 }
 
 const GROUPS = [
@@ -42,21 +46,21 @@ export function ViewTabStrip({
   onViewChange,
   pinnedViews,
   searchable,
-  hideEmptyCreatedGroup,
   hideViewManagement,
   onNew,
   onManage,
-  onEdit,
-  onDelete,
-  onClone,
-  onState,
+  tabMenu,
 }: ViewTabStripProps) {
   const t = useUiTranslations();
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
   const later = { laterModule: "M11" as const };
   const isCurrent = (view: StripView) => (viewId ? view.id === viewId : view.name === viewName);
-  const current = views?.find(isCurrent);
+  const pinned = (pinnedViews ?? []).flatMap((id) => views?.find((view) => view.id === id) ?? []);
+  // The open view has a tab too, after the pinned ones, until another view is chosen.
+  const tabs = pinned.some(isCurrent)
+    ? pinned
+    : [...pinned, { id: viewId ?? viewName, name: viewName }];
   const needle = foldCase(query.trim());
   const visible = (views ?? []).filter((view) => foldCase(view.name).includes(needle));
   const sections = [
@@ -70,7 +74,7 @@ export function ViewTabStrip({
       id,
       heading,
       rows: visible.filter((view) => categoryOf(view) === category),
-      always: id === "public" || (id === "created" && !hideEmptyCreatedGroup),
+      always: id === "public",
     })),
   ].filter((section) => section.always || section.rows.length > 0);
   const toggle = (id: string) => {
@@ -83,52 +87,27 @@ export function ViewTabStrip({
       className="flex h-(--size-list-tab-height) items-center gap-3 border-b border-(--color-panel-border)"
       data-view-tab-strip
     >
-      {pinnedViews && pinnedViews.length > 0 ? (
-        <>
-          {pinnedViews.map((tabName) => {
-            const isActive = tabName === viewName;
-            if (isActive) {
-              return (
-                <span
-                  key={tabName}
-                  className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md bg-(--color-surface-selected) px-2 text-sm font-bold text-text"
-                  data-view-pill
-                >
-                  {tabName}
-                </span>
-              );
-            }
-            const target = views?.find((v) => v.name === tabName);
-            return (
-              <button
-                key={tabName}
-                type="button"
-                onClick={() => {
-                  if (target) onViewChange?.(target.id);
-                }}
-                className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md px-2 text-sm font-normal text-text hover:bg-surface-hover cursor-pointer"
-              >
-                {tabName}
-              </button>
-            );
-          })}
-          {!pinnedViews.includes(viewName) ? (
+      {tabs.map((tab) =>
+        isCurrent(tab) ? (
+          <span key={tab.id} className="group/tab relative inline-flex">
             <span
-              key={viewName}
               className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md bg-(--color-surface-selected) px-2 text-sm font-bold text-text"
               data-view-pill
             >
               {viewName}
             </span>
-          ) : null}
-        </>
-      ) : (
-        <span
-          className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md bg-(--color-surface-selected) px-2 text-sm font-bold text-text"
-          data-view-pill
-        >
-          {viewName}
-        </span>
+            {tabMenu ? <ViewTabMenu viewName={viewName} {...tabMenu} /> : null}
+          </span>
+        ) : (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => onViewChange?.(tab.id)}
+            className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md px-2 text-sm font-normal text-text hover:bg-surface-hover cursor-pointer"
+          >
+            {tab.name}
+          </button>
+        ),
       )}
       {views ? (
         <MenuTrigger>
@@ -189,40 +168,6 @@ export function ViewTabStrip({
                 {t("records.chrome.manageViews")}
               </MenuItem>
             )}
-            {onEdit ? (
-              <MenuItem id="edit" onAction={onEdit}>
-                {t("common.customViews.editCurrentView")}
-              </MenuItem>
-            ) : null}
-            {onClone ? (
-              <MenuItem id="clone" onAction={onClone}>
-                {t("common.customViews.cloneCurrentView")}
-              </MenuItem>
-            ) : null}
-            {onDelete ? (
-              <MenuItem id="delete" onAction={onDelete}>
-                {t("common.customViews.deleteCurrentView")}
-              </MenuItem>
-            ) : null}
-            {onState && current ? <MenuDivider /> : null}
-            {onState && current ? (
-              <MenuItem id="favorite" onAction={() => onState({ favorite: !current.favorite })}>
-                {t(
-                  current.favorite
-                    ? "common.customViews.removeFavorite"
-                    : "common.customViews.addFavorite",
-                )}
-              </MenuItem>
-            ) : null}
-            {onState && current ? (
-              <MenuItem id="default" onAction={() => onState({ isDefault: !current.userDefault })}>
-                {t(
-                  current.userDefault
-                    ? "common.customViews.unsetDefault"
-                    : "common.customViews.setDefault",
-                )}
-              </MenuItem>
-            ) : null}
           </Menu>
         </MenuTrigger>
       ) : null}

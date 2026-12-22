@@ -131,14 +131,16 @@ export function ManageViewsDialog({
                             {t("common.customViews.manage.editLabel")}
                           </Button>
                         ) : null}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t("common.customViews.manage.clone", { name })}
-                          onPress={() => onClone(view.id)}
-                        >
-                          {t("common.customViews.manage.cloneLabel")}
-                        </Button>
+                        {view.systemDefined ? null : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t("common.customViews.manage.clone", { name })}
+                            onPress={() => onClone(view.id)}
+                          >
+                            {t("common.customViews.manage.cloneLabel")}
+                          </Button>
+                        )}
                         {view.editable ? (
                           <Button
                             variant="ghost"

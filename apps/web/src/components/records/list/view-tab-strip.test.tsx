@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { ViewTabStrip } from "./view-tab-strip";
@@ -40,7 +41,7 @@ test("renders multiple pinned tabs and allows switching between them", async () 
   render(
     <ViewTabStrip
       viewName="All Accounts"
-      pinnedViews={["All Accounts", "All Locked Accounts"]}
+      pinnedViews={["all", "locked"]}
       views={[
         { id: "all", name: "All Accounts" },
         { id: "locked", name: "All Locked Accounts" },
@@ -94,23 +95,41 @@ test("calls onNew when New Custom View is clicked and handler is provided", asyn
   expect(onNewView).toHaveBeenCalledTimes(1);
 });
 
-test("renders Edit Current View and calls onEdit", async () => {
+test("the tab of the open view has its five commands, muted where they are not allowed", async () => {
   const user = userEvent.setup();
-  const onEditView = vi.fn();
-  render(
+  const onEdit = vi.fn();
+  const onPin = vi.fn();
+  const strip = (tabMenu: ComponentProps<typeof ViewTabStrip>["tabMenu"]) => (
     <ViewTabStrip
       viewName="My Contacts"
       views={[
         { id: "all", name: "All Contacts" },
         { id: "mine", name: "My Contacts" },
       ]}
-      onEdit={onEditView}
-    />,
+      tabMenu={tabMenu}
+    />
   );
-  await user.click(screen.getByRole("button", { name: "Custom views" }));
-  const editItem = screen.getByRole("menuitem", { name: "Edit Current View" });
-  await user.click(editItem);
-  expect(onEditView).toHaveBeenCalledTimes(1);
+  const { rerender } = render(strip({ pinned: false, onEdit, onPin }));
+  const open = () =>
+    user.click(screen.getByRole("button", { name: "Options of My Contacts", hidden: true }));
+  const items = () =>
+    screen
+      .getAllByRole("menuitem")
+      .map((item) => [item.textContent, item.getAttribute("aria-disabled")]);
+  await open();
+  expect(items()).toEqual([
+    ["Edit", null],
+    ["Pin", null],
+    ["Clone", "true"],
+    ["Close View", "true"],
+    ["Delete View", "true"],
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+  expect(onEdit).toHaveBeenCalledTimes(1);
+  rerender(strip({ pinned: true, onPin }));
+  await open();
+  await user.click(screen.getByRole("menuitem", { name: "Unpin" }));
+  expect(onPin).toHaveBeenCalledTimes(1);
 });
 
 test("keeps created and public view groups independently collapsible", async () => {
@@ -137,13 +156,12 @@ test("keeps created and public view groups independently collapsible", async () 
   expect(change).toHaveBeenCalledWith("custom");
 });
 
-test("support module menus omit an empty created group and retain custom views when present", async () => {
+test("menus omit an empty created group and retain custom views when present", async () => {
   const user = userEvent.setup();
   const { rerender } = render(
     <ViewTabStrip
       viewName="All Cases"
       views={[{ id: "all", name: "All Cases", systemDefined: true }]}
-      hideEmptyCreatedGroup
     />,
   );
   await user.click(screen.getByRole("button", { name: "Custom views" }));
@@ -156,7 +174,6 @@ test("support module menus omit an empty created group and retain custom views w
         { id: "all", name: "All Cases", systemDefined: true },
         { id: "custom", name: "My custom view", category: "created_by_me" },
       ]}
-      hideEmptyCreatedGroup
     />,
   );
   await user.click(screen.getByRole("button", { name: "Custom views" }));
@@ -164,10 +181,9 @@ test("support module menus omit an empty created group and retain custom views w
   expect(screen.getByRole("menuitem", { name: "My custom view" })).toBeTruthy();
 });
 
-test("groups views, tells equal names apart by id and offers the personal choices", async () => {
+test("groups views and tells equal names apart by id", async () => {
   const user = userEvent.setup();
   const change = vi.fn();
-  const onState = vi.fn();
   render(
     <ViewTabStrip
       viewName="Hot"
@@ -179,7 +195,6 @@ test("groups views, tells equal names apart by id and offers the personal choice
         { id: "other", name: "Private", category: "other_users_views" },
       ]}
       onViewChange={change}
-      onState={onState}
     />,
   );
   await user.click(screen.getByRole("button", { name: "Custom views" }));
@@ -197,9 +212,5 @@ test("groups views, tells equal names apart by id and offers the personal choice
     "Show custom views as Dropdown",
     expect.stringContaining("New Custom View"),
     expect.stringContaining("Manage Custom View"),
-    "Add to Favourites",
-    "Do Not Open by Default",
   ]);
-  await user.click(screen.getByRole("menuitem", { name: "Do Not Open by Default" }));
-  expect(onState).toHaveBeenCalledWith({ isDefault: false });
 });

@@ -374,10 +374,13 @@ function ModuleListScreenLoaded({
   const users = useUsers();
   const view = viewQuery.data;
   const changeViewState = useChangeViewState(config.module);
-  const viewLoaded = view !== undefined;
-  useEffect(() => {
-    if (viewLoaded) changeViewState?.(viewId, { used: true });
-  }, [viewLoaded, viewId, changeViewState]);
+  // Only a view somebody chose becomes their last used one; opening a page stores nothing.
+  const openView = (id: string) => {
+    changeViewState?.(id, { used: true });
+    const params = new URLSearchParams();
+    if (hasBoard && requestedPresentation) params.set("presentation", presentation);
+    router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
+  };
   const [columnsOpen, setColumnsOpen] = useState(false);
   // The person's own column choice for this view, as comma-separated field names.
   const [savedColumns, setSavedColumns] = usePreference(`list.columns.${viewId}`, "");
@@ -385,6 +388,13 @@ function ModuleListScreenLoaded({
   const shownViews = (viewsQuery.data ?? [])
     .map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) }))
     .sort((a, b) => (sortedByName ? a.name.localeCompare(b.name, adapter.language) : 0));
+  const [pinnedIds, setPinnedIds] = usePreference(
+    `list.pinned.${config.module}`,
+    (config.pinnedViews ?? [])
+      .flatMap((name) => viewsQuery.data?.find((view) => view.name === name)?.id ?? [])
+      .join(","),
+  );
+  const pinned = pinnedIds ? pinnedIds.split(",") : [];
   const viewActions = useViewActions({
     config,
     orgSlug,
@@ -392,6 +402,10 @@ function ModuleListScreenLoaded({
     views: shownViews,
     fields: moduleQuery.data?.fields,
     manage: permissions?.tools.manageViews ?? true,
+    pinned,
+    onPinnedChange: (ids) => setPinnedIds(ids.join(",")),
+    onOpen: openView,
+    onColumns: () => setColumnsOpen(true),
     // The new definition decides the columns again.
     onSaved: (id) => {
       if (id === viewId) setSavedColumns("");
@@ -1013,19 +1027,9 @@ function ModuleListScreenLoaded({
       <ViewTabStrip
         viewName={builtInViewLabel(view, config.pluralLabel, pluralLabel, t)}
         views={shownViews}
-        hideEmptyCreatedGroup={["Campaigns","Cases","Solutions"].includes(config.module)}
-        pinnedViews={config.pinnedViews?.map((name) => {
-          const item = viewsQuery.data?.find((candidate) => candidate.name === name);
-          return item ? builtInViewLabel(item, config.pluralLabel, pluralLabel, t) : name;
-        })}
+        pinnedViews={pinned}
         searchable={config.module === "Leads" || config.viewMenuSearch}
-        onViewChange={(id) => {
-          const params = new URLSearchParams();
-          if (hasBoard && requestedPresentation) params.set("presentation", presentation);
-          router.push(
-            withSearchParams(config.paths.customList(orgSlug, config.module, id), params),
-          );
-        }}
+        onViewChange={openView}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
         {...viewActions.actions}

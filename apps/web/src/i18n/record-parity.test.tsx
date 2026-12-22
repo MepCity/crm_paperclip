@@ -72,7 +72,7 @@ test("searches and selects translated views using stable service IDs", async () 
         searchable
         views={[
           { id: "all", name: "Tüm Müşteri Adayları", systemDefined: true },
-          { id: "custom", name: "Review queue", systemDefined: false, isDefault: false },
+          { id: "custom", name: "Review queue", category: "created_by_me" },
         ]}
         onViewChange={change}
       />
