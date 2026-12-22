@@ -215,8 +215,20 @@ test("captures corrected Turkish utility, support and customization screens", as
   }
   await page.goto(`${root}/tab/Documents`);
   await expect(page.getByRole("button", { name: /Klasörlerim/ }).first()).toBeVisible();
-  await page.getByRole("button", { name: /Team Folder/ }).click();
+  // A new organization has no team folder until somebody creates one.
+  await expect(page.getByText("Henüz ekip klasörü yok.", { exact: true })).toBeVisible();
+  const createFolder = async (trigger: string, dialogTitle: string, name: string) => {
+    await page.getByRole("button", { name: trigger, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: dialogTitle });
+    await dialog.getByRole("textbox", { name: "Ad", exact: true }).fill(name);
+    await dialog.getByRole("button", { name: "Oluştur", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await createFolder("Ekip klasörü ekle", "Ekip klasörü ekle", "Team Folder");
+  await expect(page.getByRole("button", { name: /Team Folder/ })).toBeVisible();
+  await createFolder("Yeni klasör", "Yeni klasör", "Empty");
   await page.getByRole("button", { name: "Empty", exact: true }).click();
+  await expect(page.locator("[data-documents] [aria-current='page']")).toHaveText("Empty");
   await expect(page.getByText("Kullanılabilir öğe yok.", { exact: true })).toBeVisible();
   await shot("documents-folder");
   assertNoPageErrors(pageErrors);
