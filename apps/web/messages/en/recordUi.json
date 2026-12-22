@@ -330,5 +330,26 @@
   },
   "campaigns": {
     "serviceUnavailable": "Record service is unavailable."
+  },
+  "history": {
+    "changed": "{field} changed from {old} to {new}",
+    "created": "{label} created",
+    "createdFromWebform": "{label} created from web form: {webform}",
+    "updated": "{label} updated",
+    "deleted": "{label} deleted",
+    "restored": "{label} restored",
+    "converted": "{label} converted",
+    "merged": "{label} merged",
+    "webformMerged": "Web form submission merged: {webform}",
+    "added": "{label} added",
+    "addedNamed": "{label} added: {name}",
+    "removed": "{label} removed",
+    "removedNamed": "{label} removed: {name}",
+    "noteAdded": "Note added",
+    "noteAddedNamed": "Note added: {name}",
+    "attachmentAdded": "Attachment added",
+    "attachmentAddedNamed": "Attachment added: {name}",
+    "attachmentDeleted": "Attachment deleted",
+    "attachmentDeletedNamed": "Attachment deleted: {name}"
   }
 }

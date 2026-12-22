@@ -330,5 +330,26 @@
   },
   "campaigns": {
     "serviceUnavailable": "Kayıt hizmeti kullanılamıyor."
+  },
+  "history": {
+    "changed": "{field}, {old} değerinden {new} değerine değiştirildi",
+    "created": "{label} oluşturuldu",
+    "createdFromWebform": "{label} web formundan oluşturuldu: {webform}",
+    "updated": "{label} güncellendi",
+    "deleted": "{label} silindi",
+    "restored": "{label} geri alındı",
+    "converted": "{label} dönüştürüldü",
+    "merged": "{label} birleştirildi",
+    "webformMerged": "Web formu gönderimi birleştirildi: {webform}",
+    "added": "{label} eklendi",
+    "addedNamed": "{label} eklendi: {name}",
+    "removed": "{label} kaldırıldı",
+    "removedNamed": "{label} kaldırıldı: {name}",
+    "noteAdded": "Not eklendi",
+    "noteAddedNamed": "Not eklendi: {name}",
+    "attachmentAdded": "Eklenti eklendi",
+    "attachmentAddedNamed": "Eklenti eklendi: {name}",
+    "attachmentDeleted": "Eklenti silindi",
+    "attachmentDeletedNamed": "Eklenti silindi: {name}"
   }
 }
