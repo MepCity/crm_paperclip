@@ -294,7 +294,11 @@ export function RecordTable({
                               key={tool}
                               variant="ghost"
                               size="compact"
-                              aria-label={tool === "edit" ? "Edit record" : "Record actions"}
+                              aria-label={
+                                tool === "edit"
+                                  ? t("recordUi.list.editRecord")
+                                  : t("recordUi.list.recordActions")
+                              }
                               laterModule={tool === "edit" ? "M6" : undefined}
                             >
                               {tool === "edit" ? (

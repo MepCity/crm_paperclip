@@ -264,7 +264,9 @@
     },
     "openActivityDue": "Açık {kind}, bitiş {date}",
     "openActivityAt": "Açık {kind}, {date}",
-    "openActivity": "Açık {kind}"
+    "openActivity": "Açık {kind}",
+    "recordActions": "Kayıt eylemleri",
+    "userName": "Kullanıcı Adı"
   },
   "common": {
     "call": "Ara",

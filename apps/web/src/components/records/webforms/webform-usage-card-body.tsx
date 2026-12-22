@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
@@ -19,7 +20,7 @@ export interface WebformUsageCardBodyProps {
   recordId: string;
 }
 
-export const WEBFORM_USAGE_TITLE = "Webform Usage";
+export const WEBFORM_USAGE_TITLE = english.metadata.relatedLists.webformUsage;
 
 export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyProps) {
   const t = useUiTranslations();

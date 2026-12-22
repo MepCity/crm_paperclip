@@ -12,6 +12,7 @@ function EventKindIcon({ kind }: { kind: TimelineEventKind }) {
 }
 
 function EventBody({ event }: { event: TimelineEvent }) {
+  const t = useUiTranslations();
   const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -31,7 +32,7 @@ function EventBody({ event }: { event: TimelineEvent }) {
           className="timeline-event-show-more"
           onClick={() => setExpanded((value) => !value)}
         >
-          {expanded ? "Show Less" : "Show More"}
+          {expanded ? t("records.utilities.showLess") : t("records.chrome.showMore")}
         </button>
       ) : null}
     </div>

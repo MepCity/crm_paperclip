@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { TextField } from "@/components/ui/text-field";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
@@ -19,7 +20,7 @@ import {
   saveRecordAttribution,
 } from "@/modules/ads/api";
 
-export const AD_ATTRIBUTION_TITLE = "Ad Attribution";
+export const AD_ATTRIBUTION_TITLE = english.crm.related.adAttribution;
 
 /** Only these record pages carry the section; the query never runs elsewhere (no 400 on other pages). */
 export function isAdAttributionModule(module: string): boolean {

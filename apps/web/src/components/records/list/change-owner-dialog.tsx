@@ -179,7 +179,7 @@ export function ChangeOwnerDialog({
           searchPlaceholder={t("records.list.searchUsers")}
           selectedUserLabel="Selected User:"
           selectColumnLabel="Select"
-          columnUserName="User Name"
+          columnUserName={t("recordUi.list.userName")}
           columnAvatarLabel="Avatar"
           columnRole="Role"
           columnEmail="Email"

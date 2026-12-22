@@ -264,7 +264,9 @@
     },
     "openActivityDue": "Open {kind}, due {date}",
     "openActivityAt": "Open {kind}, {date}",
-    "openActivity": "Open {kind}"
+    "openActivity": "Open {kind}",
+    "recordActions": "Record actions",
+    "userName": "User Name"
   },
   "common": {
     "call": "Call",
