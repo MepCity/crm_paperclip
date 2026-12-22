@@ -8,7 +8,7 @@ Sources: read-only captures `quotes-list`, `quotes-create`, `m4c-card-quotes` (r
 3. Right block: promotional "automate with CPQ" card with a link and an outlined button (do not rebuild; vendor upsell). A collapsible side tab sits on the right edge.
 4. A Finance-suite promo strip appears in the filter area ("try Finance Suite … Books / Expense / Billing / Inventory", "Get started", "Don't show again") — not rebuilt.
 5. System views (metadata): **All Quotes** (default, `ALLVIEWS`), **My Quotes** (`MYVIEWS`), **All Locked Quotes**. Same list chrome as Leads/Deals (view selector, filter sidebar, column picker, sort, mass actions) — reuse the shared list component.
-6. Populated list columns, sort and mass-action menu: not observable (empty). Assume default columns: Quote Number? Subject, Stage, Account, Contact, Deal, Grand Total, Owner, Created Time — **unverified**.
+6. Populated list sort and mass-action menu: not observable (empty). Default columns come from the exported views: Subject, Quote Stage, Grand Total, Deal Name, Contact Name, Account Name, Quote Owner (My Quotes omits the owner).
 
 ## 2. Create / edit form ("Create Quote")
 Header: title "Create Quote", link "Edit page layout" (do not rebuild), buttons **Cancel**, **Save and New**, **Save** (primary).
