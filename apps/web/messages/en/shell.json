@@ -120,5 +120,22 @@
   "profiles": "Profiles",
   "roles": "Roles and Sharing",
   "field-permissions": "Field Permissions",
-  "usersAndControl": "Users and Control"
+  "usersAndControl": "Users and Control",
+  "accessibilityTitle": "Accessibility",
+  "accessibilityHint": "These choices apply to you on this organization, on every page.",
+  "textSize": "Text size",
+  "textSizeNormal": "Normal",
+  "textSizeLarge": "Large",
+  "textSizeLarger": "Larger",
+  "contrast": "Contrast",
+  "contrastStandard": "Standard",
+  "contrastHigh": "High contrast",
+  "helpTitle": "Help",
+  "helpKeyboard": "Keyboard use",
+  "helpKeyTab": "Move to the next control; Shift+Tab moves back.",
+  "helpKeyEnter": "Open a link or press a button; Space also presses a button or ticks a box.",
+  "helpKeyArrows": "Move between the rows of a menu, a list or a set of tabs.",
+  "helpKeyEscape": "Close the open menu, dialog or field editor.",
+  "helpAccessibility": "Text size and contrast are under Accessibility in this bar.",
+  "announcementsUnavailable": "Product announcements come from an outside service this CRM does not use."
 }

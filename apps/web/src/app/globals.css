@@ -121,6 +121,20 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Per-user accessibility choices (footer > Accessibility). Sizes scale from the root. */
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+html[data-text-size="larger"] {
+  font-size: 125%;
+}
+html[data-contrast="high"] {
+  --color-text: #000000;
+  --color-text-muted: #2b3240;
+  --color-text-empty: #3d4557;
+  --color-border: #5a6275;
+}
+
 /* A control whose function is not built says so: its reason shows on hover (title). */
 [data-later-module] {
   cursor: not-allowed;
