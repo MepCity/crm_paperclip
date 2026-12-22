@@ -23,7 +23,7 @@ boundaries; screen details stay in the spec and the build issues.
 
 | Part | In | Out / later |
 |---|---|---|
-| Webforms | Modules **Leads, Contacts, Cases**; builder (fields, required, hidden, default, help, button label, preview); acknowledgement (thank-you text or redirect URL); spam check (own challenge + honeypot + signed render token) and rate limits; owner or assignment rule; owner notification; location allowlist; script embed, iframe, hosted URL; analytics per location; Auto-response Rules tab | Vendors (no module); A/B testing; file-upload field; portal forms; static source-HTML embed (needs a token, §3.4); double opt-in and manual approval **UI** (states exist in the model, §2) |
+| Webforms | Modules **Leads, Contacts, Cases**; builder (fields, required, hidden, default, help, button label, preview); acknowledgement (thank-you text or redirect URL); spam check (own challenge + honeypot + signed render token) and rate limits; owner or assignment rule; owner notification; location allowlist; script embed, iframe, hosted URL; analytics per location; Auto-response Rules tab | Vendors (no module); A/B testing; file-upload field; portal forms; static source-HTML embed (needs a token, §3.4); double opt-in **UI** (the state exists in the model, §2) |
 | Cadences | Definitions, steps (email, task, call), manual + custom-view enrollment, exit rules, pause/deactivate, record related list, reports | Business messaging steps; business hours; open tracking |
 | Portals | Model + security boundary now; build after a portal addendum review (§5) | Portal forms, branding uploads beyond our attachment storage |
 | Journeys | Journey Builder (states, transitions, versions, instances, logs, reports) | PathFinder (whole tab) |
@@ -44,7 +44,7 @@ after `0010_feeds.sql`), never editing a merged one.
 | `webforms` | `id`, `name`, `module` (`Leads`\|`Contacts`\|`Cases`, CHECK), `status` (`draft`\|`active`\|`inactive`), `draft_version_id`, `published_version_id` (null until first publish), audit columns. Unique `(organization_id, lower(name))` |
 | `webform_versions` | `id`, `form_id`, `number int`, `state` (`draft`\|`published`\|`superseded`), `fields jsonb`, `settings jsonb`, `published_at`, `published_by`. Unique `(organization_id, form_id, number)`; partial unique one `draft` and one `published` per form. A row leaves `draft` only by publish; `published`/`superseded` rows are immutable (the service never updates them; an integration test asserts it) |
 | `webform_locations` | `form_id`, `origin` (normalised `https://host[:port]`, no path), `label`. PK `(organization_id, form_id, origin)`; max 20 per form |
-| `webform_submissions` | `id`, `form_id`, `version_id`, `location` (origin, `hosted` or `undefined`), `outcome` (`accepted`\|`invalid`\|`spam`\|`duplicate_pending_approval`\|`pending_approval`\|`pending_double_opt_in`\|`rejected_location`\|`rate_limited`), `record_module`, `record_id` (accepted only), `payload jsonb` (kept **only** for pending outcomes, purged after 30 days or on decision), `client_hash` (HMAC of IP, §3.5), `notification_state` (`none`\|`queued`\|`sent`\|`failed`), `created_at`. Index `(organization_id, form_id, created_at desc)` |
+| `webform_submissions` | `id`, `form_id`, `version_id`, `location` (origin, `hosted` or `undefined`), `outcome` (`accepted`\|`invalid`\|`spam`\|`duplicate_pending_approval`\|`pending_approval`\|`pending_double_opt_in`\|`rejected_location`\|`rate_limited`), `record_module`, `record_id` (accepted only), `payload jsonb` (kept **only** for pending outcomes, cleared on decision; a 30-day purge function exists but nothing runs it), `decision` (`approved`\|`merged`\|`rejected`), `decided_by`, `decided_at`, `attribution`, `client_hash` (HMAC of IP, §3.5), `notification_state` (`none`\|`queued`\|`sent`\|`failed`), `created_at`. Index `(organization_id, form_id, created_at desc)` |
 | `webform_daily_stats` | `form_id`, `day date`, `location`, `visits`, one counter per outcome. PK `(organization_id, form_id, day, location)`; upserted in the render / submit transaction |
 | `webform_auto_response_rules` | `id`, `module`, `name`, `criteria jsonb` (ADR 0013 `Condition`), `template_id`, `position`, `active`, audit columns |
 | `public_rate_limits` | `bucket` (text key), `window_start`, `count`. PK `(organization_id, bucket, window_start)`; rows older than 2 h deleted by a worker sweep |
@@ -135,6 +135,17 @@ module's existing unique-field check (records README, ConflictError), run
 before create; result `duplicate_pending_approval`, payload kept. Every
 non-422/429 outcome shows the same acknowledgement — existence of a record is
 never disclosed. Pending outcomes create no record and run no automation.
+
+**3.7.1 Review.** Submissions with a `duplicate_pending_approval` or
+`pending_approval` outcome wait at `tab/<module>/submissions` (list notice,
+Actions → Approve), in Settings → Webforms → Submissions and on the form's
+analytics page. A submission is judged as the record it would become: whoever
+may see (edit) records of its owner may see (decide) it, and so may members who
+manage webforms. They approve it as a new record (needs create), merge
+chosen fields into an existing record they may edit, or reject it. The decision
+locks the submission row, so a second one is refused with 409. Fields and
+records hidden from the member are left out. A merge adds a timeline entry with
+the form's name. A form with waiting submissions cannot be deleted.
 
 **3.8 After create.** Owner notification (ADR 0018 `notifications` kind
 `webform_submission` + optional mail) and auto-response go through the job
@@ -263,7 +274,7 @@ republish vs due step) with two transactions.
 
 - Public routes become the first unauthenticated write path: the route
   inventory test and the security review of Webforms B are mandatory (high tier).
-- Static source-HTML embed and double opt-in/approval UI are known parity
+- Static source-HTML embed and double opt-in UI are known parity
   gaps, listed on MEP-1477.
 - Cadence/journey workers add load to the job queue; per-org due-step batches
   are capped at 200 per worker tick.

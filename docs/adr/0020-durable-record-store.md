@@ -47,6 +47,13 @@ tags, history, the recycle bin and attachment metadata.
    cannot read memberships, which approver resolution needs, and journeys write records and send
    mail, so they need the stored event in any case.
 
+8. **Links.** Many-to-many relations between records (Products with Contacts, Leads, Deals and
+   Accounts) are `link` entries, one per pair, readable from both ends. They stay while a record is
+   in the recycle bin and return with it, go on permanent deletion, move to the master on merge, and
+   are copied to the contact, account and deal on lead conversion. A record hidden from the member
+   is left out of lists and counts; changing a relation needs edit on the
+   Contact, Lead, Deal or Account and view on the Product, from whichever side it is made.
+
 ## Limits
 
 - Several processes can write safely, but each conflict loads the organization again, and a

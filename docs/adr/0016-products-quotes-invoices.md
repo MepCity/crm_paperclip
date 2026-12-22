@@ -47,7 +47,7 @@ The board asked for it; the metadata only shows Quote → Sales Order and Sales 
 - Detail pages use the shared record detail (Overview, Timeline, related lists from metadata that have a backing feature: Notes, Attachments, Tasks, Events, Calls and histories, Emails) plus a read-only line-item table with the totals block.
 - **Print preview**: a print route per quote/invoice renders a printable document (organisation name, record number, dates, billing/shipping, line table, totals, terms) and uses the browser's print / save-as-PDF. No server-side PDF.
 - **CSV**: import and export through ADR 0005 for header fields only; line items are neither imported nor exported in this feature (open question). Imported quotes/invoices without lines are allowed only through import.
-- **Related cards**: Quotes and Invoices related lists on Account, Contact and Deal detail via the existing related-module filters; Products detail shows Quotes and Invoices that contain the product.
+- **Related cards**: Quotes and Invoices related lists on Account, Contact and Deal detail via the existing related-module filters; Products detail shows Quotes and Invoices that contain the product. Products and Contacts, Leads, Deals and Accounts list each other through record links (ADR 0020).
 - Navigation: Products, Quotes, Invoices tabs in the app shell module list.
 
 ## Consequences
