@@ -67,8 +67,7 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await page.getByRole("button", { name: "Oluştur", exact: true }).click();
   await shot("06-calendar-create-menu");
   await page.getByRole("menuitem", { name: "Toplantı", exact: true }).click();
-  await expect(page).toHaveURL(/\/tab\/Meetings\/create$/);
-  await expect(page.locator("form")).toBeVisible();
+  await expect(page.locator("[data-meeting-information-dialog] form")).toBeVisible();
   await shot("06-calendar-create");
   await page.goto(`${root}/settings/workflow-rules`);
   await expect(page.getByRole("table")).toBeVisible();
