@@ -384,14 +384,39 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
   });
 
+  it("does not remember a chosen view when a sort is made before its list opens", async () => {
+    const user = userEvent.setup();
+    const { changeViewState, rerender } = screenOf();
+    await openMenu(user, "My Leads");
+    // The list on screen is still All Leads; sorting it replaces the pending move.
+    await user.click(screen.getByRole("button", { name: "Lead Name column options" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Asc" }));
+    rerender(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="my-leads" />,
+    );
+    await screen.findByRole("table", { name: "Records" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(changeViewState).not.toHaveBeenCalledWith("Leads", "my-leads", { used: true });
+  });
+
   it("remembers the view a person chose and their own default", async () => {
     const user = userEvent.setup();
-    const { changeViewState } = screenOf();
+    const { changeViewState, rerender } = screenOf();
     await screen.findByRole("table", { name: "Records" });
-    // Reading a page stores nothing; choosing a view does.
+    // Reading a page stores nothing; choosing a view does, once its list opens.
     expect(changeViewState).not.toHaveBeenCalled();
     await openMenu(user, "My Leads");
-    expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true });
+    expect(navigation.push).toHaveBeenLastCalledWith(
+      expect.stringContaining("custom-view/my-leads"),
+    );
+    expect(changeViewState).not.toHaveBeenCalled();
+    rerender(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="my-leads" />,
+    );
+    await waitFor(() =>
+      expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true }),
+    );
+    rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />);
     await openMenu(user, "Manage Custom View");
     const dialog = within(await screen.findByRole("dialog", { name: "Manage Custom Views" }));
     expect(dialog.queryByRole("button", { name: "Edit All Leads" })).toBeNull();
