@@ -1,0 +1,27 @@
+import { listOrganizationIds, organizationOwner } from "@crm/core";
+import {
+  createRecordPersistence,
+  installRecordPersistence,
+  recordStoreFromEnvironment,
+  recoverPendingWrites,
+} from "@crm/core/records/persistence";
+import { recordWriteObserver } from "./records";
+
+/** Synthetic records are a development aid; the end-to-end runner asks for them explicitly. */
+export function demoRecordsEnabled(env: Record<string, string | undefined>): boolean {
+  return env.CRM_DEMO_RECORDS ? env.CRM_DEMO_RECORDS === "1" : env.NODE_ENV !== "production";
+}
+
+export function installApplicationRecordPersistence(): void {
+  const repository = recordStoreFromEnvironment();
+  installRecordPersistence(
+    createRecordPersistence({
+      repository,
+      demoRecords: demoRecordsEnabled(process.env),
+      firstUser: async (ctx) => (await organizationOwner(ctx.orgId)) ?? ctx.userId,
+      writeObserver: recordWriteObserver,
+    }),
+  );
+  // Not awaited: requests are served meanwhile and open their organization themselves.
+  void recoverPendingWrites({ repository, organizations: listOrganizationIds });
+}

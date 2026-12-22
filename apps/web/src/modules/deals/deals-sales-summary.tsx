@@ -9,7 +9,7 @@ function formatIntegerField(value: unknown): string {
   return "NA";
 }
 
-function formatSalesCycleDuration(value: unknown): string {
+function formatDays(value: unknown): string {
   if (value === null || value === undefined || value === "") return "NA";
   if (typeof value === "number" && Number.isFinite(value)) {
     const days = Math.trunc(value);
@@ -28,7 +28,8 @@ export function DealsSalesSummary({ record }: { record: RecordData }) {
       <h3 className="text-sm font-semibold text-text-muted">{t("records.chrome.salesSummary")}</h3>
       <div className="flex flex-col gap-1 text-md text-text">
         <p>Lead Conversion Time: {formatIntegerField(record.fields.Lead_Conversion_Time)}</p>
-        <p>Sales Cycle Duration: {formatSalesCycleDuration(record.fields.Sales_Cycle_Duration)}</p>
+        <p>Sales Cycle Duration: {formatDays(record.fields.Sales_Cycle_Duration)}</p>
+        <p>Overall Sales Duration: {formatDays(record.fields.Overall_Sales_Duration)}</p>
       </div>
     </div>
   );

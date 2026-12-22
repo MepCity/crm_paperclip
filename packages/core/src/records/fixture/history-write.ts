@@ -6,6 +6,7 @@ import type {
   HistorySource,
   RecordHistoryEvent,
 } from "../history";
+import { sameValue } from "../same-value";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
 
@@ -49,7 +50,7 @@ export function historyChanges(
     if (audit.has(field.apiName)) return [];
     const old = before.fields[field.apiName] ?? null;
     const next = after.fields[field.apiName] ?? null;
-    if (JSON.stringify(comparable(old)) === JSON.stringify(comparable(next))) return [];
+    if (sameValue(comparable(old), comparable(next))) return [];
     return [
       {
         apiName: field.apiName,
@@ -103,7 +104,7 @@ export function historyBatch(
       if (
         old &&
         next &&
-        JSON.stringify(old) === JSON.stringify(next) &&
+        sameValue(old, next) &&
         !(operation.kind && module === operation.module && id === operation.recordId)
       )
         continue;

@@ -25,9 +25,9 @@ test("integer and boolean match list cell string rendering", () => {
   const integer = formatFieldValue(textField("n", "integer"), 12_345, {}, format);
   expect(integer).toEqual({ kind: "text", text: "12345" });
   const booleanTrue = formatFieldValue(textField("b", "boolean"), true, {}, format);
-  expect(booleanTrue).toEqual({ kind: "text", text: "true" });
+  expect(booleanTrue).toEqual({ kind: "text", text: "Yes" });
   const booleanFalse = formatFieldValue(textField("b2", "boolean"), false, {}, format);
-  expect(booleanFalse).toEqual({ kind: "text", text: "false" });
+  expect(booleanFalse).toEqual({ kind: "text", text: "No" });
 });
 
 test("currency always carries a code: the supplied one, else the home currency", () => {

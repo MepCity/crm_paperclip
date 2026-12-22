@@ -1,4 +1,4 @@
-import { getSession, listMembers, parseEnv, requireOrgContext } from "@crm/core";
+import { getSession, parseEnv, requireOrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { createUploadBatchRegistry, LocalDiskBlobStore } from "@crm/core/attachments";
 import {
@@ -7,7 +7,7 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
-import { createFixtureAttachmentLifecycle } from "@crm/core/records/fixture";
+import { createFixtureAttachmentLifecycle, openRecordStore } from "@crm/core/records/fixture";
 import { assertRoutePermission } from "@/lib/access/route-permission";
 import { encodeError } from "@/lib/api/wire/errors";
 import { getRecordService } from "@/lib/records";
@@ -48,6 +48,8 @@ export function attachmentRoute() {
         },
         { params: params as unknown as Record<string, string>, method },
       );
+      // The lifecycle answers synchronously, so the store must be open before it is built.
+      await openRecordStore(ctx);
       return await handleAttachmentRequest(
         {
           ctx,
@@ -55,8 +57,7 @@ export function attachmentRoute() {
           lifecycle: createFixtureAttachmentLifecycle(ctx),
           blobs,
           batches,
-          memberNames: async () =>
-            new Map((await listMembers(ctx)).map((member) => [member.userId, member.name])),
+          memberNames: () => userNameMap(ctx),
         },
         params,
         request,

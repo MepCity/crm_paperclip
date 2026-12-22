@@ -64,7 +64,6 @@ test("filters list system rows and field rows", () => {
 });
 
 test("form rules keep the line-item section for the shared editor", () => {
-  expect(invoicesFormRules.requiredFields).toContain("Account_Name");
   expect(invoicesFormRules.omittedSections).toBeUndefined();
   const defaults = buildInvoicesFormDefaults(undefined, {
     timeZone: "Europe/Istanbul",

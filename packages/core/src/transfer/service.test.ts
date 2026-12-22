@@ -863,7 +863,9 @@ describe.each(["Solutions", "Cases"] as const)("%s export and import", (module) 
     const field = module === "Solutions" ? "Solution_Title" : "Subject";
     const record = await s.records.create(module, {
       [field]: "Synthetic export record",
-      ...(module === "Cases" ? { Status: "New", Case_Origin: "Phone" } : {}),
+      ...(module === "Cases"
+        ? { Status: "New", Case_Origin: "Phone" }
+        : { Question: "Q", Answer: "A" }),
     });
     const job = await s.service.runExport(s.ctx, {
       module,

@@ -1,9 +1,10 @@
-import { listMembers } from "@crm/core";
+import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   ModuleMetadataReader,
   OrgContext,
+  RecordHistoryEvent,
   RecordHistoryService,
   RecordService,
   TagService,
@@ -13,11 +14,20 @@ import {
   createFixtureRecordService,
   createFixtureTagService,
 } from "@crm/core/records/fixture";
-import { combineWriteObservers } from "@crm/core/records/write-observer";
+import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
 
 import { getApprovals } from "./approvals";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
+
+/** Everything that reacts to a record write, bound to the writing user. */
+export function recordWriteObserver(ctx: OrgContext): RecordWriteObserver {
+  return combineWriteObservers(
+    getApprovals().writeObserver(ctx),
+    getJourneys().writeObserver(ctx),
+    portalContactDeleteObserver(ctx),
+  );
+}
 
 /** The single application adapter selection point for record data. */
 export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadataReader {
@@ -25,21 +35,48 @@ export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadat
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
-    writeObserver: combineWriteObservers(
-      getApprovals().writeObserver(ctx),
-      getJourneys().writeObserver(ctx),
-      portalContactDeleteObserver(ctx),
-    ),
+    writeObserver: recordWriteObserver(ctx),
   });
+}
+
+const USER_FIELD_TYPES = new Set(["ownerlookup"]);
+
+/** Puts people's names where history stored their ids (actor and user-field changes). */
+export function withUserNames(
+  event: RecordHistoryEvent,
+  names: ReadonlyMap<string, string>,
+): RecordHistoryEvent {
+  const named = (value: unknown, fallback: string | null) =>
+    typeof value === "string" ? (names.get(value) ?? fallback) : fallback;
+  return {
+    ...event,
+    actor: { ...event.actor, name: names.get(event.actor.id) ?? event.actor.name },
+    changes: event.changes.map((change) =>
+      USER_FIELD_TYPES.has(change.dataType)
+        ? {
+            ...change,
+            oldDisplay: named(change.old, change.oldDisplay),
+            newDisplay: named(change.new, change.newDisplay),
+          }
+        : change,
+    ),
+  };
 }
 
 /** Read-only record history facade sharing the tenant's record state. */
 export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
-  return createFixtureRecordHistoryService(ctx, {
+  const history = createFixtureRecordHistoryService(ctx, {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
+  return {
+    async list(module, recordId, query) {
+      const page = await history.list(module, recordId, query);
+      const names = await userNameMap(ctx);
+      return { ...page, events: page.events.map((event) => withUserNames(event, names)) };
+    },
+  };
 }
 
 export function getTagService(ctx: OrgContext): TagService {

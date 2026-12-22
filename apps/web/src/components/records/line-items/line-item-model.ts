@@ -235,6 +235,23 @@ export function pickLineItemExtras(
   return out as Record<string, never>;
 }
 
+/**
+ * What a clone takes from its source beyond the cloneable fields: the document-level tax, discount
+ * mode, discount and adjustment, and the lines without their ids (the clone gets its own rows).
+ */
+export function cloneLineItems(
+  source: Readonly<Record<string, unknown>>,
+  itemsField: string,
+): Record<string, never> {
+  const out: Record<string, unknown> = pickLineItemExtras(source);
+  for (const name of ["Discount", "Adjustment"]) {
+    if (source[name] !== undefined) out[name] = source[name];
+  }
+  const rows = source[itemsField];
+  if (Array.isArray(rows)) out[itemsField] = rows.map(({ id: _id, ...row }: Json) => row);
+  return out as Record<string, never>;
+}
+
 /** Client-side check mirroring the service: ≥1 row and per-row/header limits. */
 export function validateLineItems(
   rows: readonly LineRow[],

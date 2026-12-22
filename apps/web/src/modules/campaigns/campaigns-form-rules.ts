@@ -40,7 +40,6 @@ export const campaignsFormRules: FormRules = {
   currency: "Expected_Revenue",
   currencies: ["Expected_Revenue", "Budgeted_Cost", "Actual_Cost"],
   searchablePicklists: ["Type"],
-  requiredFields: ["Type"],
   omitted: ["Connected_To__s", "Parent_Campaign", ...CAMPAIGNS_FORM_SYSTEM_FIELDS],
   defaultValues: buildCampaignsFormDefaults,
 };

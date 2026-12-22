@@ -147,10 +147,12 @@ test("integer, boolean, currency and Created_By match shared field formatting", 
   expect(screen.getByText("12345")).toBeTruthy();
 
   rerender(<CellValue field={field("boolean")} value={true} format={DEFAULT_FORMAT} />);
-  expect(screen.getByText("true")).toBeTruthy();
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryByText("true")).toBeNull();
 
   rerender(<CellValue field={field("boolean")} value={false} format={DEFAULT_FORMAT} />);
-  expect(screen.getByText("false")).toBeTruthy();
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  expect(screen.queryByText("false")).toBeNull();
 
   rerender(<CellValue field={field("currency")} value={1200.5} format={DEFAULT_FORMAT} />);
   // Money without a record currency is in the home currency, never a bare number.
@@ -170,7 +172,7 @@ test("integer, boolean, currency and Created_By match shared field formatting", 
 
 test("types outside the list columns stay plain text", () => {
   const { rerender } = show("boolean", true);
-  expect(screen.getByText("true").closest("a")).toBeNull();
+  expect(screen.getByRole("checkbox").closest("a")).toBeNull();
 
   rerender(<CellValue field={field("integer")} value={12} format={DEFAULT_FORMAT} />);
   expect(screen.getByText("12").closest("a")).toBeNull();

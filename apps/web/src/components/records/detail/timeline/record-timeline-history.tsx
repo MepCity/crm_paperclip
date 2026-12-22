@@ -32,25 +32,23 @@ const RECORD_LABELS: Record<string, string> = {
   Campaigns: "Campaign",
 };
 
-const NUMERIC_TYPES = ["integer", "double", "currency"];
+const NUMERIC_TYPES = ["integer", "double", "currency", "bigint"];
 
-/** History keeps plain stored text (`1234.55`, an ISO instant); it is shown like the field itself. */
+/** Dates and numbers are stored raw in history; they are shown like the field itself. */
 function changeValue(
-  text: string | null,
-  change: { apiName: string; dataType: string },
+  change: RecordHistoryEvent["changes"][number],
+  value: unknown,
+  display: string | null,
   format: FormatOptions,
 ): string {
-  if (text === null) return "—";
   const field = change as Pick<FieldDefinition, "apiName" | "dataType"> as FieldDefinition;
-  if (NUMERIC_TYPES.includes(change.dataType) && Number.isFinite(Number(text)))
-    return valueText(field, Number(text), {}, format) ?? text;
-  if (
-    (change.dataType === "date" || change.dataType === "datetime") &&
-    /^\d{4}-\d{2}-\d{2}/.test(text) &&
-    Number.isFinite(Date.parse(text))
-  )
-    return valueText(field, text, {}, format) ?? text;
-  return text;
+  const raw = value === null || value === undefined ? display : value;
+  if (raw === null || raw === "") return "—";
+  if (NUMERIC_TYPES.includes(change.dataType) && Number.isFinite(Number(raw)))
+    return valueText(field, Number(raw), {}, format) ?? "—";
+  if (["date", "datetime"].includes(change.dataType) && typeof raw === "string")
+    return valueText(field, raw, {}, format) ?? "—";
+  return display ?? "—";
 }
 
 export function historyEventToTimeline(
@@ -63,7 +61,7 @@ export function historyEventToTimeline(
   const name = event.subject.name ?? "";
   const changeLines = event.changes.map((change) => ({
     key: change.apiName,
-    text: `${change.label} changed from ${changeValue(change.oldDisplay, change, format)} to ${changeValue(change.newDisplay, change, format)}`,
+    text: `${change.label} changed from ${changeValue(change, change.old, change.oldDisplay, format)} to ${changeValue(change, change.new, change.newDisplay, format)}`,
   }));
   const titles: Record<RecordHistoryEvent["kind"], string> = {
     record_created: `${label} created`,

@@ -13,6 +13,7 @@ import { createDealsRelatedLists } from "./deals/deals-related-lists";
 const listCalls = vi.hoisted(() => ({ calls: [] as { module: string; query: unknown }[] }));
 
 vi.mock("@/lib/api/client/hooks", () => ({
+  useUserNames: () => ({}),
   useModule: () => ({ data: { fields: [] }, isLoading: false, isError: false }),
   useViews: () => ({
     data: [{ id: "v", name: "All Cases", isDefault: true }],

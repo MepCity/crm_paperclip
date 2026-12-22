@@ -1,6 +1,7 @@
 import { zonedDay } from "@crm/core/format";
 import type { FieldValue, ModuleMetadata } from "@crm/core/records";
 import type { FormDefaultsContext, FormRules } from "@/components/records/form/form-model";
+import { BILLING_SHIPPING_FORM_RULES } from "@/modules/accounts/accounts-form-rules";
 
 export const INVOICES_FORM_CREATE_TITLE = "Create Invoice";
 export const INVOICES_FORM_EDIT_TITLE = "Edit Invoice";
@@ -32,7 +33,6 @@ export const INVOICES_FORM_OMITTED_FIELDS = [
   "Last_Activity_Time",
   "Locked__s",
   "Connected_To__s",
-  "Deal_Name__s",
   "Sales_Order",
   "Tag",
   "nearby_distance__s",
@@ -40,11 +40,11 @@ export const INVOICES_FORM_OMITTED_FIELDS = [
   "Header_Tax",
 ] as const;
 
-/** Spec field order for Invoice Information (research/specs/invoices.md section 2); Sales Order and
- * Deal Name are hidden. */
+/** Spec field order for Invoice Information (research/specs/invoices.md section 2); Sales Order is
+ * hidden. */
 export const INVOICES_FORM_INFORMATION_COLUMNS = [
   ["Owner", "Subject", "Invoice_Date", "Due_Date", "Purchase_Order"],
-  ["Excise_Duty", "Sales_Commission", "Status", "Account_Name", "Contact_Name"],
+  ["Excise_Duty", "Sales_Commission", "Status", "Account_Name", "Contact_Name", "Deal_Name__s"],
 ] as const;
 
 export function buildInvoicesFormDefaults(
@@ -62,11 +62,11 @@ export function buildInvoicesFormDefaults(
 export const invoicesFormRules: FormRules = {
   owner: "Owner",
   initialFocus: "Owner",
-  requiredFields: ["Subject", "Account_Name"],
   currencies: ["Sales_Commission"],
   fallbackColumns: {
     "Invoice Information": INVOICES_FORM_INFORMATION_COLUMNS,
   },
+  ...BILLING_SHIPPING_FORM_RULES,
   omitted: INVOICES_FORM_OMITTED_FIELDS,
   defaultValues: buildInvoicesFormDefaults,
 };

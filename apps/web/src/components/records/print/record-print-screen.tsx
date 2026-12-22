@@ -2,11 +2,10 @@
 
 import { NotFoundError } from "@crm/core/errors";
 import type { RecordId } from "@crm/core/records";
-import { useMemo } from "react";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
-import { useModule, useRecord, useUsers } from "@/lib/api/client/hooks";
+import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint } from "./inventory-record-print";
@@ -16,10 +15,12 @@ import "./print-page.css";
 /** Interim rule: sections in the detail-screen order, label–value in two columns. */
 export function RecordPrintScreen({
   orgSlug,
+  orgName,
   recordId,
   definition,
 }: {
   orgSlug: string;
+  orgName: string;
   recordId: RecordId;
   definition: ModuleScreenDefinition;
 }) {
@@ -27,11 +28,7 @@ export function RecordPrintScreen({
   const moduleQuery = useModule(definition.apiName);
   const recordQuery = useRecord(definition.apiName, recordId);
   const usersQuery = useUsers();
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of usersQuery.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [usersQuery.data]);
+  const ownerNames = useUserNames();
 
   if (recordQuery.isError) {
     if (recordQuery.error instanceof NotFoundError) {
@@ -55,6 +52,7 @@ export function RecordPrintScreen({
     return (
       <InventoryRecordPrint
         orgSlug={orgSlug}
+        orgName={orgName}
         definition={definition}
         record={record}
         orgFormat={orgFormat}

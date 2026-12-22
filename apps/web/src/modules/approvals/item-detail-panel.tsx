@@ -1,7 +1,9 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
+import type { FieldValue } from "@crm/core/records";
 import { useCallback, useEffect, useState } from "react";
+import { formatFieldValue } from "@/components/records/field-format";
 import {
   SelectUserDialog,
   type SelectUserRecord,
@@ -12,7 +14,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { TextArea } from "@/components/ui/text-area";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
-import { useUsers } from "@/lib/api/client/hooks";
+import { useModule, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
 import type { ActionKind, ApprovalDetail, RequestStatus } from "./types";
@@ -51,6 +53,42 @@ const actionLabels: Record<ActionKind, { label: string; icon: keyof typeof Icons
   recalled: { label: "Geri Alındı", icon: "history" },
   auto_approved: { label: "Otomatik Onaylandı", icon: "checkSquare" },
 };
+
+/** The record's values under their field labels, with people shown by name. */
+function RecordFieldsPreview({
+  module,
+  fields,
+}: {
+  module: string;
+  fields: Readonly<Record<string, unknown>>;
+}) {
+  const definition = useModule(module);
+  const names = useUserNames();
+  const format = useFormat();
+  const byName = new Map((definition.data?.fields ?? []).map((field) => [field.apiName, field]));
+  const text = (name: string, value: FieldValue): string => {
+    const field = byName.get(name);
+    if (!field) return "-";
+    const formatted = formatFieldValue(field, value, names, format);
+    if (formatted.kind === "link") return formatted.link.text;
+    if (formatted.kind === "audit") return formatted.name;
+    return formatted.kind === "empty" ? "-" : formatted.text;
+  };
+  if (!definition.data) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2 text-xs">
+      {Object.entries(fields)
+        .filter(([name]) => byName.has(name))
+        .slice(0, 8)
+        .map(([name, value]) => (
+          <div key={name} className="truncate">
+            <span className="text-text-muted">{byName.get(name)?.label}: </span>
+            <span className="font-semibold text-text">{text(name, value as FieldValue)}</span>
+          </div>
+        ))}
+    </div>
+  );
+}
 
 export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: ItemDetailPanelProps) {
   const orgFormat = useFormat();
@@ -252,22 +290,10 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                     <span className="text-xs font-semibold text-text-muted block mb-2">
                       Kayıt Bilgileri
                     </span>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      {Object.entries(detail.record.fields)
-                        .slice(0, 8)
-                        .map(([key, val]) => (
-                          <div key={key} className="truncate">
-                            <span className="text-text-muted">{key}: </span>
-                            <span className="font-semibold text-text">
-                              {val === null || val === undefined
-                                ? "-"
-                                : typeof val === "object"
-                                  ? JSON.stringify(val)
-                                  : String(val)}
-                            </span>
-                          </div>
-                        ))}
-                    </div>
+                    <RecordFieldsPreview
+                      module={detail.request.module}
+                      fields={detail.record.fields}
+                    />
                   </div>
                 )}
               </div>

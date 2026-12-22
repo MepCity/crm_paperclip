@@ -3,6 +3,7 @@ import { can, fieldAccess, levelAllows, recordLevel } from "../access/evaluate";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
 import { ForbiddenError, NotFoundError } from "../errors";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
+import { sameValue } from "./same-value";
 
 export type AdminKey =
   | "userManagement"
@@ -147,10 +148,7 @@ export function createRecordAccessChecker(
       const readOnly = checker.readOnlyFields(module);
       for (const [name, value] of Object.entries(input)) {
         if (hidden.has(name)) throw new ForbiddenError(undefined, "field_forbidden");
-        if (
-          readOnly.has(name) &&
-          JSON.stringify(value ?? null) !== JSON.stringify(stored?.[name] ?? null)
-        )
+        if (readOnly.has(name) && !sameValue(value ?? null, stored?.[name] ?? null))
           throw new ForbiddenError(undefined, "field_forbidden");
       }
     },

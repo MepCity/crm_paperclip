@@ -683,14 +683,17 @@ describe("importRows", () => {
       module: "Quotes",
       fileName: "quotes.csv",
       charset: "UTF-8",
-      headers: ["Subject"],
-      rows: [["CSV Imported Quote"]],
+      headers: ["Subject", "Account"],
+      rows: [["CSV Imported Quote", "500000000000000000"]],
       at: 0,
     };
     const quoteSettings: ImportSettings = {
       mode: "add",
       ignoreEmptyOnUpdate: false,
-      mapping: [{ column: 0, field: "Subject" }],
+      mapping: [
+        { column: 0, field: "Subject" },
+        { column: 1, field: "Account_Name" },
+      ],
       defaults: [],
     };
     const job: ImportJob = {

@@ -275,7 +275,7 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
     );
     await requireParent(deps, params);
     await deps.blobs.publish(blobKey);
-    deps.lifecycle.publish(pending.id, {
+    await deps.lifecycle.publish(pending.id, {
       storageKey: pending.id,
       checksum: result.sha256,
       mediaType: result.mediaType,
@@ -294,7 +294,7 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
       const id = pendingId;
       await deps.blobs.delete({ orgId: deps.ctx.orgId, attachmentId: id }).catch(() => undefined);
       await deps.records.delete("Attachments", [id]).catch(() => undefined);
-      deps.lifecycle.acknowledgeCleanup(id);
+      await deps.lifecycle.acknowledgeCleanup(id);
     }
     if (failure instanceof FilePolicyError) return policyResponse(failure);
     throw failure;
@@ -344,7 +344,7 @@ async function remove(deps: AttachmentDeps, params: AttachmentParams): Promise<R
   ) {
     try {
       await deps.blobs.delete({ orgId: deps.ctx.orgId, attachmentId: record.id });
-      deps.lifecycle.acknowledgeCleanup(record.id);
+      await deps.lifecycle.acknowledgeCleanup(record.id);
     } catch {
       // The cleanup intent stays; a later sweep retries it.
     }

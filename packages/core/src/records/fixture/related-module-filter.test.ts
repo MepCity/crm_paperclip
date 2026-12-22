@@ -76,10 +76,26 @@ describe("related-module list filter (Cases)", () => {
     await expect(ids([{ ...row, criteria: [c, c, c, c, c, c] }])).rejects.toBeInstanceOf(
       ValidationError,
     );
-    const leadsView = (await service.listViews("Leads")).find((v) => v.isDefault)?.id ?? "";
+    const quotesView = (await service.listViews("Quotes")).find((v) => v.isDefault)?.id ?? "";
     await expect(
-      service.list("Leads", { viewId: leadsView, page: 1, perPage: 10, relatedModules: [row] }),
+      service.list("Quotes", { viewId: quotesView, page: 1, perPage: 10, relatedModules: [row] }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+  it("filters the other parents too, a campaign through the activity's related record", async () => {
+    const view = (await service.listViews("Campaigns")).find((v) => v.isDefault)?.id ?? "";
+    const list = { viewId: view, page: 1, perPage: 100 };
+    const campaign = (await service.list("Campaigns", list)).records[0]?.id ?? "";
+    await service.create("Tasks", {
+      Subject: "Plan",
+      What_Id: { module: "Campaigns", id: campaign },
+    });
+    const row = { module: "Tasks" as const, criteria: [] };
+    const found = async (presence: "with" | "without") =>
+      (
+        await service.list("Campaigns", { ...list, relatedModules: [{ ...row, presence }] })
+      ).records.map((record) => record.id);
+    expect(await found("with")).toEqual([campaign]);
+    expect(await found("without")).not.toContain(campaign);
   });
   it("covers Meetings and Tasks with presence and criteria", async () => {
     const meeting = eventsRecordServiceContractModule.buildMinimalValidInput({

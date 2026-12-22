@@ -95,7 +95,7 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isQuoteInlineEditable,
     lastUpdate: formatQuotesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildAccountsRecordMoreMenuGroups,
+    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Quote"),
     deleteTitle: QUOTES_DELETE_CONFIRM_TITLE,
     deleteMessage: QUOTES_DELETE_CONFIRM_MESSAGE,
     relatedLists: quotesRelatedLists,

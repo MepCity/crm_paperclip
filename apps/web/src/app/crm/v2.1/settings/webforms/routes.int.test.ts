@@ -1,4 +1,5 @@
 import { toClientPermissions } from "@crm/core/access";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { addTestMember, createTestOrganization } from "@crm/core/testing";
 import { describe, expect, it } from "vitest";
 import * as recordWebformUsage from "@/app/crm/v2.1/[module]/[recordId]/webform_usage/route";
@@ -315,10 +316,14 @@ describe("webforms settings routes access gating", () => {
     );
     expect(unsupportedModuleUsage.status).toBe(404);
 
+    const lead = await createFixtureRecordService(ctx).create("Leads", {
+      Last_Name: "Usage",
+      Company: "Probe",
+    });
     const supportedModuleUsage = await call(
       recordWebformUsage.GET as Handler,
-      req("GET", "/crm/v2.1/Leads/lead-1/webform_usage", admin.headers, ctx.orgSlug),
-      { module: "Leads", recordId: "lead-1" },
+      req("GET", `/crm/v2.1/Leads/${lead.id}/webform_usage`, admin.headers, ctx.orgSlug),
+      { module: "Leads", recordId: lead.id },
     );
     expect(supportedModuleUsage.status).toBe(200);
     const usageBody = (await supportedModuleUsage.json()) as { submissions: unknown[] };

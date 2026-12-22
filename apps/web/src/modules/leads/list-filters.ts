@@ -3,6 +3,7 @@ import type { FilterEditorDefinition } from "@/components/records/list/filter-ed
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import type { FilterFieldType } from "@/lib/records/filter-operators";
 import { filterOperators } from "@/lib/records/filter-operators";
+import { relatedModuleGroup } from "../related-module-group";
 import { systemFilterProps } from "../system-filter-props";
 
 const systemDefinedItems = [
@@ -35,14 +36,6 @@ const disabledDataTypes = new Set<FieldDataType>([
   "bigint",
   "profileimage",
 ]);
-
-function disabledItems(labels: readonly string[], prefix: string) {
-  return labels.map((label, index) => ({
-    id: `${prefix}-${index}`,
-    label,
-    disabled: true,
-  }));
-}
 
 function filterFieldTypeForLabel(label: string): FilterFieldType | null {
   if (label === "Tag") return "tag";
@@ -161,11 +154,7 @@ export function buildLeadsFilterGroups(input: BuildLeadsFilterGroupsInput): read
       label: "Filter By Fields",
       items: fieldItems,
     },
-    {
-      id: "related",
-      label: "Filter By Related Modules",
-      items: disabledItems(relatedModuleLabels, "related"),
-    },
+    relatedModuleGroup("Leads", relatedModuleLabels),
   ];
 }
 
@@ -181,9 +170,5 @@ export const leadsFilterGroups: readonly FilterGroup[] = [
     label: "Filter By Fields",
     items: disabledFieldItems(leadsFieldFilterLabels),
   },
-  {
-    id: "related",
-    label: "Filter By Related Modules",
-    items: disabledItems(relatedModuleLabels, "related"),
-  },
+  relatedModuleGroup("Leads", relatedModuleLabels),
 ];

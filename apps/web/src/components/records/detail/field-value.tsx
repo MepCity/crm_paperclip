@@ -4,6 +4,7 @@ import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { Link } from "@/components/ui/link";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { BooleanValue } from "../boolean-value";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
 import { useDayOnly } from "./all-day-context";
 import { useNumericDates } from "./numeric-dates-context";
@@ -30,6 +31,14 @@ export function FieldValueView({
   const numericDates = useNumericDates();
   const dateOnly = useDayOnly(field);
   const effectiveOrgSlug = orgSlug ?? contextOrgSlug ?? undefined;
+
+  if (field.dataType === "boolean") {
+    return (
+      <span className="detail-field-value">
+        <BooleanValue label={field.label} value={value} />
+      </span>
+    );
+  }
 
   if (isFieldValueEmpty(field, value)) {
     return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;

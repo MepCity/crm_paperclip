@@ -15,6 +15,8 @@ export function generateFixtureSolutions(now: Date): RecordData[] {
     Object.assign(fields, {
       id,
       Solution_Title: `Solution ${index + 1}`,
+      Question: `Question ${index + 1}`,
+      Answer: `Answer ${index + 1}`,
       Created_Time: new Date(now.getTime() - index * 86400000).toISOString(),
       Modified_Time: now.toISOString(),
       Locked__s: index === 1,

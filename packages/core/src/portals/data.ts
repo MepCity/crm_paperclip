@@ -9,7 +9,7 @@ import {
   ValidationError,
 } from "../errors";
 import type { Criteria, PortalActorRef, RecordInput, SortSpec } from "../records/contract";
-import { createFixtureRecordService } from "../records/fixture";
+import { createFixtureRecordService, openRecordStore } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
 import {
   PORTAL_MAX_PER_PAGE,
@@ -366,6 +366,8 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
     const config = view?.modules[module];
     if (!view || !config?.enabled || !config.actions.view) return NOT_FOUND;
     try {
+      // Portal reads answer synchronously from an opened store.
+      await openRecordStore(systemOrgContext(principal.orgId));
       const { status, data } = await work(view, config, module);
       return { ok: true, status, data };
     } catch (error) {

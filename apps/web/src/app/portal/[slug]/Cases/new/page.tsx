@@ -24,6 +24,11 @@ export default function PortalNewCasePage() {
   const casesConfig = session?.userType?.modules?.Cases;
   const canCreate = Boolean(casesConfig?.enabled && casesConfig?.actions?.create);
 
+  // The user type decides what may be written; a field it cannot edit is neither shown nor sent.
+  const editable = new Set(
+    casesConfig?.fields.filter((field) => field.mode === "edit").map((field) => field.apiName),
+  );
+
   if (sessionLoading) {
     return (
       <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">Loading...</div>
@@ -52,8 +57,10 @@ export default function PortalNewCasePage() {
     try {
       const res = await createPortalRecord(slug, "Cases", {
         Subject: subject.trim(),
-        Description: description.trim() || undefined,
-        Priority: priority,
+        ...(editable.has("Description") && description.trim()
+          ? { Description: description.trim() }
+          : {}),
+        ...(editable.has("Priority") ? { Priority: priority } : {}),
       });
       router.push(`/portal/${encodeURIComponent(slug)}/Cases/${encodeURIComponent(res.id)}`);
     } catch (err) {
@@ -109,44 +116,47 @@ export default function PortalNewCasePage() {
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="case-priority"
-              className="block text-xs font-semibold text-[var(--color-text)]"
-            >
-              Priority
-            </label>
-            <select
-              id="case-priority"
-              data-testid="portal-case-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value)}
-              className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-            >
-              <option value="Low">Low</option>
-              <option value="Medium">Medium</option>
-              <option value="High">High</option>
-              <option value="Urgent">Urgent</option>
-            </select>
-          </div>
+          {editable.has("Priority") && (
+            <div>
+              <label
+                htmlFor="case-priority"
+                className="block text-xs font-semibold text-[var(--color-text)]"
+              >
+                Priority
+              </label>
+              <select
+                id="case-priority"
+                data-testid="portal-case-priority"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+                className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              >
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+              </select>
+            </div>
+          )}
 
-          <div>
-            <label
-              htmlFor="case-description"
-              className="block text-xs font-semibold text-[var(--color-text)]"
-            >
-              Description
-            </label>
-            <textarea
-              id="case-description"
-              data-testid="portal-case-description"
-              rows={5}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-              placeholder="Describe what you need help with..."
-            />
-          </div>
+          {editable.has("Description") && (
+            <div>
+              <label
+                htmlFor="case-description"
+                className="block text-xs font-semibold text-[var(--color-text)]"
+              >
+                Description
+              </label>
+              <textarea
+                id="case-description"
+                data-testid="portal-case-description"
+                rows={5}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                placeholder="Describe what you need help with..."
+              />
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--color-border)]">
             <Link

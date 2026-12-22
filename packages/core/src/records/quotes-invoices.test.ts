@@ -137,6 +137,7 @@ describe("Quotes and Invoices", () => {
   it("recomputes formulas on create, ignores client formulas, assigns row ids", async () => {
     const service = make();
     const created = await service.create("Quotes", {
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
       Subject: "Q",
       Sub_Total: 999,
       Grand_Total: 999,
@@ -168,13 +169,21 @@ describe("Quotes and Invoices", () => {
   it("rejects missing lines, unknown products and unknown taxes", async () => {
     const service = make();
     await expect(
-      service.create("Quotes", { Subject: "Q", Quoted_Items: [] }),
+      service.create("Quotes", {
+        Account_Name: { module: "Accounts", id: "500000000000000000" },
+        Subject: "Q",
+        Quoted_Items: [],
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
-    await expect(service.create("Quotes", { Subject: "Q" })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
     await expect(
       service.create("Quotes", {
+        Account_Name: { module: "Accounts", id: "500000000000000000" },
+        Subject: "Q",
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      service.create("Quotes", {
+        Account_Name: { module: "Accounts", id: "500000000000000000" },
         Subject: "Q",
         Quoted_Items: [
           { Product_Name: { module: "Products", id: "nope" }, Quantity: 1, List_Price: 1 },
@@ -202,6 +211,7 @@ describe("Quotes and Invoices", () => {
   it("converts a quote to an invoice atomically and leaves the quote unchanged", async () => {
     const service = make();
     const created = await service.create("Quotes", {
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
       Subject: "Convertible",
       Description: "d",
       Discount: 10,
@@ -233,6 +243,26 @@ describe("Quotes and Invoices", () => {
     expect(invoiceRows[0]?.id).not.toBe(quoteRows[0]?.id);
     expect(await service.get("Quotes", created.id)).toEqual(before);
   });
+  it("conversion keeps the document tax, percent discount and total", async () => {
+    const service = make();
+    const quote = await service.create("Quotes", {
+      Subject: "Taxed",
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
+      Discount_Percentage: 12.5,
+      Header_Tax: ["Vat"],
+      Adjustment: -0.37,
+      Quoted_Items: [{ Product_Name: product, Quantity: 3, List_Price: 100 }],
+    });
+    const invoice = await service.get("Invoices", await service.convertQuoteToInvoice(quote.id));
+    expect(invoice.fields).toMatchObject({
+      Discount_Percentage: 12.5,
+      Header_Tax: ["Vat"],
+      Discount: 37.5,
+      Tax: 52.5,
+      Adjustment: -0.37,
+      Grand_Total: 314.63,
+    });
+  });
   it("filters quotes by account and by contained product", async () => {
     const service = make();
     const byProduct = await service.list("Quotes", {
@@ -253,7 +283,10 @@ describe("Quotes and Invoices", () => {
     const service = make();
     const quote = await service.create(
       "Quotes",
-      { Subject: "Imported Quote" },
+      {
+        Subject: "Imported Quote",
+        Account_Name: { module: "Accounts", id: "500000000000000000" },
+      },
       { allowEmptyLines: true },
     );
     expect(quote.fields.Subject).toBe("Imported Quote");
@@ -263,7 +296,10 @@ describe("Quotes and Invoices", () => {
 
     const invoice = await service.create(
       "Invoices",
-      { Subject: "Imported Invoice" },
+      {
+        Account_Name: { module: "Accounts", id: "500000000000000000" },
+        Subject: "Imported Invoice",
+      },
       { allowEmptyLines: true },
     );
     expect(invoice.fields.Subject).toBe("Imported Invoice");

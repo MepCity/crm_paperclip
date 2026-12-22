@@ -10,7 +10,7 @@ import type { ActionState } from "@/lib/action";
 import { useFormat } from "@/lib/format-context";
 import { fixturePersonalSettingsPort } from "./fixture-port";
 import { LanguageEditor } from "./language-editor";
-import type { PersonalSettings, PersonalSettingsPort } from "./port";
+import type { PersonalSettings, PersonalSettingsPort, PersonalSettingsUser } from "./port";
 
 const localeRows: [string, keyof PersonalSettings["locale"]][] = [
   ["Language", "language"],
@@ -71,7 +71,7 @@ export function SettingsPersonalScreen({
   onSaveTimeZone,
   port = fixturePersonalSettingsPort,
 }: {
-  user: { name: string; email: string };
+  user: PersonalSettingsUser;
   /** Stored zones; `personal` is null while the user follows the organization. */
   timeZone: { organization: string; personal: string | null };
   onSaveTimeZone(timeZone: string): Promise<ActionState>;

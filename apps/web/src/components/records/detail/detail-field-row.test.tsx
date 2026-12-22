@@ -48,7 +48,6 @@ test.each<{
   { dataType: "double", value: 12.5, text: "12.5" },
   { dataType: "currency", value: 99.5, text: "TRY 99.50" },
   { dataType: "phone", value: "555-0100", text: "555-0100" },
-  { dataType: "boolean", value: true, text: "true" },
   { dataType: "ownerlookup", value: "owner-1", text: "Test Owner" },
   { dataType: "picklist", value: "web", text: "Web form" },
   { dataType: "textarea", value: "First line\nSecond line", text: "First line Second line" },

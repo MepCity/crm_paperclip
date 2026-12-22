@@ -7,6 +7,7 @@ import type {
   CampaignFilterValue,
   Criteria,
   FieldDefinition,
+  ListQuery,
   ListResult,
   ModuleApiName,
   ModuleMetadata,
@@ -63,6 +64,7 @@ import {
   useRecordCount,
   useRecordList,
   useRefreshModuleListData,
+  useUserNames,
   useUsers,
   useView,
   useViews,
@@ -110,6 +112,11 @@ export interface ModuleListBoardProps {
   search?: string;
   sort?: SortSpec;
   perPage: number;
+  /** The filter panel's other applied conditions; the board's queries carry them like the table's. */
+  conditions?: Pick<
+    ListQuery,
+    "activityFilter" | "campaignFilter" | "systemFilters" | "relatedModules"
+  >;
 }
 
 export interface ModuleZeroStateConfig {
@@ -467,11 +474,7 @@ function ModuleListScreenLoaded({
     if (serverFilterMessage) setFilterApplyError(serverFilterMessage);
   }, [serverFilterMessage]);
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of users.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [users.data]);
+  const ownerNames = useUserNames();
 
   const adaptedFields = useMemo(() => {
     return (moduleQuery.data?.fields ?? []).map((field) =>
@@ -1162,6 +1165,12 @@ function ModuleListScreenLoaded({
               search={searchParams.get("search") ?? undefined}
               sort={appliedSort ?? undefined}
               perPage={searchState.perPage}
+              conditions={{
+                ...(appliedActivityFilter ? { activityFilter: appliedActivityFilter } : {}),
+                ...(appliedCampaignFilter ? { campaignFilter: appliedCampaignFilter } : {}),
+                ...(appliedSystemFilters ? { systemFilters: appliedSystemFilters } : {}),
+                ...(appliedRelatedModules ? { relatedModules: appliedRelatedModules } : {}),
+              }}
             />
           ) : boardProps ? (
             <RecordBoard {...boardProps} toolbar={undefined} />

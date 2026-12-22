@@ -8,6 +8,7 @@ export type ErrorCode =
   | "not_found"
   | "schema_stale"
   | "conflict"
+  | "records_changed"
   | "validation"
   | "record_locked"
   | "record_locked_for_approval"
@@ -83,6 +84,18 @@ export class ConflictError extends AppError {
 
   constructor(message: string) {
     super("conflict", message);
+  }
+}
+
+/**
+ * Another server process wrote this organization's records first. Nothing was stored; the same
+ * request can succeed when repeated. Not a {@link ConflictError}: no value is a duplicate.
+ */
+export class RecordsChangedError extends AppError {
+  override name = "RecordsChangedError";
+
+  constructor(message = "The data changed in the meantime. Try again.") {
+    super("records_changed", message);
   }
 }
 

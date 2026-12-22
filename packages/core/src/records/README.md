@@ -114,11 +114,14 @@ using a fixed seed and a clock.
 `createFixtureRecordService(context, options?)` takes an optional `now: () => Date`
 (default: the system clock) for seed times, create/update timestamps and date tokens.
 Organization
-state lives in process memory under one `globalThis` / `Symbol.for` key, surviving
+state is queried in process memory under one `globalThis` / `Symbol.for` key, surviving
 module re-evaluation and separate server bundles in the same runtime.
 Factories bound to the same organization share it,
-while different organizations remain isolated. State is lost when the process
-restarts and is not shared across processes. This adapter is for screen development.
+while different organizations remain isolated. The web application
+installs `@crm/core/records/persistence` at server start: every change is committed to
+PostgreSQL before it is acknowledged and becomes visible, and an organization is loaded
+once on its first use (ADR 0020). Without an installed persistence, as in unit tests, the
+state is lost with the process.
 
 Inputs used: `research/specs/leads-fields-and-layout.md`,
 `research/specs/list-views.md`, `research/specs/app-shell.md`, ADR 0001 and existing context/error

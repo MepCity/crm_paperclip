@@ -168,13 +168,29 @@ export function useRecord(module: ModuleApiName, id: RecordId) {
   });
 }
 
-export function useUsers() {
+function useAllUsers<T>(select: (users: readonly OrgMember[]) => T) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
-  return useQuery<readonly OrgMember[]>({
+  return useQuery<readonly OrgMember[], Error, T>({
     queryKey: apiKeys.users(orgSlug),
     queryFn: () => service.listUsers(),
+    select,
   });
+}
+
+const pickableUsers = (users: readonly OrgMember[]) => users.filter((user) => !user.inactive);
+const userNamesById = (users: readonly OrgMember[]): Readonly<Record<string, string>> =>
+  Object.fromEntries(users.map((user) => [user.userId, user.name]));
+const NO_NAMES: Readonly<Record<string, string>> = {};
+
+/** Members a picker may offer. To show a stored user id, use `useUserNames`. */
+export function useUsers() {
+  return useAllUsers(pickableUsers);
+}
+
+/** User id → name, including people who have left: the one resolver for showing people. */
+export function useUserNames(): Readonly<Record<string, string>> {
+  return useAllUsers(userNamesById).data ?? NO_NAMES;
 }
 
 export function invalidateModuleLists(

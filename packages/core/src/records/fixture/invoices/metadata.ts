@@ -1,4 +1,4 @@
-import { buildExportModule, type ExportTable } from "../export-module";
+import { buildExportModule, type ExportTable, withLayoutRequired } from "../export-module";
 import table from "./export-table.json";
 
 const built = buildExportModule(table as unknown as ExportTable, {
@@ -6,6 +6,6 @@ const built = buildExportModule(table as unknown as ExportTable, {
   singularLabel: "Invoice",
   pluralLabel: "Invoices",
 });
-export const invoicesMetadata = built.metadata;
+export const invoicesMetadata = withLayoutRequired(built.metadata, ["Account_Name"]);
 export const invoicesPicklists = built.picklists;
 export const invoicesViews = built.views;
