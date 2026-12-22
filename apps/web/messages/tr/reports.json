@@ -4,7 +4,6 @@
     "meeting": "Toplantı Raporları",
     "other": "Klasör yok"
   },
-  "clearSearch": "Temizle",
   "noMatches": "Bu seçime uyan rapor yok.",
   "scheduledNone": "Zamanlanmış rapor yok.",
   "edit": "Düzenle",
@@ -26,7 +25,6 @@
   "exportCsvDetails": "CSV, yalnızca ayrıntılar",
   "exportTooLarge": "\"Göründüğü gibi\" dışa aktarma en fazla {count} kayıt içerir. Yalnızca ayrıntıları aktarın veya filtre ekleyin.",
   "exportCut": "Dosya ilk {count} kaydı içerir.",
-  "exporting": "Dosya hazırlanıyor…",
   "records": "Kayıt: {count}",
   "recordCount": "Kayıt Sayısı",
   "groupCount": "({count})",

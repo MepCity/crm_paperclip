@@ -4,7 +4,6 @@
     "meeting": "Meeting Reports",
     "other": "No folder"
   },
-  "clearSearch": "Clear",
   "noMatches": "No report fits this choice.",
   "scheduledNone": "No report is scheduled.",
   "edit": "Edit",
@@ -26,7 +25,6 @@
   "exportCsvDetails": "CSV, details only",
   "exportTooLarge": "\"As shown\" exports hold up to {count} records. Export the details only, or add a filter.",
   "exportCut": "The file holds the first {count} records.",
-  "exporting": "Preparing the file…",
   "records": "Records: {count}",
   "recordCount": "Record Count",
   "groupCount": "({count})",
