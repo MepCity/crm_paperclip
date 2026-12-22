@@ -60,7 +60,9 @@ export function zoneOffsetMinutes(instant: number | Date, timeZone: string): num
 export function wallClockToInstant(wall: number, timeZone: string): number {
   const before = zoneOffsetMinutes(wall - 86_400_000, timeZone) * 60_000;
   const after = zoneOffsetMinutes(wall + 86_400_000, timeZone) * 60_000;
-  const matches = [wall - before, wall - after].filter((at) => wallClockAsUtc(at, timeZone) === wall);
+  const matches = [wall - before, wall - after].filter(
+    (at) => wallClockAsUtc(at, timeZone) === wall,
+  );
   return matches.length ? Math.min(...matches) : wall - before;
 }
 

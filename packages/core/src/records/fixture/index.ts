@@ -993,7 +993,12 @@ export function createFixtureRecordService(
           (!relatedRows || relatedRows(record.id)) &&
           (!campaignMembers || campaignMembers.has(record.id)) &&
           (!query.activityFilter ||
-            matchesActivityFilter(activities?.get(record.id) ?? [], query.activityFilter, now, timeZone)),
+            matchesActivityFilter(
+              activities?.get(record.id) ?? [],
+              query.activityFilter,
+              now,
+              timeZone,
+            )),
       )
       .map((record) => (acc ? acc.project(module, record) : record));
   };

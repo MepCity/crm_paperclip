@@ -1,17 +1,22 @@
 "use client";
 
 import type { DefinitionResult, ReportDefinition, ReportInput } from "@crm/core/definitions";
-import { type Comparator, type Criteria, type FieldDefinition, fieldFractionDigits } from "@crm/core/records";
 import { zonedDay } from "@crm/core/format";
+import {
+  type Comparator,
+  type Criteria,
+  type FieldDefinition,
+  fieldFractionDigits,
+} from "@crm/core/records";
 import { useEffect, useState } from "react";
-import { DatePicker } from "@/components/ui/date-picker";
-import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
-import { useFormat } from "@/lib/format-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
+import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useFormat } from "@/lib/format-context";
 import type { ReportDetail } from "./port";
 
 const transportErrorCode = "unavailable";
@@ -27,8 +32,7 @@ export interface ReportBuilderActions {
 type Filter = { id: number; field: string; comparator: Comparator; value: DecimalValue };
 const numeric = (f?: FieldDefinition) =>
   !!f && ["integer", "currency", "double"].includes(f.dataType);
-const dated = (f?: FieldDefinition) =>
-  !!f && (f.dataType === "date" || f.dataType === "datetime");
+const dated = (f?: FieldDefinition) => !!f && (f.dataType === "date" || f.dataType === "datetime");
 /** Day of a stored date filter; reports saved with an exact instant show its day in the zone. */
 function filterDay(value: DecimalValue, timeZone: string): string | null {
   if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) return null;

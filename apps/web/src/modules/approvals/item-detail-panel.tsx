@@ -1,6 +1,5 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { formatDateTime } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -14,6 +13,7 @@ import { Link } from "@/components/ui/link";
 import { TextArea } from "@/components/ui/text-area";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUsers } from "@/lib/api/client/hooks";
+import { useFormat } from "@/lib/format-context";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
 import type { ActionKind, ApprovalDetail, RequestStatus } from "./types";
 

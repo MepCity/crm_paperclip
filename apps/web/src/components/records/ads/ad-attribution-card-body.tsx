@@ -1,7 +1,6 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOrgSlug } from "@/lib/api/client/provider";
+import { useFormat } from "@/lib/format-context";
 import {
   fetchRecordAttribution,
   type ManualAttributionBody,
@@ -166,7 +166,11 @@ export function AdAttributionCardBody({ module, recordId }: AdAttributionCardBod
       t("modules.adAttribution.fields.source"),
       t(`modules.adAttribution.sources.${view.source}`),
     ],
-    ["modifiedTime", t("modules.adAttribution.fields.modifiedTime"), formatDateTime(view.modifiedTime, orgFormat)],
+    [
+      "modifiedTime",
+      t("modules.adAttribution.fields.modifiedTime"),
+      formatDateTime(view.modifiedTime, orgFormat),
+    ],
   ];
 
   return (

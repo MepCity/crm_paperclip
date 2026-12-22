@@ -1,8 +1,7 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
-import { type FormatOptions, formatDate } from "@crm/core/format";
 import { supportsAttachmentCard } from "@crm/core/attachments/modules";
+import { type FormatOptions, formatDate } from "@crm/core/format";
 import type { ModuleApiName } from "@crm/core/records";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
@@ -10,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
+import { useFormat } from "@/lib/format-context";
 import type { AttachmentRow } from "./attachments-card";
 
 /** Provisional record selection budget (OQ-01, P1): 10 files / 100 MB combined (decimal MB). */

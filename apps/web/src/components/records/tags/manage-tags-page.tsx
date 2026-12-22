@@ -1,6 +1,5 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { formatDateTime } from "@crm/core/format";
 import type { Tag } from "@crm/core/records";
 import { useId, useState } from "react";
@@ -11,6 +10,7 @@ import { Icons } from "@/components/ui/icon";
 import { TextField } from "@/components/ui/text-field";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
+import { useFormat } from "@/lib/format-context";
 
 export interface ManageTagsPageProps {
   tags?: readonly Tag[];

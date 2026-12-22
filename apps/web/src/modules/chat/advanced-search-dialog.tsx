@@ -1,12 +1,12 @@
 "use client";
 
 import { formatDate } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ChatSearchFilters } from "@/lib/api/wire/chat";
+import { useFormat } from "@/lib/format-context";
 import type { ChatContact, ChatConversation, ChatMessageView } from "./data";
 import { ChatEmptyIllustration } from "./illustrations";
 

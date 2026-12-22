@@ -14,23 +14,25 @@ afterEach(cleanup);
 describe("line item views", () => {
   it("shows stored values read-only", () => {
     render(
-      <FormatProvider format={DOTTED}><LineItemTable
-        title="Quoted Items"
-        items={[
-          {
-            id: "1",
-            Sequence_Number: 1,
-            Product_Name: { name: "Widget" },
-            Quantity: 2,
-            List_Price: 100,
-            Total: 200,
-            Discount: 20,
-            Tax: 36,
-            Net_Total: 216,
-          },
-        ]}
-        totals={{ Sub_Total: 216, Discount: 0, Tax: 0, Adjustment: 0, Grand_Total: 216 }}
-      /></FormatProvider>,
+      <FormatProvider format={DOTTED}>
+        <LineItemTable
+          title="Quoted Items"
+          items={[
+            {
+              id: "1",
+              Sequence_Number: 1,
+              Product_Name: { name: "Widget" },
+              Quantity: 2,
+              List_Price: 100,
+              Total: 200,
+              Discount: 20,
+              Tax: 36,
+              Net_Total: 216,
+            },
+          ]}
+          totals={{ Sub_Total: 216, Discount: 0, Tax: 0, Adjustment: 0, Grand_Total: 216 }}
+        />
+      </FormatProvider>,
     );
     expect(screen.getByText("Widget")).toBeTruthy();
     expect(document.querySelector('[data-total="grand"]')?.textContent).toBe("216,00");
@@ -45,13 +47,15 @@ describe("line item views", () => {
       quantity: "3",
     };
     render(
-      <FormatProvider format={DOTTED}><LineItemEditor
-        title="Quoted Items"
-        rows={[row]}
-        header={EMPTY_HEADER}
-        onRowsChange={(next) => calls.push(next)}
-        onHeaderChange={() => {}}
-      /></FormatProvider>,
+      <FormatProvider format={DOTTED}>
+        <LineItemEditor
+          title="Quoted Items"
+          rows={[row]}
+          header={EMPTY_HEADER}
+          onRowsChange={(next) => calls.push(next)}
+          onHeaderChange={() => {}}
+        />
+      </FormatProvider>,
     );
     expect(document.querySelector('[data-total="grand"]')?.textContent).toBe("30,00");
     screen.getByText("Add row").click();

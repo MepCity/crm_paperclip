@@ -1,7 +1,6 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { Check, ChevronDown, HelpCircle, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +10,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { createJourney, fetchJourneys } from "./api";
 import type { JourneyModule, JourneySummary } from "./types";
 

@@ -361,9 +361,9 @@ describe("time zones", () => {
       fieldErrors: { timeZone: expect.any(Array) },
     });
     const memberCtx = await requireOrgContext(member.headers, org.slug);
-    await expect(
-      setOrganizationTimeZone(memberCtx, { timeZone: "UTC" }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(setOrganizationTimeZone(memberCtx, { timeZone: "UTC" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     expect(await getOrganizationTimeZone(ctx.orgId)).toBe("America/New_York");
   });
 });

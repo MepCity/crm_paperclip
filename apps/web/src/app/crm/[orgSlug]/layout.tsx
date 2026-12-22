@@ -39,18 +39,20 @@ export default async function OrganizationLayout({
   const admin = snapshot.profileKind === "administrator";
   return (
     <PermissionsProvider permissions={permissions}>
-      <FormatProvider format={format}><AppShell
-        orgSlug={orgSlug}
-        organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
-        user={{ id: user.id, name: user.name, email: user.email }}
-        inviteAction={boundInviteAction}
-        canInvite={canInvite}
-        feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
-      >
-        <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-          {children}
-        </PreferenceProvider>
-      </AppShell></FormatProvider>
+      <FormatProvider format={format}>
+        <AppShell
+          orgSlug={orgSlug}
+          organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
+          user={{ id: user.id, name: user.name, email: user.email }}
+          inviteAction={boundInviteAction}
+          canInvite={canInvite}
+          feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
+        >
+          <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+            {children}
+          </PreferenceProvider>
+        </AppShell>
+      </FormatProvider>
     </PermissionsProvider>
   );
 }

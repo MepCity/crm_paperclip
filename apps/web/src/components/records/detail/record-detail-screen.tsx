@@ -11,10 +11,10 @@ import type {
 } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
-import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
 import { RECORD_DETAIL_RAIL_VISIBLE_KEY } from "@/components/records/detail/record-detail-rail";
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
@@ -436,76 +436,76 @@ export function RecordDetailScreen({
   const overview = (
     <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
       <AllDayProvider value={record.fields.All_day === true}>
-      <RecordCallProvider
-        value={
-          ACTIVITY_PARENT_MODULES.includes(moduleApiName)
-            ? () =>
-                openActivityCreate(
-                  orgSlug,
-                  "Calls",
-                  moduleApiName,
-                  record,
-                  (path) => router.push(path),
-                  paths.record(orgSlug, definition.tab, recordId),
-                )
-            : null
-        }
-      >
-        {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
-        {statusField && StatusSection ? (
-          <StatusSection
-            module={moduleApiName}
-            recordId={recordId}
-            field={statusField}
-            value={displayStatus}
-            onValueChange={setStatusOverride}
-          />
-        ) : null}
-        <InlineEditProvider
-          key={recordId}
-          eligible={(field) => canEdit && !field.readOnly && rules.inlineEditable(field)}
-          users={(usersQuery.data ?? []).map((user) => ({
-            id: user.userId,
-            name: user.name,
-            email: user.email,
-          }))}
-          ownerNames={ownerNames}
-          recordPath={(targetModule, id) => {
-            const targetDef = resolveModuleScreenByApiName(targetModule);
-            return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
-          }}
-          save={persistRecord}
+        <RecordCallProvider
+          value={
+            ACTIVITY_PARENT_MODULES.includes(moduleApiName)
+              ? () =>
+                  openActivityCreate(
+                    orgSlug,
+                    "Calls",
+                    moduleApiName,
+                    record,
+                    (path) => router.push(path),
+                    paths.record(orgSlug, definition.tab, recordId),
+                  )
+              : null
+          }
         >
-          {detailSlots?.overviewPrefix}
-          <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
-          {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-          {detailSlots?.contactSummary ??
-            (rules.linkedContactSummary && linkedContactSummaryPath ? (
-              <AccountsLinkedContactSummary
-                accountRecord={displayRecord}
-                contactRecordPath={linkedContactSummaryPath}
-              />
-            ) : null)}
-          <DetailsCard
-            sections={detailSections}
-            ownerNames={ownerNames}
-            format={orgFormat}
-            railLayout={railVisible ? "shown" : "hidden"}
-            activity={activityLayout}
-          />
-          {relatedLists.length > 0 ? (
-            <RelatedCardsContainer
-              relatedLists={relatedLists}
-              context={{
-                orgSlug,
-                record,
-                module: moduleApiName,
-                recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
-              }}
+          {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
+          {statusField && StatusSection ? (
+            <StatusSection
+              module={moduleApiName}
+              recordId={recordId}
+              field={statusField}
+              value={displayStatus}
+              onValueChange={setStatusOverride}
             />
           ) : null}
-        </InlineEditProvider>
-      </RecordCallProvider>
+          <InlineEditProvider
+            key={recordId}
+            eligible={(field) => canEdit && !field.readOnly && rules.inlineEditable(field)}
+            users={(usersQuery.data ?? []).map((user) => ({
+              id: user.userId,
+              name: user.name,
+              email: user.email,
+            }))}
+            ownerNames={ownerNames}
+            recordPath={(targetModule, id) => {
+              const targetDef = resolveModuleScreenByApiName(targetModule);
+              return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
+            }}
+            save={persistRecord}
+          >
+            {detailSlots?.overviewPrefix}
+            <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
+            {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+            {detailSlots?.contactSummary ??
+              (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                <AccountsLinkedContactSummary
+                  accountRecord={displayRecord}
+                  contactRecordPath={linkedContactSummaryPath}
+                />
+              ) : null)}
+            <DetailsCard
+              sections={detailSections}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              railLayout={railVisible ? "shown" : "hidden"}
+              activity={activityLayout}
+            />
+            {relatedLists.length > 0 ? (
+              <RelatedCardsContainer
+                relatedLists={relatedLists}
+                context={{
+                  orgSlug,
+                  record,
+                  module: moduleApiName,
+                  recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
+                }}
+              />
+            ) : null}
+          </InlineEditProvider>
+        </RecordCallProvider>
       </AllDayProvider>
     </NumericDatesProvider>
   );

@@ -1,7 +1,13 @@
 "use client";
 
 import { ValidationError } from "@crm/core/errors";
-import { type FormatOptions, formatCurrency, formatNumber, formatNumericDate, zonedDay } from "@crm/core/format";
+import {
+  type FormatOptions,
+  formatCurrency,
+  formatNumber,
+  formatNumericDate,
+  zonedDay,
+} from "@crm/core/format";
 import type { FieldDefinition, ListQuery, ModuleMetadata, RecordData } from "@crm/core/records";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";

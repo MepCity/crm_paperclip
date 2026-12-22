@@ -1,6 +1,5 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { addDays, zonedDay } from "@crm/core/format";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -8,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { fetchJourneyReport } from "./api";
 import type { JourneyReportData } from "./types";
 

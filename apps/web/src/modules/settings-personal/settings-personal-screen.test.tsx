@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormatProvider } from "@/lib/format-context";
 import { fixturePersonalSettingsPort } from "./fixture-port";
 import { SettingsPersonalScreen } from "./settings-personal-screen";

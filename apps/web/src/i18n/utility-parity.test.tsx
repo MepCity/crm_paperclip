@@ -187,11 +187,13 @@ test("module dates and company identity labels use the selected language", async
   expect((await screen.findAllByText("14 Eki 2026")).length).toBeGreaterThan(0);
   expect(screen.queryByText(/Oct 14/)).toBeNull();
   result.unmount();
-  tr(<CompanyDetailsScreen
+  tr(
+    <CompanyDetailsScreen
       orgSlug="test-org"
       timeZone="Europe/Istanbul"
       onSaveTimeZone={async () => ({ status: "success" })}
-    />);
+    />,
+  );
   expect(await screen.findByText(/Kuruluş Kimliği:/)).toBeTruthy();
 });
 

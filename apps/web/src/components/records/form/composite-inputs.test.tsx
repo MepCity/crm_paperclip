@@ -80,9 +80,7 @@ function Coordinates({ change }: { change: (value: CoordinatesValue) => void }) 
 test("coordinates edit independently, clear both, and respect disabled", async () => {
   const change = vi.fn();
   const user = userEvent.setup();
-  const result = render(
-    <Coordinates change={change} />,
-  );
+  const result = render(<Coordinates change={change} />);
   const latitude = screen.getByRole("textbox", { name: "Latitude" });
   await user.clear(latitude);
   await user.type(latitude, "-2.5");

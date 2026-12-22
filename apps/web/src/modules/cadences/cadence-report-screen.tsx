@@ -1,6 +1,5 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { addDays, zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { fetchCadenceReport } from "./api";
 import type { CadenceReportData } from "./types";
 

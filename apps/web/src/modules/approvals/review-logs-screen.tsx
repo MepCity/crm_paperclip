@@ -1,9 +1,9 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { addDays, formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/components/ui/link";
+import { useFormat } from "@/lib/format-context";
 import { fetchHistory, fetchHistoryMeta } from "./api";
 import { FilterCaret, FilterMenu } from "./filter-menu";
 import type { ApprovalHistoryItem, HistoryMeta } from "./types";
@@ -64,9 +64,7 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
       if (!rangeId) return { from: undefined, to: undefined };
       const now = new Date();
       const dayStart = (days: number) =>
-        new Date(
-          startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone),
-        ).toISOString();
+        new Date(startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone)).toISOString();
       if (rangeId === "today") {
         const from = dayStart(0);
         return { from, to: now.toISOString() };

@@ -69,9 +69,9 @@ it("preserves default output when setting is DEFAULT_FORMAT", () => {
 });
 
 it("falls back to the default format when the setting is missing or unreadable", async () => {
-  expect(await loadOrganizationFormat(undefined, { ...port, readOrganizationFormat: async () => null })).toBe(
-    DEFAULT_FORMAT,
-  );
+  expect(
+    await loadOrganizationFormat(undefined, { ...port, readOrganizationFormat: async () => null }),
+  ).toBe(DEFAULT_FORMAT);
   const broken = {
     ...port,
     readOrganizationFormat: async () => ({ ...DOTTED_DAY_FIRST_FORMAT, datePattern: "nope" }),

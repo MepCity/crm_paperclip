@@ -1,9 +1,9 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { formatDate, formatTime } from "@crm/core/format";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { Avatar } from "./conversation-view";
 import type { ChatContact, ChatConversation } from "./data";
 import { dayDiff } from "./text";
@@ -49,7 +49,11 @@ export function ConversationList({
                 <span className="chat-row-preview">{preview}</span>
               </span>
               <span className="chat-row-side">
-                {last && <span className="chat-row-time"><ListTime iso={last.timestamp} /></span>}
+                {last && (
+                  <span className="chat-row-time">
+                    <ListTime iso={last.timestamp} />
+                  </span>
+                )}
                 {conversation.unreadCount > 0 && (
                   <span className="chat-tab-badge" data-testid="chat-row-unread-badge">
                     <span className="sr-only">

@@ -1,6 +1,5 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { type FormatOptions, formatTime } from "@crm/core/format";
 import {
   Fragment,
@@ -16,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { ChannelMembersDialog } from "./channel-members-dialog";
 import { CopyIcon, PencilIcon, StarIcon, ThreadsIcon, TrashIcon } from "./chat-icons";
 import { Composer } from "./composer";
@@ -443,7 +443,7 @@ export function ConversationView({
       lastTime = time;
     }
     return out;
-  }, [messages, t]);
+  }, [messages, t, orgFormat]);
 
   const presenceLabel = conversation.presence
     ? t(`chat.presence.${conversation.presence}` as Parameters<typeof t>[0])

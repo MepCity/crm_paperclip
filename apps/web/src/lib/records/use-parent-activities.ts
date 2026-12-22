@@ -75,9 +75,7 @@ export function useParentActivities(
     for (const record of meetings.records) {
       const end = record.fields.End_DateTime;
       const time =
-        typeof end === "string"
-          ? storedInstant(record, "End_DateTime", end, timeZone)
-          : Number.NaN;
+        typeof end === "string" ? storedInstant(record, "End_DateTime", end, timeZone) : Number.NaN;
       if (time > now.getTime() && time < next) next = time;
     }
     return next;
@@ -97,7 +95,8 @@ export function useParentActivities(
         records,
         variant,
         now,
-        classify: (kind, record, now) => activityState(MODULE_BY_KIND[kind], record, now, orgFormat.timeZone),
+        classify: (kind, record, now) =>
+          activityState(MODULE_BY_KIND[kind], record, now, orgFormat.timeZone),
         recordPath: (kind, id) => recordPath(MODULE_BY_KIND[kind], id),
         formatDate: (iso) => formatDate(iso, orgFormat),
         formatDateTime: (iso) => formatDateTime(iso, orgFormat),

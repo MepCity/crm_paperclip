@@ -1,11 +1,11 @@
 "use client";
 
-import { useFormat } from "@/lib/format-context";
 import { formatDateTime } from "@crm/core/format";
 import type { RecycleBinEntry } from "@crm/core/records";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useFormat } from "@/lib/format-context";
 import { type BinActions, type BinSearch, initialBinSearch } from "./contracts";
 import { RecycleBin } from "./recycle-bin";
 

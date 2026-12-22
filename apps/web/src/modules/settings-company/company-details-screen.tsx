@@ -17,8 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { TimeZoneSelect, timeZoneLabel } from "@/components/ui/time-zone-select";
 import { useUiTranslations } from "@/i18n/client-provider";
-import type { ActionState } from "@/lib/action";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import type { ActionState } from "@/lib/action";
 import { fixtureCompanyDetailsPort } from "./fixture-port";
 import type { CompanyDetails, CompanyDetailsPort } from "./port";
 

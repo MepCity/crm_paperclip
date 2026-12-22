@@ -1,7 +1,6 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { Edit, ExternalLink, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +10,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import {
   changeUserType,
   createPortal,

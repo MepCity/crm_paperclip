@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TimeZoneSelect, timeZoneLabel } from "@/components/ui/time-zone-select";
-import type { ActionState } from "@/lib/action";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { supportedLanguage, type UiLanguage } from "@/i18n/resolve-language";
+import type { ActionState } from "@/lib/action";
 
 /** Language and time zone are the user's own; the number and date notation is the organization's. */
 export function LanguageEditor({

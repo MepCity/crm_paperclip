@@ -85,7 +85,9 @@ test("calendar queries satisfy the fixture port contract in both calendar scopes
   const range = { start: "2026-01-01", end: "2026-02-01" };
   const all = await loadCalendarEvents(service, range, ZONE);
   expect(all).toHaveLength(250);
-  await expect(loadCalendarEvents(service, range, ZONE, "calendar-user")).resolves.toBeInstanceOf(Array);
+  await expect(loadCalendarEvents(service, range, ZONE, "calendar-user")).resolves.toBeInstanceOf(
+    Array,
+  );
 });
 
 test("a meeting sits on the day and hour of the given zone", () => {

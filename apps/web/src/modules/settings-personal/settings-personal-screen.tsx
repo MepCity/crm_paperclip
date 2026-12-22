@@ -1,13 +1,13 @@
 "use client";
 
+import { formatNumber } from "@crm/core/format";
 import { ChevronDown, ChevronUp, Pencil, User } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { timeZoneLabel } from "@/components/ui/time-zone-select";
-import { formatNumber } from "@crm/core/format";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useSettingsLabel } from "@/i18n/settings-labels";
 import type { ActionState } from "@/lib/action";
 import { useFormat } from "@/lib/format-context";
-import { useSettingsLabel } from "@/i18n/settings-labels";
 import { fixturePersonalSettingsPort } from "./fixture-port";
 import { LanguageEditor } from "./language-editor";
 import type { PersonalSettings, PersonalSettingsPort } from "./port";

@@ -1,8 +1,8 @@
 import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import type { RecordData, RecordService } from "@crm/core/records";
 import { isAllDayValue, storedInstant } from "@crm/core/records/activities";
-import { valueText } from "@/lib/records/value-text";
 import { DEFAULT_FORMAT } from "@/lib/locale";
+import { valueText } from "@/lib/records/value-text";
 import { EMAIL_REPORT_HEADINGS } from "./fixture-port";
 import type { ReportDefinition, ReportDetail, ReportsPort } from "./port";
 
@@ -324,7 +324,9 @@ export function createRecordReportsPort(
 
       const records = await readRecords(service, config.module);
       const criteria = config.criteria;
-      const filtered = criteria ? records.filter((r) => criteria(r, now, format.timeZone)) : records;
+      const filtered = criteria
+        ? records.filter((r) => criteria(r, now, format.timeZone))
+        : records;
 
       const headings = config.columns.map((c) => c.header);
       const rows = filtered.map((record) =>

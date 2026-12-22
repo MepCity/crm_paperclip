@@ -25,7 +25,11 @@ export function TimeZoneSelect({
 }) {
   const zones = useMemo(() => {
     const at = new Date();
-    const names = new Set([...Intl.supportedValuesOf("timeZone"), "UTC", ...(value ? [value] : [])]);
+    const names = new Set([
+      ...Intl.supportedValuesOf("timeZone"),
+      "UTC",
+      ...(value ? [value] : []),
+    ]);
     return [...names].map((name) => ({ name, label: timeZoneLabel(name, at) }));
   }, [value]);
   return (

@@ -89,7 +89,9 @@ export function ThreadPane({ rootMessage, dataSource, conversationId, onClose }:
                   <span className="font-semibold text-text">
                     {own ? t("chat.you") : reply.authorName}
                   </span>
-                  <span className="text-text-muted"><MessageTime iso={reply.createdAt} /></span>
+                  <span className="text-text-muted">
+                    <MessageTime iso={reply.createdAt} />
+                  </span>
                 </div>
                 <p className="text-xs text-text">{reply.body}</p>
               </div>

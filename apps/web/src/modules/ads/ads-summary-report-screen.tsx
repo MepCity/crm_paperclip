@@ -2,11 +2,11 @@
 
 import type { AdsSummary } from "@crm/core/ads";
 import { type FormatOptions, formatNumber } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import type { ReportDetail, ReportsPort } from "@/modules/reports/port";
 import { ReportDetailScreen } from "@/modules/reports/report-detail-screen";
 import { fetchAdsSummary } from "./api";

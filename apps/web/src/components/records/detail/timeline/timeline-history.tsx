@@ -1,6 +1,5 @@
 "use client";
 
-import { timelinePeriod } from "@/lib/api/wire/timelines";
 import type { FormatOptions } from "@crm/core/format";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
+import { timelinePeriod } from "@/lib/api/wire/timelines";
 import { TimelineEventTrack } from "./timeline-event-track";
 import {
   TimelineHistoryFilterPanel,

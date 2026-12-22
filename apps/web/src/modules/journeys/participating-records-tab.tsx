@@ -1,7 +1,6 @@
 "use client";
 
 import { formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { Clock, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +9,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { fetchJourneyInstances, fetchJourneyTransitionLog } from "./api";
 import type {
   JourneyInstanceSummary,
@@ -63,9 +63,7 @@ export function ParticipatingRecordsTab({
       let enteredAfter: string | undefined;
       const now = new Date();
       if (entryDateFilter === "today") {
-        enteredAfter = new Date(
-          startOfZonedDay(zonedDay(now, timeZone), timeZone),
-        ).toISOString();
+        enteredAfter = new Date(startOfZonedDay(zonedDay(now, timeZone), timeZone)).toISOString();
       } else if (entryDateFilter === "7d") {
         enteredAfter = new Date(now.getTime() - 7 * 86400000).toISOString();
       } else if (entryDateFilter === "30d") {

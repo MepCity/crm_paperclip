@@ -3,7 +3,11 @@ import { expect, test } from "vitest";
 import { getModuleScreens } from "../registry";
 import { invoicesScreenDefinition } from "./definition";
 import { buildInvoicesDetailSections } from "./invoices-detail-sections";
-import { buildInvoicesFormDefaults, INVOICES_FORM_SYSTEM_FIELDS, invoicesFormRules } from "./invoices-form-rules";
+import {
+  buildInvoicesFormDefaults,
+  INVOICES_FORM_SYSTEM_FIELDS,
+  invoicesFormRules,
+} from "./invoices-form-rules";
 import { isInvoiceInlineEditable } from "./invoices-inline-edit";
 import { invoicesRecordHeaderIdentity } from "./invoices-record-header";
 import { invoicesRelatedLists } from "./invoices-related-lists";

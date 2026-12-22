@@ -1,5 +1,3 @@
-import { formatNumberInput } from "@crm/core/format";
-import { loadOrganizationFormat } from "@/lib/format-settings";
 import {
   checkRateLimit,
   computeClientHash,
@@ -13,7 +11,9 @@ import {
   type Transaction,
   withOrg,
 } from "@crm/core";
+import { formatNumberInput } from "@crm/core/format";
 import { exemptRoute } from "@/lib/access/route-permission";
+import { loadOrganizationFormat } from "@/lib/format-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -219,7 +219,10 @@ export const GET = exemptRoute(
           fieldDef?.dataType === "currency"
         ) {
           // A text input: number inputs drop or reinterpret what a visitor pastes ("2.500,50").
-          const number = field.defaultValue == null || field.defaultValue === "" ? Number.NaN : Number(field.defaultValue);
+          const number =
+            field.defaultValue == null || field.defaultValue === ""
+              ? Number.NaN
+              : Number(field.defaultValue);
           const shown = Number.isFinite(number)
             ? formatNumberInput(number, numberFormat)
             : (field.defaultValue ?? "");

@@ -1,11 +1,11 @@
 "use client";
 
+import { formatNumber } from "@crm/core/format";
 import Link from "next/link";
 import { useState } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import { formatNumber } from "@crm/core/format";
 import {
   type ActivityRow,
   type ActivityType,

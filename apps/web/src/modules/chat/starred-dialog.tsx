@@ -1,11 +1,11 @@
 "use client";
 
 import { formatDate } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import type { ChatMessageView } from "./data";
 import { ChatEmptyIllustration } from "./illustrations";
 
@@ -83,7 +83,9 @@ export function StarredDialog({
                 >
                   <div className="flex items-center justify-between mb-1 text-xs">
                     <span className="font-semibold text-text">{m.authorName}</span>
-                    <span className="text-text-muted text-[11px]">{formatDate(m.createdAt, orgFormat)}</span>
+                    <span className="text-text-muted text-[11px]">
+                      {formatDate(m.createdAt, orgFormat)}
+                    </span>
                   </div>
                   {m.conversationTitle && (
                     <div className="text-[11px] text-text-muted mb-1.5">{m.conversationTitle}</div>

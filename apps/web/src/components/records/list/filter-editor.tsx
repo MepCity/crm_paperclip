@@ -1,7 +1,7 @@
 "use client";
 
-import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
+import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -142,11 +142,7 @@ export function FilterEditor({
     pair[index] = next ?? Number.NaN;
     setValue(pair as AppliedFilterValue);
   };
-  const number = (
-    name: string,
-    current: DecimalValue,
-    change: (next: DecimalValue) => void,
-  ) => (
+  const number = (name: string, current: DecimalValue, change: (next: DecimalValue) => void) => (
     <DecimalField
       hideLabel
       placeholder={

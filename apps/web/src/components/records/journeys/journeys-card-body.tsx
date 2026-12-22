@@ -1,13 +1,13 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useFormat } from "@/lib/format-context";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOrgSlug } from "@/lib/api/client/provider";
+import { useFormat } from "@/lib/format-context";
 import { fetchRecordJourneys } from "@/modules/journeys/api";
 import type { RecordJourneyInstanceItem } from "@/modules/journeys/types";
 
