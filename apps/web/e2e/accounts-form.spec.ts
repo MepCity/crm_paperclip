@@ -331,10 +331,14 @@ test("laterModule controls do not navigate or open dialogs", async ({ page }) =>
   await expect(handset).toBeVisible();
   await handset.click({ force: true });
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
-  // AF-11.3, AF-11.4 and AF-11.13 were never exercised in the reference capture.
-  for (const name of ["New Account", "Table columns", "Filter"]) {
+  // AF-11.4 and AF-11.13 were never exercised in the reference capture.
+  for (const name of ["Table columns", "Filter"]) {
     await dialog.getByRole("button", { name, exact: true }).click({ force: true });
   }
+  // AF-11.3: New Account creates in place; cancelling it returns to the picker.
+  await dialog.getByRole("button", { name: "New Account", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Create Account" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
   await expect(page).toHaveURL(url);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
