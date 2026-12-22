@@ -191,6 +191,12 @@ function assertProductTaxes(
   if (Object.keys(errors).length) throw new ValidationError(errors);
 }
 
+/** The document a new one names as its source, whose lines its form copies. */
+const SOURCES: Readonly<Record<string, { field: string; module: string; items: string }>> = {
+  Sales_Orders: { field: "Quote_Name", module: "Quotes", items: "Quoted_Items" },
+  Invoices: { field: "Sales_Order", module: "Sales_Orders", items: "Ordered_Items" },
+};
+
 /**
  * `applyRules` for every document with product lines: validates the inline rows, resolves taxes,
  * products and price books, and recomputes every formula field from scratch on each write.
@@ -206,16 +212,20 @@ export function lineItemRules(
     const previousRows = Array.isArray(previous?.[itemsField])
       ? (previous?.[itemsField] as unknown as readonly JsonObject[])
       : [];
-    // A clone or a conversion repeats another record's rows, which arrive without ids.
+    // A clone, a conversion or a document made from another repeats rows, which arrive without ids.
+    const from = SOURCES[module];
+    const named = from && referenceId(fields, from.field);
     const source = options?.cloneFrom
       ? ctx.moduleStore(module).records.get(options.cloneFrom)?.fields[itemsField]
-      : undefined;
+      : from && named
+        ? ctx.moduleStore(from.module).records.get(named)?.fields[from.items]
+        : undefined;
     const copied = (ctx.copiedLines ??
       (Array.isArray(source) ? source : [])) as readonly StoredLine[];
     const stored = previous ? (previousRows as unknown as StoredLine[]) : copied;
-    const named = (field: string) => new Set(stored.map((row) => referenceId(row, field)));
-    const storedProducts = named("Product_Name");
-    const storedBooks = named("Price_Book_Name");
+    const references = (field: string) => new Set(stored.map((row) => referenceId(row, field)));
+    const storedProducts = references("Product_Name");
+    const storedBooks = references("Price_Book_Name");
     // A deleted product or price book keeps its stored reference (dangling-reference read policy).
     const checked = rows.map((row, index) =>
       toItem(row, index, itemsField, {

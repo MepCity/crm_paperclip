@@ -361,6 +361,25 @@ describe("price books", () => {
   });
 });
 
+describe("a sales order that names its quote", () => {
+  it("may repeat the quote's taxes after the product lost them, but not others", async () => {
+    const service = make();
+    const { id, Product_Name } = await quote(service);
+    await service.update("Products", Product_Name.id, { Tax: [] });
+    const lines = rowsOf(await service.get("Quotes", id), "Quoted_Items");
+    const order = (fields: RecordInput) =>
+      service.create("Sales_Orders", {
+        Subject: "S",
+        Account_Name: account,
+        Ordered_Items: lines.map(({ id: _, ...line }) => line) as never,
+        ...fields,
+      });
+    const made = await order({ Quote_Name: { module: "Quotes", id } });
+    expect(rowsOf(made, "Ordered_Items")[0]?.Line_Tax).toEqual(lines[0]?.Line_Tax);
+    await expect(order({})).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
 describe("seeded records", () => {
   it("hold only fields of their module", () => {
     for (const [module, bundle] of Object.entries(fixtureModules)) {

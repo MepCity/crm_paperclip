@@ -90,7 +90,7 @@ test("Products shell navigation, list views, columns, sort, and filter", async (
   ignoreFailedResponses(pageErrors, [400]);
 });
 
-test("Products form: validation, section layout, Vendor_Name hidden, and create flow", async ({
+test("Products form: validation, section layout, vendor lookup, and create flow", async ({
   page,
   pageErrors,
 }) => {
@@ -101,8 +101,7 @@ test("Products form: validation, section layout, Vendor_Name hidden, and create 
   await page.getByRole("link", { name: "Create Product", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Create Product" })).toBeVisible();
 
-  // ADR 0016 §8: Vendor_Name is strictly hidden
-  expect(await page.locator('[data-form-field="Vendor_Name"]').count()).toBe(0);
+  await expect(page.locator('[data-form-field="Vendor_Name"]')).toBeVisible();
 
   // Check form sections
   await expect(page.getByRole("heading", { name: "Product Information" })).toBeVisible();
@@ -193,7 +192,7 @@ test("Products detail: header, sections, inline edit, timeline, and related card
   await expect(page.locator('[data-detail-section="Price Information"]')).toBeVisible();
   await expect(page.locator('[data-detail-section="Stock Information"]')).toBeVisible();
   await expect(page.locator('[data-detail-section="Description Information"]')).toBeVisible();
-  expect(await page.locator('[data-detail-field="Vendor_Name"]').count()).toBe(0);
+  await expect(page.locator('[data-detail-field="Vendor_Name"]')).toBeVisible();
 
   // Inline edit Product_Code
   const codeRow = page.locator('[data-detail-field="Product_Code"]');
