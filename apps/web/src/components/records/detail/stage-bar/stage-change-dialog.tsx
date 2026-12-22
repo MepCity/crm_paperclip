@@ -159,10 +159,12 @@ export function StageChangeDialog({
         setFieldErrors(shown);
         const messages = [error.generalMessage, ...hidden].filter(Boolean) as string[];
         if (messages.length) setSubmitError(messages.join(" "));
-        else if (!Object.keys(shown).length) setSubmitError("Update failed.");
+        else if (!Object.keys(shown).length) setSubmitError(t("recordUi.common.updateFailed"));
         return;
       }
-      setSubmitError(error instanceof Error && error.message ? error.message : "Update failed.");
+      setSubmitError(
+        error instanceof Error && error.message ? error.message : t("recordUi.common.updateFailed"),
+      );
     } finally {
       setSubmitting(false);
     }

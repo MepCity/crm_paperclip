@@ -97,7 +97,11 @@
     "percent": "Yüzde (%)",
     "amountTl": "Tutar (TL)",
     "searchProduct": "Ürün ara",
-    "noProducts": "Aktif ürün bulunamadı"
+    "noProducts": "Aktif ürün bulunamadı",
+    "atLeastOne": "En az bir kalem ekleyin.",
+    "enterNumber": "Bir sayı girin.",
+    "quantityPositive": "Miktar 0'dan büyük olmalıdır.",
+    "invalidValue": "Geçersiz değer."
   },
   "filterOperators": {
     "isEmpty": "boş",
@@ -251,12 +255,22 @@
     "recordActivity": "Kayıt aktivitesi",
     "asc": "Artan",
     "desc": "Azalan",
-    "printMailingLabels": "Posta Etiketlerini Yazdır"
+    "printMailingLabels": "Posta Etiketlerini Yazdır",
+    "changeOwnerFailed": "Kayıt sahibi değiştirilemedi.",
+    "activityKinds": {
+      "task": "görev",
+      "meeting": "toplantı",
+      "call": "arama"
+    },
+    "openActivityDue": "Açık {kind}, bitiş {date}",
+    "openActivityAt": "Açık {kind}, {date}",
+    "openActivity": "Açık {kind}"
   },
   "common": {
     "call": "Ara",
     "phone": "Telefon",
-    "email": "E-posta"
+    "email": "E-posta",
+    "updateFailed": "Güncelleme başarısız oldu."
   },
   "form": {
     "coordinates": "Koordinatlar",
@@ -267,7 +281,9 @@
     "secondsOf": "{label} saniye",
     "mm": "dd",
     "ss": "ss",
-    "openLookup": "{label} aramasını aç"
+    "openLookup": "{label} aramasını aç",
+    "dateOf": "{label} tarih",
+    "timeOf": "{label} saat"
   },
   "picker": {
     "choose": "{module} Seçin",
@@ -322,14 +338,18 @@
     "personSummary": "Kişi özeti",
     "callPhone": "Telefonu ara",
     "callMobile": "Cep telefonunu ara",
-    "verifyDetails": "Ayrıntıları Doğrula"
+    "verifyDetails": "Ayrıntıları Doğrula",
+    "editValue": "{label} değerini düzenle",
+    "editField": "{label} düzenle"
   },
   "timeline": {
     "byline": "{name} tarafından {date}",
     "sections": "Zaman çizelgesi bölümleri"
   },
   "campaigns": {
-    "serviceUnavailable": "Kayıt hizmeti kullanılamıyor."
+    "serviceUnavailable": "Kayıt hizmeti kullanılamıyor.",
+    "updateStatusFailed": "Üye Durumu güncellenemedi.",
+    "addFailed": "Kampanya üyeleri eklenemedi."
   },
   "history": {
     "changed": "{field}, {old} değerinden {new} değerine değiştirildi",
@@ -351,5 +371,10 @@
     "attachmentAddedNamed": "Eklenti eklendi: {name}",
     "attachmentDeleted": "Eklenti silindi",
     "attachmentDeletedNamed": "Eklenti silindi: {name}"
+  },
+  "cards": {
+    "webformUsageFailed": "Webform kullanımı yüklenemedi.",
+    "cadencesFailed": "Cadence'ler yüklenemedi.",
+    "journeysFailed": "Yolculuklar yüklenemedi."
   }
 }

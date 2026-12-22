@@ -65,7 +65,7 @@ export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyP
   if (error) {
     return (
       <div className="py-4 text-xs text-destructive">
-        {error instanceof Error ? error.message : "Failed to load webform usage."}
+        {error instanceof Error ? error.message : t("recordUi.cards.webformUsageFailed")}
       </div>
     );
   }

@@ -140,7 +140,7 @@ export function DetailFieldRow({
                 ref={valueButton}
                 type="button"
                 className="detail-inline-value-button"
-                aria-label={`Edit ${field.label} value`}
+                aria-label={t("recordUi.detail.editValue", { label: field.label })}
                 onClick={edit}
               >
                 <FieldValueView
@@ -177,7 +177,12 @@ export function DetailFieldRow({
                 <Icons.phone aria-hidden className="size-3.5" />
               </Button>
             ) : null}
-            {edit ? <FieldPencil label={`Edit ${field.label}`} onClick={edit} /> : null}
+            {edit ? (
+              <FieldPencil
+                label={t("recordUi.detail.editField", { label: field.label })}
+                onClick={edit}
+              />
+            ) : null}
           </>
         )}
       </div>

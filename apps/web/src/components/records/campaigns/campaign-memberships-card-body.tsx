@@ -206,7 +206,9 @@ export function CampaignMembershipsCardBody({
       await update.mutateAsync({ id: editing.id, input: { Member_Status: status } });
       setEditing(null);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Unable to update Member Status.");
+      setError(
+        failure instanceof Error ? failure.message : t("recordUi.campaigns.updateStatusFailed"),
+      );
     }
   }
 

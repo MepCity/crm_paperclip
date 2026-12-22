@@ -165,7 +165,7 @@ export function CadencesCardBody({ module, recordId }: CadencesCardBodyProps) {
   if (error) {
     return (
       <div className="py-4 text-xs text-destructive" data-testid="cadences-related-error">
-        {error instanceof Error ? error.message : "Failed to load cadences."}
+        {error instanceof Error ? error.message : t("recordUi.cards.cadencesFailed")}
       </div>
     );
   }

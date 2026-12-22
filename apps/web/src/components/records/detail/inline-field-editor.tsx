@@ -109,7 +109,7 @@ export function InlineFieldEditor({
             : undefined;
         setError(
           messages?.join(" ") ||
-            (failure instanceof Error ? failure.message : "Something went wrong."),
+            (failure instanceof Error ? failure.message : t("common.errorShort")),
         );
       }
     } finally {

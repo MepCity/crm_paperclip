@@ -97,7 +97,11 @@
     "percent": "Percent (%)",
     "amountTl": "Amount (TL)",
     "searchProduct": "Search product",
-    "noProducts": "No active products found"
+    "noProducts": "No active products found",
+    "atLeastOne": "Add at least one line item.",
+    "enterNumber": "Enter a number.",
+    "quantityPositive": "Quantity must be greater than 0.",
+    "invalidValue": "Invalid value."
   },
   "filterOperators": {
     "isEmpty": "is empty",
@@ -251,12 +255,22 @@
     "recordActivity": "Record activity",
     "asc": "Asc",
     "desc": "Desc",
-    "printMailingLabels": "Print Mailing Labels"
+    "printMailingLabels": "Print Mailing Labels",
+    "changeOwnerFailed": "Change owner failed.",
+    "activityKinds": {
+      "task": "task",
+      "meeting": "meeting",
+      "call": "call"
+    },
+    "openActivityDue": "Open {kind}, due {date}",
+    "openActivityAt": "Open {kind}, {date}",
+    "openActivity": "Open {kind}"
   },
   "common": {
     "call": "Call",
     "phone": "Phone",
-    "email": "Email"
+    "email": "Email",
+    "updateFailed": "Update failed."
   },
   "form": {
     "coordinates": "Coordinates",
@@ -267,7 +281,9 @@
     "secondsOf": "{label} seconds",
     "mm": "mm",
     "ss": "ss",
-    "openLookup": "Open {label} lookup"
+    "openLookup": "Open {label} lookup",
+    "dateOf": "{label} date",
+    "timeOf": "{label} time"
   },
   "picker": {
     "choose": "Choose {module}",
@@ -322,14 +338,18 @@
     "personSummary": "Person summary",
     "callPhone": "Call phone",
     "callMobile": "Call mobile",
-    "verifyDetails": "Verify Details"
+    "verifyDetails": "Verify Details",
+    "editValue": "Edit {label} value",
+    "editField": "Edit {label}"
   },
   "timeline": {
     "byline": "by {name} {date}",
     "sections": "Timeline sections"
   },
   "campaigns": {
-    "serviceUnavailable": "Record service is unavailable."
+    "serviceUnavailable": "Record service is unavailable.",
+    "updateStatusFailed": "Unable to update Member Status.",
+    "addFailed": "Unable to add campaign members."
   },
   "history": {
     "changed": "{field} changed from {old} to {new}",
@@ -351,5 +371,10 @@
     "attachmentAddedNamed": "Attachment added: {name}",
     "attachmentDeleted": "Attachment deleted",
     "attachmentDeletedNamed": "Attachment deleted: {name}"
+  },
+  "cards": {
+    "webformUsageFailed": "Failed to load webform usage.",
+    "cadencesFailed": "Failed to load cadences.",
+    "journeysFailed": "Failed to load journeys."
   }
 }

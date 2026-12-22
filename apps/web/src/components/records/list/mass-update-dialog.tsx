@@ -136,7 +136,7 @@ export function MassUpdateDialog({
           ? error.message
           : error instanceof Error
             ? error.message
-            : "Update failed.",
+            : t("recordUi.common.updateFailed"),
       );
     }
   }

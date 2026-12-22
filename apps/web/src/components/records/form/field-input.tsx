@@ -522,7 +522,7 @@ export function FieldInput({
                 <div className="record-prefix-select">
                   <RecordChoice
                     id={`${controlId}-module`}
-                    label={`${field.label} module`}
+                    label={t("recordUi.filters.moduleOf", { label: field.label })}
                     hideLabel
                     prefix
                     value={targetModule}

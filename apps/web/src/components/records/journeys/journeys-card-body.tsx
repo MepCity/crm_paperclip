@@ -55,7 +55,7 @@ export function JourneysCardBody({ module, recordId }: JourneysCardBodyProps) {
   if (error) {
     return (
       <div className="py-4 text-xs text-destructive" data-testid="journeys-related-error">
-        {error instanceof Error ? error.message : "Failed to load journeys."}
+        {error instanceof Error ? error.message : t("recordUi.cards.journeysFailed")}
       </div>
     );
   }

@@ -506,6 +506,7 @@ function LoadedRecordForm({
         rowsFromValue(values[subformField.apiName], orgFormat),
         headerFromValues(values, orgFormat),
         orgFormat,
+        t,
       );
       // `[0].Quantity` belongs to a row; `Adjustment` and `Discount` are the document's own.
       for (const [key, message] of Object.entries(lineErrors))
@@ -856,7 +857,7 @@ function LoadedRecordForm({
                 ) : null}
                 <RecordChoice
                   id={`${id}-module`}
-                  label={`${label} module`}
+                  label={t("recordUi.filters.moduleOf", { label })}
                   hideLabel
                   value={lookupModule ?? null}
                   options={lookupTargets.map((module) => ({

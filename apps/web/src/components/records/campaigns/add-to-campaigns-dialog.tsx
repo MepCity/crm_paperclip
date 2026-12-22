@@ -87,7 +87,7 @@ export function AddToCampaignsDialog({
           ? (Object.values(failure.fieldErrors).flat()[0] ?? failure.message)
           : failure instanceof Error
             ? failure.message
-            : "Unable to add campaign members.",
+            : t("recordUi.campaigns.addFailed"),
       );
       return;
     } finally {

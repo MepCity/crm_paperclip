@@ -7,6 +7,10 @@ import {
   MAX_LINE_ITEMS,
 } from "@crm/core/records/line-items";
 import { findTax, type TaxDefinition } from "@crm/core/records/tax";
+import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
+
+type Translate = (key: MessageKey, values?: MessageValues) => string;
+const englishTranslate: Translate = translator("en");
 
 /** One editable row; numbers stay strings while typing so "1." and "" survive. */
 export interface LineRow {
@@ -257,17 +261,18 @@ export function validateLineItems(
   rows: readonly LineRow[],
   header: HeaderState,
   format: FormatOptions,
+  t: Translate = englishTranslate,
 ): Record<string, string> {
-  if (rows.length === 0) return { "": "Add at least one line item." };
+  if (rows.length === 0) return { "": t("recordUi.lineItems.atLeastOne") };
   const errors: Record<string, string> = {};
   rows.forEach((row, index) => {
-    if (!row.product) errors[`[${index}].Product_Name`] = "This field is required.";
+    if (!row.product) errors[`[${index}].Product_Name`] = t("records.form.requiredField");
     for (const [field, text] of [
       ["Quantity", row.quantity],
       ["List_Price", row.listPrice],
     ] as const) {
       if (text.trim() !== "" && Number.isNaN(parseNumber(text, format)))
-        errors[`[${index}].${field}`] = "Enter a number.";
+        errors[`[${index}].${field}`] = t("recordUi.lineItems.enterNumber");
     }
   });
   // Every unreadable entry is named at once, on its own input.
@@ -275,19 +280,20 @@ export function validateLineItems(
   rows.forEach((row, index) => {
     if (unreadable(row.discountValue))
       errors[`[${index}].${row.discountMode === "percent" ? "Discount_Percentage" : "Discount"}`] =
-        "Enter a number.";
+        t("recordUi.lineItems.enterNumber");
   });
   if (unreadable(header.discountValue))
-    errors[header.discountMode === "percent" ? "Discount_Percentage" : "Discount"] =
-      "Enter a number.";
-  if (unreadable(header.adjustment)) errors.Adjustment = "Enter a number.";
+    errors[header.discountMode === "percent" ? "Discount_Percentage" : "Discount"] = t(
+      "recordUi.lineItems.enterNumber",
+    );
+  if (unreadable(header.adjustment)) errors.Adjustment = t("recordUi.lineItems.enterNumber");
   const quantityBad = (row: LineRow) => {
     const quantity = parseNumber(row.quantity, format);
     return quantity === null || Number.isNaN(quantity) || quantity <= 0;
   };
   rows.forEach((row, index) => {
     if (!errors[`[${index}].Quantity`] && quantityBad(row))
-      errors[`[${index}].Quantity`] = "Quantity must be greater than 0.";
+      errors[`[${index}].Quantity`] = t("recordUi.lineItems.quantityPositive");
   });
   if (Object.keys(errors).length > 0) return errors;
   try {
@@ -310,7 +316,7 @@ export function validateLineItems(
     if (fieldErrors) {
       for (const [key, messages] of Object.entries(fieldErrors))
         errors[key.replace(/^[A-Za-z_]+(?=\[)/, "") || (key.includes("[") ? "" : key)] =
-          messages[0] ?? "Invalid value.";
+          messages[0] ?? t("recordUi.lineItems.invalidValue");
     }
   }
   return errors;

@@ -93,7 +93,7 @@ export function ChangeOwnerDialog({
           ? error.message
           : error instanceof Error
             ? error.message
-            : "Change owner failed.",
+            : t("recordUi.list.changeOwnerFailed"),
       );
     }
   }
