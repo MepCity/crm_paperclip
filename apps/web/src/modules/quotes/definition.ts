@@ -13,6 +13,7 @@ import { documentLanguageText } from "../document-language-text";
 import type { ModuleScreenDefinition } from "../types";
 import { QUOTES_LIST_CURRENCY_CODE, quotesListPageConfig } from "./list-config";
 import { buildQuotesFilterGroups } from "./list-filters";
+import { findInvoicesFromQuote } from "./quote-invoices";
 import { buildQuotesBusinessCardFields, buildQuotesDetailSections } from "./quotes-detail-sections";
 import {
   QUOTES_DELETE_CONFIRM_MESSAGE,
@@ -47,8 +48,8 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
     hasPortrait: false,
     recordNavigation: true,
     buildHeaderCommands: (
-      _record,
-      { editHref, printHref, orgSlug, navigate, confirm, convertQuoteToInvoice },
+      record,
+      { editHref, printHref, orgSlug, navigate, confirm, convertQuoteToInvoice, findRecords },
     ) => [
       {
         id: "convert",
@@ -58,10 +59,24 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
           {
             id: "convert-invoice",
             label: documentLanguageText("metadata.modules.Invoices.singular"),
-            onAction: () => {
+            onAction: async () => {
+              // Converting again is allowed, but the user first sees the invoices already made.
+              const existing = findRecords
+                ? await findInvoicesFromQuote(record, findRecords).catch(() => [])
+                : [];
               confirm({
                 title: documentLanguageText("commerce.quotes.convertTitle"),
-                message: documentLanguageText("commerce.quotes.convertMessage"),
+                message: documentLanguageText(
+                  existing.length
+                    ? "commerce.quotes.convertAgainMessage"
+                    : "commerce.quotes.convertMessage",
+                ),
+                links: existing.map((invoice) => ({
+                  label: [invoice.fields.Invoice_Number, invoice.fields.Subject]
+                    .filter((part) => typeof part === "string" && part)
+                    .join(" · "),
+                  href: moduleRecordPath(orgSlug ?? "", "Invoices", invoice.id),
+                })),
                 confirmLabel: documentLanguageText("records.actions.convert"),
                 onConfirm: async () => {
                   try {

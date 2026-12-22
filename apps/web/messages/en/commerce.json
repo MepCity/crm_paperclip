@@ -9,6 +9,7 @@
   "quotes": {
     "convertTitle": "Convert Quote",
     "convertMessage": "Are you sure you want to convert this Quote to an Invoice?",
+    "convertAgainMessage": "An invoice was already created from this quote. Do you want to convert it again?",
     "conversionFailed": "Conversion failed",
     "conversionUnsupported": "Quote conversion is not supported.",
     "emptyHeading": "Manage customer quotes",

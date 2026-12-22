@@ -59,6 +59,7 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Quotes/\\d+$`));
 
   // Convert Quote to Invoice
+  const quoteUrl = page.url();
   await page.getByRole("button", { name: "Convert" }).first().click();
   await page.getByRole("menuitem", { name: "Invoice" }).click();
   const convertDialog = page.getByRole("alertdialog");
@@ -71,12 +72,29 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
   });
   await expect(page.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
   await expect(page.locator('[data-total="grand"]')).toHaveText(money(grand + 100));
+  const invoiceUrl = page.url();
 
   // Print preview for Invoice
   await page.getByRole("link", { name: "Print Preview" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Invoices/\\d+/print$`));
   await expect(page.locator(".print-page")).toBeVisible();
   await expect(page.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
+
+  // Converting the same quote again warns and links the invoice made before, but is allowed.
+  await page.goto(quoteUrl);
+  await page.getByRole("button", { name: "Convert" }).first().click();
+  await page.getByRole("menuitem", { name: "Invoice" }).click();
+  const againDialog = page.getByRole("alertdialog");
+  await expect(againDialog).toContainText("An invoice was already created from this quote.");
+  await expect(againDialog.getByRole("link", { name: /ZZ e2e Quote/ })).toHaveAttribute(
+    "href",
+    new URL(invoiceUrl).pathname,
+  );
+  await againDialog.getByRole("button", { name: "Convert" }).click();
+  await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Invoices/\\d+$`), {
+    timeout: 60_000,
+  });
+  expect(page.url()).not.toBe(invoiceUrl);
 });
 
 test("Quote detail related lists and the exported default columns", async ({ page }) => {
