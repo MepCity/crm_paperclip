@@ -83,5 +83,20 @@
   },
   "print": {
     "print": "Print"
+  },
+  "lineItems": {
+    "serialNumber": "Serial Number",
+    "totals": "Totals",
+    "moveUp": "Move row {n} up",
+    "moveDown": "Move row {n} down",
+    "deleteRow": "Delete row {n}",
+    "rowField": "{field} {n}",
+    "addRow": "Add row",
+    "popupType": "{label} type",
+    "popupValue": "{label} value",
+    "percent": "Percent (%)",
+    "amountTl": "Amount (TL)",
+    "searchProduct": "Search product",
+    "noProducts": "No active products found"
   }
 }

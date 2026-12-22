@@ -83,5 +83,20 @@
   },
   "print": {
     "print": "Yazdır"
+  },
+  "lineItems": {
+    "serialNumber": "Sıra Numarası",
+    "totals": "Toplamlar",
+    "moveUp": "{n}. satırı yukarı taşı",
+    "moveDown": "{n}. satırı aşağı taşı",
+    "deleteRow": "{n}. satırı sil",
+    "rowField": "{field} {n}",
+    "addRow": "Satır ekle",
+    "popupType": "{label} türü",
+    "popupValue": "{label} değeri",
+    "percent": "Yüzde (%)",
+    "amountTl": "Tutar (TL)",
+    "searchProduct": "Ürün ara",
+    "noProducts": "Aktif ürün bulunamadı"
   }
 }

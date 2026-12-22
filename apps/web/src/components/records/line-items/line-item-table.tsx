@@ -2,6 +2,7 @@
 
 import { formatNumberInput } from "@crm/core/format";
 import { LINE_ITEM_DECIMALS } from "@crm/core/records/line-items";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { formatMoney } from "./money";
 import "./line-items.css";
@@ -25,19 +26,30 @@ const num = (value: unknown): number | null => (typeof value === "number" ? valu
 /** Read-only variant for detail pages. Server values are shown as stored. */
 export function LineItemTable({ title, items, totals }: LineItemTableProps) {
   const format = useFormat();
+  const t = useUiTranslations();
   return (
     <div className="line-items line-items--readonly" data-testid="line-item-table">
       <table className="line-items__table" aria-label={title}>
         <thead>
           <tr>
-            <th className="line-items__col-serial">Serial Number</th>
-            <th className="line-items__col-product">Product Name</th>
-            <th className="line-items__num">Quantity</th>
-            <th className="line-items__num">List Price {UNIT}</th>
-            <th className="line-items__num">Amount {UNIT}</th>
-            <th className="line-items__num">Discount {UNIT}</th>
-            <th className="line-items__num">Tax {UNIT}</th>
-            <th className="line-items__num">Total {UNIT}</th>
+            <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>
+            <th className="line-items__col-product">{t("records.print.productName")}</th>
+            <th className="line-items__num">{t("records.print.quantity")}</th>
+            <th className="line-items__num">
+              {t("records.print.listPrice")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.convert.amount")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.print.discount")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.print.tax")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.print.total")} {UNIT}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -61,25 +73,35 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
           ))}
         </tbody>
       </table>
-      <dl className="line-items__totals" aria-label="Totals">
+      <dl className="line-items__totals" aria-label={t("recordUi.lineItems.totals")}>
         <div>
-          <dt>Sub Total {UNIT}</dt>
+          <dt>
+            {t("records.print.subTotal")} {UNIT}
+          </dt>
           <dd data-total="sub">{formatMoney(num(totals.Sub_Total), format)}</dd>
         </div>
         <div>
-          <dt>Discount {UNIT}</dt>
+          <dt>
+            {t("records.print.discount")} {UNIT}
+          </dt>
           <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
         </div>
         <div>
-          <dt>Tax {UNIT}</dt>
+          <dt>
+            {t("records.print.tax")} {UNIT}
+          </dt>
           <dd data-total="tax">{formatMoney(num(totals.Tax) ?? 0, format)}</dd>
         </div>
         <div>
-          <dt>Adjustment {UNIT}</dt>
+          <dt>
+            {t("records.print.adjustment")} {UNIT}
+          </dt>
           <dd data-total="adjustment">{formatMoney(num(totals.Adjustment) ?? 0, format)}</dd>
         </div>
         <div className="line-items__grand">
-          <dt>Grand Total {UNIT}</dt>
+          <dt>
+            {t("records.print.grandTotal")} {UNIT}
+          </dt>
           <dd data-total="grand">{formatMoney(num(totals.Grand_Total), format)}</dd>
         </div>
       </dl>
