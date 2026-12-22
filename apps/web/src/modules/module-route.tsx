@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { supportsListPrint, supportsRecordPrint } from "@/components/records/print/print-modules";
+import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { PageTitle } from "@/components/shell/page-title";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
@@ -38,6 +39,7 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
   if ((kind === "detail" || kind === "merge" || kind === "convert") && route.recordId === "create")
     notFound();
   if (kind === "convert" && definition.apiName !== "Leads") notFound();
+  if (kind === "submissions" && !isWebformUsageSupported(definition.apiName)) notFound();
   if (kind === "print" && !supportsRecordPrint(definition.apiName)) notFound();
   if (kind === "print-list" && !supportsListPrint(definition.apiName)) notFound();
   const printViewId =
@@ -86,5 +88,6 @@ export const moduleMergePage = (props: RouteProps) => renderModuleRoute(props, "
 export const moduleDeduplicatePage = (props: RouteProps) => renderModuleRoute(props, "deduplicate");
 export const moduleTagsPage = (props: RouteProps) => renderModuleRoute(props, "tags");
 export const moduleDraftsPage = (props: RouteProps) => renderModuleRoute(props, "drafts");
+export const moduleSubmissionsPage = (props: RouteProps) => renderModuleRoute(props, "submissions");
 export const moduleRecordPrintPage = (props: RouteProps) => renderModuleRoute(props, "print");
 export const moduleListPrintPage = (props: RouteProps) => renderModuleRoute(props, "print-list");

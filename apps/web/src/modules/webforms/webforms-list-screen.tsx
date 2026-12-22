@@ -4,6 +4,8 @@ import { formatDate } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { SubmissionsPanel } from "@/components/records/submissions/submissions-panel";
+import { useSubmissions } from "@/components/records/submissions/use-submissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -53,7 +55,10 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"webforms" | "auto-response-rules">("webforms");
+  const [activeTab, setActiveTab] = useState<"webforms" | "auto-response-rules" | "submissions">(
+    "webforms",
+  );
+  const waiting = useSubmissions({});
 
   // Webforms state
   const [forms, setForms] = useState<Webform[]>([]);
@@ -333,7 +338,27 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
         >
           {t("modules.webforms.tabs.rules")}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "submissions"}
+          onClick={() => setActiveTab("submissions")}
+          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+            activeTab === "submissions"
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {t("modules.webforms.submissions.tab")}
+          {waiting.data?.total ? ` (${waiting.data.total})` : ""}
+        </button>
       </div>
+
+      {activeTab === "submissions" && (
+        <div className="p-6">
+          <SubmissionsPanel />
+        </div>
+      )}
 
       {/* Webforms Tab Content */}
       {activeTab === "webforms" && (

@@ -83,7 +83,7 @@ export const leadsListPageConfig: ModuleListScreenConfig = {
     { id: "assignment-rules", label: "Assignment Rules", laterModule: "M12" },
     { id: "drafts", label: "Drafts" },
     { id: "mass-email", label: "Mass Email", laterModule: "M10" },
-    { id: "approve", label: "Approve Leads", laterModule: "P3" },
+    { id: "approve", label: "Approve Leads" },
     { id: "deduplicate", label: "Deduplicate Leads" },
     { id: "campaigns", label: "Add to Campaigns" },
     { id: "client-script", label: "Create Client Script", laterModule: "M11" },
