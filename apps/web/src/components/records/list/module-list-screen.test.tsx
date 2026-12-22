@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
+import { NO_LIST_FILTER, readListFilter, writeListFilter } from "@/lib/records/list-filter-state";
 import { recordListContextKey } from "@/lib/records/record-list-context";
 import { accountsListPageConfig } from "@/modules/accounts/list-config";
 import { contactsListPageConfig } from "@/modules/contacts/list-config";
@@ -588,6 +589,41 @@ describe("ModuleListScreen", () => {
       await user.click(screen.getByRole("button", { name: "Apply Filter" }));
       await waitFor(() => expect(window.location.search).toContain("filter="));
       expect(navigation.push).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("builds a filter on the address, not on a render that still shows the removed letter", async () => {
+    const records = createFixtureRecordService(ctx);
+    const config = await leadsConfigWithFilters(records);
+    const user = userEvent.setup();
+    const listPath = config.paths.customList(ctx.orgSlug, config.module, "all-leads");
+    const letter = writeListFilter(ctx.orgSlug, config.module, "all-leads", {
+      ...NO_LIST_FILTER,
+      letter: "A",
+    });
+    navigation.params = new URLSearchParams({ filter: letter ?? "" });
+    // The letter was removed and the list sorted a moment ago; the screen has not caught up.
+    window.history.replaceState(null, "", `${listPath}?sort_by=Company&sort_order=asc`);
+    try {
+      render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />, {
+        wrapper: wrapper(createClientRecordService(records, { listUsers: async () => [] })),
+      });
+      await user.click(await screen.findByRole("checkbox", { name: "Company" }));
+      await user.type(screen.getByRole("textbox", { name: "Company value" }), "Example");
+      await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+      await waitFor(() => expect(window.location.search).toContain("filter="));
+      const address = new URLSearchParams(window.location.search);
+      const applied = readListFilter(
+        ctx.orgSlug,
+        config.module,
+        "all-leads",
+        address.get("filter"),
+      );
+      expect(applied.filters).toHaveLength(1);
+      expect(applied.letter).toBeNull();
+      expect(address.get("sort_by")).toBe("Company");
     } finally {
       window.history.replaceState(null, "", "/");
     }

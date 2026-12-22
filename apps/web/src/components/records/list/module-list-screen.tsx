@@ -629,6 +629,20 @@ function ModuleListScreenLoaded({
     viewId,
   ]);
 
+  /**
+   * The list state for an action to build on. After a change the address is ahead of the last
+   * render for a moment; starting from the rendered state would bring back what was just removed.
+   */
+  function addressState(): ListSearchState {
+    return window.location.pathname === listBasePath
+      ? parseListSearchParams(new URLSearchParams(window.location.search), storedPerPage)
+      : searchState;
+  }
+
+  function addressFilter(): AppliedListFilter {
+    return readListFilter(orgSlug, config.module, viewId, addressState().filter ?? null);
+  }
+
   function navigate(next: ListSearchState) {
     if (!listBasePath) return;
     const params = searchParamsFromListState(next);
@@ -656,7 +670,7 @@ function ModuleListScreenLoaded({
   /** A page-size choice is stored as a preference and applied to the address from page 1. */
   function changePerPage(next: ListPerPage) {
     setStoredPerPage(next);
-    navigate({ ...searchState, page: LIST_PAGE_DEFAULT, perPage: next });
+    navigate({ ...addressState(), page: LIST_PAGE_DEFAULT, perPage: next });
   }
 
   /**
@@ -665,7 +679,7 @@ function ModuleListScreenLoaded({
    */
   function applyColumnSort(next: SortSpec) {
     navigate({
-      ...searchState,
+      ...addressState(),
       page: LIST_PAGE_DEFAULT,
       sortBy: next.field,
       sortOrder: next.order,
@@ -683,8 +697,9 @@ function ModuleListScreenLoaded({
     panelFilterKey.current = key;
     setFilterApplyError(null);
     setSelectedIds([]);
-    if (key !== filterKey || searchState.page !== LIST_PAGE_DEFAULT) {
-      navigate({ ...searchState, page: LIST_PAGE_DEFAULT, filter: key });
+    const current = addressState();
+    if (key !== (current.filter ?? null) || current.page !== LIST_PAGE_DEFAULT) {
+      navigate({ ...current, page: LIST_PAGE_DEFAULT, filter: key });
     }
   }
 
@@ -705,21 +720,21 @@ function ModuleListScreenLoaded({
       systemDrafts: systemDrafts ?? {},
       related: relatedModules ?? null,
       relatedDrafts: relatedDrafts ?? {},
-      letter: applied.letter,
+      letter: addressFilter().letter,
     });
   }
 
   function clearPanelFilters() {
-    applyListFilter({ ...NO_LIST_FILTER, letter: applied.letter });
+    applyListFilter({ ...NO_LIST_FILTER, letter: addressFilter().letter });
   }
 
   function handleFilterSelectionChange(next: string[]) {
     setFilterSelection(next);
-    if (next.length === 0 && hasPanelFilter(applied)) clearPanelFilters();
+    if (next.length === 0 && hasPanelFilter(addressFilter())) clearPanelFilters();
   }
 
   function handleFilterClear() {
-    if (!hasPanelFilter(applied)) clearPanelFilters();
+    if (!hasPanelFilter(addressFilter())) clearPanelFilters();
   }
 
   /**
@@ -727,7 +742,7 @@ function ModuleListScreenLoaded({
    * A new choice starts on page 1 and drops row selection, like applying a panel filter.
    */
   function applyLetter(letter: string | null) {
-    applyListFilter({ ...applied, letter });
+    applyListFilter({ ...addressFilter(), letter });
   }
 
   function clearSelection() {
@@ -1069,7 +1084,7 @@ function ModuleListScreenLoaded({
           sort={appliedSort}
           onSortApply={(next: SortSpec | null) => {
             navigate({
-              ...searchState,
+              ...addressState(),
               sortBy: next?.field ?? null,
               sortOrder: next?.order ?? null,
             });
