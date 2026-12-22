@@ -649,7 +649,7 @@ describe("interim fixture policies (not reference parity)", () => {
     ]);
     expect(views.map((view) => view.criteria)).not.toContain(null);
   });
-  it("accepts listed Country and State values and null, and rejects anything else", async () => {
+  it("offers Country and State lists; Country is closed, State also takes free text", async () => {
     const service = make();
     for (const [name, listed] of [
       ["Country", "Türkiye"],
@@ -657,11 +657,13 @@ describe("interim fixture policies (not reference parity)", () => {
     ] as const) {
       expect((await service.create("Leads", input({ [name]: listed }))).fields[name]).toBe(listed);
       expect((await service.create("Leads", input({ [name]: null }))).fields[name]).toBeNull();
-      for (const value of [3, "x".repeat(121), "Synthetic Option"])
+      for (const value of [3, "x".repeat(121), ...(name === "Country" ? ["Unlisted"] : [])])
         await expect(service.create("Leads", input({ [name]: value }))).rejects.toMatchObject({
           fieldErrors: { [name]: expect.any(Array) },
         });
     }
+    const typed = await service.create("Leads", input({ State: "Free text" }));
+    expect(typed.fields.State).toBe("Free text");
   });
   it("recomputes Full_Name in salutation, first name, last name order", async () => {
     const service = make();
