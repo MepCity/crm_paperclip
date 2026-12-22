@@ -32,6 +32,13 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
   await choose("New Custom View");
   const create = page.getByRole("dialog", { name: "New Custom View" });
   await expect(create.getByRole("radio", { name: "Only me" })).toBeChecked();
+  // A new view starts with the columns of the view on screen, not the first metadata fields.
+  const selected = create.getByRole("list", { name: "Selected columns" }).locator("li > span");
+  await expect(selected.first()).toBeVisible();
+  const startColumns = await selected.allInnerTexts();
+  expect(startColumns[0]).toBe("Full Name");
+  expect(startColumns).toContain("Email");
+  expect(startColumns).not.toContain("Mailing Address - Latitude");
   await create.getByLabel("Enter Custom View Name").fill("Team contacts");
   await create.getByRole("button", { name: /Add condition/ }).click();
   await create.getByLabel("Field 1").selectOption({ label: "Last Name" });

@@ -76,6 +76,8 @@ export function useViewActions({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const target = open?.kind === "dialog" ? open.id : "";
   const targetView = useView(config.module, target);
+  // A new view starts from the columns of the view on screen (N8).
+  const shownView = useView(config.module, open?.kind === "dialog" && !open.id ? viewId : "");
   const current = views.find((view) => view.id === viewId);
   const deleting = open?.kind === "delete" ? views.find((view) => view.id === open.id) : undefined;
 
@@ -135,7 +137,10 @@ export function useViewActions({
     },
   };
 
-  const ready = open?.kind === "dialog" && fields && (!open.id || targetView.data);
+  const ready =
+    open?.kind === "dialog" &&
+    fields &&
+    (open.id ? targetView.data : shownView.data || shownView.isError || !viewId);
   // A view that disappeared meanwhile closes its dialog instead of waiting for ever.
   const failed = open?.kind === "dialog" && Boolean(open.id) && targetView.isError;
   useEffect(() => {
@@ -169,6 +174,7 @@ export function useViewActions({
               : undefined
           }
           fields={fields}
+          {...(shownView.data ? { initialColumns: shownView.data.columns } : {})}
           users={(users.data ?? []).map((user) => ({ id: user.userId, name: user.name }))}
           onDelete={() => askDelete(open.id)}
           onClose={() => setOpen(null)}
