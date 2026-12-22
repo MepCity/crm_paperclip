@@ -1,4 +1,4 @@
-import type { FieldValue, ListView, ModuleMetadata, RecordData } from "../contract";
+import type { FieldValue, ListView, ModuleMetadata, RecordData, RecordInput } from "../contract";
 import { accountsMetadata } from "./accounts/metadata";
 import { fullName as accountsFullName, generateFixtureAccounts } from "./accounts/seed";
 import { accountsViews } from "./accounts/views";
@@ -80,7 +80,8 @@ export interface FixtureModuleBundle extends FixtureModuleHooks {
   managedFields: ReadonlySet<string>;
   searchFields: readonly string[];
   initialNextId: bigint;
-  createDefaults: (stamp: string) => Record<string, FieldValue>;
+  /** Values a new record starts with; they replace what the input sent. */
+  createDefaults: (stamp: string, input?: RecordInput) => Record<string, FieldValue>;
 }
 
 export const leadsManagedFields = new Set([
@@ -136,7 +137,7 @@ const documentBundle = (
 ): FixtureModuleBundle => ({
   autoNumberField: numberField,
   ignoredInputFields: lineItemIgnoredFields,
-  applyRules: lineItemRules(itemsField),
+  applyRules: lineItemRules(itemsField, module),
   afterDelete: parentDeleteHook(module),
   transferMergedRecords: parentMergeHook(module),
   metadata: module === "Quotes" ? quotesMetadata : invoicesMetadata,
@@ -164,10 +165,11 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     managedFields: new Set([...contactsManaged].filter((field) => field !== "Full_Name")),
     searchFields: ["Product_Name", "Product_Code"],
     initialNextId: 320000000000000000n,
-    createDefaults: (stamp) => ({
+    createDefaults: (stamp, input) => ({
       Locked__s: false,
-      Product_Active: true,
-      Taxable: false,
+      // The two checkboxes a user sets keep what was sent.
+      Product_Active: input?.Product_Active ?? true,
+      Taxable: input?.Taxable ?? false,
       Created_Time: stamp,
       Modified_Time: stamp,
     }),

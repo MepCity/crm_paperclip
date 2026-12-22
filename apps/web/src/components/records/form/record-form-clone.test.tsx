@@ -34,8 +34,9 @@ test.each([
     const account = (await fixture.list("Accounts", { viewId: view, page: 1, perPage: 10 }))
       .records[0];
     const productView = (await fixture.listViews("Products"))[0]?.id ?? "";
-    const product = (await fixture.list("Products", { viewId: productView, page: 1, perPage: 10 }))
-      .records[0];
+    const product = (
+      await fixture.list("Products", { viewId: productView, page: 1, perPage: 10 })
+    ).records.find((record) => (record.fields.Tax as string[]).includes("Vat"));
     const source = await fixture.create(module, {
       Owner: ctx.userId,
       Subject: "Clone source",

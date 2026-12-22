@@ -858,6 +858,10 @@
     "none": "Yok"
   },
   "lineItems": {
-    "noMatchingProduct": "\"{name}\" ile eşleşen ürün yok. Listeden bir ürün seçin."
+    "noMatchingProduct": "\"{name}\" ile eşleşen ürün yok. Listeden bir ürün seçin.",
+    "done": "Bitti",
+    "cancel": "İptal",
+    "noProductTaxes": "Bu ürünle ilişkilendirilmiş hiçbir vergi yoktur.",
+    "chooseProduct": "Önce bir ürün seçin."
   }
 }

@@ -29,9 +29,10 @@ function expectedTotals() {
 export const money = (value: number) =>
   value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-async function pickProduct(page: Page, row: number) {
-  await page.getByRole("textbox", { name: `Product Name ${row}` }).click();
-  await page.locator(".line-items__menu-item").first().click();
+/** A line offers only its product's taxes: seeded 002 carries Vat, 001 the 0 % Sales Tax. */
+async function pickProduct(page: Page, row: number, name: string) {
+  await page.getByRole("textbox", { name: `Product Name ${row}` }).fill(name);
+  await page.locator(".line-items__menu-item", { hasText: name }).click();
 }
 
 /** Fills three lines (percent + amount discount, VAT) plus header discount and adjustment. */
@@ -39,7 +40,7 @@ export async function fillThreeLines(page: Page): Promise<void> {
   for (const [i, line] of LINES.entries()) {
     const n = i + 1;
     await page.getByRole("button", { name: "Add row" }).click();
-    await pickProduct(page, n);
+    await pickProduct(page, n, "tax" in line ? "Product 002" : "Product 001");
     await page.getByLabel(`Quantity ${n}`).fill(line.qty);
     await page.getByLabel(`List Price ${n}`).fill(line.price);
     if (line.discount) {
@@ -50,18 +51,18 @@ export async function fillThreeLines(page: Page): Promise<void> {
           name: line.discount.mode === "percent" ? "Percent (%)" : "Amount (TL)",
         })
         .check();
-      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Done" }).click();
     }
     if ("tax" in line) {
       await page.getByRole("button", { name: `Tax ${n}`, exact: true }).click();
       await page.getByRole("checkbox", { name: line.tax }).check();
-      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Done" }).click();
     }
   }
   await page.getByRole("button", { name: "Discount", exact: true }).click();
   await page.getByRole("radio", { name: "Amount (TL)" }).check();
   await page.getByLabel("Discount value").fill(String(HEADER_DISCOUNT));
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Done" }).click();
   await page.getByLabel("Adjustment", { exact: true }).fill(String(ADJUSTMENT));
 }
 
