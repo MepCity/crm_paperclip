@@ -441,10 +441,10 @@ function offersTaxes(field: FieldDefinition): boolean {
   return TAX_FIELDS.has(field.apiName) && field.dataType === "multiselectpicklist";
 }
 
-function offerTaxes(
-  fields: readonly FieldDefinition[],
+function offerTaxes<Field extends FieldDefinition>(
+  fields: readonly Field[],
   taxes: readonly TaxDefinition[],
-): FieldDefinition[] {
+): Field[] {
   const picklist = taxes.map((tax) => ({ displayValue: taxLabel(tax), storedValue: tax.name }));
   return fields.map((field) => (offersTaxes(field) ? { ...field, picklist } : field));
 }
