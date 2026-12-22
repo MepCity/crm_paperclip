@@ -115,12 +115,12 @@ describe("refusing a change of a definition", () => {
 describe("naming an added field", () => {
   const org = { ...ctx, orgId: "added-fields-names" };
   const service = createFixtureRecordService(org);
-  const add = async (apiName: string) => {
+  const add = async (apiName: string, more: object = {}) => {
     const { revision } = await service.getModuleProjection("Leads");
     const field = {
       apiName,
       label: apiName,
-      dataType: "text",
+      ...more,
       required: false,
       readOnly: false,
       unique: false,
@@ -129,7 +129,10 @@ describe("naming an added field", () => {
     };
     await new CustomizationService(org, fixtureCustomizationPort(), true).execute(
       "Leads",
-      { expectedRevision: revision, command: { type: "field.create", field } },
+      {
+        expectedRevision: revision,
+        command: { type: "field.create", field: { dataType: "text", ...field } },
+      },
       ["field.create"],
     );
   };
@@ -144,5 +147,24 @@ describe("naming an added field", () => {
     expect((await service.getModule("Leads")).fields.map((field) => field.apiName)).toContain(
       "Constructor",
     );
+  });
+
+  it("keeps a typed label and option within what the field dialog lets anyone type", async () => {
+    const options = (displayValue: string) => ({
+      dataType: "picklist",
+      picklist: [{ displayValue, storedValue: displayValue }],
+    });
+    await expect(add("Wide_Label", { label: "L".repeat(101) })).rejects.toMatchObject({
+      code: "validation",
+    });
+    await expect(add("Wide_Option", options("O".repeat(121)))).rejects.toMatchObject({
+      code: "validation",
+    });
+    await expect(add("A".repeat(121))).rejects.toMatchObject({ code: "validation" });
+    await add("Fitting_Label", { label: "L".repeat(100) });
+    await add("Fitting_Option", options("O".repeat(120)));
+    const names = (await service.getModule("Leads")).fields.map((field) => field.apiName);
+    expect(names).toEqual(expect.arrayContaining(["Fitting_Label", "Fitting_Option"]));
+    expect(names).not.toContain("Wide_Label");
   });
 });
