@@ -123,5 +123,12 @@ for (const module of ["Leads", "Deals"] as const) {
       .locator("#related-list-open-activities")
       .getByRole("region", { name: "Open Tasks (1)" });
     await expect(openTasks.getByRole("link", { name: "Add New Task" })).toBeVisible();
+
+    // Cancel on a create opened from the card also returns to the parent, not the Tasks list.
+    await open.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Task" }).click();
+    await expect(page).toHaveURL(/\/create/);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${parentId}$`), { timeout: 15_000 });
   });
 }
