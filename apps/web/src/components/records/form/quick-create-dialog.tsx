@@ -15,6 +15,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { activeCurrencies } from "@/lib/records/record-format";
 import { FieldInput } from "./field-input";
 import { defaultFormValues, formPayload, initialFormValues } from "./form-model";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
@@ -73,7 +74,8 @@ export function QuickCreateDialog({
   const validationTexts = useValidationTexts();
   const metadata = useMetadataDisplayAdapter().adaptModule(rawMetadata);
   const fields = quickCreateFields(metadata);
-  const { timeZone } = useFormat();
+  const format = useFormat();
+  const { timeZone } = format;
   const users = useUsers();
   const create = useCreateRecord(module);
   const titleId = useId();
@@ -139,7 +141,7 @@ export function QuickCreateDialog({
           {fields.map((field) => (
             <div key={field.apiName}>
               <FieldInput
-                field={field}
+                field={activeCurrencies(field, format)}
                 value={values[field.apiName] ?? null}
                 users={users.data?.map((user) => ({
                   id: user.userId,

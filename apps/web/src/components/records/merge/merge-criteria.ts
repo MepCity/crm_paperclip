@@ -33,7 +33,7 @@ export function fieldValueToCriterionString(
   format: FormatOptions,
 ): string {
   if (field.dataType === "date" && typeof value === "string")
-    return calendarShapeToDisplayDate(value);
+    return calendarShapeToDisplayDate(value, format.datePattern);
   if (typeof value === "number") return formatNumberInput(value, format);
   if (field.dataType === "picklist")
     return field.picklist?.find((option) => option.storedValue === value)?.displayValue ?? "";
@@ -70,7 +70,7 @@ function criterionValue(field: FieldDefinition | undefined, text: string, format
       return number.kind === "number" ? number.value : text;
     }
     case "date":
-      return displayDateToIso(text) ?? text;
+      return displayDateToIso(text, format.datePattern) ?? text;
     case "picklist":
       return (
         field.picklist?.find(

@@ -1,26 +1,19 @@
 "use client";
 
-import { formatNumber } from "@crm/core/format";
+import type { MailSignature } from "@crm/core";
+import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import { ChevronDown, ChevronUp, Pencil, User } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import Link from "next/link";
+import { type ReactNode, useState } from "react";
 import { timeZoneLabel } from "@/components/ui/time-zone-select";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
-import type { ActionState } from "@/lib/action";
 import { useFormat } from "@/lib/format-context";
-import { fixturePersonalSettingsPort } from "./fixture-port";
-import { LanguageEditor } from "./language-editor";
-import type { PersonalSettings, PersonalSettingsPort, PersonalSettingsUser } from "./port";
-
-const localeRows: [string, keyof PersonalSettings["locale"]][] = [
-  ["Language", "language"],
-  ["Country Locale", "countryLocale"],
-  ["Date Format", "dateFormat"],
-  ["Time Format", "timeFormat"],
-  ["Time Zone", "timeZone"],
-  ["Preferred Unit for Distance", "distanceUnit"],
-  ["Number Format", "numberFormat"],
-];
+import { SignaturesEditor } from "@/modules/email-settings/signatures-editor";
+import { LANGUAGE_NAMES, LocaleEditor } from "./locale-editor";
+import type { PersonalSettings, PersonalSettingsActions, PersonalSettingsUser } from "./port";
+import { ProfileEditor } from "./profile-editor";
+import { addressRows, personRows } from "./profile-rows";
 
 function Section({
   title,
@@ -42,23 +35,16 @@ function Section({
   );
 }
 
-function Rows({ rows }: { rows: { label: string; value: string }[] }) {
-  const copy = useSettingsLabel();
-  const t = useUiTranslations();
+type Row = { label: string; value: string };
+
+function Rows({ rows }: { rows: Row[] }) {
   return (
     <dl className="grid grid-cols-[200px_1fr] gap-x-6 gap-y-4 text-sm">
-      {rows.map((r) => (
-        <div key={r.label} className="contents">
-          <dt className="text-right text-muted-foreground">{copy(r.label)}</dt>
-          <dd>
-            <button
-              type="button"
-              disabled
-              aria-label={t("common.fieldValue", { field: copy(r.label) })}
-              className="min-h-5 text-left text-foreground disabled:cursor-default"
-            >
-              {r.value}
-            </button>
+      {rows.map((row) => (
+        <div key={row.label} className="contents">
+          <dt className="text-right text-muted-foreground">{row.label}</dt>
+          <dd className="min-h-5 break-words" data-profile-row={row.label}>
+            {row.value}
           </dd>
         </div>
       ))}
@@ -68,49 +54,88 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
 
 export function SettingsPersonalScreen({
   user,
-  timeZone,
-  onSaveTimeZone,
-  port = fixturePersonalSettingsPort,
+  settings,
+  signatures,
+  organizationFormat,
+  actions,
+  roleHref,
+  organizationHref,
 }: {
   user: PersonalSettingsUser;
-  /** Stored zones; `personal` is null while the user follows the organization. */
-  timeZone: { organization: string; personal: string | null };
-  onSaveTimeZone(timeZone: string): Promise<ActionState>;
-  port?: PersonalSettingsPort;
+  settings: PersonalSettings;
+  signatures: readonly MailSignature[];
+  /** The organization's own formats, shown as the default of each choice. */
+  organizationFormat: FormatOptions;
+  actions: PersonalSettingsActions;
+  /** Given when the viewer may open the page behind the name. */
+  roleHref?: string;
+  organizationHref?: string;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
   const language = useUiLanguage();
   const format = useFormat();
-  const [editing, setEditing] = useState(false);
-  const [data, setData] = useState<PersonalSettings | null>(null);
-  const [error, setError] = useState(false);
+  const [editing, setEditing] = useState<"profile" | "locale" | null>(null);
   const [hidden, setHidden] = useState(false);
+  const { profile, audit } = settings;
 
-  useEffect(() => {
-    let live = true;
-    port
-      .getPersonalSettings(user)
-      .then((d) => live && setData(d))
-      .catch(() => live && setError(true));
-    return () => {
-      live = false;
-    };
-  }, [port, user]);
-
-  // What the screens really use, not demonstration values.
-  const shown: Partial<PersonalSettings["locale"]> =
-    port === fixturePersonalSettingsPort
-      ? {
-          dateFormat: (format.datePattern ?? "MM/dd/yyyy").toUpperCase(),
-          timeFormat: format.clock === 24 ? "24 Hours" : "12 Hours",
-          timeZone: timeZoneLabel(timeZone.personal ?? timeZone.organization),
-          numberFormat: formatNumber(123456.789, format),
-        }
-      : {};
-
-  if (error) return <p>{t("settings.loadError")}</p>;
-  if (!data) return <p>{t("settings.loading")}</p>;
+  const profileValue = ({ field, name }: (typeof personRows)[number]): Row => ({
+    label: t(name),
+    value: field === "birthDate" ? formatDate(profile.birthDate || null, format) : profile[field],
+  });
+  const people = personRows.map(profileValue);
+  // The account rows sit after the names, as on the reference page.
+  people.splice(
+    2,
+    0,
+    { label: t("settings.labels.email"), value: user.email },
+    { label: t("settings.labels.role"), value: user.role ?? "" },
+    { label: t("settings.labels.profile"), value: user.profile ? copy(user.profile) : "" },
+  );
+  const country = settings.format.countryLocale;
+  const locale: { key: string; label: string; value: string }[] = [
+    {
+      key: "language",
+      label: t("settings.language"),
+      value: LANGUAGE_NAMES[language ?? "en"],
+    },
+    {
+      key: "countryLocale",
+      label: t("settings.countryLocale"),
+      value: country
+        ? (new Intl.DisplayNames(language ?? "en", { type: "region" }).of(country) ?? country)
+        : t("settings.personal.noCountry"),
+    },
+    {
+      key: "dateFormat",
+      label: t("settings.dateFormat"),
+      value: (format.datePattern ?? "MM/dd/yyyy").toUpperCase(),
+    },
+    {
+      key: "timeFormat",
+      label: t("settings.timeFormat"),
+      value: t(format.clock === 24 ? "settings.labels.hours24" : "settings.labels.hours12"),
+    },
+    { key: "timeZone", label: t("settings.timeZone"), value: timeZoneLabel(format.timeZone) },
+    {
+      key: "distanceUnit",
+      label: t("settings.distanceUnit"),
+      value: t("settings.personal.distanceUnavailable"),
+    },
+    {
+      key: "numberFormat",
+      label: t("settings.numberFormat"),
+      value: formatNumber(123456.789, format),
+    },
+  ];
+  const place = (label: string | undefined, href: string | undefined) =>
+    href && label ? (
+      <Link href={href} className="hover:text-primary hover:underline">
+        {label}
+      </Link>
+    ) : (
+      label
+    );
 
   return (
     <div className="rounded-lg border border-border bg-surface shadow-xs" data-settings-personal>
@@ -128,6 +153,7 @@ export function SettingsPersonalScreen({
           role="tab"
           aria-selected="false"
           disabled
+          title={t("settings.personal.accessibilityUnavailable")}
           className="py-3 text-sm text-muted-foreground"
         >
           {copy("Accessibility")}
@@ -142,18 +168,29 @@ export function SettingsPersonalScreen({
         </div>
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-base font-semibold">{data.name}</span>
-            <span className="rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-xs text-orange-700">
-              {copy(data.profile)}
-            </span>
-            <button type="button" disabled aria-label={copy("Edit profile")}>
+            <span className="text-base font-semibold">{user.name}</span>
+            {user.profile && (
+              <span className="rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-xs text-orange-700">
+                {copy(user.profile)}
+              </span>
+            )}
+            <button
+              type="button"
+              aria-label={copy("Edit profile")}
+              onClick={() => {
+                setHidden(false);
+                setEditing("profile");
+              }}
+            >
               <Pencil className="h-4 w-4" />
             </button>
           </div>
           <div className="text-sm text-muted-foreground">
-            <a href="#role">{data.role}</a> · <a href="#organization">{data.organization}</a>
+            {place(user.role, roleHref)}
+            {user.role && user.organization ? " · " : null}
+            {place(user.organization, organizationHref)}
           </div>
-          <div className="text-sm text-muted-foreground">{data.email}</div>
+          <div className="text-sm text-muted-foreground">{user.email}</div>
         </div>
       </div>
       <div className="px-6 pb-2">
@@ -163,99 +200,107 @@ export function SettingsPersonalScreen({
           aria-expanded={!hidden}
           onClick={() => setHidden((h) => !h)}
         >
+          {copy(hidden ? "Show Details" : "Hide Details")}
           {hidden ? (
-            <>
-              {copy("Show Details")}
-              <ChevronDown className="size-4" aria-hidden="true" />
-            </>
+            <ChevronDown className="size-4" aria-hidden="true" />
           ) : (
-            <>
-              {copy("Hide Details")}
-              <ChevronUp className="size-4" aria-hidden="true" />
-            </>
+            <ChevronUp className="size-4" aria-hidden="true" />
           )}
         </button>
       </div>
       {hidden ? null : (
         <>
-          <Section title={copy("User Information")}>
-            <Rows rows={data.user} />
-          </Section>
-          <Section title={copy("Address Information")}>
-            <Rows rows={data.address} />
-          </Section>
+          {editing === "profile" ? (
+            <ProfileEditor
+              profile={profile}
+              onSave={actions.saveProfile}
+              onClose={() => setEditing(null)}
+            />
+          ) : (
+            <>
+              <Section title={copy("User Information")}>
+                <Rows rows={people} />
+              </Section>
+              <Section title={copy("Address Information")}>
+                <Rows rows={addressRows.map(profileValue)} />
+              </Section>
+            </>
+          )}
           <Section title={copy("Audit Information")}>
-            <Rows rows={data.audit} />
+            <Rows
+              rows={[
+                { label: t("settings.labels.invitedBy"), value: audit.invitedBy ?? "" },
+                {
+                  label: t("settings.labels.confirmedTime"),
+                  value: formatDateTime(audit.joinedAt, format),
+                },
+                {
+                  label: t("settings.labels.lastModified"),
+                  value: formatDateTime(audit.updatedAt, format),
+                },
+              ]}
+            />
           </Section>
           <Section title={copy("Teamspace Information")}>
-            <ul className="text-sm">
-              {data.teamspaces.map((t) => (
-                <li key={t}>{copy(t)}</li>
-              ))}
-            </ul>
+            <p className="text-sm">{copy("Default Teamspace")}</p>
           </Section>
           <Section
             title={t("settings.locale")}
             action={
               <button
                 type="button"
-                onClick={() => setEditing(true)}
+                onClick={() => setEditing("locale")}
                 aria-label={t("settings.editLocale")}
               >
                 <Pencil className="h-4 w-4" />
               </button>
             }
           >
-            {editing ? (
-              <LanguageEditor
-                timeZone={timeZone}
-                onSaveTimeZone={onSaveTimeZone}
-                onClose={() => setEditing(false)}
+            {editing === "locale" ? (
+              <LocaleEditor
+                organization={organizationFormat}
+                personal={settings.format}
+                onSaveFormat={actions.saveFormat}
+                onClose={() => setEditing(null)}
               />
             ) : (
               <dl className="grid grid-cols-[200px_1fr] gap-x-6 gap-y-2 text-sm">
-                {localeRows.map(([, key]) => (
-                  <div key={key} className="contents">
-                    <dt className="text-right text-muted-foreground">
-                      {t(key === "language" ? "settings.language" : `settings.${key}`)}
-                    </dt>
-                    <dd data-locale-row={key}>
-                      {key === "language" && port === fixturePersonalSettingsPort
-                        ? language === "tr"
-                          ? "Türkçe"
-                          : "English (United States)"
-                        : copy(shown[key] ?? data.locale[key])}
-                    </dd>
+                {locale.map((row) => (
+                  <div key={row.key} className="contents">
+                    <dt className="text-right text-muted-foreground">{row.label}</dt>
+                    <dd data-locale-row={row.key}>{row.value}</dd>
                   </div>
                 ))}
               </dl>
             )}
           </Section>
-          <Section
-            title={copy("Groups")}
-            action={
-              <button type="button" disabled aria-label={copy("Add group")}>
-                +
-              </button>
-            }
-          >
+          <Section title={t("settings.signatures.title")}>
+            <SignaturesEditor signatures={signatures} actions={actions.signatures} />
+          </Section>
+          <Section title={copy("Groups")}>
             <p className="text-sm text-muted-foreground">
-              {data.groups.length ? data.groups.join(", ") : copy("No groups")}
+              {settings.groups.length ? settings.groups.join(", ") : copy("No groups")}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("settings.personal.groupsHelp")}
             </p>
           </Section>
           <Section title={copy("Display Name Format & Preferences")}>
+            <p className="mb-3 text-sm text-muted-foreground">
+              {t("settings.personal.nameFormatUnavailable")}
+            </p>
             <div className="grid grid-cols-[200px_1fr] gap-x-6 gap-y-2 text-sm">
               <label htmlFor="name-format" className="text-right text-muted-foreground">
                 {copy("Name Format")}
               </label>
-              <select id="name-format" disabled value={data.nameFormat} onChange={() => {}}>
-                <option value={data.nameFormat}>{copy(data.nameFormat)}</option>
+              <select id="name-format" disabled defaultValue="first">
+                <option value="first">{copy("Salutation First Name Last Name")}</option>
               </select>
               <label htmlFor="sort-order" className="text-right text-muted-foreground">
                 {copy("Sort order")}
               </label>
-              <select id="sort-order" disabled value={data.sortOrder} onChange={() => {}}>
-                <option value={data.sortOrder}>{copy(data.sortOrder)}</option>
+              <select id="sort-order" disabled defaultValue="first">
+                <option value="first">{copy("First Name")}</option>
               </select>
             </div>
           </Section>

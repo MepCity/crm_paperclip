@@ -3,8 +3,11 @@ import { AccessDenied } from "@/components/shell/access-denied";
 import { reportBuilderActions } from "@/lib/definitions/bound-actions";
 import { definitionPorts } from "@/lib/definitions/ports";
 import { listReportItems } from "@/lib/definitions/reports";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { ReportEditScreen } from "@/modules/reports/report-edit-screen";
+
+export const generateMetadata = titleMetadata("app.titles.report");
 
 export default async function ReportEditPage({
   params,

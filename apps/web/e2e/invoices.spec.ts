@@ -24,6 +24,8 @@ test("Invoice create with lines, totals, detail, edit quantity", async ({ page }
   await page.goto(moduleListDefaultPath(org.slug, "Invoices"));
   await page.getByRole("link", { name: "Create Invoice", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Create Invoice" })).toBeVisible();
+  // research/specs/invoices.md §2: Deal Name is part of Invoice Information on the form.
+  await expect(page.locator("[data-form-field=Deal_Name__s]")).toContainText("Deal Name");
 
   // Validation: required Subject, Account and at least one line.
   await page.getByRole("button", { name: "Save", exact: true }).click();

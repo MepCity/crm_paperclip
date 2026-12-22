@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@crm/db/record-store";
 import type { StoredCustomization } from "../../customization/memory";
 import type { RecordData } from "../contract";
+import type { StoredCurrency } from "../currencies";
 import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
 import { fixtureModules } from "../fixture/registry";
@@ -86,6 +87,7 @@ function changedCollections(
     kanban,
     customization,
     views,
+    currencies,
     links,
     taxes,
     events,
@@ -105,6 +107,7 @@ function changedCollections(
   add("kanban", "", before?.kanban ?? NONE, kanban);
   add("customization", "", before?.customization ?? NONE, customization);
   add("view", "", before?.views ?? NONE, views);
+  add("currency", "", before?.currencies ?? NONE, currencies);
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
   add("event", "", before?.events ?? NONE, events);
@@ -191,6 +194,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     kanban: new Map(),
     customization: new Map(),
     views: new Map(),
+    currencies: new Map(),
     links: new Map(),
     taxes: new Map(),
     events: new Map(),
@@ -198,6 +202,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const customization = new Map<string, StoredCustomization>();
   const views = new Map<string, CustomView>();
   const taxes = new Map<string, readonly TaxDefinition[]>();
+  const currencies = new Map<string, StoredCurrency>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
@@ -205,6 +210,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "kanban") state.kanban.set(key, value as never);
     else if (kind === "customization") customization.set(key, value as StoredCustomization);
     else if (kind === "view") views.set(key, value as CustomView);
+    else if (kind === "currency") currencies.set(key, value as StoredCurrency);
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
     else if (kind === "event") state.events.set(key, value as never);
@@ -228,5 +234,5 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
       }
     }
   }
-  return { ...state, customization, views, taxes };
+  return { ...state, customization, views, currencies, taxes };
 }

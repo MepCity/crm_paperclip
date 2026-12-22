@@ -1,4 +1,4 @@
-import type { FieldDataType } from "../records/contract";
+import type { FieldDataType, PicklistColor } from "../records/contract";
 
 /** What the settings and the validation both know about field types; safe in the browser. */
 /** Types an organization can add; percent is a decimal and a user field an owner lookup. */
@@ -21,6 +21,17 @@ export const ADDABLE_FIELD_TYPES = [
   "ownerlookup",
   "autonumber",
 ] as const satisfies readonly FieldDataType[];
+/** The colours an option can have, in the order they are offered. */
+export const PICKLIST_COLORS = [
+  "gray",
+  "blue",
+  "green",
+  "yellow",
+  "orange",
+  "red",
+  "pink",
+  "purple",
+] as const satisfies readonly PicklistColor[];
 /** Fields whose values identify a record can be unique. */
 export const UNIQUE_TYPES: ReadonlySet<string> = new Set([
   "text",

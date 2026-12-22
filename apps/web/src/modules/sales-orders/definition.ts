@@ -1,7 +1,7 @@
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { BILLING_SHIPPING_FORM_RULES } from "../accounts/accounts-form-rules";
-import { salesOrderAutofill } from "../inventory/autofill";
+import { salesOrderFills } from "../inventory/autofill";
 import { convertCommands } from "../inventory/convert-command";
 import {
   documentCommands,
@@ -56,13 +56,13 @@ export const salesOrdersScreenDefinition = (): ModuleScreenDefinition =>
         ],
       },
       ...BILLING_SHIPPING_FORM_RULES,
-      autofill: salesOrderAutofill,
+      ...salesOrderFills,
       omitted: INVENTORY_OMITTED_FIELDS,
       defaultValues: { Status: "Created", Carrier: "FedEX" },
     },
     businessCard: ["SO_Number", "Status", "Due_Date", "Owner", "Pending"],
-    headerCommands: (_record, actions) => [
-      ...convertCommands("Sales_Orders", actions),
+    headerCommands: (record, actions) => [
+      ...convertCommands("Sales_Orders", record, actions),
       ...documentCommands(actions),
     ],
     relatedLists: [

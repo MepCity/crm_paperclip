@@ -1,6 +1,7 @@
-import { type FormatOptions, formatNumber } from "@crm/core/format";
+import { type FormatOptions, formatCurrency, formatNumber } from "@crm/core/format";
 import type { CurrencyDefinition, RecordData } from "@crm/core/records";
 import { DEFAULT_FORMAT } from "@/lib/locale";
+import { amountCurrencyCode } from "@/lib/records/record-format";
 
 /**
  * Formats deal header amount with currency prefix and locale options (DD-90).
@@ -52,7 +53,12 @@ export function dealsRecordHeaderIdentity(
   const title =
     typeof record.fields.Deal_Name === "string" ? (record.fields.Deal_Name as string) : "";
   const currency = context?.currency ?? context?.currencySymbol ?? "TL";
-  const subtitle = formatDealHeaderAmount(record.fields.Amount, currency, context?.format);
+  const amount = record.fields.Amount;
+  const format = context?.format;
+  const subtitle =
+    format?.currencies && typeof amount === "number"
+      ? formatCurrency(amount, amountCurrencyCode(format), format)
+      : formatDealHeaderAmount(amount, currency, format);
 
   return {
     title,

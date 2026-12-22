@@ -3,7 +3,6 @@ import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
 import { shellPageTitle } from "@/lib/shell-page-title";
-import { FEEDS_LABEL } from "@/modules/feeds/feeds-labels";
 import { getModuleScreens } from "@/modules/registry";
 import { accessSettingsNav } from "@/modules/settings-access/nav";
 
@@ -60,16 +59,32 @@ export interface NavLink {
 /** Settings links hidden without this administrator permission (ADR 0017 §8). */
 const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]>> = {
   members: "userManagement",
+  "company-details": "userManagement",
+  "calendar-booking": "emailSettings",
   currencies: "manageCurrencies",
   taxes: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
+  "approval-processes": "manageAutomation",
+  "review-processes": "manageAutomation",
+  templates: "manageTemplates",
+  profiles: "userManagement",
+  "roles-sharing": "userManagement",
   email: "emailSettings",
   webforms: "manageWebforms",
   portals: "managePortals",
   "google-extensions": "manageIntegrations",
 };
+
+/** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
+export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
+  if (!permissions) return true;
+  if (id === "cadences") return permissions.features.cadences?.view ?? false;
+  if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
+  const adminKey = settingsAdminKey[id];
+  return !adminKey || permissions.admin[adminKey];
+}
 
 /** Hidden, not disabled: a link without permission is not rendered. No payload = everything shown. */
 export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions | null): boolean {
@@ -168,7 +183,7 @@ function flatNavLinks(): NavLink[] {
     },
     {
       id: "feeds",
-      label: FEEDS_LABEL,
+      label: english.shell.feeds,
       icon: Icons.newspaper,
       href: (slug) => moduleTabPath(slug, "Feeds"),
       activePrefix: (slug) => moduleTabPath(slug, "Feeds"),
@@ -301,6 +316,10 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["company-details"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/company-details`,
+    alsoActive: (slug) => [
+      `/crm/${slug}/settings/business-hours`,
+      `/crm/${slug}/settings/holidays`,
+    ],
     match: "exact",
     group: "General",
   },

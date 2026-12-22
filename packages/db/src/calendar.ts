@@ -13,6 +13,8 @@ export interface StoredCalendarPreferences {
   workDays: number[];
   workStart: string;
   workEnd: string;
+  /** What the calendar shows when it is opened without a choice. */
+  defaultView: "day" | "week" | "month";
 }
 
 export interface CalendarPreferenceRepository {
@@ -127,7 +129,7 @@ export function createPostgresCalendarPreferenceRepository(
       const row = (
         await db.withOrg({ orgId: organizationId }, (tx) =>
           tx.query(
-            `select week_starts_on, work_days, work_start, work_end from calendar_preferences
+            `select week_starts_on, work_days, work_start, work_end, default_view from calendar_preferences
              where organization_id=$1 and user_id=$2`,
             [organizationId, userId],
           ),
@@ -139,6 +141,7 @@ export function createPostgresCalendarPreferenceRepository(
             workDays: (row.work_days as number[]).map(Number),
             workStart: String(row.work_start),
             workEnd: String(row.work_end),
+            defaultView: row.default_view as StoredCalendarPreferences["defaultView"],
           }
         : null;
     },
@@ -146,11 +149,12 @@ export function createPostgresCalendarPreferenceRepository(
       await db.withOrg({ orgId: organizationId }, (tx) =>
         tx.query(
           `insert into calendar_preferences
-             (organization_id, user_id, week_starts_on, work_days, work_start, work_end)
-           values ($1,$2,$3,$4,$5,$6)
+             (organization_id, user_id, week_starts_on, work_days, work_start, work_end, default_view)
+           values ($1,$2,$3,$4,$5,$6,$7)
            on conflict (organization_id, user_id) do update set
              week_starts_on=excluded.week_starts_on, work_days=excluded.work_days,
-             work_start=excluded.work_start, work_end=excluded.work_end, updated_at=now()`,
+             work_start=excluded.work_start, work_end=excluded.work_end,
+             default_view=excluded.default_view, updated_at=now()`,
           [
             organizationId,
             userId,
@@ -158,6 +162,7 @@ export function createPostgresCalendarPreferenceRepository(
             [...new Set(value.workDays)].sort(),
             value.workStart,
             value.workEnd,
+            value.defaultView,
           ],
         ),
       );

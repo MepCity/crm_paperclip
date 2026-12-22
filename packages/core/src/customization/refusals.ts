@@ -4,6 +4,7 @@ import { type ErrorText, errorText, ValidationError } from "../errors";
 export const REFUSAL_TEXTS = {
   invalidChange: "This change is not possible.",
   fieldNameTaken: "This module already has, or had, a field with this name.",
+  moduleNameTaken: "Another module already has this name.",
   optionRepeated: "Each option needs its own value.",
   optionsMissing: "Add at least one option.",
   lookupTarget: "Choose the module the lookup points to.",
@@ -26,6 +27,7 @@ export const REFUSAL_TEXTS = {
   viewCriteriaLimit: "A view can have at most {max} conditions.",
   viewSortUnknown: "The view cannot be sorted by this field.",
   viewSharingMissing: "Choose at least one user or role.",
+  viewSharingUnknown: "Share the view only with users and roles of this organization.",
 } as const;
 export type RefusalKey = keyof typeof REFUSAL_TEXTS;
 

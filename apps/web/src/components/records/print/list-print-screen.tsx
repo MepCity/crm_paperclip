@@ -15,6 +15,7 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { readPrintListQuery } from "./print-list-handoff";
 import { PrintToolbar } from "./print-toolbar";
@@ -105,9 +106,8 @@ export function ListPrintScreen({
                     field={field}
                     value={record.fields[field.apiName] ?? null}
                     ownerNames={ownerNames}
-                    format={orgFormat}
+                    format={recordFormat(orgFormat, record.fields)}
                     orgSlug={orgSlug}
-                    currencyCode={definition.list.cellCurrencyCode}
                   />
                 </td>
               ))}

@@ -24,7 +24,9 @@ import * as records from "@crm/core/records";
 describe("record port type boundary", () => {
   it("exports types without loading a runtime service", () => {
     expect(Object.keys(records).sort()).toEqual([
+      "CURRENCY_FIELD",
       "CriteriaPatternError",
+      "EXCHANGE_RATE_FIELD",
       "KANBAN_HEADER_STYLES",
       "MAX_LINE_ITEMS",
       "MAX_VIEW_CRITERIA",
@@ -38,14 +40,18 @@ describe("record port type boundary", () => {
       "baselineLayoutId",
       "campaignMemberStatuses",
       "computeLineItemTotals",
+      "coordinateRange",
       "criteriaFromPattern",
       "criteriaPattern",
       "criteriaRows",
+      "currencyDecimals",
       "fieldDefaultValue",
       "fieldFractionDigits",
       "findTax",
+      "homeAmount",
       "isJsonArray",
       "isJsonObject",
+      "isSystemFieldId",
       "joinedPattern",
       "lookupTargetModules",
       "newOrganisationTaxes",
@@ -54,6 +60,7 @@ describe("record port type boundary", () => {
       "patternWithoutRow",
       "priceBookUnitPrice",
       "productLineDefaults",
+      "recordCurrency",
       "roundMoneyTwoDecimals",
       "taxLabel",
     ]);

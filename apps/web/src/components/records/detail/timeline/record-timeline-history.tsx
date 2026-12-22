@@ -1,7 +1,12 @@
 "use client";
 
 import type { FormatOptions } from "@crm/core/format";
-import type { HistorySource, RecordHistoryEvent, RecordHistoryQuery } from "@crm/core/records";
+import {
+  CURRENCY_FIELD,
+  type HistorySource,
+  type RecordHistoryEvent,
+  type RecordHistoryQuery,
+} from "@crm/core/records";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -11,6 +16,7 @@ import { createHttpRecordService } from "@/lib/api/client/http-record-service";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { decodeTimelineQuery, encodeTimelineFilters } from "@/lib/api/wire/timelines";
+import { recordFormat } from "@/lib/records/record-format";
 import { changeText } from "@/lib/records/value-text";
 import { TimelineHistory, type TimelineHistoryProps } from "./timeline-history";
 import type { TimelineEvent, TimelineHistoryFilterValue } from "./types";
@@ -65,12 +71,16 @@ export function historyEventToTimeline(
   const detail = (key: string) =>
     typeof event.payload?.[key] === "string" ? (event.payload[key] as string) : "";
   const name = event.subject.name ?? "";
+  // A change of the currency itself names the currency of either side.
+  const currency = event.changes.find((change) => change.apiName === CURRENCY_FIELD);
+  const sideFormat = (side: "old" | "new") =>
+    currency ? recordFormat(format, { [CURRENCY_FIELD]: String(currency[side] ?? "") }) : format;
   const changeLines = event.changes.map((change) => ({
     key: change.apiName,
     text: t("recordUi.history.changed", {
       field: change.label,
-      old: changeText(change, "old", format) ?? "—",
-      new: changeText(change, "new", format) ?? "—",
+      old: changeText(change, "old", sideFormat("old")) ?? "—",
+      new: changeText(change, "new", sideFormat("new")) ?? "—",
     }),
   }));
   const webform = detail("webform");

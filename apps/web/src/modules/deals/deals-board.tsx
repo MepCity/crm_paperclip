@@ -8,7 +8,13 @@ import {
   formatNumericDate,
   zonedDay,
 } from "@crm/core/format";
-import type { FieldDefinition, ListQuery, ModuleMetadata, RecordData } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  homeAmount,
+  type ListQuery,
+  type ModuleMetadata,
+  type RecordData,
+} from "@crm/core/records";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -28,7 +34,7 @@ import {
 import { formatFieldValue } from "@/components/records/field-format";
 import type { ModuleListBoardProps } from "@/components/records/list/module-list-screen";
 import { toast } from "@/components/ui/toast";
-import { invalidateModuleLists, useHomeCurrency, useRecordSummary } from "@/lib/api/client/hooks";
+import { invalidateModuleLists, useRecordSummary } from "@/lib/api/client/hooks";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { apiKeys, summarizeQueriesPrefix } from "@/lib/api/client/query-keys";
 import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
@@ -36,11 +42,16 @@ import { useFormat } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { combineCriteriaAnd } from "@/lib/records/filter-criteria";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
+import {
+  amountCurrencyCode,
+  currencySymbol,
+  homeCurrencyCode,
+  recordFormat,
+} from "@/lib/records/record-format";
 import { useCrmTranslate } from "../leads/crm-i18n";
 import { DealCardActions } from "./deal-card-actions";
 import { useSelectedDealsKanbanView } from "./deals-kanban-selection";
 import { dealsBoardToolbar } from "./deals-kanban-toolbar";
-import { DEALS_LIST_CURRENCY_CODE } from "./list-config";
 
 export function buildOptimisticDealCard(card: BoardCard, targetColumn: BoardColumn): BoardCard {
   return {
@@ -123,6 +134,7 @@ export function buildDealCardRows(
   } = {},
 ): readonly DealCardRow[] {
   const orgFormat = options.format ?? DEFAULT_FORMAT;
+  const dealFormat = recordFormat(orgFormat, deal.fields);
   const rows: DealCardRow[] = [];
   const push = (fieldKey: string, row: Omit<DealCardRow, "fieldKey"> | null) => {
     if (row) rows.push({ ...row, fieldKey });
@@ -152,7 +164,7 @@ export function buildDealCardRows(
       push(
         key,
         typeof value === "number"
-          ? { text: formatCurrency(value, DEALS_LIST_CURRENCY_CODE, orgFormat) }
+          ? { text: formatCurrency(value, amountCurrencyCode(dealFormat), orgFormat) }
           : null,
       );
     } else if (key === "Closing_Date") {
@@ -171,8 +183,7 @@ export function buildDealCardRows(
     } else {
       const definition = options.fieldDefinitions?.find((f) => f.apiName === key);
       if (!definition || value === undefined) continue;
-      const formatted = formatFieldValue(definition, value, ownerNames, orgFormat, {
-        currencyCode: DEALS_LIST_CURRENCY_CODE,
+      const formatted = formatFieldValue(definition, value, ownerNames, dealFormat, {
         orgSlug,
       });
       if (formatted.kind === "text" || formatted.kind === "multiline") {
@@ -197,7 +208,7 @@ export function formatColumnTotal(
   if (!aggregateBy) return undefined;
   const definition = fieldDefinitions.find((f) => f.apiName === aggregateBy);
   if (!definition || definition.dataType === "currency") {
-    return formatCurrency(sum, DEALS_LIST_CURRENCY_CODE, orgFormat);
+    return formatCurrency(sum, homeCurrencyCode(orgFormat), orgFormat);
   }
   return formatNumber(sum, orgFormat);
 }
@@ -222,7 +233,8 @@ export function buildDealsBoardProps(input: {
   const columns: BoardColumn[] = stageOptions.map((opt) => {
     const stageRecords = records.filter((r) => r.fields.Stage === opt.storedValue);
     const sum = stageRecords.reduce(
-      (total, r) => total + (typeof r.fields.Amount === "number" ? r.fields.Amount : 0),
+      (total, r) =>
+        total + (typeof r.fields.Amount === "number" ? homeAmount(r.fields, r.fields.Amount) : 0),
       0,
     );
     const cards: BoardCard[] = stageRecords.map((r) => ({
@@ -237,7 +249,7 @@ export function buildDealsBoardProps(input: {
       label: opt.displayValue,
       count: stageRecords.length,
       percentage: `${opt.stage?.probability ?? 0}%`,
-      totalText: formatCurrency(sum, DEALS_LIST_CURRENCY_CODE, orgFormat),
+      totalText: formatCurrency(sum, homeCurrencyCode(orgFormat), orgFormat),
       cards,
     };
   });
@@ -254,6 +266,7 @@ export function buildDealsBoardProps(input: {
 
 interface PendingMoveState {
   cardId: string;
+  deal: RecordData | undefined;
   fromKey: string;
   toKey: string;
   initialValues: StageChangeFormValues;
@@ -307,7 +320,6 @@ export function DealsBoard({
   );
 
   const closedStages = useMemo(() => closedStageKeys(stageOptions), [stageOptions]);
-  const homeCurrency = useHomeCurrency();
 
   const reasonForLossOptions = useMemo(() => {
     const reasonField = metadata.fields.find((f) => f.apiName === "Reason_For_Loss__s");
@@ -455,6 +467,7 @@ export function DealsBoard({
       return new Promise<BoardMoveResult>((resolve) => {
         setPendingMove({
           cardId,
+          deal,
           fromKey,
           toKey,
           initialValues: {
@@ -545,7 +558,7 @@ export function DealsBoard({
           reasonForLossOptions={reasonForLossOptions}
           showReasonForLoss={pendingMove.showReasonForLoss}
           onSubmit={handleDialogSubmit}
-          currencyPrefix={homeCurrency.data?.symbol ?? "TL"}
+          currencyPrefix={currencySymbol(orgFormat, pendingMove.deal?.fields)}
         />
       ) : null}
     </>

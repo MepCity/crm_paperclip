@@ -10,6 +10,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { fetchApprovalCounts, fetchQueue } from "./api";
+import { ApprovalFilterPanel, type ApprovalQueueFilters } from "./approval-filter-panel";
 import { errorText } from "./error-text";
 import { FilterCaret, FilterMenu } from "./filter-menu";
 import { ItemDetailPanel } from "./item-detail-panel";
@@ -27,6 +28,8 @@ const tdCls = "px-3 py-3 text-[15px]";
 
 type QueueParams = Parameters<typeof fetchQueue>[1];
 const REVIEW_STATUSES = ["waiting_review", "in_review", "waiting_rereview", "approved"] as const;
+const APPROVAL_SORTS = ["submitted_desc", "submitted_asc", "record_asc", "record_desc"] as const;
+type ApprovalSort = (typeof APPROVAL_SORTS)[number];
 
 /**
  * The visible queue. Every load gets a number and only the newest one may write: switching tabs
@@ -34,7 +37,7 @@ const REVIEW_STATUSES = ["waiting_review", "in_review", "waiting_rereview", "app
  */
 function useApprovalQueue(orgSlug: string, params: QueueParams) {
   const t = useUiTranslations();
-  const { type, status, module, scope } = params;
+  const { type, status, module, scope, record, process, submitter, from, to, sort } = params;
   const latest = useRef(0);
   const pending = useRef<AbortController | null>(null);
   const [state, setState] = useState<{
@@ -61,7 +64,19 @@ function useApprovalQueue(orgSlug: string, params: QueueParams) {
       try {
         const page = await fetchQueue(
           orgSlug,
-          { type, status, module, scope, ...(cursor ? { cursor } : {}) },
+          {
+            type,
+            status,
+            module,
+            scope,
+            record,
+            process,
+            submitter,
+            from,
+            to,
+            sort,
+            ...(cursor ? { cursor } : {}),
+          },
           controller.signal,
         );
         if (request !== latest.current) return;
@@ -80,7 +95,7 @@ function useApprovalQueue(orgSlug: string, params: QueueParams) {
         }));
       }
     },
-    [orgSlug, type, status, module, scope],
+    [orgSlug, type, status, module, scope, record, process, submitter, from, to, sort],
   );
   useEffect(() => {
     void load();
@@ -108,12 +123,17 @@ export function MyJobsScreen({ orgSlug, isAdmin = false }: MyJobsScreenProps) {
   const [scope, setScope] = useState<"mine" | "all">("mine");
   const [openFilter, setOpenFilter] = useState<"status" | "module" | null>(null);
   const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(null);
+  const [approvalFilters, setApprovalFilters] = useState<ApprovalQueueFilters>({});
+  const [approvalSort, setApprovalSort] = useState<ApprovalSort>("submitted_desc");
+  const onApprovals = activeTab === "approval";
 
   const { items, cursor, loading, error, load } = useApprovalQueue(orgSlug, {
     type: activeTab,
     status: statusFilter || undefined,
-    module: moduleFilter || undefined,
+    ...(onApprovals ? approvalFilters : {}),
+    module: (onApprovals ? approvalFilters.module : undefined) ?? (moduleFilter || undefined),
     scope: scope === "all" ? "all" : undefined,
+    sort: onApprovals && approvalSort !== "submitted_desc" ? approvalSort : undefined,
   });
 
   const countRequest = useRef(0);
@@ -250,177 +270,216 @@ export function MyJobsScreen({ orgSlug, isAdmin = false }: MyJobsScreenProps) {
             {t("approvals.jobs.logs")}
           </Link>
         )}
+        {onApprovals && (
+          <Link
+            href={`/crm/${orgSlug}/tab/Approvals/history?type=approval`}
+            className="text-base font-normal text-primary hover:underline whitespace-nowrap"
+          >
+            {t("approvals.jobs.approvalHistory")}
+          </Link>
+        )}
       </div>
 
-      <div className="flex-1 px-10 py-5 overflow-y-auto">
-        {isAdmin && (activeTab === "approval" || activeTab === "review") && (
-          <label className="mb-4 flex w-fit items-center gap-2 text-md text-text">
-            {t("approvals.jobs.scope")}
-            <select
-              className={controlClass}
-              value={scope}
-              onChange={(event) => {
-                setScope(event.target.value as "mine" | "all");
-                setSelectedApprovalId(null);
-              }}
-            >
-              <option value="mine">{t("approvals.jobs.scopeMine")}</option>
-              <option value="all">{t("approvals.jobs.scopeAll")}</option>
-            </select>
-          </label>
+      <div className="flex flex-1 gap-5 px-10 py-5 overflow-y-auto">
+        {onApprovals && (
+          <ApprovalFilterPanel
+            timeZone={format.timeZone}
+            onApply={(filters) => {
+              setApprovalFilters(filters);
+              setSelectedApprovalId(null);
+            }}
+          />
         )}
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800"
-          >
-            {error}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="mb-4 flex flex-wrap items-center gap-6 empty:hidden">
+            {isAdmin && (activeTab === "approval" || activeTab === "review") && (
+              <label className="flex w-fit items-center gap-2 text-md text-text">
+                {t("approvals.jobs.scope")}
+                <select
+                  className={controlClass}
+                  value={scope}
+                  onChange={(event) => {
+                    setScope(event.target.value as "mine" | "all");
+                    setSelectedApprovalId(null);
+                  }}
+                >
+                  <option value="mine">{t("approvals.jobs.scopeMine")}</option>
+                  <option value="all">{t("approvals.jobs.scopeAll")}</option>
+                </select>
+              </label>
+            )}
+            {onApprovals && (
+              <label className="flex w-fit items-center gap-2 text-md text-text">
+                {t("approvals.jobs.sort.label")}
+                <select
+                  className={controlClass}
+                  value={approvalSort}
+                  onChange={(event) => setApprovalSort(event.target.value as ApprovalSort)}
+                >
+                  {APPROVAL_SORTS.map((sort) => (
+                    <option key={sort} value={sort}>
+                      {t(`approvals.jobs.sort.${sort}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
-        )}
-
-        <div className="rounded-lg border border-border bg-surface overflow-visible">
-          {activeTab === "review" && (
-            <div className="overflow-x-auto overflow-y-visible">
-              <table className="w-full text-left">
-                <thead className="border-b border-border">
-                  <tr>
-                    <th className={thCls}>{t("approvals.columns.record")}</th>
-                    <th className={thCls}>{t("approvals.columns.reviewFields")}</th>
-                    {filterHead("status")}
-                    <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
-                    <th className={thCls}>{t("approvals.columns.submittedAt")}</th>
-                    <th className={thCls}>{t("approvals.columns.process")}</th>
-                    {filterHead("module", "right")}
-                    <th className={`${thCls} text-right`}>{t("approvals.columns.layout")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {loading && items.length === 0
-                    ? loadingRow(8)
-                    : items.length === 0
-                      ? emptyRow(8, t("approvals.jobs.noReviews"))
-                      : items.map((item) => (
-                          <tr key={item.id} {...openRow(item.id)}>
-                            {nameCell(item)}
-                            <td className={`${tdCls} text-text-muted`}>{item.reviewFieldCount}</td>
-                            <td className={tdCls}>
-                              <span className="inline-flex rounded px-2 py-0.5 text-xs font-semibold bg-surface-secondary text-text">
-                                {t(`approvals.status.${item.status}`)}
-                              </span>
-                            </td>
-                            <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
-                            <td className={`${tdCls} text-text-muted`}>
-                              {formatDate(item.submittedAt, format)}
-                            </td>
-                            <td className={`${tdCls} text-text`}>{item.processName}</td>
-                            <td className={`${tdCls} text-text-muted`}>
-                              {display.getModuleSingular(item.module)}
-                            </td>
-                            <td className={`${tdCls} text-right text-text-muted`}>
-                              <Icons.columns className="size-4 inline-block" />
-                            </td>
-                          </tr>
-                        ))}
-                </tbody>
-              </table>
+          {error && (
+            <div
+              role="alert"
+              className="mb-4 rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800"
+            >
+              {error}
             </div>
           )}
 
-          {activeTab === "approval" && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="border-b border-border">
-                  <tr>
-                    <th className={thCls}>{t("approvals.columns.record")}</th>
-                    {filterHead("module")}
-                    <th className={thCls}>{t("approvals.columns.process")}</th>
-                    <th className={thCls}>{t("approvals.columns.step")}</th>
-                    <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
-                    <th className={thCls}>{t("approvals.columns.submittedAt")}</th>
-                    <th className={thCls}>{t("approvals.columns.status")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {loading && items.length === 0
-                    ? loadingRow(7)
-                    : items.length === 0
-                      ? emptyRow(7, t("approvals.jobs.noApprovals"))
-                      : items.map((item) => (
-                          <tr
-                            key={item.id}
-                            {...openRow(item.id)}
-                            data-testid={`approval-row-${item.id}`}
-                          >
-                            {nameCell(item)}
-                            <td className={`${tdCls} text-text-muted`}>
-                              {display.getModuleSingular(item.module)}
-                            </td>
-                            <td className={`${tdCls} text-text`}>{item.processName}</td>
-                            <td className={`${tdCls} text-text-muted`}>
-                              {item.step}. {item.stepName}
-                            </td>
-                            <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
-                            <td className={`${tdCls} text-text-muted`}>
-                              {formatDate(item.submittedAt, format)}
-                            </td>
-                            <td className={tdCls}>
-                              <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                                {t(`approvals.status.${item.status}`)}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div className="rounded-lg border border-border bg-surface overflow-visible">
+            {activeTab === "review" && (
+              <div className="overflow-x-auto overflow-y-visible">
+                <table className="w-full text-left">
+                  <thead className="border-b border-border">
+                    <tr>
+                      <th className={thCls}>{t("approvals.columns.record")}</th>
+                      <th className={thCls}>{t("approvals.columns.reviewFields")}</th>
+                      {filterHead("status")}
+                      <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
+                      <th className={thCls}>{t("approvals.columns.submittedAt")}</th>
+                      <th className={thCls}>{t("approvals.columns.process")}</th>
+                      {filterHead("module", "right")}
+                      <th className={`${thCls} text-right`}>{t("approvals.columns.layout")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {loading && items.length === 0
+                      ? loadingRow(8)
+                      : items.length === 0
+                        ? emptyRow(8, t("approvals.jobs.noReviews"))
+                        : items.map((item) => (
+                            <tr key={item.id} {...openRow(item.id)}>
+                              {nameCell(item)}
+                              <td className={`${tdCls} text-text-muted`}>
+                                {item.reviewFieldCount}
+                              </td>
+                              <td className={tdCls}>
+                                <span className="inline-flex rounded px-2 py-0.5 text-xs font-semibold bg-surface-secondary text-text">
+                                  {t(`approvals.status.${item.status}`)}
+                                </span>
+                              </td>
+                              <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
+                              <td className={`${tdCls} text-text-muted`}>
+                                {formatDate(item.submittedAt, format)}
+                              </td>
+                              <td className={`${tdCls} text-text`}>{item.processName}</td>
+                              <td className={`${tdCls} text-text-muted`}>
+                                {display.getModuleSingular(item.module)}
+                              </td>
+                              <td className={`${tdCls} text-right text-text-muted`}>
+                                <Icons.columns className="size-4 inline-block" />
+                              </td>
+                            </tr>
+                          ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-          {activeTab === "blueprint" && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="border-b border-border">
-                  <tr>
-                    <th className={thCls}>{t("approvals.columns.record")}</th>
-                    {caretHead(t("approvals.allModules"))}
-                    {caretHead(t("approvals.columns.owners"))}
-                    {caretHead(t("approvals.all"))}
-                    <th className={thCls}>
-                      <span className="inline-flex items-center gap-2">
-                        {t("approvals.columns.blueprint")} <Icons.sort className="size-3.5" />
-                      </span>
-                    </th>
-                    <th className={thCls}>{t("approvals.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>{emptyRow(6, t("approvals.jobs.noApprovals"))}</tbody>
-              </table>
-            </div>
-          )}
+            {activeTab === "approval" && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="border-b border-border">
+                    <tr>
+                      <th className={thCls}>{t("approvals.columns.record")}</th>
+                      <th className={thCls}>{t("approvals.columns.module")}</th>
+                      <th className={thCls}>{t("approvals.columns.process")}</th>
+                      <th className={thCls}>{t("approvals.columns.step")}</th>
+                      <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
+                      <th className={thCls}>{t("approvals.columns.submittedAt")}</th>
+                      <th className={thCls}>{t("approvals.columns.status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {loading && items.length === 0
+                      ? loadingRow(7)
+                      : items.length === 0
+                        ? emptyRow(7, t("approvals.jobs.noApprovals"))
+                        : items.map((item) => (
+                            <tr
+                              key={item.id}
+                              {...openRow(item.id)}
+                              data-testid={`approval-row-${item.id}`}
+                            >
+                              {nameCell(item)}
+                              <td className={`${tdCls} text-text-muted`}>
+                                {display.getModuleSingular(item.module)}
+                              </td>
+                              <td className={`${tdCls} text-text`}>{item.processName}</td>
+                              <td className={`${tdCls} text-text-muted`}>
+                                {item.step}. {item.stepName}
+                              </td>
+                              <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
+                              <td className={`${tdCls} text-text-muted`}>
+                                {formatDate(item.submittedAt, format)}
+                              </td>
+                              <td className={tdCls}>
+                                <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                                  {t(`approvals.status.${item.status}`)}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-          {activeTab === "image_validation" && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="border-b border-border">
-                  <tr>
-                    <th className={thCls}>{t("approvals.columns.record")}</th>
-                    {caretHead(t("approvals.allModules"))}
-                    <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
-                    <th className={thCls}>{t("approvals.columns.failureAction")}</th>
-                    <th className={thCls}>{t("approvals.columns.pendingImages")}</th>
-                  </tr>
-                </thead>
-                <tbody>{emptyRow(5, t("approvals.jobs.noApprovals"))}</tbody>
-              </table>
+            {activeTab === "blueprint" && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="border-b border-border">
+                    <tr>
+                      <th className={thCls}>{t("approvals.columns.record")}</th>
+                      {caretHead(t("approvals.allModules"))}
+                      {caretHead(t("approvals.columns.owners"))}
+                      {caretHead(t("approvals.all"))}
+                      <th className={thCls}>
+                        <span className="inline-flex items-center gap-2">
+                          {t("approvals.columns.blueprint")} <Icons.sort className="size-3.5" />
+                        </span>
+                      </th>
+                      <th className={thCls}>{t("approvals.actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>{emptyRow(6, t("approvals.jobs.noApprovals"))}</tbody>
+                </table>
+              </div>
+            )}
+
+            {activeTab === "image_validation" && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="border-b border-border">
+                    <tr>
+                      <th className={thCls}>{t("approvals.columns.record")}</th>
+                      {caretHead(t("approvals.allModules"))}
+                      <th className={thCls}>{t("approvals.columns.submittedBy")}</th>
+                      <th className={thCls}>{t("approvals.columns.failureAction")}</th>
+                      <th className={thCls}>{t("approvals.columns.pendingImages")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>{emptyRow(5, t("approvals.jobs.noApprovals"))}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+          {cursor && (
+            <div className="py-3 text-center">
+              <Button variant="ghost" isDisabled={loading} onPress={() => void load(cursor)}>
+                {t("approvals.loadMore")}
+              </Button>
             </div>
           )}
         </div>
-        {cursor && (
-          <div className="py-3 text-center">
-            <Button variant="ghost" isDisabled={loading} onPress={() => void load(cursor)}>
-              {t("approvals.loadMore")}
-            </Button>
-          </div>
-        )}
       </div>
 
       {selectedApprovalId && (

@@ -4,6 +4,8 @@ import { isAppError, type ValidationError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, RecordInput } from "@crm/core/records";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icons } from "@/components/ui/icon";
+import { useFormat } from "@/lib/format-context";
+import { activeCurrencies } from "@/lib/records/record-format";
 import { FieldInput, type OwnerOption } from "../form/field-input";
 import { formPayload } from "../form/form-model";
 import { validateRecordForm } from "../form/form-validation";
@@ -39,6 +41,7 @@ export function InlineFieldEditor({
   lookupOwnerNames,
 }: InlineFieldEditorProps) {
   const t = useUiTranslations();
+  const format = useFormat();
   const validationTexts = useValidationTexts();
   const inline = useInlineEdit();
   const effectiveOwnerNames =
@@ -149,7 +152,7 @@ export function InlineFieldEditor({
       <div className="detail-inline-control">
         <FieldInput
           id={controlId}
-          field={field}
+          field={activeCurrencies(field, format, value)}
           value={draft}
           onChange={(next) => {
             setDraft(next);

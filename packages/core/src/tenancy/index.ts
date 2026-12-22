@@ -17,6 +17,7 @@ import {
 } from "../errors";
 import { isValidTimeZone } from "../format";
 import { insertOrganization } from "./create-organization";
+import { personalFormatOf } from "./personal-settings";
 import type {
   Invitation,
   InvitationPreview,
@@ -36,6 +37,22 @@ import {
   uuidInput,
 } from "./validation";
 
+export {
+  getPersonalSettings,
+  type PersonalFormatInput,
+  type PersonalSettings,
+  PROFILE_FIELDS,
+  type ProfileField,
+  savePersonalFormat,
+  savePersonalProfile,
+} from "./personal-settings";
+export {
+  deleteMailSignature,
+  listMailSignatures,
+  type MailSignature,
+  type MailSignatureInput,
+  saveMailSignature,
+} from "./signatures";
 export type {
   Invitation,
   InvitationPreview,
@@ -46,6 +63,15 @@ export type {
   Transaction,
 } from "./types";
 export { createInvitationToken, hashInvitationToken, slugInput } from "./validation";
+export {
+  type BusinessHours,
+  deleteHoliday,
+  getWorkCalendar,
+  type Holiday,
+  saveBusinessHours,
+  saveHoliday,
+  type WorkCalendar,
+} from "./work-calendar";
 
 /**
  * Creates an internal system/worker OrgContext for background tasks and intake triggers (ADR 0013 §3).
@@ -118,6 +144,9 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
       role: schema.memberships.role,
       accessVersion: schema.accessVersions.version,
       userTimeZone: schema.users.timeZone,
+      dateFormat: schema.users.dateFormat,
+      timeFormat: schema.users.timeFormat,
+      numberFormat: schema.users.numberFormat,
     })
     .from(schema.organizations)
     .innerJoin(schema.memberships, eq(schema.memberships.organizationId, schema.organizations.id))
@@ -136,6 +165,7 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
     timeZone: row.userTimeZone ?? row.org.timeZone,
+    format: personalFormatOf(row),
   };
 }
 
@@ -165,6 +195,94 @@ export async function setOrganizationTimeZone(
       .update(schema.organizations)
       .set({ timeZone, updatedAt: new Date() })
       .where(eq(schema.organizations.id, ctx.orgId));
+  });
+}
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => value || null);
+
+const companyDetailsInput = z.object({
+  name: z.string().trim().min(1, "Enter the company name.").max(100),
+  email: optionalText(254).refine(
+    (value) => value === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    "Enter a valid email address.",
+  ),
+  phone: optionalText(40),
+  mobile: optionalText(40),
+  fax: optionalText(40),
+  website: optionalText(255),
+  address: optionalText(500),
+});
+
+export type CompanyDetailsInput = z.input<typeof companyDetailsInput>;
+
+/** Company Details of one organization (A6-10): its own name and contact data. */
+export interface OrganizationCompanyDetails {
+  id: string;
+  slug: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  mobile: string | null;
+  fax: string | null;
+  website: string | null;
+  address: string | null;
+}
+
+const companyColumns = {
+  id: schema.organizations.id,
+  slug: schema.organizations.slug,
+  name: schema.organizations.name,
+  email: schema.organizations.companyEmail,
+  phone: schema.organizations.companyPhone,
+  mobile: schema.organizations.companyMobile,
+  fax: schema.organizations.companyFax,
+  website: schema.organizations.companyWebsite,
+  address: schema.organizations.companyAddress,
+};
+
+export async function getOrganizationCompanyDetails(
+  ctx: OrgContext,
+): Promise<OrganizationCompanyDetails> {
+  return withOrg(ctx, async (tx) => {
+    const [row] = await tx
+      .select(companyColumns)
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.orgId));
+    if (!row) throw missingOrg();
+    return row;
+  });
+}
+
+/** Administrators only; every value belongs to the caller's organization alone. */
+export async function setOrganizationCompanyDetails(
+  ctx: OrgContext,
+  input: CompanyDetailsInput,
+): Promise<OrganizationCompanyDetails> {
+  const values = parseInput(companyDetailsInput, input);
+  return withOrg(ctx, async (tx) => {
+    await requireCurrentAdmin(tx, ctx);
+    const [row] = await tx
+      .update(schema.organizations)
+      .set({
+        name: values.name,
+        companyEmail: values.email,
+        companyPhone: values.phone,
+        companyMobile: values.mobile,
+        companyFax: values.fax,
+        companyWebsite: values.website,
+        companyAddress: values.address,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.organizations.id, ctx.orgId))
+      .returning(companyColumns);
+    if (!row) throw missingOrg();
+    return row;
   });
 }
 
@@ -299,7 +417,7 @@ export function outsideOrg<T>(work: () => Promise<T>): Promise<T> {
   return orgFrames.exit(work);
 }
 
-async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
+export async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
   const [row] = await tx
     .select({ role: schema.memberships.role })
     .from(schema.memberships)

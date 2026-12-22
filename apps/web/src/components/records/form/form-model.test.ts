@@ -12,6 +12,7 @@ import {
   normalizeFormValue,
   numberValue,
   resolveFormRules,
+  shiftedRangeEnds,
   stageProbabilityWrite,
   textValue,
 } from "./form-model";
@@ -357,4 +358,36 @@ it("retains newly placed fields when applying a specialized form override", () =
     );
     expect(result[0]?.columns[1]?.map((field) => field.apiName)).toEqual(["Custom_Text"]);
   }
+});
+
+describe("shiftedRangeEnds", () => {
+  const ranges = [{ start: "Start_DateTime", end: "End_DateTime" }];
+  const values = {
+    Start_DateTime: "2026-12-22T11:00:00.000Z",
+    End_DateTime: "2026-12-22T12:30:00.000Z",
+  };
+
+  it("moves To with From when From passes it, keeping the duration", () => {
+    expect(shiftedRangeEnds(ranges, "Start_DateTime", "2026-12-30T09:00:00.000Z", values)).toEqual({
+      End_DateTime: "2026-12-30T10:30:00.000Z",
+    });
+  });
+
+  it("leaves To alone while From stays before it", () => {
+    expect(shiftedRangeEnds(ranges, "Start_DateTime", "2026-12-22T11:30:00.000Z", values)).toEqual(
+      {},
+    );
+    expect(shiftedRangeEnds(ranges, "End_DateTime", "2026-12-21T09:00:00.000Z", values)).toEqual(
+      {},
+    );
+  });
+
+  it("moves an all-day end by whole days", () => {
+    expect(
+      shiftedRangeEnds(ranges, "Start_DateTime", "2027-01-10", {
+        Start_DateTime: "2026-12-25",
+        End_DateTime: "2026-12-26",
+      }),
+    ).toEqual({ End_DateTime: "2027-01-11" });
+  });
 });

@@ -119,6 +119,9 @@ const ratesOf = (taxes: readonly { name: string; percentage?: number }[]): TaxRa
     ),
   );
 
+/** Lines whose totals list the discount before the tax, as observed on orders but not on quotes. */
+export const DISCOUNT_FIRST_FIELDS: readonly string[] = ["Ordered_Items", "Purchase_Items"];
+
 /** The rate a chosen tax is shown and previewed with; `undefined` until the taxes are loaded. */
 export function rateOf(
   name: string,
@@ -219,7 +222,15 @@ function lineInput(
   };
 }
 
-/** Live preview: never throws; rows with invalid numbers show blank formula cells. */
+const ratesKnown = (
+  { taxes: names, rates }: Pick<LineRow, "taxes" | "rates">,
+  taxes: readonly TaxDefinition[],
+): boolean => names.every((name) => rateOf(name, rates, taxes) !== undefined);
+
+/**
+ * Live preview: never throws; rows with invalid numbers show blank formula cells, and so does
+ * everything that depends on a tax whose rate is not known (yet).
+ */
 export function liveTotals(
   rows: readonly LineRow[],
   header: HeaderState,
@@ -227,12 +238,15 @@ export function liveTotals(
   taxes: readonly TaxDefinition[],
 ): LiveTotals {
   const lines = rows.map((row) => {
+    if (!ratesKnown(row, taxes)) return null;
     try {
       return computeLineItemTotals([lineInput(row, format, taxes)]).lines[0] ?? null;
     } catch {
       return null;
     }
   });
+  if (![...rows, header].every((entry) => ratesKnown(entry, taxes)))
+    return { ok: false, totals: null, lines };
   try {
     const totals = computeLineItemTotals(
       rows.map((row) => lineInput(row, format, taxes)),

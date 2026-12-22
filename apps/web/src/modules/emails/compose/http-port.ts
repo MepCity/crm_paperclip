@@ -1,5 +1,5 @@
 import { type ApiFetchFn, apiFetch } from "@/lib/api/client/fetch";
-import type { ComposeMailbox, MailComposePort } from "./port";
+import type { ComposeMailbox, ComposeSignature, MailComposePort } from "./port";
 
 export type ComposeResult = {
   id: string;
@@ -64,6 +64,25 @@ export async function fetchComposeMailboxes(
 ): Promise<ComposeMailbox[]> {
   const response = await fetchFn("/crm/v2.2/mail/mailboxes");
   return readComposeMailboxesResponse(response);
+}
+
+export async function fetchSignatures(
+  fetchFn: ApiFetchFn = browserFetch,
+): Promise<ComposeSignature[]> {
+  const response = await fetchFn("/crm/v2.2/mail/signatures");
+  const data = (response as { data?: unknown } | null)?.data;
+  if (
+    !Array.isArray(data) ||
+    !data.every(
+      (item: Partial<ComposeSignature> | null) =>
+        typeof item?.id === "string" &&
+        typeof item.name === "string" &&
+        typeof item.bodyHtml === "string" &&
+        typeof item.isDefault === "boolean",
+    )
+  )
+    throw new Error("Malformed signatures response");
+  return data;
 }
 
 export function createHttpComposePort(

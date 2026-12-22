@@ -45,6 +45,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     kanban: seedKanbanViews(userId),
     customization: new Map(),
     views: new Map(),
+    currencies: new Map(),
     links: new Map(),
     // The demo records show a tax with a rate; a real new organisation starts at 0 %.
     taxes: demo ? new Map() : new Map([["list", newOrganisationTaxes]]),

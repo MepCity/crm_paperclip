@@ -12,12 +12,16 @@ import { RecordFormClientScriptTab } from "@/components/records/form/record-form
 import { NoteComposer } from "@/components/records/notes/note-composer";
 import { RecycleBin } from "@/components/records/recycle-bin/recycle-bin";
 import { ImportHistory } from "@/components/records/transfer/history/import-history";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import { CompanyDetailsScreen } from "@/modules/settings-company/company-details-screen";
 import { SettingsCurrenciesScreen } from "@/modules/settings-currencies/settings-currencies-screen";
+import { currencySettingsProps } from "@/modules/settings-currencies/test-props";
 import { groupAddressRows } from "@/modules/settings-modules/fields-model";
 import { FieldsScreen } from "@/modules/settings-modules/fields-screen";
 import { SettingsModulesScreen } from "@/modules/settings-modules/settings-modules-screen";
 import { SettingsPersonalScreen } from "@/modules/settings-personal/settings-personal-screen";
+import { personalSettingsProps } from "@/modules/settings-personal/test-props";
 import { render } from "@/test/render";
 import { LanguageProvider } from "./client-provider";
 
@@ -30,30 +34,10 @@ test("settings use Turkish vocabulary while custom module labels remain verbatim
   tr(
     <SettingsModulesScreen
       orgSlug="test-org"
-      port={{
-        listModules: async () => [
-          {
-            apiName: "Leads",
-            displayLabel: "Leads",
-            moduleName: "Leads",
-            kind: "system",
-            teamspaceCount: 1,
-            sharedTo: "All Profiles",
-            lastModifiedAt: null,
-            enabled: true,
-          },
-          {
-            apiName: "Custom",
-            displayLabel: "My module",
-            moduleName: "My module",
-            kind: "custom",
-            teamspaceCount: 1,
-            sharedTo: "All Profiles",
-            lastModifiedAt: null,
-            enabled: true,
-          },
-        ],
-      }}
+      modules={[
+        { apiName: "Leads", label: "Leads", lastModifiedAt: null },
+        { apiName: "Custom", label: "My module", lastModifiedAt: null },
+      ]}
     />,
   );
   expect(await screen.findAllByRole("cell", { name: "Tüm Profiller" })).toBeTruthy();
@@ -90,15 +74,14 @@ test("personal and currency panels translate headings and complete confirmation 
   const result = tr(
     <SettingsPersonalScreen
       user={{ name: "Test User", email: "test@example.invalid" }}
-      timeZone={{ organization: "Europe/Istanbul", personal: null }}
-      onSaveTimeZone={async () => ({ status: "success" })}
+      {...personalSettingsProps()}
     />,
   );
   expect(await screen.findByRole("region", { name: "Kullanıcı Bilgisi" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Erişilebilirlik" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Detayları sakla" })).toBeTruthy();
   result.unmount();
-  tr(<SettingsCurrenciesScreen />);
+  tr(<SettingsCurrenciesScreen {...currencySettingsProps()} />);
   expect(await screen.findByTestId("home-currency-panel")).toHaveProperty(
     "textContent",
     expect.stringContaining("Yerel para biriminizi"),
@@ -183,8 +166,15 @@ test("shared record chrome uses Turkish labels for activities, footer and client
 });
 
 test("module dates and company identity labels use the selected language", async () => {
-  const result = tr(<SettingsModulesScreen />);
-  expect((await screen.findAllByText("14 Eki 2026")).length).toBeGreaterThan(0);
+  const result = tr(
+    <FormatProvider format={{ ...DEFAULT_FORMAT, datePattern: "dd.MM.yyyy" }}>
+      <SettingsModulesScreen
+        orgSlug="test-org"
+        modules={[{ apiName: "Leads", label: "Leads", lastModifiedAt: "2026-10-14T09:00:00.000Z" }]}
+      />
+    </FormatProvider>,
+  );
+  expect(await screen.findByText("14.10.2026")).toBeTruthy();
   expect(screen.queryByText(/Oct 14/)).toBeNull();
   result.unmount();
   tr(

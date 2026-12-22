@@ -190,7 +190,9 @@ function DateFields({
           <Choice
             label={t("automation.unit")}
             value={trigger.unit}
-            options={(["minutes", "hours", "days", "weeks", "months"] as const).map((id) => ({
+            options={(
+              ["minutes", "hours", "days", "business_days", "weeks", "months"] as const
+            ).map((id) => ({
               id,
               label: t(`automation.units.${id}`),
             }))}

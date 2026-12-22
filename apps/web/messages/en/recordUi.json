@@ -85,6 +85,7 @@
     "print": "Print"
   },
   "lineItems": {
+    "taxesFailed": "Taxes could not be loaded, so the totals are not shown.",
     "serialNumber": "Serial Number",
     "totals": "Totals",
     "moveUp": "Move row {n} up",
@@ -95,7 +96,7 @@
     "popupType": "{label} type",
     "popupValue": "{label} value",
     "percent": "Percent (%)",
-    "amountTl": "Amount (TL)",
+    "amountIn": "Amount ({unit})",
     "searchProduct": "Search product",
     "noProducts": "No active products found",
     "atLeastOne": "Add at least one line item.",

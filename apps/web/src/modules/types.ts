@@ -147,6 +147,8 @@ export interface StatusRibbonSectionProps {
   field: FieldDefinition;
   value: string | null;
   onValueChange: (value: string | null | undefined) => void;
+  /** The viewer may not change the record (record access or a pending approval). */
+  readOnly?: boolean;
 }
 
 export type ModuleRecordDetailPaths = {
@@ -171,6 +173,8 @@ export interface HeaderConfirmRequest {
   message: string;
   confirmLabel: string;
   onConfirm: () => Promise<void>;
+  /** Records the question is about, listed under the message as links. */
+  links?: readonly { label: string; href: string }[];
 }
 
 export interface ModuleScreenDefinition {
@@ -259,6 +263,8 @@ export interface ModuleScreenDefinition {
         convertTo?: (target: ConversionTarget) => Promise<string>;
         /** What the document may still be converted to; unknown while it loads. */
         convertTargets?: readonly ConversionTarget[];
+        /** Lists records of another module through the screen's record service. */
+        findRecords?: import("./quotes/quote-invoices").FindRecords;
       },
     ) => readonly RecordCommand[];
     /** Extra card rendered between the business card and the details card. */

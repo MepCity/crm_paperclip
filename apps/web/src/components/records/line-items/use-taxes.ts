@@ -1,25 +1,39 @@
 "use client";
 
 import { organisationTaxes, type TaxDefinition } from "@crm/core/records/tax";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 
-const NONE: readonly TaxDefinition[] = [];
+export type TaxesState = "loading" | "ready" | "failed";
 
-/** Today's taxes of the organisation; empty while they load. */
-export function useOrganisationTaxes(): readonly TaxDefinition[] {
+/** Today's taxes of the organisation. Until `state` is `ready` a rate may be missing. */
+export function useOrganisationTaxes(): {
+  taxes: readonly TaxDefinition[];
+  state: TaxesState;
+  reload: () => void;
+} {
   const service = useOptionalClientRecordService();
-  const [taxes, setTaxes] = useState(service?.listTaxes ? NONE : organisationTaxes);
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{ taxes: readonly TaxDefinition[]; state: TaxesState }>(
+    service?.listTaxes
+      ? { taxes: [], state: "loading" }
+      : { taxes: organisationTaxes, state: "ready" },
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt reads the list again
   useEffect(() => {
     if (!service?.listTaxes) return;
     let live = true;
     service.listTaxes().then(
-      (list) => live && setTaxes(list),
-      () => {},
+      (taxes) => live && setLoaded({ taxes, state: "ready" }),
+      () => live && setLoaded({ taxes: [], state: "failed" }),
     );
     return () => {
       live = false;
     };
-  }, [service]);
-  return taxes;
+  }, [service, attempt]);
+  const reload = useCallback(() => {
+    setLoaded({ taxes: [], state: "loading" });
+    setAttempt((count) => count + 1);
+  }, []);
+  return { ...loaded, reload };
 }

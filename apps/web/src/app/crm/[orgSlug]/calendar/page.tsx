@@ -1,3 +1,4 @@
+import { getWorkCalendar } from "@crm/core";
 import { getCalendarPreferenceRepository } from "@crm/core/definitions/runtime";
 import { zonedDay } from "@crm/core/format";
 import { PageTitle } from "@/components/shell/page-title";
@@ -25,12 +26,14 @@ export default async function CalendarPage({
   const context = await requireOrgContext(orgSlug);
   const t = await getUiTranslations();
   const today = zonedDay(new Date(), context.timeZone ?? "UTC");
-  const location = parseCalendarLocation(await searchParams, today);
-  // Without stored preferences, or while they cannot be read, the calendar shows the defaults.
+  const { hours, holidays } = await getWorkCalendar(context.orgId);
+  // Until a user chooses, the calendar follows the organization's business hours.
+  const standard = { ...DEFAULT_CALENDAR_PREFERENCES, ...hours };
   const preferences = await getCalendarPreferenceRepository()
     .then((repository) => repository.get(context.orgId, context.userId))
-    .then((stored) => validCalendarPreferences(stored) ?? DEFAULT_CALENDAR_PREFERENCES)
-    .catch(() => DEFAULT_CALENDAR_PREFERENCES);
+    .then((stored) => validCalendarPreferences(stored) ?? standard)
+    .catch(() => standard);
+  const location = parseCalendarLocation(await searchParams, today, preferences.defaultView);
   return (
     <>
       <PageTitle title={t("shell.calendar")} />
@@ -40,6 +43,8 @@ export default async function CalendarPage({
           userId={context.userId}
           initialLocation={location}
           initialPreferences={preferences}
+          businessHours={hours}
+          holidays={holidays}
         />
       </ApiProvider>
     </>

@@ -19,6 +19,8 @@ export interface CalendarMonthGridProps extends CalendarGridEventProps {
   /** Short weekday names, Sunday first. */
   weekdayNames?: readonly string[];
   today?: string;
+  /** A short text beside the number of a day, such as a holiday; the day shows as a day off. */
+  dayNote?: (day: string) => string | undefined;
   /** "+N more" of a day: the caller lists that day's items. */
   onMoreClick?: (day: string, target: HTMLElement) => void;
 }
@@ -45,6 +47,7 @@ export function CalendarMonthGrid({
   maxVisibleEvents = 3,
   weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   today,
+  dayNote,
   renderEvent,
   eventLabel,
   eventClassName,
@@ -145,6 +148,7 @@ export function CalendarMonthGrid({
           >
             {week.map((day, column) => {
               const index = row * 7 + column;
+              const note = dayNote?.(day);
               const outside = day.slice(0, 7) !== date.slice(0, 7);
               return (
                 <div
@@ -158,7 +162,7 @@ export function CalendarMonthGrid({
                   }
                   data-outside-month={outside || undefined}
                   data-today={day === today || undefined}
-                  className={`relative border-l border-border p-1 aria-selected:bg-primary-subtle ${outside ? "bg-bg text-text-muted" : ""}`}
+                  className={`relative border-l border-border p-1 aria-selected:bg-primary-subtle ${outside ? "bg-bg text-text-muted" : ""} ${note ? "calendar-off-hours" : ""}`}
                   onPointerDown={(event) => {
                     if (event.button !== 0 || event.target !== event.currentTarget) return;
                     event.preventDefault();
@@ -180,6 +184,14 @@ export function CalendarMonthGrid({
                   >
                     {Number(day.slice(8))}
                   </button>
+                  {note && (
+                    <span
+                      title={note}
+                      className="pointer-events-none absolute right-1 left-8 truncate text-right text-xs text-text-muted"
+                    >
+                      {note}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="sr-only focus:not-sr-only"

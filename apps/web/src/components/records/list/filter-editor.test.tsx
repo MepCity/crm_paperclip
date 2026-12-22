@@ -2,6 +2,8 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import type { AppliedFilter, FilterFieldType } from "@/lib/records/filter-operators";
 import { filterOperators, operatorsWithoutCriteriaSupport } from "@/lib/records/filter-operators";
 import { render } from "@/test/render";
@@ -433,6 +435,23 @@ test("date editors offer the datetime operators and apply a valid day", async ()
   await user.clear(valueInput);
   await user.type(valueInput, "29.02.2024");
   expect(apply().disabled).toBe(false);
+  await user.click(apply());
+  expect(onApply).toHaveBeenCalledWith([{ itemId: "date", operatorId: "on", value: "29.02.2024" }]);
+});
+
+test("a date is typed and shown in the user's own format and applied as the same day", async () => {
+  const user = userEvent.setup();
+  const onApply = vi.fn();
+  render(
+    <FormatProvider format={{ ...DEFAULT_FORMAT, datePattern: "MM/dd/yyyy" }}>
+      <Panel initial={["date"]} onApply={onApply} />
+    </FormatProvider>,
+  );
+  await operator(user, "date", "On");
+  const valueInput = screen.getByRole("textbox", { name: "date value" }) as HTMLInputElement;
+  expect(valueInput.placeholder).toBe("MM/DD/YYYY");
+  await user.type(valueInput, "02/29/2024");
+  expect(valueInput.value).toBe("02/29/2024");
   await user.click(apply());
   expect(onApply).toHaveBeenCalledWith([{ itemId: "date", operatorId: "on", value: "29.02.2024" }]);
 });

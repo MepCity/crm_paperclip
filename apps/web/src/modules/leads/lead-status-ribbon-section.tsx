@@ -18,6 +18,8 @@ export type LeadStatusRibbonSectionProps = {
   field: FieldDefinition;
   value: string | null;
   onValueChange: (value: string | null | undefined) => void;
+  /** The viewer may not change the record (record access or a pending approval). */
+  readOnly?: boolean;
 };
 
 export function LeadStatusRibbonSection({
@@ -26,6 +28,7 @@ export function LeadStatusRibbonSection({
   field,
   value,
   onValueChange,
+  readOnly = false,
 }: LeadStatusRibbonSectionProps) {
   const update = useUpdateRecord(module);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function LeadStatusRibbonSection({
         onSelect={(next) => {
           void handleSelect(next);
         }}
-        isDisabled={busy}
+        isDisabled={busy || readOnly}
       />
       {errorMessage ? (
         <p role="alert" className="text-sm text-danger">

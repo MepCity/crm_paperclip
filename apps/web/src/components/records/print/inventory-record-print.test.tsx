@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { quotesScreenDefinition } from "@/modules/quotes/definition";
+import { salesOrdersScreenDefinition } from "@/modules/sales-orders/definition";
 import { render } from "@/test/render";
 import { InventoryRecordPrint } from "./inventory-record-print";
 
@@ -50,4 +51,41 @@ test("the document is labelled in the reader's language", () => {
   for (const text of ["Fatura adresi girilmemiş", "Teslimat adresi girilmemiş", "Genel Toplam"])
     expect(screen.getByText(text, { exact: false })).toBeDefined();
   expect(screen.queryByText(/Billing|Shipping|Sub Total/)).toBeNull();
+});
+
+test("an order prints in the home currency and lists the discount before the tax", () => {
+  render(
+    <InventoryRecordPrint
+      orgSlug="print"
+      orgName="Development CRM"
+      definition={salesOrdersScreenDefinition()}
+      orgFormat={{
+        ...DEFAULT_FORMAT,
+        homeCurrency: "EUR",
+        currencies: {
+          EUR: {
+            symbol: "€",
+            prefixSymbol: true,
+            decimalPlaces: 2,
+            isActive: true,
+            exchangeRate: 1,
+          },
+        },
+      }}
+      record={{
+        id: "order-1",
+        fields: { Subject: "Order", Sub_Total: 100, Discount: 10, Tax: 18, Grand_Total: 108 },
+      }}
+    />,
+  );
+  const totals = [...document.querySelectorAll(".print-page__totals-table tr")].map(
+    (row) => row.textContent ?? "",
+  );
+  expect(totals.map((row) => row.replace(/[^A-Za-z ]/g, ""))).toEqual([
+    "Sub Total",
+    "Discount",
+    "Tax",
+    "Grand Total",
+  ]);
+  for (const row of totals) expect(row).toContain("€");
 });

@@ -10,6 +10,7 @@ type Command = Record<string, unknown>;
 const PATHS = {
   fields: "/crm/v2.2/settings/fields",
   layouts: "/crm/v2.1/settings/layouts",
+  module: "/crm/v2.2/settings/modules",
   mapping: "/crm/v2.2/settings/conversion_mapping",
 };
 
@@ -23,7 +24,9 @@ export async function sendFieldCommand(
   command: Command,
 ): Promise<FieldsApiResult> {
   try {
-    const res = await fetch(`${PATHS[resource]}?module=${encodeURIComponent(module)}`, {
+    const name = encodeURIComponent(module);
+    const path = PATHS[resource];
+    const res = await fetch(resource === "module" ? `${path}/${name}` : `${path}?module=${name}`, {
       method,
       headers: { "Content-Type": "application/json", "X-CRM-ORG": orgSlug },
       body: JSON.stringify({ expectedRevision, command }),

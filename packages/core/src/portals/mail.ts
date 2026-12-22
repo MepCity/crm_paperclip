@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import { JobCatalog, type JobDefinition, type JobQueue } from "../jobs";
 import { systemOrgContext, withOrg } from "../tenancy";
 
@@ -41,17 +41,28 @@ export function createPortalMailJobCatalog(): JobCatalog {
 
 export function senderMissingError(): ValidationError {
   return new ValidationError(
-    { mail: ["No sender address is configured for this organization. Add one in email settings."] },
-    "No sender address is configured for portal mails.",
+    {
+      mail: [
+        errorText(
+          "portalSenderNotVerified",
+          "No verified sender address is configured for this organization. An address added in email settings can be verified only once a mail provider is connected.",
+        ),
+      ],
+    },
+    errorText("portalSenderMissing", "No verified sender address is configured for portal mails."),
   );
 }
 
-/** The organisation's configured sender: its first organisation email address. */
+/**
+ * The organisation's sender: its first verified organisation email address (A6-13). An
+ * unverified address grants no send capability, so without a verified one nothing is sent.
+ */
 export async function organizationSender(orgId: string): Promise<PortalMailSender | null> {
   return withOrg(systemOrgContext(orgId), async (tx) => {
     const result = await tx.execute(
       sql`select display_name, address_normalized from organization_email_addresses
-          where organization_id = ${orgId} order by created_at asc limit 1`,
+          where organization_id = ${orgId} and status = 'verified'
+          order by created_at asc limit 1`,
     );
     const row = result.rows[0] as
       | { display_name?: string; address_normalized?: string }

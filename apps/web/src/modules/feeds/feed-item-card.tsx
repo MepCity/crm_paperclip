@@ -2,13 +2,16 @@
 
 import type { FeedComment, FeedItem } from "@crm/core/feeds";
 import { formatDateTime } from "@crm/core/format";
+import { CURRENCY_FIELD } from "@crm/core/records";
 import Link from "next/link";
 import { useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { changeText } from "@/lib/records/value-text";
 import { FeedComposer } from "./feed-composer";
 
@@ -30,8 +33,14 @@ export function FeedItemCard(props: FeedItemCardProps) {
   const { item, orgSlug, currentUserId, onLike, onComment, onDelete, onDeleteComment } = props;
   const t = useUiTranslations();
   const format = useFormat();
+  const amounts =
+    item.type === "event" && item.currency
+      ? recordFormat(format, { [CURRENCY_FIELD]: item.currency })
+      : format;
   const [open, setOpen] = useState(item.commentCount > 0);
   const [busy, setBusy] = useState(false);
+  /** A post or comment is deleted only after the question is answered (A5-28). */
+  const [confirming, setConfirming] = useState<FeedComment | "post" | null>(null);
   const actor = item.type === "post" ? item.author : item.actor;
   const when = formatDateTime(item.at, format);
   const recordLink = item.record ? (
@@ -86,8 +95,8 @@ export function FeedItemCard(props: FeedItemCardProps) {
             <li key={c.apiName}>
               {t("feeds.changedField", {
                 field: c.label,
-                from: changeText(c, "old", format) ?? t("feeds.emptyValue"),
-                to: changeText(c, "new", format) ?? t("feeds.emptyValue"),
+                from: changeText(c, "old", amounts) ?? t("feeds.emptyValue"),
+                to: changeText(c, "new", amounts) ?? t("feeds.emptyValue"),
               })}
             </li>
           ))}
@@ -115,7 +124,7 @@ export function FeedItemCard(props: FeedItemCardProps) {
             variant="ghost"
             size="relatedAction"
             isDisabled={busy}
-            onPress={() => void run(() => onDelete(item))}
+            onPress={() => setConfirming("post")}
           >
             {t("feeds.delete")}
           </Button>
@@ -136,7 +145,7 @@ export function FeedItemCard(props: FeedItemCardProps) {
                 <button
                   type="button"
                   className="self-start text-sm text-text-muted"
-                  onClick={() => void run(() => onDeleteComment(item, c))}
+                  onClick={() => setConfirming(c)}
                 >
                   {t("feeds.delete")}
                 </button>
@@ -150,6 +159,25 @@ export function FeedItemCard(props: FeedItemCardProps) {
             onSubmit={(html, mentions) => onComment(item, html, mentions)}
           />
         </div>
+      ) : null}
+      {confirming ? (
+        <ConfirmDialog
+          isOpen
+          onOpenChange={(isOpen) => {
+            if (!isOpen && !busy) setConfirming(null);
+          }}
+          title={confirming === "post" ? t("feeds.deletePostTitle") : t("feeds.deleteCommentTitle")}
+          message={t("feeds.deleteMessage")}
+          confirmLabel={t("feeds.delete")}
+          cancelLabel={t("common.actions.cancel")}
+          tone="danger"
+          busy={busy}
+          onConfirm={async () => {
+            const target = confirming;
+            await run(() => (target === "post" ? onDelete(item) : onDeleteComment(item, target)));
+            setConfirming(null);
+          }}
+        />
       ) : null}
     </article>
   );

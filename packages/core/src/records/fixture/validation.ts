@@ -8,6 +8,7 @@ import {
 } from "../contract";
 import { isJsonArray, isJsonObject } from "../json";
 import { OPEN_PICKLIST_FIELDS } from "../picklist-policy";
+import { coordinateRange } from "../value-rules";
 
 function valueLength(value: FieldValue): number | undefined {
   if (typeof value === "string") return value.length;
@@ -156,4 +157,41 @@ export function assertSourceTimes(
           "Enter a UTC date and time as YYYY-MM-DDTHH:mm:ssZ.",
         ],
       });
+}
+
+/** The browser's e-mail check (WHATWG "valid e-mail address"), so form and server agree. */
+const EMAIL_FORMAT =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+
+export function isEmailAddress(value: string): boolean {
+  return EMAIL_FORMAT.test(value);
+}
+
+/**
+ * Value rules every write path shares (form, API, import, mass update): an e-mail must be an
+ * address and a coordinate must be on the globe. Only values the caller changes are checked, so a
+ * value stored before the rule existed never blocks an edit of another field (`previous`).
+ */
+export function validateValueRules(
+  input: RecordInput,
+  fields: readonly FieldDefinition[],
+  previous?: Readonly<Record<string, FieldValue>>,
+): void {
+  const errors: FieldErrorInput = Object.create(null);
+  for (const field of fields) {
+    if (!Object.hasOwn(input, field.apiName)) continue;
+    const value = input[field.apiName];
+    if (value === null || value === undefined) continue;
+    if (previous && previous[field.apiName] === value) continue;
+    if (field.dataType === "email" && typeof value === "string" && !isEmailAddress(value.trim()))
+      errors[field.apiName] = [errorText("invalidEmail", "Enter a valid e-mail address.")];
+    const range = coordinateRange(field.apiName);
+    if (range !== undefined && typeof value === "number" && Math.abs(value) > range)
+      errors[field.apiName] = [
+        errorText("coordinateRange", `Enter a value between -${range} and ${range}.`, {
+          limit: range,
+        }),
+      ];
+  }
+  if (Object.keys(errors).length) throw new ValidationError(errors);
 }

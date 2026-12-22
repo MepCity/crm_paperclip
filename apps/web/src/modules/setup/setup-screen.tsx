@@ -3,10 +3,12 @@
 import { foldCase } from "@crm/core/text";
 import { ArrowDown, Search, X } from "lucide-react";
 import { useCallback, useId, useMemo, useState } from "react";
+import { isSettingsPageAllowed } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access/permissions";
 import { type SetupCategory, type SetupLinkItem, setupCategories } from "./setup-data";
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
@@ -209,9 +211,12 @@ function SetupItemRow({
   t: Translate;
 }) {
   const newBadge = t("setup.screen.newBadge");
-  const notConfigured = t("setup.screen.notConfigured");
+  const allowed = isSettingsPageAllowed(item.id, usePermissions());
+  const reason = t(
+    item.href && !allowed ? "setup.screen.noPermission" : "setup.screen.notConfigured",
+  );
 
-  if (item.href && !item.disabled) {
+  if (item.href && !item.disabled && allowed) {
     return (
       <li>
         <Link
@@ -235,8 +240,9 @@ function SetupItemRow({
 
   return (
     <li className="flex items-center leading-snug text-text/75">
-      <span className="cursor-default select-none" title={notConfigured}>
+      <span className="cursor-default select-none" title={reason}>
         {label}
+        <span className="sr-only"> ({reason})</span>
       </span>
       {item.badge === "sparkles" && (
         <span className="ml-1 inline-flex text-xs text-amber-500" role="img" aria-label={newBadge}>

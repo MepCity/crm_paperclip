@@ -29,7 +29,8 @@ export const IMPORT_MODULES = [
 export const TRANSFER_MODULES = IMPORT_MODULES;
 export type TransferModule = (typeof TRANSFER_MODULES)[number];
 export type ImportMode = "add" | "update" | "both";
-export type Charset = "UTF-8" | "ISO-8859-1";
+export type Charset = "UTF-8" | "ISO-8859-1" | "ISO-8859-9" | "WINDOWS-1254";
+export type CsvDelimiter = "," | ";" | "\t";
 export interface FieldMapping {
   column: number;
   field: string | null;
@@ -39,6 +40,8 @@ export interface ImportPreview {
   uploadId: string;
   fileName: string;
   charset: Charset;
+  /** The column separator used, detected unless the caller chose one. */
+  delimiter: CsvDelimiter;
   headers: string[];
   sampleRows: string[][];
   rowCount: number;
@@ -118,7 +121,7 @@ export interface TransferService {
   previewImport(
     ctx: OrgContext,
     module: TransferModule,
-    file: { name: string; bytes: Uint8Array; charset: Charset },
+    file: { name: string; bytes: Uint8Array; charset: Charset; delimiter?: CsvDelimiter },
   ): Promise<ImportPreview>;
   runImport(
     ctx: OrgContext,

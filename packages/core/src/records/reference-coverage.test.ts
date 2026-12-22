@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
@@ -112,6 +113,8 @@ const NAMES: Record<string, RecordInput> = {
 
 /** A deal needs an account of its own, a quote and an order also a product. */
 const linked = (module: string, input: RecordInput, ids: Record<string, string>): RecordInput => {
+  // Every product needs a name of its own (unique field).
+  if (module === "Products") return { ...input, Product_Name: `P ${randomUUID()}` };
   if (!["Deals", "Quotes", "Sales_Orders"].includes(module)) return input;
   const owned = { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") };
   if (module === "Deals") return owned;

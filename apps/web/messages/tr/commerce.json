@@ -9,6 +9,7 @@
   "quotes": {
     "convertTitle": "Teklifi Dönüştür",
     "convertMessage": "Bu Teklifi Faturaya dönüştürmek istediğinizden emin misiniz?",
+    "convertAgainMessage": "Bu tekliften daha önce fatura oluşturuldu. Yeniden dönüştürmek istiyor musunuz?",
     "conversionFailed": "Dönüştürme başarısız oldu",
     "conversionUnsupported": "Teklif dönüştürme desteklenmiyor.",
     "emptyHeading": "Müşteri tekliflerini yönetin",

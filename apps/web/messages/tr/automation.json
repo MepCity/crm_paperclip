@@ -95,7 +95,8 @@
     "hours": "saat",
     "days": "gün",
     "weeks": "hafta",
-    "months": "ay"
+    "months": "ay",
+    "business_days": "iş günü"
   },
   "condition": "{count}. Koşul",
   "which": "{count}. koşul hangi kayıtlara uygulansın?",

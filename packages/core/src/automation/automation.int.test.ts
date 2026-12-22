@@ -6,7 +6,7 @@ import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { combineWriteObservers } from "../records/write-observer";
-import { listMembers, setOrganizationTimeZone } from "../tenancy";
+import { listMembers, saveBusinessHours, saveHoliday, setOrganizationTimeZone } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
 import { allView } from "../transfer/import";
@@ -515,7 +515,7 @@ describe("workflow rules", () => {
 
     // Moving the organization to Istanbul moves the morning, eight hours earlier in the winter.
     await setOrganizationTimeZone(ctx, { timeZone: IST });
-    await engine.zoneChanged(ctx.orgId);
+    await engine.daysChanged(ctx.orgId);
     at("2026-12-24T05:59:00.000Z");
     await due();
     // The organization's sample deals have closing dates too.
@@ -525,6 +525,44 @@ describe("workflow rules", () => {
     at("2026-12-24T06:00:30.000Z");
     await due();
     expect(await ran()).toBe(1);
+  });
+
+  it("counts business days with the organization's working week and holidays", async () => {
+    // The clock of these tests starts on Tuesday, 22 December 2026, 09:00 UTC.
+    const { ctx, rules, lead } = await setup();
+    await saveBusinessHours(ctx, {
+      weekStartsOn: 1,
+      workDays: [1, 2, 3, 4],
+      workStart: "09:00",
+      workEnd: "17:00",
+    });
+    await saveHoliday(ctx, { date: "2026-12-24", name: "Holiday" });
+    const saved = await rules.saveWorkflow(
+      ctx,
+      rule({
+        branches: [
+          {
+            criteria: null,
+            actions: [],
+            scheduled: [
+              {
+                id: "later",
+                amount: 3,
+                unit: "business_days",
+                from: "trigger",
+                direction: "after",
+                actions: [set("Description", "three business days later")],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    await lead();
+    // Wednesday, then not Thursday the 24th nor Friday to Sunday, but Monday and Tuesday.
+    expect(await rules.runs(ctx, saved.id)).toMatchObject([
+      { status: "scheduled", dueAt: "2026-12-29T09:00:00.000Z" },
+    ]);
   });
 
   it("does not loop when rules trigger each other", async () => {

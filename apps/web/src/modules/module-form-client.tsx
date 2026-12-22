@@ -67,11 +67,12 @@ export function ModuleFormClient({
     return Object.keys(combined).length > 0 ? combined : undefined;
   }, [recordId, cloneSourceId, sessionPrefill, createPrefill]);
   const hasPrefill = prefill && Object.keys(prefill).length > 0;
+  // A create opened from a record's card (Add New) goes back to that record on Cancel.
   const defaultCancel = cloneSourceId
     ? moduleRecordPath(orgSlug, definition.tab, cloneSourceId)
     : recordId
       ? moduleRecordPath(orgSlug, definition.tab, recordId)
-      : moduleListDefaultPath(orgSlug, definition.tab);
+      : (returnTo ?? moduleListDefaultPath(orgSlug, definition.tab));
   return (
     <div className="module-form-page record-form-page" data-form-variant={definition.form.variant}>
       <RecordFormScreen
@@ -114,7 +115,7 @@ export function ModuleFormClient({
           },
           navigate: (path) => {
             const destination =
-              !recordId && !cloneSourceId && path === defaultCancel
+              !recordId && !cloneSourceId && !returnTo && path === defaultCancel
                 ? (readRecordListContext(orgSlug, moduleApiName)?.listHref ?? path)
                 : path;
             router.push(destination);

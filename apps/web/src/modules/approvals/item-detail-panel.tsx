@@ -18,6 +18,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
 import { errorText } from "./error-text";
@@ -79,7 +80,12 @@ function RecordFields({ record }: { record: NonNullable<ApprovalDetail["record"]
                 {field ? display.getFieldLabel(record.module, field) : name.replaceAll("_", " ")}
               </dt>
               <dd className="truncate font-semibold text-text">
-                {fieldText(field, value as FieldValue, owners, format)}
+                {fieldText(
+                  field,
+                  value as FieldValue,
+                  owners,
+                  recordFormat(format, record.fields as Record<string, FieldValue>),
+                )}
               </dd>
             </div>
           );

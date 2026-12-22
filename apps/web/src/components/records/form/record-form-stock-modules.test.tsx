@@ -1,6 +1,6 @@
 import type { RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
@@ -154,3 +154,129 @@ test("an account without a city does not blank the typed one", async () => {
   expect(await screen.findByDisplayValue("Main")).toBeTruthy();
   expect(screen.getByDisplayValue("Izmir")).toBeTruthy();
 }, 30_000);
+
+const reference = (module: string, id: string, name: string) => ({ module, id, name });
+const shown = (city: string) => screen.queryByDisplayValue(city);
+
+/** Chooses the only record a lookup window offers for a search. */
+async function choose(user: ReturnType<typeof userEvent.setup>, label: string, name: string) {
+  await user.click(await screen.findByRole("button", { name: `Open ${label} lookup` }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(await within(dialog).findByRole("row", { name: new RegExp(name) }));
+  const done = within(dialog).queryByRole("button", { name: "Done" });
+  if (done) await user.click(done);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+
+test("on an order an account keeps a typed address; a contact replaces all of it", async () => {
+  const user = userEvent.setup();
+  const { fixture, service } = services();
+  await fixture.create("Accounts", {
+    Account_Name: "Zz Buyer",
+    Billing_Street: "Account Street",
+    Billing_City: "Bursa",
+  });
+  await fixture.create("Contacts", { Last_Name: "Zz Person", Mailing_Street: "Contact Street" });
+  await fixture.create("Contacts", { Last_Name: "Zz Nowhere" });
+  form(service, "Sales_Orders", { Billing_City: "Izmir" });
+  await choose(user, "Account Name", "Zz Buyer");
+  await waitFor(() => expect(shown("Account Street")).toBeTruthy());
+  expect(shown("Izmir")).toBeTruthy();
+  await choose(user, "Contact Name", "Zz Person");
+  await waitFor(() => expect(shown("Contact Street")).toBeTruthy());
+  // No city of the replaced address stays beside the street of the new one.
+  expect(shown("Izmir")).toBeNull();
+  await choose(user, "Contact Name", "Zz Nowhere");
+  await waitFor(() => expect(shown("Zz Nowhere")).toBeTruthy());
+  expect(shown("Contact Street")).toBeTruthy();
+}, 60_000);
+
+test("choosing a quote replaces the lines and clears a deal the quote does not have", async () => {
+  const user = userEvent.setup();
+  const { fixture, service } = services();
+  const Product_Name = { module: "Products", id: await product(fixture) };
+  const account = await fixture.create("Accounts", { Account_Name: "Zz Buyer" });
+  const deal = await fixture.create("Deals", {
+    Deal_Name: "Zz Deal",
+    Stage: "Qualification",
+    Closing_Date: "2027-01-01",
+    Account_Name: { module: "Accounts", id: account.id },
+  });
+  await fixture.create("Quotes", {
+    Subject: "Zz Agreed",
+    Account_Name: { module: "Accounts", id: account.id },
+    Quoted_Items: [{ Product_Name, Quantity: 2, List_Price: 40 }],
+  } as RecordInput);
+  form(service, "Sales_Orders", {
+    Subject: "Typed",
+    Deal_Name: reference("Deals", deal.id, "Zz Deal"),
+  });
+  expect(await screen.findByDisplayValue("Zz Deal")).toBeTruthy();
+  await choose(user, "Quote Name", "Zz Agreed");
+  await waitFor(async () => expect((await field("Quantity 1")).value).toBe("2"));
+  expect((await field("Subject")).value).toBe("Zz Agreed");
+  expect(shown("Zz Deal")).toBeNull();
+}, 60_000);
+
+test("a chosen record that cannot be read says so, until another choice", async () => {
+  const user = userEvent.setup();
+  const { fixture, service } = services();
+  await fixture.create("Accounts", { Account_Name: "Zz Buyer", Billing_City: "Bursa" });
+  const get = service.get.bind(service);
+  let broken = true;
+  const failing = {
+    ...service,
+    get: (...args: Parameters<typeof get>) =>
+      broken && args[0] === "Accounts" ? Promise.reject(new Error("offline")) : get(...args),
+  };
+  form(failing, "Sales_Orders");
+  await choose(user, "Account Name", "Zz Buyer");
+  expect((await screen.findByRole("alert")).textContent).toContain("Account Name");
+  expect(shown("Bursa")).toBeNull();
+  broken = false;
+  await choose(user, "Account Name", "Zz Buyer");
+  await waitFor(() => expect(shown("Bursa")).toBeTruthy());
+  expect(screen.queryByRole("alert")).toBeNull();
+}, 60_000);
+
+test("while the tax rates load a taxed line has its tax but no total", async () => {
+  const user = userEvent.setup();
+  const { fixture, service } = services();
+  await fixture.saveTaxes?.([
+    { name: "Sales Tax", percentage: 0 },
+    { name: "Vat", percentage: 20 },
+  ]);
+  await fixture.create("Products", {
+    Product_Name: "Zinc Pipe",
+    Unit_Price: 100,
+    Taxable: true,
+    Tax: ["Vat"],
+  } as RecordInput);
+  let answer: () => void = () => {};
+  let fail = true;
+  const slow = {
+    ...service,
+    listTaxes: async () => {
+      if (fail) {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        throw new Error("offline");
+      }
+      return (await service.listTaxes?.()) ?? [];
+    },
+  };
+  form(slow, "Sales_Orders");
+  await user.click(await screen.findByRole("button", { name: "Add row" }));
+  await user.type(await field("Product Name 1"), "zinc");
+  await user.click(await screen.findByRole("button", { name: "Zinc Pipe" }));
+  const grand = () => document.querySelector('[data-total="grand"]')?.textContent;
+  await waitFor(async () => expect((await field("List Price 1")).value).toBe("100"));
+  expect(grand()).not.toMatch(/\d/);
+  answer();
+  expect(await screen.findByText(/Taxes could not be loaded/)).toBeTruthy();
+  expect(grand()).not.toMatch(/\d/);
+  fail = false;
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(grand()).toMatch(/^120/));
+}, 60_000);

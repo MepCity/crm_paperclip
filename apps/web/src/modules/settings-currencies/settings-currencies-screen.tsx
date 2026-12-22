@@ -1,71 +1,80 @@
 "use client";
 
+import { formatCurrency, formatNumberInput } from "@crm/core/format";
+import type { OrganizationCurrency } from "@crm/core/records";
 import { HelpCircle } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
-import { fixtureCurrenciesPort } from "./fixture-port";
-import type { CurrenciesPort, HomeCurrencyProposal } from "./port";
+import { useFormat } from "@/lib/format-context";
+import { CompanyTabs } from "../settings-company/company-tabs";
+import { type CurrencyDraft, CurrencyForm, useCurrencyNames } from "./currency-form";
+import type { CurrencyActions, OrganizationCurrencies } from "./port";
 
-const COMPANY_TABS = [
-  "Company Details",
-  "Fiscal Year",
-  "Domain Mapping",
-  "Business hours",
-  "Holidays",
-  "Currencies",
-  "Hierarchy Preference",
-];
+type Editing = { mode: "home" | "add" } | { mode: "edit"; currency: OrganizationCurrency };
 
 export function SettingsCurrenciesScreen({
-  port = fixtureCurrenciesPort,
+  orgSlug,
+  settings,
+  actions,
 }: {
-  port?: CurrenciesPort;
+  orgSlug: string;
+  settings: OrganizationCurrencies;
+  actions: CurrencyActions;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
-  const language = useUiLanguage();
-  const [currency, setCurrency] = useState<HomeCurrencyProposal | null>(null);
-  const [error, setError] = useState(false);
+  const format = useFormat();
+  const nameOf = useCurrencyNames();
+  const router = useRouter();
+  const [proposal, setProposal] = useState<OrganizationCurrency>(settings.home);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { confirmed, home, currencies } = settings;
+  const taken = useMemo(() => currencies.map((currency) => currency.isoCode), [currencies]);
 
-  useEffect(() => {
-    let live = true;
-    port
-      .getHomeCurrency()
-      .then((res) => {
-        if (live) setCurrency(res);
-      })
-      .catch(() => {
-        if (live) setError(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [port]);
+  async function confirmHome() {
+    setPending(true);
+    setError(null);
+    const { isoCode, symbol, prefixSymbol, decimalPlaces } = proposal;
+    try {
+      const result = await actions.confirmHome({ isoCode, symbol, prefixSymbol, decimalPlaces });
+      if (result.status === "error")
+        setError(Object.values(result.fieldErrors ?? {})[0]?.[0] ?? result.message);
+      else router.refresh();
+    } catch {
+      setError(t("settings.saveError"));
+    } finally {
+      setPending(false);
+    }
+  }
 
+  async function submit(draft: CurrencyDraft & { exchangeRate: number }) {
+    const { isoCode, symbol, prefixSymbol, decimalPlaces, exchangeRate, isActive } = draft;
+    const look = { symbol, prefixSymbol, decimalPlaces };
+    if (editing?.mode === "home") {
+      setProposal({ ...proposal, isoCode, ...look });
+      return { status: "success" as const };
+    }
+    const result =
+      editing?.mode === "edit"
+        ? await actions.update(
+            isoCode,
+            editing.currency.isBase ? look : { ...look, exchangeRate, isActive },
+          )
+        : await actions.add({ isoCode, ...look, exchangeRate, isActive });
+    if (result.status === "success") router.refresh();
+    return result;
+  }
+
+  const base = editing?.mode === "edit" && editing.currency.isBase;
   return (
     <div className="rounded-lg border border-border bg-surface shadow-xs" data-settings-currencies>
-      <div role="tablist" className="flex gap-8 border-b border-border px-6">
-        {COMPANY_TABS.map((t) => {
-          const isActive = t === "Currencies";
-          return (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-disabled={isActive ? undefined : "true"}
-              disabled={!isActive}
-              className={`py-4 text-md ${
-                isActive ? "border-b-2 border-primary font-semibold text-text" : "text-text-muted"
-              }`}
-            >
-              {copy(t)}
-            </button>
-          );
-        })}
-      </div>
-
+      <CompanyTabs orgSlug={orgSlug} active="Currencies" />
       <div className="p-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-semibold text-text">{copy("Currencies")}</h2>
@@ -73,6 +82,7 @@ export function SettingsCurrenciesScreen({
             type="button"
             data-zcqa="currHelpDoc"
             aria-label={copy("Currencies Help")}
+            title={t("settings.notAvailable")}
             disabled
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-blue opacity-80"
           >
@@ -91,54 +101,132 @@ export function SettingsCurrenciesScreen({
           )}
         </aside>
 
-        {error ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-border p-12 text-center text-sm text-text-muted"
-          >
-            {copy("Currency settings could not be loaded.")}
-          </div>
-        ) : currency === null ? (
-          <div
-            role="status"
-            className="rounded-lg border border-border p-12 text-center text-sm text-text-muted"
-          >
-            {copy("Loading currency settings…")}
-          </div>
+        {confirmed ? (
+          <>
+            <div className="mb-3 flex justify-end">
+              <Button onPress={() => setEditing({ mode: "add" })}>
+                {t("settings.currencies.add")}
+              </Button>
+            </div>
+            <table className="w-full text-left text-md" data-currency-list>
+              <thead className="border-b border-border text-sm text-text-muted">
+                <tr>
+                  <th className="py-2 pr-4 font-normal">{t("settings.currencies.currency")}</th>
+                  <th className="py-2 pr-4 font-normal">{t("settings.currencies.symbol")}</th>
+                  <th className="py-2 pr-4 font-normal">{t("settings.currencies.format")}</th>
+                  <th className="py-2 pr-4 font-normal">{t("settings.currencies.rate")}</th>
+                  <th className="py-2 pr-4 font-normal">{t("settings.currencies.status")}</th>
+                  <th className="py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {currencies.map((currency) => (
+                  <tr key={currency.isoCode} className="border-b border-border">
+                    <td className="py-3 pr-4">
+                      {nameOf(currency.isoCode)}
+                      {currency.isBase && (
+                        <span className="ml-2 text-sm text-text-muted">
+                          {t("settings.currencies.home")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">{currency.symbol}</td>
+                    <td className="py-3 pr-4">
+                      {formatCurrency(1234567.891, currency.isoCode, {
+                        ...format,
+                        currencies: { [currency.isoCode]: currency },
+                      })}
+                    </td>
+                    <td className="py-3 pr-4">
+                      {currency.isBase
+                        ? "—"
+                        : `1 ${currency.isoCode} = ${formatNumberInput(currency.exchangeRate, format)} ${home.isoCode}`}
+                    </td>
+                    <td className="py-3 pr-4">
+                      {t(
+                        currency.isActive
+                          ? "settings.currencies.active"
+                          : "settings.currencies.inactive",
+                      )}
+                    </td>
+                    <td className="py-3 text-right">
+                      <Button
+                        variant="ghost"
+                        aria-label={t("settings.currencies.editOf", { code: currency.isoCode })}
+                        onPress={() => setEditing({ mode: "edit", currency })}
+                      >
+                        {t("common.actions.edit")}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-4 max-w-4xl text-sm text-text-muted">
+              {t("settings.currencies.recordsHelp")}
+            </p>
+          </>
         ) : (
           <div
             data-testid="home-currency-panel"
             className="rounded-lg border border-border bg-surface-muted/30 p-6 text-center"
           >
             <p className="mx-auto max-w-none text-md leading-relaxed text-text">
-              {t("settings.homeCurrencyQuestion", {
-                currency:
-                  language === "tr"
-                    ? `${new Intl.DisplayNames(["tr"], { type: "currency" }).of(currency.isoCode) ?? currency.currencyName} - ${currency.isoCode}`
-                    : currency.displayName,
-              })}
+              {t("settings.homeCurrencyQuestion", { currency: nameOf(proposal.isoCode) })}
             </p>
+            {proposal.isoCode !== home.isoCode && (
+              <p className="mt-3 text-sm text-text-muted">
+                {t("settings.currencies.homeChangeHelp", { code: proposal.isoCode })}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {error}
+              </p>
+            )}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                data-zcqa="hcChangeBtn"
-                disabled
-                className="cursor-not-allowed rounded-md border border-border bg-surface px-4 py-2 text-sm font-semibold text-text opacity-60"
+              <Button
+                variant="secondary"
+                isDisabled={pending}
+                onPress={() => setEditing({ mode: "home" })}
               >
                 {copy("Change Home Currency")}
-              </button>
-              <button
-                type="button"
-                data-zcqa="hcConfirmBtn"
-                disabled
-                className="cursor-not-allowed rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
-              >
+              </Button>
+              <Button isPending={pending} onPress={() => void confirmHome()}>
                 {copy("Yes, Confirm Home Currency")}
-              </button>
+              </Button>
             </div>
           </div>
         )}
       </div>
+      <DialogTrigger isOpen={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <span hidden />
+        <Dialog
+          title={
+            editing?.mode === "home"
+              ? copy("Change Home Currency")
+              : t(editing?.mode === "edit" ? "settings.currencies.edit" : "settings.currencies.add")
+          }
+        >
+          {editing && (
+            <CurrencyForm
+              mode={base ? "home" : editing.mode}
+              initial={
+                editing.mode === "edit"
+                  ? editing.currency
+                  : editing.mode === "home"
+                    ? proposal
+                    : null
+              }
+              fixed={editing.mode === "edit"}
+              taken={editing.mode === "add" ? taken : []}
+              home={home.isoCode}
+              onSubmit={submit}
+              onCancel={() => setEditing(null)}
+            />
+          )}
+        </Dialog>
+      </DialogTrigger>
     </div>
   );
 }

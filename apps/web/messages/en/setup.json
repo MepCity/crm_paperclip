@@ -9,7 +9,8 @@
     "scrollToBottom": "Scroll to bottom",
     "navigation": "Settings navigation",
     "newBadge": "New",
-    "notConfigured": "Not configured"
+    "notConfigured": "This feature is not available in this CRM yet.",
+    "noPermission": "Your profile does not allow opening this page."
   },
   "categories": {
     "general": "General",

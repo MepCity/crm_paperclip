@@ -181,19 +181,19 @@
 .record-form-row--left {
   grid-template-columns:
     var(--size-form-label-column-left) var(--size-form-label-gap)
-    var(--size-form-input-left-width);
+    minmax(0, var(--size-form-input-left-width));
 }
 
 .record-form-row--right {
   grid-template-columns:
     var(--size-form-label-column-right) var(--size-form-label-gap)
-    var(--size-form-input-right-width);
+    minmax(0, var(--size-form-input-right-width));
 }
 
 .record-form-row--full {
   grid-template-columns:
     var(--size-form-label-column-left) var(--size-form-label-gap)
-    var(--size-form-input-full-width);
+    minmax(0, var(--size-form-input-full-width));
   width: 100%;
   max-width: var(--record-form-content-width);
 }

@@ -338,14 +338,22 @@ test("the address keeps view, date, calendar and types, and rejects what it cann
       kinds: ["meeting", "call", "task"],
     }),
   ).toBe("?view=day&date=2026-01-31");
+  expect(parseCalendarLocation({}, "2026-01-31", "month").view).toBe("month");
   expect(parseCalendarLocation({ types: "" }, "2026-01-31").kinds).toEqual([]);
 });
 
 test("preferences accept only hours and days a user could choose", () => {
-  const good = { weekStartsOn: 0, workDays: [5, 1, 1], workStart: "08:00", workEnd: "24:00" };
+  const good = {
+    weekStartsOn: 0,
+    workDays: [5, 1, 1],
+    workStart: "08:00",
+    workEnd: "24:00",
+    defaultView: "week",
+  };
   expect(validCalendarPreferences(good)).toEqual({ ...good, workDays: [1, 5] });
   for (const bad of [
     { ...good, weekStartsOn: 7 },
+    { ...good, defaultView: "year" },
     { ...good, workDays: [] },
     { ...good, workDays: [8] },
     { ...good, workStart: "8:00" },

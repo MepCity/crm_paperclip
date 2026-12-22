@@ -1,14 +1,15 @@
 import { listInvitations } from "@crm/core";
 import { formatDate } from "@crm/core/format";
 import { PageTitle } from "@/components/shell/page-title";
-import { loadOrganizationFormat } from "@/lib/format-settings";
+import { loadUserFormat } from "@/lib/format-settings";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { shellPageTitle } from "@/lib/shell-page-title";
 import { ActivateUsersScreen } from "@/modules/settings-access/activate-users-screen";
 import { AccessPage } from "@/server/access/page-gate";
 import { revokeInvitationAction } from "../members/actions";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function ActivateUsersPage({
   params,
@@ -28,10 +29,7 @@ export default async function ActivateUsersPage({
 
 async function PendingInvitations({ orgSlug }: { orgSlug: string }) {
   const org = await requireOrgContext(orgSlug);
-  const [invitations, orgFormat] = await Promise.all([
-    listInvitations(org),
-    loadOrganizationFormat(org.timeZone),
-  ]);
+  const [invitations, orgFormat] = await Promise.all([listInvitations(org), loadUserFormat(org)]);
   return (
     <ActivateUsersScreen
       orgSlug={orgSlug}

@@ -1,8 +1,9 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { shouldRetryQuery } from "./fetch";
+import { FreshQueryClient } from "./fresh-query-client";
 import { type ClientRecordService, createHttpRecordService } from "./http-record-service";
 
 export type { ClientRecordService };
@@ -31,7 +32,7 @@ export function useOptionalOrgSlug(): string | null {
 }
 
 function createQueryClient(): QueryClient {
-  return new QueryClient({
+  return new FreshQueryClient({
     defaultOptions: {
       queries: {
         retry: shouldRetryQuery,

@@ -43,6 +43,7 @@ import {
   panelFiltersToCriteria,
 } from "@/lib/records/filter-criteria";
 import type { AppliedFilter } from "@/lib/records/filter-operators";
+import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
@@ -309,11 +310,20 @@ function ModuleListScreenLoaded({
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
-  const [storedPerPage, setStoredPerPage] = usePreference("list.per-page", config.module === "Leads" ? 10 : LIST_PER_PAGE_DEFAULT);
+  // Leads too: the reference's Records Per Page shows 30 (research/specs/list-views.md, A4-13).
+  const [storedPerPage, setStoredPerPage] = usePreference("list.per-page", LIST_PER_PAGE_DEFAULT);
   const [wrapText, setWrapText] = usePreference(`list.wrap-text.${viewId}`, true);
+  // The address reaches the screen after the stored size does. Until then the screen keeps the
+  // size it had, or it would load the page being left in the new size.
+  const [leftAddress, setLeftAddress] = useState<{ params: string; perPage: number } | null>(null);
+  const shownPerPage =
+    leftAddress?.params === searchParams.toString() ? leftAddress.perPage : storedPerPage;
+  useEffect(() => {
+    setLeftAddress((left) => (left?.params === searchParams.toString() ? left : null));
+  }, [searchParams]);
   const searchState = useMemo(
-    () => parseListSearchParams(searchParams, storedPerPage),
-    [searchParams, storedPerPage],
+    () => parseListSearchParams(searchParams, shownPerPage),
+    [searchParams, shownPerPage],
   );
   const requestedPresentation = searchParams.get("presentation");
   const hasBoard = Boolean(config.board || config.boardComponent);
@@ -564,12 +574,12 @@ function ModuleListScreenLoaded({
     () =>
       effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel, {
         users: users.data?.map((user) => ({ id: user.userId, label: user.name })),
-        currencyCode: config.cellCurrencyCode,
+        currencyCode: homeCurrencyCode(orgFormat),
       }),
     [
       config.filterGroups,
       config.linkField,
-      config.cellCurrencyCode,
+      orgFormat,
       linkFieldLabel,
       adaptedFields,
       users.data,
@@ -669,8 +679,11 @@ function ModuleListScreenLoaded({
 
   /** A page-size choice is stored as a preference and applied to the address from page 1. */
   function changePerPage(next: ListPerPage) {
-    setStoredPerPage(next);
     navigate({ ...addressState(), page: LIST_PAGE_DEFAULT, perPage: next });
+    const shown = searchParams.toString();
+    const leaving = new URLSearchParams(window.location.search).toString() !== shown;
+    setLeftAddress(leaving ? { params: shown, perPage: storedPerPage } : null);
+    setStoredPerPage(next);
   }
 
   /**
@@ -1313,7 +1326,6 @@ function ModuleListScreenLoaded({
               activitySummaries={config.activityRibbon ? listPage.activitySummaries : undefined}
               phoneLaterModule={config.phoneLaterModule}
               linkWebsite={config.linkWebsite}
-              currencyCode={config.cellCurrencyCode}
               numericDates={config.listVariant === "activities"}
               rowTools={config.rowTools}
               relatedToPictogram={config.relatedToPictogram}

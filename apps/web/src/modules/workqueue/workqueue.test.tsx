@@ -134,7 +134,7 @@ it("keeps test controls out of the product and shows the observed task columns",
   }
 });
 
-it("renders overdue task dates in red and hides default lookup columns", () => {
+it("renders overdue task dates in red and shows the Related To and Contact Name columns", () => {
   sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const populated = queues.map((queue) =>
     queue.id === "tasks"
@@ -175,8 +175,30 @@ it("renders overdue task dates in red and hides default lookup columns", () => {
   );
   expect(screen.getByText(/^Late by \d+ days$/).className).toBe("text-danger");
   expect(screen.getByRole("columnheader", { name: "Priority" })).toBeTruthy();
-  expect(screen.queryByRole("columnheader", { name: "Related To" })).toBeNull();
-  expect(screen.queryByRole("columnheader", { name: "Contact Name" })).toBeNull();
+  // A3-15 / home-workqueue spec: the Tasks queue shows both lookups of its view.
+  expect(screen.getByRole("columnheader", { name: "Related To" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Contact Name" })).toBeTruthy();
+});
+
+it("reads a queue only when it is chosen and counts every queue on its own", async () => {
+  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
+  const user = userEvent.setup();
+  const tasksOnly = queues.filter((queue) => queue.id === "tasks");
+  render(
+    <Workqueue
+      orgSlug="test"
+      user={{ id: "user", name: "Test User", role: "Member" }}
+      queues={tasksOnly}
+      counts={{ tasks: 1, deals: 7, campaigns: null }}
+      page={1}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "My Deals 7" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "My Active Campaigns 0" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "My Deals 7" }));
+  expect(replace).toHaveBeenCalledWith("/crm/test/workqueue?queue=deals", { scroll: false });
+  // The tasks rows never stand under the new heading while the deals load.
+  expect(screen.queryByText("Synthetic task")).toBeNull();
 });
 
 it("formats overdue dates as calendar-day lateness", () => {

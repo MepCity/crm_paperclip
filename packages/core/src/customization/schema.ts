@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import type { Criteria } from "../records/contract";
+import { PICKLIST_COLORS } from "./field-types";
 
 const id = z.string().min(1);
 const dataType = z.enum([
@@ -44,6 +45,7 @@ export const propertiesSchema = z.strictObject({
       z.strictObject({
         displayValue: id,
         storedValue: id,
+        color: z.enum(PICKLIST_COLORS).optional(),
         stage: z
           .strictObject({
             probability: z.number().min(0).max(100),

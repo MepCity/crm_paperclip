@@ -23,6 +23,18 @@ export interface RecordChoiceOption {
   value: string | null;
   label: string;
   secondaryLabel?: string;
+  /** CSS colour of the dot before the option. */
+  color?: string;
+}
+
+function ChoiceDot({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden
+      className="mr-1.5 inline-block size-2 rounded-full"
+      style={{ backgroundColor: color }}
+    />
+  );
 }
 
 export interface RecordChoiceProps {
@@ -192,6 +204,7 @@ export function RecordChoice({
               className={`truncate ${mutedEmpty && value === null ? "record-prefix-empty" : ""}`}
               {...((mutedEmpty || inline) && value === null ? { "data-part": "empty-value" } : {})}
             >
+              {selected?.color && <ChoiceDot color={selected.color} />}
               {inline && value === null ? t("common.none") : (selected?.label ?? value ?? "-None-")}
             </span>
             <Icons.recordFormCaret
@@ -266,6 +279,7 @@ export function RecordChoice({
                       )}
                       <span className="record-choice-text">
                         <span className={owner ? "record-owner-name block truncate" : ""}>
+                          {option.color && <ChoiceDot color={option.color} />}
                           {option.label}
                         </span>
                         {owner && option.secondaryLabel && (

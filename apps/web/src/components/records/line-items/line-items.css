@@ -185,6 +185,15 @@
   color: var(--color-danger, #d93025);
   font-size: var(--text-xs);
 }
+.line-items__retry {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
 .line-items__totals {
   margin: var(--space-4) 0 0 auto;
   width: 22rem;

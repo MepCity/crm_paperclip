@@ -95,7 +95,8 @@
     "hours": "hours",
     "days": "days",
     "weeks": "weeks",
-    "months": "months"
+    "months": "months",
+    "business_days": "business days"
   },
   "condition": "Condition {count}",
   "which": "Which records does condition {count} apply to?",

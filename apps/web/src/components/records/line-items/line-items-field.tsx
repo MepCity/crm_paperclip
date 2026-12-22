@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormat } from "@/lib/format-context";
 import { LineItemEditor } from "./line-item-editor";
 import {
+  DISCOUNT_FIRST_FIELDS,
   type HeaderState,
   headerFromValues,
   headerToValues,
@@ -34,14 +35,14 @@ export function LineItemsField({
   onChange,
 }: LineItemsFieldProps) {
   const format = useFormat();
-  const taxes = useOrganisationTaxes();
+  const { taxes, state: taxesState, reload: reloadTaxes } = useOrganisationTaxes();
   const [rows, setRows] = useState<LineRow[]>(() => rowsFromValue(values[field], format));
   const [header, setHeader] = useState<HeaderState>(() => headerFromValues(values, format));
   const mapped: Record<string, string> = {};
   for (const [key, message] of Object.entries(errors)) {
     if (key === field) mapped[""] = message;
     else if (key.startsWith(`${field}[`)) mapped[key.slice(field.length)] = message;
-    else if (key === "Discount" || key === "Adjustment" || key === "Discount_Percentage")
+    else if (["Discount", "Discount_Percentage", "Header_Tax", "Adjustment"].includes(key))
       mapped[key] = message;
   }
   return (
@@ -50,6 +51,9 @@ export function LineItemsField({
       rows={rows}
       header={header}
       taxes={taxes}
+      taxesState={taxesState}
+      onReloadTaxes={reloadTaxes}
+      discountFirst={DISCOUNT_FIRST_FIELDS.includes(field)}
       disabled={disabled}
       errors={mapped}
       onRowsChange={(next) => {

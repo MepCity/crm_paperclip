@@ -50,7 +50,12 @@ it("seeds once, authenticates the short password and provides an onboarded admin
   expect((await requireOrgContext(headers, orgs[0]?.slug ?? "")).role).toBe("admin");
   expect((await post("sign-in/email", "admin", "wrong")).status).toBe(401);
   const before = accounts[0]?.password;
+  await db.update(schema.users).set({ name: "Deniz" }).where(eq(schema.users.id, user.id));
   await seedDevAdmin(db, process.env);
+  // The next start keeps the name this person typed in Personal Settings.
+  expect((await db.select().from(schema.users).where(eq(schema.users.id, user.id)))[0]?.name).toBe(
+    "Deniz",
+  );
   expect(
     (await db.select().from(schema.accounts).where(eq(schema.accounts.userId, user.id)))[0]
       ?.password,

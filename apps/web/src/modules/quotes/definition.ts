@@ -45,8 +45,8 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
     header: quotesRecordHeaderIdentity,
     hasPortrait: false,
     recordNavigation: true,
-    buildHeaderCommands: (_record, actions) => [
-      ...convertCommands("Quotes", actions),
+    buildHeaderCommands: (record, actions) => [
+      ...convertCommands("Quotes", record, actions),
       ...documentCommands(actions),
     ],
     businessCard: buildQuotesBusinessCardFields,

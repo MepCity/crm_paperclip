@@ -284,6 +284,17 @@ describe("ModuleListScreen", () => {
     });
   });
 
+  it("opens Leads with 30 records per page, like every other module", async () => {
+    navigation.params = new URLSearchParams();
+    const records = createFixtureRecordService(ctx);
+    const listSpy = vi.spyOn(records, "list");
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
+      wrapper: wrapper(service),
+    });
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.perPage).toBe(30));
+  });
+
   it("applies a filter to list and count and resets to page 1", async () => {
     navigation.params = new URLSearchParams("page=2");
     const records = createFixtureRecordService(ctx);
@@ -624,6 +635,39 @@ describe("ModuleListScreen", () => {
       expect(applied.filters).toHaveLength(1);
       expect(applied.letter).toBeNull();
       expect(address.get("sort_by")).toBe("Company");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("never loads the open page in a newly chosen size", async () => {
+    navigation.params = new URLSearchParams("page=2");
+    const records = createFixtureRecordService(ctx);
+    const listSpy = vi.spyOn(records, "list");
+    const user = userEvent.setup();
+    const listPath = leadsListPageConfig.paths.customList(ctx.orgSlug, "Leads", "all-leads");
+    window.history.replaceState(null, "", `${listPath}?page=2`);
+    try {
+      const screenOf = () => (
+        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="all-leads" />
+      );
+      const { rerender } = render(screenOf(), {
+        wrapper: wrapper(createClientRecordService(records, { listUsers: async () => [] })),
+      });
+      await user.click(await screen.findByRole("button", { name: "View Settings" }));
+      await user.click(await screen.findByRole("menuitem", { name: /Records Per Page/ }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "20" }));
+      await waitFor(() => expect(window.location.search).toContain("per_page=20"));
+      const sizes = () => listSpy.mock.calls.map(([, query]) => `${query?.page}/${query?.perPage}`);
+      expect(sizes()).not.toContain("2/20");
+      // The address reaches the screen: page 1 loads and the size is kept for later visits.
+      navigation.params = new URLSearchParams(window.location.search);
+      rerender(screenOf());
+      await waitFor(() => expect(sizes()).toContain("1/20"));
+      navigation.params = new URLSearchParams("page=3");
+      rerender(screenOf());
+      await waitFor(() => expect(sizes()).toContain("3/20"));
+      expect(sizes()).not.toContain("2/20");
     } finally {
       window.history.replaceState(null, "", "/");
     }
@@ -1547,7 +1591,7 @@ describe("ModuleListScreen", () => {
     const { perPageSizesRequested } = screenWithFixture();
     await waitFor(() => expect(screen.getByRole("table", { name: "Records" })).toBeTruthy());
 
-    await openViewSubmenu(user, "Records Per Page 10");
+    await openViewSubmenu(user, "Records Per Page 30");
     await user.click(screen.getByRole("menuitemradio", { name: "20" }));
 
     const href = navigation.push.mock.calls.at(-1)?.[0] ?? "";
@@ -1563,7 +1607,7 @@ describe("ModuleListScreen", () => {
     const user = userEvent.setup();
     screenWithFixture();
     await waitFor(() => expect(screen.getByRole("table", { name: "Records" })).toBeTruthy());
-    await openViewSubmenu(user, "Records Per Page 10");
+    await openViewSubmenu(user, "Records Per Page 30");
     await user.click(screen.getByRole("menuitemradio", { name: "20" }));
 
     cleanup();

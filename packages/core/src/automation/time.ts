@@ -70,14 +70,44 @@ function addMonths(time: LocalTime, months: number): LocalTime {
   };
 }
 
+/** The days an organization works: weekdays Sunday 0 … Saturday 6, without its holidays. */
+export interface WorkDays {
+  days: readonly number[];
+  /** `YYYY-MM-DD` days nobody works. */
+  holidays: ReadonlySet<string>;
+}
+export const DEFAULT_WORK_DAYS: WorkDays = { days: [1, 2, 3, 4, 5], holidays: new Set() };
+
+/** Walks `amount` working days from a day; the days in between that are off do not count. */
+function addWorkDays(day: number, amount: number, { days, holidays }: WorkDays): number {
+  if (!days.length) return day + amount * DAY;
+  const step = amount < 0 ? -DAY : DAY;
+  let at = day;
+  for (let left = Math.abs(amount); left > 0; ) {
+    at += step;
+    const date = new Date(at);
+    if (days.includes(date.getUTCDay()) && !holidays.has(date.toISOString().slice(0, 10))) left--;
+  }
+  return at;
+}
+
 /** Moves an instant; days, weeks and months keep the local time of day. */
-export function shift(instant: number, amount: number, unit: OffsetUnit, timeZone: string): number {
+export function shift(
+  instant: number,
+  amount: number,
+  unit: OffsetUnit,
+  timeZone: string,
+  workDays: WorkDays = DEFAULT_WORK_DAYS,
+): number {
   if (unit === "minutes") return instant + amount * MINUTE;
   if (unit === "hours") return instant + amount * 60 * MINUTE;
   const at = local(instant, timeZone);
   if (unit === "months") return instantOf(addMonths(at, amount), timeZone);
+  const day = Date.UTC(at.year, at.month, at.day);
   const moved = new Date(
-    Date.UTC(at.year, at.month, at.day) + amount * (unit === "weeks" ? 7 : 1) * DAY,
+    unit === "business_days"
+      ? addWorkDays(day, amount, workDays)
+      : day + amount * (unit === "weeks" ? 7 : 1) * DAY,
   );
   return instantOf(
     {
@@ -118,6 +148,7 @@ export function nextDateRun(
   value: unknown,
   from: number,
   timeZone: string,
+  workDays?: WorkDays,
 ): number | null {
   const base = fieldInstant(value, timeZone, trigger.time);
   if (base === null) return null;
@@ -128,6 +159,7 @@ export function nextDateRun(
       sign * trigger.amount,
       trigger.unit,
       timeZone,
+      workDays,
     );
   const first = due(0);
   if (first >= from) return first;

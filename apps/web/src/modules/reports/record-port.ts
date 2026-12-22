@@ -5,9 +5,19 @@ import {
   linksTo,
   relatedField,
   reportModules,
+  splitPath,
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
-import type { FieldDefinition, RecordReader, RecordService } from "@crm/core/records";
+import {
+  CURRENCY_FIELD,
+  EXCHANGE_RATE_FIELD,
+  type FieldDefinition,
+  homeAmount,
+  type RecordData,
+  type RecordReader,
+  type RecordService,
+  recordCurrency,
+} from "@crm/core/records";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { computeReport } from "./engine";
 import { flatRows, joinPart, readJoinedRows, repeatsNumbers, withPlainDays } from "./join";
@@ -108,6 +118,23 @@ export async function executeReport(
         .map((field) => field.apiName),
     ),
   ];
+  // Amounts are read with the currency and rate of the record they stand in.
+  const beside = (path: string, name: string) =>
+    path.slice(0, path.length - splitPath(path).field.length) + name;
+  const moneyPaths = new Set(
+    paths.filter((path) => {
+      const field = visible.get(path);
+      const own = visible.get(beside(path, CURRENCY_FIELD));
+      return field?.dataType === "currency" && isReportNumber(field) && own && !own.custom;
+    }),
+  );
+  for (const path of moneyPaths)
+    for (const name of [beside(path, CURRENCY_FIELD), beside(path, EXCHANGE_RATE_FIELD)])
+      if (!paths.includes(name)) paths.push(name);
+  const moneyOf = (record: RecordData, path: string) => ({
+    [CURRENCY_FIELD]: record.fields[beside(path, CURRENCY_FIELD)] ?? null,
+    [EXCHANGE_RATE_FIELD]: record.fields[beside(path, EXCHANGE_RATE_FIELD)] ?? null,
+  });
   const keep = readyMade?.keep;
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;
@@ -139,6 +166,12 @@ export async function executeReport(
     sort: sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null,
     ownerNames,
     timeZone,
+    amount: (record, path) => {
+      const value = record.fields[path];
+      return moneyPaths.has(path) && typeof value === "number"
+        ? homeAmount(moneyOf(record, path), value)
+        : value;
+    },
   });
   const shownNumbers = [
     ...columns.map((column) => column.field),
@@ -165,6 +198,15 @@ export async function executeReport(
         ...columns.map((column) => record.fields[column.field?.apiName ?? ""] ?? null),
         ...(readyMade?.untracked ?? []).map(() => null),
       ],
+      ...(moneyPaths.size
+        ? {
+            currencies: columns.map(({ field }) =>
+              field && moneyPaths.has(field.apiName)
+                ? (recordCurrency(moneyOf(record, field.apiName)) ?? null)
+                : null,
+            ),
+          }
+        : {}),
     })),
     rowCount: records.length,
     groups,

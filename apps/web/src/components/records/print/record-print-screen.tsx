@@ -8,6 +8,7 @@ import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint, isPrintedDocument } from "./inventory-record-print";
 import { PrintToolbar } from "./print-toolbar";
@@ -92,7 +93,7 @@ export function RecordPrintScreen({
                       field={entry.field}
                       value={entry.value}
                       ownerNames={ownerNames}
-                      format={orgFormat}
+                      format={recordFormat(orgFormat, record.fields)}
                       auditTimestamp={entry.auditTimestamp}
                       orgSlug={orgSlug}
                     />

@@ -2,8 +2,11 @@ import { AccessDenied } from "@/components/shell/access-denied";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { canViewFeature } from "@/lib/access/settings-gate";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { AdsSummaryReportScreen } from "@/modules/ads/ads-summary-report-screen";
+
+export const generateMetadata = titleMetadata("modules.adsSummary.title");
 
 export default async function AdsSummaryReportPage({
   params,

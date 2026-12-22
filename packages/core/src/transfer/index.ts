@@ -5,6 +5,7 @@ export { createTransferService, DEFAULT_TRANSFER_LIMITS } from "./service";
 export type {
   Actor,
   Charset,
+  CsvDelimiter,
   ExportJob,
   ExportRequest,
   FieldMapping,

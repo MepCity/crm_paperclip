@@ -125,5 +125,15 @@
   "priceBook": "Price Book",
   "salesOrder": "Sales Order",
   "purchaseOrder": "Purchase Order",
-  "taxes": "Taxes"
+  "taxes": "Taxes",
+  "remindersWindow": {
+    "title": "Reminders",
+    "minimise": "Minimise",
+    "expand": "Expand",
+    "close": "Close",
+    "dismiss": "Dismiss",
+    "dismissNamed": "Dismiss {title}",
+    "empty": "No reminders are due.",
+    "dismissFailed": "The reminder could not be dismissed. Try again."
+  }
 }

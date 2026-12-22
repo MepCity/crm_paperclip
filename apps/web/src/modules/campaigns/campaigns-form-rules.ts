@@ -40,6 +40,8 @@ export const campaignsFormRules: FormRules = {
   currency: "Expected_Revenue",
   currencies: ["Expected_Revenue", "Budgeted_Cost", "Actual_Cost"],
   searchablePicklists: ["Type"],
+  // A5-26: a campaign cannot end before it starts (also refused by the server).
+  ranges: [{ start: "Start_Date", end: "End_Date" }],
   omitted: ["Connected_To__s", "Parent_Campaign", ...CAMPAIGNS_FORM_SYSTEM_FIELDS],
   defaultValues: buildCampaignsFormDefaults,
 };

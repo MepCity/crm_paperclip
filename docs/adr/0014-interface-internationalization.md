@@ -24,7 +24,7 @@ Repository inputs:
 - [ADR 0003](0003-ui-foundations.md): current English interface baseline.
   This proposal supersedes its English-only interface policy when accepted.
 - [ADR 0011](0011-customization-metadata.md), section 5, board decision 7:
-  organization number/date formatting only for now; personal overrides later.
+  organization number/date formatting is the default; Personal Settings override it.
 - [Personal locale research](../../research/specs/customization-personal-locale.md)
   establishes distinct Language, Country Locale, date/time and number rows in
   text/ARIA, with explicit visual and write-behaviour limits.
@@ -202,13 +202,12 @@ uses UI language but keeps the organization time zone and a fixed `now` for
 SSR/hydration. Phrase-specific dates such as overdue text use ICU messages with
 computed day counts; do not split “Late by N days” into fragments.
 
-Country Locale and personal number/date/time-zone rows do not become overrides
-in this work. No language switch changes currency codes, exchange rates,
-precision, stored UTC timestamps, ISO date-only values or numeric payloads.
-Default English output stays byte-for-byte compatible where tests assert it.
-A Turkish number/date convention is selected by organization formatting, not
-inferred from Language. This reconciles the umbrella's Turkish-format goal with
-the existing organization-only board policy; changing that policy needs a decision.
+Country Locale and the personal number, date, clock and time-zone rows override the
+organization values for that person only (columns of `users`, `loadUserFormat`).
+No language switch changes them, nor currency codes, exchange rates, precision,
+stored UTC timestamps, ISO date-only values or numeric payloads: a Turkish
+number/date convention is chosen in the format rows, not inferred from Language.
+Work nobody is looking at (scheduled mail, automation) keeps the organization values.
 
 ### 6. Incremental migration and verification contract
 

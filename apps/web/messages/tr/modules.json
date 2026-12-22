@@ -227,7 +227,14 @@
     "attachmentFailed": "Ek kaydedilemedi veya okunamadı. Lütfen tekrar deneyin.",
     "recipientsOf": "{field} alıcıları",
     "noRecipient": "(Alıcı yok)",
-    "noSubject": "(Konu yok)"
+    "noSubject": "(Konu yok)",
+    "noSubjectTitle": "Bu ileti konu olmadan gönderilsin mi?",
+    "noBodyTitle": "Bu ileti metin olmadan gönderilsin mi?",
+    "emptyTitle": "Bu ileti konu ve metin olmadan gönderilsin mi?",
+    "emptyMessage": "Şimdi ekleyebilir ya da iletiyi olduğu gibi gönderebilirsiniz.",
+    "sendAnyway": "Yine de gönder",
+    "signature": "İmza",
+    "noSignature": "İmzasız"
   },
   "calendar": {
     "calendar": "Takvim",
@@ -316,7 +323,10 @@
     "dayItems": "{day} etkinlikleri",
     "noOverdue": "Süresi geçmiş etkinlik yok.",
     "notice": "Takvim bildirimi",
-    "settingsFailed": "Takvim ayarları kaydedilemedi. Yeniden deneyin."
+    "settingsFailed": "Takvim ayarları kaydedilemedi. Yeniden deneyin.",
+    "defaultView": "Varsayılan görünüm",
+    "useBusinessHours": "Kuruluşun çalışma saatlerini kullan",
+    "holiday": "{day} · {name}"
   },
   "setup": {
     "setup": "Ayarlar",
@@ -1039,7 +1049,14 @@
     "private": "Özel",
     "all": "Tümü",
     "active": "Etkin",
-    "inactive": "Etkin Değil"
+    "inactive": "Etkin Değil",
+    "fontUnavailable": "Kullanılamıyor: iletiler yazı tipi olmadan, düz metin olarak gönderilir.",
+    "noMailAccount": "Bağlı posta hesabı yok. Bağlamak için bu CRM'de henüz kurulmamış bir posta sağlayıcısı gerekir.",
+    "fromHelp": "İletiler bu hesaptan gider, yanıtlar da ona gelir.",
+    "sharingUnavailable": "Paylaşım, kişiler kendi posta hesaplarını bağladığında anlam kazanır; bu CRM'de henüz bu yok.",
+    "customUnavailable": "Bu seçim bu CRM'de henüz değiştirilemez.",
+    "accountUnavailable": "Kullanılamıyor: kişisel posta hesabı bağlamak için bu CRM'de kurulu bir posta sağlayıcısı gerekir.",
+    "bookingUnavailable": "Çalışma saatleri ayarlı, ancak randevu sayfaları bu CRM'de henüz kullanılamıyor."
   },
   "templates": {
     "templates": "Şablonlar",
@@ -1165,7 +1182,7 @@
     "validation": "Zorunlu alanları ve filtre değerlerini kontrol edin.",
     "error": "İstek tamamlanamadı. Tekrar deneyin.",
     "unverified": "Doğrulanmamış",
-    "verificationPending": "Doğrulama bekleniyor. Doğrulama e-postası gönderilmedi.",
+    "verificationPending": "Doğrulanmadı. Adres ancak bir e-posta sağlayıcısı bağlandığında doğrulanabilir; bu yüzden ondan e-posta gönderilmez.",
     "builder": "Rapor Oluşturucu",
     "run": "Çalıştır",
     "columns": "Sütunlar",
@@ -1178,7 +1195,8 @@
     "remove": "Kaldır",
     "backToRules": "Atama Kurallarına Dön",
     "noFallback": "Varsayılan alıcı yapılandırılmamış.",
-    "complexFilter": "Bu rapor, bu düzenleyicide değiştirilemeyen iç içe koşullar kullanıyor. Kayıtlı filtreleriniz korunur."
+    "complexFilter": "Bu rapor, bu düzenleyicide değiştirilemeyen iç içe koşullar kullanıyor. Kayıtlı filtreleriniz korunur.",
+    "verified": "Doğrulandı"
   },
   "webforms": {
     "title": "Web Formları",

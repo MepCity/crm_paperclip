@@ -9,8 +9,10 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import { currencySymbol } from "@/lib/records/record-format";
 import type { TaxRates } from "./line-item-model";
 import { formatMoney } from "./money";
+import type { TaxesState } from "./use-taxes";
 
 interface DraftPopupProps<T> {
   label: string;
@@ -80,6 +82,7 @@ export interface DiscountPopupProps extends DiscountChoice {
 /** Discount popup: percent or amount (ADR 0016 §3). */
 export function DiscountPopup({ label, mode, value, ...rest }: DiscountPopupProps) {
   const t = useUiTranslations();
+  const unit = currencySymbol(useFormat());
   return (
     <DraftPopup<DiscountChoice> label={label} value={{ mode, value }} {...rest}>
       {(draft, setDraft) => (
@@ -99,7 +102,7 @@ export function DiscountPopup({ label, mode, value, ...rest }: DiscountPopupProp
                 />
                 {option === "percent"
                   ? t("recordUi.lineItems.percent")
-                  : t("recordUi.lineItems.amountTl")}
+                  : t("recordUi.lineItems.amountIn", { unit })}
               </label>
             ))}
           </div>
@@ -124,6 +127,8 @@ export interface TaxPopupProps {
   taxes: readonly TaxDefinition[];
   /** Rates of the stored document; they stay as they are when a rate changes later. */
   rates?: TaxRates;
+  /** Whether `taxes` is the real list already. */
+  state?: TaxesState;
   amount: number | null;
   disabled?: boolean;
   /** A line's product (`null` before one is chosen); leave out for the document tax. */
@@ -141,6 +146,7 @@ export function TaxPopup({
   product,
   taxes,
   rates,
+  state = "ready",
   onChange,
   ...rest
 }: TaxPopupProps) {
@@ -157,6 +163,7 @@ export function TaxPopup({
           selected={selected}
           taxes={taxes}
           rates={rates}
+          state={state}
           draft={draft}
           setDraft={setDraft}
         />
@@ -192,6 +199,7 @@ function TaxChoices({
   selected,
   taxes,
   rates,
+  state,
   draft,
   setDraft,
 }: {
@@ -199,13 +207,17 @@ function TaxChoices({
   selected: readonly string[];
   taxes: readonly TaxDefinition[];
   rates?: TaxRates;
+  state: TaxesState;
   draft: readonly string[];
   setDraft: (next: readonly string[]) => void;
 }) {
   const t = useUiTranslations();
   const allowed = useProductTaxes(product?.id, taxes);
   const perLine = product !== undefined;
-  if (perLine && allowed === null) return <p className="line-items__menu-note">…</p>;
+  if (state === "failed")
+    return <p className="line-items__menu-note">{t("recordUi.lineItems.taxesFailed")}</p>;
+  if (state === "loading" || (perLine && allowed === null))
+    return <p className="line-items__menu-note">…</p>;
   const offered = [
     ...taxes,
     // A tax that was removed since stays on the documents that used it.

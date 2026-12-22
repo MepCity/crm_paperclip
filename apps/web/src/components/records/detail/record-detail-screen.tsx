@@ -59,10 +59,12 @@ import {
   useUsers,
   useViews,
 } from "@/lib/api/client/hooks";
+import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
 import { coordinatesText } from "@/lib/records/composite-address";
+import { recordFormat } from "@/lib/records/record-format";
 import {
   type RecordListContext,
   readRecordListContext,
@@ -71,6 +73,10 @@ import {
 } from "@/lib/records/record-list-context";
 import { recordNeighborsOnPage } from "@/lib/records/record-neighbors";
 import { openActivityCreate } from "@/modules/activity-add-new";
+import {
+  RecordApprovalNotice,
+  useRecordApproval,
+} from "@/modules/approvals/record-approval-notice";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
@@ -170,7 +176,7 @@ export function RecordDetailScreen({
   const t = useUiTranslations();
   const recordLabel = useRecordLabel();
   const adapter = useMetadataDisplayAdapter();
-  const orgFormat = useFormat();
+  const baseFormat = useFormat();
   const moduleApiName = definition.apiName;
   const rules = definition.detail;
   const StatusSection = rules.statusRibbon?.component;
@@ -197,10 +203,12 @@ export function RecordDetailScreen({
   const [seriesBusy, setSeriesBusy] = useState(false);
   const convertDocument = useConvertDocument(moduleApiName, recordId);
   const convertTargets = useConversionTargets(moduleApiName, recordId);
+  const recordService = useOptionalClientRecordService();
   const listContext = useModuleListContext(orgSlug, moduleApiName);
   const viewsQueryEnabled = listContext === null;
   const moduleQuery = useModule(moduleApiName);
   const recordQuery = useRecord(moduleApiName, recordId);
+  const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -344,6 +352,7 @@ export function RecordDetailScreen({
   const module = moduleQuery.data;
   const record = recordQuery.data;
   if (!module || !record) return <RecordLoadingShell definition={definition} />;
+  const orgFormat = recordFormat(baseFormat, record.fields);
 
   const orderedIds =
     listContext?.recordIds ?? fallbackList.data?.records.map((row) => row.id) ?? [];
@@ -431,8 +440,16 @@ export function RecordDetailScreen({
   // ADR 0017 §8: profile ∧ `$access`; hidden, not disabled. No provider = nothing gated.
   const moduleFlags = permissions?.modules[moduleApiName];
   const recordAccess = (displayRecord as { $access?: RecordAccess }).$access;
-  const canEdit = (moduleFlags?.edit ?? true) && recordAllows(recordAccess, "edit");
-  const canDelete = (moduleFlags?.delete ?? true) && recordAllows(recordAccess, "delete");
+  // ADR 0018 §5: a pending approval leaves edit to approvers and administrators, delete to
+  // administrators; the controls the lock would refuse are not offered.
+  const canEdit =
+    (moduleFlags?.edit ?? true) &&
+    recordAllows(recordAccess, "edit") &&
+    (approval?.canEdit ?? true);
+  const canDelete =
+    (moduleFlags?.delete ?? true) &&
+    recordAllows(recordAccess, "delete") &&
+    (approval?.canDelete ?? true);
   const canCreate = moduleFlags?.create ?? true;
   const canChangeOwner = (moduleFlags?.changeOwner ?? true) && canEdit;
   const canConvert = (moduleFlags?.convert ?? true) && canEdit;
@@ -495,6 +512,7 @@ export function RecordDetailScreen({
               : null
           }
         >
+          {approval ? <RecordApprovalNotice approval={approval} /> : null}
           {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
           {statusField && StatusSection ? (
             <StatusSection
@@ -503,6 +521,7 @@ export function RecordDetailScreen({
               field={statusField}
               value={displayStatus}
               onValueChange={setStatusOverride}
+              readOnly={!canEdit}
             />
           ) : null}
           <InlineEditProvider
@@ -647,6 +666,17 @@ export function RecordDetailScreen({
           title={headerConfirm.title}
           message={headerConfirm.message}
           confirmLabel={headerConfirm.confirmLabel}
+          details={
+            headerConfirm.links?.length ? (
+              <ul className="mb-(--size-confirm-dialog-message-actions-gap) text-md">
+                {headerConfirm.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : undefined
+          }
           cancelLabel={t("common.actions.close")}
           busy={headerConfirmBusy}
           errorMessage={headerConfirmError}
@@ -752,6 +782,9 @@ export function RecordDetailScreen({
                   },
                   convertTo: (target) => convertDocument.mutateAsync(target),
                   convertTargets,
+                  findRecords: recordService
+                    ? async (module, query) => (await recordService.list(module, query)).records
+                    : undefined,
                 })
               : [
                   ...(rules.headerCommands ?? []),

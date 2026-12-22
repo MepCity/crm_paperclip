@@ -2,7 +2,7 @@
 
 import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@crm/core/records";
-import { lookupTargetModules } from "@crm/core/records";
+import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -33,6 +33,7 @@ import {
   dateTimePartsToIso,
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
+import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import {
   cloneLineItems,
   headerFromValues,
@@ -73,6 +74,7 @@ import {
   normalizeFormValue,
   numberEntry,
   resolveFormRules,
+  shiftedRangeEnds,
   stageProbabilityWrite,
   textValue,
 } from "./form-model";
@@ -89,6 +91,7 @@ import {
 } from "./record-form-inventory-chrome";
 import { RecordFormShell } from "./record-form-shell";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
+import { type LeaveRequest, useLeaveGuard } from "./use-leave-guard";
 
 type FormIntent = "create" | "edit" | "clone";
 
@@ -126,9 +129,6 @@ function addressParentForField(
 /** Rows of products; the ranges of a price book are also rows, but not lines of a document. */
 const hasProductLines = (field: FieldDefinition) =>
   field.dataType === "subform" && field.apiName !== PRICE_RANGES_FIELD;
-
-const isEmptyValue = (value: unknown) =>
-  value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length);
 
 function RecordNotFound() {
   const t = useUiTranslations();
@@ -324,6 +324,8 @@ function LoadedRecordForm({
         ? { ...baseline, ...config.editIntent.set }
         : baseline,
   );
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const dynamic = rules.dynamic?.(values);
   const isHidden = (apiName: string) => dynamic?.hidden?.includes(apiName) ?? false;
   const isRequired = (field: FieldDefinition) =>
@@ -337,12 +339,14 @@ function LoadedRecordForm({
   const [schemaChanged, setSchemaChanged] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [unsavedOpen, setUnsavedOpen] = useState(false);
+  const [leaveRequest, setLeaveRequest] = useState<LeaveRequest | null>(null);
+  const leaving = useRef(false);
   const [dirtyBaseline, setDirtyBaseline] = useState(() => ({ ...values }));
   const rootRef = useRef<HTMLDivElement>(null);
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const writeInFlight = useRef(false);
   const errorFocusPending = useRef(false);
+  const recordService = useOptionalClientRecordService();
   const create = useCreateRecord(config.module, intent === "clone" ? sourceRecord?.id : undefined);
   const update = useUpdateRecord(config.module);
   const saving = create.isPending || update.isPending;
@@ -470,6 +474,7 @@ function LoadedRecordForm({
       field && normalizeFormValue(field, value) === null ? (dependentClears[name] ?? []) : [];
     const writes: Record<string, FieldValue> = { [name]: value };
     for (const dependent of clears) writes[dependent] = null;
+    Object.assign(writes, shiftedRangeEnds(rules.ranges, name, value, values));
     const probability = stageProbabilityWrite(rules, metadata, name, value);
     if (probability) writes[probability.field] = probability.value;
     const allDay = rules.allDay;
@@ -493,41 +498,91 @@ function LoadedRecordForm({
       for (const key of Object.keys(writes)) delete next[key];
       return next;
     });
-    void autofill(name, value);
+    void fillFromLookup(name, value);
   }
 
-  const service = useOptionalClientRecordService();
+  /** Whether nothing was entered in a field yet, product lines and their totals included. */
+  function isUnfilled(name: string, current: FieldValue | undefined): boolean {
+    if (name === itemsField)
+      return !rowsFromValue(current, orgFormat).some((row) => row.product || row.listPrice);
+    if (LINE_ITEM_HEADER_FIELDS.includes(name) || LINE_ITEM_EXTRA_FIELDS.includes(name))
+      return !current || (Array.isArray(current) && current.length === 0);
+    const field = byName.get(name);
+    return field !== undefined && normalizeFormValue(field, current) === null;
+  }
+
   /** Counts the times the lines were replaced from outside their editor, which then starts over. */
   const [linesVersion, setLinesVersion] = useState(0);
-  /** Fills what the chosen record offers; `onlyEmpty` leaves every filled field as it is. */
-  async function autofill(name: string, value: FieldValue, onlyEmpty = false) {
-    const fill = rules.autofill?.[name];
-    const ref = value as { module?: string; id?: string } | null;
-    if (!fill || !service || typeof ref !== "object" || !ref?.module || !ref.id) return;
-    const chosen = await service.get(ref.module, ref.id).catch(() => null);
-    if (!chosen) return;
-    const offered = Object.entries(fill(chosen)).filter(([field, next]) => {
-      if (isEmptyValue(next)) return false;
-      if (typeof next === "object" && next && "id" in next && isRestrictedId(next.id)) return false;
-      return byName.has(field) || LINE_ITEM_EXTRA_FIELDS.includes(field);
-    }) as [string, FieldValue][];
-    if (!offered.length) return;
-    setValues((previous) => {
-      // The answer of an earlier choice does not count any more.
-      if ((previous[name] as { id?: string } | null)?.id !== ref.id) return previous;
-      const writes = offered.filter(([field]) => !onlyEmpty || isEmptyValue(previous[field]));
-      return { ...previous, ...Object.fromEntries(writes) };
+  /** The label of the lookup whose record could not be read, so that nothing was filled from it. */
+  const [failedFill, setFailedFill] = useState<string | null>(null);
+
+  /** Fills fields from the record just picked, as `lookupFills` and `replacingFills` say. */
+  async function fillFromLookup(name: string, value: FieldValue, opening = false, depth = 0) {
+    const fill = rules.lookupFills?.[name];
+    if (!fill || !recordService || depth > 2) return;
+    if (depth === 0) setFailedFill(null);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+    const ref = value as { id?: unknown; module?: unknown };
+    if (typeof ref.id !== "string" || typeof ref.module !== "string") return;
+    if (isRestrictedId(ref.id)) return;
+    const picked = await recordService.get(ref.module, ref.id).catch(() => null);
+    const latest = valuesRef.current;
+    // The pick may have changed while the record loaded; a stale answer fills nothing.
+    // A chained fill (Deal → Account → address) may run before the first fill has rendered.
+    const currentId = (latest[name] as { id?: unknown } | null | undefined)?.id;
+    if (currentId !== ref.id && !(depth > 0 && currentId === undefined)) return;
+    if (!picked) {
+      setFailedFill(labelsByField.get(name) ?? byName.get(name)?.label ?? name);
+      return;
+    }
+    const replacing = !opening && Boolean(rules.replacingFills?.includes(name));
+    const known = (key: string) => byName.has(key) || LINE_ITEM_EXTRA_FIELDS.includes(key);
+    const offered = Object.entries(fill(picked)).filter(
+      ([key, next]) =>
+        next !== undefined &&
+        known(key) &&
+        !(typeof next === "object" && next && "id" in next && isRestrictedId(next.id)),
+    ) as [string, FieldValue][];
+    // Taxes, discount and adjustment belong to the lines they come with.
+    const withLines = offered.some(([key]) => key === itemsField);
+    const select = (current: Readonly<Record<string, FieldValue | undefined>>) => {
+      if (replacing) return offered;
+      const keepLines =
+        withLines && itemsField !== undefined && !isUnfilled(itemsField, current[itemsField]);
+      return offered.filter(
+        ([key, next]) =>
+          next !== null &&
+          next !== "" &&
+          isUnfilled(key, current[key]) &&
+          !(
+            keepLines &&
+            (LINE_ITEM_HEADER_FIELDS.includes(key) || LINE_ITEM_EXTRA_FIELDS.includes(key))
+          ),
+      );
+    };
+    const filled = select(latest);
+    if (!filled.length) return;
+    setValues((previous) => ({ ...previous, ...Object.fromEntries(select(previous)) }));
+    setErrors((previous) => {
+      const next = { ...previous };
+      for (const key of Object.keys(next))
+        if (filled.some(([field]) => key === field || key.startsWith(`${field}[`)))
+          delete next[key];
+      return next;
     });
-    if (itemsField && offered.some(([field]) => field === itemsField))
-      setLinesVersion((version) => version + 1);
+    if (filled.some(([key]) => key === itemsField)) setLinesVersion((version) => version + 1);
+    // What the form filled on its own while opening is no change of the user's.
+    if (opening) setDirtyBaseline((previous) => ({ ...previous, ...Object.fromEntries(filled) }));
+    if (!replacing)
+      for (const [key, next] of filled) void fillFromLookup(key, next, opening, depth + 1);
   }
   // A create form opened from a record names it already: that counts as choosing it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the form opens
   useEffect(() => {
     if (intent !== "create") return;
-    for (const name of Object.keys(rules.autofill ?? {})) {
+    for (const name of Object.keys(rules.lookupFills ?? {})) {
       const value = config.createPrefill?.[name];
-      if (value) void autofill(name, value, true);
+      if (value) void fillFromLookup(name, value, true);
     }
   }, []);
 
@@ -589,12 +644,32 @@ function LoadedRecordForm({
     return !formValuesEqual(fields, values, dirtyBaseline);
   }
 
+  const leaveGuard = useLeaveGuard({
+    isDirty: () => !saving && !writeInFlight.current && isDirty(),
+    ask: (request) => {
+      leaving.current = false;
+      setLeaveRequest(request);
+    },
+    navigate: config.navigate,
+  });
+  const dirtyNow = isDirty();
+  const armLeaveGuard = leaveGuard.arm;
+  useEffect(() => {
+    if (dirtyNow) armLeaveGuard();
+  }, [dirtyNow, armLeaveGuard]);
+
+  /** Navigates away on the form's own behalf, after dropping the Back-button guard entry. */
+  function leaveTo(path: string) {
+    void leaveGuard.release().then(() => config.navigate(path));
+  }
+
   function requestCancel() {
     if (!isDirty()) {
-      config.navigate(config.paths.cancel);
+      leaveTo(config.paths.cancel);
       return;
     }
-    setUnsavedOpen(true);
+    leaving.current = false;
+    setLeaveRequest({ leave: () => leaveTo(config.paths.cancel), stay: () => {} });
   }
 
   async function refreshFields() {
@@ -641,6 +716,7 @@ function LoadedRecordForm({
     }
     setErrors({});
     setBannerMessage(null);
+    setFailedFill(null);
     try {
       const payload = formPayload(
         fields.filter((field) => !isHidden(field.apiName)),
@@ -663,17 +739,15 @@ function LoadedRecordForm({
         }
       }
       if (andNew && rules.followUp && config.paths.createIn) {
-        config.navigate(
-          config.paths.createIn(rules.followUp.module, rules.followUp.params(values)),
-        );
+        leaveTo(config.paths.createIn(rules.followUp.module, rules.followUp.params(values)));
       } else if (andNew) {
         const next = emptyValues();
         setValues(next);
         setLookupModules({});
         setLinesVersion((version) => version + 1);
         setDirtyBaseline({ ...next });
-        config.navigate(config.paths.create);
-      } else config.navigate(config.paths.detail(saved.id));
+        leaveTo(config.paths.create);
+      } else leaveTo(config.paths.detail(saved.id));
     } catch (error) {
       if (isAppError(error) && error.code === "unauthenticated") return;
       const fieldMessages = formSaveFieldErrors(error);
@@ -881,7 +955,7 @@ function LoadedRecordForm({
           variant={config.variant}
           lookupModule={lookupModule}
           suppressPolymorphicPrefix={rules.suppressLookupPrefix?.includes(field.apiName)}
-          field={{ ...field, label }}
+          field={{ ...activeCurrencies(field, orgFormat, values[field.apiName]), label }}
           value={isState && emptyCountry ? null : (values[field.apiName] ?? null)}
           onChange={(next) => change(field.apiName, next)}
           errorMessage={errors[field.apiName]}
@@ -913,8 +987,10 @@ function LoadedRecordForm({
           participantModules={rules.participantModules?.[field.apiName]}
           laterModule={rules.laterModuleFields?.[field.apiName]}
           currencyPrefix={
-            field.apiName === rules.currency || rules.currencies?.includes(field.apiName)
-              ? config.currencyPrefix
+            field.apiName === rules.currency ||
+            rules.currencies?.includes(field.apiName) ||
+            values[CURRENCY_FIELD]
+              ? (recordCurrencySymbol(orgFormat, values) ?? config.currencyPrefix)
               : undefined
           }
           currencyHelp={rules.currencyHelp?.[field.apiName]}
@@ -1005,7 +1081,9 @@ function LoadedRecordForm({
           save: t("common.actions.save"),
         }}
         errorBanner={
-          bannerMessage ? (
+          failedFill !== null && !bannerMessage ? (
+            <FormErrorBanner>{t("records.form.fillFailed", { field: failedFill })}</FormErrorBanner>
+          ) : bannerMessage ? (
             <FormErrorBanner>
               {bannerMessage}
               {schemaChanged ? (
@@ -1150,11 +1228,18 @@ function LoadedRecordForm({
         ) : null}
       </RecordFormShell>
       <UnsavedChangesDialog
-        isOpen={unsavedOpen}
-        onOpenChange={setUnsavedOpen}
+        isOpen={leaveRequest !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          const request = leaveRequest;
+          setLeaveRequest(null);
+          if (request && !leaving.current) request.stay();
+        }}
         onLeave={() => {
-          setUnsavedOpen(false);
-          config.navigate(config.paths.cancel);
+          const request = leaveRequest;
+          leaving.current = true;
+          setLeaveRequest(null);
+          request?.leave();
         }}
       />
       {seriesQuestion ? (

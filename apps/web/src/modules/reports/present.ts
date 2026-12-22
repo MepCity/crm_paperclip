@@ -120,7 +120,12 @@ export function createReportPresenter(
       : label;
   };
 
-  function cell(path: FieldDefinition | null, value: FieldValue): string {
+  function cell(
+    path: FieldDefinition | null,
+    value: FieldValue,
+    /** Of the record, when it is not the home currency. */
+    currency?: string | null,
+  ): string {
     if (!path || value === null || value === undefined || value === "") return "";
     const { module, field } = locate(path);
     if (typeof value === "boolean") return t(value ? "reports.yes" : "reports.no");
@@ -131,7 +136,12 @@ export function createReportPresenter(
       value,
       result.ownerNames,
       format,
-      { dateOnly: isDay(value), ...(result.currency ? { currencyCode: result.currency } : {}) },
+      {
+        dateOnly: isDay(value),
+        ...(currency || result.currency
+          ? { currencyCode: currency ?? result.currency ?? undefined }
+          : {}),
+      },
     );
     if (shown.kind === "empty") return "";
     if (shown.kind === "link") return shown.link.text;
@@ -203,8 +213,14 @@ export function exportRows(
   layout: ExportLayout,
   words: { recordCount: string; subtotal: string; total: string },
 ): XlsxRow[] {
-  const typed = (field: FieldDefinition | null, value: FieldValue): XlsxCell => {
+  const typed = (
+    field: FieldDefinition | null,
+    value: FieldValue,
+    currency?: string | null,
+  ): XlsxCell => {
     if (!field || value === null || value === undefined || value === "") return null;
+    // As a bare number it would be taken for the currency of the column and added up with it.
+    if (currency && currency !== result.currency) return presenter.cell(field, value, currency);
     if (typeof value === "number") return value;
     if (typeof value === "string" && field.dataType === "date") return { date: value };
     if (typeof value === "string" && field.dataType === "datetime") {
@@ -217,7 +233,9 @@ export function exportRows(
   };
   const columns = result.columns.map(presenter.columnLabel);
   const cells = (row: ReportRow) =>
-    row.values.map((value, index) => typed(result.columns[index]?.field ?? null, value));
+    row.values.map((value, index) =>
+      typed(result.columns[index]?.field ?? null, value, row.currencies?.[index]),
+    );
   const levels = result.grouping.map(presenter.groupingLabel);
   if (layout === "details") {
     // Every line names its groups, so the file can be sorted or pivoted on its own.

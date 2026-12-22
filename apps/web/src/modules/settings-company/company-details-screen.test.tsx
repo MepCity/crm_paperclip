@@ -136,4 +136,59 @@ describe("CompanyDetailsScreen", () => {
     expect(onSaveTimeZone).toHaveBeenLastCalledWith("America/New_York");
     expect(refresh).toHaveBeenCalledTimes(1);
   });
+
+  it("shows the stored organization and saves its details through the server (A6-10)", async () => {
+    const user = userEvent.setup();
+    const onSaveDetails = vi.fn(async () => ({ status: "success" as const }));
+    render(
+      <CompanyDetailsScreen
+        orgSlug="first"
+        timeZone="Europe/Istanbul"
+        onSaveTimeZone={async () => ({ status: "success" })}
+        details={{
+          ...fixtureCompanyDetails,
+          name: "First Ltd",
+          displayId: "org-1",
+          email: null,
+          accessUrl: "https://crm.local/crm/first/",
+        }}
+        onSaveDetails={onSaveDetails}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "First Ltd" })).toBeDefined();
+    expect(screen.queryByText("Example Company")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit organization details" }));
+    const name = screen.getByRole("textbox", { name: "Company Name" });
+    await user.clear(name);
+    await user.type(name, "First Group");
+    await user.type(screen.getByRole("textbox", { name: "Email" }), "office@first.example");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(onSaveDetails).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "First Group", email: "office@first.example" }),
+      ),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("keeps the editor open with the server's field messages", async () => {
+    const user = userEvent.setup();
+    render(
+      <CompanyDetailsScreen
+        orgSlug="first"
+        timeZone="Europe/Istanbul"
+        onSaveTimeZone={async () => ({ status: "success" })}
+        details={fixtureCompanyDetails}
+        onSaveDetails={async () => ({
+          status: "error",
+          message: "Check the highlighted fields.",
+          fieldErrors: { email: ["Enter a valid email address."] },
+        })}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit organization details" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter a valid email address.")).toBeDefined();
+    expect(screen.getByRole("alert").textContent).toBe("Check the highlighted fields.");
+  });
 });

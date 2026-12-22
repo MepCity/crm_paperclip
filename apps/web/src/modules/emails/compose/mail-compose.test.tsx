@@ -5,7 +5,12 @@ import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-po
 import { render } from "@/test/render";
 import { createMemoryDraftsPort, type MailDraftsPort } from "./drafts-port";
 import { MailCompose } from "./mail-compose";
-import { type ComposeMailbox, fixtureComposeMailboxes, type MailComposePort } from "./port";
+import {
+  type ComposeMailbox,
+  type ComposeSignature,
+  fixtureComposeMailboxes,
+  type MailComposePort,
+} from "./port";
 
 afterEach(cleanup);
 function setup(
@@ -16,6 +21,7 @@ function setup(
     draftId?: string;
     record?: { module: string; id: string };
     templates?: ReturnType<typeof createFixtureTemplatesPort>;
+    signatures?: () => Promise<ComposeSignature[]>;
   } = {},
 ) {
   const onClose = vi.fn();
@@ -42,6 +48,11 @@ function fill(label: string, value: string) {
   }
 }
 const message = () => screen.getByRole("textbox", { name: "Message" });
+/** Tests about other rules send a complete message, so no empty-message question comes. */
+function fillSubjectAndText() {
+  fill("Subject", "A subject");
+  fill("Message", "A body");
+}
 
 test("parses named recipients into removable chips and sends To, Cc, Bcc and body", async () => {
   const { port, onSent, onClose } = setup();
@@ -121,6 +132,7 @@ test("locks while sending and preserves the intent key when retrying a failure",
     .mockResolvedValue({ id: "retry" });
   const { onClose } = setup({ send });
   fill("To", "person@example.com");
+  fillSubjectAndText();
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect(screen.getByRole("textbox", { name: "To" }).hasAttribute("disabled")).toBe(true);
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -196,6 +208,7 @@ test("closing an untouched window stores nothing", async () => {
 test("accepts the attachment boundary and includes metadata in the send input", async () => {
   const { port } = setup();
   fill("To", "person@example.com");
+  fillSubjectAndText();
   const attachment = new File(["synthetic"], "boundary.txt", { type: "text/plain" });
   Object.defineProperty(attachment, "size", { value: 20 * 1024 * 1024 });
   fireEvent.change(screen.getByLabelText("Attach files", { selector: "input" }), {
@@ -244,6 +257,7 @@ test("HTTP compose retains content and window key after failure, then closes on 
     .mockResolvedValueOnce({ data: { id: "http-message", status: "queued", scheduledAt: null } });
   const { onSent, onClose } = setup(createHttpComposePort("demo", fetcher));
   fill("To", "person@example.com");
+  fill("Subject", "First subject");
   fill("Message", "Retain this body");
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await screen.findByText(/^Unable to send your message/);
@@ -279,6 +293,7 @@ test("existing fixture mounts use HTTP in organization routes", async () => {
   try {
     setup(fixtureComposePort);
     fill("To", "person@example.com");
+    fillSubjectAndText();
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const sent = () =>
       fetch.mock.calls.filter(([path]) => String(path).endsWith("/crm/v2.2/mail/messages"));
@@ -295,6 +310,7 @@ test("without a mail account it says so, keeps the draft and never reports succe
   const { onSent, onClose, drafts } = setup({ send }, { mailboxes: [] });
   expect(screen.getByText(/No mail account is connected, so this message cannot/)).toBeTruthy();
   fill("To", "person@example.com");
+  fillSubjectAndText();
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Not sent: no mail account is connected. The message is kept in Drafts.",
@@ -344,4 +360,69 @@ test("Enter in an address or subject box does not submit the message", () => {
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Enter" }),
   ).toBe(true);
   expect(port.send).not.toHaveBeenCalled();
+});
+
+test("asks before sending without a subject or text, and sends only when told to (A5-12)", async () => {
+  const { port, onSent } = setup();
+  fill("To", "person@example.com");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const empty = await screen.findByRole("alertdialog");
+  expect(within(empty).getByText("Send this message without a subject and text?")).toBeTruthy();
+  fireEvent.click(within(empty).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(port.send).not.toHaveBeenCalled();
+
+  fill("Message", "Only a body");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const noSubject = await screen.findByRole("alertdialog");
+  expect(within(noSubject).getByText("Send this message without a subject?")).toBeTruthy();
+  fireEvent.click(within(noSubject).getByRole("button", { name: "Send anyway" }));
+  await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
+  expect(port.send).toHaveBeenCalledWith(
+    expect.objectContaining({ subject: "", body: "Only a body" }),
+  );
+});
+
+test("asks before sending a subject without text", async () => {
+  const { port } = setup();
+  fill("To", "person@example.com");
+  fill("Subject", "Only a subject");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText("Send this message without any text?")).toBeTruthy();
+  expect(port.send).not.toHaveBeenCalled();
+});
+
+const signatures = async (): Promise<ComposeSignature[]> => [
+  { id: "a", name: "Work", bodyHtml: "<b>Ada</b> Sales", isDefault: true },
+  { id: "b", name: "Short", bodyHtml: "A.", isDefault: false },
+];
+
+test("a new message starts with the default signature, which alone is no draft", async () => {
+  const save = vi.fn(createMemoryDraftsPort().save);
+  const { onClose } = setup(undefined, {
+    signatures,
+    drafts: { ...createMemoryDraftsPort(), save },
+  });
+  await waitFor(() => expect(message().textContent).toBe("Ada Sales"));
+  fireEvent.change(screen.getByRole("combobox", { name: "Signature" }), { target: { value: "b" } });
+  expect(message().textContent).toBe("A.");
+  fireEvent.change(screen.getByRole("combobox", { name: "Signature" }), { target: { value: "" } });
+  expect(message().textContent).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(save).not.toHaveBeenCalled();
+});
+
+test("another signature never replaces written words, and a stored draft gets none", async () => {
+  const { drafts, view } = setup(undefined, { signatures });
+  await waitFor(() => expect(message().textContent).toBe("Ada Sales"));
+  fill("Message", "<div>Hello</div>");
+  fireEvent.change(screen.getByRole("combobox", { name: "Signature" }), { target: { value: "b" } });
+  expect(message().textContent).toBe("HelloA.");
+  view.unmount();
+  await drafts.save("kept", { to: "", cc: "", bcc: "", subject: "", bodyHtml: "", record: null });
+  setup(undefined, { signatures, drafts, draftId: "kept" });
+  await screen.findByRole("combobox", { name: "Signature" });
+  expect(message().textContent).toBe("");
 });

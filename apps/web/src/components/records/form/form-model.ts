@@ -256,12 +256,22 @@ export interface FormDynamicState {
   required?: Readonly<Record<string, boolean>>;
 }
 
-export type FormAutofill = (chosen: RecordData) => Readonly<Record<string, FieldValue | undefined>>;
-
 export interface FormRules {
   /** Observed free-text suggestion catalogs, scoped by the module form. */
   textSuggestions?: Readonly<Record<string, readonly string[]>>;
   owner: string;
+  /**
+   * Picking a record in this lookup fills other fields from the picked record. Only fields that
+   * are still empty are filled, so nothing the user typed is overwritten.
+   */
+  lookupFills?: Readonly<
+    Record<string, (picked: RecordData) => Readonly<Record<string, FieldValue | undefined>>>
+  >;
+  /**
+   * Lookups of `lookupFills` whose pick also replaces filled fields: an offered `null` clears the
+   * field, `undefined` leaves it. A form that opens with the lookup named still fills only empties.
+   */
+  replacingFills?: readonly string[];
   /**
    * Replaces Save and New: saves, then opens a create form of `module` prefilled with `params`.
    * Provisional (the reference action was never invoked).
@@ -277,11 +287,6 @@ export interface FormRules {
   labelOverrides?: Readonly<Record<string, string>>;
   /** Duration text fields (`MM:SS`) entered as a minutes box and a seconds box. */
   durationFields?: readonly string[];
-  /**
-   * What choosing a record in a lookup fills in. Only values the chosen record has are written:
-   * an empty one never blanks a filled field.
-   */
-  autofill?: Readonly<Record<string, FormAutofill>>;
   /** Visibility and requirement that follow the values typed so far. */
   dynamic?: (values: Readonly<Record<string, FieldValue | undefined>>) => FormDynamicState;
   prefix?: { field: string; prefix: string };
@@ -429,4 +434,36 @@ export function addressRulesList(rules: FormRules): readonly AddressFormRule[] {
 export function addressLabel(field: FieldDefinition, parent: FieldDefinition): string {
   const prefix = `${parent.label} - `;
   return field.label.startsWith(prefix) ? field.label.slice(prefix.length) : field.label;
+}
+
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const HOUR_MS = 3_600_000;
+
+/**
+ * Moving a range's start (From) to or past its end (To) moves the end along and keeps the
+ * duration the range had, so the form never holds an end before its start. Returns the writes.
+ */
+export function shiftedRangeEnds(
+  ranges: readonly { start: string; end: string }[] | undefined,
+  name: string,
+  value: FieldValue,
+  values: Readonly<Record<string, FieldValue | undefined>>,
+): Record<string, FieldValue> {
+  const writes: Record<string, FieldValue> = {};
+  for (const range of ranges ?? []) {
+    if (range.start !== name || typeof value !== "string") continue;
+    const end = values[range.end];
+    const previous = values[range.start];
+    if (typeof end !== "string") continue;
+    const next = Date.parse(value);
+    const last = Date.parse(end);
+    if (!Number.isFinite(next) || !Number.isFinite(last) || next < last) continue;
+    const before = typeof previous === "string" ? Date.parse(previous) : Number.NaN;
+    const dayOnly = DAY_ONLY.test(end);
+    const duration =
+      Number.isFinite(before) && last > before ? last - before : dayOnly ? 0 : HOUR_MS;
+    const moved = new Date(next + duration).toISOString();
+    writes[range.end] = dayOnly ? moved.slice(0, 10) : moved;
+  }
+  return writes;
 }

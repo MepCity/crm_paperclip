@@ -9,6 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { formatFieldValue } from "../field-format";
@@ -313,7 +314,7 @@ export function AdvancedSearchCard({
                       fieldDef,
                       val ?? null,
                       ownerNames,
-                      orgFormat,
+                      recordFormat(orgFormat, record.fields),
                       { orgSlug },
                     );
                     if (formatted.kind === "empty") {

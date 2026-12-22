@@ -80,10 +80,10 @@ export function describeDiscoveryContract(label: string, factory: Factory) {
         Last_Name: "Search Sample",
         Phone: "555901234",
         Email: "marker@example.test",
-        Mailing_Latitude: 123.456,
+        Mailing_Latitude: 23.456,
         Reporting_To: { module: "Contacts", id: target.id },
       });
-      for (const text of ["555901", "MARKER@", "123.4", "lookup marker"]) {
+      for (const text of ["555901", "MARKER@", "23.45", "lookup marker"]) {
         const groups = await service.search({ text, modules: ["Contacts"] });
         expect(groups[0]?.records.map((row) => row.id)).toContain(record.id);
       }

@@ -67,7 +67,8 @@ test.describe("Leads list View Settings", () => {
   }) => {
     const org = await openList(page);
     const rows = page.locator("[data-part=row]");
-    await expect(rows).toHaveCount(10);
+    // Leads opens with 30 per page like the reference's Records Per Page (A4-13).
+    await expect(rows).toHaveCount(30);
 
     // Start away from page 1 so the reset is visible.
     await page.getByLabel("Next").click();
@@ -76,7 +77,7 @@ test.describe("Leads list View Settings", () => {
     const submenu = await openSubmenu(page, "Records Per Page");
     await expect(submenu.getByRole("menuitemradio")).toHaveCount(6);
     await expect(
-      submenu.getByRole("menuitemradio", { name: "10", exact: true }).locator("svg"),
+      submenu.getByRole("menuitemradio", { name: "30", exact: true }).locator("svg"),
     ).toHaveCount(1);
     await expect(
       submenu.getByRole("menuitemradio", { name: "20", exact: true }).locator("svg"),

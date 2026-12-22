@@ -12,10 +12,12 @@ import {
 } from "@/components/records/detail/record-detail-screen";
 import { StageChangeDialog } from "@/components/records/detail/stage-bar";
 import type { StageChangeFormValues } from "@/components/records/detail/stage-bar/types";
-import { useHomeCurrency, useRecordCount, useUpdateRecord } from "@/lib/api/client/hooks";
+import { useRecordCount, useUpdateRecord } from "@/lib/api/client/hooks";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { countQueriesPrefix, listQueriesPrefix } from "@/lib/api/client/query-keys";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
+import { currencySymbol } from "@/lib/records/record-format";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
 import { DealsContactPersonSummary } from "./deals-contact-person-summary";
@@ -70,11 +72,11 @@ export function DealRecordScreen({
   const t = useCrmTranslate();
   const localized = useLocalizedDefinition(definition, dealsDetailTexts);
   const queryClient = useQueryClient();
+  const orgFormat = useFormat();
   const resolvedOrgSlug = useOrgSlug();
   const historyCount = useDealStageHistoryCount(recordId);
   const contactRolesCount = useContactRolesCount(recordId);
   const updateRecord = useUpdateRecord("Deals");
-  const homeCurrency = useHomeCurrency();
 
   const moduleRef = useRef<ModuleMetadata | null>(null);
   const recordRef = useRef<RecordData | null>(null);
@@ -226,7 +228,7 @@ export function DealRecordScreen({
             setVerifyValues(null);
           }}
           isPending={updateRecord.isPending}
-          currencyPrefix={homeCurrency.data?.symbol ?? "TL"}
+          currencyPrefix={currencySymbol(orgFormat, recordRef.current?.fields)}
         />
       ) : null}
       <RecordDetailScreen

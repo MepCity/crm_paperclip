@@ -20,28 +20,31 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 type Stored = Record<string, unknown>;
 type Reference = NonNullable<LineItemInput["Product_Name"]>;
 
+/** The records a row may name, and what they are called. */
+interface Known {
+  has: (id: string) => boolean;
+  name: (id: string) => string | undefined;
+}
+
 /** Validates one reference of a row; `known` also accepts what the document already named. */
-function toReference(
-  ref: unknown,
-  module: string,
-  key: string,
-  known: (id: string) => boolean,
-): Reference | null {
+function toReference(ref: unknown, module: string, key: string, known: Known): Reference | null {
   if (ref === null || ref === undefined) return null;
   if (!isObject(ref) || ref.module !== module || typeof ref.id !== "string")
     throw new ValidationError({ [key]: ["Invalid record reference."] });
-  if (!known(ref.id))
+  if (!known.has(ref.id))
     throw new ValidationError({
       [key]: ["Referenced record does not exist in this organization."],
     });
-  return { module, id: ref.id, ...(typeof ref.name === "string" ? { name: ref.name } : {}) };
+  // The row shows the record's own name; a caller that sends only the id gets it too.
+  const name = known.name(ref.id) ?? (typeof ref.name === "string" ? ref.name : undefined);
+  return { module, id: ref.id, ...(name !== undefined ? { name } : {}) };
 }
 
 function toItem(
   raw: unknown,
   index: number,
   itemsField: string,
-  known: Readonly<Record<"Products" | "Price_Books", (id: string) => boolean>>,
+  known: Readonly<Record<"Products" | "Price_Books", Known>>,
 ): LineItemInput {
   const key = (field: string) => `${itemsField}[${index}].${field}`;
   if (!isObject(raw)) throw new ValidationError({ [itemsField]: ["Invalid line item."] });
@@ -223,16 +226,23 @@ export function lineItemRules(
     const copied = (ctx.copiedLines ??
       (Array.isArray(source) ? source : [])) as readonly StoredLine[];
     const stored = previous ? (previousRows as unknown as StoredLine[]) : copied;
-    const references = (field: string) => new Set(stored.map((row) => referenceId(row, field)));
-    const storedProducts = references("Product_Name");
-    const storedBooks = references("Price_Book_Name");
     // A deleted product or price book keeps its stored reference (dangling-reference read policy).
-    const checked = rows.map((row, index) =>
-      toItem(row, index, itemsField, {
-        Products: (id) => products.has(id) || storedProducts.has(id),
-        Price_Books: (id) => storedBooks.has(id) || ctx.moduleStore("Price_Books").records.has(id),
-      }),
-    );
+    const known = (target: "Products" | "Price_Books", field: string, nameField: string): Known => {
+      const { records } = ctx.moduleStore(target);
+      const kept = new Map(stored.map((row) => [referenceId(row, field), row[field]]));
+      return {
+        has: (id) => records.has(id) || kept.has(id),
+        name: (id) => {
+          const name = records.get(id)?.fields[nameField] ?? (kept.get(id) as Reference)?.name;
+          return typeof name === "string" ? name : undefined;
+        },
+      };
+    };
+    const references = {
+      Products: known("Products", "Product_Name", "Product_Name"),
+      Price_Books: known("Price_Books", "Price_Book_Name", "Price_Book_Name"),
+    };
+    const checked = rows.map((row, index) => toItem(row, index, itemsField, references));
     // A conversion keeps the order of its source, so its rows match one to one.
     const kept = (item: LineItemInput, index: number): readonly StoredLine[] => {
       if (ctx.copiedLines) return copied.slice(index, index + 1);

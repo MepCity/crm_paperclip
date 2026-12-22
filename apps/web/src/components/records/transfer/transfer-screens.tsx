@@ -43,7 +43,8 @@ export function ImportWizardScreen({ module }: { module: TransferModule }) {
   const wizardClient = useMemo<ImportWizardClient>(
     () => ({
       sampleCsvUrl: client.sampleCsvUrl(module),
-      preview: (file, charset) => client.previewImport(module, { file, charset }),
+      preview: (file, charset, delimiter) =>
+        client.previewImport(module, { file, charset, ...(delimiter ? { delimiter } : {}) }),
       run: async (uploadId, settings) => {
         const job = await client.runImport(module, uploadId, settings);
         await queryClient.invalidateQueries({ queryKey: apiKeys.imports(orgSlug) });

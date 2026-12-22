@@ -23,7 +23,11 @@ export async function seedDevAdmin(
     const [user] = await tx
       .insert(schema.users)
       .values({ name: "admin", email: DEV_ADMIN_EMAIL, emailVerified: true })
-      .onConflictDoUpdate({ target: schema.users.email, set: { name: "admin" } })
+      // An existing admin may have typed a name of their own; only the row is needed back.
+      .onConflictDoUpdate({
+        target: schema.users.email,
+        set: { name: sql`${schema.users.name}` },
+      })
       .returning();
     if (!user) throw new Error("Development admin insert returned no row");
     const [account] = await tx

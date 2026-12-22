@@ -12,6 +12,7 @@ import { useRecordCount, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
+import { AccountContactsAssignDialog } from "./account-contacts-assign-dialog";
 import { AccountDealsAssignDialog } from "./account-deals-assign-dialog";
 import { accountsDetailTexts } from "./accounts-detail-texts";
 import {
@@ -67,6 +68,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
   );
   const [hierarchyOpen, setHierarchyOpen] = useState(false);
   const [dealsAssignOpen, setDealsAssignOpen] = useState(false);
+  const [contactsAssignOpen, setContactsAssignOpen] = useState(false);
   const [activeRecord, setActiveRecord] = useState<RecordData | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -87,6 +89,10 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
             openAccountCreateWithParentAccount(props.orgSlug, record, (path) => router.push(path)),
           onCasesNew: () =>
             openCaseCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
+          onContactsAssign: () => {
+            setActiveRecord(record);
+            setContactsAssignOpen(true);
+          },
           onDealsAssign: () => {
             setActiveRecord(record);
             setDealsAssignOpen(true);
@@ -119,6 +125,12 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
         buildRelatedLists={buildRelatedLists}
         linkedContactSummaryPath={contactRecordPath}
       />
+      {contactsAssignOpen ? (
+        <AccountContactsAssignDialog
+          account={{ id: props.recordId, name: accountName }}
+          onClose={() => setContactsAssignOpen(false)}
+        />
+      ) : null}
       {dealsAssignOpen ? (
         <AccountDealsAssignDialog
           isOpen

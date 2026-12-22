@@ -4,7 +4,9 @@ import { formatCurrency, formatDate, formatNumber } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { homeCurrencyCode } from "@/lib/records/record-format";
 import type { ModuleScreenDefinition } from "@/modules/types";
+import { DISCOUNT_FIRST_FIELDS } from "../line-items/line-item-model";
 import { PrintToolbar } from "./print-toolbar";
 import "./print-page.css";
 
@@ -105,6 +107,8 @@ export function InventoryRecordPrint({
     ? DOCUMENTS[definition.apiName]
     : DOCUMENTS.Invoices;
   const fields = record.fields;
+  // Documents are kept in the home currency (ADR 0016 §5).
+  const currency = homeCurrencyCode(orgFormat);
 
   const recordNumber = (fields[document.number] as string | null) ?? undefined;
   const subject = (fields.Subject as string) ?? "";
@@ -127,6 +131,19 @@ export function InventoryRecordPrint({
   const adjustment = (fields.Adjustment as number) ?? 0;
   const grandTotal = (fields.Grand_Total as number) ?? 0;
   const terms = (fields.Terms_and_Conditions as string) ?? "";
+
+  const taxRow = tax > 0 && (
+    <tr key="tax">
+      <td className="text-text-muted">{t("records.print.tax")}</td>
+      <td style={{ textAlign: "right" }}>{formatCurrency(tax, currency, orgFormat)}</td>
+    </tr>
+  );
+  const discountRow = discount > 0 && (
+    <tr key="discount">
+      <td className="text-text-muted">{t("records.print.discount")}</td>
+      <td style={{ textAlign: "right" }}>{formatCurrency(discount, currency, orgFormat)}</td>
+    </tr>
+  );
 
   return (
     <div className="print-page" data-print-kind="inventory">
@@ -218,14 +235,14 @@ export function InventoryRecordPrint({
                 <td>{line.Sequence_Number ?? index + 1}</td>
                 <td>{productName}</td>
                 <td style={{ textAlign: "right" }}>{formatNumber(qty, orgFormat)}</td>
-                <td style={{ textAlign: "right" }}>{formatCurrency(price, "TRY", orgFormat)}</td>
+                <td style={{ textAlign: "right" }}>{formatCurrency(price, currency, orgFormat)}</td>
                 <td style={{ textAlign: "right" }}>
-                  {disc ? formatCurrency(disc, "TRY", orgFormat) : "-"}
+                  {disc ? formatCurrency(disc, currency, orgFormat) : "-"}
                 </td>
                 <td style={{ textAlign: "right" }}>
-                  {lineTax ? formatCurrency(lineTax, "TRY", orgFormat) : "-"}
+                  {lineTax ? formatCurrency(lineTax, currency, orgFormat) : "-"}
                 </td>
-                <td style={{ textAlign: "right" }}>{formatCurrency(total, "TRY", orgFormat)}</td>
+                <td style={{ textAlign: "right" }}>{formatCurrency(total, currency, orgFormat)}</td>
               </tr>
             );
           })}
@@ -237,31 +254,26 @@ export function InventoryRecordPrint({
           <tbody>
             <tr>
               <td className="text-text-muted">{t("records.print.subTotal")}</td>
-              <td style={{ textAlign: "right" }}>{formatCurrency(subTotal, "TRY", orgFormat)}</td>
+              <td style={{ textAlign: "right" }}>
+                {formatCurrency(subTotal, currency, orgFormat)}
+              </td>
             </tr>
-            {discount > 0 && (
-              <tr>
-                <td className="text-text-muted">{t("records.print.discount")}</td>
-                <td style={{ textAlign: "right" }}>{formatCurrency(discount, "TRY", orgFormat)}</td>
-              </tr>
-            )}
-            {tax > 0 && (
-              <tr>
-                <td className="text-text-muted">{t("records.print.tax")}</td>
-                <td style={{ textAlign: "right" }}>{formatCurrency(tax, "TRY", orgFormat)}</td>
-              </tr>
-            )}
+            {DISCOUNT_FIRST_FIELDS.includes(document.items)
+              ? [discountRow, taxRow]
+              : [taxRow, discountRow]}
             {adjustment !== 0 && (
               <tr>
                 <td className="text-text-muted">{t("records.print.adjustment")}</td>
                 <td style={{ textAlign: "right" }}>
-                  {formatCurrency(adjustment, "TRY", orgFormat)}
+                  {formatCurrency(adjustment, currency, orgFormat)}
                 </td>
               </tr>
             )}
             <tr style={{ fontWeight: 600 }}>
               <td>{t("records.print.grandTotal")}</td>
-              <td style={{ textAlign: "right" }}>{formatCurrency(grandTotal, "TRY", orgFormat)}</td>
+              <td style={{ textAlign: "right" }}>
+                {formatCurrency(grandTotal, currency, orgFormat)}
+              </td>
             </tr>
           </tbody>
         </table>

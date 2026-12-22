@@ -55,5 +55,8 @@
   "bellApprovalRejected": "{actor} rejected your record",
   "bellReviewAssigned": "{actor} sent a record for your review",
   "bellReviewApproved": "{actor} approved your record in review",
-  "bellReviewRejected": "{actor} rejected your record in review"
+  "bellReviewRejected": "{actor} rejected your record in review",
+  "deletePostTitle": "Delete this post?",
+  "deleteCommentTitle": "Delete this comment?",
+  "deleteMessage": "It is removed for everyone and cannot be brought back."
 }

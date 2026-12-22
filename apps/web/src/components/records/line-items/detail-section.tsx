@@ -1,5 +1,6 @@
 import type { RecordData } from "@crm/core/records";
 import type { DetailSection } from "../detail/details-card";
+import { DISCOUNT_FIRST_FIELDS } from "./line-item-model";
 import { LineItemTable } from "./line-item-table";
 
 /** Detail section with the read-only line table and totals (ADR 0016 §9). */
@@ -14,6 +15,13 @@ export function lineItemDetailSection(
   return {
     title,
     fields: [],
-    node: <LineItemTable title={title} items={items} totals={record.fields} />,
+    node: (
+      <LineItemTable
+        title={title}
+        items={items}
+        totals={record.fields}
+        discountFirst={DISCOUNT_FIRST_FIELDS.includes(itemsField)}
+      />
+    ),
   };
 }

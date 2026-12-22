@@ -1,9 +1,10 @@
-import type { ConversionTarget, ConvertibleModule } from "@crm/core/records";
+import type { ConversionTarget, ConvertibleModule, RecordData } from "@crm/core/records";
 import type { RecordCommand } from "@/components/records/detail/record-header";
 import { toast } from "@/components/ui/toast";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { documentLanguageText } from "../document-language-text";
+import { findInvoicesFromQuote } from "../quotes/quote-invoices";
 import type { ModuleScreenDefinition } from "../types";
 
 type Actions = Parameters<NonNullable<ModuleScreenDefinition["detail"]["buildHeaderCommands"]>>[1];
@@ -25,7 +26,8 @@ const TEXTS: Record<
 /** The Convert menu of a document. Without a target left (already converted) there is no button. */
 export function convertCommands(
   source: ConvertibleModule,
-  { orgSlug, navigate, confirm, convertTo, convertTargets }: Actions,
+  record: RecordData,
+  { orgSlug, navigate, confirm, convertTo, convertTargets, findRecords }: Actions,
 ): RecordCommand[] {
   const menu = (convertTargets ?? []).flatMap((target) => {
     const texts = TEXTS[source][target];
@@ -38,10 +40,23 @@ export function convertCommands(
             ? "metadata.modules.Invoices.singular"
             : "metadata.modules.Sales_Orders.singular",
         ),
-        onAction: () =>
+        onAction: async () => {
+          // A quote may become an invoice again, but the user first sees the ones already made.
+          const existing =
+            source === "Quotes" && target === "Invoices" && findRecords
+              ? await findInvoicesFromQuote(record, findRecords).catch(() => [])
+              : [];
           confirm({
             title: documentLanguageText(texts[0]),
-            message: documentLanguageText(texts[1]),
+            message: documentLanguageText(
+              existing.length ? "commerce.quotes.convertAgainMessage" : texts[1],
+            ),
+            links: existing.map((invoice) => ({
+              label: [invoice.fields.Invoice_Number, invoice.fields.Subject]
+                .filter((part) => typeof part === "string" && part)
+                .join(" · "),
+              href: moduleRecordPath(orgSlug ?? "", "Invoices", invoice.id),
+            })),
             confirmLabel: documentLanguageText("records.actions.convert"),
             onConfirm: async () => {
               try {
@@ -55,7 +70,8 @@ export function convertCommands(
                 throw error;
               }
             },
-          }),
+          });
+        },
       },
     ];
   });

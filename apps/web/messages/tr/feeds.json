@@ -55,5 +55,8 @@
   "bellApprovalRejected": "{actor} kaydınızı reddetti",
   "bellReviewAssigned": "{actor} incelemeniz için bir kayıt gönderdi",
   "bellReviewApproved": "{actor} incelemede kaydınızı onayladı",
-  "bellReviewRejected": "{actor} incelemede kaydınızı reddetti"
+  "bellReviewRejected": "{actor} incelemede kaydınızı reddetti",
+  "deletePostTitle": "Bu gönderi silinsin mi?",
+  "deleteCommentTitle": "Bu yorum silinsin mi?",
+  "deleteMessage": "Herkes için kaldırılır ve geri getirilemez."
 }

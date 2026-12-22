@@ -63,7 +63,8 @@ export interface OrganizationAddress {
   id: string;
   displayName: string;
   address: string;
-  status: "unverified";
+  /** Only a verified address may send (A6-13); no provider verifies one yet. */
+  status: "unverified" | "verified";
   createdBy: string;
   createdAt: string;
 }

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { schema } from "@crm/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { bumpAccessVersion } from "./access/seed";
 import { getSession, handleAuthRequest, type SessionUser } from "./auth";
 import { getDb } from "./database";
@@ -121,6 +121,18 @@ export async function createStandardManagerUser(orgSlug: string, role = "Manager
   const { user } = await createTestUser({ name: "Standard Manager", password });
   await assignAccess(orgSlug, user.id, { profile: "standard", role });
   return { email: user.email, password, userId: user.id };
+}
+
+/**
+ * E2E fixture: marks an organization address verified, the step a connected mail provider will
+ * own (A6-13). The product has no such step yet, so only tests reach a sending address.
+ */
+export async function markOrganizationAddressVerified(orgSlug: string, address: string) {
+  await getDb().execute(
+    sql`UPDATE organization_email_addresses SET status = 'verified'
+        WHERE address_normalized = ${address.toLowerCase()}
+          AND organization_id = (SELECT id FROM organizations WHERE slug = ${orgSlug})`,
+  );
 }
 
 export { runDueJobs } from "./jobs/testing";

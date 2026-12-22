@@ -60,6 +60,8 @@ export interface FeedEventItem extends FeedItemBase {
   eventKind: HistoryEventKind;
   record: FeedRecordRef;
   changes: readonly HistoryChange[];
+  /** ISO code of the amounts in `changes`, for a record with a currency of its own. */
+  currency?: string;
 }
 
 export type FeedItem = FeedPostItem | FeedEventItem;

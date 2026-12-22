@@ -3,10 +3,10 @@ import { getUiTranslations } from "@/i18n/request";
 import { requireFound } from "@/lib/access/require-found";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getApprovals } from "@/lib/approvals";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { ReviewProcessFormScreen } from "@/modules/approvals/review-process-form-screen";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function EditReviewProcessPage({
   params,

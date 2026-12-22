@@ -18,6 +18,7 @@ import { NotificationBell } from "./notification-bell";
 import { OrganizationSwitcher, type ShellOrganization } from "./organization-switcher";
 import { PageTitleContext } from "./page-title";
 import { RecentItemsButton } from "./recent-items";
+import { RemindersWindow } from "./reminders-window";
 import { type ShellUser, UserMenu } from "./user-menu";
 
 export function AppShell({
@@ -51,6 +52,7 @@ export function AppShell({
   // No title yet: the screen sets it; until then the interface-language "Loading" shows.
   const [title, setTitle] = useState<string | null>(null);
   const [railVisible, setRailVisible] = useState<boolean | null>(null);
+  const [remindersRequest, setRemindersRequest] = useState(0);
   const mainContent = useRef<HTMLElement>(null);
   const showControl = useRef<HTMLButtonElement>(null);
   const hideControl = useRef<HTMLButtonElement>(null);
@@ -264,8 +266,8 @@ export function AppShell({
             <Button
               variant="icon"
               size="compact"
-              laterModule="P3"
               aria-label={t("shell.reminders")}
+              onPress={() => setRemindersRequest((count) => count + 1)}
             >
               <Icons.clock aria-hidden className="size-4" />
             </Button>
@@ -284,6 +286,7 @@ export function AppShell({
             </Button>
           </div>
         </footer>
+        <RemindersWindow orgSlug={orgSlug} openRequest={remindersRequest} />
       </div>
     </PageTitleContext.Provider>
   );

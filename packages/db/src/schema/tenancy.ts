@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -23,6 +24,23 @@ export const organizations = pgTable(
     ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "restrict" }),
     /** IANA name; every screen, filter and export reads clock times in it. */
     timeZone: text("time_zone").notNull().default("Europe/Istanbul"),
+    /** Company Details contact data; null when not provided. */
+    companyEmail: text("company_email"),
+    companyPhone: text("company_phone"),
+    companyMobile: text("company_mobile"),
+    companyFax: text("company_fax"),
+    companyWebsite: text("company_website"),
+    companyAddress: text("company_address"),
+    businessHours: jsonb("business_hours").$type<{
+      weekStartsOn: number;
+      workDays: number[];
+      workStart: string;
+      workEnd: string;
+    }>(),
+    holidays: jsonb("holidays")
+      .$type<{ id: string; date: string; name: string }[]>()
+      .notNull()
+      .default([]),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

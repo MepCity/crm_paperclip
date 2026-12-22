@@ -1,4 +1,5 @@
 import type { Database, schema } from "@crm/db";
+import type { PersonalFormat } from "../format";
 
 export type OrgRole = "admin" | "member";
 export type OrgContext = {
@@ -11,6 +12,8 @@ export type OrgContext = {
   accessVersion?: number | null;
   /** Zone this user works in: their own, else the organization's. Absent in system contexts. */
   timeZone?: string;
+  /** Formats this user chose over the organization's. Absent in system contexts. */
+  format?: PersonalFormat;
 };
 export type Organization = typeof schema.organizations.$inferSelect;
 export type Invitation = {
