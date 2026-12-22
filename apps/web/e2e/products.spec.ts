@@ -220,10 +220,10 @@ test("Products detail: header, sections, inline edit, timeline, and related card
   expect(cards).toContain("quotes");
   expect(cards).toContain("invoices");
 
-  // Notes and Attachments cards render with empty states
+  // Notes offers its composer; Attachments renders its empty state
   const notesCard = page.locator("#related-list-notes");
   await expect(notesCard).toBeVisible();
-  await expect(notesCard.getByText("No records found")).toBeVisible();
+  await expect(notesCard.getByText("Add a note")).toBeVisible();
 
   const attachmentsCard = page.locator("#related-list-attachments");
   await expect(attachmentsCard).toBeVisible();
