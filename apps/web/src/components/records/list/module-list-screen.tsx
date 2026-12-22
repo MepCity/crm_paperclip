@@ -77,6 +77,13 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
 import {
+  type AppliedListFilter,
+  hasPanelFilter,
+  NO_LIST_FILTER,
+  readListFilter,
+  writeListFilter,
+} from "@/lib/records/list-filter-state";
+import {
   appliedSortFromState,
   LIST_PAGE_DEFAULT,
   LIST_PER_PAGE_DEFAULT,
@@ -194,6 +201,20 @@ export interface ModuleListScreenConfig {
 
 const MAX_EXPORT_SELECTION = 500;
 
+/** Panel rows that are ticked for an applied filter. */
+function activeFilterItemIds(applied: AppliedListFilter, groups: readonly FilterGroup[]): string[] {
+  const systemRow = (kind: "activities" | "campaigns", fallback: string) =>
+    groups.flatMap((group) => group.items).find((item) => item.systemEditor === kind)?.id ??
+    fallback;
+  return [
+    ...applied.filters.map((filter) => filter.itemId),
+    ...(applied.activity ? [systemRow("activities", "Activities")] : []),
+    ...(applied.campaign ? [systemRow("campaigns", "Campaigns")] : []),
+    ...Object.keys(applied.systemDrafts),
+    ...Object.keys(applied.relatedDrafts),
+  ];
+}
+
 function isTransferModule(module: string): module is (typeof TRANSFER_MODULES)[number] {
   return (TRANSFER_MODULES as readonly string[]).includes(module);
 }
@@ -278,26 +299,29 @@ function ModuleListScreenLoaded({
     : "table";
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [filterSelection, setFilterSelection] = useState<string[]>([]);
-  const [appliedFilters, setAppliedFilters] = useState<AppliedFilter[]>([]);
-  const [appliedCriteria, setAppliedCriteria] = useState<Criteria | undefined>(undefined);
-  const [appliedActivityFilter, setAppliedActivityFilter] = useState<ActivityFilterValue | null>(
-    null,
+  // The address owns the applied filter, so reload, back and "back to list" restore it.
+  const filterKey = searchState.filter ?? null;
+  const applied = useMemo(
+    () => readListFilter(orgSlug, config.module, viewId, filterKey),
+    [orgSlug, config.module, viewId, filterKey],
   );
-  const [appliedCampaignFilter, setAppliedCampaignFilter] = useState<CampaignFilterValue | null>(
-    null,
+  const appliedCriteria = useMemo(
+    () =>
+      panelFiltersToCriteria(
+        applied.filters.map((row) => ({
+          field: row.itemId,
+          operatorId: row.operatorId,
+          value: row.value,
+          daysUnit: row.daysUnit,
+        })),
+      ),
+    [applied],
   );
-  const [appliedSystemFilters, setAppliedSystemFilters] = useState<SystemFiltersValue | null>(null);
-  const [appliedRelatedModules, setAppliedRelatedModules] = useState<RelatedModuleFilter[] | null>(
-    null,
-  );
-  const [appliedRelatedDrafts, setAppliedRelatedDrafts] = useState<
-    Record<string, RelatedModuleDraft>
-  >({});
-  const [appliedSystemDrafts, setAppliedSystemDrafts] = useState<Record<string, SystemFilterDraft>>(
-    {},
-  );
-  const [letter, setLetter] = useState<string | null>(null);
+  const appliedItemIds = () => activeFilterItemIds(applied, config.filterGroups);
+  const [filterSelection, setFilterSelection] = useState<string[]>(appliedItemIds);
+  // Bumped when the filter changes from outside the panel, to seed its editors again.
+  const [panelSeed, setPanelSeed] = useState(0);
+  const panelFilterKey = useRef(filterKey);
   const [filterApplyError, setFilterApplyError] = useState<string | null>(null);
   const [acceptedListSnapshot, setAcceptedListSnapshot] = useState<{
     list: ListResult;
@@ -342,28 +366,31 @@ function ModuleListScreenLoaded({
     [sortFields],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a view change resets the panel
   useEffect(() => {
     if (priorViewId.current === viewId) return;
     priorViewId.current = viewId;
-    setAppliedFilters([]);
-    setAppliedCriteria(undefined);
-    setAppliedActivityFilter(null);
-    setAppliedCampaignFilter(null);
-    setAppliedSystemFilters(null);
-    setAppliedSystemDrafts({});
-    setAppliedRelatedModules(null);
-    setAppliedRelatedDrafts({});
-    setLetter(null);
-    setFilterSelection([]);
+    panelFilterKey.current = filterKey;
+    setFilterSelection(appliedItemIds());
     setFilterApplyError(null);
     setSelectedIds([]);
     setAcceptedListSnapshot(null);
   }, [viewId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only an address change seeds the panel
+  useEffect(() => {
+    if (panelFilterKey.current === filterKey) return;
+    panelFilterKey.current = filterKey;
+    setFilterSelection(appliedItemIds());
+    setFilterApplyError(null);
+    setSelectedIds([]);
+    setPanelSeed((seed) => seed + 1);
+  }, [filterKey]);
+
   /** Panel criteria and the header's first-letter choice restrict the list together (Interim). */
   const listCriteria = useMemo(
-    () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, letter)]),
-    [appliedCriteria, config.linkField, letter],
+    () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, applied.letter)]),
+    [appliedCriteria, config.linkField, applied.letter],
   );
   const listQuery = useMemo(() => {
     if (columnApiNames.length === 0) return null;
@@ -375,17 +402,14 @@ function ModuleListScreenLoaded({
     return {
       ...base,
       ...(listCriteria ? { filters: listCriteria } : {}),
-      ...(appliedActivityFilter ? { activityFilter: appliedActivityFilter } : {}),
-      ...(appliedCampaignFilter ? { campaignFilter: appliedCampaignFilter } : {}),
-      ...(appliedSystemFilters ? { systemFilters: appliedSystemFilters } : {}),
-      ...(appliedRelatedModules ? { relatedModules: appliedRelatedModules } : {}),
+      ...(applied.activity ? { activityFilter: applied.activity } : {}),
+      ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
+      ...(applied.system ? { systemFilters: applied.system } : {}),
+      ...(applied.related ? { relatedModules: applied.related } : {}),
       ...(config.activityRibbon ? { includeActivitySummary: true } : {}),
     };
   }, [
-    appliedActivityFilter,
-    appliedCampaignFilter,
-    appliedSystemFilters,
-    appliedRelatedModules,
+    applied,
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
@@ -399,16 +423,13 @@ function ModuleListScreenLoaded({
     () => ({
       viewId,
       ...(listCriteria ? { filters: listCriteria } : {}),
-      ...(appliedActivityFilter ? { activityFilter: appliedActivityFilter } : {}),
-      ...(appliedCampaignFilter ? { campaignFilter: appliedCampaignFilter } : {}),
-      ...(appliedSystemFilters ? { systemFilters: appliedSystemFilters } : {}),
-      ...(appliedRelatedModules ? { relatedModules: appliedRelatedModules } : {}),
+      ...(applied.activity ? { activityFilter: applied.activity } : {}),
+      ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
+      ...(applied.system ? { systemFilters: applied.system } : {}),
+      ...(applied.related ? { relatedModules: applied.related } : {}),
     }),
     [
-      appliedActivityFilter,
-      appliedCampaignFilter,
-      appliedSystemFilters,
-      appliedRelatedModules,
+      applied,
       listCriteria,
       viewId,
     ],
@@ -586,8 +607,19 @@ function ModuleListScreenLoaded({
     refreshModuleListData();
   }
 
+  /** Stores the new filter and moves to its address, starting on page 1. */
+  function applyListFilter(next: AppliedListFilter) {
+    const key = writeListFilter(orgSlug, config.module, viewId, next);
+    panelFilterKey.current = key;
+    setFilterApplyError(null);
+    setSelectedIds([]);
+    if (key !== filterKey || searchState.page !== LIST_PAGE_DEFAULT) {
+      navigate({ ...searchState, page: LIST_PAGE_DEFAULT, filter: key });
+    }
+  }
+
   function applyPanelFilters(
-    applied: AppliedFilter[],
+    filters: AppliedFilter[],
     activityFilter?: ActivityFilterValue | null,
     campaignFilter?: CampaignFilterValue | null,
     systemFilters?: SystemFiltersValue | null,
@@ -595,79 +627,37 @@ function ModuleListScreenLoaded({
     relatedModules?: RelatedModuleFilter[] | null,
     relatedDrafts?: Record<string, RelatedModuleDraft>,
   ) {
-    const inputs = applied.map((row) => ({
-      field: row.itemId,
-      operatorId: row.operatorId,
-      value: row.value,
-      daysUnit: row.daysUnit,
-    }));
-    setFilterApplyError(null);
-    setAppliedFilters(applied);
-    setAppliedCriteria(panelFiltersToCriteria(inputs));
-    setAppliedActivityFilter(activityFilter ?? null);
-    setAppliedCampaignFilter(campaignFilter ?? null);
-    setAppliedSystemFilters(systemFilters ?? null);
-    setAppliedSystemDrafts(systemDrafts ?? {});
-    setAppliedRelatedModules(relatedModules ?? null);
-    setAppliedRelatedDrafts(relatedDrafts ?? {});
-    setSelectedIds([]);
-    if (searchState.page !== LIST_PAGE_DEFAULT) {
-      navigate({ ...searchState, page: LIST_PAGE_DEFAULT });
-    }
+    applyListFilter({
+      filters,
+      activity: activityFilter ?? null,
+      campaign: campaignFilter ?? null,
+      system: systemFilters ?? null,
+      systemDrafts: systemDrafts ?? {},
+      related: relatedModules ?? null,
+      relatedDrafts: relatedDrafts ?? {},
+      letter: applied.letter,
+    });
   }
 
   function clearPanelFilters() {
-    setAppliedFilters([]);
-    setAppliedCriteria(undefined);
-    setAppliedActivityFilter(null);
-    setAppliedCampaignFilter(null);
-    setAppliedSystemFilters(null);
-    setAppliedSystemDrafts({});
-    setAppliedRelatedModules(null);
-    setAppliedRelatedDrafts({});
-    setFilterApplyError(null);
-    setSelectedIds([]);
-    if (searchState.page !== LIST_PAGE_DEFAULT) {
-      navigate({ ...searchState, page: LIST_PAGE_DEFAULT });
-    }
+    applyListFilter({ ...NO_LIST_FILTER, letter: applied.letter });
   }
 
   function handleFilterSelectionChange(next: string[]) {
     setFilterSelection(next);
-    if (
-      next.length === 0 &&
-      (appliedCriteria !== undefined ||
-        appliedActivityFilter !== null ||
-        appliedCampaignFilter !== null ||
-        appliedSystemFilters !== null ||
-        appliedRelatedModules !== null)
-    ) {
-      clearPanelFilters();
-    }
+    if (next.length === 0 && hasPanelFilter(applied)) clearPanelFilters();
   }
 
   function handleFilterClear() {
-    if (
-      appliedCriteria === undefined &&
-      appliedActivityFilter === null &&
-      appliedCampaignFilter === null &&
-      appliedSystemFilters === null &&
-      appliedRelatedModules === null
-    ) {
-      clearPanelFilters();
-    }
+    if (!hasPanelFilter(applied)) clearPanelFilters();
   }
 
   /**
    * The header's letter choice is a criterion of its own; the panel keeps what it applied.
    * A new choice starts on page 1 and drops row selection, like applying a panel filter.
    */
-  function applyLetter(letterChoice: string | null) {
-    setLetter(letterChoice);
-    setSelectedIds([]);
-    if (searchState.page !== LIST_PAGE_DEFAULT) {
-      navigate({ ...searchState, page: LIST_PAGE_DEFAULT });
-    }
+  function applyLetter(letter: string | null) {
+    applyListFilter({ ...applied, letter });
   }
 
   function clearSelection() {
@@ -701,7 +691,7 @@ function ModuleListScreenLoaded({
   const listSettled = list.isSuccess && !list.isPlaceholderData && !list.isFetching;
   const countSettled = count.isSuccess && !count.isFetching;
   const hasActiveFilter =
-    listCriteria !== undefined || appliedActivityFilter !== null || appliedCampaignFilter !== null;
+    hasPanelFilter(applied) || applied.letter !== null;
   const awaitingFilteredPair =
     hasActiveFilter && !(listSettled && countSettled && !hasFilterValidationError);
   const useAcceptedSnapshot =
@@ -978,10 +968,7 @@ function ModuleListScreenLoaded({
           }
           filterOpen={filterOpen}
           onFilterChange={(open) => {
-            const activeIds = appliedFilters.map((filter) => filter.itemId);
-            if (appliedActivityFilter) activeIds.push("Activities");
-            activeIds.push(...Object.keys(appliedSystemDrafts));
-            setFilterSelection(activeIds);
+            setFilterSelection(appliedItemIds());
             setFilterOpen(open);
           }}
           onRefresh={presentation === "board" ? undefined : refreshView}
@@ -1132,16 +1119,16 @@ function ModuleListScreenLoaded({
       <div className="module-list-body">
         {filterOpen ? (
           <FilterPanel
-            key={viewId}
+            key={`${viewId}:${panelSeed}`}
             title={filterTitle}
             searchLabel={t("records.filter.searchChoices")}
             searchPlaceholder={t("common.actions.search")}
             groups={filterGroups}
-            initialFilters={appliedFilters}
-            initialActivityFilter={appliedActivityFilter}
-            initialCampaignFilter={appliedCampaignFilter}
-            initialSystemDrafts={appliedSystemDrafts}
-            initialRelatedDrafts={appliedRelatedDrafts}
+            initialFilters={applied.filters}
+            initialActivityFilter={applied.activity}
+            initialCampaignFilter={applied.campaign}
+            initialSystemDrafts={applied.systemDrafts}
+            initialRelatedDrafts={applied.relatedDrafts}
             userOptions={users.data?.map((user) => ({ id: user.userId, label: user.name }))}
             selectedIds={filterSelection}
             onSelectionChange={handleFilterSelectionChange}
@@ -1200,11 +1187,11 @@ function ModuleListScreenLoaded({
               }}
               sortableFields={eligibleSortFields}
               onSortChange={applyColumnSort}
-              alphabet={{ value: letter, onChange: applyLetter }}
+              alphabet={{ value: applied.letter, onChange: applyLetter }}
               wrapText={wrapText}
               emptyMessage={emptyMessage}
               emptyContent={
-                config.zeroState && total === 0 && !hasActiveFilter && !letter && records.length === 0 ? (
+                config.zeroState && total === 0 && !hasActiveFilter && records.length === 0 ? (
                   <div data-part="zero-state" className="flex flex-col items-center justify-center p-8 text-center">
                     <p className="max-w-lg text-sm text-(--color-text-secondary) mb-6">
                       {config.zeroState.description}

@@ -508,8 +508,9 @@ describe("ModuleListScreen", () => {
       expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeTruthy();
       expect(listSpy.mock.calls.at(-1)?.[1]?.page).toBe(1);
     });
-    // Simulate navigating to page 2 while the filter is applied
-    navigation.params = new URLSearchParams("page=2");
+    // Simulate navigating to page 2 while the filter is applied (its key stays in the address)
+    navigation.params = new URLSearchParams(navigation.params);
+    navigation.params.set("page", "2");
     navigation.push.mockClear();
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />);
     await waitFor(() => {
@@ -549,8 +550,9 @@ describe("ModuleListScreen", () => {
       expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeTruthy();
       expect(listSpy.mock.calls.at(-1)?.[1]?.page).toBe(1);
     });
-    // Simulate navigating to page 2 while the filter is applied
-    navigation.params = new URLSearchParams("page=2");
+    // Simulate navigating to page 2 while the filter is applied (its key stays in the address)
+    navigation.params = new URLSearchParams(navigation.params);
+    navigation.params.set("page", "2");
     navigation.push.mockClear();
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />);
     await waitFor(() => {
@@ -564,6 +566,57 @@ describe("ModuleListScreen", () => {
       expect(listSpy.mock.calls.at(-1)?.[1]?.page).toBe(1);
     });
     expect(navigation.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores the applied filter, letter and panel row from the address after a reload", async () => {
+    navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
+    const records = createFixtureRecordService(ctx);
+    const config = await leadsConfigWithFilters(records);
+    const listSpy = vi.spyOn(records, "list");
+    const options = {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    };
+    const user = userEvent.setup();
+    const screenElement = (
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />
+    );
+    const first = render(screenElement, {
+      wrapper: wrapper(createClientRecordService(records, options)),
+    });
+    await user.click(await screen.findByRole("checkbox", { name: "Company" }));
+    await user.type(screen.getByRole("textbox", { name: "Company value" }), "Example");
+    await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeTruthy());
+    const filters = listSpy.mock.calls.at(-1)?.[1]?.filters;
+    const address = navigation.params.toString();
+    expect(address).toContain("filter=");
+    expect(address).toContain("sort_by=Company");
+    expect(address).not.toContain("Example");
+
+    // A reload: everything but the address and the session storage is gone.
+    first.unmount();
+    listSpy.mockClear();
+    const second = render(screenElement, {
+      wrapper: wrapper(createClientRecordService(records, options)),
+    });
+    await screen.findByRole("table", { name: "Records" });
+    expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toEqual(filters);
+    expect((screen.getByRole("textbox", { name: "Company value" }) as HTMLInputElement).value).toBe(
+      "Example",
+    );
+
+    // The back button: the previous address had no filter.
+    navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
+    second.rerender(screenElement);
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toBeUndefined());
+    expect(screen.queryByRole("textbox", { name: "Company value" })).toBeNull();
+    // And forward again.
+    navigation.params = new URLSearchParams(address);
+    second.rerender(screenElement);
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.filters).toEqual(filters));
+    expect((screen.getByRole("textbox", { name: "Company value" }) as HTMLInputElement).value).toBe(
+      "Example",
+    );
   });
 
   it("keeps applied criteria when one of multiple selected checkboxes is unchecked", async () => {
