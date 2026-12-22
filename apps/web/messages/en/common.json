@@ -106,5 +106,6 @@
   "all": "All",
   "choices": "{label} choices",
   "fieldValue": "{field} value",
-  "none": "None"
+  "none": "None",
+  "laterModuleReason": "Not available in this CRM yet."
 }
