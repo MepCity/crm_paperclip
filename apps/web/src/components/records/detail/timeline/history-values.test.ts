@@ -20,9 +20,7 @@ const title = (dataType: string, oldDisplay: string | null, newDisplay: string |
   ).title;
 
 it("shows changed numbers and dates in the organization format", () => {
-  expect(title("currency", "1234.55", "2500")).toBe(
-    "X changed from TL 1.234,55 to TL 2.500,00",
-  );
+  expect(title("currency", "1234.55", "2500")).toBe("X changed from TL 1.234,55 to TL 2.500,00");
   expect(title("double", null, "12.5")).toBe("X changed from — to 12,5");
   expect(title("date", "2026-12-31", null)).toBe("X changed from 31.12.2026 to —");
   expect(title("datetime", null, "2026-12-22T21:30:00.000Z")).toBe(
