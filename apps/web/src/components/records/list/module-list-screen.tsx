@@ -571,7 +571,11 @@ function ModuleListScreenLoaded({
     const params = searchParamsFromListState(next);
     if (hasBoard && requestedPresentation) params.set("presentation", presentation);
     const href = withSearchParams(listBasePath, params);
-    router.push(href);
+    // The page reads the address in the browser. Staying on it needs no server round trip, during
+    // which the rows of the previous filter, sort or page would still be there to click.
+    if (window.location.pathname === new URL(href, window.location.href).pathname)
+      window.history.pushState(null, "", href);
+    else router.push(href);
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset selection when list context changes

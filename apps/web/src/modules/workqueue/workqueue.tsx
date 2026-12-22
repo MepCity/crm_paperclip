@@ -97,8 +97,11 @@ export function Workqueue({
   const base = `/crm/${orgSlug}/workqueue`;
   function select(id: QueueId) {
     setSelected(id);
-    if (id !== queue || page !== 1)
-      startTransition(() => router.replace(`${base}?queue=${id}`, { scroll: false }));
+    const href = `${base}?queue=${id}`;
+    // Page 1 of every queue is already loaded: only the address changes, at once, so that a reload
+    // right after the choice opens the chosen queue.
+    if (page === 1) window.history.replaceState(null, "", href);
+    else startTransition(() => router.replace(href, { scroll: false }));
   }
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg text-text">

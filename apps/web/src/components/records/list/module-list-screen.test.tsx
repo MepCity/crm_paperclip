@@ -570,6 +570,28 @@ describe("ModuleListScreen", () => {
     expect(navigation.push).toHaveBeenCalledTimes(1);
   });
 
+  it("changes the address at once when the list stays on its own page", async () => {
+    navigation.params = new URLSearchParams();
+    navigation.push.mockClear();
+    const records = createFixtureRecordService(ctx);
+    const config = await leadsConfigWithFilters(records);
+    const user = userEvent.setup();
+    const listPath = config.paths.defaultList(ctx.orgSlug, config.module);
+    window.history.replaceState(null, "", listPath);
+    try {
+      render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />, {
+        wrapper: wrapper(createClientRecordService(records, { listUsers: async () => [] })),
+      });
+      await user.click(await screen.findByRole("checkbox", { name: "Company" }));
+      await user.type(screen.getByRole("textbox", { name: "Company value" }), "Example");
+      await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+      await waitFor(() => expect(window.location.search).toContain("filter="));
+      expect(navigation.push).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("restores the applied filter and its panel row from the address after a reload", async () => {
     navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
     const records = createFixtureRecordService(ctx);

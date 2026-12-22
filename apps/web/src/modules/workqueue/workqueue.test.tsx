@@ -73,7 +73,9 @@ it("dismisses the welcome for the session and switches queues without a write", 
   );
   await user.click(within(rail).getByRole("button", { name: "My Deals 0" }));
   expect(screen.getByRole("region", { name: "My Deals queue" })).toBeTruthy();
-  expect(replace).toHaveBeenCalledWith("/crm/test/workqueue?queue=deals", { scroll: false });
+  // The address follows at once, without waiting for the server.
+  expect(window.location.pathname + window.location.search).toBe("/crm/test/workqueue?queue=deals");
+  expect(replace).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Refresh queue" }));
   expect(refresh).toHaveBeenCalledOnce();
   for (const name of [
