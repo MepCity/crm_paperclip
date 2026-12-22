@@ -11,7 +11,7 @@ import {
   RecordLockedForApprovalError,
   ValidationError,
 } from "../../errors";
-import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../../format";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import {
   type ChildLevelResolver,
@@ -149,11 +149,18 @@ const normalizeInput = (
     )
       throw new ValidationError({ [field.apiName]: ["Invalid field type."] });
   }
+  const instants = new Set(
+    fields.filter((field) => field.dataType === "datetime").map((field) => field.apiName),
+  );
   return copy(
     Object.fromEntries(
       Object.entries(input).map(([name, value]) => [
         name,
-        value === "" && stringFields.has(name) ? null : value,
+        value === "" && stringFields.has(name)
+          ? null
+          : typeof value === "string" && instants.has(name)
+            ? (toRecordInstant(value) ?? value)
+            : value,
       ]),
     ),
   );

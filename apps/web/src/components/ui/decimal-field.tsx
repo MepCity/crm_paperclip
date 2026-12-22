@@ -1,7 +1,7 @@
 "use client";
 
 import { formatNumberInput, parseNumberInput } from "@crm/core/format";
-import { useState } from "react";
+import { type ComponentProps, useId, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { TextField, type TextFieldProps } from "./text-field";
@@ -23,24 +23,23 @@ export interface DecimalFieldProps
   maxValue?: number;
 }
 
-/**
- * Number entry in the organization's notation. Nothing typed or pasted is ever dropped or changed
- * into another number: text that is not a number stays visible with an error.
- */
-export function DecimalField({
+interface DecimalEntryOptions {
+  value: DecimalValue;
+  onChange: (value: DecimalValue) => void;
+  maximumFractionDigits?: number;
+  minValue?: number;
+  maxValue?: number;
+}
+
+/** The typed text of a number input and the value it stands for in the organization's notation. */
+function useDecimalEntry({
   value,
   onChange,
-  onBlur,
-  onKeyDown,
   maximumFractionDigits,
   minValue,
   maxValue,
-  isInvalid,
-  errorMessage,
-  ...props
-}: DecimalFieldProps) {
+}: DecimalEntryOptions) {
   const format = useFormat();
-  const t = useUiTranslations();
   const show = (next: DecimalValue) =>
     typeof next === "string" ? next : formatNumberInput(next, format);
   const empty = (next: DecimalValue) =>
@@ -48,7 +47,9 @@ export function DecimalField({
   const [draft, setDraft] = useState(() => ({ text: show(value), value }));
   const [touched, setTouched] = useState(false);
   let text = draft.text;
-  if (!Object.is(draft.value, value) && !(empty(draft.value) && empty(value))) {
+  // A model that can only hold numbers keeps NaN while the typed text is not one.
+  const echo = typeof draft.value === "string" && Number.isNaN(value);
+  if (!echo && !Object.is(draft.value, value) && !(empty(draft.value) && empty(value))) {
     text = show(value);
     setDraft({ text, value });
     setTouched(false);
@@ -73,38 +74,113 @@ export function DecimalField({
     onChange(kept);
   }
 
-  const wrong = touched && typeof read(text) === "string";
+  return {
+    text,
+    value: draft.value,
+    touched,
+    wrong: touched && typeof read(text) === "string",
+    step,
+    type(next: string) {
+      const entry = read(next);
+      setDraft({ text: next, value: entry });
+      if (typeof entry !== "string") setTouched(false);
+      onChange(entry);
+    },
+    leave() {
+      setTouched(true);
+      // `2.500` becomes `2500`, so the reader sees which number was understood.
+      if (typeof draft.value === "number")
+        setDraft({ text: show(draft.value), value: draft.value });
+    },
+  };
+}
+
+/**
+ * Number entry in the organization's notation. Nothing typed or pasted is ever dropped or changed
+ * into another number: text that is not a number stays visible with an error.
+ */
+export function DecimalField({
+  value,
+  onChange,
+  onBlur,
+  onKeyDown,
+  maximumFractionDigits,
+  minValue,
+  maxValue,
+  isInvalid,
+  errorMessage,
+  ...props
+}: DecimalFieldProps) {
+  const t = useUiTranslations();
+  const entry = useDecimalEntry({ value, onChange, maximumFractionDigits, minValue, maxValue });
   return (
     <TextField
       inputMode="decimal"
       {...props}
-      value={text}
-      isInvalid={Boolean(isInvalid) || wrong}
+      value={entry.text}
+      isInvalid={Boolean(isInvalid) || entry.wrong}
       errorMessage={
-        errorMessage ?? (wrong ? t("records.form.fieldInvalid", { field: props.label }) : undefined)
+        errorMessage ??
+        (entry.wrong ? t("records.form.fieldInvalid", { field: props.label }) : undefined)
       }
-      onChange={(next) => {
-        const entry = read(next);
-        setDraft({ text: next, value: entry });
-        if (typeof entry !== "string") setTouched(false);
-        onChange(entry);
-      }}
+      onChange={entry.type}
       onKeyDown={(event) => {
         onKeyDown?.(event);
         const by = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : null;
         if (by === null || event.altKey || event.ctrlKey || event.metaKey) return;
         // Unfinished text is left for the person typing it to correct.
-        if (props.isReadOnly || props.isDisabled || typeof draft.value === "string") return;
+        if (props.isReadOnly || props.isDisabled || typeof entry.value === "string") return;
         event.preventDefault();
-        step(by);
+        entry.step(by);
       }}
       onBlur={(event) => {
-        setTouched(true);
-        // `2.500` becomes `2500`, so the reader sees which number was understood.
-        if (typeof draft.value === "number")
-          setDraft({ text: show(draft.value), value: draft.value });
+        entry.leave();
         onBlur?.(event);
       }}
     />
+  );
+}
+
+export interface DecimalInputProps
+  extends DecimalEntryOptions,
+    Omit<ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "type" | "min" | "max"> {
+  /** Names the field in the error text. */
+  label: string;
+}
+
+/** The same entry as a bare input, for editors that lay out their own label. */
+export function DecimalInput({
+  value,
+  onChange,
+  maximumFractionDigits,
+  minValue,
+  maxValue,
+  label,
+  required,
+  ...props
+}: DecimalInputProps) {
+  const t = useUiTranslations();
+  const errorId = useId();
+  const entry = useDecimalEntry({ value, onChange, maximumFractionDigits, minValue, maxValue });
+  const wrong = entry.wrong || (Boolean(required) && entry.touched && entry.text.trim() === "");
+  return (
+    <>
+      <input
+        {...props}
+        type="text"
+        inputMode="decimal"
+        value={entry.text}
+        aria-required={required || undefined}
+        aria-invalid={wrong || undefined}
+        aria-describedby={wrong ? errorId : undefined}
+        onChange={(event) => entry.type(event.target.value)}
+        onBlur={entry.leave}
+      />
+      {wrong && (
+        <span id={errorId} role="alert" className="text-xs text-danger">
+          {t("records.form.fieldInvalid", { field: label })}
+        </span>
+      )}
+    </>
   );
 }

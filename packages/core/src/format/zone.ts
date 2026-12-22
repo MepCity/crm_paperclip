@@ -119,6 +119,23 @@ export function isRecordInstant(value: unknown): value is string {
   );
 }
 
+/** An ISO date-time with `Z` or any valid offset as its UTC instant; null when it is not one. */
+export function toRecordInstant(value: string): string | null {
+  const match =
+    /^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?(?:Z|[+-](\d\d):?(\d\d))$/.exec(value);
+  if (!match || !isRecordDay(match[1])) return null;
+  const [hour, minute, second, offsetHours, offsetMinutes] = match
+    .slice(2)
+    .map((part) => Number(part ?? 0)) as [number, number, number, number, number];
+  if (hour > 23 || minute > 59 || second > 59) return null;
+  if (offsetMinutes > 59 || offsetHours * 60 + offsetMinutes > 14 * 60) return null;
+  if (value.endsWith("Z") && isRecordInstant(value)) return value;
+  const instant = Date.parse(value.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
+  if (!Number.isFinite(instant)) return null;
+  const iso = new Date(instant).toISOString();
+  return isRecordInstant(iso) ? iso : null;
+}
+
 /** A day as UTC midnight, or null when it is not a real day. */
 function dayToUtc(date: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
