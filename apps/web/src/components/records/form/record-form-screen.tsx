@@ -69,6 +69,7 @@ import {
   normalizeFormValue,
   numberEntry,
   resolveFormRules,
+  shiftedRangeEnds,
   stageProbabilityWrite,
   textValue,
 } from "./form-model";
@@ -463,6 +464,7 @@ function LoadedRecordForm({
       field && normalizeFormValue(field, value) === null ? (dependentClears[name] ?? []) : [];
     const writes: Record<string, FieldValue> = { [name]: value };
     for (const dependent of clears) writes[dependent] = null;
+    Object.assign(writes, shiftedRangeEnds(rules.ranges, name, value, values));
     const probability = stageProbabilityWrite(rules, metadata, name, value);
     if (probability) writes[probability.field] = probability.value;
     const allDay = rules.allDay;
