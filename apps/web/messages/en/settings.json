@@ -182,7 +182,13 @@
     "processManagement": "Process Management",
     "orgId": "Org ID",
     "percent": "Percent",
-    "multiSelectPickList": "Multi-select Pick List"
+    "multiSelectPickList": "Multi-select Pick List",
+    "defaultTeamspace": "Default Teamspace",
+    "hours12": "12 Hours",
+    "hours24": "24 Hours",
+    "unitedStates": "United States",
+    "kilometers": "Kilometers (km)",
+    "salutationFirstLast": "Salutation First Name Last Name"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -330,7 +336,9 @@
     "available": "Unused Fields",
     "availableHelp": "Fields listed here are not placed on the record page. Choose \"Add\" to place a field into the layout.",
     "allPlaced": "All fields are currently placed in the layout.",
-    "addField": "Add {name} to layout"
+    "addField": "Add {name} to layout",
+    "editNamed": "Edit {name} layout",
+    "systemModule": "{module} is a system module"
   },
   "conversionMapping": {
     "title": "Lead Conversion Mapping",

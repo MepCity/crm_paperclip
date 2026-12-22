@@ -3,6 +3,7 @@
 import { formatNumberInput } from "@crm/core/format";
 import { LINE_ITEM_DECIMALS } from "@crm/core/records/line-items";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { formatMoney } from "./money";
 import "./line-items.css";
@@ -27,9 +28,10 @@ const num = (value: unknown): number | null => (typeof value === "number" ? valu
 export function LineItemTable({ title, items, totals }: LineItemTableProps) {
   const format = useFormat();
   const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
   return (
     <div className="line-items line-items--readonly" data-testid="line-item-table">
-      <table className="line-items__table" aria-label={title}>
+      <table className="line-items__table" aria-label={adapter.getLayoutSectionLabel("", title)}>
         <thead>
           <tr>
             <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>

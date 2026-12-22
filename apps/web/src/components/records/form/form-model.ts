@@ -6,6 +6,7 @@ import type {
   RecordInput,
 } from "@crm/core/records";
 import { fieldDefaultValue } from "@crm/core/records";
+import type { MessageKey } from "@/i18n/catalogs";
 
 export type FormMode = "create" | "edit";
 export interface FormSectionModel {
@@ -283,7 +284,9 @@ export interface FormRules {
   countries?: readonly { field: string; state: string }[];
   currency?: string;
   currencies?: readonly string[];
-  currencyHelp?: Readonly<Record<string, { text: string; expression: string; result: string }>>;
+  currencyHelp?: Readonly<
+    Record<string, { textKey: MessageKey; expression: string; result: string }>
+  >;
   textPrefixes?: Readonly<Record<string, string>>;
   omitted?: readonly string[];
   /** Fields the service hides in edit that the reference edit form still draws (read-only ones). */

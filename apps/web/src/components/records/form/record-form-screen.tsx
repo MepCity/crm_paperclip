@@ -12,6 +12,7 @@ import type { ModuleKey } from "@/components/ui/later-module";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useRecordLabel } from "@/i18n/record-labels";
 import {
   useCreateRecord,
   useModule,
@@ -226,6 +227,7 @@ function LoadedRecordForm({
   const language = useUiLanguage();
   const orgFormat = useFormat();
   const adapter = useMetadataDisplayAdapter();
+  const recordLabel = useRecordLabel();
   const metadata = useMemo(
     () => ({ ...adapter.adaptModule(rawMetadata), layout: rawMetadata.layout }),
     [adapter, rawMetadata],
@@ -876,7 +878,7 @@ function LoadedRecordForm({
                   value={lookupModule ?? null}
                   options={lookupTargets.map((module) => ({
                     value: module,
-                    label: moduleSingularLabel(module),
+                    label: adapter.getModuleSingular(module, moduleSingularLabel(module)),
                   }))}
                   searchable={lookupTargets.length > 2}
                   disabled={saving || field.readOnly}
@@ -928,7 +930,9 @@ function LoadedRecordForm({
         titleAccessory={config.inventoryChrome ? <RecordFormEditPageLayoutLink /> : undefined}
         actionLabels={{
           cancel: t("common.actions.cancel"),
-          saveAndNew: rules.followUp?.label ?? t("common.actions.saveAndNew"),
+          saveAndNew: rules.followUp
+            ? recordLabel(rules.followUp.label)
+            : t("common.actions.saveAndNew"),
           save: t("common.actions.save"),
         }}
         errorBanner={

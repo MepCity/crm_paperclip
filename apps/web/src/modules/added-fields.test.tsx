@@ -50,7 +50,7 @@ const samples: Record<string, [FieldValue, string]> = {
   Share: [12.5, "%12,5"],
   Cost: [1250.75, "₺1.250,75"],
   Serial: ["9007199254740993", "9007199254740993"],
-  Checked: [true, "Yes"],
+  Checked: [true, "Evet"],
   Day: ["2026-03-01", "1 Mar 2026"],
   Moment: ["2026-02-28T22:30:00.000Z", "1 Mar 2026 01:30"],
   Choice: ["a", "a label"],

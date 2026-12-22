@@ -76,5 +76,7 @@ export function builtInViewLabel(
     [`Today's ${plural}`]: "records.chrome.todayRecords",
   } as const;
   const key = names[view.name];
-  return key ? t(key, { module: translatedPlural }) : view.name;
+  if (key) return t(key, { module: translatedPlural });
+  const own = Object.entries(english.metadata.views).find(([, name]) => name === view.name);
+  return own ? t(`metadata.views.${own[0]}` as MessageKey) : view.name;
 }

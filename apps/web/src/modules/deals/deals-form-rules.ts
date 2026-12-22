@@ -42,7 +42,7 @@ export const dealsFormRules: FormRules = {
   currencies: ["Amount", "Expected_Revenue"],
   currencyHelp: {
     Amount: {
-      text: "Enter an arithmetic expression to calculate the amount automatically.",
+      textKey: "recordUi.form.currencyExpression",
       expression: "20 + 20",
       result: "40",
     },

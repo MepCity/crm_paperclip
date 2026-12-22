@@ -4,6 +4,7 @@ import { foldCase } from "@crm/core/text";
 import { ArrowLeft, HelpCircle, MoreHorizontal, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import {
   MODULE_TABS,
@@ -26,6 +27,7 @@ export function LayoutsScreen({
   editor?: LayoutEditorData;
 }) {
   const copy = useSettingsLabel();
+  const t = useUiTranslations();
   const [editing, setEditing] = useState(false);
   const current = settingsModuleLabel(module);
   const [moduleQuery, setModuleQuery] = useState("");
@@ -213,7 +215,9 @@ export function LayoutsScreen({
                               <button
                                 type="button"
                                 onClick={() => setEditing(true)}
-                                aria-label={`Edit ${row.id === "standard" ? copy(row.name) : row.name} layout`}
+                                aria-label={t("settings.layoutEditor.editNamed", {
+                                  name: row.id === "standard" ? copy(row.name) : row.name,
+                                })}
                                 className="font-semibold text-accent-blue hover:underline text-left cursor-pointer"
                               >
                                 {row.id === "standard" ? copy(row.name) : row.name}

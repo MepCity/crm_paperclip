@@ -182,7 +182,13 @@
     "processManagement": "İşlem Yönetimi",
     "orgId": "Kuruluş Kimliği",
     "percent": "Yüzde",
-    "multiSelectPickList": "Çoklu Seçim Listesi"
+    "multiSelectPickList": "Çoklu Seçim Listesi",
+    "defaultTeamspace": "Varsayılan Teamspace",
+    "hours12": "12 saat",
+    "hours24": "24 saat",
+    "unitedStates": "Amerika Birleşik Devletleri",
+    "kilometers": "Kilometre (km)",
+    "salutationFirstLast": "Hitap, Adı, Soyadı"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -330,7 +336,9 @@
     "available": "Kullanılmayan Alanlar",
     "availableHelp": "Buradaki alanlar kayıt sayfasında yer almaz. Bir alanı düzene yerleştirmek için \"Ekle\"yi seçin.",
     "allPlaced": "Bütün alanlar düzende yer alıyor.",
-    "addField": "{name} alanını düzene ekle"
+    "addField": "{name} alanını düzene ekle",
+    "editNamed": "{name} düzenini düzenle",
+    "systemModule": "{module} bir sistem modülüdür"
   },
   "conversionMapping": {
     "title": "Müşteri Adayı Dönüştürme Eşlemesi",

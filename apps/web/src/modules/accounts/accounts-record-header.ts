@@ -9,8 +9,7 @@ export function AccountBuildingPlaceholder(props: SVGProps<SVGSVGElement>) {
   return createElement(
     "svg",
     {
-      role: "img",
-      "aria-label": props["aria-label"] ?? "Account building placeholder",
+      ...(props["aria-label"] ? { role: "img" } : { "aria-hidden": true }),
       viewBox: "0 0 48 48",
       fill: "currentColor",
       ...props,

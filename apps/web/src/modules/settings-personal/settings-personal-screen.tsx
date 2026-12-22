@@ -224,7 +224,7 @@ export function SettingsPersonalScreen({
                         ? language === "tr"
                           ? "Türkçe"
                           : "English (United States)"
-                        : (shown[key] ?? data.locale[key])}
+                        : copy(shown[key] ?? data.locale[key])}
                     </dd>
                   </div>
                 ))}
@@ -249,13 +249,13 @@ export function SettingsPersonalScreen({
                 {copy("Name Format")}
               </label>
               <select id="name-format" disabled value={data.nameFormat} onChange={() => {}}>
-                <option>{data.nameFormat}</option>
+                <option value={data.nameFormat}>{copy(data.nameFormat)}</option>
               </select>
               <label htmlFor="sort-order" className="text-right text-muted-foreground">
                 {copy("Sort order")}
               </label>
               <select id="sort-order" disabled value={data.sortOrder} onChange={() => {}}>
-                <option>{data.sortOrder}</option>
+                <option value={data.sortOrder}>{copy(data.sortOrder)}</option>
               </select>
             </div>
           </Section>

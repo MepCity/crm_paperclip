@@ -395,7 +395,7 @@ export function FieldInput({
                     aria-hidden
                     className="absolute -top-1 right-4 size-2 rotate-45 border-l border-t border-border bg-surface"
                   />
-                  <p>{currencyHelp.text}</p>
+                  <p>{t(currencyHelp.textKey)}</p>
                   <p>
                     {renderSlots(
                       t("recordUi.form.currencyExample", slotValues("expression", "result")),

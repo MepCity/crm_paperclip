@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
 import { fixtureModuleListPort } from "./fixture-port";
@@ -60,6 +61,7 @@ export function SettingsModulesScreen({
   orgSlug?: string;
 }) {
   const copy = useSettingsLabel();
+  const t = useUiTranslations();
   const format = useFormat();
   const [rows, setRows] = useState<ModuleSummary[] | null>(null);
   const [error, setError] = useState(false);
@@ -233,7 +235,9 @@ export function SettingsModulesScreen({
                           <Info
                             data-testid="status-info-icon"
                             className="size-3.5 text-text-muted"
-                            aria-label={`${r.kind === "system" ? copy(r.displayLabel) : r.displayLabel} is a system module`}
+                            aria-label={t("settings.layoutEditor.systemModule", {
+                              module: r.kind === "system" ? copy(r.displayLabel) : r.displayLabel,
+                            })}
                           />
                         )}
                       </div>

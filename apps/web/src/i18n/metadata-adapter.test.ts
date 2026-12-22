@@ -1,7 +1,9 @@
-import type { ModuleMetadata } from "@crm/core/records";
+import type { ModuleApiName, ModuleMetadata } from "@crm/core/records";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it } from "vitest";
 import { translator } from "./catalogs";
 import { createMetadataDisplayAdapter } from "./metadata-adapter";
+import { builtInViewLabel } from "./record-labels";
 
 describe("MetadataDisplayAdapter", () => {
   const sampleModule: ModuleMetadata = {
@@ -186,4 +188,59 @@ it("translates capture vocabulary without altering record values or custom field
   ).toBe("Asst Phone");
   expect(adapter.getLayoutSectionLabel("Contacts", "Contact Image")).toBe("Kişi Resim");
   expect(adapter.getRelatedListTitle("sales-orders", "Sales Orders")).toBe("Satış Siparişleri");
+});
+
+describe("Turkish names of the built-in modules", () => {
+  const t = translator("tr");
+  const adapter = createMetadataDisplayAdapter(t, "tr");
+  const modules: ModuleApiName[] = [
+    "Leads",
+    "Contacts",
+    "Accounts",
+    "Deals",
+    "Tasks",
+    "Events",
+    "Calls",
+    "Campaigns",
+    "Cases",
+    "Solutions",
+    "Products",
+    "Quotes",
+    "Invoices",
+  ];
+  const service = createFixtureRecordService({
+    orgId: "labels-org",
+    orgSlug: "labels-org",
+    orgName: "Labels Org",
+    userId: "labels-user",
+    role: "admin",
+  });
+  /** Written the same way in both languages. */
+  const SAME_IN_TURKISH = ["Twitter"];
+
+  it.each(modules)("covers every field, section and stock view of %s", async (module) => {
+    const metadata = await service.getModule(module);
+    const missing = [
+      ...metadata.fields
+        .filter((field) => !SAME_IN_TURKISH.includes(field.label))
+        .filter((field) => adapter.getFieldLabel(module, field) === field.label)
+        .map((field) => field.label),
+      ...metadata.layout
+        .filter((section) => adapter.getLayoutSectionLabel(module, section.label) === section.label)
+        .map((section) => section.label),
+      ...(await service.listViews(module))
+        .filter(
+          (view) =>
+            view.systemDefined &&
+            builtInViewLabel(
+              view,
+              metadata.pluralLabel,
+              adapter.getModulePlural(module, metadata.pluralLabel),
+              t,
+            ) === view.name,
+        )
+        .map((view) => view.name),
+    ];
+    expect(missing).toEqual([]);
+  });
 });

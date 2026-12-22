@@ -285,7 +285,8 @@
     "ss": "ss",
     "openLookup": "Open {label} lookup",
     "dateOf": "{label} date",
-    "timeOf": "{label} time"
+    "timeOf": "{label} time",
+    "currencyExpression": "Enter an arithmetic expression to calculate the amount automatically."
   },
   "picker": {
     "choose": "Choose {module}",

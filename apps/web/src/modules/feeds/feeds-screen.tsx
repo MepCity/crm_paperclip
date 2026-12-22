@@ -3,6 +3,7 @@
 import type { FeedFilter } from "@crm/core/feeds";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { FeedList } from "./feed-list";
 
 const FILTERS: readonly {
@@ -19,6 +20,7 @@ const MODULES = ["Leads", "Contacts", "Accounts", "Deals"] as const;
 /** Company wall. The filter lives in the URL and is never persisted (ADR 0018 §3). */
 export function FeedsScreen({ orgSlug, userId }: { orgSlug: string; userId: string }) {
   const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
   const router = useRouter();
   const params = useSearchParams();
   const raw = params.get("filter");
@@ -64,7 +66,7 @@ export function FeedsScreen({ orgSlug, userId }: { orgSlug: string; userId: stri
           <option value="">{t("feeds.allModules")}</option>
           {MODULES.map((m) => (
             <option key={m} value={m}>
-              {m}
+              {adapter.getModulePlural(m)}
             </option>
           ))}
         </select>

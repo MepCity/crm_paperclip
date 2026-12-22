@@ -285,7 +285,8 @@
     "ss": "ss",
     "openLookup": "{label} aramasını aç",
     "dateOf": "{label} tarih",
-    "timeOf": "{label} saat"
+    "timeOf": "{label} saat",
+    "currencyExpression": "Tutarı otomatik olarak hesaplamak için bir aritmetik ifade girin."
   },
   "picker": {
     "choose": "{module} Seçin",
