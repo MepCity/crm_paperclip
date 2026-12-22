@@ -67,7 +67,10 @@ export function buildAccountsRecordMoreMenuGroups(
       .map(({ handler, ...row }) => ({
         ...row,
         ...(row.id === "organize-account-details"
-          ? { id: `organize-${recordNoun.toLowerCase()}-details`, label: `Organize ${recordNoun} Details` }
+          ? {
+              id: `organize-${recordNoun.toLowerCase()}-details`,
+              label: `Organize ${recordNoun} Details`,
+            }
           : {}),
         ...(handler ? { onAction: handlers[handler] } : {}),
       })),

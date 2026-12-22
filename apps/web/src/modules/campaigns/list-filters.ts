@@ -2,6 +2,7 @@ import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
+import { relatedModuleGroup } from "../related-module-group";
 import { systemFilterProps } from "../system-filter-props";
 import type { ModuleScreenDefinition } from "../types";
 
@@ -92,6 +93,14 @@ export function buildCampaignsFilterGroups(input: Input): readonly FilterGroup[]
         };
       }),
     },
+    relatedModuleGroup("Campaigns", [
+      "Calls",
+      "Campaigns (Child Campaigns)",
+      "Deals",
+      "Meetings",
+      "Notes",
+      "Tasks",
+    ]),
   ];
 }
 
