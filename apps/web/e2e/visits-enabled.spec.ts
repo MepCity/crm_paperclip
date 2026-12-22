@@ -220,13 +220,9 @@ test("Visits enabled fixture: list to detail with unavailable controls and full 
   await expect(page).toHaveURL(`/crm/${slug}/tab/Visits?state=populated`);
   await expect(page.getByRole("table")).toBeVisible();
 
-  // Detail screen: Visit not found fallback
-  await page.goto(`/crm/${slug}/tab/Visits/non-existent-visit`);
-  await expect(page.locator("p[role='alert']")).toHaveText("Visit not found.");
-  const missingBackLink = page.getByRole("link", { name: "Back to Visits" });
-  await expect(missingBackLink).toBeVisible();
-  await missingBackLink.click();
-  await expect(page).toHaveURL(`/crm/${slug}/tab/Visits?state=populated`);
+  // An unknown visit is a real 404
+  const missing = await page.request.get(`/crm/${slug}/tab/Visits/non-existent-visit`);
+  expect(missing.status()).toBe(404);
 
   // Assertions: zero non-GET requests and zero page errors
   expect(writes).toEqual([]);
