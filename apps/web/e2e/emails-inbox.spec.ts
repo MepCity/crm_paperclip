@@ -21,8 +21,13 @@ test("email folders and messages persist in URL and browser history", async ({ p
   await page.setViewportSize({ width: 1470, height: 835 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  // The folder list counts the stored drafts, so opening the inbox asks for them once.
+  const drafts = page.waitForResponse((response) =>
+    response.url().endsWith("/crm/v2.2/mail/drafts"),
+  );
   await page.goto(`/crm/${org.slug}/tab/Emails`);
   await expect(page.getByRole("heading", { name: "Select a message" })).toBeVisible();
+  expect((await drafts).status()).toBe(200);
   // Selection is local. Ignore prefetches from existing shell navigation links and shell background requests.
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -51,9 +56,9 @@ test("email folders and messages persist in URL and browser history", async ({ p
   await page.goBack();
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
   expect(requests.length).toBeGreaterThan(0);
-  expect(requests.every((url) => new URL(url).pathname === "/crm/v2.2/mail/conversations")).toBe(
-    true,
-  );
+  expect(
+    requests.filter((url) => new URL(url).pathname !== "/crm/v2.2/mail/conversations"),
+  ).toEqual([]);
   await page.reload();
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
   await page.getByRole("button", { name: "Scheduled 0" }).click();
@@ -260,7 +265,10 @@ test("emails inbox control inventory (E-01..E-38) matches what Module 10 renders
 
   // Safe navigation on E-31 (Calendar link in top bar)
   await calendarLink.click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/calendar`);
+  // The calendar keeps the shown view and day in its address.
+  await expect(page).toHaveURL(
+    new RegExp(`/crm/${org.slug}/calendar\\?view=day&date=\\d{4}-\\d{2}-\\d{2}$`),
+  );
   await page.goBack();
   await expect(page).toHaveURL(/folder=inbox&message=conversation-1$/);
 
