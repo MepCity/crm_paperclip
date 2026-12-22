@@ -409,7 +409,7 @@
     "editOf": "Edit {code}",
     "use": "Use this currency",
     "homeChangeHelp": "Amounts already in your records are read as {code}; they are not converted.",
-    "recordsHelp": "Leads, accounts, contacts, campaigns and deals with an amount can use any active currency. Quotes, invoices and products stay in the home currency. Totals and reports convert each record at its own rate."
+    "recordsHelp": "Leads, accounts, contacts, campaigns and deals with an amount can use any active currency. Quotes, orders, invoices and products stay in the home currency. Totals and reports convert each record at its own rate."
   },
   "moduleNames": {
     "title": "Rename {module}",

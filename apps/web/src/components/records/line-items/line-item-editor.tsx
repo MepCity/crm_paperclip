@@ -82,8 +82,11 @@ export function LineItemEditor({
     if (!value || !(value > 0)) return;
     const offer = await booksOf(productId).catch(() => null);
     const book = offer?.books.find((candidate) => candidate.id === bookId);
-    if (!book || offer?.listPrice == null) return;
-    const listPrice = numberText(priceBookUnitPrice(book, offer.listPrice, value), format);
+    // A book that cannot price the line any more leaves it: what the user sees is what is saved.
+    const change: Partial<LineRow> =
+      book && offer?.listPrice != null
+        ? { listPrice: numberText(priceBookUnitPrice(book, offer.listPrice, value), format) }
+        : { priceBook: null };
     // Only when the row still asks for this price; it may have changed while the answer came.
     onRowsChange(
       latest.current.map((row) =>
@@ -91,7 +94,7 @@ export function LineItemEditor({
         row.quantity === quantity &&
         row.priceBook?.id === bookId &&
         row.product?.id === productId
-          ? { ...row, listPrice }
+          ? { ...row, ...change }
           : row,
       ),
     );

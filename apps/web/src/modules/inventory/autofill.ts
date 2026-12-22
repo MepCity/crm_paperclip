@@ -1,4 +1,5 @@
-import type { FieldValue, RecordData } from "@crm/core/records";
+import type { FieldValue, JsonObject, RecordData } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import type { FormRules } from "@/components/records/form/form-model";
 import { cloneLineItems } from "@/components/records/line-items";
 import { quoteAddressFromAccount } from "../quotes/quotes-form-rules";
@@ -53,7 +54,15 @@ export const salesOrderFills = {
         ...address(chosen, "Billing", "Billing"),
         ...address(chosen, "Shipping", "Shipping"),
         ...totals,
-        Ordered_Items: lines,
+        Ordered_Items: Array.isArray(lines)
+          ? (lines as unknown as readonly { Price_Book_Name?: { id?: unknown } | null }[]).map(
+              // A book the user may not see cannot be named again; the agreed price stays.
+              (line) =>
+                (isRestrictedId(line.Price_Book_Name?.id)
+                  ? { ...line, Price_Book_Name: null }
+                  : line) as unknown as JsonObject,
+            )
+          : undefined,
       };
     },
   },

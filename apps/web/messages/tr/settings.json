@@ -409,7 +409,7 @@
     "editOf": "{code} düzenle",
     "use": "Bu para birimini kullan",
     "homeChangeHelp": "Kayıtlarınızdaki tutarlar {code} olarak okunur; dönüştürülmez.",
-    "recordsHelp": "Tutar içeren müşteri adayları, firmalar, kişiler, kampanyalar ve anlaşmalar etkin herhangi bir para birimini kullanabilir. Teklifler, faturalar ve ürünler yerel para biriminde kalır. Toplamlar ve raporlar her kaydı kendi kuruyla çevirir."
+    "recordsHelp": "Tutar içeren müşteri adayları, firmalar, kişiler, kampanyalar ve anlaşmalar etkin herhangi bir para birimini kullanabilir. Teklifler, siparişler, faturalar ve ürünler yerel para biriminde kalır. Toplamlar ve raporlar her kaydı kendi kuruyla çevirir."
   },
   "moduleNames": {
     "title": "{module} adını değiştir",
