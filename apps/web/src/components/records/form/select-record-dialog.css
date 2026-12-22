@@ -2,11 +2,18 @@
 @import "./select-user-dialog.css";
 
 .select-record-modal-panel {
+  --select-record-pagination-height: 50px;
   width: var(--size-select-user-dialog-width);
   max-width: 95vw;
-  /* The pagination row (38px) is part of the content, or it would cover a short result. */
+}
+
+/*
+ * Two classes on purpose: the user dialog's stylesheet may load after this one, and a rule that
+ * lost to it put the pagination row on top of a short result, where it took the row's clicks.
+ */
+.select-user-modal-panel.select-record-modal-panel {
   min-height: min(
-    calc(var(--select-user-panel-content-height) + 38px),
+    calc(var(--select-user-panel-content-height) + var(--select-record-pagination-height)),
     var(--size-select-user-panel-max-height)
   );
 }
@@ -28,12 +35,12 @@
   color: var(--color-text-muted);
 }
 
-.select-record-table-wrap {
+.select-record-modal-panel .select-record-table-wrap {
   bottom: calc(
     var(--size-select-user-dialog-bottom-padding) +
     var(--size-select-user-done-height) +
     var(--size-select-user-table-footer-gap) +
-    38px
+    var(--select-record-pagination-height)
   );
 }
 
@@ -61,7 +68,10 @@
 }
 
 .select-record-modal-panel--observed .select-record-table-wrap {
-  bottom: calc(var(--size-select-user-dialog-bottom-padding) + 38px);
+  bottom: calc(
+    var(--size-select-user-dialog-bottom-padding) +
+    var(--select-record-pagination-height)
+  );
 }
 
 .select-record-close {
@@ -108,7 +118,7 @@
 }
 
 /* Optional controls use normal flow so errors and wrapped labels cannot overlap the table. */
-.select-record-modal-panel--with-options {
+.select-user-modal-panel.select-record-modal-panel--with-options {
   min-height: 0;
   overflow-y: auto;
 }
