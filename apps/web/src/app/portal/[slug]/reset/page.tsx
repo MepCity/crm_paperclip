@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { completePortalReset, requestPortalReset } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import { portalErrorMessage } from "@/modules/external-portal/portal-messages";
 
 export default function PortalResetPage() {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug ?? "";
   const router = useRouter();
   const { refresh } = usePortal();
+  const t = useUiTranslations();
 
   const [token, setToken] = useState<string | null>(null);
   const [tokenChecked, setTokenChecked] = useState(false);
@@ -47,7 +50,7 @@ export default function PortalResetPage() {
       setRequestSubmitted(true);
     } catch (err) {
       // Even on failure, server returns 202, but if network error:
-      setError(err instanceof Error ? err.message : "Failed to send reset link.");
+      setError(portalErrorMessage(err, t, "publicPages.portal.errors.sendResetFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -58,17 +61,17 @@ export default function PortalResetPage() {
     setError(null);
 
     if (!token) {
-      setError("This link is no longer valid.");
+      setError(t("publicPages.portal.errors.linkInvalid"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("publicPages.portal.password.mismatch"));
       return;
     }
 
     if (password.length < 12) {
-      setError("Password must be at least 12 characters.");
+      setError(t("publicPages.portal.password.tooShort"));
       return;
     }
 
@@ -78,7 +81,7 @@ export default function PortalResetPage() {
       await refresh();
       router.push(`/portal/${encodeURIComponent(slug)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "This link is no longer valid.");
+      setError(portalErrorMessage(err, t, "publicPages.portal.errors.linkInvalid"));
     } finally {
       setSubmitting(false);
     }
@@ -93,10 +96,10 @@ export default function PortalResetPage() {
           // Mode: Complete Password Reset
           <>
             <h1 className="mb-2 text-2xl font-bold text-[var(--color-text)]">
-              Reset Your Password
+              {t("publicPages.portal.reset.title")}
             </h1>
             <p className="mb-6 text-sm text-[var(--color-text-muted)]">
-              Enter a new secure password for your portal account.
+              {t("publicPages.portal.reset.intro")}
             </p>
 
             {error && (
@@ -118,7 +121,7 @@ export default function PortalResetPage() {
                   htmlFor="portal-reset-password"
                   className="block text-xs font-semibold text-[var(--color-text)]"
                 >
-                  New Password
+                  {t("publicPages.portal.password.newPassword")}
                 </label>
                 <input
                   id="portal-reset-password"
@@ -129,7 +132,7 @@ export default function PortalResetPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-                  placeholder="At least 12 characters"
+                  placeholder={t("publicPages.portal.password.placeholder")}
                 />
               </div>
 
@@ -138,7 +141,7 @@ export default function PortalResetPage() {
                   htmlFor="portal-reset-confirm"
                   className="block text-xs font-semibold text-[var(--color-text)]"
                 >
-                  Confirm Password
+                  {t("publicPages.portal.password.confirmPassword")}
                 </label>
                 <input
                   id="portal-reset-confirm"
@@ -157,30 +160,36 @@ export default function PortalResetPage() {
                 data-testid="portal-reset-submit"
                 className="w-full rounded bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
               >
-                {submitting ? "Saving..." : "Set New Password"}
+                {submitting
+                  ? t("publicPages.portal.reset.saving")
+                  : t("publicPages.portal.reset.save")}
               </button>
             </form>
           </>
         ) : requestSubmitted ? (
           // Mode: Request submitted confirmation
           <div className="text-center" data-testid="portal-reset-success">
-            <h1 className="mb-2 text-xl font-bold text-[var(--color-text)]">Check Your Email</h1>
+            <h1 className="mb-2 text-xl font-bold text-[var(--color-text)]">
+              {t("publicPages.portal.reset.sentTitle")}
+            </h1>
             <p className="mb-6 text-sm text-[var(--color-text-muted)]">
-              If an account exists for this email, we have sent a link to reset the password.
+              {t("publicPages.portal.reset.sentBody")}
             </p>
             <Link
               href={`/portal/${encodeURIComponent(slug)}/login`}
               className="inline-block text-xs font-semibold text-[var(--color-primary)] hover:underline"
             >
-              Return to Sign In
+              {t("publicPages.portal.reset.returnToSignIn")}
             </Link>
           </div>
         ) : (
           // Mode: Request Password Reset Form
           <>
-            <h1 className="mb-2 text-2xl font-bold text-[var(--color-text)]">Forgot Password</h1>
+            <h1 className="mb-2 text-2xl font-bold text-[var(--color-text)]">
+              {t("publicPages.portal.reset.forgotTitle")}
+            </h1>
             <p className="mb-6 text-sm text-[var(--color-text-muted)]">
-              Enter your email address to receive a secure link to reset your password.
+              {t("publicPages.portal.reset.forgotIntro")}
             </p>
 
             {error && (
@@ -202,7 +211,7 @@ export default function PortalResetPage() {
                   htmlFor="portal-reset-email"
                   className="block text-xs font-semibold text-[var(--color-text)]"
                 >
-                  Email Address
+                  {t("publicPages.portal.login.email")}
                 </label>
                 <input
                   id="portal-reset-email"
@@ -212,7 +221,7 @@ export default function PortalResetPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-                  placeholder="you@example.com"
+                  placeholder={t("publicPages.portal.login.emailPlaceholder")}
                 />
               </div>
 
@@ -222,7 +231,9 @@ export default function PortalResetPage() {
                 data-testid="portal-reset-submit"
                 className="w-full rounded bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
               >
-                {submitting ? "Sending..." : "Send Reset Link"}
+                {submitting
+                  ? t("publicPages.portal.reset.sending")
+                  : t("publicPages.portal.reset.send")}
               </button>
 
               <div className="text-center pt-2">
@@ -230,7 +241,7 @@ export default function PortalResetPage() {
                   href={`/portal/${encodeURIComponent(slug)}/login`}
                   className="text-xs text-[var(--color-primary)] hover:underline"
                 >
-                  Back to Sign In
+                  {t("publicPages.portal.reset.backToSignIn")}
                 </Link>
               </div>
             </form>

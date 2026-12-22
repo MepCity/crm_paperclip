@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NotFoundError, ValidationError } from "../../errors";
+import { errorText, NotFoundError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { FieldValue } from "../contract";
 import type { HistoryChange, RecordHistoryEvent, RecordHistoryService } from "../history";
@@ -71,7 +71,7 @@ export function fixtureHistoryReader(
         assertRecord(module, recordId);
         if (!canRead(module, recordId)) throw new NotFoundError();
       } catch {
-        throw new NotFoundError("Record not found.");
+        throw new NotFoundError(errorText("recordNotFound", "Record not found."));
       }
       const perPage = query.perPage ?? 25;
       const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;

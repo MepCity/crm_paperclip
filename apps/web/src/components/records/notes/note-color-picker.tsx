@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactElement, useCallback, useRef } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import "./note-color-picker.css";
 
 /**
@@ -59,12 +60,13 @@ export function NoteColorPicker({
   onPick,
   onClose,
 }: NoteColorPickerProps): ReactElement {
+  const t = useUiTranslations();
   const tableRef = useRef<HTMLTableElement>(null);
 
   /** Build the flat list of cells: optional "No Color" + 16 palette entries. */
   const cells: Array<{ key: string; color: string | null; ariaLabel: string }> = allowNone
     ? [
-        { key: "none", color: null, ariaLabel: "No Color" },
+        { key: "none", color: null, ariaLabel: t("recordUi.notes.noColor") },
         ...NOTE_COLOR_PALETTE.map((c) => ({ key: c, color: c, ariaLabel: c })),
       ]
     : NOTE_COLOR_PALETTE.map((c) => ({ key: c, color: c, ariaLabel: c }));

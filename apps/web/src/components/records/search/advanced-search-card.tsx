@@ -5,6 +5,8 @@ import { isRestrictedId } from "@crm/core/records/restricted";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
@@ -44,6 +46,8 @@ export function AdvancedSearchCard({
   orgSlug,
 }: AdvancedSearchCardProps) {
   const orgFormat = useFormat();
+  const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
   const startCount = total === 0 ? 0 : (page - 1) * perPage + 1;
   const endCount = Math.min(page * perPage, total);
   const hasPrev = page > 1;
@@ -55,15 +59,15 @@ export function AdvancedSearchCard({
 
   function getColumnLabel(colApiName: string): string {
     const field = fieldsByApiName[colApiName];
-    if (field?.label) return field.label;
-    if (colApiName === "Owner") return `${moduleLabel} Owner`;
-    if (colApiName === "Full_Name") return `${moduleLabel} Name`;
+    if (field?.label) return adapter.getFieldLabel(module, field);
+    if (colApiName === "Owner") return t("recordUi.search.ownerColumn", { module: moduleLabel });
+    if (colApiName === "Full_Name") return t("recordUi.picker.nameColumn", { module: moduleLabel });
     return colApiName.replace(/_/g, " ");
   }
 
   return (
     <section
-      aria-label={`${moduleLabel} search results`}
+      aria-label={t("recordUi.search.results", { module: moduleLabel })}
       className="mb-4 overflow-hidden rounded-md border border-panel-border bg-surface shadow-xs"
     >
       {/* Card Header */}
@@ -84,7 +88,7 @@ export function AdvancedSearchCard({
           </span>
           <button
             type="button"
-            aria-label={`Previous ${moduleLabel} page`}
+            aria-label={t("recordUi.search.previousPage", { module: moduleLabel })}
             disabled={!hasPrev}
             onClick={() => onPageChange(page - 1)}
             className="flex size-7 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-30"
@@ -93,7 +97,7 @@ export function AdvancedSearchCard({
           </button>
           <button
             type="button"
-            aria-label={`Next ${moduleLabel} page`}
+            aria-label={t("recordUi.search.nextPage", { module: moduleLabel })}
             disabled={!hasNext}
             onClick={() => onPageChange(page + 1)}
             className="flex size-7 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-30"
@@ -107,7 +111,7 @@ export function AdvancedSearchCard({
       <div className="overflow-x-auto">
         <table
           className="w-full border-collapse text-left text-sm"
-          aria-label={`${moduleLabel} records table`}
+          aria-label={t("recordUi.search.recordsTable", { module: moduleLabel })}
         >
           <thead>
             <tr className="border-b border-border bg-surface-hover text-xs font-semibold text-text-muted">
@@ -129,7 +133,7 @@ export function AdvancedSearchCard({
               <th scope="col" className="w-10 px-2 py-2 text-right">
                 <button
                   type="button"
-                  aria-label={`Manage ${moduleLabel} columns`}
+                  aria-label={t("recordUi.search.manageColumns", { module: moduleLabel })}
                   onClick={onOpenManageColumns}
                   className="inline-flex size-6 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text"
                 >
@@ -148,7 +152,7 @@ export function AdvancedSearchCard({
                 <td className="w-8 px-2 py-2.5">
                   <button
                     type="button"
-                    aria-label="Row actions"
+                    aria-label={t("recordUi.search.rowActions")}
                     className="flex size-6 items-center justify-center rounded text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-surface-hover hover:text-text"
                   >
                     <Icons.ellipsis className="size-3.5" />
@@ -251,7 +255,7 @@ export function AdvancedSearchCard({
                           <Button
                             variant="icon"
                             size="compact"
-                            aria-label="Call"
+                            aria-label={t("recordUi.common.call")}
                             laterModule="M5"
                             className="inline-flex items-center ml-1.5 text-text-muted hover:text-text"
                           >
@@ -377,14 +381,16 @@ export function AdvancedSearchCard({
 
 /** Notes Card (M6): header drawn with count 0, empty table body */
 export function NotesSearchCard() {
+  const t = useUiTranslations();
+  const notes = t("metadata.relatedLists.notes");
   return (
     <section
-      aria-label="Notes search results"
+      aria-label={t("recordUi.search.results", { module: notes })}
       className="mb-4 overflow-hidden rounded-md border border-panel-border bg-surface shadow-xs"
     >
       <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <h3 className="text-base font-semibold text-text">Notes</h3>
+          <h3 className="text-base font-semibold text-text">{notes}</h3>
           <span
             data-testid="module-count-Notes"
             className="inline-flex items-center justify-center rounded-full border border-border bg-surface-hover px-2 py-0.5 text-xs font-semibold text-text-muted"
@@ -398,7 +404,7 @@ export function NotesSearchCard() {
           <Button
             variant="icon"
             size="compact"
-            aria-label="Previous Notes page"
+            aria-label={t("recordUi.search.previousPage", { module: notes })}
             laterModule="M6"
             className="flex size-7 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text"
           >
@@ -407,7 +413,7 @@ export function NotesSearchCard() {
           <Button
             variant="icon"
             size="compact"
-            aria-label="Next Notes page"
+            aria-label={t("recordUi.search.nextPage", { module: notes })}
             laterModule="M6"
             className="flex size-7 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text"
           >
@@ -419,7 +425,7 @@ export function NotesSearchCard() {
       <div className="overflow-x-auto">
         <table
           className="w-full border-collapse text-left text-sm"
-          aria-label="Notes records table"
+          aria-label={t("recordUi.search.recordsTable", { module: notes })}
         >
           <thead>
             <tr className="border-b border-border bg-surface-hover text-xs font-semibold text-text-muted">
@@ -430,14 +436,14 @@ export function NotesSearchCard() {
                   scope="col"
                   className="px-3 py-2 text-text-muted font-semibold whitespace-nowrap"
                 >
-                  {col.label}
+                  {t(col.labelKey)}
                 </th>
               ))}
               <th scope="col" className="w-10 px-2 py-2 text-right">
                 <Button
                   variant="icon"
                   size="compact"
-                  aria-label="Manage Notes columns"
+                  aria-label={t("recordUi.search.manageColumns", { module: notes })}
                   laterModule="M6"
                   className="inline-flex size-6 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text"
                 >

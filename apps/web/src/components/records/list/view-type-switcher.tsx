@@ -2,6 +2,8 @@
 
 import type { ComponentType, SVGProps } from "react";
 import { Icons } from "@/components/ui/icon";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 interface ViewTypeTile {
   id: string;
@@ -10,7 +12,7 @@ interface ViewTypeTile {
    * are unnamed in the reference and that only the bulleted-list presentation is confirmed, so the
    * names describe the measured glyph instead of inventing a reference view type.
    */
-  label: string;
+  labelKey: MessageKey;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   /** The row's ink box for this glyph; the svg box is the ink box for the outline glyphs. */
   sizeClass: string;
@@ -19,38 +21,38 @@ interface ViewTypeTile {
 const TILES: readonly ViewTypeTile[] = [
   {
     id: "list",
-    label: "List presentation",
+    labelKey: "recordUi.viewTypes.list",
     icon: Icons.viewTypeList,
     sizeClass: "w-(--size-list-view-type-list) h-(--size-list-view-type-list)",
   },
   {
     id: "split",
-    label: "Split presentation",
+    labelKey: "recordUi.viewTypes.split",
     icon: Icons.viewTypeSplit,
     sizeClass: "w-(--size-list-view-type-split) h-(--size-list-view-type-split)",
   },
   {
     id: "grid",
-    label: "Grid presentation",
+    labelKey: "recordUi.viewTypes.grid",
     icon: Icons.viewTypeGrid,
     sizeClass: "w-(--size-list-view-type-grid) h-(--size-list-view-type-grid)",
   },
   {
     id: "chart",
-    label: "Chart presentation",
+    labelKey: "recordUi.viewTypes.chart",
     icon: Icons.viewTypeChart,
     sizeClass: "w-(--size-list-view-type-chart) h-(--size-list-view-type-chart)",
   },
   {
     id: "connected",
-    label: "Connected presentation",
+    labelKey: "recordUi.viewTypes.connected",
     icon: Icons.viewTypeConnected,
     sizeClass:
       "w-(--size-list-view-type-connected-width) h-(--size-list-view-type-connected-height)",
   },
   {
     id: "cards",
-    label: "Cards presentation",
+    labelKey: "recordUi.viewTypes.cards",
     icon: Icons.viewTypeCards,
     sizeClass: "w-(--size-list-view-type-cards-width) h-(--size-list-view-type-cards-height)",
   },
@@ -79,6 +81,7 @@ export function ViewTypeSwitcher({
   /** Tile ids to draw, in order; omitted draws all six tiles (Tasks has no Sheet tile). */
   tileIds?: readonly string[];
 } = {}) {
+  const t = useUiTranslations();
   return (
     <div
       className="flex items-center gap-(--size-list-view-switcher-gap)"
@@ -94,7 +97,9 @@ export function ViewTypeSwitcher({
           <button
             key={tile.id}
             type="button"
-            aria-label={presentation && tile.id === "split" ? "Board presentation" : tile.label}
+            aria-label={t(
+              presentation && tile.id === "split" ? "recordUi.viewTypes.board" : tile.labelKey,
+            )}
             aria-pressed={active}
             aria-disabled={enabled || active ? undefined : true}
             onClick={enabled && target ? () => onPresentationChange?.(target) : undefined}
@@ -107,7 +112,7 @@ export function ViewTypeSwitcher({
       })}
       <button
         type="button"
-        aria-label="More presentations"
+        aria-label={t("recordUi.viewTypes.more")}
         aria-disabled={true}
         data-active={false}
         className={TILE_BASE}

@@ -1,5 +1,6 @@
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import type { ModuleKey } from "@/components/ui/later-module";
+import { english } from "@/i18n/catalogs";
 
 export const CALLS_DELETE_CONFIRM_TITLE = "Delete Call";
 export const CALLS_DELETE_CONFIRM_MESSAGE = "Are you sure you want to delete this Call?";
@@ -18,16 +19,16 @@ export const CALLS_RECORD_MORE_OPTIONS_GROUPS: readonly {
   {
     id: "calls-more-primary",
     items: [
-      { id: "edit", label: "Edit", handler: "onEdit" },
-      { id: "share", label: "Share", laterModule: "M11" },
-      { id: "delete", label: "Delete", handler: "onDelete" },
+      { id: "edit", label: english.common.actions.edit, handler: "onEdit" },
+      { id: "share", label: english.records.chrome.shareRecord, laterModule: "M11" },
+      { id: "delete", label: english.records.chrome.deleteRecord, handler: "onDelete" },
     ],
   },
   {
     id: "calls-more-secondary",
     items: [
-      { id: "print-preview", label: "Print Preview", laterModule: "M6" },
-      { id: "send-email", label: "Send Email" },
+      { id: "print-preview", label: english.records.actions.printPreview, laterModule: "M6" },
+      { id: "send-email", label: english.records.actions.sendEmail },
     ],
   },
 ];

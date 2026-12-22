@@ -14,7 +14,7 @@ import type { DocumentContent } from "@crm/core/documents";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { OrgContext, RecordData, RecordService } from "@crm/core/records";
 import type { createFixtureAttachmentLifecycle } from "@crm/core/records/fixture";
-import { encodeError } from "@/lib/api/wire/errors";
+import { type ErrorLocalizer, encodeError } from "@/lib/api/wire/errors";
 import { safeAttachmentUrl } from "@/lib/attachments/safe-url";
 
 const PER_PAGE_DEFAULT = 20;
@@ -62,6 +62,8 @@ export interface AttachmentDeps {
   memberNames: () => Promise<ReadonlyMap<string, string>>;
   /** Current version of a Documents file the actor can open; anything else is not found. */
   readDocument: (id: string) => Promise<DocumentContent>;
+  /** Renders failures in the user's language; English when absent. */
+  errorLocalizer?: () => Promise<ErrorLocalizer>;
 }
 
 export interface AttachmentParams {
@@ -386,7 +388,7 @@ export async function handleAttachmentRequest(
     return error(405, "INVALID_DATA", "Method not allowed.");
   } catch (failure) {
     if (failure instanceof ValidationError || failure instanceof NotFoundError) {
-      const encoded = encodeError(failure);
+      const encoded = encodeError(failure, await deps.errorLocalizer?.());
       return Response.json(encoded.body, { status: encoded.status, headers: NO_STORE });
     }
     throw failure;

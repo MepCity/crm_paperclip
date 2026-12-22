@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Select, SelectItem } from "@/components/ui/select";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "@/modules/settings-access/api";
 import { errorText } from "@/modules/settings-access/shared";
 
@@ -28,6 +29,7 @@ export function MemberAccessPickers({
   showLabels?: boolean;
 }) {
   const router = useRouter();
+  const t = useUiTranslations();
   const current = access.byUser[userId];
   const [profileId, setProfileId] = useState(current?.profileId ?? "");
   const [roleId, setRoleId] = useState(current?.roleId ?? "");
@@ -39,7 +41,7 @@ export function MemberAccessPickers({
       await createAccessClient(access.orgSlug).setMemberAccess(userId, next);
       router.refresh();
     } catch (error) {
-      report(errorText(error));
+      report(errorText(error, t));
       setProfileId(current?.profileId ?? "");
       setRoleId(current?.roleId ?? "");
     }
@@ -50,11 +52,11 @@ export function MemberAccessPickers({
       <div className="flex flex-col gap-1">
         {showLabels ? (
           <span aria-hidden="true" className="text-sm text-text-muted">
-            Profile
+            {t("access.common.profile")}
           </span>
         ) : null}
         <Select
-          label={`Profile of ${name}`}
+          label={t("access.members.profileOf", { name })}
           hideLabel
           items={access.profiles}
           selectedKey={profileId || null}
@@ -70,11 +72,11 @@ export function MemberAccessPickers({
       <div className="flex flex-col gap-1">
         {showLabels ? (
           <span aria-hidden="true" className="text-sm text-text-muted">
-            Role
+            {t("access.common.role")}
           </span>
         ) : null}
         <Select
-          label={`Access role of ${name}`}
+          label={t("access.members.accessRoleOf", { name })}
           hideLabel
           items={access.roles}
           selectedKey={roleId || null}

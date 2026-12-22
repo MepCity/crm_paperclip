@@ -5,6 +5,7 @@ import type { FilterFieldType } from "@/lib/records/filter-operators";
 import { filterOperators } from "@/lib/records/filter-operators";
 import { relatedModuleGroup } from "../related-module-group";
 import { systemFilterProps } from "../system-filter-props";
+import { englishCrm } from "./crm-i18n";
 
 const systemDefinedItems = [
   "Activities",
@@ -141,12 +142,12 @@ export function buildLeadsFilterGroups(input: BuildLeadsFilterGroupsInput): read
   return [
     {
       id: "system",
-      label: "System Defined Filters",
+      label: englishCrm("records.filter.systemDefined"),
       items: buildSystemDefinedItems(),
     },
     {
       id: "fields",
-      label: "Filter By Fields",
+      label: englishCrm("records.filter.byFields"),
       items: fieldItems,
     },
     relatedModuleGroup("Leads"),
@@ -157,12 +158,12 @@ export function buildLeadsFilterGroups(input: BuildLeadsFilterGroupsInput): read
 export const leadsFilterGroups: readonly FilterGroup[] = [
   {
     id: "system",
-    label: "System Defined Filters",
+    label: englishCrm("records.filter.systemDefined"),
     items: buildSystemDefinedItems(),
   },
   {
     id: "fields",
-    label: "Filter By Fields",
+    label: englishCrm("records.filter.byFields"),
     items: disabledFieldItems(leadsFieldFilterLabels),
   },
   relatedModuleGroup("Leads"),

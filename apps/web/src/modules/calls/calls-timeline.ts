@@ -1,11 +1,12 @@
 import type { TimelineFilterOption, TimelineSubtab } from "@/components/records/detail/timeline";
+import { english } from "@/i18n/catalogs";
 import {
   TASKS_TIMELINE_MODULE_OPTIONS,
   TASKS_TIMELINE_SOURCE_OPTIONS,
 } from "../tasks/tasks-timeline";
 
 export const CALLS_TIMELINE_SUBTABS: readonly TimelineSubtab[] = [
-  { id: "history", label: "History" },
+  { id: "history", label: english.records.chrome.history },
 ];
 
 export const CALLS_TIMELINE_MODULE_OPTIONS: readonly TimelineFilterOption[] =

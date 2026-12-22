@@ -86,5 +86,7 @@ describe("SetupScreen", () => {
     expect(screen.getByRole("link", { name: "Modüller ve Alanlar" })).toBeDefined();
     expect(screen.getByRole("heading", { name: "Genel" })).toBeDefined();
     expect(screen.getByRole("heading", { name: "Geliştirici Merkezi" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Kurulumu Özelleştir" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Cadence’ler" })).toBeDefined();
   });
 });

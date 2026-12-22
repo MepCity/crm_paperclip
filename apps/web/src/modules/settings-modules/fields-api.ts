@@ -1,11 +1,9 @@
 import type { LayoutDefinition } from "@crm/core/customization";
-import type { Refusal } from "@crm/core/errors";
-import { readRefusals } from "@/lib/api/wire/errors";
 
 export type FieldsApiResult =
   | { ok: true; revision: string }
-  /** Why the server refused it; empty when it gave no reason. */
-  | { ok: false; stale: boolean; refusals: readonly Refusal[] };
+  /** Why the server refused it, in the user's language; empty when it gave no reason. */
+  | { ok: false; stale: boolean; message: string };
 
 type Command = Record<string, unknown>;
 
@@ -33,15 +31,19 @@ export async function sendFieldCommand(
     const body = (await res.json().catch(() => ({}))) as {
       revision?: string;
       code?: string;
-      details?: { refusals?: unknown };
+      message?: unknown;
     };
     if (res.ok && typeof body.revision === "string") return { ok: true, revision: body.revision };
     if (body.code === "SCHEMA_REVISION_MISMATCH") {
-      return { ok: false, stale: true, refusals: [] };
+      return { ok: false, stale: true, message: "" };
     }
-    return { ok: false, stale: false, refusals: readRefusals(body.details?.refusals) };
+    return {
+      ok: false,
+      stale: false,
+      message: typeof body.message === "string" ? body.message : "",
+    };
   } catch {
-    return { ok: false, stale: false, refusals: [] };
+    return { ok: false, stale: false, message: "" };
   }
 }
 

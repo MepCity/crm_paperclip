@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { render } from "@/test/render";
 import { type InvitationRow, InvitationsTable } from "./invitations-table";
@@ -68,4 +69,15 @@ test("an unexpected revoke rejection warns and allows retry", async () => {
   await user.click(screen.getByRole("button", { name: "Revoke bea@example.test" }));
   await waitFor(() => expect(onRevoke).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("renders pending invitations in Turkish", () => {
+  render(
+    <LanguageProvider language="tr">
+      <InvitationsTable invitations={[adminInvite]} onRevoke={vi.fn()} />
+    </LanguageProvider>,
+  );
+  expect(screen.getByText("Bekleyen davetler")).toBeTruthy();
+  expect(screen.getByText("Yönetici")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "cloe@example.test davetini iptal et" })).toBeTruthy();
 });

@@ -27,7 +27,6 @@ import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { refusalText } from "@/i18n/refusals";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import { PatternEditor } from "./pattern-editor";
@@ -159,8 +158,13 @@ export function CustomViewDialog({
           : await service.createView?.(module, input);
       if (saved) onSaved(saved);
     } catch (failure) {
-      const refusals = isAppError(failure) ? (failure as ValidationError).refusals : undefined;
-      setError(refusalText(t, refusals ?? []) || t("common.customViews.errors.saveFailed"));
+      // The reasons arrive in the user's language, one or more per part of the view.
+      const reasons = isAppError(failure) ? (failure as ValidationError).fieldErrors : undefined;
+      setError(
+        Object.values(reasons ?? {})
+          .flat()
+          .join(" ") || t("common.customViews.errors.saveFailed"),
+      );
     } finally {
       setPending(false);
     }

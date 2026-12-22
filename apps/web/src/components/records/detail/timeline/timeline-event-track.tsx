@@ -1,6 +1,7 @@
 import { type FormatOptions, formatDate, formatTime } from "@crm/core/format";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icons } from "@/components/ui/icon";
+import { useUiTranslations } from "@/i18n/client-provider";
 import type { TimelineEvent, TimelineEventKind } from "./types";
 
 function EventKindIcon({ kind }: { kind: TimelineEventKind }) {
@@ -11,6 +12,7 @@ function EventKindIcon({ kind }: { kind: TimelineEventKind }) {
 }
 
 function EventBody({ event }: { event: TimelineEvent }) {
+  const t = useUiTranslations();
   const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -30,7 +32,7 @@ function EventBody({ event }: { event: TimelineEvent }) {
           className="timeline-event-show-more"
           onClick={() => setExpanded((value) => !value)}
         >
-          {expanded ? "Show Less" : "Show More"}
+          {expanded ? t("records.utilities.showLess") : t("records.chrome.showMore")}
         </button>
       ) : null}
     </div>
@@ -69,6 +71,7 @@ export function TimelineEventTrack({
   format,
   preserveOrder = false,
 }: TimelineEventTrackProps) {
+  const t = useUiTranslations();
   if (events.length === 0) return null;
   const days = groupEventsByDay(events, format, preserveOrder);
   return (
@@ -91,12 +94,15 @@ export function TimelineEventTrack({
                 <div className="timeline-event-body">
                   <p className="timeline-event-title">{event.title}</p>
                   <p className="timeline-event-byline">
-                    by {event.actorName} {formatDate(event.at, format)}
+                    {t("recordUi.timeline.byline", {
+                      name: event.actorName,
+                      date: formatDate(event.at, format),
+                    })}
                   </p>
                   {event.body ? <EventBody event={event} /> : null}
                   {event.moduleId === "notes" ? (
                     <span className="timeline-event-add-note">
-                      Add Note
+                      {t("records.actions.addNote")}
                       <Icons.chevronDown aria-hidden="true" className="h-3 w-3" />
                     </span>
                   ) : null}

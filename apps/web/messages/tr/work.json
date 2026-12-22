@@ -1,0 +1,42 @@
+{
+  "labels": {
+    "customize": "Özelleştir",
+    "expand": "Genişlet",
+    "approveCases": "Servis Dosyalarını Onayla",
+    "exportMeeting": "Toplantıyı Dışa Aktar",
+    "organizeTaskDetails": "Görev Detaylarını Düzenle",
+    "upcomingActions": "Yaklaşan Otomatik Eylemler"
+  },
+  "calls": {
+    "reschedule": "Arama yeniden planla",
+    "rescheduleOptions": "Yeniden planlama seçenekleri",
+    "markCompleted": "Tamamlandı Olarak İşaretle",
+    "cancel": "Aramayı İptal Et",
+    "followUp": "Kaydet ve Takip Görevi Oluştur",
+    "cancelConfirmMessage": "Bu Aramayı iptal etmek istediğinizden emin misiniz?"
+  },
+  "meetings": {
+    "addParticipants": "Katılımcı Ekle",
+    "participantType": "Katılımcı türü",
+    "participantsCard": "Katılımcılar kartı"
+  },
+  "selectUser": {
+    "search": "Kullanıcıları Ara",
+    "selected": "Seçilen Kullanıcı:",
+    "select": "Seç",
+    "userName": "Kullanıcı Adı",
+    "avatar": "Avatar",
+    "role": "Rol",
+    "email": "E-posta",
+    "profile": "Profil",
+    "done": "Bitti"
+  },
+  "ui": {
+    "loadError": "Sonuçlar yüklenemedi. Lütfen yeniden deneyin.",
+    "noResults": "Sonuç yok",
+    "pagination": "Sayfalama",
+    "page": "Sayfa {page} / {count}",
+    "breadcrumb": "İçerik haritası",
+    "userType": "{label} kullanıcı türü"
+  }
+}

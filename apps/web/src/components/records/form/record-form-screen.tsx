@@ -4,12 +4,13 @@ import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@crm/core/records";
 import { lookupTargetModules } from "@crm/core/records";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { RecordChoice } from "@/components/ui/record-choice";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import {
   useCreateRecord,
@@ -220,6 +221,9 @@ function LoadedRecordForm({
   users: OwnerOption[];
 }) {
   const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
+  // The stacked label lines are the English layout; other languages show the translated label.
+  const language = useUiLanguage();
   const orgFormat = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const metadata = useMemo(
@@ -501,19 +505,21 @@ function LoadedRecordForm({
         .map((field) => ({ ...field, required: isRequired(field) })),
       values,
       (field) => labelsByField.get(field.apiName) ?? field.label,
-      (label) => t("records.form.fieldRequired", { field: label }),
+      validationTexts,
     );
     const checked = validateRanges(
       rules.ranges,
       values,
       messages,
       (apiName) => labelsByField.get(apiName) ?? apiName,
+      validationTexts,
     );
     if (subformField) {
       const lineErrors = validateLineItems(
         rowsFromValue(values[subformField.apiName], orgFormat),
         headerFromValues(values, orgFormat),
         orgFormat,
+        t,
       );
       // `[0].Quantity` belongs to a row; `Adjustment` and `Discount` are the document's own.
       for (const [key, message] of Object.entries(lineErrors))
@@ -718,13 +724,13 @@ function LoadedRecordForm({
           label={
             coordinates && parent
               ? addressLabel(coordinates, parent)
-              : RECORD_FORM_COPY.coordinatesFallback
+              : t(RECORD_FORM_COPY.coordinatesFallback)
           }
           latitudeLabel={label}
           longitudeLabel={
             longitude && parent
               ? addressLabel(longitude, parent)
-              : RECORD_FORM_COPY.longitudeFallback
+              : t(RECORD_FORM_COPY.longitudeFallback)
           }
           latitude={numberEntry(values[field.apiName])}
           longitude={numberEntry(values[address.longitude])}
@@ -744,7 +750,7 @@ function LoadedRecordForm({
             label={
               coordinates && parent
                 ? addressLabel(coordinates, parent)
-                : RECORD_FORM_COPY.coordinatesFallback
+                : t(RECORD_FORM_COPY.coordinatesFallback)
             }
             controlId={id}
             column={column}
@@ -843,7 +849,7 @@ function LoadedRecordForm({
           currencyHelp={rules.currencyHelp?.[field.apiName]}
           currencyInformation={
             field.apiName === rules.currency || rules.currencies?.includes(field.apiName)
-              ? RECORD_FORM_COPY.currencyInformation
+              ? t(RECORD_FORM_COPY.currencyInformation)
               : undefined
           }
         />
@@ -865,7 +871,7 @@ function LoadedRecordForm({
                 ) : null}
                 <RecordChoice
                   id={`${id}-module`}
-                  label={`${label} module`}
+                  label={t("recordUi.filters.moduleOf", { label })}
                   hideLabel
                   value={lookupModule ?? null}
                   options={lookupTargets.map((module) => ({
@@ -884,7 +890,7 @@ function LoadedRecordForm({
             ) : undefined
           }
           label={
-            rules.labelLines?.[field.apiName]
+            language === "en" && rules.labelLines?.[field.apiName]
               ? rules.labelLines[field.apiName]?.map((line) => (
                   <span className="record-form-label-line" key={line}>
                     {line}

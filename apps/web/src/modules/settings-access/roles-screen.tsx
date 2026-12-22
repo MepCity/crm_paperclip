@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/table";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
 import { errorText, HelpText, Screen, useLoad } from "./shared";
 
@@ -52,6 +53,7 @@ export function RoleFormDialog({
   label: string;
   onDone: (saved: RoleNode) => void;
 }) {
+  const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const root = roles.find((r) => r.parentRoleId === null);
   const isRoot = role !== undefined && role.parentRoleId === null;
@@ -67,7 +69,7 @@ export function RoleFormDialog({
   return (
     <DialogTrigger>
       <Button variant={role ? "secondary" : "primary"}>{label}</Button>
-      <Dialog title={role ? "Edit role" : "New role"}>
+      <Dialog title={role ? t("access.roles.editRoleTitle") : t("access.roles.newRoleTitle")}>
         {({ close }) => (
           <form
             className="flex flex-col gap-4"
@@ -92,18 +94,23 @@ export function RoleFormDialog({
                 close();
                 onDone(saved);
               } catch (e) {
-                setError(errorText(e));
+                setError(errorText(e, t));
                 setBusy(false);
               }
             }}
           >
             {error ? <Alert variant="danger">{error}</Alert> : null}
-            <TextField label="Role name" value={name} onChange={setName} isRequired />
+            <TextField
+              label={t("access.roles.roleNameField")}
+              value={name}
+              onChange={setName}
+              isRequired
+            />
             {isRoot ? (
-              <p className="text-sm text-text-muted">The top role has no reporting line.</p>
+              <p className="text-sm text-text-muted">{t("access.roles.topRole")}</p>
             ) : (
               <Select
-                label="Reporting To"
+                label={t("access.roles.reportingTo")}
                 items={parents}
                 selectedKey={parent || null}
                 onSelectionChange={(key) => setParent(String(key))}
@@ -112,10 +119,18 @@ export function RoleFormDialog({
                 {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
               </Select>
             )}
-            <Checkbox label="Share data with peers" isSelected={peers} onChange={setPeers} />
-            <TextArea label="Description" value={description} onChange={setDescription} />
+            <Checkbox
+              label={t("access.roles.shareWithPeers")}
+              isSelected={peers}
+              onChange={setPeers}
+            />
+            <TextArea
+              label={t("access.common.description")}
+              value={description}
+              onChange={setDescription}
+            />
             <Button type="submit" isPending={busy}>
-              Save role
+              {t("access.roles.saveRole")}
             </Button>
           </form>
         )}
@@ -137,6 +152,7 @@ function TreeNode({
   expanded: ReadonlySet<string>;
   toggle: (id: string) => void;
 }) {
+  const t = useUiTranslations();
   const children = roles.filter((r) => r.parentRoleId === node.id);
   const open = expanded.has(node.id);
   return (
@@ -146,7 +162,11 @@ function TreeNode({
           <button
             type="button"
             className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface text-xs leading-none text-text-muted"
-            aria-label={`${open ? "Collapse" : "Expand"} ${node.name}`}
+            aria-label={
+              open
+                ? t("access.roles.collapse", { name: node.name })
+                : t("access.roles.expand", { name: node.name })
+            }
             aria-expanded={open}
             onClick={() => toggle(node.id)}
           >
@@ -174,6 +194,7 @@ function TreeNode({
 }
 
 export function RolesScreen({ orgSlug, orgName }: { orgSlug: string; orgName: string }) {
+  const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const router = useRouter();
   const [state] = useLoad(api.listRoles);
@@ -193,13 +214,13 @@ export function RolesScreen({ orgSlug, orgName }: { orgSlug: string; orgName: st
   return (
     <Screen
       state={state}
-      title="Roles"
+      title={t("access.roles.title")}
       actions={
         state.status === "ready" ? (
           <RoleFormDialog
             orgSlug={orgSlug}
             roles={state.data}
-            label="New Role"
+            label={t("access.roles.newRole")}
             onDone={(saved) => router.push(`/crm/${orgSlug}/settings/roles/${saved.id}`)}
           />
         ) : null
@@ -207,20 +228,17 @@ export function RolesScreen({ orgSlug, orgName }: { orgSlug: string; orgName: st
     >
       {(roles) => (
         <>
-          <HelpText>
-            Roles decide which records a user can see: managers see the records of their
-            subordinates, never the other way round.
-          </HelpText>
+          <HelpText>{t("access.roles.help")}</HelpText>
           <div className="flex gap-3 text-sm">
             <Button
               variant="ghost"
               size="sm"
               onPress={() => setExpanded(new Set(roles.map((r) => r.id)))}
             >
-              Expand All
+              {t("access.roles.expandAll")}
             </Button>
             <Button variant="ghost" size="sm" onPress={() => setExpanded(new Set())}>
-              Collapse All
+              {t("access.roles.collapseAll")}
             </Button>
           </div>
           <Card>
@@ -249,6 +267,7 @@ export function RolesScreen({ orgSlug, orgName }: { orgSlug: string; orgName: st
 }
 
 export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId: string }) {
+  const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const router = useRouter();
   const load = useCallback(
@@ -263,14 +282,14 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
-    <Screen state={state} title="Role">
+    <Screen state={state} title={t("access.roles.detailTitle")}>
       {({ roles, members }) => {
         const role = roles.find((r) => r.id === roleId);
         if (!role) {
           return (
             <Alert variant="danger">
-              This role does not exist.{" "}
-              <Link href={`/crm/${orgSlug}/settings/roles`}>Go to roles list</Link>
+              {t("access.roles.notFound")}{" "}
+              <Link href={`/crm/${orgSlug}/settings/roles`}>{t("access.roles.backToList")}</Link>
             </Alert>
           );
         }
@@ -288,21 +307,19 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
                   orgSlug={orgSlug}
                   roles={roles}
                   role={role}
-                  label="Edit"
+                  label={t("common.actions.edit")}
                   onDone={reload}
                 />
                 {role.parentRoleId === null ? null : (
                   <DialogTrigger>
-                    <Button variant="danger">Delete</Button>
-                    <Dialog title="Delete role">
+                    <Button variant="danger">{t("common.actions.delete")}</Button>
+                    <Dialog title={t("access.roles.deleteRoleTitle")}>
                       {({ close }) => (
                         <div className="flex flex-col gap-4">
                           {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
-                          <p className="text-sm text-text">
-                            Users and child roles of this role move to the role you choose.
-                          </p>
+                          <p className="text-sm text-text">{t("access.roles.deleteMessage")}</p>
                           <Select
-                            label="Transfer to role"
+                            label={t("access.roles.transferTo")}
                             items={targets}
                             selectedKey={transfer || null}
                             onSelectionChange={(key) => setTransfer(String(key))}
@@ -312,7 +329,7 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
                           </Select>
                           <div className="flex justify-end gap-2">
                             <Button variant="secondary" onPress={close}>
-                              Cancel
+                              {t("common.actions.cancel")}
                             </Button>
                             <Button
                               variant="danger"
@@ -321,11 +338,11 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
                                   await api.deleteRole(role.id, transfer);
                                   router.push(`/crm/${orgSlug}/settings/roles`);
                                 } catch (e) {
-                                  setDeleteError(errorText(e));
+                                  setDeleteError(errorText(e, t));
                                 }
                               }}
                             >
-                              Delete role
+                              {t("access.roles.deleteRole")}
                             </Button>
                           </div>
                         </div>
@@ -334,42 +351,44 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
                   </DialogTrigger>
                 )}
                 <Link variant="secondary" href={`/crm/${orgSlug}/settings/roles`}>
-                  Go to roles list
+                  {t("access.roles.backToList")}
                 </Link>
               </div>
             </div>
             <Card>
               <CardContent>
                 <dl className="grid grid-cols-[12rem_1fr] gap-y-2 text-sm">
-                  <dt className="text-text-muted">Role Name</dt>
+                  <dt className="text-text-muted">{t("access.roles.roleName")}</dt>
                   <dd>{role.name}</dd>
-                  <dt className="text-text-muted">Reporting To</dt>
+                  <dt className="text-text-muted">{t("access.roles.reportingTo")}</dt>
                   <dd>{parent?.name ?? "—"}</dd>
-                  <dt className="text-text-muted">Share data with peers</dt>
-                  <dd>{role.shareWithPeers ? "Yes" : "No"}</dd>
-                  <dt className="text-text-muted">Description</dt>
+                  <dt className="text-text-muted">{t("access.roles.shareWithPeers")}</dt>
+                  <dd>{role.shareWithPeers ? t("access.common.yes") : t("access.common.no")}</dd>
+                  <dt className="text-text-muted">{t("access.common.description")}</dt>
                   <dd>{role.description || "—"}</dd>
                 </dl>
               </CardContent>
             </Card>
-            <h3 className="text-md font-semibold text-text">Associated users</h3>
+            <h3 className="text-md font-semibold text-text">{t("access.roles.associatedUsers")}</h3>
             <Card>
               <CardContent>
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email address</TableHead>
-                      <TableHead>User status</TableHead>
+                      <TableHead>{t("access.common.name")}</TableHead>
+                      <TableHead>{t("access.roles.emailAddress")}</TableHead>
+                      <TableHead>{t("access.roles.userStatus")}</TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody columnCount={3} emptyMessage="No users have this role.">
+                  <TableBody columnCount={3} emptyMessage={t("access.roles.noUsers")}>
                     {users.map((u) => (
                       <TableRow key={u.userId}>
                         <TableCell>{u.name}</TableCell>
                         <TableCell>{u.email}</TableCell>
                         <TableCell>
-                          <Badge>{u.isOwner ? "Super Admin" : "Active"}</Badge>
+                          <Badge>
+                            {u.isOwner ? t("access.common.superAdmin") : t("access.common.active")}
+                          </Badge>
                         </TableCell>
                       </TableRow>
                     ))}

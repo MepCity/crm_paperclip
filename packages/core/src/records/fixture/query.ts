@@ -1,4 +1,4 @@
-import { ValidationError } from "../../errors";
+import { errorText, ValidationError } from "../../errors";
 import { wallClockAsUtc, zonedDay } from "../../format";
 import { compareText, containsText, foldCase, sameText } from "../../text";
 import { isAllDayValue, storedInstant } from "../activities";
@@ -729,7 +729,7 @@ export function sortRecords(
   fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
 ): RecordData[] {
   if (sort.order !== "asc" && sort.order !== "desc")
-    throw new ValidationError({ sort: ["Unknown sort field or order."] });
+    throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
   const direction = sort.order === "asc" ? 1 : -1;
   const copy = [...records];
   if (sort.field === "id") {
@@ -738,7 +738,7 @@ export function sortRecords(
   }
   const field = fields.get(sort.field);
   if (!field || field.acceptsJsonArray || field.dataType === "ALARM" || field.dataType === "RRULE")
-    throw new ValidationError({ sort: ["Unknown sort field or order."] });
+    throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
   // Ties keep the default id-descending order. Array.sort is stable.
   copy.sort((a, b) => compareDecimal(b.id, a.id));
   const normalize = (value: FieldValue): string | number | boolean | null => {

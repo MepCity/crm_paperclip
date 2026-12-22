@@ -8,6 +8,8 @@ import { Icons } from "@/components/ui/icon";
 import { laterModuleProps, resolveLaterModule } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { SplitButton } from "@/components/ui/split-button";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
@@ -41,6 +43,7 @@ function ActivityAddNew({
   returnTo: string;
 }) {
   const router = useRouter();
+  const adapter = useMetadataDisplayAdapter();
   const open = (activity: ActivityModule) =>
     openActivityCreate(orgSlug, activity, module, record, (path) => router.push(path), returnTo);
   return (
@@ -49,17 +52,37 @@ function ActivityAddNew({
       onPress={() => open("Tasks")}
       items={ACTIVITY_ADD_NEW_ENTRIES.map((entry) => ({
         id: `add-new-${entry.module}`,
-        label: entry.label,
+        label: adapter.getModuleSingular(entry.module, entry.label),
         onAction: () => open(entry.module),
       }))}
     />
   );
 }
 
+/** Card control words the module definitions pass as English labels. */
+const CONTROL_LABELS: Readonly<Record<string, MessageKey>> = {
+  Customize: "recordUi.relatedList.customize",
+  Expand: "recordUi.relatedList.expand",
+  Attach: "records.attachments.attach",
+  Add: "records.links.addConfirm",
+  "Add Link": "metadata.relatedLists.addLink",
+  "Add Contact": "recordUi.relatedList.addContact",
+  "Add Contact Role": "recordUi.relatedList.addContactRole",
+  Assign: "records.chrome.assign",
+  Tasks: "metadata.modules.Tasks.plural",
+  Meetings: "metadata.modules.Meetings.plural",
+  Calls: "metadata.modules.Calls.plural",
+};
+
 export function RelatedListCard({ definition, context }: RelatedListCardProps) {
-  const recordLabel = useRecordLabel();
+  const baseLabel = useRecordLabel();
+  const t = useUiTranslations();
   const permissions = usePermissions();
   const adapter = useMetadataDisplayAdapter();
+  const recordLabel = (label: string) => {
+    const key = Object.hasOwn(CONTROL_LABELS, label) ? CONTROL_LABELS[label] : undefined;
+    return key ? t(key) : baseLabel(label);
+  };
   const {
     id,
     title,
@@ -233,7 +256,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
             <thead>
               <tr className="border-b border-panel-border text-text-muted">
                 <th scope="col" className="w-8 px-2 py-2">
-                  <span className="sr-only">Selection</span>
+                  <span className="sr-only">{t("recordUi.relatedList.selection")}</span>
                 </th>
                 {tableColumns.map((col) => (
                   <th key={col.id} className="px-2 py-2 font-semibold text-text-strong">
@@ -283,7 +306,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
                             <Button
                               variant="icon"
                               size="compact"
-                              aria-label="Call"
+                              aria-label={t("recordUi.common.call")}
                               laterModule={row.phoneAction.moduleKey ?? "M5"}
                               className="size-6 text-text-muted"
                             >
@@ -407,7 +430,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
             <thead>
               <tr className="border-b border-panel-border text-text-muted">
                 <th scope="col" className="w-8 px-2 py-2">
-                  <span className="sr-only">Selection</span>
+                  <span className="sr-only">{t("recordUi.relatedList.selection")}</span>
                 </th>
                 {tableColumns.map((col) => (
                   <th key={col.id} className="px-2 py-2 font-semibold text-text-strong">

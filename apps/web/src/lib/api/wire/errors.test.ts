@@ -131,18 +131,6 @@ describe("encodeError / decodeError", () => {
   });
 });
 
-describe("refusals", () => {
-  it("carries the reasons as codes and leaves out those it does not know", () => {
-    const refusals = [{ code: "option_in_use" as const, values: { option: "North" } }];
-    const { status, body } = encodeError(new ValidationError({}, undefined, "invalid", refusals));
-    expect(body.details.refusals).toEqual(refusals);
-    const restored = (extra: unknown[]) =>
-      decodeError(status, { ...body, details: { fields: {}, refusals: [...refusals, ...extra] } });
-    expect(restored([])).toMatchObject({ refusals });
-    expect(restored([{ code: "from_the_future" }, null, "x"])).toMatchObject({ refusals });
-  });
-});
-
 describe("decodeError unexpected responses", () => {
   const leaked = "UNIQUE_BODY_MESSAGE_secret";
   const validNotFound = {

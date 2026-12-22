@@ -1,13 +1,14 @@
 import { isAppError } from "@crm/core/errors";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { titleMetadata } from "@/lib/page-language";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { parseWorkqueuePeriod } from "@/modules/workqueue/periods";
 import { isQueueId, loadQueues } from "@/modules/workqueue/queues";
 import { Workqueue } from "@/modules/workqueue/workqueue";
 
-export const metadata = { title: "Workqueue" };
+export const generateMetadata = titleMetadata("shell.workqueue");
 
 export default async function WorkqueuePage({
   params,
@@ -46,7 +47,7 @@ export default async function WorkqueuePage({
         user={{
           id: user.id,
           name: user.name,
-          role: ctx.role === "admin" ? "Administrator" : "Member",
+          role: ctx.role === "admin" ? t("app.roles.administrator") : t("app.roles.member"),
         }}
         accessDenied={accessDenied}
         queues={queues}

@@ -8,6 +8,7 @@ import type {
   RecordHistoryService,
   RecordService,
 } from "@crm/core/records";
+import { english } from "@/i18n/catalogs";
 import {
   DEFAULT_WORKQUEUE_PERIOD,
   periodDays,
@@ -26,7 +27,7 @@ export const queueDefinitions = [
   {
     id: "tasks",
     section: "My Open Activity",
-    label: "Tasks",
+    label: english.modules.workqueue.tasks,
     module: "Tasks",
     view: "my-open-tasks",
     linkField: "Subject",
@@ -35,7 +36,7 @@ export const queueDefinitions = [
   {
     id: "meetings",
     section: "My Open Activity",
-    label: "Meetings",
+    label: english.modules.workqueue.meetings,
     module: "Events",
     view: "all-meetings",
     linkField: "Event_Title",
@@ -43,7 +44,7 @@ export const queueDefinitions = [
   {
     id: "calls",
     section: "My Open Activity",
-    label: "Calls",
+    label: english.modules.workqueue.calls,
     module: "Calls",
     view: "my-calls",
     linkField: "Subject",
@@ -51,7 +52,7 @@ export const queueDefinitions = [
   {
     id: "leads",
     section: "Leads",
-    label: "My Leads",
+    label: english.modules.workqueue.myLeads,
     module: "Leads",
     view: "my-leads",
     linkField: "Full_Name",
@@ -59,7 +60,7 @@ export const queueDefinitions = [
   {
     id: "recent-leads",
     section: "Leads",
-    label: "Leads assigned in the last 3 hours",
+    label: english.modules.workqueue.recentLeads,
     module: "Leads",
     view: "my-leads",
     linkField: "Full_Name",
@@ -67,7 +68,7 @@ export const queueDefinitions = [
   {
     id: "contacts",
     section: "Contacts",
-    label: "My Contacts",
+    label: english.modules.workqueue.myContacts,
     module: "Contacts",
     view: "my-contacts",
     linkField: "Full_Name",
@@ -75,7 +76,7 @@ export const queueDefinitions = [
   {
     id: "recent-contacts",
     section: "Contacts",
-    label: "Contacts assigned in the last 3 hours",
+    label: english.modules.workqueue.recentContacts,
     module: "Contacts",
     view: "my-contacts",
     linkField: "Full_Name",
@@ -83,7 +84,7 @@ export const queueDefinitions = [
   {
     id: "deals",
     section: "Deals",
-    label: "My Deals",
+    label: english.modules.workqueue.myDeals,
     module: "Deals",
     view: "my-deals",
     linkField: "Deal_Name",
@@ -91,7 +92,7 @@ export const queueDefinitions = [
   {
     id: "closing-deals",
     section: "Deals",
-    label: "Deals Closing This Month",
+    label: english.modules.workqueue.closingDeals,
     module: "Deals",
     view: "my-deals-closing-this-month",
     linkField: "Deal_Name",
@@ -99,7 +100,7 @@ export const queueDefinitions = [
   {
     id: "campaigns",
     section: "Campaigns",
-    label: "My Active Campaigns",
+    label: english.modules.workqueue.myCampaigns,
     module: "Campaigns",
     view: "my-active-campaigns",
     linkField: "Campaign_Name",

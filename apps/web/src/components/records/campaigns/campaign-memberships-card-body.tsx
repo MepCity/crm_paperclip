@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
 import { RecordChoice } from "@/components/ui/record-choice";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
@@ -25,8 +26,12 @@ import { useFormat } from "@/lib/format-context";
 
 const LIST_PAGE_SIZE = 100;
 const DATE_FIELDS = {
-  Start_Date: { apiName: "Start_Date", label: "Start Date", dataType: "date" },
-  End_Date: { apiName: "End_Date", label: "End Date", dataType: "date" },
+  Start_Date: {
+    apiName: "Start_Date",
+    label: english.metadata.fields.Start_Date,
+    dataType: "date",
+  },
+  End_Date: { apiName: "End_Date", label: english.metadata.fields.End_Date, dataType: "date" },
 } as unknown as Record<"Start_Date" | "End_Date", FieldDefinition>;
 const COLUMNS = [
   "Campaign Name",
@@ -201,7 +206,9 @@ export function CampaignMembershipsCardBody({
       await update.mutateAsync({ id: editing.id, input: { Member_Status: status } });
       setEditing(null);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Unable to update Member Status.");
+      setError(
+        failure instanceof Error ? failure.message : t("recordUi.campaigns.updateStatusFailed"),
+      );
     }
   }
 

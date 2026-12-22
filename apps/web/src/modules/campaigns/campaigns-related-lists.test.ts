@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { translator } from "@/i18n/catalogs";
 import {
+  buildCampaignsRelatedListRail,
   campaignsChildCampaignsTableColumns,
   campaignsContactsTableColumns,
   campaignsLeadsTableColumns,
@@ -155,5 +157,14 @@ describe("campaignsRelatedLists definition", () => {
     expect(campaignsRelatedListRail.organizeAriaLabel).toBe("Organize Campaigns Details");
     expect(campaignsRelatedListRail.linksGroup?.title).toBe("Links");
     expect(campaignsRelatedListRail.linksGroup?.addLink.label).toBe("Add Link");
+  });
+
+  it("builds Turkish titles, columns and rail texts", () => {
+    const t = translator("tr");
+    const lists = createCampaignsRelatedLists({ t });
+    expect(lists.find((l) => l.id === "notes")?.title).toBe("Notlar");
+    const leads = lists.find((l) => l.id === "leads");
+    expect(leads?.tableColumns?.map((c) => c.label)).toContain("Üye Durumu");
+    expect(buildCampaignsRelatedListRail(t).organizeAriaLabel).toBe("Kampanya Detaylarını Düzenle");
   });
 });

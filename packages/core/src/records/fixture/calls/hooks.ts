@@ -1,4 +1,4 @@
-import { ValidationError } from "../../../errors";
+import { errorText, ValidationError } from "../../../errors";
 import type { FixtureModuleHooks } from "../hooks";
 
 export const callsHooks: FixtureModuleHooks = {
@@ -10,11 +10,15 @@ export const callsHooks: FixtureModuleHooks = {
     if (fields.Outgoing_Call_Status !== "Completed" && fields.Call_Type !== "Inbound") return;
     const duration = fields.Call_Duration;
     if (typeof duration !== "string" || !/^\d{2,}:[0-5]\d$/.test(duration))
-      throw new ValidationError({ Call_Duration: ["Enter a duration in mm:ss format."] });
+      throw new ValidationError({
+        Call_Duration: [errorText("durationFormat", "Enter a duration in mm:ss format.")],
+      });
     const [minutes, seconds] = duration.split(":").map(Number);
     const total = (minutes ?? 0) * 60 + (seconds ?? 0);
     if (!Number.isSafeInteger(total))
-      throw new ValidationError({ Call_Duration: ["Enter a duration in mm:ss format."] });
+      throw new ValidationError({
+        Call_Duration: [errorText("durationFormat", "Enter a duration in mm:ss format.")],
+      });
     fields.Call_Duration_in_seconds = total;
   },
   readRecord(record, now) {

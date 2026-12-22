@@ -15,6 +15,8 @@ import {
   Popover,
   TextField,
 } from "react-aria-components";
+import { useUiTranslations } from "@/i18n/client-provider";
+
 import { Icons } from "./icon";
 
 export interface RecordChoiceOption {
@@ -63,6 +65,7 @@ export function RecordChoice({
   endAction,
   inline = false,
 }: RecordChoiceProps) {
+  const t = useUiTranslations();
   const generatedId = useId();
   const id = controlId ?? generatedId;
   const [open, setOpen] = useState(defaultOpen && !disabled);
@@ -151,7 +154,9 @@ export function RecordChoice({
                   ? { "data-part": "empty-value" }
                   : {})}
               >
-                {inline && value === null ? "None" : (selected?.label ?? value ?? "-None-")}
+                {inline && value === null
+                  ? t("common.none")
+                  : (selected?.label ?? value ?? "-None-")}
               </span>
               <Icons.recordFormCaret
                 className="record-form-caret"
@@ -187,7 +192,7 @@ export function RecordChoice({
               className={`truncate ${mutedEmpty && value === null ? "record-prefix-empty" : ""}`}
               {...((mutedEmpty || inline) && value === null ? { "data-part": "empty-value" } : {})}
             >
-              {inline && value === null ? "None" : (selected?.label ?? value ?? "-None-")}
+              {inline && value === null ? t("common.none") : (selected?.label ?? value ?? "-None-")}
             </span>
             <Icons.recordFormCaret
               className="record-form-caret"

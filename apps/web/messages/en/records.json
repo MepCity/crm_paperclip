@@ -298,7 +298,8 @@
     "closedCalls": "Closed Calls",
     "favoriteViews": "Favourites",
     "sharedWithMe": "Shared With Me",
-    "otherUsersViews": "Other Users' Views"
+    "otherUsersViews": "Other Users' Views",
+    "organizeDetails": "Organize {module} Details"
   },
   "calls": {
     "schedule": "Schedule a call",

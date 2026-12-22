@@ -1,6 +1,7 @@
 import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
+import { english } from "@/i18n/catalogs";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
 import { relatedModuleGroup } from "../related-module-group";
 import { systemFilterProps } from "../system-filter-props";
@@ -73,7 +74,7 @@ export function buildCampaignsFilterGroups(input: Input): readonly FilterGroup[]
   return [
     {
       id: "system",
-      label: "System Defined Filters",
+      label: english.records.filter.systemDefined,
       items: systemLabels.map((label, index) => ({
         id: `system-${index}`,
         label,
@@ -82,7 +83,7 @@ export function buildCampaignsFilterGroups(input: Input): readonly FilterGroup[]
     },
     {
       id: "fields",
-      label: "Filter By Fields",
+      label: english.records.filter.byFields,
       items: [...initialFieldLabels, ...remaining].map((label, index) => {
         const field = labels.get(label);
         const definition = field ? editor(field, input) : undefined;

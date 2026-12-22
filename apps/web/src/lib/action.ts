@@ -1,4 +1,5 @@
 import { type AppError, isAppError, ValidationError } from "@crm/core/errors";
+import type { ErrorLocalizer } from "./api/wire/errors";
 
 export type ActionState =
   | { status: "idle" }
@@ -13,18 +14,22 @@ export const initialActionState: ActionState = { status: "idle" };
  */
 export type ReportError = (message: string | null) => void;
 
-export function toActionState(error: unknown): ActionState {
+/** `localize` renders keyed server messages in the user's language; English when absent. */
+export function toActionState(
+  error: unknown,
+  localize?: Pick<ErrorLocalizer, "message" | "fields">,
+): ActionState {
   if (isAppError(error)) {
     if (error instanceof ValidationError) {
       return {
         status: "error",
-        message: error.message,
-        fieldErrors: error.fieldErrors,
+        message: localize ? localize.message(error) : error.message,
+        fieldErrors: localize ? localize.fields(error) : error.fieldErrors,
       };
     }
     return {
       status: "error",
-      message: (error as AppError).message,
+      message: localize ? localize.message(error as AppError) : (error as AppError).message,
     };
   }
   throw error;

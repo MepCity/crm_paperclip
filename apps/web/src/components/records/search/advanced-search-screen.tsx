@@ -7,6 +7,8 @@ import type { FilterDraft } from "@/components/records/list/filter-editor";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useUserNames, useUsers, useView, useViews } from "@/lib/api/client/hooks";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { moduleScreens, resolveModuleScreenByApiName } from "@/modules/registry";
@@ -138,6 +140,8 @@ export function AdvancedSearchScreen({
   const router = useRouter();
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
+  const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
 
   const documentedItems = useMemo(
     () => getDocumentedModuleFilterItems(moduleDefinitions),
@@ -332,17 +336,17 @@ export function AdvancedSearchScreen({
     // Compute active filter names for summary
     const names: string[] = [];
     if (modules.length < registeredModules.length) {
-      names.push(...modules);
+      names.push(...modules.map((module) => adapter.getModulePlural(module)));
     }
     if (criteria) {
       if ("field" in criteria && criteria.field) {
         const field = SYSTEM_FILTER_FIELDS.find((f) => f.apiName === criteria.field);
-        names.push(field?.label ?? criteria.field);
+        names.push(field ? t(field.labelKey) : criteria.field);
       } else if ("group" in criteria && Array.isArray(criteria.group)) {
         for (const item of criteria.group) {
           if ("field" in item && item.field) {
             const field = SYSTEM_FILTER_FIELDS.find((f) => f.apiName === item.field);
-            names.push(field?.label ?? item.field);
+            names.push(field ? t(field.labelKey) : item.field);
           }
         }
       }
@@ -379,14 +383,16 @@ export function AdvancedSearchScreen({
 
       {/* Top Header Bar (Dark) */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 bg-rail-surface px-6 text-white shadow-md">
-        <h1 className="text-lg font-bold tracking-tight text-white">Search</h1>
+        <h1 className="text-lg font-bold tracking-tight text-white">
+          {t("records.chrome.search")}
+        </h1>
 
         {/* S-19: Advanced Query Field */}
         <div className="flex flex-1 max-w-2xl items-center">
           <input
             type="text"
-            aria-label="Search records"
-            placeholder="Search"
+            aria-label={t("records.list.searchRecords")}
+            placeholder={t("records.chrome.search")}
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
             onKeyDown={(e) => {
@@ -402,7 +408,7 @@ export function AdvancedSearchScreen({
         <div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t("common.actions.close")}
             onClick={handleClose}
             className="flex size-8 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
           >
@@ -417,7 +423,7 @@ export function AdvancedSearchScreen({
           {/* S-21: Funnel Icon Button */}
           <button
             type="button"
-            aria-label="Filter"
+            aria-label={t("records.picker.filter")}
             aria-expanded={isFilterPanelOpen}
             onClick={() => setIsFilterPanelOpen((prev) => !prev)}
             className={`flex size-8 items-center justify-center rounded border border-border bg-surface transition-colors hover:bg-surface-hover ${
@@ -429,21 +435,23 @@ export function AdvancedSearchScreen({
 
           {/* Filter By Summary */}
           {filterSummary && (
-            <span className="text-sm font-semibold text-text">Filter By {filterSummary}</span>
+            <span className="text-sm font-semibold text-text">
+              {t("recordUi.search.filterBy")} {filterSummary}
+            </span>
           )}
         </div>
 
         {/* S-22: Sort By Select */}
         <div className="flex items-center gap-2">
-          <span className="text-sm text-text-muted">Sort By</span>
+          <span className="text-sm text-text-muted">{t("recordUi.sort.sortBy")}</span>
           <Select
-            label="Sort By"
+            label={t("recordUi.sort.sortBy")}
             hideLabel
             items={SORT_OPTIONS}
             value={selectedSortId}
             onChange={(key) => handleSortChange(String(key))}
           >
-            {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+            {(item) => <SelectItem id={item.id}>{t(item.labelKey)}</SelectItem>}
           </Select>
         </div>
       </div>
@@ -468,7 +476,7 @@ export function AdvancedSearchScreen({
         <div className="flex min-w-0 flex-1 flex-col">
           {!isLoading && submittedQuery.trim().length >= 3 && searchGroups.length === 0 && (
             <div className="border border-panel-border bg-surface py-6 text-center text-sm text-text-muted">
-              No records found.
+              {t("records.lookup.noResults")}
             </div>
           )}
 
@@ -479,10 +487,12 @@ export function AdvancedSearchScreen({
               const definition =
                 resolveModuleScreenByApiName(group.module, moduleDefinitions) ??
                 resolveModuleScreenByApiName(group.module);
-              const moduleLabel =
+              const moduleLabel = adapter.getModulePlural(
+                group.module,
                 definition?.pluralLabel ??
-                documentedItems.find((m) => m.moduleApiName === group.module)?.label ??
-                group.module;
+                  documentedItems.find((m) => m.moduleApiName === group.module)?.label ??
+                  group.module,
+              );
 
               return (
                 <AdvancedSearchModuleCard
@@ -517,7 +527,7 @@ export function AdvancedSearchScreen({
                 className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
               >
                 <Icons.filterSearch className="size-4" />
-                <span>Search across applications</span>
+                <span>{t("recordUi.search.searchAcross")}</span>
               </Link>
             </div>
           )}

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   ConflictError,
+  errorText,
   ForbiddenError,
   NotFoundError,
   RecordLockedForApprovalError,
@@ -896,7 +897,9 @@ export class ApprovalService {
           sql`SELECT 1 FROM memberships WHERE organization_id = ${ctx.orgId} AND user_id = ${target}`,
         );
         if (member.rows.length === 0)
-          throw new ValidationError({ targetUserId: ["Choose a member of this organization."] });
+          throw new ValidationError({
+            targetUserId: [errorText("chooseMember", "Choose a member of this organization.")],
+          });
         const already = await tx.execute(
           sql`SELECT 1 FROM approval_request_approvers
               WHERE organization_id = ${ctx.orgId} AND request_id = ${id} AND step = ${request.step}

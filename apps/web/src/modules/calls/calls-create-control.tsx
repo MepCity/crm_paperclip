@@ -8,6 +8,7 @@ import { FieldInput } from "@/components/records/form/field-input";
 import { formPayload } from "@/components/records/form/form-model";
 import { FormRow } from "@/components/records/form/form-row";
 import { validateRecordForm } from "@/components/records/form/form-validation";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, type MenuAction, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -95,6 +96,7 @@ function CallCreateDialog({
   onClose: () => void;
 }) {
   const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
   const { timeZone } = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const router = useRouter();
@@ -147,7 +149,7 @@ function CallCreateDialog({
         field.apiName === "Call_Start_Time" ||
         (!scheduled && field.apiName === "Call_Duration"),
     }));
-    const messages = validateRecordForm(requiredFields, values, label);
+    const messages = validateRecordForm(requiredFields, values, label, validationTexts);
     setErrors(messages);
     if (Object.keys(messages).length) return;
     setError(null);

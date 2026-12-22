@@ -2,19 +2,44 @@
 
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
+import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { AccessApiError } from "./api";
 
-export function errorText(error: unknown): string {
+export type Translate = (key: MessageKey, values?: MessageValues) => string;
+
+const englishT: Translate = translator("en");
+
+/** Server messages stay verbatim; the app's own fallbacks follow the interface language. */
+export function errorText(error: unknown, t: Translate = englishT): string {
   if (error instanceof AccessApiError) {
-    if (error.code === "permission_denied") return "You do not have permission to manage access.";
+    if (error.code === "permission_denied") return t("access.common.permissionDenied");
     return error.fullMessage;
   }
-  return "The change could not be saved.";
+  return t("access.common.saveError");
+}
+
+const MODULE_FALLBACK_KEYS: Record<string, MessageKey> = {
+  Products: "access.modules.Products",
+  Quotes: "access.modules.Quotes",
+  Invoices: "access.modules.Invoices",
+};
+
+/** Display name of a module API name in the interface language (metadata first). */
+export function useModuleName(): (moduleApiName: string) => string {
+  const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
+  return (moduleApiName) => {
+    const name = adapter.getModulePlural(moduleApiName);
+    const fallback = MODULE_FALLBACK_KEYS[moduleApiName];
+    return name === moduleApiName && fallback ? t(fallback) : name;
+  };
 }
 
 export type Loaded<T> =
   | { status: "loading" }
-  | { status: "error"; message: string; denied: boolean }
+  | { status: "error"; denied: boolean }
   | { status: "ready"; data: T };
 
 /** Loads data (again on `reload`); the screens render loading, error and denied states. */
@@ -29,13 +54,7 @@ export function useLoad<T>(load: () => Promise<T>): [Loaded<T>, () => void] {
       .catch((error: unknown) => {
         if (!live) return;
         const denied = error instanceof AccessApiError && error.code === "permission_denied";
-        setState({
-          status: "error",
-          denied,
-          message: denied
-            ? "You do not have permission to manage access."
-            : "This page could not be loaded.",
-        });
+        setState({ status: "error", denied });
       });
     return () => {
       live = false;
@@ -55,6 +74,7 @@ export function Screen<T>({
   actions?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
+  const t = useUiTranslations();
   return (
     <section className="flex flex-col gap-4" data-settings-access>
       <header className="flex items-center justify-between gap-4">
@@ -63,11 +83,11 @@ export function Screen<T>({
       </header>
       {state.status === "loading" ? (
         <p role="status" className="text-sm text-text-muted">
-          Loading…
+          {t("access.common.loading")}
         </p>
       ) : state.status === "error" ? (
-        <Alert variant="danger" title={state.denied ? "Access denied" : undefined}>
-          {state.message}
+        <Alert variant="danger" title={state.denied ? t("access.common.accessDenied") : undefined}>
+          {state.denied ? t("access.common.permissionDenied") : t("access.common.loadError")}
         </Alert>
       ) : (
         children(state.data)
@@ -80,21 +100,21 @@ export function HelpText({ children }: { children: ReactNode }) {
   return <p className="max-w-3xl text-sm text-text-muted">{children}</p>;
 }
 
-export const LEVEL_LABELS = {
-  private: "Private (owner can view)",
-  public_read: "Public (Read only)",
-  public_read_write: "Public (Read/Write)",
-  public_read_write_delete: "Public (Read/Write/Delete)",
-} as const;
+export const LEVEL_KEYS = {
+  private: "access.dataSharing.levels.private",
+  public_read: "access.dataSharing.levels.public_read",
+  public_read_write: "access.dataSharing.levels.public_read_write",
+  public_read_write_delete: "access.dataSharing.levels.public_read_write_delete",
+} as const satisfies Record<string, MessageKey>;
 
-export const SHARING_LEVEL_LABELS = {
-  read: "Read only",
-  read_write: "Read/Write",
-  read_write_delete: "Read/Write/Delete",
-} as const;
+export const SHARING_LEVEL_KEYS = {
+  read: "access.dataSharing.sharingLevels.read",
+  read_write: "access.dataSharing.sharingLevels.read_write",
+  read_write_delete: "access.dataSharing.sharingLevels.read_write_delete",
+} as const satisfies Record<string, MessageKey>;
 
-export const SUBJECT_KIND_LABELS = {
-  role: "Role",
-  role_and_subordinates: "Role and subordinates",
-  group: "Group",
-} as const;
+export const SUBJECT_KIND_KEYS = {
+  role: "access.kinds.role",
+  role_and_subordinates: "access.kinds.roleAndSubordinates",
+  group: "access.kinds.group",
+} as const satisfies Record<string, MessageKey>;

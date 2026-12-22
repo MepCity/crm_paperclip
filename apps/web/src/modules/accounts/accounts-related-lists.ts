@@ -1,22 +1,16 @@
 import { createElement } from "react";
-import {
-  CADENCE_ENROLL_LABEL,
-  CADENCES_RELATED_TITLE,
-  CadencesCardBody,
-} from "@/components/records/cadences/cadences-card-body";
+import { CadencesCardBody } from "@/components/records/cadences/cadences-card-body";
 import { AccountContactsCardBody } from "@/components/records/detail/account-contacts-card-body";
 import { AccountMemberAccountsCardBody } from "@/components/records/detail/account-member-accounts-card-body";
 import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-card-body";
 import { RelatedDealsCardBody } from "@/components/records/detail/related-deals-card-body";
 import { RelatedInvoicesCardBody } from "@/components/records/detail/related-invoices-card-body";
 import { RelatedQuotesCardBody } from "@/components/records/detail/related-quotes-card-body";
-import {
-  JOURNEYS_RELATED_TITLE,
-  JourneysCardBody,
-} from "@/components/records/journeys/journeys-card-body";
+import { JourneysCardBody } from "@/components/records/journeys/journeys-card-body";
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
 import { emailsCard } from "../emails/record-card";
+import { type CrmTranslate, englishCrm } from "../leads/crm-i18n";
 import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
@@ -27,6 +21,7 @@ import type {
   RelatedListRailLinksGroupDefinition,
   RelatedListTableRowDefinition,
 } from "../types";
+import { buildAccountsRelatedListRail } from "./accounts-detail-texts";
 
 export interface AccountsRelatedListHandlers {
   onHierarchyView?: () => void;
@@ -46,22 +41,19 @@ export interface AccountsRelatedListRailDefinition {
   linksGroup: RelatedListRailLinksGroupDefinition;
 }
 
-export const accountsRelatedListRail: AccountsRelatedListRailDefinition = {
-  organizeAriaLabel: "Organize Accounts Details",
-  linksGroup: {
-    title: "Links",
-    addLink: { id: "add-link", label: "Add Link", moduleKey: "M11" },
-  },
-};
+export const accountsRelatedListRail: AccountsRelatedListRailDefinition =
+  buildAccountsRelatedListRail(englishCrm);
 
-const contactsTableColumns = [
-  { id: "contactName", cellKind: "recordLink", label: "Contact Name" },
-  { id: "email", cellKind: "emailLink", label: "Email" },
-  { id: "phone", cellKind: "phoneAction", label: "Phone" },
-  { id: "mobile", label: "Mobile" },
-  { id: "fax", label: "Fax" },
-  { id: "contactOwner", label: "Contact Owner" },
-] as const;
+function contactsTableColumns(t: CrmTranslate) {
+  return [
+    { id: "contactName", cellKind: "recordLink", label: t("metadata.fields.Contact_Name") },
+    { id: "email", cellKind: "emailLink", label: t("metadata.fields.Email") },
+    { id: "phone", cellKind: "phoneAction", label: t("metadata.fields.Phone") },
+    { id: "mobile", label: t("metadata.fields.Mobile") },
+    { id: "fax", label: t("metadata.fields.Fax") },
+    { id: "contactOwner", label: t("metadata.fields.Contact_Owner") },
+  ] as const;
+}
 
 export const accountsContactsTablePreviewRows: readonly RelatedListTableRowDefinition[] = [
   {
@@ -89,6 +81,8 @@ export type AccountsRelatedListBadges = {
 };
 
 export type CreateAccountsRelatedListsOptions = {
+  /** Interface-language lookup; English when omitted. */
+  t?: CrmTranslate;
   handlers?: AccountsRelatedListHandlers;
   badges?: AccountsRelatedListBadges;
   includeContactsPreview?: boolean;
@@ -109,38 +103,38 @@ function activityCount(
 export function createAccountsRelatedLists(
   options: CreateAccountsRelatedListsOptions = {},
 ): readonly RelatedListDefinition[] {
-  const { handlers = {}, badges = {}, includeContactsPreview = false } = options;
+  const { handlers = {}, badges = {}, includeContactsPreview = false, t = englishCrm } = options;
   const notesBadge = badges.notes !== undefined ? badgeValue(badges.notes) : badgeValue(1);
   const contactsBadge = badges.contacts !== undefined ? badgeValue(badges.contacts) : badgeValue(1);
   const openActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
       id: "open-tasks",
-      title: "Open Tasks",
+      title: t("records.chrome.openTasks"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.check,
     },
     {
       id: "open-meetings",
-      title: "Open Meetings",
+      title: t("records.chrome.openMeetings"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.calendar,
     },
   ];
   const closedActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
       id: "closed-tasks",
-      title: "Closed Tasks",
+      title: t("records.chrome.closedTasks"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.check,
     },
     {
       id: "closed-meetings",
-      title: "Closed Meetings",
+      title: t("records.chrome.closedMeetings"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.calendar,
     },
   ];
@@ -153,43 +147,43 @@ export function createAccountsRelatedLists(
     {
       id: "notes",
       renderBody: notesCardBody("Accounts"),
-      title: "Notes",
+      title: t("metadata.relatedLists.notes"),
       moduleKey: "M2",
       order: 1,
       targetId: "related-list-notes",
       countBadge: notesBadge,
       railAction: {
         id: "notes-add",
-        label: "Add",
+        label: t("common.actions.add"),
         onAction: openNotesComposer,
       },
       notesShowMore: true,
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "connected-records",
-      title: "Connected Records",
+      title: t("metadata.relatedLists.connectedRecords"),
       moduleKey: "P3",
       order: 2,
       targetId: "related-list-connected-records",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "attachments",
       renderCard: attachmentsCard("Accounts"),
-      title: "Attachments",
+      title: t("metadata.relatedLists.attachments"),
       moduleKey: "M6",
       order: 3,
       targetId: "related-list-attachments",
       upperControls: [
         {
           id: "attach",
-          label: "Attach",
+          label: t("crm.related.attach"),
           type: "split-button",
           moduleKey: "M6",
         },
       ],
-      emptyStateText: "No Attachment",
+      emptyStateText: t("records.chrome.noAttachment"),
     },
     {
       id: "deals",
@@ -201,7 +195,7 @@ export function createAccountsRelatedLists(
               dealRecordPath: (id) => recordPath("Deals", id),
             })
           : undefined,
-      title: "Deals",
+      title: t("metadata.relatedLists.deals"),
       moduleKey: "M4",
       order: 4,
       targetId: "related-list-deals",
@@ -209,27 +203,27 @@ export function createAccountsRelatedLists(
       recordFilterField: "Account_Name",
       railAction: {
         id: "deals-add",
-        label: "Add",
+        label: t("common.actions.add"),
         moduleKey: "M4",
         onAction: handlers.onDealsNew,
       },
       upperControls: [
         {
           id: "assign-deals",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "M4",
           onAction: handlers.onDealsAssign,
         },
         {
           id: "new-deal",
-          label: "New Deal",
+          label: t("records.chrome.newDeal"),
           type: "button",
           moduleKey: "M4",
           onAction: handlers.onDealsNew,
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "contacts",
@@ -241,7 +235,7 @@ export function createAccountsRelatedLists(
               contactRecordPath: (id) => recordPath("Contacts", id),
             })
           : undefined,
-      title: "Contacts",
+      title: t("metadata.relatedLists.contacts"),
       moduleKey: "M2",
       order: 5,
       targetId: "related-list-contacts",
@@ -249,7 +243,7 @@ export function createAccountsRelatedLists(
       upperControls: [
         {
           id: "hierarchy-view",
-          label: "Hierarchy View",
+          label: t("records.chrome.hierarchyView"),
           type: "button",
           moduleKey: "M2",
           position: "after-title",
@@ -257,76 +251,76 @@ export function createAccountsRelatedLists(
         },
         {
           id: "assign-contacts",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "M2",
           onAction: handlers.onContactsAssign,
         },
         {
           id: "new-contact",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           moduleKey: "M2",
           onAction: handlers.onContactsNew,
         },
         {
           id: "edit-contacts",
-          label: "Edit",
+          label: t("common.actions.edit"),
           type: "button",
           moduleKey: "M2",
           onAction: handlers.onContactsEdit,
         },
         {
           id: "table-plus-contacts",
-          label: "Customize",
+          label: t("crm.related.customize"),
           type: "icon-button",
           moduleKey: "M11",
           icon: Icons.tablePlus,
         },
         {
           id: "expand-contacts",
-          label: "Expand",
+          label: t("crm.related.expand"),
           type: "icon-button",
           moduleKey: "M2",
           icon: Icons.diagonalExpand,
         },
       ],
-      tableColumns: [...contactsTableColumns],
+      tableColumns: [...contactsTableColumns(t)],
       ...(includeContactsPreview ? { tablePreviewRows: accountsContactsTablePreviewRows } : {}),
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "emails",
       renderCard: emailsCard("Accounts"),
-      title: "Emails",
+      title: t("metadata.relatedLists.emails"),
       moduleKey: "M10",
       order: 6,
       targetId: "related-list-emails",
       upperControls: [
         {
           id: "compose-email",
-          label: "Compose Email",
+          label: t("crm.related.composeEmail"),
           type: "button",
           moduleKey: "M10",
         },
       ],
       subtabs: [
-        { id: "mails", label: "Mails" },
-        { id: "drafts", label: "Drafts" },
-        { id: "scheduled", label: "Scheduled" },
+        { id: "mails", label: t("crm.related.mails") },
+        { id: "drafts", label: t("records.chrome.drafts") },
+        { id: "scheduled", label: t("crm.related.scheduled") },
       ],
       subtabRowEndControl: {
         id: "sent-mail-source",
-        label: "Sent",
+        label: t("crm.related.sent"),
         type: "select",
         moduleKey: "M10",
       },
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "open-activities",
       renderBody: parentActivitiesBody("Accounts", "open"),
-      title: "Open Activities",
+      title: t("metadata.relatedLists.openActivities"),
       moduleKey: "M5",
       order: 7,
       targetId: "related-list-open-activities",
@@ -334,26 +328,26 @@ export function createAccountsRelatedLists(
       upperControls: [
         {
           id: "add-new",
-          label: "Add New",
+          label: t("records.chrome.addNew"),
           type: "split-button",
           moduleKey: "M5",
         },
         {
           id: "column-view-open",
-          label: "Column View",
+          label: t("records.chrome.columnView"),
           type: "select",
           moduleKey: "M5",
         },
         {
           id: "table-plus-open",
-          label: "Customize",
+          label: t("crm.related.customize"),
           type: "icon-button",
           moduleKey: "M11",
           icon: Icons.tablePlus,
         },
         {
           id: "expand-open",
-          label: "Expand",
+          label: t("crm.related.expand"),
           type: "icon-button",
           moduleKey: "M5",
           icon: Icons.diagonalExpand,
@@ -364,7 +358,7 @@ export function createAccountsRelatedLists(
     {
       id: "closed-activities",
       renderBody: parentActivitiesBody("Accounts", "closed"),
-      title: "Closed Activities",
+      title: t("metadata.relatedLists.closedActivities"),
       moduleKey: "M5",
       order: 8,
       targetId: "related-list-closed-activities",
@@ -372,20 +366,20 @@ export function createAccountsRelatedLists(
       upperControls: [
         {
           id: "column-view-closed",
-          label: "Column View",
+          label: t("records.chrome.columnView"),
           type: "select",
           moduleKey: "M5",
         },
         {
           id: "table-plus-closed",
-          label: "Customize",
+          label: t("crm.related.customize"),
           type: "icon-button",
           moduleKey: "M11",
           icon: Icons.tablePlus,
         },
         {
           id: "expand-closed",
-          label: "Expand",
+          label: t("crm.related.expand"),
           type: "icon-button",
           moduleKey: "M5",
           icon: Icons.diagonalExpand,
@@ -396,20 +390,20 @@ export function createAccountsRelatedLists(
     linkedRecordsList("Accounts", "Products", 9),
     {
       id: "quotes",
-      title: "Quotes",
+      title: t("metadata.relatedLists.quotes"),
       moduleKey: "P2",
       order: 10,
       targetId: "related-list-quotes",
       upperControls: [
         {
           id: "assign-quotes",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "P2",
         },
         {
           id: "new-quote",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           onAction: handlers.onQuotesNew,
         },
@@ -423,51 +417,51 @@ export function createAccountsRelatedLists(
               quoteRecordPath: (id) => recordPath("Quotes", id),
             })
           : null,
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "sales-orders",
-      title: "Sales Orders",
+      title: t("metadata.relatedLists.salesOrders"),
       moduleKey: "P2",
       order: 11,
       targetId: "related-list-sales-orders",
       upperControls: [
         {
           id: "assign-sales-orders",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "P2",
         },
         {
           id: "new-sales-order",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           moduleKey: "P2",
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "invoices",
-      title: "Invoices",
+      title: t("metadata.relatedLists.invoices"),
       moduleKey: "P2",
       order: 12,
       targetId: "related-list-invoices",
       railAction: {
         id: "invoices-add",
-        label: "Add",
+        label: t("common.actions.add"),
         moduleKey: "P2",
       },
       upperControls: [
         {
           id: "assign-invoices",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "P2",
         },
         {
           id: "new-invoice",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           onAction: handlers.onInvoicesNew,
         },
@@ -481,7 +475,7 @@ export function createAccountsRelatedLists(
               invoiceRecordPath: (id) => recordPath("Invoices", id),
             })
           : null,
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "member-accounts",
@@ -493,26 +487,26 @@ export function createAccountsRelatedLists(
               accountRecordPath: (id) => recordPath("Accounts", id),
             })
           : undefined,
-      title: "Member Accounts",
+      title: t("metadata.relatedLists.memberAccounts"),
       moduleKey: "M3",
       order: 13,
       targetId: "related-list-member-accounts",
       railAction: {
         id: "member-accounts-add",
-        label: "Add",
+        label: t("common.actions.add"),
         moduleKey: "M3",
         onAction: handlers.onMemberAccountNew,
       },
       upperControls: [
         {
           id: "new-member-account",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           moduleKey: "M3",
           onAction: handlers.onMemberAccountNew,
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "cases",
@@ -524,30 +518,30 @@ export function createAccountsRelatedLists(
               caseRecordPath: (id) => recordPath("Cases", id),
             })
           : undefined,
-      title: "Cases",
+      title: t("metadata.relatedLists.cases"),
       moduleKey: "M3",
       order: 14,
       targetId: "related-list-cases",
       upperControls: [
         {
           id: "assign-cases",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "M3",
         },
         {
           id: "new-case",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           moduleKey: "M3",
           onAction: handlers.onCasesNew,
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "social",
-      title: "Social",
+      title: t("metadata.relatedLists.social"),
       // The card is static and local; "M2" keeps the rail entry unlocked.
       moduleKey: "M2",
       order: 15,
@@ -560,19 +554,19 @@ export function createAccountsRelatedLists(
         record
           ? createElement(CadencesCardBody, { module: "Accounts", recordId: record.id })
           : undefined,
-      title: CADENCES_RELATED_TITLE,
+      title: t("metadata.relatedLists.cadences"),
       moduleKey: "P3",
       order: 16,
       targetId: "related-list-cadences",
       railAction: {
         id: "cadences-enroll",
-        label: CADENCE_ENROLL_LABEL,
+        label: t("crm.related.enroll"),
         moduleKey: "P3",
       },
       upperControls: [
         {
           id: "enroll",
-          label: CADENCE_ENROLL_LABEL,
+          label: t("crm.related.enroll"),
           type: "button",
           moduleKey: "P3",
         },
@@ -584,11 +578,11 @@ export function createAccountsRelatedLists(
         record
           ? createElement(JourneysCardBody, { module: "Accounts", recordId: record.id })
           : undefined,
-      title: JOURNEYS_RELATED_TITLE,
+      title: t("crm.related.journeys"),
       moduleKey: "M2",
       order: 17,
       targetId: "related-list-journeys",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
   ];
 }

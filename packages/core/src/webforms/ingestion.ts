@@ -261,11 +261,35 @@ export type SubmissionOutcome =
   | "rate_limited"
   | "unavailable";
 
+/** Language-neutral validation issue, so a public page can word it in the visitor's language. */
+export type SubmissionIssueCode =
+  | "required"
+  | "picklist"
+  | "integer"
+  | "number"
+  | "date"
+  | "datetime"
+  | "email"
+  | "boolean"
+  | "tooLong"
+  | "unexpected";
+
+export interface SubmissionIssue {
+  code: SubmissionIssueCode;
+  /** Field API name (or the submitted key for attribution/unexpected keys). */
+  field: string;
+  /** Label as stored on the form version (may be the stock label or one typed by the admin). */
+  label?: string;
+  /** Stock metadata label of the field, when the form field maps to one. */
+  stockLabel?: string;
+}
+
 export interface SubmissionResult {
   outcome: SubmissionOutcome;
   recordId?: string;
   acknowledgement?: WebformSettings["acknowledgement"];
   errors?: Record<string, string[]>;
+  issues?: SubmissionIssue[];
   error?: string;
   rateLimit?: RateLimitCheckResult;
 }
@@ -374,12 +398,24 @@ function submittedInstant(value: string, timeZone: string): string | null {
   return zonedDateTimeToInstant(clock[1] ?? "", clock[2] ?? "", timeZone)?.toISOString() ?? null;
 }
 
+/** The stored wording of a wrong value; the visitor's page words the code itself. */
+const PROBLEM_TEXTS = {
+  picklist: "için geçerli bir seçenek seçin.",
+  integer: "geçerli bir tam sayı olmalı.",
+  number: "geçerli bir sayı olmalı.",
+  date: "geçerli bir tarih olmalı.",
+  datetime: "geçerli bir tarih ve saat olmalı.",
+  email: "geçerli bir e-posta olmalı.",
+  boolean: "geçerli bir mantıksal değer olmalı.",
+  tooLong: "değeri çok uzun.",
+} satisfies Partial<Record<SubmissionIssueCode, string>>;
+
 /** What a visitor sent for one field as the value its type stores, or what is wrong with it. */
 export function submittedValue(
   field: FieldDefinition | undefined,
   sent: unknown,
   timeZone: string,
-): { value: FieldValue } | { problem: string } {
+): { value: FieldValue } | { problem: keyof typeof PROBLEM_TEXTS } {
   const text = typeof sent === "string" ? sent.trim() : String(sent);
   if (field?.picklist) {
     const stored = (value: string) =>
@@ -389,8 +425,7 @@ export function submittedValue(
     const several = field.dataType === "multiselectpicklist";
     // A multi-select sends one value per chosen option.
     const values = (several && Array.isArray(sent) ? sent.map(String) : [text]).map(stored);
-    if (values.some((value) => value === undefined))
-      return { problem: "için geçerli bir seçenek seçin." };
+    if (values.some((value) => value === undefined)) return { problem: "picklist" };
     return { value: several ? (values as string[]) : (values[0] as string) };
   }
   switch (field?.dataType) {
@@ -398,35 +433,31 @@ export function submittedValue(
       const number = submittedNumber(sent, 0);
       return number !== null && Number.isSafeInteger(number)
         ? { value: number }
-        : { problem: "geçerli bir tam sayı olmalı." };
+        : { problem: "integer" };
     }
     case "bigint":
       // Long integers stay digits; a number would round the last ones away.
-      return /^-?\d{1,18}$/.test(text)
-        ? { value: text }
-        : { problem: "geçerli bir tam sayı olmalı." };
+      return /^-?\d{1,18}$/.test(text) ? { value: text } : { problem: "integer" };
     case "double":
     case "currency": {
       const number = submittedNumber(sent);
-      return number !== null ? { value: number } : { problem: "geçerli bir sayı olmalı." };
+      return number !== null ? { value: number } : { problem: "number" };
     }
     case "date":
-      return isValidDateOnly(text) ? { value: text } : { problem: "geçerli bir tarih olmalı." };
+      return isValidDateOnly(text) ? { value: text } : { problem: "date" };
     case "datetime": {
       const instant = submittedInstant(text, timeZone);
-      return instant ? { value: instant } : { problem: "geçerli bir tarih ve saat olmalı." };
+      return instant ? { value: instant } : { problem: "datetime" };
     }
     case "email":
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
-        ? { value: text }
-        : { problem: "geçerli bir e-posta olmalı." };
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? { value: text } : { problem: "email" };
     case "boolean":
       if (sent === true || ["true", "on", "1"].includes(text)) return { value: true };
       if (sent === false || ["false", "0", ""].includes(text)) return { value: false };
-      return { problem: "geçerli bir mantıksal değer olmalı." };
+      return { problem: "boolean" };
     default:
       return field?.maxLength && text.length > field.maxLength
-        ? { problem: "değeri çok uzun." }
+        ? { problem: "tooLong" }
         : { value: text };
   }
 }
@@ -652,6 +683,11 @@ async function ingest(
     ]);
 
     const fieldErrors: Record<string, string[]> = {};
+    const issues: SubmissionIssue[] = [];
+    const fail = (key: string, message: string, issue: Omit<SubmissionIssue, "field">) => {
+      fieldErrors[key] = [message];
+      issues.push({ field: key, ...issue });
+    };
 
     for (const k of ATTRIBUTION_KEYS) {
       allowedKeys.add(k);
@@ -661,7 +697,7 @@ async function ingest(
       for (const k of ATTRIBUTION_KEYS) {
         const val = input.data[k];
         if (typeof val === "string" && val.length > 255) {
-          fieldErrors[k] = [`${k} değeri çok uzun.`];
+          fail(k, `${k} değeri çok uzun.`, { code: "tooLong", label: k });
         }
       }
     }
@@ -682,6 +718,7 @@ async function ingest(
         return {
           outcome: "invalid",
           errors: { [key]: [`'${key}' beklenmeyen bir alan.`] },
+          issues: [{ code: "unexpected", field: key }],
         };
       }
     }
@@ -698,15 +735,26 @@ async function ingest(
         ? (STOCK_FIELD_TR_LABELS[field.fieldApiName] ?? field.label)
         : field.label;
 
+      const issue = (code: SubmissionIssueCode) => ({
+        code,
+        label: field.label,
+        ...(fieldDef ? { stockLabel: fieldDef.label } : {}),
+      });
+
       const val = input.data[field.fieldApiName];
       const stringVal = typeof val === "string" ? val.trim() : val;
       const isEmpty = stringVal === undefined || stringVal === null || stringVal === "";
 
       if (field.required && isEmpty) {
-        fieldErrors[field.fieldApiName] = [`${fieldLabel} zorunludur.`];
+        fail(field.fieldApiName, `${fieldLabel} zorunludur.`, issue("required"));
       } else if (!isEmpty) {
         const read = submittedValue(fieldDef, val, timeZone);
-        if ("problem" in read) fieldErrors[field.fieldApiName] = [`${fieldLabel} ${read.problem}`];
+        if ("problem" in read)
+          fail(
+            field.fieldApiName,
+            `${fieldLabel} ${PROBLEM_TEXTS[read.problem]}`,
+            issue(read.problem),
+          );
         else sanitizedRecordInput[field.fieldApiName] = read.value;
       }
     }
@@ -738,7 +786,7 @@ async function ingest(
         clientHash,
         payload: null,
       });
-      return { outcome: "invalid", errors: fieldErrors };
+      return { outcome: "invalid", errors: fieldErrors, issues };
     }
 
     // A solved challenge token is single-use. It is consumed only once the input is valid, so a

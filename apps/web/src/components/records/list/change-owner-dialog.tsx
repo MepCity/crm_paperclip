@@ -93,7 +93,7 @@ export function ChangeOwnerDialog({
           ? error.message
           : error instanceof Error
             ? error.message
-            : "Change owner failed.",
+            : t("recordUi.list.changeOwnerFailed"),
       );
     }
   }
@@ -179,7 +179,7 @@ export function ChangeOwnerDialog({
           searchPlaceholder={t("records.list.searchUsers")}
           selectedUserLabel="Selected User:"
           selectColumnLabel="Select"
-          columnUserName="User Name"
+          columnUserName={t("recordUi.list.userName")}
           columnAvatarLabel="Avatar"
           columnRole="Role"
           columnEmail="Email"

@@ -1,21 +1,16 @@
 import { createElement } from "react";
-import {
-  AD_ATTRIBUTION_TITLE,
-  AdAttributionCardBody,
-} from "@/components/records/ads/ad-attribution-card-body";
+import { AdAttributionCardBody } from "@/components/records/ads/ad-attribution-card-body";
 import { CadencesCardBody } from "@/components/records/cadences/cadences-card-body";
 import { ContactRolesCardBody } from "@/components/records/detail/contact-roles-card-body";
 import { DealStageHistoryCardBody } from "@/components/records/detail/deal-stage-history-card-body";
 import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-card-body";
 import { RelatedInvoicesCardBody } from "@/components/records/detail/related-invoices-card-body";
 import { RelatedQuotesCardBody } from "@/components/records/detail/related-quotes-card-body";
-import {
-  JOURNEYS_RELATED_TITLE,
-  JourneysCardBody,
-} from "@/components/records/journeys/journeys-card-body";
+import { JourneysCardBody } from "@/components/records/journeys/journeys-card-body";
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
 import { emailsCard } from "../emails/record-card";
+import { type CrmTranslate, englishCrm } from "../leads/crm-i18n";
 import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
@@ -26,10 +21,10 @@ import type {
   RelatedListTableColumnDefinition,
 } from "../types";
 import { DealsContactRolesCard } from "./contact-roles-dialog";
+import { buildDealsRelatedListRail } from "./deals-detail-texts";
 
-export const dealsRelatedListRail: RelatedListRailChromeDefinition = {
-  organizeAriaLabel: "Organize Deal Details",
-};
+export const dealsRelatedListRail: RelatedListRailChromeDefinition =
+  buildDealsRelatedListRail(englishCrm);
 
 export type DealsRelatedListBadges = {
   stageHistory?: number;
@@ -45,34 +40,40 @@ export type DealsRelatedListHandlers = {
 };
 
 export type CreateDealsRelatedListsOptions = {
+  /** Interface-language lookup; English when omitted. */
+  t?: CrmTranslate;
   handlers?: DealsRelatedListHandlers;
   badges?: DealsRelatedListBadges;
 };
 
-const STAGE_HISTORY_COLUMNS: readonly RelatedListTableColumnDefinition[] = [
-  { id: "Stage", label: "Stage" },
-  { id: "Amount", label: "Amount" },
-  { id: "Probability", label: "Probability (%)" },
-  { id: "Expected_Revenue", label: "Expected Revenue" },
-  { id: "Closing_Date", label: "Closing Date" },
-  { id: "Stage_Duration_Calendar_Days", label: "Stage Duration (Calendar Days)" },
-  { id: "Modified_Time", label: "Modified Time" },
-  { id: "Modified_By", label: "Modified By" },
-];
+function stageHistoryColumns(t: CrmTranslate): readonly RelatedListTableColumnDefinition[] {
+  return [
+    { id: "Stage", label: t("metadata.fields.Stage") },
+    { id: "Amount", label: t("metadata.fields.Amount") },
+    { id: "Probability", label: t("metadata.fields.Probability") },
+    { id: "Expected_Revenue", label: t("metadata.fields.Expected_Revenue") },
+    { id: "Closing_Date", label: t("metadata.fields.Closing_Date") },
+    { id: "Stage_Duration_Calendar_Days", label: t("crm.related.stageDuration") },
+    { id: "Modified_Time", label: t("metadata.fields.Modified_Time") },
+    { id: "Modified_By", label: t("metadata.fields.Modified_By") },
+  ];
+}
 
-const CONTACT_ROLES_COLUMNS: readonly RelatedListTableColumnDefinition[] = [
-  { id: "contactName", label: "Contact Name" },
-  { id: "accountName", label: "Account Name" },
-  { id: "phone", label: "Phone" },
-  { id: "email", label: "Email" },
-  { id: "roleName", label: "Role Name" },
-];
+function contactRolesColumns(t: CrmTranslate): readonly RelatedListTableColumnDefinition[] {
+  return [
+    { id: "contactName", label: t("metadata.fields.Contact_Name") },
+    { id: "accountName", label: t("metadata.fields.Account_Name") },
+    { id: "phone", label: t("metadata.fields.Phone") },
+    { id: "email", label: t("metadata.fields.Email") },
+    { id: "roleName", label: t("crm.related.roleName") },
+  ];
+}
 
 /** DD-111: the reference prints a raw translation key in this slot; this is its meaning. */
-export const DEALS_OPEN_ACTIVITIES_COLUMN_VIEW_LABEL = "Column View";
+export const DEALS_OPEN_ACTIVITIES_COLUMN_VIEW_LABEL = englishCrm("records.chrome.columnView");
 
 /** DD-137: deal association scope selector (clipped in reference captures). */
-export const DEALS_EMAILS_SCOPE_LABEL = "Emails associated with this Deal";
+export const DEALS_EMAILS_SCOPE_LABEL = englishCrm("crm.related.dealEmailsScope");
 
 function badgeValue(count: number | undefined): number | undefined {
   return count !== undefined && count > 0 ? count : undefined;
@@ -88,37 +89,37 @@ function activityCount(
 export function createDealsRelatedLists(
   options: CreateDealsRelatedListsOptions = {},
 ): readonly RelatedListDefinition[] {
-  const { badges = {}, handlers = {} } = options;
+  const { badges = {}, handlers = {}, t = englishCrm } = options;
   const stageHistoryBadge = badgeValue(badges.stageHistory);
   const openActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
       id: "open-tasks",
-      title: "Open Tasks",
+      title: t("records.chrome.openTasks"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.check,
     },
     {
       id: "open-meetings",
-      title: "Open Meetings",
+      title: t("records.chrome.openMeetings"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.calendar,
     },
   ];
   const closedActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
       id: "closed-tasks",
-      title: "Closed Tasks",
+      title: t("records.chrome.closedTasks"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.check,
     },
     {
       id: "closed-meetings",
-      title: "Closed Meetings",
+      title: t("records.chrome.closedMeetings"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.calendar,
     },
   ];
@@ -131,47 +132,47 @@ export function createDealsRelatedLists(
     {
       id: "notes",
       renderBody: notesCardBody("Deals"),
-      title: "Notes",
+      title: t("metadata.relatedLists.notes"),
       moduleKey: "M2",
       order: 1,
       targetId: "related-list-notes",
       railAction: {
         id: "notes-add",
-        label: "Add",
+        label: t("common.actions.add"),
         onAction: openNotesComposer,
       },
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "connected-records",
-      title: "Connected Records",
+      title: t("metadata.relatedLists.connectedRecords"),
       moduleKey: "P3",
       order: 2,
       targetId: "related-list-connected-records",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "attachments",
       renderCard: attachmentsCard("Deals"),
-      title: "Attachments",
+      title: t("metadata.relatedLists.attachments"),
       moduleKey: "M6",
       order: 3,
       targetId: "related-list-attachments",
       upperControls: [
         {
           id: "attach",
-          label: "Attach",
+          label: t("crm.related.attach"),
           type: "split-button",
           moduleKey: "M6",
         },
       ],
-      emptyStateText: "No Attachment",
+      emptyStateText: t("records.chrome.noAttachment"),
     },
     {
       id: "stage-history",
       renderBody: ({ record }) =>
         record ? createElement(DealStageHistoryCardBody, { dealId: record.id }) : undefined,
-      title: "Stage History",
+      title: t("metadata.relatedLists.stageHistory"),
       moduleKey: "M4",
       order: 4,
       targetId: "related-list-stage-history",
@@ -179,30 +180,30 @@ export function createDealsRelatedLists(
       upperControls: [
         {
           id: "table-plus-stage-history",
-          label: "Customize",
+          label: t("crm.related.customize"),
           type: "icon-button",
           moduleKey: "M11",
           icon: Icons.tablePlus,
         },
       ],
-      tableColumns: STAGE_HISTORY_COLUMNS,
-      emptyStateText: "No records found",
+      tableColumns: stageHistoryColumns(t),
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "competitors",
-      title: "Competitors",
+      title: t("metadata.relatedLists.competitors"),
       moduleKey: "P3",
       order: 5,
       targetId: "related-list-competitors",
       upperControls: [
         {
           id: "new-competitor",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           moduleKey: "P3",
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "cadences",
@@ -210,29 +211,29 @@ export function createDealsRelatedLists(
         record
           ? createElement(CadencesCardBody, { module: "Deals", recordId: record.id })
           : undefined,
-      title: "Cadences",
+      title: t("metadata.relatedLists.cadences"),
       moduleKey: "P3",
       order: 6,
       targetId: "related-list-cadences",
       railAction: {
         id: "cadences-add",
-        label: "Add",
+        label: t("common.actions.add"),
         moduleKey: "P3",
       },
       upperControls: [
         {
           id: "enroll",
-          label: "Enroll",
+          label: t("crm.related.enroll"),
           type: "button",
           moduleKey: "P3",
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "open-activities",
       renderBody: parentActivitiesBody("Deals", "open"),
-      title: "Open Activities",
+      title: t("metadata.relatedLists.openActivities"),
       moduleKey: "M5",
       order: 7,
       targetId: "related-list-open-activities",
@@ -240,26 +241,26 @@ export function createDealsRelatedLists(
       upperControls: [
         {
           id: "add-new",
-          label: "Add New",
+          label: t("records.chrome.addNew"),
           type: "split-button",
           moduleKey: "M5",
         },
         {
           id: "column-view-open",
-          label: DEALS_OPEN_ACTIVITIES_COLUMN_VIEW_LABEL,
+          label: t("records.chrome.columnView"),
           type: "select",
           moduleKey: "M5",
         },
         {
           id: "table-plus-open",
-          label: "Customize",
+          label: t("crm.related.customize"),
           type: "icon-button",
           moduleKey: "M11",
           icon: Icons.tablePlus,
         },
         {
           id: "expand-open",
-          label: "Expand",
+          label: t("crm.related.expand"),
           type: "icon-button",
           moduleKey: "M5",
           icon: Icons.diagonalExpand,
@@ -270,7 +271,7 @@ export function createDealsRelatedLists(
     {
       id: "closed-activities",
       renderBody: parentActivitiesBody("Deals", "closed"),
-      title: "Closed Activities",
+      title: t("metadata.relatedLists.closedActivities"),
       moduleKey: "M5",
       order: 8,
       targetId: "related-list-closed-activities",
@@ -278,20 +279,20 @@ export function createDealsRelatedLists(
       upperControls: [
         {
           id: "column-view-closed",
-          label: "Column View",
+          label: t("records.chrome.columnView"),
           type: "select",
           moduleKey: "M5",
         },
         {
           id: "table-plus-closed",
-          label: "Customize",
+          label: t("crm.related.customize"),
           type: "icon-button",
           moduleKey: "M11",
           icon: Icons.tablePlus,
         },
         {
           id: "expand-closed",
-          label: "Expand",
+          label: t("crm.related.expand"),
           type: "icon-button",
           moduleKey: "M5",
           icon: Icons.diagonalExpand,
@@ -302,20 +303,20 @@ export function createDealsRelatedLists(
     linkedRecordsList("Deals", "Products", 9),
     {
       id: "quotes",
-      title: "Quotes",
+      title: t("metadata.relatedLists.quotes"),
       moduleKey: "P2",
       order: 10,
       targetId: "related-list-quotes",
       upperControls: [
         {
           id: "assign-quotes",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "P2",
         },
         {
           id: "new-quote",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           onAction: handlers.onQuotesNew,
         },
@@ -329,34 +330,34 @@ export function createDealsRelatedLists(
               quoteRecordPath: (id) => recordPath("Quotes", id),
             })
           : null,
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "sales-orders",
-      title: "Sales Orders",
+      title: t("metadata.relatedLists.salesOrders"),
       moduleKey: "P2",
       order: 11,
       targetId: "related-list-sales-orders",
       railAction: {
         id: "sales-orders-add",
-        label: "Add",
+        label: t("common.actions.add"),
         moduleKey: "P2",
       },
       upperControls: [
         {
           id: "assign-sales-orders",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "P2",
         },
         {
           id: "new-sales-order",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           moduleKey: "P2",
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "contact-roles",
@@ -377,61 +378,61 @@ export function createDealsRelatedLists(
           : undefined,
       showEmptyTable: true,
       countBadge: badgeValue(badges.contactRoles),
-      title: "Contact Roles",
+      title: t("metadata.relatedLists.contactRoles"),
       moduleKey: "M2",
       order: 12,
       targetId: "related-list-contact-roles",
       upperControls: [
         {
           id: "add-contact-roles",
-          label: "Add Contacts Roles",
+          label: t("crm.related.addContactRoles"),
           type: "button",
           moduleKey: "M2",
         },
         {
           id: "edit-all-contact-roles",
-          label: "Edit All",
+          label: t("crm.related.editAll"),
           type: "button",
           moduleKey: "M2",
         },
         {
           id: "table-plus-contact-roles",
-          label: "Customize",
+          label: t("crm.related.customize"),
           type: "icon-button",
           moduleKey: "M11",
           icon: Icons.tablePlus,
         },
       ],
-      tableColumns: CONTACT_ROLES_COLUMNS,
-      emptyStateText: "No records found",
+      tableColumns: contactRolesColumns(t),
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "emails",
       renderCard: emailsCard("Deals"),
-      title: "Emails",
+      title: t("metadata.relatedLists.emails"),
       moduleKey: "M10",
       order: 13,
       targetId: "related-list-emails",
       upperControls: [
         {
           id: "compose-email",
-          label: "Compose Email",
+          label: t("crm.related.composeEmail"),
           type: "button",
           moduleKey: "M10",
         },
       ],
       subtabs: [
-        { id: "mails", label: "Mails" },
-        { id: "drafts", label: "Drafts" },
-        { id: "scheduled", label: "Scheduled" },
+        { id: "mails", label: t("crm.related.mails") },
+        { id: "drafts", label: t("records.chrome.drafts") },
+        { id: "scheduled", label: t("crm.related.scheduled") },
       ],
       subtabRowEndControl: {
         id: "deal-email-scope",
-        label: DEALS_EMAILS_SCOPE_LABEL,
+        label: t("crm.related.dealEmailsScope"),
         type: "select",
         moduleKey: "M10",
       },
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "cases",
@@ -443,48 +444,48 @@ export function createDealsRelatedLists(
               caseRecordPath: (id) => recordPath("Cases", id),
             })
           : undefined,
-      title: "Cases",
+      title: t("metadata.relatedLists.cases"),
       moduleKey: "M4",
       order: 14,
       targetId: "related-list-cases",
       upperControls: [
         {
           id: "assign-cases",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "M4",
         },
         {
           id: "new-case",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           moduleKey: "M4",
           onAction: handlers.onCasesNew,
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "invoices",
-      title: "Invoices",
+      title: t("metadata.relatedLists.invoices"),
       moduleKey: "P2",
       order: 15,
       targetId: "related-list-invoices",
       railAction: {
         id: "invoices-add",
-        label: "Add",
+        label: t("common.actions.add"),
         moduleKey: "P2",
       },
       upperControls: [
         {
           id: "assign-invoices",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "P2",
         },
         {
           id: "new-invoice",
-          label: "New",
+          label: t("records.chrome.new"),
           type: "button",
           onAction: handlers.onInvoicesNew,
         },
@@ -498,7 +499,7 @@ export function createDealsRelatedLists(
               invoiceRecordPath: (id) => recordPath("Invoices", id),
             })
           : null,
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "journeys",
@@ -506,11 +507,11 @@ export function createDealsRelatedLists(
         record
           ? createElement(JourneysCardBody, { module: "Deals", recordId: record.id })
           : undefined,
-      title: JOURNEYS_RELATED_TITLE,
+      title: t("crm.related.journeys"),
       moduleKey: "M2",
       order: 16,
       targetId: "related-list-journeys",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "ad-attribution",
@@ -518,11 +519,11 @@ export function createDealsRelatedLists(
         record
           ? createElement(AdAttributionCardBody, { module: "Deals", recordId: record.id })
           : undefined,
-      title: AD_ATTRIBUTION_TITLE,
+      title: t("crm.related.adAttribution"),
       moduleKey: "M2",
       order: 17,
       targetId: "related-list-ad-attribution",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
   ];
 }

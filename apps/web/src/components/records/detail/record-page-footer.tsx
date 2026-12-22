@@ -9,7 +9,7 @@ export function RecordPageFooter() {
   return (
     <footer
       role="contentinfo"
-      aria-label="Record Management Section"
+      aria-label={t("recordUi.detail.footer")}
       data-record-footer
       // Keep the floating control in a blank lane above the strip at the bottom.
       style={{

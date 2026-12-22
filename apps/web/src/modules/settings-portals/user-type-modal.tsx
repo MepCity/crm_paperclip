@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { MemberOption, PortalUserType } from "./types";
 
 interface UserTypeModalProps {
@@ -36,6 +37,7 @@ export function UserTypeModal({
   members,
 }: UserTypeModalProps) {
   const t = useUiTranslations();
+  const metadata = useMetadataDisplayAdapter();
   const [name, setName] = useState(initialData?.name ?? "");
   const [caseOwnerUserId, setCaseOwnerUserId] = useState<string>(
     initialData?.settings.caseOwner?.kind === "user" ? initialData.settings.caseOwner.userId : "",
@@ -187,7 +189,7 @@ export function UserTypeModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError("Please enter a user type name.");
+      setError(t("publicPages.portalSettings.errors.userTypeNameRequired"));
       return;
     }
     setError(null);
@@ -222,7 +224,11 @@ export function UserTypeModal({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save user type.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : t("publicPages.portalSettings.errors.saveUserTypeFailed"),
+      );
     } finally {
       setSaving(false);
     }
@@ -259,7 +265,7 @@ export function UserTypeModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full px-3 py-2 border border-border rounded-md text-sm bg-background text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40"
-              placeholder="e.g. Customers"
+              placeholder={t("publicPages.portalSettings.userTypePlaceholder")}
               data-testid="user-type-name-input"
             />
           </div>
@@ -326,7 +332,7 @@ export function UserTypeModal({
                         htmlFor={`module-toggle-${mod}`}
                         className="font-semibold text-sm text-foreground cursor-pointer select-none"
                       >
-                        {mod}
+                        {metadata.getModulePlural(mod)}
                       </label>
                     </div>
 
@@ -430,7 +436,12 @@ export function UserTypeModal({
                                   data-testid={`field-toggle-${mod}-${f.apiName}`}
                                 />
                                 <span className="truncate" title={f.apiName}>
-                                  {f.label || f.apiName}
+                                  {f.label
+                                    ? metadata.getFieldLabel(mod, {
+                                        apiName: f.apiName,
+                                        label: f.label,
+                                      })
+                                    : f.apiName}
                                 </span>
                               </label>
 

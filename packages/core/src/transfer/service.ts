@@ -1,4 +1,11 @@
-import { AppError, ForbiddenError, isAppError, NotFoundError, ValidationError } from "../errors";
+import {
+  AppError,
+  errorText,
+  ForbiddenError,
+  isAppError,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
@@ -158,13 +165,13 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const uploads = state(ctx).uploads;
       const upload = uploads.get(uploadId);
       if (!upload || upload.userId !== ctx.userId || upload.module !== module)
-        throw new AppError("upload_expired", "Upload again to continue.");
+        throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
       const records = deps.records(ctx);
       const metadata = importMetadata(await records.getModule(module), module);
       const matchField = validateMapping(metadata, module, upload, settings);
       // Claim once after asynchronous preflight, preventing concurrent reuse.
       if (state(ctx).uploads.get(uploadId) !== upload)
-        throw new AppError("upload_expired", "Upload again to continue.");
+        throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
       uploads.delete(uploadId);
       const job: ImportJob = {
         id: crypto.randomUUID(),
@@ -214,9 +221,17 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       await actor(ctx);
       const entry = stored(state(ctx).imports, id);
       if (!(await scopeOf(ctx))(entry.job)) throw new NotFoundError();
-      if (!entry.job.undoable) throw new AppError("not_undoable", "This import cannot be undone.");
+      if (!entry.job.undoable)
+        throw new AppError(
+          "not_undoable",
+          errorText("importNotUndoable", "This import cannot be undone."),
+        );
       await deps.authorize(ctx, entry.job.module, "delete");
-      if (!entry.job.undoable) throw new AppError("not_undoable", "This import cannot be undone.");
+      if (!entry.job.undoable)
+        throw new AppError(
+          "not_undoable",
+          errorText("importNotUndoable", "This import cannot be undone."),
+        );
       entry.job.undoable = false;
       const records = deps.records(ctx);
       const createdIds = entry.createdIds;

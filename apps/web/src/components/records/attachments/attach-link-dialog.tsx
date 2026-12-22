@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface AttachLinkDialogProps {
   open: boolean;
@@ -12,8 +13,6 @@ export interface AttachLinkDialogProps {
   submitting?: boolean;
   error?: string | null;
 }
-
-const INVALID_URL_MESSAGE = "Please enter a valid URL.";
 
 /** Provisional rule (OQ-06..08): only http(s) URLs that `new URL` accepts. */
 function isValidLink(value: string): boolean {
@@ -32,6 +31,7 @@ function AttachLinkForm({
   submitting,
   error,
 }: Omit<AttachLinkDialogProps, "open">) {
+  const t = useUiTranslations();
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
   const trimmed = value.trim();
@@ -52,15 +52,15 @@ function AttachLinkForm({
     await onAttach(trimmed);
   }
 
-  const message = invalid ? INVALID_URL_MESSAGE : (error ?? undefined);
+  const message = invalid ? t("recordUi.attachments.invalidUrl") : (error ?? undefined);
 
   return (
     <form onSubmit={submit} noValidate>
       <Heading slot="title" className="mb-4 text-2xl font-bold text-text-strong">
-        Attach From Link
+        {t("recordUi.attachments.attachFromLink")}
       </Heading>
       <TextField
-        label="Enter URL"
+        label={t("records.attachments.enterUrl")}
         isRequired
         autoFocus
         value={value}
@@ -73,7 +73,7 @@ function AttachLinkForm({
       />
       <div className="mt-6 flex justify-end gap-(--size-confirm-dialog-actions-gap)">
         <Button type="button" variant="secondary" size="record" onPress={close}>
-          Cancel
+          {t("common.actions.cancel")}
         </Button>
         <Button
           type="submit"
@@ -81,7 +81,7 @@ function AttachLinkForm({
           size="record"
           isDisabled={trimmed === "" || Boolean(submitting)}
         >
-          Attach
+          {t("records.attachments.attach")}
         </Button>
       </div>
     </form>

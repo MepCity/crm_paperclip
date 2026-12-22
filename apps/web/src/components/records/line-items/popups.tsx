@@ -3,6 +3,7 @@
 import { listOrganisationTaxes, taxLabel } from "@crm/core/records/tax";
 import { Button as AriaButton } from "react-aria-components";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { formatMoney } from "./money";
 
@@ -26,13 +27,18 @@ export function DiscountPopup({
   onChange,
 }: DiscountPopupProps) {
   const format = useFormat();
+  const t = useUiTranslations();
   return (
     <PopoverTrigger>
       <AriaButton className="line-items__popup-trigger" isDisabled={disabled} aria-label={label}>
         {formatMoney(amount ?? 0, format)}
       </AriaButton>
       <Popover title={label} placement="bottom end" contentClassName="line-items__popup">
-        <div role="radiogroup" aria-label={`${label} type`} className="line-items__popup-modes">
+        <div
+          role="radiogroup"
+          aria-label={t("recordUi.lineItems.popupType", { label })}
+          className="line-items__popup-modes"
+        >
           {(["percent", "amount"] as const).map((option) => (
             <label key={option} className="line-items__radio">
               <input
@@ -41,7 +47,9 @@ export function DiscountPopup({
                 checked={mode === option}
                 onChange={() => onChange({ mode: option, value })}
               />
-              {option === "percent" ? "Percent (%)" : "Amount (TL)"}
+              {option === "percent"
+                ? t("recordUi.lineItems.percent")
+                : t("recordUi.lineItems.amountTl")}
             </label>
           ))}
         </div>
@@ -49,7 +57,7 @@ export function DiscountPopup({
           type="text"
           inputMode="decimal"
           className="line-items__input"
-          aria-label={`${label} value`}
+          aria-label={t("recordUi.lineItems.popupValue", { label })}
           value={value}
           onChange={(event) => onChange({ mode, value: event.target.value })}
         />

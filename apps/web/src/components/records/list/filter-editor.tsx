@@ -4,7 +4,8 @@ import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
-import { useRecordLabel } from "@/i18n/record-labels";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { displayDateToIso, isValidDisplayDateRange } from "@/lib/records/filter-date-input";
 import {
   type AppliedFilterValue,
@@ -20,12 +21,14 @@ import type { TagModule } from "@/lib/records/tags";
 
 const defaultConnectedModule = "contacts";
 const defaultAddressRadius = "2.00_mi";
-const connectedModuleOptions = [
-  { id: "contacts", label: "Contacts" },
-  { id: "accounts", label: "Accounts" },
-  { id: "deals", label: "Deals" },
-] as const;
-const addressRadiusOptions = [{ id: "2.00_mi", label: "within a radius of 2.00 mi" }] as const;
+const connectedModuleOptions: readonly { id: string; labelKey: MessageKey }[] = [
+  { id: "contacts", labelKey: "metadata.modules.Contacts.plural" },
+  { id: "accounts", labelKey: "metadata.modules.Accounts.plural" },
+  { id: "deals", labelKey: "metadata.modules.Deals.plural" },
+];
+const addressRadiusOptions: readonly { id: string; labelKey: MessageKey }[] = [
+  { id: "2.00_mi", labelKey: "recordUi.filters.radius2mi" },
+];
 
 export interface FilterEditorDefinition {
   fieldType: FilterFieldType;
@@ -126,7 +129,8 @@ export function FilterEditor({
   draft: FilterDraft;
   onChange: (draft: FilterDraft) => void;
 }) {
-  const copy = useRecordLabel();
+  const t = useUiTranslations();
+  const aria = (key: MessageKey) => t(key, { label });
   const operators: readonly FilterOperator[] = filterOperators[editor.fieldType].operators;
   const control = draftOperator(editor, draft)?.control;
   const value = draft.value;
@@ -142,12 +146,15 @@ export function FilterEditor({
     pair[index] = next ?? Number.NaN;
     setValue(pair as AppliedFilterValue);
   };
-  const number = (name: string, current: DecimalValue, change: (next: DecimalValue) => void) => (
+  const number = (
+    name: string,
+    current: DecimalValue,
+    change: (next: DecimalValue) => void,
+    placeholder?: string,
+  ) => (
     <DecimalField
       hideLabel
-      placeholder={
-        name.endsWith("lower value") ? "From" : name.endsWith("upper value") ? "To" : undefined
-      }
+      placeholder={placeholder}
       label={name}
       value={current}
       onChange={change}
@@ -161,7 +168,7 @@ export function FilterEditor({
   return (
     <div className="filter-editor" data-field-type={editor.fieldType}>
       <Select
-        label={`${label} operator`}
+        label={aria("recordUi.filters.operatorOf")}
         hideLabel
         variant="filter"
         items={operators}
@@ -178,7 +185,7 @@ export function FilterEditor({
       >
         {(operator) => (
           <SelectItem variant="filter" id={operator.id}>
-            {copy(operator.label)}
+            {t(operator.labelKey)}
           </SelectItem>
         )}
       </Select>
@@ -186,27 +193,39 @@ export function FilterEditor({
         <div key={draft.operatorId} className="filter-value">
           {control === "text" && (
             <TextField
-              label={`${label} value`}
+              label={aria("recordUi.filters.valueOf")}
               hideLabel
-              placeholder={copy("Type here")}
+              placeholder={t("records.chrome.typeHere")}
               value={typeof value === "string" ? value : ""}
               onChange={setValue}
             />
           )}
           {control === "number" &&
-            number(`${label} value`, entry(value), (next) => setValue(next ?? Number.NaN))}
+            number(aria("recordUi.filters.valueOf"), entry(value), (next) =>
+              setValue(next ?? Number.NaN),
+            )}
           {control === "range" && (
             <div className="filter-number-range">
-              {number(`${label} lower value`, bounds()[0], (next) => setBound(0, next))}
-              {number(`${label} upper value`, bounds()[1], (next) => setBound(1, next))}
+              {number(
+                aria("recordUi.filters.lowerValueOf"),
+                bounds()[0],
+                (next) => setBound(0, next),
+                t("recordUi.filters.from"),
+              )}
+              {number(
+                aria("recordUi.filters.upperValueOf"),
+                bounds()[1],
+                (next) => setBound(1, next),
+                t("recordUi.filters.to"),
+              )}
             </div>
           )}
           {control === "role_search" && (
             <div className="filter-role-group">
               <TextField
-                label={`${label} role or group search`}
+                label={aria("recordUi.filters.roleSearchOf")}
                 hideLabel
-                placeholder="None"
+                placeholder={t("records.convert.noRole")}
                 value={typeof value === "string" ? value : ""}
                 onChange={setValue}
               />
@@ -215,23 +234,23 @@ export function FilterEditor({
           {(control === "choices" || control === "users" || control === "tag") && (
             <MultiSelect
               variant={control === "users" ? "users" : "choices"}
-              label={`${label} value`}
+              label={aria("recordUi.filters.valueOf")}
               placeholder={
                 control === "users"
-                  ? "Click to Select Users."
+                  ? t("recordUi.filters.selectUsers")
                   : control === "tag"
-                    ? copy("Type here")
-                    : "None"
+                    ? t("records.chrome.typeHere")
+                    : t("records.convert.noRole")
               }
               options={editor.options ?? []}
               statusMessage={
                 control === "tag"
                   ? editor.tagStatus === "loading"
-                    ? "Loading tags…"
+                    ? t("records.utilities.loadingTags")
                     : editor.tagStatus === "error"
-                      ? "Could not load tags."
+                      ? t("recordUi.filters.tagsLoadFailed")
                       : !editor.options?.length
-                        ? "No tags available."
+                        ? t("recordUi.filters.noTags")
                         : undefined
                   : undefined
               }
@@ -244,14 +263,14 @@ export function FilterEditor({
           {control === "connected_to" && (
             <div className="filter-connected-to">
               <TextField
-                label={`${label} value`}
+                label={aria("recordUi.filters.valueOf")}
                 hideLabel
-                placeholder="Type here"
+                placeholder={t("records.chrome.typeHere")}
                 value={typeof value === "string" ? value : ""}
                 onChange={setValue}
               />
               <Select
-                label={`${label} module`}
+                label={aria("recordUi.filters.moduleOf")}
                 hideLabel
                 variant="filter"
                 items={connectedModuleOptions}
@@ -260,7 +279,7 @@ export function FilterEditor({
               >
                 {(option) => (
                   <SelectItem variant="filter" id={option.id}>
-                    {option.label}
+                    {t(option.labelKey)}
                   </SelectItem>
                 )}
               </Select>
@@ -269,14 +288,14 @@ export function FilterEditor({
           {control === "address_nearby" && (
             <div className="filter-address-nearby">
               <TextField
-                label={`${label} location`}
+                label={aria("recordUi.filters.locationOf")}
                 hideLabel
-                placeholder="Choose Location"
+                placeholder={t("recordUi.filters.chooseLocation")}
                 value={typeof value === "string" ? value : ""}
                 onChange={setValue}
               />
               <Select
-                label={`${label} radius`}
+                label={aria("recordUi.filters.radiusOf")}
                 hideLabel
                 variant="filter"
                 items={addressRadiusOptions}
@@ -285,7 +304,7 @@ export function FilterEditor({
               >
                 {(option) => (
                   <SelectItem variant="filter" id={option.id}>
-                    {option.label}
+                    {t(option.labelKey)}
                   </SelectItem>
                 )}
               </Select>
@@ -293,12 +312,12 @@ export function FilterEditor({
           )}
           {control === "state" && (
             <Select
-              label={`${label} value`}
+              label={aria("recordUi.filters.valueOf")}
               hideLabel
               variant="filter"
               items={[
-                { id: "selected", label: "Selected" },
-                { id: "not_selected", label: "Not Selected" },
+                { id: "selected", label: t("recordUi.filters.selected") },
+                { id: "not_selected", label: t("recordUi.filters.notSelected") },
               ]}
               value={value === false ? "not_selected" : "selected"}
               onChange={(key) => setValue(key === "selected")}
@@ -315,7 +334,7 @@ export function FilterEditor({
               <div className="min-w-0 flex-1">
                 <DecimalField
                   hideLabel
-                  label={`${label} value`}
+                  label={aria("recordUi.filters.valueOf")}
                   value={entry(value)}
                   maximumFractionDigits={0}
                   minValue={0}
@@ -323,13 +342,13 @@ export function FilterEditor({
                 />
               </div>
               <Select
-                label={`${label} unit`}
+                label={aria("recordUi.filters.unitOf")}
                 hideLabel
                 variant="filter"
                 items={[
-                  { id: "days", label: "days" },
-                  { id: "weeks", label: "weeks" },
-                  { id: "months", label: "months" },
+                  { id: "days", label: t("recordUi.filters.days") },
+                  { id: "weeks", label: t("recordUi.filters.weeks") },
+                  { id: "months", label: t("recordUi.filters.months") },
                 ]}
                 value={draft.daysUnit ?? "days"}
                 onChange={(key) => onChange({ ...draft, daysUnit: key as DateUnit })}
@@ -344,7 +363,7 @@ export function FilterEditor({
           )}
           {control === "date" && (
             <TextField
-              label={`${label} value`}
+              label={aria("recordUi.filters.valueOf")}
               hideLabel
               placeholder="DD.MM.YYYY"
               value={typeof value === "string" ? value : ""}
@@ -355,9 +374,9 @@ export function FilterEditor({
             <div className="filter-date-range">
               <div className="filter-date-range-from">
                 <TextField
-                  label={`${label} from date`}
+                  label={aria("recordUi.filters.fromDateOf")}
                   hideLabel
-                  placeholder="From Date"
+                  placeholder={t("recordUi.filters.fromDate")}
                   value={Array.isArray(value) && typeof value[0] === "string" ? value[0] : ""}
                   onChange={(from) =>
                     setValue([
@@ -371,9 +390,9 @@ export function FilterEditor({
                 </span>
               </div>
               <TextField
-                label={`${label} to date`}
+                label={aria("recordUi.filters.toDateOf")}
                 hideLabel
-                placeholder="To Date"
+                placeholder={t("recordUi.filters.toDate")}
                 value={Array.isArray(value) && typeof value[1] === "string" ? value[1] : ""}
                 onChange={(to) =>
                   setValue([

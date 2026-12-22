@@ -98,7 +98,7 @@ export function AttachmentsCard({
           multiple
           hidden
           data-part="file-input"
-          aria-label="Upload files"
+          aria-label={t("records.attachments.uploadFiles")}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             if (files.length > 0) onFilesSelected(files);
@@ -109,7 +109,7 @@ export function AttachmentsCard({
 
       {loading ? (
         <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-          Loading…
+          {t("records.chrome.loadingMore")}
         </div>
       ) : error ? (
         <div role="alert" className="py-8 text-center text-md text-danger">
@@ -125,19 +125,19 @@ export function AttachmentsCard({
             <thead>
               <tr className="border-b border-panel-border text-text-muted">
                 <th scope="col" className="px-2 py-2 font-semibold text-text-strong">
-                  File Name
+                  {t("records.utilities.fileName")}
                 </th>
                 <th scope="col" className="px-2 py-2 font-semibold text-text-strong">
-                  Attached By
+                  {t("records.attachments.attachedBy")}
                 </th>
                 <th scope="col" className="px-2 py-2 font-semibold text-text-strong">
-                  Date Added
+                  {t("records.attachments.dateAdded")}
                 </th>
                 <th scope="col" className="px-2 py-2 font-semibold text-text-strong">
-                  Size
+                  {t("records.attachments.size")}
                 </th>
                 <th scope="col" className="w-8 px-2 py-2">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("records.links.actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -159,7 +159,7 @@ export function AttachmentsCard({
                         <progress
                           value={u.progress}
                           max={100}
-                          aria-label={`Uploading ${u.name}`}
+                          aria-label={t("recordUi.attachments.uploading", { name: u.name })}
                           className="mr-2 h-1.5 w-32 align-middle"
                         />
                         {Math.round(u.progress)}%
@@ -211,7 +211,7 @@ export function AttachmentsCard({
                         <Button
                           variant="icon"
                           size="compact"
-                          aria-label={`Delete ${row.fileName}`}
+                          aria-label={t("recordUi.attachments.deleteNamed", { name: row.fileName })}
                           className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                           onPress={() => setPendingDelete(row)}
                         >
@@ -233,7 +233,7 @@ export function AttachmentsCard({
                 isDisabled={loadingMore}
                 onPress={() => onLoadMore?.()}
               >
-                {loadingMore ? "Loading…" : "Show more"}
+                {loadingMore ? t("records.chrome.loadingMore") : t("records.utilities.showMore")}
               </Button>
             </div>
           ) : null}
@@ -245,10 +245,10 @@ export function AttachmentsCard({
         onOpenChange={(o) => {
           if (!o) setPendingDelete(null);
         }}
-        title="Delete Attachment"
-        message="Are you sure you want to delete this attachment?"
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        title={t("records.attachments.deleteAttachment")}
+        message={t("records.attachments.deleteAttachmentMessage")}
+        confirmLabel={t("common.actions.delete")}
+        cancelLabel={t("common.actions.cancel")}
         tone="danger"
         onConfirm={async () => {
           if (pendingDelete) await onDelete(pendingDelete);

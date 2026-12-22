@@ -4,6 +4,7 @@ import type { RecordData } from "@crm/core/records";
 import { useId, useMemo, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useUpdateRecord, useViews } from "@/lib/api/client/hooks";
 import "@/components/records/detail/contact-hierarchy-modal.css";
 
@@ -28,6 +29,7 @@ export function AccountDealsAssignDialog({
   onClose,
   account,
 }: AccountDealsAssignDialogProps) {
+  const t = useUiTranslations();
   const titleId = useId();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState(false);
@@ -80,16 +82,20 @@ export function AccountDealsAssignDialog({
       <Modal className="contact-hierarchy-panel outline-none">
         <AriaDialog aria-labelledby={titleId} className="outline-none">
           <Heading slot="title" id={titleId} className="pb-3 text-lg font-bold text-text-strong">
-            Assign Deals
+            {t("crm.accounts.assignDeals.title")}
           </Heading>
           {list.isLoading ? (
-            <div className="py-8 text-center text-md text-text-empty">Loading...</div>
+            <div className="py-8 text-center text-md text-text-empty">
+              {t("crm.accounts.assignDeals.loading")}
+            </div>
           ) : list.isError ? (
             <div role="alert" className="py-8 text-center text-md text-text-empty">
-              Unable to load deals.
+              {t("crm.accounts.assignDeals.loadError")}
             </div>
           ) : candidates.length === 0 ? (
-            <div className="py-8 text-center text-md text-text-empty">No deals available.</div>
+            <div className="py-8 text-center text-md text-text-empty">
+              {t("crm.accounts.assignDeals.empty")}
+            </div>
           ) : (
             <ul className="max-h-80 overflow-y-auto text-md">
               {candidates.map((deal) => (
@@ -108,15 +114,15 @@ export function AccountDealsAssignDialog({
           )}
           {failed ? (
             <p role="alert" className="pt-2 text-md text-danger">
-              Could not assign the selected deals.
+              {t("crm.accounts.assignDeals.assignError")}
             </p>
           ) : null}
           <div className="flex justify-end gap-2 pt-4">
             <Button variant="secondary" onPress={onClose}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button isDisabled={selected.size === 0 || update.isPending} onPress={assign}>
-              Assign
+              {t("records.chrome.assign")}
             </Button>
           </div>
         </AriaDialog>

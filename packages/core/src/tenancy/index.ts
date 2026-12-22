@@ -9,6 +9,7 @@ import { requireUser, type SessionUser } from "../auth";
 import { getDb, getReservedDb } from "../database";
 import {
   ConflictError,
+  errorText,
   ForbiddenError,
   NotFoundError,
   parseInput,
@@ -444,7 +445,10 @@ async function assertNotOwner(tx: Transaction, ctx: OrgContext, userId: string):
     .select({ owner: schema.organizations.ownerUserId })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.orgId));
-  if (org?.owner === userId) throw new ConflictError("The organization owner cannot be changed.");
+  if (org?.owner === userId)
+    throw new ConflictError(
+      errorText("ownerUnchangeable", "The organization owner cannot be changed."),
+    );
 }
 
 export async function changeMemberRole(

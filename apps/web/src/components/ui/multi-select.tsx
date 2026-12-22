@@ -4,6 +4,7 @@ import { foldCase } from "@crm/core/text";
 import "./filter-control.css";
 import { useId, useState } from "react";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { Icons } from "./icon";
 import { Popover, PopoverTrigger } from "./popover";
 import { Select, SelectItem } from "./select";
@@ -46,6 +47,7 @@ export function MultiSelect({
   errorMessage,
 }: MultiSelectProps) {
   const errorId = useId();
+  const t = useUiTranslations();
   const [query, setQuery] = useState("");
   const visible = options.filter((option) =>
     foldCase(`${option.label} ${option.detail ?? ""}`).includes(foldCase(query)),
@@ -78,10 +80,10 @@ export function MultiSelect({
         {variant === "users" ? (
           <div className="filter-user-header">
             <Select
-              label={`${label} user type`}
+              label={t("work.ui.userType", { label })}
               hideLabel
               variant="filter"
-              items={[{ id: "users", label: "Users" }]}
+              items={[{ id: "users", label: t("shell.users") }]}
               value="users"
               onChange={() => {}}
             >

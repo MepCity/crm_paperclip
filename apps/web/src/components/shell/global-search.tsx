@@ -15,6 +15,7 @@ import { SearchLayer } from "@/components/ui/search-layer";
 import { Spinner } from "@/components/ui/spinner";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useGlobalSearch } from "@/lib/api/client/hooks";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { formatModuleSearchSecondaryLine } from "@/modules/global-search-format";
@@ -48,6 +49,9 @@ export function GlobalSearch({
 
 function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string }) {
   const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
+  const modulePlural = (apiName: string, fallback?: string) =>
+    adapter.getModulePlural(apiName, fallback);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -104,7 +108,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
             <ModuleChooser value={module} onChange={setModule} />
             <div className="min-w-0 flex-1 p-2">
               <TextField
-                label="Search records"
+                label={t("shell.searchRecords")}
                 hideLabel
                 variant="search"
                 autoFocus
@@ -114,7 +118,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
                 prefix={
                   nameSearch ? (
                     <span className="shrink-0 rounded-sm bg-primary/10 px-2 text-sm">
-                      #Record Name
+                      {t("shell.recordNameHint")}
                     </span>
                   ) : (
                     <Icons.filterSearch className="size-4 shrink-0" aria-hidden />
@@ -134,8 +138,8 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
           </div>
         </div>
         {!text && history.length > 0 && (
-          <section aria-label="Search History">
-            <h2 className="px-4 py-3 text-md font-semibold">Search History</h2>
+          <section aria-label={t("shell.searchHistory")}>
+            <h2 className="px-4 py-3 text-md font-semibold">{t("shell.searchHistory")}</h2>
             {history.map((entry) => {
               const screen = resolveModuleScreenByApiName(entry.module);
               return (
@@ -148,7 +152,9 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
                   className="flex gap-2 border-b border-border px-4 py-3 data-hovered:bg-surface-hover"
                 >
                   {entry.name}{" "}
-                  <span className="text-text-muted">{screen?.pluralLabel ?? entry.module}</span>
+                  <span className="text-text-muted">
+                    {modulePlural(entry.module, screen?.pluralLabel)}
+                  </span>
                 </Link>
               );
             })}
@@ -159,23 +165,26 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
             <Spinner className="size-5" />
           </div>
         )}
-        {ready && results.isError && (
-          <Alert variant="danger">The page could not be loaded. Please try again.</Alert>
-        )}
+        {ready && results.isError && <Alert variant="danger">{t("common.pageError")}</Alert>}
         {ready && results.isSuccess && (
           <>
-            {results.data.length === 0 && <p className="p-4 text-text-muted">No records found.</p>}
+            {results.data.length === 0 && (
+              <p className="p-4 text-text-muted">{t("shell.noRecordsFound")}</p>
+            )}
             {results.data.map((group) => {
               const screen = resolveModuleScreenByApiName(group.module);
               return (
-                <section key={group.module} aria-label={screen?.pluralLabel ?? group.module}>
+                <section
+                  key={group.module}
+                  aria-label={modulePlural(group.module, screen?.pluralLabel)}
+                >
                   <h2 className="flex items-center gap-3 px-4 py-4 text-md font-semibold">
                     {screen && (
                       <span className="rounded-full bg-primary/10 p-2">
                         <screen.navigation.icon className="size-5" aria-hidden />
                       </span>
                     )}
-                    {screen?.pluralLabel ?? group.module}
+                    {modulePlural(group.module, screen?.pluralLabel)}
                   </h2>
                   {group.records.slice(0, 5).map((record) => {
                     const name = screen?.detail.header(record).title ?? record.id;
@@ -229,17 +238,17 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
         {text && (
           <div className="border-t border-border p-4">
             <Link id="global-search-advanced" href={advancedHref} onPress={() => setOpen(false)}>
-              View advanced search
+              {t("shell.advancedSearch")}
             </Link>
           </div>
         )}
         {text && (
           <div className="flex gap-4 px-4 pb-4">
             <Link href="#" laterModule="P3">
-              Search with assistant
+              {t("shell.searchAssistant")}
             </Link>
             <Link href="#" laterModule="P3">
-              Search across applications
+              {t("shell.searchApplications")}
             </Link>
           </div>
         )}
@@ -258,12 +267,16 @@ function ModuleChooser({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
   const entries = [
     { apiName: "", pluralLabel: t("records.chrome.allModules") },
-    ...getModuleScreens(),
+    ...getModuleScreens().map((screen) => ({
+      apiName: screen.apiName,
+      pluralLabel: adapter.getModulePlural(screen.apiName, screen.pluralLabel),
+    })),
     ...DOCUMENTED_MODULE_FILTER_ITEMS.filter((item) => !item.isRegistered).map((item) => ({
       apiName: item.moduleApiName,
-      pluralLabel: item.label,
+      pluralLabel: adapter.getModulePlural(item.moduleApiName, item.label),
     })),
   ];
   return (
@@ -277,25 +290,25 @@ function ModuleChooser({
       <Button
         variant="ghost"
         className="shrink-0 border-r border-border"
-        aria-label="Search module"
+        aria-label={t("shell.searchModule")}
       >
         {entries.find((entry) => entry.apiName === (value ?? ""))?.pluralLabel}
         <Icons.chevronDown className="ml-2 size-4" aria-hidden />
       </Button>
       <Popover
-        title="Search Modules"
+        title={t("shell.searchModules")}
         hideTitle
         placement="bottom start"
         className="w-56"
         contentClassName="p-2"
       >
         <TextField
-          label="Search Modules"
+          label={t("shell.searchModules")}
           hideLabel
           autoFocus
           value={query}
           onChange={setQuery}
-          placeholder="Search Modules"
+          placeholder={t("shell.searchModules")}
         />
         <div className="mt-2 max-h-48 overflow-auto">
           {entries

@@ -162,7 +162,7 @@ describe("saveLayout API caller", () => {
       status: 400,
       json: async () => ({
         code: "INVALID_DATA",
-        details: { refusals: [{ code: "required_unplaced" }] },
+        message: "A required field has to be in a section of the layout.",
       }),
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -171,7 +171,7 @@ describe("saveLayout API caller", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.stale).toBe(false);
-      expect(result.refusals).toEqual([{ code: "required_unplaced" }]);
+      expect(result.message).toBe("A required field has to be in a section of the layout.");
     }
   });
 });

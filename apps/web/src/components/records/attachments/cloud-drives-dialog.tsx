@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { renderSlots, slotValues } from "@/lib/records/message-slots";
 
 export interface CloudDrivesDialogProps {
   open: boolean;
@@ -31,8 +33,6 @@ const PROVIDERS: readonly CloudProvider[] = [
   { id: "onedrive", name: "OneDrive", icon: Cloud },
   { id: "sharepoint", name: "SharePoint", icon: Share2 },
 ] as const;
-
-const TOOLTIP_TEXT = "Cloud drives are not available yet.";
 
 function DisconnectedIllustration() {
   return (
@@ -120,6 +120,7 @@ function DisconnectedIllustration() {
 }
 
 export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
+  const t = useUiTranslations();
   const [selectedProvider, setSelectedProvider] = useState<CloudProvider>(DEFAULT_PROVIDER);
 
   return (
@@ -135,12 +136,12 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border px-6 py-4">
             <Heading slot="title" className="text-xl font-bold text-text-strong">
-              Attach from Cloud Drives
+              {t("recordUi.attachments.cloudTitle")}
             </Heading>
             <Button
               variant="icon"
               size="compact"
-              aria-label="Close Modal"
+              aria-label={t("common.customViews.closeModal")}
               onPress={onClose}
               className="text-text-muted hover:text-text"
             >
@@ -152,7 +153,7 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
           <div className="flex min-h-[380px] flex-1">
             {/* Provider Rail */}
             <nav
-              aria-label="Cloud drive providers"
+              aria-label={t("recordUi.attachments.cloudProviders")}
               className="flex w-52 flex-col border-r border-border bg-surface-subtle/30 py-2"
             >
               {PROVIDERS.map((provider) => {
@@ -186,30 +187,35 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <DisconnectedIllustration />
 
-              <h2 className="mb-1 text-xl font-bold text-text-strong">Connect your account</h2>
+              <h2 className="mb-1 text-xl font-bold text-text-strong">
+                {t("recordUi.attachments.connectAccount")}
+              </h2>
               <p className="mb-4 text-sm text-text-muted">
-                Your {selectedProvider.name} account is not connected.
+                {t("recordUi.attachments.notConnected", { provider: selectedProvider.name })}
               </p>
 
               {/* Consent sentence */}
               <p className="mb-6 max-w-md text-xs leading-relaxed text-text-muted">
-                By clicking on this button you agree to the provider's{" "}
-                <button
-                  type="button"
-                  aria-disabled="true"
-                  className="font-semibold text-primary underline underline-offset-2 hover:opacity-80"
-                >
-                  Terms of use
-                </button>{" "}
-                and{" "}
-                <button
-                  type="button"
-                  aria-disabled="true"
-                  className="font-semibold text-primary underline underline-offset-2 hover:opacity-80"
-                >
-                  Privacy policy
-                </button>
-                .
+                {renderSlots(t("recordUi.attachments.consent", slotValues("terms", "privacy")), {
+                  terms: (
+                    <button
+                      type="button"
+                      aria-disabled="true"
+                      className="font-semibold text-primary underline underline-offset-2 hover:opacity-80"
+                    >
+                      {t("recordUi.attachments.termsOfUse")}
+                    </button>
+                  ),
+                  privacy: (
+                    <button
+                      type="button"
+                      aria-disabled="true"
+                      className="font-semibold text-primary underline underline-offset-2 hover:opacity-80"
+                    >
+                      {t("recordUi.attachments.privacyPolicy")}
+                    </button>
+                  ),
+                })}
               </p>
 
               {/* Authenticate Button with Tooltip */}
@@ -218,11 +224,13 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
                   variant="primary"
                   size="md"
                   isDisabled
-                  aria-label={`Authenticate ${selectedProvider.name}`}
+                  aria-label={t("recordUi.attachments.authenticate", {
+                    provider: selectedProvider.name,
+                  })}
                 >
-                  Authenticate {selectedProvider.name}
+                  {t("recordUi.attachments.authenticate", { provider: selectedProvider.name })}
                 </Button>
-                <Tooltip>{TOOLTIP_TEXT}</Tooltip>
+                <Tooltip>{t("recordUi.attachments.cloudUnavailable")}</Tooltip>
               </TooltipTrigger>
             </div>
           </div>
@@ -230,15 +238,15 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
           {/* Footer */}
           <div className="flex items-center justify-between border-t border-border bg-surface px-6 py-4">
             <div className="select-none rounded-full border border-border px-4 py-1.5 text-sm text-text-muted">
-              No files selected
+              {t("recordUi.attachments.noFilesSelected")}
             </div>
 
             <TooltipTrigger delay={0} closeDelay={0}>
               <Button variant="primary" size="md" isDisabled className="flex items-center gap-1.5">
-                <span>Attach</span>
+                <span>{t("records.attachments.attach")}</span>
                 <ArrowRight className="size-4" aria-hidden />
               </Button>
-              <Tooltip>{TOOLTIP_TEXT}</Tooltip>
+              <Tooltip>{t("recordUi.attachments.cloudUnavailable")}</Tooltip>
             </TooltipTrigger>
           </div>
         </AriaDialog>

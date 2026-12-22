@@ -192,3 +192,15 @@ test("owner defaults to Search Users and keeps name, email, avatar and selected 
   expect(row.querySelector(".record-owner-email")?.textContent).toBe("tester@example.test");
   expect(row.querySelectorAll(".record-choice-check")).toHaveLength(1);
 });
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+test("an empty inline choice says None in the interface language", async () => {
+  const { LanguageProvider } = await import("@/i18n/client-provider");
+  render(
+    <LanguageProvider language="tr">
+      <RecordChoice label="Seçim" value={null} onChange={() => {}} options={options} inline />
+    </LanguageProvider>,
+  );
+  expect(screen.getByText("Hiçbiri")).toBeTruthy();
+});

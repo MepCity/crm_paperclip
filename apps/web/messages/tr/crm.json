@@ -1,0 +1,101 @@
+{
+  "accounts": {
+    "assignDeals": {
+      "assignError": "Seçilen satış fırsatları atanamadı.",
+      "empty": "Kullanılabilir satış fırsatı yok.",
+      "loadError": "Satış fırsatları yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Satış Fırsatları Ata"
+    }
+  },
+  "convert": {
+    "closingDateRequired": "Kapanış Tarihi zorunludur.",
+    "converted": "Müşteri adayı dönüştürüldü",
+    "convertedMessage": "{name} dönüştürüldü.",
+    "dealNameRequired": "Satış Fırsatı Adı zorunludur.",
+    "failed": "Dönüştürme başarısız oldu",
+    "failedMessage": "Dönüştürme başarısız oldu.",
+    "loadError": "Müşteri adayı yüklenemedi.",
+    "loading": "Yükleniyor…",
+    "stageRequired": "Aşama zorunludur."
+  },
+  "deals": {
+    "contactRoles": {
+      "loadError": "Kişi rolleri yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "noContacts": "Bu satış fırsatının firmasında kullanılabilir kişi yok.",
+      "noOptions": "Kullanılabilir kişi rolü seçeneği yok.",
+      "roleFor": "{name} için Rol Adı",
+      "saveError": "Kişi rolleri kaydedilemedi. Lütfen yeniden deneyin.",
+      "saving": "Kaydediliyor..."
+    },
+    "dealUpdateFailed": "Satış fırsatı güncellenemedi.",
+    "stageBar": {
+      "bar": "Satış fırsatı aşaması",
+      "currentStage": "Geçerli aşama",
+      "empty": "Eşleşen aşama yok",
+      "lostMenu": "Kaybedilen aşamayı seçin",
+      "search": "Aşamaları ara",
+      "wonMenu": "Kazanılan aşamayı seçin"
+    },
+    "stageUpdateFailed": "Satış fırsatı aşaması güncellenemedi.",
+    "summary": {
+      "at": "at",
+      "contactPerson": "İlgili Kişi özeti",
+      "nextAction": "Sonraki Eylem özeti"
+    },
+    "updateFailed": "Güncelleme başarısız oldu",
+    "updateFailedMessage": "Güncelleme başarısız oldu."
+  },
+  "leads": {
+    "statusRibbon": {
+      "empty": "Eşleşen müşteri adayı durumu yok",
+      "ribbon": "Müşteri Adayı Durumu",
+      "scrollNext": "Sonraki aşamalara kaydır",
+      "scrollPrevious": "Önceki aşamalara kaydır",
+      "search": "Müşteri adayı durumlarını ara",
+      "searchPlaceholder": "Ara",
+      "stageMenu": "Müşteri adayı durumunu seçin",
+      "terminalMenu": "Reddedilen müşteri adayı durumunu seçin",
+      "updateFailed": "Müşteri adayı durumu güncellenemedi."
+    }
+  },
+  "list": {
+    "approveContacts": "Kişiler: Onayla",
+    "deduplicateAccounts": "Firmalar Tekrarlananları Bul ve Düzelt",
+    "deduplicateContacts": "Kişiler Tekrarlananları Bul ve Düzelt",
+    "deduplicateDeals": "Satış Fırsatları Tekrarlananları Bul ve Düzelt"
+  },
+  "moreOptions": {
+    "organizeAccountDetails": "Firma Detaylarını Düzenle",
+    "organizeContactDetails": "Kişi Detaylarını Düzenle",
+    "organizeDealDetails": "Satış Fırsatı Detaylarını Düzenle"
+  },
+  "related": {
+    "adAttribution": "Reklam İlişkilendirmesi",
+    "addContactRoles": "Kişiler Rolleri Ekle",
+    "attach": "Ekle",
+    "composeEmail": "E-posta Oluştur",
+    "customize": "Özelleştir",
+    "dealEmailsScope": "Bu Satış Fırsatı ile ilişkilendirilmiş e-postalar",
+    "editAll": "Tümünü Düzenle",
+    "enableFeature": "Özelliği etkinleştir",
+    "enroll": "Kaydol",
+    "expand": "Genişlet",
+    "journeys": "Journey’ler",
+    "mails": "Postalar",
+    "organizeAccountsDetails": "Firma Detaylarını Düzenle",
+    "organizeContactsDetails": "Kişi Detaylarını Düzenle",
+    "reportingContacts": "Kişiler Raporlama",
+    "roleName": "Rol Adı",
+    "scheduled": "Zamanlandı",
+    "sent": "Gönderilen",
+    "stageDuration": "Aşama Süresi (Takvim Günleri)",
+    "voiceOfCustomer": "Müşterinin Sesi",
+    "voiceOfCustomerIntro": "Voice of the Customer bireysel müşteri geri bildirimini esas alarak çeşitli görselleştirmeler sağlar. Voice of the Customer özelliği yoluyla müşterileriniz sesine daha fazla kulak kabartın."
+  },
+  "timeline": {
+    "manual": "Manuel",
+    "workflowRules": "İş Akışı Kuralları"
+  }
+}

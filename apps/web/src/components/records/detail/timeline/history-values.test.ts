@@ -1,6 +1,7 @@
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import type { RecordHistoryEvent } from "@crm/core/records";
 import { expect, it } from "vitest";
+import { translator } from "@/i18n/catalogs";
 import { getModuleScreens } from "@/modules/registry";
 import { historyEventToTimeline } from "./record-timeline-history";
 
@@ -62,4 +63,18 @@ it("names a deleted or restored record by its singular label in every module", (
     expect(event(apiName, "record_deleted")).toBe(`${singularLabel} deleted`);
     expect(event(apiName, "record_restored")).toBe(`${singularLabel} restored`);
   }
+});
+
+it("writes history titles in Turkish with the Turkish translator", () => {
+  const event = {
+    id: "1",
+    kind: "record_created",
+    occurredAt: "2026-10-14T12:00:00Z",
+    subject: { module: "Deals", recordId: "1" },
+    actor: { id: "u", name: "User" },
+    changes: [],
+  } as unknown as RecordHistoryEvent;
+  expect(historyEventToTimeline(event, format, translator("tr")).title).toBe(
+    "Satış Fırsatı oluşturuldu",
+  );
 });

@@ -341,6 +341,26 @@ describe("MEP-1421: My Pins and Pin Picker", () => {
     await userEv.click(option);
     expect(pinSpy).toHaveBeenCalledWith("c-1");
   });
+
+  test("PinPickerDialog search folds Turkish dotted and dotless I", async () => {
+    const ds = createMockDataSource({
+      conversations: [
+        { ...sampleConversation, id: "c-1", title: "İstanbul Ekibi", pinned: false },
+        { ...sampleConversation, id: "c-2", title: "Ankara", pinned: false },
+      ],
+    });
+    render(
+      <PinPickerDialog
+        isOpen={true}
+        conversations={ds.conversations}
+        onClose={vi.fn()}
+        onPin={vi.fn()}
+      />,
+    );
+    await userEvent.setup().type(screen.getByTestId("chat-pin-picker-search"), "istanbul");
+    expect(screen.getByText("İstanbul Ekibi")).toBeTruthy();
+    expect(screen.queryByText("Ankara")).toBeNull();
+  });
 });
 
 describe("MEP-1421: Mentions, Starred & Advanced Search", () => {

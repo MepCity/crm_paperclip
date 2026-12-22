@@ -5,7 +5,9 @@ import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { moduleSuffixLabel, useRecordLabel } from "@/i18n/record-labels";
 import { isFieldValueEmpty } from "../field-format";
 import { FieldPencil } from "./field-pencil";
 import { FieldValueView } from "./field-value";
@@ -39,6 +41,8 @@ export function DetailFieldRow({
   valueSuffix,
   onEdit,
 }: DetailFieldRowProps) {
+  const t = useUiTranslations();
+  const recordLabel = useRecordLabel();
   const adapter = useMetadataDisplayAdapter();
   const inline = useInlineEdit();
   const openCall = useRecordCall();
@@ -138,7 +142,7 @@ export function DetailFieldRow({
                 ref={valueButton}
                 type="button"
                 className="detail-inline-value-button"
-                aria-label={`Edit ${field.label} value`}
+                aria-label={t("recordUi.detail.editValue", { label: field.label })}
                 onClick={edit}
               >
                 <FieldValueView
@@ -160,14 +164,14 @@ export function DetailFieldRow({
             )}
             {(suffix ?? valueSuffix) && !isFieldValueEmpty(field, value) ? (
               <span className="detail-field-value" data-field-suffix style={{ whiteSpace: "pre" }}>
-                {` ${(suffix ?? valueSuffix)?.trimStart()}`}
+                {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}
               </span>
             ) : null}
             {callAction && !isFieldValueEmpty(field, value) ? (
               <Button
                 variant="icon"
                 size="compact"
-                aria-label="Call"
+                aria-label={t("recordUi.common.call")}
                 onPress={openCall ?? undefined}
                 laterModule={openCall ? undefined : "M5"}
                 className="ms-1.5 inline-flex shrink-0 size-4 text-text-muted hover:text-text items-center justify-center self-center"
@@ -175,7 +179,12 @@ export function DetailFieldRow({
                 <Icons.phone aria-hidden className="size-3.5" />
               </Button>
             ) : null}
-            {edit ? <FieldPencil label={`Edit ${field.label}`} onClick={edit} /> : null}
+            {edit ? (
+              <FieldPencil
+                label={t("recordUi.detail.editField", { label: field.label })}
+                onClick={edit}
+              />
+            ) : null}
           </>
         )}
       </div>

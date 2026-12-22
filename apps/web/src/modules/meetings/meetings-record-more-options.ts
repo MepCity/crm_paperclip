@@ -1,5 +1,6 @@
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import type { ModuleKey } from "@/components/ui/later-module";
+import { english } from "@/i18n/catalogs";
 
 export const MEETINGS_DELETE_CONFIRM_TITLE = "Delete Meeting";
 export const MEETINGS_DELETE_CONFIRM_MESSAGE = "Are you sure you want to delete this Meeting?";
@@ -19,21 +20,23 @@ export const MEETINGS_RECORD_MORE_OPTIONS_GROUPS: readonly {
   {
     id: "meetings-more-primary",
     items: [
-      { id: "clone", label: "Clone", handler: "onClone" },
-      { id: "share", label: "Share", laterModule: "M11" },
-      { id: "delete", label: "Delete", handler: "onDelete" },
+      { id: "clone", label: english.records.chrome.cloneRecord, handler: "onClone" },
+      { id: "share", label: english.records.chrome.shareRecord, laterModule: "M11" },
+      { id: "delete", label: english.records.chrome.deleteRecord, handler: "onDelete" },
     ],
   },
   {
     id: "meetings-more-print",
     items: [
-      { id: "print-preview", label: "Print Preview", laterModule: "M6" },
-      { id: "export-meeting", label: "Export Meeting" },
+      { id: "print-preview", label: english.records.actions.printPreview, laterModule: "M6" },
+      { id: "export-meeting", label: english.work.labels.exportMeeting },
     ],
   },
   {
     id: "meetings-more-automation",
-    items: [{ id: "create-button", label: "Create Button", laterModule: "M11" }],
+    items: [
+      { id: "create-button", label: english.records.chrome.createButton, laterModule: "M11" },
+    ],
   },
 ];
 

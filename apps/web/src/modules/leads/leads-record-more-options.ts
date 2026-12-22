@@ -1,6 +1,8 @@
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import { withPrintPreviewAction } from "@/components/records/print/print-preview-menu";
 import type { ModuleKey } from "@/components/ui/later-module";
+import type { MessageKey } from "@/i18n/catalogs";
+import { type CrmTranslate, englishCrm } from "./crm-i18n";
 
 /** Interim copy for single-record delete (leads-write-behaviour.md › A1, not documented in UI). */
 export const LEADS_DELETE_CONFIRM_TITLE = "Delete Lead";
@@ -12,6 +14,13 @@ export type LeadsRecordMoreOptionsHandlers = {
   onFindMergeDuplicates?: () => void;
   onPrintPreview?: () => void;
   onEnrollCadence?: () => void;
+};
+
+type SpecMenuItemKey = {
+  id: string;
+  labelKey: MessageKey;
+  handlerKey?: keyof LeadsRecordMoreOptionsHandlers;
+  laterModule?: ModuleKey;
 };
 
 type SpecMenuItem = {
@@ -30,60 +39,80 @@ export type LeadsMoreOptionsDeviation = {
  * Full More Options inventory in spec order (record-detail.md › Actions).
  * Separators match the three visual groups in the reference menu.
  */
-export const LEADS_RECORD_MORE_OPTIONS_SPEC_GROUPS: readonly {
+const LEADS_RECORD_MORE_OPTIONS_SPEC: readonly {
   id: string;
-  items: readonly SpecMenuItem[];
+  items: readonly SpecMenuItemKey[];
 }[] = [
   {
     id: "leads-more-primary",
     items: [
-      { id: "clone", label: "Clone", handlerKey: "onClone" },
-      { id: "share", label: "Share", laterModule: "M11" },
-      { id: "delete", label: "Delete", handlerKey: "onDelete" },
+      { id: "clone", labelKey: "records.chrome.cloneRecord", handlerKey: "onClone" },
+      { id: "share", labelKey: "records.chrome.shareRecord", laterModule: "M11" },
+      { id: "delete", labelKey: "records.chrome.deleteRecord", handlerKey: "onDelete" },
     ],
   },
   {
     id: "leads-more-print",
     items: [
-      { id: "print-preview", label: "Print Preview", laterModule: "M6" },
+      { id: "print-preview", labelKey: "records.actions.printPreview", laterModule: "M6" },
       {
         id: "find-merge-duplicates",
-        label: "Find and Merge Duplicates",
+        labelKey: "records.actions.findMergeDuplicates",
         handlerKey: "onFindMergeDuplicates",
       },
-      { id: "mail-merge", label: "Mail Merge", laterModule: "M10" },
+      { id: "mail-merge", labelKey: "records.chrome.mailMerge", laterModule: "M10" },
     ],
   },
   {
     id: "leads-more-automation",
     items: [
-      { id: "run-macro", label: "Run Macro", laterModule: "M12" },
-      { id: "customize-business-card", label: "Customize Business Card", laterModule: "M11" },
-      { id: "organize-lead-details", label: "Organize Lead Details", laterModule: "M11" },
-      { id: "add-related-list", label: "Add Related List", laterModule: "M11" },
-      { id: "review-history", label: "Review History", laterModule: "M11" },
-      { id: "enroll-cadence", label: "Enroll to Cadence", laterModule: "P3" },
-      { id: "add-kiosk", label: "Add Kiosk", laterModule: "P3" },
-      { id: "create-button", label: "Create Button", laterModule: "M11" },
-      { id: "create-client-script", label: "Create Client Script", laterModule: "P3" },
+      { id: "run-macro", labelKey: "records.chrome.runMacro", laterModule: "M12" },
+      {
+        id: "customize-business-card",
+        labelKey: "records.chrome.customizeBusinessCard",
+        laterModule: "M11",
+      },
+      {
+        id: "organize-lead-details",
+        labelKey: "records.chrome.organizeLeadDetails",
+        laterModule: "M11",
+      },
+      { id: "add-related-list", labelKey: "records.chrome.addRelatedList", laterModule: "M11" },
+      { id: "review-history", labelKey: "records.chrome.reviewHistory", laterModule: "M11" },
+      { id: "enroll-cadence", labelKey: "records.chrome.enrollCadence", laterModule: "P3" },
+      { id: "add-kiosk", labelKey: "records.chrome.addKiosk", laterModule: "P3" },
+      { id: "create-button", labelKey: "records.chrome.createButton", laterModule: "M11" },
+      { id: "create-client-script", labelKey: "records.chrome.clientScript", laterModule: "P3" },
     ],
   },
 ];
 
+function labelSpec(t: CrmTranslate): readonly { id: string; items: readonly SpecMenuItem[] }[] {
+  return LEADS_RECORD_MORE_OPTIONS_SPEC.map((group) => ({
+    id: group.id,
+    items: group.items.map(({ labelKey, ...item }) => ({ ...item, label: t(labelKey) })),
+  }));
+}
+
+export const LEADS_RECORD_MORE_OPTIONS_SPEC_GROUPS: readonly {
+  id: string;
+  items: readonly SpecMenuItem[];
+}[] = labelSpec(englishCrm);
+
 /** Unimplemented menu labels with parity-checklist owning module (docs/parity-checklist.md). */
 export const LEADS_RECORD_MORE_OPTIONS_DEVIATIONS: readonly LeadsMoreOptionsDeviation[] = [
-  { label: "Share", parityModule: "M11 (Record Share)" },
-  { label: "Print Preview", parityModule: "M6" },
-  { label: "Mail Merge", parityModule: "M10" },
-  { label: "Run Macro", parityModule: "M12" },
-  { label: "Customize Business Card", parityModule: "M11" },
-  { label: "Organize Lead Details", parityModule: "M11" },
-  { label: "Add Related List", parityModule: "M11" },
-  { label: "Review History", parityModule: "P3" },
-  { label: "Enroll to Cadence", parityModule: "P3" },
-  { label: "Add Kiosk", parityModule: "P3" },
-  { label: "Create Button", parityModule: "M11" },
-  { label: "Create Client Script", parityModule: "P3" },
+  { label: englishCrm("records.chrome.shareRecord"), parityModule: "M11 (Record Share)" },
+  { label: englishCrm("records.actions.printPreview"), parityModule: "M6" },
+  { label: englishCrm("records.chrome.mailMerge"), parityModule: "M10" },
+  { label: englishCrm("records.chrome.runMacro"), parityModule: "M12" },
+  { label: englishCrm("records.chrome.customizeBusinessCard"), parityModule: "M11" },
+  { label: englishCrm("records.chrome.organizeLeadDetails"), parityModule: "M11" },
+  { label: englishCrm("records.chrome.addRelatedList"), parityModule: "M11" },
+  { label: englishCrm("records.chrome.reviewHistory"), parityModule: "P3" },
+  { label: englishCrm("records.chrome.enrollCadence"), parityModule: "P3" },
+  { label: englishCrm("records.chrome.addKiosk"), parityModule: "P3" },
+  { label: englishCrm("records.chrome.createButton"), parityModule: "M11" },
+  { label: englishCrm("records.chrome.clientScript"), parityModule: "P3" },
 ];
 
 /**
@@ -91,9 +120,10 @@ export const LEADS_RECORD_MORE_OPTIONS_DEVIATIONS: readonly LeadsMoreOptionsDevi
  */
 export function buildLeadsRecordMoreMenuGroups(
   handlers: LeadsRecordMoreOptionsHandlers,
+  t: CrmTranslate = englishCrm,
 ): RecordMenuGroup[] {
   const groups: RecordMenuGroup[] = [];
-  for (const group of LEADS_RECORD_MORE_OPTIONS_SPEC_GROUPS) {
+  for (const group of labelSpec(t)) {
     const items = group.items
       .filter((item) => item.handlerKey !== undefined || item.laterModule !== undefined)
       .filter(

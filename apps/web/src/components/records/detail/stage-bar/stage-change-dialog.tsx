@@ -14,6 +14,9 @@ import {
   StageChangeSubmitError,
 } from "./types";
 import "./stage-change-dialog.css";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 
 export interface StageChangeDialogProps {
   isOpen: boolean;
@@ -51,10 +54,6 @@ const closingDateField = field("Closing_Date", "Closing Date", "date");
 const stageField = field("Stage", "Stage", "picklist");
 const reasonField = field("Reason_For_Loss", "Reason for Loss", "picklist");
 
-function requiredMessage(label: string) {
-  return `${label} cannot be empty.`;
-}
-
 export function StageChangeDialog({
   isOpen,
   onOpenChange,
@@ -66,6 +65,15 @@ export function StageChangeDialog({
   isPending = false,
   currencyPrefix = "$",
 }: StageChangeDialogProps) {
+  const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
+  const adapter = useMetadataDisplayAdapter();
+  const shown = {
+    amount: adapter.adaptField("Deals", amountField),
+    closingDate: adapter.adaptField("Deals", closingDateField),
+    stage: adapter.adaptField("Deals", stageField),
+    reason: adapter.adaptField("Deals", reasonField),
+  };
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [values, setValues] = useState(initialValues);
@@ -125,14 +133,16 @@ export function StageChangeDialog({
   async function submit() {
     if (busy) return;
     const nextErrors: StageChangeFieldErrors = {};
-    if (!values.stage) nextErrors.stage = requiredMessage(stageField.label);
+    if (!values.stage)
+      nextErrors.stage = t("records.form.fieldRequired", { field: shown.stage.label });
     if (!values.closingDate?.trim()) {
-      nextErrors.closingDate = requiredMessage(closingDateField.label);
+      nextErrors.closingDate = t("records.form.fieldRequired", { field: shown.closingDate.label });
     }
     const invalid = validateRecordForm(
-      [amountField, closingDateField],
+      [shown.amount, shown.closingDate],
       { Amount: values.amount, Closing_Date: values.closingDate },
       (field) => field.label,
+      validationTexts,
     );
     if (invalid.Amount) nextErrors.amount = invalid.Amount;
     if (invalid.Closing_Date) nextErrors.closingDate ??= invalid.Closing_Date;
@@ -157,10 +167,12 @@ export function StageChangeDialog({
         setFieldErrors(shown);
         const messages = [error.generalMessage, ...hidden].filter(Boolean) as string[];
         if (messages.length) setSubmitError(messages.join(" "));
-        else if (!Object.keys(shown).length) setSubmitError("Update failed.");
+        else if (!Object.keys(shown).length) setSubmitError(t("recordUi.common.updateFailed"));
         return;
       }
-      setSubmitError(error instanceof Error && error.message ? error.message : "Update failed.");
+      setSubmitError(
+        error instanceof Error && error.message ? error.message : t("recordUi.common.updateFailed"),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -178,11 +190,11 @@ export function StageChangeDialog({
     >
       <div data-stage-change-dialog>
         <h2 id={titleId} className="stage-change-title">
-          Verify Details
+          {t("recordUi.detail.verifyDetails")}
         </h2>
         <div className="stage-change-fields">
           <FieldInput
-            field={amountField}
+            field={shown.amount}
             value={values.amount}
             onChange={(next) => patch("amount", next)}
             errorMessage={fieldErrors.amount}
@@ -190,14 +202,14 @@ export function StageChangeDialog({
             currencyPrefix={currencyPrefix}
           />
           <FieldInput
-            field={closingDateField}
+            field={shown.closingDate}
             value={values.closingDate}
             onChange={(next) => patch("closingDate", typeof next === "string" ? next : "")}
             errorMessage={fieldErrors.closingDate}
             disabled={busy}
           />
           <FieldInput
-            field={stageField}
+            field={shown.stage}
             value={values.stage}
             onChange={(next) => patch("stage", next)}
             errorMessage={fieldErrors.stage}
@@ -207,7 +219,7 @@ export function StageChangeDialog({
           />
           {reasonVisible ? (
             <FieldInput
-              field={reasonField}
+              field={shown.reason}
               value={values.reasonForLoss}
               onChange={(next) => patch("reasonForLoss", next)}
               errorMessage={fieldErrors.reasonForLoss}
@@ -231,7 +243,7 @@ export function StageChangeDialog({
             isDisabled={busy}
             onPress={close}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -241,7 +253,7 @@ export function StageChangeDialog({
             isPending={busy}
             onPress={() => void submit()}
           >
-            Save
+            {t("common.actions.save")}
           </Button>
         </div>
       </div>

@@ -16,6 +16,7 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
 
@@ -74,7 +75,7 @@ export function RelatedDealsCardBody({
   ) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        Loading...
+        <UiText k="records.utilities.loading" />
       </div>
     );
   }

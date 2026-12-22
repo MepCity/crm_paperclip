@@ -1,4 +1,4 @@
-import { NotFoundError, ValidationError } from "../../errors";
+import { errorText, NotFoundError, ValidationError } from "../../errors";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
 import { linkRelation, type RecordLinkService } from "../record-links";
@@ -80,7 +80,9 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
         perPage < 1 ||
         perPage > MAX_PER_PAGE
       )
-        throw new ValidationError({ page: ["Choose positive integer paging values."] });
+        throw new ValidationError({
+          page: [errorText("positivePaging", "Choose positive integer paging values.")],
+        });
       const access = await deps.access();
       deps.assertModuleView(access, module);
       access?.assert(module, deps.record(module, id).fields, "read");

@@ -3,6 +3,7 @@
 import type { ActivityKind } from "@crm/core/records";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { english } from "@/i18n/catalogs";
 import { useRecordLabel } from "@/i18n/record-labels";
 import "./activity-categories-card-body.css";
 
@@ -28,9 +29,9 @@ export interface ActivityCategoriesCardBodyProps {
 }
 
 const categoryDefinitions = [
-  { kind: "task", label: "Tasks", Icon: Icons.task },
-  { kind: "meeting", label: "Meetings", Icon: Icons.calendar },
-  { kind: "call", label: "Calls", Icon: Icons.phone },
+  { kind: "task", label: english.metadata.modules.Tasks.plural, Icon: Icons.task },
+  { kind: "meeting", label: english.metadata.modules.Meetings.plural, Icon: Icons.calendar },
+  { kind: "call", label: english.metadata.modules.Calls.plural, Icon: Icons.phone },
 ] as const;
 
 export function ActivityCategoriesCardBody({

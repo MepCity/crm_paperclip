@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState } from "react";
 import { Select, SelectItem } from "@/components/ui/select";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { type ActionState, initialActionState, type ReportError } from "@/lib/action";
-import { MEMBER_ROLES, type MemberRole } from "./roles";
+import { MEMBER_ROLES, type MemberRole, translatedRoleLabel } from "./roles";
 
 export type ChangeRoleAction = (
   userId: string,
@@ -26,6 +27,7 @@ export function RoleControl({
   report: ReportError;
 }) {
   const router = useRouter();
+  const t = useUiTranslations();
   const [, submit, pending] = useActionState(async (previous: ActionState, next: MemberRole) => {
     const formData = new FormData();
     formData.set("role", next);
@@ -38,7 +40,7 @@ export function RoleControl({
   return (
     <div className="min-w-0">
       <Select
-        label={`Role for ${name}`}
+        label={t("access.members.roleFor", { name })}
         hideLabel
         items={MEMBER_ROLES}
         selectedKey={role}
@@ -55,7 +57,7 @@ export function RoleControl({
           });
         }}
       >
-        {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+        {(item) => <SelectItem id={item.id}>{translatedRoleLabel(item.id, t)}</SelectItem>}
       </Select>
     </div>
   );

@@ -9,17 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { settingsModuleOf } from "@/modules/settings-modules/fields-model";
 import { createAccessClient } from "./api";
-import { errorText, HelpText, Screen, useLoad } from "./shared";
+import { errorText, HelpText, Screen, useLoad, useModuleName } from "./shared";
 
 export type FieldInfo = { apiName: string; label: string; required: boolean };
 type Mode = "read_write" | "read_only" | "hidden";
 
-const MODES: { id: Mode; label: string }[] = [
-  { id: "read_write", label: "Read and Write" },
-  { id: "read_only", label: "Read Only" },
-  { id: "hidden", label: "Don't Show" },
+const MODES: { id: Mode; labelKey: MessageKey }[] = [
+  { id: "read_write", labelKey: "access.fieldPermissions.modes.read_write" },
+  { id: "read_only", labelKey: "access.fieldPermissions.modes.read_only" },
+  { id: "hidden", labelKey: "access.fieldPermissions.modes.hidden" },
 ];
 
 export function FieldPermissionsScreen({
@@ -32,6 +35,9 @@ export function FieldPermissionsScreen({
   /** The module whose fields the settings were showing. */
   initialModule?: string;
 }) {
+  const t = useUiTranslations();
+  const moduleName = useModuleName();
+  const adapter = useMetadataDisplayAdapter();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const [state] = useLoad(api.listProfiles);
   const [module, setModule] = useState<string>(
@@ -42,19 +48,21 @@ export function FieldPermissionsScreen({
   const fieldsHref = `/crm/${orgSlug}/settings/modules/${settingsModuleOf(module)}/fields`;
 
   return (
-    <Screen state={state} title="Field Permissions">
+    <Screen state={state} title={t("access.fieldPermissions.title")}>
       {(profiles) => {
         const profile: ProfileSummary | undefined =
           profiles.find((p) => p.id === profileId) ?? profiles[0];
         const q = foldCase(query.trim());
-        const fields = (fieldsByModule[module] ?? []).filter(
-          (f) => !q || foldCase(f.label).includes(q),
-        );
+        const fields = (fieldsByModule[module] ?? [])
+          .map((f) => ({ ...f, label: adapter.getFieldLabel(module, f) }))
+          .filter((f) => !q || foldCase(f.label).includes(q));
         return (
           <div className="flex min-h-[32rem] flex-col rounded-lg border border-border bg-surface md:flex-row">
             <aside className="w-full shrink-0 border-b border-border p-4 md:w-60 md:border-r md:border-b-0">
-              <h2 className="px-2 pb-3 text-md font-semibold text-text">Modules</h2>
-              <nav aria-label="Modules">
+              <h2 className="px-2 pb-3 text-md font-semibold text-text">
+                {t("access.fieldPermissions.modules")}
+              </h2>
+              <nav aria-label={t("access.fieldPermissions.modules")}>
                 <ul className="flex flex-col gap-0.5">
                   {OWNED_MODULES.map((m) => (
                     <li key={m}>
@@ -68,7 +76,7 @@ export function FieldPermissionsScreen({
                             : "text-text hover:bg-surface-hover"
                         }`}
                       >
-                        {m}
+                        {moduleName(m)}
                       </button>
                     </li>
                   ))}
@@ -76,31 +84,28 @@ export function FieldPermissionsScreen({
               </nav>
             </aside>
             <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
-              <h2 className="text-xl font-semibold text-text">{module}</h2>
+              <h2 className="text-xl font-semibold text-text">{moduleName(module)}</h2>
               <nav
-                aria-label="Field view"
+                aria-label={t("access.fieldPermissions.fieldView")}
                 className="inline-flex w-fit rounded-full border border-border p-1"
               >
                 <Link
                   href={fieldsHref}
                   className="rounded-full px-5 py-1.5 text-md text-text no-underline"
                 >
-                  Field Listing
+                  {t("access.fieldPermissions.fieldListing")}
                 </Link>
                 <span
                   aria-current="page"
                   className="rounded-full border border-primary bg-primary-subtle px-5 py-1.5 text-md text-text"
                 >
-                  Field Permissions
+                  {t("access.fieldPermissions.title")}
                 </span>
               </nav>
-              <HelpText>
-                Decide per field whether users with the chosen profile can read and write it, only
-                read it, or not see it at all. Required fields cannot be restricted.
-              </HelpText>
+              <HelpText>{t("access.fieldPermissions.help")}</HelpText>
               <div className="flex flex-wrap items-center gap-3">
                 <Select
-                  label="Profile"
+                  label={t("access.common.profile")}
                   hideLabel
                   items={profiles}
                   selectedKey={profile?.id ?? null}
@@ -115,15 +120,15 @@ export function FieldPermissionsScreen({
                   />
                   <input
                     type="search"
-                    aria-label="Search fields"
-                    placeholder="Search fields"
+                    aria-label={t("access.fieldPermissions.searchFields")}
+                    placeholder={t("access.fieldPermissions.searchFields")}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     className="w-full max-w-72 rounded-md border border-border bg-surface py-2 pr-3 pl-8 text-md focus:border-primary focus:outline-hidden"
                   />
                 </div>
                 <Link variant="primary" href={fieldsHref} className="ml-auto">
-                  Create and Edit Fields
+                  {t("access.fieldPermissions.createEditFields")}
                 </Link>
               </div>
               {profile ? (
@@ -163,9 +168,11 @@ function ProfileFields({
   module: string;
   fields: FieldInfo[];
 }) {
+  const t = useUiTranslations();
   const [rows, setRows] = useState<Record<string, Mode> | null>(null);
   const [initial, setInitial] = useState<Record<string, Mode>>({});
   const [error, setError] = useState<string | null>(null);
+  const [loadFailure, setLoadFailure] = useState<{ cause: unknown } | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const fixed = profile.kind === "administrator";
@@ -183,18 +190,18 @@ function ProfileFields({
         setRows(loaded);
         setInitial(loaded);
       })
-      .catch((e: unknown) => live && setError(errorText(e)));
+      .catch((e: unknown) => live && setLoadFailure({ cause: e }));
     return () => {
       live = false;
     };
   }, [api, profile.id, module]);
 
   if (rows === null) {
-    return error ? (
-      <Alert variant="danger">{error}</Alert>
+    return loadFailure ? (
+      <Alert variant="danger">{errorText(loadFailure.cause, t)}</Alert>
     ) : (
       <p role="status" className="text-sm text-text-muted">
-        Loading…
+        {t("access.common.loading")}
       </p>
     );
   }
@@ -212,7 +219,7 @@ function ProfileFields({
       setInitial(current);
       setSaved(true);
     } catch (e) {
-      setError(errorText(e));
+      setError(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -223,12 +230,12 @@ function ProfileFields({
   return (
     <div className="flex flex-col gap-3">
       {error ? <Alert variant="danger">{error}</Alert> : null}
-      {saved && !dirty ? <Alert variant="success">Field permissions saved.</Alert> : null}
-      {fixed ? (
-        <Alert variant="info">The Administrator profile always has full field access.</Alert>
+      {saved && !dirty ? (
+        <Alert variant="success">{t("access.fieldPermissions.saved")}</Alert>
       ) : null}
+      {fixed ? <Alert variant="info">{t("access.fieldPermissions.adminFull")}</Alert> : null}
       <section
-        aria-label="Field permissions table"
+        aria-label={t("access.fieldPermissions.table")}
         // A scrollable region must be reachable from the keyboard (axe scrollable-region-focusable).
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the region scrolls sideways on narrow screens.
         tabIndex={0}
@@ -237,10 +244,10 @@ function ProfileFields({
         <table className="w-full min-w-[40rem] text-md" data-testid="field-permissions">
           <thead>
             <tr className="border-b-2 border-border text-left">
-              <th className="px-6 py-3 font-semibold">Fields</th>
+              <th className="px-6 py-3 font-semibold">{t("access.fieldPermissions.fields")}</th>
               {MODES.map((m) => (
                 <th key={m.id} className="w-40 px-4 py-3 text-center font-semibold">
-                  {m.label}
+                  {t(m.labelKey)}
                 </th>
               ))}
             </tr>
@@ -254,7 +261,12 @@ function ProfileFields({
                 <tr key={field.apiName} className="border-b border-border last:border-b-0">
                   <td className="px-6 py-3">
                     {field.label}
-                    {field.required ? <span className="text-text-muted"> (required)</span> : null}
+                    {field.required ? (
+                      <span className="text-text-muted">
+                        {" "}
+                        {t("access.fieldPermissions.required")}
+                      </span>
+                    ) : null}
                   </td>
                   {MODES.map((m) => (
                     <td key={m.id} className="px-4 py-3 text-center">
@@ -262,7 +274,7 @@ function ProfileFields({
                         className="h-5 w-5 accent-(--color-primary) disabled:opacity-40"
                         type="radio"
                         name={`${profile.id}:${field.apiName}`}
-                        aria-label={`${field.label}: ${m.label}`}
+                        aria-label={`${field.label}: ${t(m.labelKey)}`}
                         checked={value === m.id}
                         disabled={locked}
                         onChange={() => setRows({ ...current, [field.apiName]: m.id })}
@@ -278,7 +290,7 @@ function ProfileFields({
       {fixed ? null : (
         <div className="sticky bottom-0 flex gap-2 border-t border-border bg-surface py-3">
           <Button onPress={save} isPending={busy} isDisabled={!dirty}>
-            Save
+            {t("common.actions.save")}
           </Button>
           <Button
             variant="secondary"
@@ -288,7 +300,7 @@ function ProfileFields({
               setError(null);
             }}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
         </div>
       )}

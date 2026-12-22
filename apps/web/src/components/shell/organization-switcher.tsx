@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface ShellOrganization {
   name: string;
@@ -18,10 +19,11 @@ export function OrganizationSwitcher({
   currentSlug: string;
 }) {
   const router = useRouter();
+  const t = useUiTranslations();
   const current = organizations.find((org) => org.slug === currentSlug);
   const switcherLabel = current
-    ? `Organization switcher: ${current.name}`
-    : "Organization switcher";
+    ? t("shell.organizationSwitcherFor", { name: current.name })
+    : t("shell.organizationSwitcher");
   return (
     <MenuTrigger>
       <Button
@@ -39,7 +41,7 @@ export function OrganizationSwitcher({
       </Button>
       <Menu
         appearance="measured"
-        aria-label="Organizations"
+        aria-label={t("shell.organizations")}
         selectionMode="single"
         selectedKeys={[currentSlug]}
         onAction={(key) =>
@@ -58,9 +60,13 @@ export function OrganizationSwitcher({
             )}
           </MenuItem>
         ))}
-        <MenuItem appearance="measured" id=":create-organization" textValue="Create organization">
+        <MenuItem
+          appearance="measured"
+          id=":create-organization"
+          textValue={t("shell.createOrganization")}
+        >
           <Icons.plus className="size-(--size-menu-icon)" aria-hidden />
-          Create organization
+          {t("shell.createOrganization")}
         </MenuItem>
       </Menu>
     </MenuTrigger>

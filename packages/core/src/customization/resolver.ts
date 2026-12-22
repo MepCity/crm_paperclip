@@ -1,10 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
-import { type RefusalCode, ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import type { Criteria, ListView } from "../records/contract";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { ADDABLE_FIELD_TYPES, DECIMAL_TYPES, DEFAULTLESS_TYPES, UNIQUE_TYPES } from "./field-types";
+import { type RefusalKey, refusal, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
   CustomizationField,
@@ -14,29 +15,17 @@ import type {
   SavedViewDefinition,
 } from "./types";
 
-export function refusal(
-  field: string,
-  message: string,
-  code: RefusalCode,
-  values?: Record<string, string>,
-): ValidationError {
-  return new ValidationError({ [field]: [message] }, undefined, "invalid", [
-    values ? { code, values } : { code },
-  ]);
-}
-export function invalid(message: string, code: RefusalCode = "invalid_change"): never {
+export function invalid(message: string, code: RefusalKey = "invalidChange"): never {
   throw refusal("customization", message, code);
 }
 /** Reject a view and name the offending field so it is never silently dropped. */
 export function invalidView(message: string, field: string): never {
   throw new ValidationError(
-    { customization: [message], view_field: [field] },
-    undefined,
-    "invalid",
-    [{ code: "invalid_change" }],
+    { customization: [errorText("invalidChange", message)], view_field: [field] },
+    refusalText("invalidChange"),
   );
 }
-export function unique(values: readonly string[], label: string, code?: RefusalCode): void {
+export function unique(values: readonly string[], label: string, code?: RefusalKey): void {
   if (new Set(values).size !== values.length) invalid(`Duplicate ${label}.`, code);
 }
 export function immutable<T>(value: T): T {
@@ -91,7 +80,7 @@ export function viewWithApiNames(
 
 function assertDefault(field: CustomizationField): void {
   if (DEFAULTLESS_TYPES.has(field.dataType))
-    invalid("This field type has no default value.", "default_misfit");
+    invalid("This field type has no default value.", "defaultMisfit");
   const value = field.defaultValue ?? null;
   if (value === TODAY_DEFAULT && field.dataType === "date") return;
   if (value === NOW_DEFAULT && field.dataType === "datetime") return;
@@ -103,7 +92,7 @@ function assertDefault(field: CustomizationField): void {
       new Set(),
     );
   } catch {
-    throw refusal("defaultValue", "The default value does not fit the field.", "default_misfit");
+    throw refusal("defaultValue", "The default value does not fit the field.", "defaultMisfit");
   }
 }
 
@@ -127,7 +116,7 @@ export function resolveEffectiveModule(
   unique(
     [...allFields.map((field) => field.apiName), ...baseline.reservedApiNames],
     "API name",
-    "field_name_taken",
+    "fieldNameTaken",
   );
   unique(baseline.externalCriteriaFields, "external criterion field");
   const reservedReferences = new Set([
@@ -144,11 +133,11 @@ export function resolveEffectiveModule(
     )
       invalid("Unsupported custom field type.");
     if ((field.dataType === "lookup") !== (field.lookup !== undefined) || field.lookup?.modules)
-      invalid("A lookup field needs exactly one target module.", "lookup_target");
+      invalid("A lookup field needs exactly one target module.", "lookupTarget");
     if ((field.dataType === "multiselectpicklist") !== (field.acceptsJsonArray === true))
       invalid("Only multi-select fields hold lists.");
     if (["picklist", "multiselectpicklist"].includes(field.dataType) && !field.picklist?.length)
-      invalid("A pick list needs at least one option.", "options_missing");
+      invalid("A pick list needs at least one option.", "optionsMissing");
     if ((field.dataType === "autonumber") !== (field.autoNumber !== undefined))
       invalid("An auto number field needs its format.");
     if (field.dataType === "autonumber" && (!field.readOnly || field.required))
@@ -163,15 +152,15 @@ export function resolveEffectiveModule(
     const original = baselineById.get(fieldId);
     for (const property of Object.keys(patch)) {
       if (original && !original.customizable.includes(property as keyof typeof patch)) {
-        invalid("Field property is protected by the baseline.", "protected");
+        invalid("Field property is protected by the baseline.", "fieldProtected");
       }
     }
     if (original?.systemRequired && patch.required === false)
-      invalid("Cannot relax a system-required field.", "protected");
+      invalid("Cannot relax a system-required field.", "fieldProtected");
     if (original?.readOnly && patch.readOnly === false)
-      invalid("Cannot make a system-owned field writable.", "protected");
+      invalid("Cannot make a system-owned field writable.", "fieldProtected");
     if (original?.maxLength && patch.maxLength && patch.maxLength > original.maxLength) {
-      invalid("Cannot relax a baseline length invariant.", "protected");
+      invalid("Cannot relax a baseline length invariant.", "fieldProtected");
     }
     byId.set(fieldId, { ...field, ...patch });
   }
@@ -183,13 +172,13 @@ export function resolveEffectiveModule(
       unique(
         field.picklist.map((option) => option.storedValue),
         "picklist value",
-        "option_repeated",
+        "optionRepeated",
       );
     }
     // Only what the organization changed: the baseline keeps its own exceptions.
     const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
     if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
-      invalid("This field type cannot be unique.", "unique_unsupported");
+      invalid("This field type cannot be unique.", "uniqueUnsupported");
     if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
       invalid("Decimal places need a decimal or currency field.");
     if (field.lifecycle === "active" && changed.defaultValue != null) assertDefault(field);
@@ -277,7 +266,7 @@ export function resolveEffectiveModule(
         (!field.views.edit && baselineById.get(field.id)?.views.edit !== false) ||
         !placed.includes(field.id)
       ) {
-        invalid("Required field is unreachable without a server value.", "required_unplaced");
+        invalid("Required field is unreachable without a server value.", "requiredUnplaced");
       }
     }
   }

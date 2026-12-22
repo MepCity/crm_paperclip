@@ -43,13 +43,14 @@ export function LinkedRecordsCard({
   module,
   record,
   related,
-  title,
+  title: rawTitle,
   targetId,
   recordPath,
 }: LinkedRecordsCardProps) {
   const t = useUiTranslations();
   const format = useFormat();
   const adapter = useMetadataDisplayAdapter();
+  const title = adapter.getNamedLabel(rawTitle);
   const ownerNames = useUserNames();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");

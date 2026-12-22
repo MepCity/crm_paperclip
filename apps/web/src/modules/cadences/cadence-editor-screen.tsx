@@ -411,7 +411,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
             onClick={() => router.push(`/crm/${orgSlug}/settings/cadences/${cadenceId}/reports`)}
             data-testid="cadence-reports-button"
           >
-            {t("modules.cadences.reports.title") || "Reports"}
+            {t("modules.cadences.reports.title")}
           </Button>
 
           <Button

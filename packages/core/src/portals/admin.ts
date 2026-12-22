@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAccessSnapshot } from "../access/context";
 import {
   ConflictError,
+  errorText,
   ForbiddenError,
   NotFoundError,
   parseInput,
@@ -420,7 +421,9 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
         });
       } catch (error) {
         if (isUniqueViolation(error))
-          throw new ValidationError({ name: ["A user type with this name already exists."] });
+          throw new ValidationError({
+            name: [errorText("userTypeExists", "A user type with this name already exists.")],
+          });
         throw error;
       }
     },
@@ -459,7 +462,9 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
         });
       } catch (error) {
         if (isUniqueViolation(error))
-          throw new ValidationError({ name: ["A user type with this name already exists."] });
+          throw new ValidationError({
+            name: [errorText("userTypeExists", "A user type with this name already exists.")],
+          });
         throw error;
       }
     },
@@ -533,9 +538,11 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
       await requireManager(ctx);
       const data = parseInput(inviteSchema, input);
       const contact = await contacts(ctx.orgId, data.contactId);
-      if (!contact) throw new NotFoundError("Contact not found.");
+      if (!contact) throw new NotFoundError(errorText("contactNotFound", "Contact not found."));
       if (!contact.email)
-        throw new ValidationError({ contactId: ["The contact has no email address."] });
+        throw new ValidationError({
+          contactId: [errorText("contactNoEmail", "The contact has no email address.")],
+        });
       const email = contact.email.toLowerCase();
       const sender = await requireSender(ctx.orgId);
       const now = clock();
@@ -587,7 +594,9 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
         });
       } catch (error) {
         if (isUniqueViolation(error))
-          throw new ConflictError("Another portal user already uses this email address.");
+          throw new ConflictError(
+            errorText("portalEmailTaken", "Another portal user already uses this email address."),
+          );
         throw error;
       }
       await sendAfterCommit(ctx.orgId, sender, result.mail);
@@ -607,9 +616,11 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
           if (identity.status !== "invited")
             throw new ConflictError("Only invited users can be re-invited. Send a reset instead.");
           const contact = await contacts(ctx.orgId, identity.recordId);
-          if (!contact) throw new NotFoundError("Contact not found.");
+          if (!contact) throw new NotFoundError(errorText("contactNotFound", "Contact not found."));
           if (!contact.email)
-            throw new ValidationError({ contactId: ["The contact has no email address."] });
+            throw new ValidationError({
+              contactId: [errorText("contactNoEmail", "The contact has no email address.")],
+            });
           const email = contact.email.toLowerCase();
           const [row] = await tx
             .update(schema.portalIdentities)
@@ -637,7 +648,9 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
         });
       } catch (error) {
         if (isUniqueViolation(error))
-          throw new ConflictError("Another portal user already uses this email address.");
+          throw new ConflictError(
+            errorText("portalEmailTaken", "Another portal user already uses this email address."),
+          );
         throw error;
       }
       await sendAfterCommit(ctx.orgId, sender, result.mail);

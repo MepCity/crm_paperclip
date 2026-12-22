@@ -5,6 +5,7 @@ import type { RecordId } from "@crm/core/records";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import type { ModuleScreenDefinition } from "@/modules/types";
@@ -25,6 +26,7 @@ export function RecordPrintScreen({
   definition: ModuleScreenDefinition;
 }) {
   const orgFormat = useFormat();
+  const metadata = useMetadataDisplayAdapter();
   const moduleQuery = useModule(definition.apiName);
   const recordQuery = useRecord(definition.apiName, recordId);
   const usersQuery = useUsers();
@@ -65,11 +67,16 @@ export function RecordPrintScreen({
 
   return (
     <div className="print-page" data-print-kind="record">
-      <PrintToolbar title={title} moduleLabel={definition.singularLabel} />
+      <PrintToolbar
+        title={title}
+        moduleLabel={metadata.getModuleSingular(definition.apiName, definition.singularLabel)}
+      />
       <AllDayProvider value={record.fields.All_day === true}>
         {sections.map((section) => (
           <section key={section.title} className="print-page__section">
-            <h2 className="print-page__section-title">{section.title}</h2>
+            <h2 className="print-page__section-title">
+              {metadata.getLayoutSectionLabel(definition.apiName, section.title)}
+            </h2>
             <dl className="print-page__fields">
               {section.fields.map((entry) => (
                 <div
@@ -77,7 +84,9 @@ export function RecordPrintScreen({
                   className="print-page__field"
                   style={entry.column === "full" ? { gridColumn: "1 / -1" } : undefined}
                 >
-                  <dt className="print-page__label">{entry.field.label}</dt>
+                  <dt className="print-page__label">
+                    {metadata.getFieldLabel(definition.apiName, entry.field)}
+                  </dt>
                   <dd className="print-page__value">
                     <FieldValueView
                       field={entry.field}

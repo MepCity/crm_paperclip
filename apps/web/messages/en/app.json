@@ -1,0 +1,75 @@
+{
+  "auth": {
+    "signInTitle": "Sign in",
+    "signUpTitle": "Sign up",
+    "devLoginHint": "Local development: admin / admin",
+    "noAccount": "No account yet?",
+    "haveAccount": "Already have an account?",
+    "signInLink": "Sign in",
+    "signUpLink": "Sign up",
+    "signInForm": "Sign in",
+    "signUpForm": "Sign up",
+    "signOutForm": "Sign out",
+    "emailOrUsername": "Email or username",
+    "email": "Email",
+    "password": "Password",
+    "name": "Name",
+    "passwordHint": "At least 10 characters.",
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "signOut": "Sign out",
+    "validation": {
+      "enterName": "Enter your name.",
+      "enterEmail": "Enter your email.",
+      "invalidEmail": "Enter a valid email address.",
+      "enterPassword": "Enter your password.",
+      "passwordTooShort": "Password must be at least 10 characters.",
+      "passwordTooLong": "Password must be at most 128 characters."
+    },
+    "errors": {
+      "invalidCredentials": "Invalid email or password.",
+      "requestFailed": "The request failed. Please try again.",
+      "emailTaken": "An account with this email already exists.",
+      "network": "Network error. Please try again."
+    }
+  },
+  "notFound": {
+    "heading": "404 - Not Found",
+    "title": "Page not found",
+    "message": "The page you are looking for does not exist.",
+    "returnHome": "Return Home"
+  },
+  "invite": {
+    "title": "Invitation",
+    "invalid": "This invitation link is not valid.",
+    "expired": "This invitation has expired.",
+    "revoked": "This invitation has been revoked.",
+    "accepted": "This invitation has already been used.",
+    "signUp": "Sign up",
+    "signIn": "Sign in",
+    "sentTo": "This invitation was sent to {email}.",
+    "join": "Join {organization}"
+  },
+  "orgs": {
+    "title": "Create an organization",
+    "form": "Create organization",
+    "name": "Name",
+    "slug": "Slug",
+    "slugHint": "Used in the organization address.",
+    "submit": "Create organization"
+  },
+  "titles": {
+    "searchResults": "Search Results",
+    "report": "Report",
+    "visit": "Visit"
+  },
+  "roles": {
+    "administrator": "Administrator",
+    "member": "Member"
+  },
+  "mail": {
+    "invalidFolder": "A valid mail folder is required.",
+    "invalidFolderField": "Invalid folder.",
+    "invalidRecordQuery": "Supply a valid module and recordId without folder."
+  }
+}

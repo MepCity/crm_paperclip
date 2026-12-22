@@ -33,7 +33,7 @@ export function MeetingsParticipantsCard({
   const t = useUiTranslations();
   return (
     <section
-      aria-label="Participants card"
+      aria-label={t("work.meetings.participantsCard")}
       data-meetings-participants-card
       className="detail-card border border-panel-border"
     >

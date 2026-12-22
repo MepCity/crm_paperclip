@@ -1,6 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { FormatProvider } from "@/lib/format-context";
 import { ParticipatingRecordsTab } from "./participating-records-tab";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const mockInstances = [
   {
@@ -126,5 +130,35 @@ describe("ParticipatingRecordsTab", () => {
     expect(await screen.findByTestId("log-row-run-1")).toBeDefined();
     expect(screen.getByText("Entry State → Target State")).toBeDefined();
     expect(screen.getByText("success")).toBeDefined();
+  });
+
+  it("renders Turkish filters and English month names under a Turkish org locale", async () => {
+    const { unmount } = render(
+      <LanguageProvider language="tr">
+        <ParticipatingRecordsTab
+          orgSlug="test-org"
+          journeyId="j-123"
+          states={states}
+          transitions={transitions}
+        />
+      </LanguageProvider>,
+    );
+    expect(await screen.findByText("Toplam: 1")).toBeDefined();
+    expect(screen.getByRole("option", { name: "Son 7 Gün" })).toBeDefined();
+    unmount();
+
+    render(
+      <FormatProvider format={{ locale: "tr-TR", timeZone: "UTC" }}>
+        <ParticipatingRecordsTab
+          orgSlug="test-org"
+          journeyId="j-123"
+          states={states}
+          transitions={transitions}
+        />
+      </FormatProvider>,
+    );
+    const row = await screen.findByTestId("participant-row-inst-101");
+    expect(row.textContent).toContain("Nov");
+    expect(row.textContent).not.toContain("Kas");
   });
 });

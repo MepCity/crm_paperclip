@@ -4,6 +4,7 @@ import type { CampaignFilterValue, ListQuery } from "@crm/core/records";
 import { campaignMemberStatuses } from "@crm/core/records/campaigns";
 import { useMemo, useState } from "react";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useViews } from "@/lib/api/client/hooks";
 
 export interface CampaignFilterEditorProps {
@@ -35,12 +36,13 @@ function CampaignSelect({
   statusMessage,
   warningMessage,
 }: CampaignSelectProps) {
+  const t = useUiTranslations();
   return (
     <div className="flex flex-col gap-1 min-w-0" data-inventory="CX-207">
-      <span className="text-xs text-text-muted">Campaign Name</span>
+      <span className="text-xs text-text-muted">{t("recordUi.campaignFilter.campaignName")}</span>
       <MultiSelect
-        label="Campaign Name"
-        placeholder="Select Campaigns"
+        label={t("recordUi.campaignFilter.campaignName")}
+        placeholder={t("recordUi.campaignFilter.selectCampaigns")}
         options={options}
         value={value}
         onChange={onChange}
@@ -64,6 +66,7 @@ function DynamicCampaignSelect({
   onChange: (nextIds: string[]) => void;
   warningMessage?: string | null;
 }) {
+  const t = useUiTranslations();
   const viewsQuery = useViews("Campaigns");
   const defaultViewId = useMemo(
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? "all-campaigns",
@@ -100,7 +103,7 @@ function DynamicCampaignSelect({
       options={options}
       value={value}
       onChange={onChange}
-      statusMessage={campaignsList.isLoading ? "Loading campaigns..." : undefined}
+      statusMessage={campaignsList.isLoading ? t("recordUi.campaignFilter.loading") : undefined}
       warningMessage={warningMessage}
     />
   );
@@ -112,11 +115,12 @@ export function CampaignFilterEditor({
   campaignOptions: propCampaignOptions,
   className = "",
 }: CampaignFilterEditorProps) {
+  const t = useUiTranslations();
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
 
   const handleCampaignsChange = (nextIds: string[]) => {
     if (nextIds.length > 5) {
-      setWarningMessage("Maximum 5 campaigns can be selected.");
+      setWarningMessage(t("recordUi.campaignFilter.max5"));
       onChange({
         ...value,
         campaignIds: nextIds.slice(0, 5),
@@ -155,10 +159,10 @@ export function CampaignFilterEditor({
       )}
 
       <div className="flex flex-col gap-1 min-w-0" data-inventory="CX-209">
-        <span className="text-xs text-text-muted">Member Status</span>
+        <span className="text-xs text-text-muted">{t("records.utilities.memberStatus")}</span>
         <MultiSelect
-          label="Member Status"
-          placeholder="Select Member Status"
+          label={t("records.utilities.memberStatus")}
+          placeholder={t("recordUi.campaignFilter.selectMemberStatus")}
           options={MEMBER_STATUS_OPTIONS}
           value={value.memberStatuses ?? []}
           onChange={handleMemberStatusChange}

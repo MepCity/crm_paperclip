@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import {
   useModule,
@@ -15,6 +16,7 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
 
@@ -44,6 +46,7 @@ export function RelatedCasesCardBody({
   filterField,
   caseRecordPath,
 }: RelatedCasesCardBodyProps) {
+  const fieldLabels = useMetadataDisplayAdapter();
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
   const [page, setPage] = useState(1);
@@ -83,7 +86,7 @@ export function RelatedCasesCardBody({
   ) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        Loading...
+        <UiText k="records.utilities.loading" />
       </div>
     );
   }
@@ -117,7 +120,7 @@ export function RelatedCasesCardBody({
           <tr className="border-b border-panel-border text-left text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold">
-                {field.label}
+                {fieldLabels.getFieldLabel("Cases", field)}
               </th>
             ))}
           </tr>
@@ -163,7 +166,7 @@ export function RelatedCasesCardBody({
             disabled={page === 1}
             onClick={() => setPage(page - 1)}
           >
-            Previous
+            <UiText k="records.list.previous" />
           </button>
           <button
             type="button"
@@ -171,7 +174,7 @@ export function RelatedCasesCardBody({
             disabled={!list.data?.moreRecords}
             onClick={() => setPage(page + 1)}
           >
-            Next
+            <UiText k="records.list.next" />
           </button>
         </div>
       ) : null}

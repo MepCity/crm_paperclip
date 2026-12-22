@@ -15,9 +15,11 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
 import { CloneProfileDialog } from "./profiles-screen";
-import { errorText, HelpText, Screen, useLoad } from "./shared";
+import { errorText, HelpText, Screen, type Translate, useLoad, useModuleName } from "./shared";
 
 type Perms = ProfilePermissions;
 type Section = "modules" | "other";
@@ -30,94 +32,167 @@ export function humanize(key: string): string {
 
 type ListPath = readonly [string, string?];
 
-type ListRowDef = { label: string; path: ListPath; on?: readonly string[] };
-type FlagRowDef = { label: string; group: "tools" | "admin"; key: string };
+type ListRowDef = { id: string; labelKey: MessageKey; path: ListPath; on?: readonly string[] };
+type FlagRowDef = { labelKey: MessageKey; group: "tools" | "admin"; key: string };
 
 const IMPORT_EXPORT_ROWS: ListRowDef[] = [
-  { label: "Import Records", path: ["importModules"] },
-  { label: "Export", path: ["exportModules"] },
+  {
+    id: "importRecords",
+    labelKey: "access.permissions.rows.importRecords",
+    path: ["importModules"],
+  },
+  { id: "export", labelKey: "access.permissions.rows.export", path: ["exportModules"] },
 ];
 const EMAIL_ROWS: ListRowDef[] = [
-  { label: "Send Email", path: ["email", "send"] },
-  { label: "Mass Email", path: ["email", "mass"] },
-  { label: "Delete Email", path: ["email", "delete"] },
+  { id: "sendEmail", labelKey: "access.permissions.rows.sendEmail", path: ["email", "send"] },
+  { id: "massEmail", labelKey: "access.permissions.rows.massEmail", path: ["email", "mass"] },
+  { id: "deleteEmail", labelKey: "access.permissions.rows.deleteEmail", path: ["email", "delete"] },
 ];
 const TOOL_LIST_ROWS: ListRowDef[] = [
-  { label: "Mass Update", path: ["tools", "massUpdate"] },
-  { label: "Mass Delete", path: ["tools", "massDelete"] },
-  { label: "Change Owner", path: ["tools", "changeOwner"] },
-  { label: "Mass Transfer", path: ["tools", "massTransfer"] },
-  { label: "Convert", path: ["tools", "convert"], on: ["Leads"] },
-  { label: "Share", path: ["tools", "share"] },
-  { label: "Print View", path: ["tools", "printView"] },
-  { label: "Find & Merge", path: ["tools", "findAndMerge"] },
   {
-    label: "Enroll in Cadence",
+    id: "massUpdate",
+    labelKey: "access.permissions.rows.massUpdate",
+    path: ["tools", "massUpdate"],
+  },
+  {
+    id: "massDelete",
+    labelKey: "access.permissions.rows.massDelete",
+    path: ["tools", "massDelete"],
+  },
+  {
+    id: "changeOwner",
+    labelKey: "access.permissions.rows.changeOwner",
+    path: ["tools", "changeOwner"],
+  },
+  {
+    id: "massTransfer",
+    labelKey: "access.permissions.rows.massTransfer",
+    path: ["tools", "massTransfer"],
+  },
+  {
+    id: "convert",
+    labelKey: "access.permissions.rows.convert",
+    path: ["tools", "convert"],
+    on: ["Leads"],
+  },
+  { id: "share", labelKey: "access.permissions.rows.share", path: ["tools", "share"] },
+  { id: "printView", labelKey: "access.permissions.rows.printView", path: ["tools", "printView"] },
+  {
+    id: "findAndMerge",
+    labelKey: "access.permissions.rows.findAndMerge",
+    path: ["tools", "findAndMerge"],
+  },
+  {
+    id: "enrollInCadence",
+    labelKey: "access.permissions.rows.enrollInCadence",
     path: ["tools", "enrollInCadence"],
     on: ["Leads", "Contacts", "Accounts", "Deals"],
   },
 ];
 const TOOL_FLAG_ROWS: FlagRowDef[] = [
-  { label: "Manage Views", group: "tools", key: "manageViews" },
-  { label: "Tags", group: "tools", key: "tags" },
-  { label: "Only list subordinates", group: "tools", key: "onlyListSubordinates" },
-  { label: "Record timeline", group: "tools", key: "recordTimeline" },
+  { labelKey: "access.permissions.rows.manageViews", group: "tools", key: "manageViews" },
+  { labelKey: "access.permissions.rows.tags", group: "tools", key: "tags" },
+  {
+    labelKey: "access.permissions.rows.onlyListSubordinates",
+    group: "tools",
+    key: "onlyListSubordinates",
+  },
+  { labelKey: "access.permissions.rows.recordTimeline", group: "tools", key: "recordTimeline" },
 ];
 const ADMIN_FLAG_ROWS: FlagRowDef[] = [
-  { label: "User Management", group: "admin", key: "userManagement" },
-  { label: "Module Customization", group: "admin", key: "moduleCustomization" },
-  { label: "Manage Currencies", group: "admin", key: "manageCurrencies" },
-  { label: "Customize Home Page", group: "admin", key: "customizeHome" },
-  { label: "Manage Integrations", group: "admin", key: "manageIntegrations" },
+  { labelKey: "access.permissions.rows.userManagement", group: "admin", key: "userManagement" },
+  {
+    labelKey: "access.permissions.rows.moduleCustomization",
+    group: "admin",
+    key: "moduleCustomization",
+  },
+  { labelKey: "access.permissions.rows.manageCurrencies", group: "admin", key: "manageCurrencies" },
+  { labelKey: "access.permissions.rows.customizeHome", group: "admin", key: "customizeHome" },
+  {
+    labelKey: "access.permissions.rows.manageIntegrations",
+    group: "admin",
+    key: "manageIntegrations",
+  },
 ];
 const ADMIN_LIST_ROWS: ListRowDef[] = [
-  { label: "View All Records", path: ["admin", "viewAllRecords"] },
-  { label: "Modify All Records", path: ["admin", "modifyAllRecords"] },
+  {
+    id: "viewAllRecords",
+    labelKey: "access.permissions.rows.viewAllRecords",
+    path: ["admin", "viewAllRecords"],
+  },
+  {
+    id: "modifyAllRecords",
+    labelKey: "access.permissions.rows.modifyAllRecords",
+    path: ["admin", "modifyAllRecords"],
+  },
 ];
 const EMAIL_TEMPLATE_ROWS: FlagRowDef[] = [
-  { label: "Email & chat settings", group: "admin", key: "emailSettings" },
-  { label: "Manage templates", group: "admin", key: "manageTemplates" },
+  { labelKey: "access.permissions.rows.emailSettings", group: "admin", key: "emailSettings" },
+  { labelKey: "access.permissions.rows.manageTemplates", group: "admin", key: "manageTemplates" },
 ];
 const AUTOMATION_ROWS: FlagRowDef[] = [
-  { label: "Manage Automation", group: "admin", key: "manageAutomation" },
-  { label: "Manage Webforms", group: "admin", key: "manageWebforms" },
-  { label: "Manage Journeys", group: "admin", key: "manageJourneys" },
-  { label: "Manage Portals", group: "admin", key: "managePortals" },
+  { labelKey: "access.permissions.rows.manageAutomation", group: "admin", key: "manageAutomation" },
+  { labelKey: "access.permissions.rows.manageWebforms", group: "admin", key: "manageWebforms" },
+  { labelKey: "access.permissions.rows.manageJourneys", group: "admin", key: "manageJourneys" },
+  { labelKey: "access.permissions.rows.managePortals", group: "admin", key: "managePortals" },
 ];
 const DATA_ROWS: FlagRowDef[] = [
-  { label: "Data Management", group: "admin", key: "dataManagement" },
+  { labelKey: "access.permissions.rows.dataManagement", group: "admin", key: "dataManagement" },
 ];
 
-const FEATURE_LABELS: Record<keyof Perms["features"], string> = {
-  reports: "Reports",
-  analytics: "Analytics",
-  documents: "Documents",
-  notes: "Notes",
-  attachments: "Attachments",
-  feeds: "Feeds",
-  cadences: "Cadences",
-  journeys: "Journeys",
+const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {
+  reports: "access.permissions.features.reports",
+  analytics: "access.permissions.features.analytics",
+  documents: "access.permissions.features.documents",
+  notes: "access.permissions.features.notes",
+  attachments: "access.permissions.features.attachments",
+  feeds: "access.permissions.features.feeds",
+  cadences: "access.permissions.features.cadences",
+  journeys: "access.permissions.features.journeys",
 };
 
+const ACTION_KEYS: Record<string, MessageKey> = {
+  view: "access.permissions.actions.view",
+  create: "access.permissions.actions.create",
+  edit: "access.permissions.actions.edit",
+  delete: "access.permissions.actions.delete",
+  manage: "access.permissions.actions.manage",
+  schedule: "access.permissions.actions.schedule",
+  export: "access.permissions.actions.export",
+  createTeamFolder: "access.permissions.actions.createTeamFolder",
+  associateTeamFolder: "access.permissions.actions.associateTeamFolder",
+  editTeamFolder: "access.permissions.actions.editTeamFolder",
+  post: "access.permissions.actions.post",
+};
+
+/** Permission action label; keys added later fall back to the humanized key. */
+function actionLabel(key: string, t: Translate): string {
+  const messageKey = ACTION_KEYS[key];
+  return messageKey ? t(messageKey) : humanize(key);
+}
+
 /** Left anchor menu of the profile page, grouped as in the reference. */
-export const PROFILE_ANCHORS: { group: string; items: { id: string; label: string }[] }[] = [
+export const PROFILE_ANCHORS: {
+  groupKey: MessageKey;
+  items: { id: string; labelKey: MessageKey }[];
+}[] = [
   {
-    group: "Module Permissions",
+    groupKey: "access.permissions.modulePermissions",
     items: [
-      { id: "basic", label: "Basic" },
-      { id: "import-export", label: "Import/Export" },
-      { id: "send-email", label: "Send Email" },
-      { id: "tools", label: "Tools" },
-      { id: "other", label: "Other" },
+      { id: "basic", labelKey: "access.permissions.anchors.basic" },
+      { id: "import-export", labelKey: "access.permissions.anchors.importExport" },
+      { id: "send-email", labelKey: "access.permissions.anchors.sendEmail" },
+      { id: "tools", labelKey: "access.permissions.anchors.tools" },
+      { id: "other", labelKey: "access.permissions.anchors.other" },
     ],
   },
   {
-    group: "Set Permissions",
+    groupKey: "access.permissions.setPermissions",
     items: [
-      { id: "administrator-level", label: "Administrator Level" },
-      { id: "email-templates", label: "Email & Templates" },
-      { id: "automation", label: "Automation" },
-      { id: "data-management", label: "Data Management" },
+      { id: "administrator-level", labelKey: "access.permissions.anchors.administratorLevel" },
+      { id: "email-templates", labelKey: "access.permissions.anchors.emailTemplates" },
+      { id: "automation", labelKey: "access.permissions.anchors.automation" },
+      { id: "data-management", labelKey: "access.permissions.anchors.dataManagement" },
     ],
   },
 ];
@@ -138,32 +213,41 @@ function withModuleList(perms: Perms, path: ListPath, next: string[]): Perms {
 }
 
 /** "Leads, Contacts, Accounts, Deals & 9 more" — the reference's module-list summary. */
-export function listSummary(items: readonly string[]): string {
-  if (items.length === 0) return "None";
+export function listSummary(items: readonly string[], t: Translate): string {
+  if (items.length === 0) return t("access.permissions.none");
   if (items.length <= 4) return items.join(", ");
-  return `${items.slice(0, 4).join(", ")} & ${items.length - 4} more`;
+  return t("access.permissions.summaryMore", {
+    items: items.slice(0, 4).join(", "),
+    count: items.length - 4,
+  });
 }
 
 /** One permission row: name, a toggle and (optionally) the action-summary dropdown. */
 function PermissionRow({
+  id,
   label,
   on,
   disabled,
   onToggle,
   options,
 }: {
+  id: string;
   label: string;
   on: boolean;
   disabled: boolean;
   onToggle: (next: boolean) => void;
   options?: { key: string; label: string; checked: boolean; onChange: (next: boolean) => void }[];
 }) {
+  const t = useUiTranslations();
   const chosen = options?.filter((o) => o.checked).map((o) => o.label) ?? [];
-  const summary = options && options.length > 6 ? listSummary(chosen) : chosen.join(", ") || "None";
+  const summary =
+    options && options.length > 6
+      ? listSummary(chosen, t)
+      : chosen.join(", ") || t("access.permissions.none");
   return (
     <div
       className="grid grid-cols-[minmax(10rem,16rem)_auto_minmax(0,1fr)] items-center gap-6 border-b border-border py-3"
-      data-permission-row={label}
+      data-permission-row={id}
     >
       <span className="text-md text-text">{label}</span>
       <Switch label={label} hideLabel isSelected={on} isDisabled={disabled} onChange={onToggle} />
@@ -172,14 +256,18 @@ function PermissionRow({
           <Button
             variant="secondary"
             size="sm"
-            aria-label={`${label} actions: ${summary}`}
+            aria-label={t("access.permissions.rowActions", { label, summary })}
             isDisabled={!on}
             className="max-w-md justify-between"
           >
             <span className="truncate">{summary}</span>
             <Icons.chevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
           </Button>
-          <Popover title={`${label} actions`} hideTitle placement="bottom start">
+          <Popover
+            title={t("access.permissions.rowActionsTitle", { label })}
+            hideTitle
+            placement="bottom start"
+          >
             <div className="flex max-h-80 flex-col gap-2 overflow-auto">
               {options.map((option) => (
                 <Checkbox
@@ -220,6 +308,8 @@ function PermissionsEditor({
   onChange: (next: Perms) => void;
   editable: (section: Section) => boolean;
 }) {
+  const t = useUiTranslations();
+  const moduleName = useModuleName();
   const set = (mutate: (draft: Perms) => void) => {
     const draft = structuredClone(perms);
     mutate(draft);
@@ -233,8 +323,9 @@ function PermissionsEditor({
     const selected = moduleList(perms, row.path);
     return (
       <PermissionRow
-        key={row.label}
-        label={row.label}
+        key={row.id}
+        id={row.id}
+        label={t(row.labelKey)}
         on={selected.length > 0}
         disabled={!other}
         onToggle={(next) =>
@@ -242,7 +333,7 @@ function PermissionsEditor({
         }
         options={OWNED_MODULES.map((module) => ({
           key: module,
-          label: module,
+          label: moduleName(module),
           checked: selected.includes(module),
           onChange: (next: boolean) =>
             onChange(
@@ -261,7 +352,8 @@ function PermissionsEditor({
   const flagRow = (row: FlagRowDef) => (
     <PermissionRow
       key={row.key}
-      label={row.label}
+      id={row.key}
+      label={t(row.labelKey)}
       on={(perms[row.group] as Record<string, unknown>)[row.key] as boolean}
       disabled={!other}
       onToggle={(next) =>
@@ -274,15 +366,18 @@ function PermissionsEditor({
 
   return (
     <div className="flex flex-col" data-testid="profile-permissions">
-      <h2 className="text-lg font-semibold text-text">Module Permissions</h2>
-      <PermSection id="basic" title="Basic Permissions">
+      <h2 className="text-lg font-semibold text-text">
+        {t("access.permissions.modulePermissions")}
+      </h2>
+      <PermSection id="basic" title={t("access.permissions.sections.basic")}>
         <div data-testid="perm-modules" className="flex flex-col">
           {OWNED_MODULES.map((module) => {
             const actions = perms.modules[module];
             return (
               <PermissionRow
                 key={module}
-                label={module}
+                id={module}
+                label={moduleName(module)}
                 on={Object.values(actions).some(Boolean)}
                 disabled={!basic}
                 onToggle={(next) =>
@@ -292,7 +387,7 @@ function PermissionsEditor({
                 }
                 options={(["view", "create", "edit", "delete"] as const).map((action) => ({
                   key: action,
-                  label: humanize(action),
+                  label: actionLabel(action, t),
                   checked: actions[action],
                   onChange: (next: boolean) =>
                     set((d) => {
@@ -306,10 +401,12 @@ function PermissionsEditor({
         <div data-testid="perm-features" className="flex flex-col">
           {(Object.keys(perms.features) as (keyof Perms["features"])[]).map((feature) => {
             const actions = perms.features[feature] as Record<string, boolean>;
-            const label = FEATURE_LABELS[feature] ?? humanize(feature);
+            const featureKey = FEATURE_KEYS[feature];
+            const label = featureKey ? t(featureKey) : humanize(feature);
             return (
               <PermissionRow
                 key={feature}
+                id={feature}
                 label={label}
                 on={Object.values(actions).some(Boolean)}
                 disabled={!basic}
@@ -321,7 +418,7 @@ function PermissionsEditor({
                 }
                 options={Object.keys(actions).map((key) => ({
                   key,
-                  label: humanize(key),
+                  label: actionLabel(key, t),
                   checked: actions[key] as boolean,
                   onChange: (next: boolean) =>
                     set((d) => {
@@ -333,36 +430,38 @@ function PermissionsEditor({
           })}
         </div>
       </PermSection>
-      <PermSection id="import-export" title="Import/Export">
+      <PermSection id="import-export" title={t("access.permissions.sections.importExport")}>
         {IMPORT_EXPORT_ROWS.map(listRow)}
       </PermSection>
-      <PermSection id="send-email" title="Send Email">
+      <PermSection id="send-email" title={t("access.permissions.sections.sendEmail")}>
         {EMAIL_ROWS.map(listRow)}
       </PermSection>
-      <PermSection id="tools" title="Tools">
+      <PermSection id="tools" title={t("access.permissions.sections.tools")}>
         {TOOL_LIST_ROWS.map(listRow)}
         {TOOL_FLAG_ROWS.map(flagRow)}
       </PermSection>
-      <PermSection id="other" title="Other">
-        <p className="py-3 text-sm text-text-muted">
-          Home, Feeds and Approvals tabs are visible to all profiles based on the organization
-          settings.
-        </p>
+      <PermSection id="other" title={t("access.permissions.sections.other")}>
+        <p className="py-3 text-sm text-text-muted">{t("access.permissions.otherNote")}</p>
       </PermSection>
-      <h2 className="pt-8 text-lg font-semibold text-text">Set Permissions</h2>
-      <PermSection id="administrator-level" title="Administrator Level Permissions">
+      <h2 className="pt-8 text-lg font-semibold text-text">
+        {t("access.permissions.setPermissions")}
+      </h2>
+      <PermSection
+        id="administrator-level"
+        title={t("access.permissions.sections.administratorLevel")}
+      >
         <div data-testid="perm-admin" className="flex flex-col">
           {ADMIN_FLAG_ROWS.map(flagRow)}
           {ADMIN_LIST_ROWS.map(listRow)}
         </div>
       </PermSection>
-      <PermSection id="email-templates" title="Email & Templates">
+      <PermSection id="email-templates" title={t("access.permissions.sections.emailTemplates")}>
         {EMAIL_TEMPLATE_ROWS.map(flagRow)}
       </PermSection>
-      <PermSection id="automation" title="Automation">
+      <PermSection id="automation" title={t("access.permissions.sections.automation")}>
         {AUTOMATION_ROWS.map(flagRow)}
       </PermSection>
-      <PermSection id="data-management" title="Data Management">
+      <PermSection id="data-management" title={t("access.permissions.sections.dataManagement")}>
         {DATA_ROWS.map(flagRow)}
       </PermSection>
     </div>
@@ -370,21 +469,22 @@ function PermissionsEditor({
 }
 
 function AnchorMenu() {
+  const t = useUiTranslations();
   return (
     <nav
-      aria-label="Profile permissions"
+      aria-label={t("access.profiles.anchorNav")}
       className="sticky top-4 flex w-56 shrink-0 flex-col gap-1 self-start"
     >
       {PROFILE_ANCHORS.map((group) => (
-        <div key={group.group} className="flex flex-col gap-1 pb-3">
-          <span className="px-3 py-1 text-md font-semibold text-text">{group.group}</span>
+        <div key={group.groupKey} className="flex flex-col gap-1 pb-3">
+          <span className="px-3 py-1 text-md font-semibold text-text">{t(group.groupKey)}</span>
           {group.items.map((item) => (
             <a
               key={item.id}
               href={`#profile-${item.id}`}
               className="rounded-md px-6 py-1.5 text-md text-text-muted hover:bg-surface-hover hover:text-text"
             >
-              {item.label}
+              {t(item.labelKey)}
             </a>
           ))}
         </div>
@@ -400,6 +500,7 @@ export function ProfileDetailScreen({
   orgSlug: string;
   profileId: string;
 }) {
+  const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const load = useCallback(
     async () => ({ profile: await api.getProfile(profileId), all: await api.listProfiles() }),
@@ -407,7 +508,7 @@ export function ProfileDetailScreen({
   );
   const [state, reload] = useLoad(load);
   return (
-    <Screen state={state} title="Profile">
+    <Screen state={state} title={t("access.profiles.detailTitle")}>
       {({ profile, all }) => (
         <ProfileBody
           key={profile.id}
@@ -434,6 +535,7 @@ function ProfileBody({
 }) {
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const router = useRouter();
+  const t = useUiTranslations();
   const [editingName, setEditingName] = useState(false);
   const [perms, setPerms] = useState<Perms>(profile.permissions);
   const [name, setName] = useState(profile.name);
@@ -476,7 +578,7 @@ function ProfileBody({
       setEditingName(false);
       reload();
     } catch (e) {
-      setError(errorText(e));
+      setError(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -486,20 +588,22 @@ function ProfileBody({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href={`/crm/${orgSlug}/settings/profiles`} aria-label="Back to profiles">
+          <Link href={`/crm/${orgSlug}/settings/profiles`} aria-label={t("access.profiles.back")}>
             <Icons.arrowLeft aria-hidden="true" className="h-5 w-5" />
           </Link>
-          <h2 className="text-lg font-semibold text-text">Profile: {profile.name}</h2>
+          <h2 className="text-lg font-semibold text-text">
+            {t("access.profiles.heading", { name: profile.name })}
+          </h2>
         </div>
         <div className="flex items-center gap-2">
           <CloneProfileDialog
             orgSlug={orgSlug}
             profiles={all}
             defaultSourceId={profile.id}
-            label="Clone"
+            label={t("access.profiles.clone")}
           />
           <Link variant="secondary" href={`/crm/${orgSlug}/settings/users`}>
-            View Users ({profile.memberCount})
+            {t("access.profiles.viewUsers", { count: profile.memberCount })}
           </Link>
           {system ? null : (
             <Button
@@ -511,24 +615,23 @@ function ProfileBody({
                 setEditingName(true);
               }}
             >
-              Edit
+              {t("common.actions.edit")}
             </Button>
           )}
           {system ? null : (
             <DialogTrigger>
-              <Button variant="danger">Delete</Button>
-              <Dialog title="Delete profile">
+              <Button variant="danger">{t("common.actions.delete")}</Button>
+              <Dialog title={t("access.profiles.deleteProfileTitle")}>
                 {({ close }) => (
                   <div className="flex flex-col gap-4">
                     {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
                     {profile.memberCount > 0 ? (
                       <>
                         <p className="text-sm text-text">
-                          {profile.memberCount} user(s) have this profile. Choose the profile they
-                          move to.
+                          {t("access.profiles.deleteMembers", { count: profile.memberCount })}
                         </p>
                         <Select
-                          label="Replacement profile"
+                          label={t("access.profiles.replacement")}
                           items={others}
                           selectedKey={replacement || null}
                           onSelectionChange={(key) => setReplacement(String(key))}
@@ -537,11 +640,11 @@ function ProfileBody({
                         </Select>
                       </>
                     ) : (
-                      <p className="text-sm text-text">This profile will be deleted.</p>
+                      <p className="text-sm text-text">{t("access.profiles.willDelete")}</p>
                     )}
                     <div className="flex justify-end gap-2">
                       <Button variant="secondary" onPress={close}>
-                        Cancel
+                        {t("common.actions.cancel")}
                       </Button>
                       <Button
                         variant="danger"
@@ -550,11 +653,11 @@ function ProfileBody({
                             await api.deleteProfile(profile.id, replacement || undefined);
                             router.push(`/crm/${orgSlug}/settings/profiles`);
                           } catch (e) {
-                            setDeleteError(errorText(e));
+                            setDeleteError(errorText(e, t));
                           }
                         }}
                       >
-                        Delete profile
+                        {t("access.profiles.deleteProfile")}
                       </Button>
                     </div>
                   </div>
@@ -567,19 +670,27 @@ function ProfileBody({
       {system ? (
         <Alert variant="info">
           {profile.kind === "administrator"
-            ? "This is a system-defined profile and cannot be changed. Clone it to create an editable profile."
-            : "This is a system-defined profile; you can only change basic permissions. Clone it or create a new profile to manage other permissions."}
+            ? t("access.profiles.systemAdministrator")
+            : t("access.profiles.systemStandard")}
         </Alert>
       ) : null}
-      {saved && !dirty ? <Alert variant="success">Profile saved.</Alert> : null}
+      {saved && !dirty ? <Alert variant="success">{t("access.profiles.saved")}</Alert> : null}
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {system ? null : editingName ? (
         <div className="flex max-w-xl flex-col gap-3">
-          <TextField label="Profile name" value={name} onChange={setName} />
-          <TextArea label="Description" value={description} onChange={setDescription} />
+          <TextField
+            label={t("access.profiles.profileNameField")}
+            value={name}
+            onChange={setName}
+          />
+          <TextArea
+            label={t("access.common.description")}
+            value={description}
+            onChange={setDescription}
+          />
         </div>
       ) : (
-        <HelpText>{profile.description || "No description."}</HelpText>
+        <HelpText>{profile.description || t("access.profiles.noDescription")}</HelpText>
       )}
       <div className="flex gap-8 rounded-lg border border-border bg-surface p-6">
         <AnchorMenu />
@@ -597,10 +708,10 @@ function ProfileBody({
       {dirty ? (
         <div className="sticky bottom-0 flex gap-2 border-t border-border bg-surface py-3">
           <Button onPress={save} isPending={busy}>
-            Save
+            {t("common.actions.save")}
           </Button>
           <Button variant="secondary" onPress={reset} isDisabled={busy}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
         </div>
       ) : null}

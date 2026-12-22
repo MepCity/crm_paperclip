@@ -1,0 +1,21 @@
+{
+  "labels": {
+    "exportQuotes": "Teklifleri Dışa Aktar",
+    "exportInvoices": "Faturaları Dışa Aktar"
+  },
+  "products": {
+    "zeroDescription": "Ürünler, bir kuruluşun sattığı veya tedarik ettiği mal ya da hizmetlerdir."
+  },
+  "quotes": {
+    "convertTitle": "Teklifi Dönüştür",
+    "convertMessage": "Bu Teklifi Faturaya dönüştürmek istediğinizden emin misiniz?",
+    "conversionFailed": "Dönüştürme başarısız oldu",
+    "conversionUnsupported": "Teklif dönüştürme desteklenmiyor.",
+    "emptyHeading": "Müşteri tekliflerini yönetin",
+    "emptyDescription": "Teklifler, talep edilen ürünlerin belirli bir süre içinde üzerinde anlaşılan fiyattan teslim edilmesine yönelik anlaşmalardır."
+  },
+  "invoices": {
+    "emptyHeading": "Fatura Oluştur",
+    "emptyDescription": "Faturalar, teslim anında mal veya hizmetler için satıcı tarafından düzenlenen belgelerdir."
+  }
+}

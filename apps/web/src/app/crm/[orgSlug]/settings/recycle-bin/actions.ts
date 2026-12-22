@@ -8,7 +8,7 @@ import type {
   BinSearch,
 } from "@/components/records/recycle-bin/contracts";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import { toActionState } from "@/lib/action";
+import { actionErrorState } from "@/lib/action-language";
 import { getRecycleBinService } from "@/lib/recycle-bin";
 import { requireOrgContext } from "@/lib/session";
 
@@ -40,7 +40,7 @@ export async function listRecycleBinAction(
     });
     return { status: "success", ...result };
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
     return state;
   }
@@ -71,7 +71,7 @@ export async function mutateRecycleBinAction(
     revalidatePath(`/crm/${orgSlug}`, "layout");
     return { status: "success" };
   } catch (error) {
-    const state = toActionState(error);
+    const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
     return state;
   }

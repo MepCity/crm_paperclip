@@ -6,10 +6,12 @@ import type { ModuleApiName } from "@crm/core/records";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import type { MessageKey } from "@/i18n/catalogs";
 import { apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { useFormat } from "@/lib/format-context";
+import { useStableTranslations } from "@/lib/records/use-stable-translations";
 import type { AttachmentRow } from "./attachments-card";
 
 /** Provisional record selection budget (OQ-01, P1): 10 files / 100 MB combined (decimal MB). */
@@ -17,8 +19,6 @@ export const MAX_FILES = 10;
 export const MAX_TOTAL_BYTES = 100_000_000;
 export const BUDGET_MESSAGE =
   "You can attach up to 10 files with a total size of 100 MB at a time.";
-const TOO_LARGE_MESSAGE = "File size exceeds the limit.";
-const TYPE_MESSAGE = "This file type is not supported.";
 
 interface WireAttachment {
   id: string;
@@ -63,10 +63,10 @@ function attachmentsKey(orgSlug: string, module: string, id: string) {
   return ["attachments", orgSlug, module, id] as const;
 }
 
-function uploadError(status: number): string {
-  if (status === 413) return TOO_LARGE_MESSAGE;
-  if (status === 415) return TYPE_MESSAGE;
-  return "Could not attach the file.";
+function uploadErrorKey(status: number): MessageKey {
+  if (status === 413) return "recordUi.attachments.tooLarge";
+  if (status === 415) return "recordUi.attachments.unsupportedType";
+  return "recordUi.attachments.attachFileFailed";
 }
 
 export interface UseAttachments {
@@ -94,6 +94,7 @@ export function useAttachments(
 ): UseAttachments {
   const orgSlug = useOrgSlug();
   const format = useFormat();
+  const t = useStableTranslations();
   const queryClient = useQueryClient();
   const key = attachmentsKey(orgSlug, parentModule, parentId);
   // Pages load on demand (the card's "Show more"); never the whole list up front.
@@ -123,7 +124,7 @@ export function useAttachments(
     async (files: File[]) => {
       if (files.length === 0) return;
       if (!withinBudget(files)) {
-        toast({ variant: "danger", title: BUDGET_MESSAGE });
+        toast({ variant: "danger", title: t("recordUi.attachments.budget") });
         return;
       }
       const batch = crypto.randomUUID();
@@ -140,9 +141,13 @@ export function useAttachments(
             body: form,
           });
           if (!response.ok)
-            failed.push({ name: file.name, progress: 0, error: uploadError(response.status) });
+            failed.push({
+              name: file.name,
+              progress: 0,
+              error: t(uploadErrorKey(response.status)),
+            });
         } catch {
-          failed.push({ name: file.name, progress: 0, error: uploadError(0) });
+          failed.push({ name: file.name, progress: 0, error: t(uploadErrorKey(0)) });
         }
         const done = index + 1;
         setUploading((current) =>
@@ -152,7 +157,7 @@ export function useAttachments(
       await refresh();
       setUploading(failed);
     },
-    [orgSlug, parentModule, parentId, refresh],
+    [orgSlug, parentModule, parentId, refresh, t],
   );
 
   const attachFrom = useCallback(
@@ -174,7 +179,7 @@ export function useAttachments(
         headers: { [CRM_ORG_HEADER]: orgSlug },
       });
       if (!response.ok) {
-        toast({ variant: "danger", title: "Could not download the file." });
+        toast({ variant: "danger", title: t("recordUi.attachments.downloadFailed") });
         return;
       }
       const url = URL.createObjectURL(await response.blob());
@@ -186,7 +191,7 @@ export function useAttachments(
       anchor.remove();
       URL.revokeObjectURL(url);
     },
-    [orgSlug, parentModule, parentId],
+    [orgSlug, parentModule, parentId, t],
   );
 
   const remove = useCallback(
@@ -203,7 +208,7 @@ export function useAttachments(
   return {
     rows,
     loading: query.isLoading,
-    error: query.isError ? "Could not load attachments." : null,
+    error: query.isError ? t("recordUi.attachments.loadFailed") : null,
     hasMore: Boolean(query.hasNextPage),
     loadingMore: query.isFetchingNextPage,
     loadMore: () => void query.fetchNextPage(),

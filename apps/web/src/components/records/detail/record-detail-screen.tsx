@@ -541,27 +541,37 @@ export function RecordDetailScreen({
     </NumericDatesProvider>
   );
 
+  const optionLabel = (text: string) => {
+    const translated = recordLabel(text);
+    return translated !== text ? translated : adapter.getRelatedListTitle("", text);
+  };
   const timeline = (
     <TimelineSurface subtabs={rules.timeline.subtabs} activeSubtabId="history">
       <RecordTimelineHistory
         key={`${moduleApiName}:${recordId}`}
         module={moduleApiName}
         recordId={recordId}
-        heading="Timeline History"
-        filterButtonLabel="History filter"
+        heading={t("records.chrome.timelineHistory")}
+        filterButtonLabel={t("recordUi.timeline.historyFilter")}
         format={orgFormat}
         initialFilterExpanded={false}
-        modulesLabel="Modules"
-        modulesAllLabel="All Modules"
-        moduleOptions={rules.timeline.modules}
-        usersLabel="Users"
-        usersAllLabel="All Users"
+        modulesLabel={t("recordUi.search.modules")}
+        modulesAllLabel={t("records.chrome.allModules")}
+        moduleOptions={rules.timeline.modules.map((option) => ({
+          ...option,
+          label: optionLabel(option.label),
+        }))}
+        usersLabel={t("recordUi.timeline.users")}
+        usersAllLabel={t("recordUi.timeline.allUsers")}
         userOptions={timelineUserOptions}
-        timeLabel="Time"
-        sourcesLabel="Sources"
-        sourcesAllLabel="All Sources"
-        sourceOptions={rules.timeline.sources}
-        applyLabel="Apply Filter"
+        timeLabel={t("records.reminder.time")}
+        sourcesLabel={t("recordUi.timeline.sources")}
+        sourcesAllLabel={t("recordUi.timeline.allSources")}
+        sourceOptions={rules.timeline.sources.map((option) => ({
+          ...option,
+          label: optionLabel(option.label),
+        }))}
+        applyLabel={t("records.filter.apply")}
         onApply={() => {}}
         upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
       />
@@ -573,7 +583,10 @@ export function RecordDetailScreen({
     <Button
       variant="icon"
       size="compact"
-      aria-label={railChrome?.organizeAriaLabel ?? "Organize Contacts Details"}
+      aria-label={
+        (railChrome?.organizeAriaLabel && recordLabel(railChrome.organizeAriaLabel)) ||
+        t("records.chrome.organizeDetails", { module: t("metadata.modules.Contacts.singular") })
+      }
       laterModule="M11"
       className="size-6 text-text-muted hover:text-text"
     >

@@ -16,6 +16,7 @@ import { FormErrorBanner } from "../form/form-error-banner";
 import { SelectRecordDialog } from "../form/select-record-dialog";
 import "../form/form.css";
 import "./add-to-campaigns-dialog.css";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface AddToCampaignsDialogProps {
   module: "Leads" | "Contacts";
@@ -34,6 +35,7 @@ export function AddToCampaignsDialog({
   onDone,
   onCancel,
 }: AddToCampaignsDialogProps) {
+  const t = useUiTranslations();
   const clientService = useOptionalClientRecordService();
   const service = recordService ?? clientService;
   const [status, setStatus] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export function AddToCampaignsDialog({
   async function add(campaigns: ModuleRecordReference[]) {
     if (busy.current) return;
     if (!service) {
-      setError("Record service is unavailable.");
+      setError(t("recordUi.campaigns.serviceUnavailable"));
       return;
     }
     busy.current = true;
@@ -85,7 +87,7 @@ export function AddToCampaignsDialog({
           ? (Object.values(failure.fieldErrors).flat()[0] ?? failure.message)
           : failure instanceof Error
             ? failure.message
-            : "Unable to add campaign members.",
+            : t("recordUi.campaigns.addFailed"),
       );
       return;
     } finally {
@@ -100,8 +102,8 @@ export function AddToCampaignsDialog({
       module="Campaigns"
       nameField="Campaign_Name"
       selection="multiple"
-      title="Add to Campaigns"
-      doneLabel="Add"
+      title={t("records.chrome.addCampaigns")}
+      doneLabel={t("records.links.addConfirm")}
       recordService={service ?? undefined}
       isSubmitting={pending}
       onDone={(campaigns) => void add(campaigns)}
@@ -111,7 +113,7 @@ export function AddToCampaignsDialog({
       beforeSearch={
         <div className="add-to-campaigns-options">
           <RecordChoice
-            label="Member Status"
+            label={t("records.utilities.memberStatus")}
             value={status}
             onChange={setStatus}
             disabled={pending}

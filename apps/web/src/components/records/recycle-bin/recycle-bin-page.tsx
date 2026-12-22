@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useFormat } from "@/lib/format-context";
+import { useStableTranslations } from "@/lib/records/use-stable-translations";
 import { type BinActions, type BinSearch, initialBinSearch } from "./contracts";
 import { RecycleBin } from "./recycle-bin";
 
@@ -13,6 +14,7 @@ const perPage = 30;
 
 export function RecycleBinPage({ actions }: { actions: BinActions }) {
   const orgFormat = useFormat();
+  const t = useStableTranslations();
   const [data, setData] = useState<{ entries: readonly RecycleBinEntry[]; total: number }>({
     entries: [],
     total: 0,
@@ -43,13 +45,13 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
       } else setData(result);
     } catch {
       if (request === generation.current) {
-        setError("Unable to load the Recycle Bin. Try again.");
+        setError(t("recordUi.recycleBin.loadFailed"));
         setData({ entries: [], total: 0 });
       }
     } finally {
       if (request === generation.current) setBusy(false);
     }
-  }, [actions, query]);
+  }, [actions, query, t]);
   useEffect(() => {
     void load();
     return () => {
@@ -60,7 +62,7 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
   async function mutate(action: "restore" | "delete" | "empty", ids: string[]) {
     if (locked.current) return;
     if (action !== "empty" && ids.length === 0) {
-      setError("Select at least one record.");
+      setError(t("recordUi.recycleBin.selectOne"));
       return;
     }
     locked.current = true;
@@ -79,11 +81,11 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
       setConfirmation(null);
       setRevision((value) => value + 1);
       setNotice(
-        action === "restore" ? "Selected records restored." : "Records permanently deleted.",
+        action === "restore" ? t("recordUi.recycleBin.restored") : t("recordUi.recycleBin.deleted"),
       );
       await load();
     } catch (error) {
-      setError((current) => current ?? "The action could not be completed. Try again.");
+      setError((current) => current ?? t("recordUi.recycleBin.actionFailed"));
       throw error;
     } finally {
       locked.current = false;
@@ -93,7 +95,7 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
   function confirm(action: "delete" | "empty", ids: string[]) {
     setError(null);
     if (action === "delete" && !ids.length) {
-      setError("Select at least one record.");
+      setError(t("recordUi.recycleBin.selectOne"));
       return;
     }
     setConfirmation({ action, ids: action === "empty" ? [] : ids });
@@ -112,13 +114,13 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
                 void load();
               }}
             >
-              Retry
+              {t("records.chrome.retryHistory")}
             </Button>
           )}
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
-      {busy && <p role="status">Loading…</p>}
+      {busy && <p role="status">{t("records.chrome.loadingMore")}</p>}
       <RecycleBin
         key={`${revision}:${query.page}:${JSON.stringify(query.search)}`}
         rows={data.entries.map((entry) => ({
@@ -154,16 +156,16 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
         }}
         title={
           confirmation?.action === "empty"
-            ? "Empty Recycle Bin?"
-            : "Permanently delete selected records?"
+            ? t("recordUi.recycleBin.emptyTitle")
+            : t("recordUi.recycleBin.deleteTitle")
         }
         message={
           confirmation?.action === "empty"
-            ? "Permanently delete all records you can access in the Recycle Bin, including other pages and records outside the current search? This cannot be undone."
-            : `Permanently delete ${confirmation?.ids.length ?? 0} selected records? This cannot be undone.`
+            ? t("recordUi.recycleBin.emptyMessage")
+            : t("recordUi.recycleBin.deleteMessage", { count: confirmation?.ids.length ?? 0 })
         }
-        confirmLabel="Delete permanently"
-        cancelLabel="Cancel"
+        confirmLabel={t("recordUi.recycleBin.deletePermanently")}
+        cancelLabel={t("common.actions.cancel")}
         tone="danger"
         busy={busy}
         errorMessage={error}

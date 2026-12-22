@@ -3,6 +3,7 @@ import { CampaignChildCampaignsCardBody } from "@/components/records/detail/camp
 import { CampaignMembersCardBody } from "@/components/records/detail/campaign-members-card-body";
 import { RelatedDealsCardBody } from "@/components/records/detail/related-deals-card-body";
 import { Icons } from "@/components/ui/icon";
+import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
@@ -24,36 +25,56 @@ import type {
  * - GK-7: Child Campaigns card shows campaigns where Parent_Campaign == this campaign.
  * - GK-8: Notes, Attachments, Open/Closed Activities, Connected Records follow Accounts behaviour.
  */
-export const campaignsRelatedListRail: RelatedListRailChromeDefinition = {
-  organizeAriaLabel: "Organize Campaigns Details",
-  linksGroup: {
-    title: "Links",
-    addLink: { id: "add-link", label: "Add Link", moduleKey: "M11" },
-  },
-};
+/** Interface-language lookup; the static definitions use English. */
+export type CampaignsTranslate = (key: MessageKey, values?: MessageValues) => string;
+const englishText: CampaignsTranslate = translator("en");
 
-export const campaignsLeadsTableColumns = [
-  { id: "leadName", cellKind: "recordLink", label: "Lead Name" },
-  { id: "memberStatus", label: "Member Status" },
-  { id: "email", cellKind: "emailLink", label: "Email" },
-  { id: "phone", cellKind: "phoneAction", label: "Phone" },
-] as const;
+export function buildCampaignsRelatedListRail(
+  t: CampaignsTranslate = englishText,
+): RelatedListRailChromeDefinition {
+  return {
+    organizeAriaLabel: t("setup.campaigns.organizeDetails"),
+    linksGroup: {
+      title: t("metadata.relatedLists.links"),
+      addLink: { id: "add-link", label: t("metadata.relatedLists.addLink"), moduleKey: "M11" },
+    },
+  };
+}
 
-export const campaignsContactsTableColumns = [
-  { id: "contactName", cellKind: "recordLink", label: "Contact Name" },
-  { id: "memberStatus", label: "Member Status" },
-  { id: "email", cellKind: "emailLink", label: "Email" },
-  { id: "phone", cellKind: "phoneAction", label: "Phone" },
-] as const;
+export const campaignsRelatedListRail = buildCampaignsRelatedListRail();
 
-export const campaignsChildCampaignsTableColumns = [
-  { id: "campaignName", cellKind: "recordLink", label: "Campaign Name" },
-  { id: "type", label: "Type" },
-  { id: "status", label: "Status" },
-  { id: "startDate", label: "Start Date" },
-  { id: "endDate", label: "End Date" },
-  { id: "campaignOwner", label: "Campaign Owner" },
-] as const;
+function leadsTableColumns(t: CampaignsTranslate) {
+  return [
+    { id: "leadName", cellKind: "recordLink", label: t("metadata.fields.Lead_Name") },
+    { id: "memberStatus", label: t("metadata.fields.Member_Status") },
+    { id: "email", cellKind: "emailLink", label: t("metadata.fields.Email") },
+    { id: "phone", cellKind: "phoneAction", label: t("metadata.fields.Phone") },
+  ] as const;
+}
+
+function contactsTableColumns(t: CampaignsTranslate) {
+  return [
+    { id: "contactName", cellKind: "recordLink", label: t("metadata.fields.Contact_Name") },
+    { id: "memberStatus", label: t("metadata.fields.Member_Status") },
+    { id: "email", cellKind: "emailLink", label: t("metadata.fields.Email") },
+    { id: "phone", cellKind: "phoneAction", label: t("metadata.fields.Phone") },
+  ] as const;
+}
+
+function childCampaignsTableColumns(t: CampaignsTranslate) {
+  return [
+    { id: "campaignName", cellKind: "recordLink", label: t("metadata.fields.Campaign_Name") },
+    { id: "type", label: t("metadata.fields.Type") },
+    { id: "status", label: t("metadata.fields.Status") },
+    { id: "startDate", label: t("metadata.fields.Start_Date") },
+    { id: "endDate", label: t("metadata.fields.End_Date") },
+    { id: "campaignOwner", label: t("metadata.fields.Campaign_Owner") },
+  ] as const;
+}
+
+export const campaignsLeadsTableColumns = leadsTableColumns(englishText);
+export const campaignsContactsTableColumns = contactsTableColumns(englishText);
+export const campaignsChildCampaignsTableColumns = childCampaignsTableColumns(englishText);
 
 export const campaignsLeadsTablePreviewRows: readonly RelatedListTableRowDefinition[] = [
   {
@@ -117,6 +138,8 @@ export type CampaignsRelatedListBadges = {
 };
 
 export type CreateCampaignsRelatedListsOptions = {
+  /** Interface-language lookup; English when omitted. */
+  t?: CampaignsTranslate;
   handlers?: CampaignsRelatedListHandlers;
   badges?: CampaignsRelatedListBadges;
   includePreview?: boolean;
@@ -135,39 +158,45 @@ function activityCount(
 
 function activityColumns(
   prefix: "open" | "closed",
+  t: CampaignsTranslate,
 ): readonly RelatedListActivityColumnDefinition[] {
-  const word = prefix === "open" ? "Open" : "Closed";
+  const open = prefix === "open";
   return [
     {
       id: `${prefix}-tasks`,
-      title: `${word} Tasks`,
+      title: t(open ? "records.chrome.openTasks" : "records.chrome.closedTasks"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.check,
     },
     {
       id: `${prefix}-meetings`,
-      title: `${word} Meetings`,
+      title: t(open ? "records.chrome.openMeetings" : "records.chrome.closedMeetings"),
       count: 0,
-      emptyText: "No records found",
+      emptyText: t("records.chrome.noRecords"),
       icon: Icons.calendar,
     },
   ];
 }
 
-function viewControls(suffix: "open" | "closed") {
+function viewControls(suffix: "open" | "closed", t: CampaignsTranslate) {
   return [
-    { id: `column-view-${suffix}`, label: "Column View", type: "select", moduleKey: "M5" },
+    {
+      id: `column-view-${suffix}`,
+      label: t("records.chrome.columnView"),
+      type: "select",
+      moduleKey: "M5",
+    },
     {
       id: `table-plus-${suffix}`,
-      label: "Customize",
+      label: t("crm.related.customize"),
       type: "icon-button",
       moduleKey: "M11",
       icon: Icons.tablePlus,
     },
     {
       id: `expand-${suffix}`,
-      label: "Expand",
+      label: t("crm.related.expand"),
       type: "icon-button",
       moduleKey: "M5",
       icon: Icons.diagonalExpand,
@@ -178,10 +207,10 @@ function viewControls(suffix: "open" | "closed") {
 export function createCampaignsRelatedLists(
   options: CreateCampaignsRelatedListsOptions = {},
 ): readonly RelatedListDefinition[] {
-  const { handlers = {}, badges = {}, includePreview = false } = options;
+  const { handlers = {}, badges = {}, includePreview = false, t = englishText } = options;
 
-  const openActivityColumns = activityColumns("open");
-  const closedActivityColumns = activityColumns("closed");
+  const openActivityColumns = activityColumns("open", t);
+  const closedActivityColumns = activityColumns("closed", t);
 
   const openActivitiesBadge = badgeValue(activityCount(openActivityColumns, badges.openActivities));
   const closedActivitiesBadge = badgeValue(
@@ -191,23 +220,23 @@ export function createCampaignsRelatedLists(
   return [
     {
       id: "connected-records",
-      title: "Connected Records",
+      title: t("metadata.relatedLists.connectedRecords"),
       moduleKey: "P3",
       order: 1,
       targetId: "related-list-connected-records",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "notes",
       renderBody: notesCardBody("Campaigns"),
-      title: "Notes",
+      title: t("metadata.relatedLists.notes"),
       moduleKey: "M2",
       order: 2,
       targetId: "related-list-notes",
       countBadge: badgeValue(badges.notes),
-      railAction: { id: "notes-add", label: "Add", onAction: openNotesComposer },
+      railAction: { id: "notes-add", label: t("common.actions.add"), onAction: openNotesComposer },
       notesShowMore: true,
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "child-campaigns",
@@ -218,48 +247,50 @@ export function createCampaignsRelatedLists(
               campaignRecordPath: (id) => recordPath("Campaigns", id),
             })
           : undefined,
-      title: "Child Campaigns",
+      title: t("metadata.relatedLists.childCampaigns"),
       moduleKey: "M7",
       order: 3,
       targetId: "related-list-child-campaigns",
       countBadge: badgeValue(badges.childCampaigns),
-      tableColumns: [...campaignsChildCampaignsTableColumns],
+      tableColumns: [...childCampaignsTableColumns(t)],
       ...(includePreview ? { tablePreviewRows: campaignsChildCampaignsTablePreviewRows } : {}),
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "open-activities",
       renderBody: parentActivitiesBody("Campaigns", "open"),
-      title: "Open Activities",
+      title: t("metadata.relatedLists.openActivities"),
       moduleKey: "M5",
       order: 6,
       targetId: "related-list-open-activities",
       countBadge: openActivitiesBadge,
       upperControls: [
-        { id: "add-new", label: "Add New", type: "split-button" },
-        ...viewControls("open"),
+        { id: "add-new", label: t("records.chrome.addNew"), type: "split-button" },
+        ...viewControls("open", t),
       ],
       activityColumns: openActivityColumns,
     },
     {
       id: "attachments",
       renderCard: attachmentsCard("Campaigns"),
-      title: "Attachments",
+      title: t("metadata.relatedLists.attachments"),
       moduleKey: "M6",
       order: 9,
       targetId: "related-list-attachments",
-      upperControls: [{ id: "attach", label: "Attach", type: "split-button", moduleKey: "M6" }],
-      emptyStateText: "No Attachment",
+      upperControls: [
+        { id: "attach", label: t("crm.related.attach"), type: "split-button", moduleKey: "M6" },
+      ],
+      emptyStateText: t("records.chrome.noAttachment"),
     },
     {
       id: "closed-activities",
       renderBody: parentActivitiesBody("Campaigns", "closed"),
-      title: "Closed Activities",
+      title: t("metadata.relatedLists.closedActivities"),
       moduleKey: "M5",
       order: 10,
       targetId: "related-list-closed-activities",
       countBadge: closedActivitiesBadge,
-      upperControls: [...viewControls("closed")],
+      upperControls: [...viewControls("closed", t)],
       activityColumns: closedActivityColumns,
     },
     {
@@ -273,14 +304,14 @@ export function createCampaignsRelatedLists(
               orgSlug,
             })
           : undefined,
-      title: "Leads",
+      title: t("metadata.modules.Leads.plural"),
       moduleKey: "M2",
       order: 15,
       targetId: "related-list-leads",
       countBadge: badgeValue(badges.leads),
-      tableColumns: [...campaignsLeadsTableColumns],
+      tableColumns: [...leadsTableColumns(t)],
       ...(includePreview ? { tablePreviewRows: campaignsLeadsTablePreviewRows } : {}),
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "deals",
@@ -292,7 +323,7 @@ export function createCampaignsRelatedLists(
               dealRecordPath: (id) => recordPath("Deals", id),
             })
           : undefined,
-      title: "Deals",
+      title: t("metadata.relatedLists.deals"),
       moduleKey: "M4",
       order: 16,
       targetId: "related-list-deals",
@@ -300,27 +331,27 @@ export function createCampaignsRelatedLists(
       recordFilterField: "Campaign_Source",
       railAction: {
         id: "deals-add",
-        label: "Add",
+        label: t("common.actions.add"),
         moduleKey: "M4",
         onAction: handlers.onDealsNew,
       },
       upperControls: [
         {
           id: "assign-deals",
-          label: "Assign",
+          label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "M4",
           onAction: handlers.onDealsAssign,
         },
         {
           id: "new-deal",
-          label: "New Deal",
+          label: t("records.chrome.newDeal"),
           type: "button",
           moduleKey: "M4",
           onAction: handlers.onDealsNew,
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "contacts",
@@ -333,14 +364,14 @@ export function createCampaignsRelatedLists(
               orgSlug,
             })
           : undefined,
-      title: "Contacts",
+      title: t("metadata.relatedLists.contacts"),
       moduleKey: "M2",
       order: 17,
       targetId: "related-list-contacts",
       countBadge: badgeValue(badges.contacts),
-      tableColumns: [...campaignsContactsTableColumns],
+      tableColumns: [...contactsTableColumns(t)],
       ...(includePreview ? { tablePreviewRows: campaignsContactsTablePreviewRows } : {}),
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
   ];
 }

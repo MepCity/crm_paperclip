@@ -1,7 +1,16 @@
 import { readBoundedBody } from "@crm/core";
 import { getClientIp, isSameOrigin, resolvePublicForm, submitWebform } from "@crm/core/webforms";
+import { translator } from "@/i18n/catalogs";
 import { exemptRoute } from "@/lib/access/route-permission";
 import { webformAutomation } from "@/lib/automation";
+import { visitorLanguage } from "@/lib/public-language";
+import {
+  localizeIssues,
+  renderNotFoundHtml,
+  renderRateLimitHtml,
+  renderThankYouHtml,
+  renderValidationErrorHtml,
+} from "@/lib/webform-public-html";
 
 export const dynamic = "force-dynamic";
 
@@ -23,135 +32,6 @@ function getAppPublicOrigin(request?: Request): string {
     }
   }
   return "http://127.0.0.1:3000";
-}
-
-function escapeHtml(str: unknown): string {
-  if (str === null || str === undefined) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-function renderThankYouHtml(message: string, isTr = false): string {
-  const displayMessage =
-    isTr && message === "Thank you for your submission."
-      ? "Gönderiminiz için teşekkür ederiz."
-      : message;
-
-  return `<!DOCTYPE html>
-<html lang="${isTr ? "tr" : "en"}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${isTr ? "Gönderim Alındı" : "Submission Received"}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8fafc; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; }
-    .card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 2.5rem; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .icon { width: 48px; height: 48px; border-radius: 50%; background: #ecfdf5; color: #10b981; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem; font-size: 24px; font-weight: bold; }
-    h1 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem; color: #0f172a; }
-    p { color: #64748b; font-size: 0.95rem; margin: 0; line-height: 1.5; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="icon">✓</div>
-    <h1>${isTr ? "Teşekkürler" : "Thank You"}</h1>
-    <p id="thank-you-message">${escapeHtml(displayMessage)}</p>
-  </div>
-</body>
-</html>`;
-}
-
-function renderValidationErrorHtml(errors?: Record<string, string[]>, isTr = false): string {
-  const errorItems = errors
-    ? Object.entries(errors)
-        .flatMap(([_field, msgs]) => msgs)
-        .map((m) => `<li style="margin-bottom: 0.25rem;">${escapeHtml(m)}</li>`)
-        .join("\n")
-    : `<li>${isTr ? "Doğrulama başarısız." : "Validation failed."}</li>`;
-
-  return `<!DOCTYPE html>
-<html lang="${isTr ? "tr" : "en"}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${isTr ? "Gönderim Hatası" : "Submission Error"}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8fafc; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; }
-    .card { background: white; border: 1px solid #fecaca; border-radius: 8px; padding: 2.5rem; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    h1 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; color: #dc2626; }
-    ul { color: #991b1b; font-size: 0.875rem; padding-left: 1.25rem; margin: 0 0 1.5rem 0; line-height: 1.5; }
-    .btn { display: inline-block; background: #f1f5f9; color: #334155; text-decoration: none; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 500; cursor: pointer; }
-    .btn:hover { background: #e2e8f0; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>${isTr ? "Lütfen aşağıdaki hataları düzeltin:" : "Please fix the following:"}</h1>
-    <ul>
-      ${errorItems}
-    </ul>
-    <button type="button" class="btn" onclick="history.back()">${isTr ? "Geri dön" : "Go back"}</button>
-  </div>
-</body>
-</html>`;
-}
-
-function renderRateLimitHtml(isTr = false): string {
-  return `<!DOCTYPE html>
-<html lang="${isTr ? "tr" : "en"}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${isTr ? "Çok Fazla İstek" : "Too Many Requests"}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8fafc; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; }
-    .card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 2.5rem; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    h1 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem; color: #ef4444; }
-    p { color: #64748b; font-size: 0.95rem; margin: 0; line-height: 1.5; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>${isTr ? "Çok Fazla İstek" : "Too Many Requests"}</h1>
-    <p>${
-      isTr
-        ? "İstek sınırı aşıldı. Lütfen daha sonra tekrar deneyin."
-        : "Rate limit exceeded. Please try again later."
-    }</p>
-  </div>
-</body>
-</html>`;
-}
-
-function renderNotFoundHtml(isTr = false): string {
-  return `<!DOCTYPE html>
-<html lang="${isTr ? "tr" : "en"}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${isTr ? "Form Kullanılamıyor" : "Form Unavailable"}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8fafc; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; }
-    .card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 2.5rem; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    h1 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem; color: #0f172a; }
-    p { color: #64748b; font-size: 0.95rem; margin: 0; line-height: 1.5; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>${isTr ? "Form Kullanılamıyor" : "Form Unavailable"}</h1>
-    <p>${
-      isTr
-        ? "Aradığınız form kullanılamıyor, devre dışı veya mevcut değil."
-        : "The form you are looking for is unavailable, inactive, or does not exist."
-    }</p>
-  </div>
-</body>
-</html>`;
 }
 
 /** A multi-select sends its name once per chosen option. */
@@ -282,9 +162,7 @@ export const POST = exemptRoute(
     const appOrigin = getAppPublicOrigin(request);
     const origin = request.headers.get("origin");
     const referer = request.headers.get("referer");
-    const acceptLang = request.headers.get("accept-language") || "";
-    const isTr =
-      acceptLang.toLowerCase().includes("tr") || !acceptLang.toLowerCase().includes("en");
+    const language = visitorLanguage(request.headers.get("accept-language"));
 
     // Origin header takes precedence: if Origin is present, it must match appOrigin to be considered hosted.
     let isHostedRoute = false;
@@ -324,7 +202,9 @@ export const POST = exemptRoute(
           (err.name === "ValidationError" || err.message.toLowerCase().includes("validation")))
       ) {
         const errors = (err as { fieldErrors?: Record<string, string[]> }).fieldErrors ?? {
-          form: [(err as Error).message || (isTr ? "Doğrulama başarısız." : "Validation failed.")],
+          form: [
+            (err as Error).message || translator(language)("publicPages.webform.validationFailed"),
+          ],
         };
         const isJson =
           request.headers.get("accept")?.includes("application/json") ||
@@ -332,7 +212,7 @@ export const POST = exemptRoute(
         if (isJson) {
           return Response.json({ error: "Validation failed", errors }, { status: 422 });
         }
-        return new Response(renderValidationErrorHtml(errors, isTr), {
+        return new Response(renderValidationErrorHtml(errors, language), {
           status: 422,
           headers: { "Content-Type": "text/html; charset=utf-8" },
         });
@@ -358,7 +238,7 @@ export const POST = exemptRoute(
           { status: 429, headers: corsHeaders },
         );
       }
-      return new Response(renderRateLimitHtml(isTr), {
+      return new Response(renderRateLimitHtml(language), {
         status: 429,
         headers: {
           ...Object.fromEntries(corsHeaders.entries()),
@@ -372,7 +252,7 @@ export const POST = exemptRoute(
       if (isJsonClient) {
         return Response.json({ error: "Form unavailable" }, { status: 404, headers: corsHeaders });
       }
-      return new Response(renderNotFoundHtml(isTr), {
+      return new Response(renderNotFoundHtml(language), {
         status: 404,
         headers: {
           ...Object.fromEntries(corsHeaders.entries()),
@@ -382,13 +262,17 @@ export const POST = exemptRoute(
     }
 
     if (result.outcome === "invalid") {
+      // Core issues are language-neutral; word them in the visitor's language.
+      const errors = result.issues?.length
+        ? localizeIssues(result.issues, language)
+        : result.errors;
       if (isJsonClient) {
         return Response.json(
-          { error: "Validation failed", errors: result.errors },
+          { error: "Validation failed", errors },
           { status: 422, headers: corsHeaders },
         );
       }
-      return new Response(renderValidationErrorHtml(result.errors, isTr), {
+      return new Response(renderValidationErrorHtml(errors, language), {
         status: 422,
         headers: {
           ...Object.fromEntries(corsHeaders.entries()),
@@ -411,11 +295,9 @@ export const POST = exemptRoute(
     }
 
     const thankYouText =
-      result.acknowledgement?.kind === "message"
-        ? result.acknowledgement.text
-        : "Thank you for your submission.";
+      result.acknowledgement?.kind === "message" ? result.acknowledgement.text : undefined;
 
-    return new Response(renderThankYouHtml(thankYouText, isTr), {
+    return new Response(renderThankYouHtml(thankYouText, language), {
       status: 200,
       headers: {
         ...Object.fromEntries(corsHeaders.entries()),

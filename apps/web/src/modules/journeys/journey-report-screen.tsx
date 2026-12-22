@@ -91,11 +91,11 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
             data-testid="report-back-button"
           >
             <ArrowLeft className="size-4" />
-            {t("modules.journeys.reports.backToEditor") || "Back to Journey"}
+            {t("modules.journeys.reports.backToEditor")}
           </Link>
           <div className="h-4 w-px bg-border" />
           <h1 className="text-lg font-semibold text-foreground" data-testid="report-journey-title">
-            {report?.journey.name ?? "Journey"} - {t("modules.journeys.reports.title") || "Reports"}
+            {report?.journey.name ?? "Journey"} - {t("modules.journeys.reports.title")}
           </h1>
           {report?.journey && <Badge variant="neutral">{report.journey.module}</Badge>}
           {report?.journey && (
@@ -126,7 +126,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
               onClick={() => setDateRange("7d")}
               data-testid="report-range-7d"
             >
-              {t("modules.journeys.reports.dateRange7d") || "Last 7 days"}
+              {t("modules.journeys.reports.dateRange7d")}
             </button>
             <button
               type="button"
@@ -138,7 +138,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
               onClick={() => setDateRange("30d")}
               data-testid="report-range-30d"
             >
-              {t("modules.journeys.reports.dateRange30d") || "Last 30 days"}
+              {t("modules.journeys.reports.dateRange30d")}
             </button>
             <button
               type="button"
@@ -150,7 +150,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
               onClick={() => setDateRange("90d")}
               data-testid="report-range-90d"
             >
-              {t("modules.journeys.reports.dateRange90d") || "Last 90 days"}
+              {t("modules.journeys.reports.dateRange90d")}
             </button>
             <button
               type="button"
@@ -162,7 +162,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
               onClick={() => setDateRange("all")}
               data-testid="report-range-all"
             >
-              {t("modules.journeys.reports.dateRangeAll") || "All time"}
+              {t("modules.journeys.reports.dateRangeAll")}
             </button>
           </div>
         </div>
@@ -182,12 +182,12 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
             id="summary-heading"
             className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3"
           >
-            {t("modules.journeys.reports.summaryTitle") || "Journey Execution Summary"}
+            {t("modules.journeys.reports.summaryTitle")}
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.journeys.reports.totalRecords") || "Total Records"}
+                {t("modules.journeys.reports.totalRecords")}
               </span>
               <span className="text-2xl font-bold text-foreground" data-testid="kpi-total">
                 {summary.totalInstances}
@@ -196,7 +196,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.journeys.reports.active") || "Active"}
+                {t("modules.journeys.reports.active")}
               </span>
               <span className="text-2xl font-bold text-success" data-testid="kpi-active">
                 {summary.active}
@@ -205,7 +205,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.journeys.reports.completed") || "Completed"}
+                {t("modules.journeys.reports.completed")}
               </span>
               <span className="text-2xl font-bold text-foreground" data-testid="kpi-completed">
                 {summary.completed}
@@ -214,7 +214,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.journeys.reports.exited") || "Exited"}
+                {t("modules.journeys.reports.exited")}
               </span>
               <span className="text-2xl font-bold text-destructive" data-testid="kpi-exited">
                 {summary.exited}
@@ -223,7 +223,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
 
             <div className="p-4 bg-card border border-border rounded-lg flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted-foreground">
-                {t("modules.journeys.reports.stopped") || "Stopped"}
+                {t("modules.journeys.reports.stopped")}
               </span>
               <span className="text-2xl font-bold text-muted-foreground" data-testid="kpi-stopped">
                 {summary.stopped}
@@ -240,13 +240,13 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
         >
           <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
             <h2 id="states-heading" className="text-base font-semibold text-foreground">
-              {t("modules.journeys.reports.recordsPerStateTitle") || "Records per State"}
+              {t("modules.journeys.reports.recordsPerStateTitle")}
             </h2>
           </div>
 
           {states.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {t("modules.journeys.reports.noStates") || "No states configured in this journey."}
+              {t("modules.journeys.reports.noStates")}
             </div>
           ) : (
             <div className="flex flex-col gap-4">
@@ -270,13 +270,13 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
                         </span>
                         {st.isStart && (
                           <Badge variant="neutral" className="text-[10px] py-0 px-1.5">
-                            {t("modules.journeys.editor.startBadge") || "Start State"}
+                            {t("modules.journeys.editor.startBadge")}
                           </Badge>
                         )}
                       </div>
                       <div className="flex items-center gap-4 text-muted-foreground font-mono">
                         <span>
-                          {t("modules.journeys.reports.colCurrentRecords") || "Current"}:{" "}
+                          {t("modules.journeys.reports.colCurrentRecords")}:{" "}
                           <strong
                             className="text-foreground"
                             data-testid={`state-current-${st.id}`}
@@ -285,13 +285,13 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
                           </strong>
                         </span>
                         <span>
-                          {t("modules.journeys.reports.colTotalEntered") || "Total Entered"}:{" "}
+                          {t("modules.journeys.reports.colTotalEntered")}:{" "}
                           <strong className="text-foreground" data-testid={`state-total-${st.id}`}>
                             {st.totalEntered}
                           </strong>
                         </span>
                         <span>
-                          {t("modules.journeys.reports.colAverageTime") || "Avg Time"}:{" "}
+                          {t("modules.journeys.reports.colAverageTime")}:{" "}
                           <strong
                             className="text-foreground"
                             data-testid={`state-avgtime-${st.id}`}
@@ -324,13 +324,13 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
         >
           <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
             <h2 id="flow-heading" className="text-base font-semibold text-foreground">
-              {t("modules.journeys.reports.overallFlowTitle") || "Overall Flow"}
+              {t("modules.journeys.reports.overallFlowTitle")}
             </h2>
           </div>
 
           {transitions.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {t("modules.journeys.reports.noTransitions") || "No transitions configured."}
+              {t("modules.journeys.reports.noTransitions")}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -338,18 +338,22 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
                     <th className="pb-2 font-semibold">
-                      {t("modules.journeys.reports.colTransition") || "Transition"}
+                      {t("modules.journeys.reports.colTransition")}
                     </th>
                     <th className="pb-2 font-semibold">
-                      {t("modules.journeys.reports.colTrigger") || "Trigger"}
+                      {t("modules.journeys.reports.colTrigger")}
                     </th>
                     <th className="pb-2 font-semibold text-center">
-                      {t("modules.journeys.reports.colExecutions") || "Executions"}
+                      {t("modules.journeys.reports.colExecutions")}
                     </th>
-                    <th className="pb-2 font-semibold text-center">Success</th>
-                    <th className="pb-2 font-semibold text-center">Failed</th>
+                    <th className="pb-2 font-semibold text-center">
+                      {t("setup.journeys.reports.colSuccess")}
+                    </th>
+                    <th className="pb-2 font-semibold text-center">
+                      {t("setup.journeys.reports.colFailed")}
+                    </th>
                     <th className="pb-2 font-semibold text-right">
-                      {t("modules.journeys.reports.colSuccessRate") || "Success Rate"}
+                      {t("modules.journeys.reports.colSuccessRate")}
                     </th>
                   </tr>
                 </thead>

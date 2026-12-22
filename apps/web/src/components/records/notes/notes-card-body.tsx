@@ -18,6 +18,7 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { referenceCriteria } from "@/lib/records/parent-activities";
+import { useStableTranslations } from "@/lib/records/use-stable-translations";
 import {
   NoteAttachmentList,
   useNoteAttachments,
@@ -128,6 +129,7 @@ function NotesPageLoader({
 export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesCardBodyProps) {
   const canAttach = ATTACHMENT_PARENT_MODULES.includes(parentModule);
   const copy = useUtilityLabel();
+  const t = useStableTranslations();
   const views = useViews("Notes");
   const userNames = useUserNames();
   const viewId = useMemo(
@@ -257,9 +259,12 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     });
   }, [records, userNames, parentModule, parentRecord, recordPath, uploadErrors, parents]);
 
-  const fail = useCallback((e: unknown) => {
-    setError(e instanceof Error && e.message ? e.message : "Unable to save the note.");
-  }, []);
+  const fail = useCallback(
+    (e: unknown) => {
+      setError(e instanceof Error && e.message ? e.message : t("recordUi.notes.saveFailed"));
+    },
+    [t],
+  );
 
   const sendFiles = async (noteId: string, files: File[] | undefined) => {
     if (!files || files.length === 0) return;
@@ -268,7 +273,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
       const { [noteId]: _drop, ...rest } = current;
       return failed.length === 0
         ? rest
-        : { ...rest, [noteId]: `Unable to upload: ${failed.join(", ")}` };
+        : { ...rest, [noteId]: t("recordUi.notes.uploadFailed", { names: failed.join(", ") }) };
     });
   };
 
@@ -311,7 +316,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     try {
       await remove.mutateAsync([id]);
     } catch {
-      setError("Unable to delete the note.");
+      setError(t("recordUi.notes.deleteFailed"));
     }
   };
 

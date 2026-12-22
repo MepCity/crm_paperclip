@@ -93,7 +93,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
           autoComplete="off"
           disabled={disabled}
           value={open ? text : (value?.name ?? unmatched)}
-          placeholder="Search product"
+          placeholder={t("recordUi.lineItems.searchProduct")}
           onFocus={() => {
             setText(unmatched);
             setOpen(true);
@@ -125,9 +125,9 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
       {open && (
         <div id={listId} className="line-items__menu">
           {loading && hits.length === 0 ? (
-            <p className="line-items__menu-note">Loading…</p>
+            <p className="line-items__menu-note">{t("records.chrome.loadingMore")}</p>
           ) : hits.length === 0 ? (
-            <p className="line-items__menu-note">No active products found</p>
+            <p className="line-items__menu-note">{t("recordUi.lineItems.noProducts")}</p>
           ) : (
             hits.map((hit, index) => (
               <div key={hit.id}>

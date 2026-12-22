@@ -6,6 +6,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FieldInput, type OwnerOption } from "@/components/records/form/field-input";
 import { normalizeFormValue } from "@/components/records/form/form-model";
 import { validateRecordForm } from "@/components/records/form/form-validation";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Button } from "@/components/ui/button";
 import { claimOpeningFocus } from "@/components/ui/opening-focus";
 import { RecordChoice } from "@/components/ui/record-choice";
@@ -40,6 +41,7 @@ export function MassUpdateDialog({
   onSuccess,
 }: MassUpdateDialogProps) {
   const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [selectedApiName, setSelectedApiName] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function MassUpdateDialog({
       [selectedField],
       { [selectedField.apiName]: value },
       (field) => field.label,
+      validationTexts,
     )[selectedField.apiName];
     if (invalid) {
       setFieldError(invalid);
@@ -136,7 +139,7 @@ export function MassUpdateDialog({
           ? error.message
           : error instanceof Error
             ? error.message
-            : "Update failed.",
+            : t("recordUi.common.updateFailed"),
       );
     }
   }

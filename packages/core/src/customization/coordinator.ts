@@ -1,16 +1,11 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
-import {
-  ConflictError,
-  ForbiddenError,
-  type RefusalCode,
-  SchemaStaleError,
-  ValidationError,
-} from "../errors";
+import { ConflictError, ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
 import type { RecordData, RecordWriteOptions } from "../records/contract";
 import { assertUniqueFieldValues } from "../records/fixture/unique";
 import type { OrgContext } from "../tenancy/types";
 import type { InMemoryCustomizationAdapter } from "./memory";
-import { invalid, refusal } from "./resolver";
+import { type RefusalKey, refusal } from "./refusals";
+import { invalid } from "./resolver";
 import type { EffectiveModuleDefinition } from "./types";
 
 /** Opaque wire token, including the baseline version; clients compare only for equality. */
@@ -42,13 +37,13 @@ function assertStoredValuesFit(
       const value = record.fields[field.apiName];
       return Array.isArray(value) ? value : [value];
     };
-    const refuse = (message: string, code: RefusalCode, values?: Record<string, string>): never => {
+    const refuse = (message: string, code: RefusalKey, values?: Record<string, string>): never => {
       throw refusal(field.apiName, message, code, values);
     };
     if (field.maxLength !== undefined && field.maxLength !== previous?.maxLength) {
       const limit = field.maxLength;
       if (rows.some((row) => valuesOf(row).some((v) => typeof v === "string" && v.length > limit)))
-        refuse("Stored values are longer than this limit.", "stored_too_long");
+        refuse("Stored values are longer than this limit.", "storedTooLong");
     }
     if (field.picklist && previous?.picklist !== field.picklist) {
       const offered = new Set(field.picklist.map((option) => option.storedValue));
@@ -62,7 +57,7 @@ function assertStoredValuesFit(
       );
       const used = rows.flatMap(valuesOf).find((v) => typeof v === "string" && dropped.has(v));
       if (used !== undefined)
-        refuse(`Records still use the option "${used}".`, "option_in_use", {
+        refuse(`Records still use the option "${used}".`, "optionInUse", {
           option: String(used),
         });
     }
@@ -74,7 +69,7 @@ function assertStoredValuesFit(
     } catch (error) {
       if (!(error instanceof ConflictError)) throw error;
       // A reason to give up or tidy the records, not a clash with somebody else's change.
-      throw refusal(field.apiName, "Several records hold the same value.", "stored_repeated");
+      throw refusal(field.apiName, "Several records hold the same value.", "storedRepeated");
     }
   }
 }
@@ -109,14 +104,14 @@ export class InMemorySchemaCoordinator {
       if (removed.length) {
         const dependencies = source.dependencies();
         if (!dependencies.complete || removed.some((f) => dependencies.fieldIds.includes(f.id)))
-          invalid("Field has active or unknown dependencies.", "used_elsewhere");
+          invalid("Field has active or unknown dependencies.", "usedElsewhere");
         for (const field of removed) {
           const views = source.usedBy?.(field.apiName) ?? [];
           if (views.length)
             throw refusal(
               field.apiName,
               `Used by these views: ${views.join(", ")}.`,
-              "used_by_views",
+              "usedByViews",
               { views: views.join(", ") },
             );
         }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { errorText, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import type {
@@ -610,7 +610,9 @@ export class ChatService {
 
       const body = input.body.trim();
       if (!body) {
-        throw new ValidationError({ body: ["Message body cannot be empty."] });
+        throw new ValidationError({
+          body: [errorText("emptyMessageBody", "Message body cannot be empty.")],
+        });
       }
 
       // Lock & bump last_seq on conversation
@@ -741,7 +743,9 @@ export class ChatService {
 
       const body = input.body.trim();
       if (!body) {
-        throw new ValidationError({ body: ["Message body cannot be empty."] });
+        throw new ValidationError({
+          body: [errorText("emptyMessageBody", "Message body cannot be empty.")],
+        });
       }
 
       const updates: ReturnType<typeof sql>[] = [

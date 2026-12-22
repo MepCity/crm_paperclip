@@ -14,8 +14,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { type ActionState, initialActionState, type ReportError } from "@/lib/action";
-import { type MemberRole, roleLabel } from "./roles";
+import { type MemberRole, translatedRoleLabel } from "./roles";
 
 export type InvitationRow = {
   id: string;
@@ -37,12 +38,13 @@ export function InvitationsTable({
   invitations: readonly InvitationRow[];
   onRevoke: RevokeInvitationAction;
 }) {
+  const t = useUiTranslations();
   const [error, setError] = useState<string | null>(null);
 
   return (
     <Card className="mt-8">
       <CardHeader>
-        <CardTitle>Pending invitations</CardTitle>
+        <CardTitle>{t("access.members.pendingInvitations")}</CardTitle>
       </CardHeader>
       <CardContent>
         {error ? (
@@ -53,13 +55,13 @@ export function InvitationsTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Expires</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>{t("access.common.email")}</TableHead>
+              <TableHead>{t("access.common.role")}</TableHead>
+              <TableHead>{t("access.members.expires")}</TableHead>
+              <TableHead>{t("access.common.actions")}</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody columnCount={4} emptyMessage="No pending invitations.">
+          <TableBody columnCount={4} emptyMessage={t("access.members.noInvitations")}>
             {invitations.map((invitation) => (
               <InvitationRowView
                 key={invitation.id}
@@ -85,20 +87,21 @@ function InvitationRowView({
   report: ReportError;
 }) {
   const router = useRouter();
+  const t = useUiTranslations();
   const [pending, setPending] = useState(false);
 
   return (
     <TableRow>
       <TableCell>{invitation.email}</TableCell>
       <TableCell>
-        <Badge>{roleLabel(invitation.role)}</Badge>
+        <Badge>{translatedRoleLabel(invitation.role, t)}</Badge>
       </TableCell>
       <TableCell>{invitation.expiresAt}</TableCell>
       <TableCell>
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`Revoke ${invitation.email}`}
+          aria-label={t("access.members.revokeEmail", { email: invitation.email })}
           isPending={pending}
           onPress={() => {
             setPending(true);
@@ -114,12 +117,12 @@ function InvitationRowView({
               },
               () => {
                 setPending(false);
-                report("Unable to revoke the invitation. Please try again.");
+                report(t("access.members.revokeError"));
               },
             );
           }}
         >
-          Revoke
+          {t("access.members.revoke")}
         </Button>
       </TableCell>
     </TableRow>

@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { errorText, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import type { RecordData, RecordService } from "../records/contract";
 import type { RecordHistoryEvent, RecordHistoryService } from "../records/history";
 import { sanitizeNoteHtml } from "../records/note-html";
@@ -90,9 +90,11 @@ function plainLength(html: string): number {
 }
 
 function cleanBody(raw: string): string {
-  if (typeof raw !== "string") throw new ValidationError({ body: ["Write something first."] });
+  if (typeof raw !== "string")
+    throw new ValidationError({ body: [errorText("writeSomething", "Write something first.")] });
   const body = sanitizeNoteHtml(raw);
-  if (plainLength(body) === 0) throw new ValidationError({ body: ["Write something first."] });
+  if (plainLength(body) === 0)
+    throw new ValidationError({ body: [errorText("writeSomething", "Write something first.")] });
   if (body.length > FEED_BODY_MAX) {
     throw new ValidationError({ body: ["The text is too long."] }, undefined, "limit");
   }
@@ -192,7 +194,8 @@ export class FeedService {
   async list(query: FeedListQuery = {}): Promise<FeedPage> {
     const limit = Math.min(Math.max(query.limit ?? FEED_PAGE_SIZE, 1), 50);
     const cursor = decodeCursor(query.cursor);
-    if (query.cursor && !cursor) throw new ValidationError({ cursor: ["Invalid cursor."] });
+    if (query.cursor && !cursor)
+      throw new ValidationError({ cursor: [errorText("invalidCursor", "Invalid cursor.")] });
     const filter: FeedFilter = query.filter ?? "all";
     const module = query.module ?? null;
     if (module && !isOwnedFeedModule(module)) return { items: [], nextCursor: null };
@@ -208,7 +211,8 @@ export class FeedService {
     await this.requireRecord(module, recordId);
     const limit = Math.min(Math.max(query.limit ?? FEED_PAGE_SIZE, 1), 50);
     const cursor = decodeCursor(query.cursor);
-    if (query.cursor && !cursor) throw new ValidationError({ cursor: ["Invalid cursor."] });
+    if (query.cursor && !cursor)
+      throw new ValidationError({ cursor: [errorText("invalidCursor", "Invalid cursor.")] });
     return this.build({
       filter: "all",
       module,

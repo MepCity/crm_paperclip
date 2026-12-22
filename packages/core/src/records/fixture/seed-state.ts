@@ -1,4 +1,4 @@
-import { NotFoundError } from "../../errors";
+import { errorText, NotFoundError } from "../../errors";
 import { seedAutoNumbers } from "./auto-number";
 import { fixtureHistoryStore } from "./history-store";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
@@ -51,7 +51,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     registeredModules: Object.keys(fixtureModules),
     moduleStore: (module) => {
       const moduleState = state.modules.get(module);
-      if (!moduleState) throw new NotFoundError("Module not found.");
+      if (!moduleState) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
       return moduleState;
     },
   };

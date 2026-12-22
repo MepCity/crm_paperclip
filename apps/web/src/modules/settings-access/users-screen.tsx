@@ -14,7 +14,7 @@ import {
 } from "@/components/members/member-access-cells";
 import { RemoveMemberButton } from "@/components/members/remove-member-button";
 import { type ChangeRoleAction, RoleControl } from "@/components/members/role-control";
-import { type MemberRole, roleLabel } from "@/components/members/roles";
+import { type MemberRole, translatedRoleLabel } from "@/components/members/roles";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Select, SelectItem } from "@/components/ui/select";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { type ActionState, initialActionState } from "@/lib/action";
 import { SettingsTabs } from "./settings-tabs";
 
@@ -90,6 +91,7 @@ export function UsersScreen({
   onRemove?: RemoveUserAction;
 }) {
   const router = useRouter();
+  const t = useUiTranslations();
   const [filter, setFilter] = useState<StatusFilter>("active");
   const [query, setQuery] = useState("");
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -134,11 +136,11 @@ export function UsersScreen({
         <div className="flex w-full shrink-0 flex-col gap-3 border-border p-6 md:w-[22rem] md:border-r lg:w-[26rem]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Select
-              label="User status"
+              label={t("access.users.statusFilter")}
               hideLabel
               items={[
-                { id: "active", name: `Active Users (${counts.active})` },
-                { id: "admin", name: `Admin Users (${counts.admin})` },
+                { id: "active", name: t("access.users.activeUsers", { count: counts.active }) },
+                { id: "admin", name: t("access.users.adminUsers", { count: counts.admin }) },
               ]}
               selectedKey={filter}
               onSelectionChange={(key) => setFilter(key === "admin" ? "admin" : "active")}
@@ -153,7 +155,7 @@ export function UsersScreen({
                   trigger={
                     <Button size="splitPrimary" className="rounded-r-none">
                       <Icons.plus aria-hidden="true" className="h-4 w-4" />
-                      New User
+                      {t("access.users.newUser")}
                     </Button>
                   }
                 />
@@ -163,7 +165,7 @@ export function UsersScreen({
                 />
                 <MenuTrigger>
                   <Button
-                    aria-label="More user actions"
+                    aria-label={t("access.users.moreActions")}
                     size="splitArrow"
                     className="rounded-l-none"
                   >
@@ -175,7 +177,7 @@ export function UsersScreen({
                         router.push(`/crm/${orgSlug}/settings/activate-users`);
                     }}
                   >
-                    <MenuItem id="activate">Activate Users</MenuItem>
+                    <MenuItem id="activate">{t("access.tabs.activateUsers")}</MenuItem>
                   </Menu>
                 </MenuTrigger>
               </div>
@@ -184,7 +186,7 @@ export function UsersScreen({
           <div className="flex items-center gap-3 border-b border-border pb-2">
             {canManage ? (
               <Checkbox
-                label="Select all users"
+                label={t("access.users.selectAll")}
                 hideLabel
                 isSelected={allChecked}
                 isDisabled={checkable.length === 0}
@@ -196,16 +198,18 @@ export function UsersScreen({
             <Icons.filterSearch aria-hidden="true" className="h-4 w-4 text-text-muted" />
             <input
               type="search"
-              aria-label="Search users"
-              placeholder="Search"
+              aria-label={t("access.users.search")}
+              placeholder={t("access.users.searchPlaceholder")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className="min-w-0 flex-1 bg-transparent text-md text-text outline-none placeholder:text-text-muted"
             />
           </div>
-          <ul aria-label="Users" className="flex flex-col">
+          <ul aria-label={t("access.tabs.users")} className="flex flex-col">
             {visible.length === 0 ? (
-              <li className="py-6 text-center text-sm text-text-muted">No users found.</li>
+              <li className="py-6 text-center text-sm text-text-muted">
+                {t("access.users.empty")}
+              </li>
             ) : null}
             {visible.map((user) => {
               const info = access?.byUser[user.userId];
@@ -222,7 +226,7 @@ export function UsersScreen({
                   <span className="w-5 shrink-0">
                     {canManage && !isOwner ? (
                       <Checkbox
-                        label={`Select ${user.name}`}
+                        label={t("access.users.selectUser", { name: user.name })}
                         hideLabel
                         isSelected={checked.has(user.userId)}
                         onChange={(on) => {
@@ -244,16 +248,18 @@ export function UsersScreen({
                     <span className="flex min-w-0 flex-col">
                       <span className="flex items-center gap-2 truncate text-md font-semibold text-text">
                         {user.name}
-                        {user.userId === currentUserId ? <Badge>You</Badge> : null}
+                        {user.userId === currentUserId ? (
+                          <Badge>{t("access.users.you")}</Badge>
+                        ) : null}
                       </span>
                       <span className="truncate text-sm text-text-muted">
                         {access ? (
                           <>
-                            {roleName || roleLabel(user.role)},{" "}
+                            {roleName || translatedRoleLabel(user.role, t)},{" "}
                             {isOwner ? <SuperAdminPill solid /> : profileName}
                           </>
                         ) : (
-                          roleLabel(user.role)
+                          translatedRoleLabel(user.role, t)
                         )}
                       </span>
                       <span className="truncate text-sm text-text">{user.email}</span>
@@ -303,13 +309,14 @@ function Avatar({ ring, online, size }: { ring: boolean; online?: boolean; size:
 }
 
 function SuperAdminPill({ solid = false }: { solid?: boolean }) {
+  const t = useUiTranslations();
   return solid ? (
     <span className="inline-flex rounded px-1.5 text-sm font-semibold text-primary-text bg-warning">
-      Super Admin
+      {t("access.common.superAdmin")}
     </span>
   ) : (
     <span className="inline-flex rounded-full border border-warning bg-warning/10 px-3 py-0.5 text-sm font-semibold text-warning">
-      Super Admin
+      {t("access.common.superAdmin")}
     </span>
   );
 }
@@ -357,12 +364,16 @@ function UserDetail({
   onRemove?: RemoveUserAction;
   report: (message: string | null) => void;
 }) {
+  const t = useUiTranslations();
   const [expanded, setExpanded] = useState(true);
   const [editing, setEditing] = useState(false);
   const { first, last } = splitName(user.name);
   const editable = canManage && Boolean(onChangeRole && onRemove);
   return (
-    <article aria-label={`User details: ${user.name}`} className="min-w-0 flex-1 p-6 lg:px-10">
+    <article
+      aria-label={t("access.users.details", { name: user.name })}
+      className="min-w-0 flex-1 p-6 lg:px-10"
+    >
       <header className="flex flex-wrap items-start gap-6">
         <Avatar ring={false} size="6rem" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -373,7 +384,7 @@ function UserDetail({
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label="Edit user"
+                aria-label={t("access.users.editUser")}
                 aria-pressed={editing}
                 onPress={() => setEditing((on) => !on)}
               >
@@ -391,7 +402,7 @@ function UserDetail({
       {editing && editable && onChangeRole && onRemove ? (
         <div className="mt-4 flex flex-wrap items-end gap-3 rounded-md border border-border p-4">
           <div className="flex flex-col gap-1">
-            <span className="text-sm text-text-muted">Membership</span>
+            <span className="text-sm text-text-muted">{t("access.users.membership")}</span>
             <RoleControl
               userId={user.userId}
               name={user.name}
@@ -423,7 +434,7 @@ function UserDetail({
         aria-expanded={expanded}
         onPress={() => setExpanded((on) => !on)}
       >
-        {expanded ? "Hide details" : "Show details"}
+        {expanded ? t("access.users.hideDetails") : t("access.users.showDetails")}
         {expanded ? (
           <Icons.chevronUp aria-hidden="true" className="h-4 w-4 text-primary" />
         ) : (
@@ -432,47 +443,51 @@ function UserDetail({
       </Button>
       {expanded ? (
         <div className="flex flex-col" data-testid="user-detail-sections">
-          <Section title="User Information">
-            <Row label="First Name">{first}</Row>
-            <Row label="Last Name">{last}</Row>
-            <Row label="Email">
+          <Section title={t("access.users.sections.userInformation")}>
+            <Row label={t("access.users.fields.firstName")}>{first}</Row>
+            <Row label={t("access.users.fields.lastName")}>{last}</Row>
+            <Row label={t("access.common.email")}>
               <a className="text-primary" href={`mailto:${user.email}`}>
                 {user.email}
               </a>
             </Row>
-            <Row label="Role">{roleName || roleLabel(user.role)}</Row>
-            <Row label="Profile">{profileName}</Row>
-            <Row label="Alias" />
-            <Row label="Phone" />
-            <Row label="Mobile" />
-            <Row label="Website" />
-            <Row label="Fax" />
-            <Row label="Date of Birth" />
-          </Section>
-          <Section title="Address Information">
-            <Row label="Street" />
-            <Row label="City" />
-            <Row label="State" />
-            <Row label="Zip Code" />
-            <Row label="Country" />
-          </Section>
-          <Section title="Audit Information">
-            <Row label="Created By" />
-            <Row label="Modified By" />
-            <Row label="Invited By" />
-            <Row label="Confirmed Time">{user.joinedAt}</Row>
-          </Section>
-          <Section title="Localization">
-            <Row label="Language">{localization.language ?? "-"}</Row>
-            <Row label="Country Locale">{localization.locale}</Row>
-            <Row label="Date Format">{localization.datePattern ?? "-"}</Row>
-            <Row label="Time Format">
-              {localization.clock ? `${localization.clock} Hours` : "-"}
+            <Row label={t("access.common.role")}>
+              {roleName || translatedRoleLabel(user.role, t)}
             </Row>
-            <Row label="Time Zone">{localization.timeZone}</Row>
+            <Row label={t("access.common.profile")}>{profileName}</Row>
+            <Row label={t("access.users.fields.alias")} />
+            <Row label={t("access.users.fields.phone")} />
+            <Row label={t("access.users.fields.mobile")} />
+            <Row label={t("access.users.fields.website")} />
+            <Row label={t("access.users.fields.fax")} />
+            <Row label={t("access.users.fields.dateOfBirth")} />
           </Section>
-          <Section title="Groups">
-            <Row label="Member in">{groups.length ? groups.join(", ") : "-"}</Row>
+          <Section title={t("access.users.sections.addressInformation")}>
+            <Row label={t("access.users.fields.street")} />
+            <Row label={t("access.users.fields.city")} />
+            <Row label={t("access.users.fields.state")} />
+            <Row label={t("access.users.fields.zipCode")} />
+            <Row label={t("access.users.fields.country")} />
+          </Section>
+          <Section title={t("access.users.sections.auditInformation")}>
+            <Row label={t("access.users.fields.createdBy")} />
+            <Row label={t("access.users.fields.modifiedBy")} />
+            <Row label={t("access.users.fields.invitedBy")} />
+            <Row label={t("access.users.fields.confirmedTime")}>{user.joinedAt}</Row>
+          </Section>
+          <Section title={t("access.users.sections.localization")}>
+            <Row label={t("access.users.fields.language")}>{localization.language ?? "-"}</Row>
+            <Row label={t("access.users.fields.countryLocale")}>{localization.locale}</Row>
+            <Row label={t("access.users.fields.dateFormat")}>{localization.datePattern ?? "-"}</Row>
+            <Row label={t("access.users.fields.timeFormat")}>
+              {localization.clock ? t("access.users.hours", { clock: localization.clock }) : "-"}
+            </Row>
+            <Row label={t("access.users.fields.timeZone")}>{localization.timeZone}</Row>
+          </Section>
+          <Section title={t("access.users.sections.groups")}>
+            <Row label={t("access.users.fields.memberIn")}>
+              {groups.length ? groups.join(", ") : "-"}
+            </Row>
           </Section>
         </div>
       ) : null}

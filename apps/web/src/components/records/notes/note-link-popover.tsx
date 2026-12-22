@@ -3,6 +3,7 @@
 import { type KeyboardEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface NoteLinkPopoverProps {
   initialText?: string;
@@ -32,6 +33,7 @@ export function normalizeNoteLinkHref(input: string): string | null {
 }
 
 export function NoteLinkPopover({ initialText = "", onInsert, onClose }: NoteLinkPopoverProps) {
+  const t = useUiTranslations();
   const [url, setUrl] = useState("");
   const [text, setText] = useState(initialText);
   const [invalid, setInvalid] = useState(false);
@@ -59,7 +61,7 @@ export function NoteLinkPopover({ initialText = "", onInsert, onClose }: NoteLin
     // biome-ignore lint/a11y/noStaticElementInteractions: key handling for the whole popover body
     <div className="flex w-72 flex-col gap-3 p-3" onKeyDown={onKeyDown}>
       <TextField
-        label="URL"
+        label={t("recordUi.notes.url")}
         value={url}
         onChange={(value) => {
           setUrl(value);
@@ -67,16 +69,16 @@ export function NoteLinkPopover({ initialText = "", onInsert, onClose }: NoteLin
         }}
         isRequired
         isInvalid={invalid}
-        errorMessage="Please enter a valid URL."
+        errorMessage={t("recordUi.attachments.invalidUrl")}
         autoFocus
       />
-      <TextField label="Text" value={text} onChange={setText} />
+      <TextField label={t("recordUi.notes.text")} value={text} onChange={setText} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" size="record" onPress={onClose}>
-          Cancel
+          {t("common.actions.cancel")}
         </Button>
         <Button variant="primary" size="record" onPress={submit}>
-          Insert
+          {t("recordUi.notes.insert")}
         </Button>
       </div>
     </div>

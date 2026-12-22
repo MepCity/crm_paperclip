@@ -52,7 +52,7 @@ export function DetailsCard({
   return (
     <section
       className={`detail-card detail-details-card${railLayout === "hidden" ? " detail-details-card--rail-hidden" : ""}${activity ? " detail-details-card--activity" : ""}`}
-      aria-label="Details card"
+      aria-label={t("recordUi.detail.detailsCard")}
       data-detail-rail={railLayout}
     >
       <button

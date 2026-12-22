@@ -363,7 +363,7 @@ describe("LayoutEditor Component", () => {
       status: 400,
       json: async () => ({
         code: "INVALID_DATA",
-        details: { refusals: [{ code: "required_unplaced" }] },
+        message: "A required field has to be in a section of the layout.",
       }),
     });
     vi.stubGlobal("fetch", fetchMock);

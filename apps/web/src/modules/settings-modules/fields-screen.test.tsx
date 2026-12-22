@@ -123,7 +123,10 @@ describe("FieldsScreen", () => {
         "fetch",
         vi.fn(async () =>
           Response.json(
-            { code: "INVALID_DATA", details: { refusals: [{ code: "required_unplaced" }] } },
+            {
+              code: "INVALID_DATA",
+              message: "A required field has to be in a section of the layout.",
+            },
             { status: 400 },
           ),
         ),
@@ -138,15 +141,11 @@ describe("FieldsScreen", () => {
     });
 
     it("says a refusal in the user's language", async () => {
-      const refusals = [
-        { code: "option_in_use", values: { option: "Kuzey" } },
-        { code: "new_one" },
-      ];
+      // The server words the reason; the page shows it as it comes.
+      const message = 'Kayıtlar hâlâ "Kuzey" seçeneğini kullanıyor.';
       vi.stubGlobal(
         "fetch",
-        vi.fn(async () =>
-          Response.json({ code: "INVALID_DATA", details: { refusals } }, { status: 400 }),
-        ),
+        vi.fn(async () => Response.json({ code: "INVALID_DATA", message }, { status: 400 })),
       );
       render(
         <LanguageProvider language="tr">
@@ -156,9 +155,7 @@ describe("FieldsScreen", () => {
       await userEvent.click(screen.getByRole("button", { name: "Custom A alanını düzenle" }));
       await userEvent.type(screen.getByLabelText("Alan etiketi"), " X");
       await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
-      expect(screen.getByRole("alert").textContent).toBe(
-        'Kayıtlar hâlâ "Kuzey" seçeneğini kullanıyor.',
-      );
+      expect(screen.getByRole("alert").textContent).toBe(message);
     });
 
     it("adds a pick list and a decimal in Turkish, with ordered options and a default", async () => {
@@ -200,8 +197,7 @@ describe("FieldsScreen", () => {
     it("warns what a deletion does, keeps the dialog on a refusal and restores", async () => {
       const refused = {
         code: "INVALID_DATA",
-        message: "Check the highlighted fields.",
-        details: { refusals: [{ code: "used_by_views", values: { views: "North" } }] },
+        message: "Used by these views: North.",
       };
       const fetchMock = vi
         .fn(async () => Response.json({ revision: "r2" }))

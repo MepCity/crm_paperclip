@@ -298,7 +298,8 @@
     "closedCalls": "Kapalı Aramalar",
     "favoriteViews": "Favoriler",
     "sharedWithMe": "Benimle Paylaşılanlar",
-    "otherUsersViews": "Diğer Kullanıcıların Görünümleri"
+    "otherUsersViews": "Diğer Kullanıcıların Görünümleri",
+    "organizeDetails": "{module} Detaylarını Düzenle"
   },
   "calls": {
     "schedule": "Çağrı zamanla",

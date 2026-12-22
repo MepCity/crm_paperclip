@@ -8,6 +8,7 @@ import type {
   RecordData,
 } from "@crm/core/records";
 import { useId, useRef, useState } from "react";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -69,6 +70,7 @@ export function QuickCreateDialog({
   onCancel: () => void;
 }) {
   const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
   const metadata = useMetadataDisplayAdapter().adaptModule(rawMetadata);
   const fields = quickCreateFields(metadata);
   const { timeZone } = useFormat();
@@ -87,12 +89,7 @@ export function QuickCreateDialog({
 
   const save = async () => {
     if (saving.current) return;
-    const invalid = validateRecordForm(
-      fields,
-      values,
-      (field) => field.label,
-      (label) => t("records.form.fieldRequired", { field: label }),
-    );
+    const invalid = validateRecordForm(fields, values, (field) => field.label, validationTexts);
     setErrors(invalid);
     setBanner(null);
     if (Object.keys(invalid).length) return;

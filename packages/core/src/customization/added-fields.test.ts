@@ -63,7 +63,7 @@ describe("refusing a change of a definition", () => {
     );
   };
 
-  it("names the reason as a code the client can translate", async () => {
+  it("names the reason by a key the web layer translates", async () => {
     await addTestFields(org, "Leads");
     for (const Last_Name of ["One", "Two"])
       await service.create("Leads", {
@@ -73,15 +73,16 @@ describe("refusing a change of a definition", () => {
         Line: "+90 212 000 00 00",
         Choice: "a",
       });
-    const refused = (code: string, values?: object) => ({
+    const refused = (messageKey: string, messageValues?: object) => ({
       code: "validation",
-      refusals: [values ? { code, values } : { code }],
+      messageKey,
+      ...(messageValues ? { messageValues } : {}),
     });
     // Repeated values are a reason, not a stale page that a refresh would cure.
-    await expect(patch("Line", { unique: true })).rejects.toMatchObject(refused("stored_repeated"));
+    await expect(patch("Line", { unique: true })).rejects.toMatchObject(refused("storedRepeated"));
     await expect(
       patch("Choice", { picklist: [{ displayValue: "b", storedValue: "b" }] }),
-    ).rejects.toMatchObject(refused("option_in_use", { option: "a" }));
+    ).rejects.toMatchObject(refused("optionInUse", { option: "a" }));
     await expect(patch("Choice", { picklist: [] })).rejects.toMatchObject({ code: "validation" });
     await service.createView("Leads", {
       name: "By line",
@@ -91,7 +92,7 @@ describe("refusing a change of a definition", () => {
       sharing: { access: "only_me", userIds: [], roleIds: [] },
     });
     await expect(retireTestField(org, "Leads", "Line")).rejects.toMatchObject(
-      refused("used_by_views", { views: "By line" }),
+      refused("usedByViews", { views: "By line" }),
     );
     await expect(
       service.createView("Leads", {
@@ -102,11 +103,11 @@ describe("refusing a change of a definition", () => {
         sharing: { access: "selected", userIds: [], roleIds: [] },
       }),
     ).rejects.toMatchObject({
-      refusals: [
-        { code: "view_name_taken" },
-        { code: "view_columns_missing" },
-        { code: "view_sharing_missing" },
-      ],
+      fieldErrorTexts: {
+        name: [{ key: "viewNameTaken" }],
+        columns: [{ key: "viewColumnsMissing" }],
+        sharing: [{ key: "viewSharingMissing" }],
+      },
     });
   });
 });

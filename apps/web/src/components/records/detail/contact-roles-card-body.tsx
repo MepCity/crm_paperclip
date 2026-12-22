@@ -1,10 +1,12 @@
 "use client";
 
 import type { Criteria, FieldValue, ModuleRecordReference, RecordId } from "@crm/core/records";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useViews } from "@/lib/api/client/hooks";
+import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
 
@@ -28,7 +30,7 @@ function text(value: FieldValue | undefined): string {
   return typeof value === "string" ? value : "";
 }
 
-function EmptyState({ children }: { children: string }) {
+function EmptyState({ children }: { children: ReactNode }) {
   return (
     <div data-part="empty" className="py-8 text-center text-md text-text-empty">
       {children}
@@ -41,6 +43,7 @@ export function ContactRolesCardBody({
   contactPath,
   accountPath,
 }: ContactRolesCardBodyProps) {
+  const t = useUiTranslations();
   const filter = useMemo(() => contactRolesOfDeal(dealId), [dealId]);
   const roles = useRecordList(
     "Contact_Roles",
@@ -85,21 +88,38 @@ export function ContactRolesCardBody({
   );
 
   if (roles.isLoading || (hasContacts && (contactViews.isLoading || contacts.isLoading))) {
-    return <EmptyState>Loading...</EmptyState>;
+    return (
+      <EmptyState>
+        <UiText k="records.utilities.loading" />
+      </EmptyState>
+    );
   }
   if (roles.isError || (hasContacts && (contactViews.isError || contacts.isError))) {
     return <RelatedRecordsListError />;
   }
-  if (roleRows.length === 0) return <EmptyState>No records found</EmptyState>;
+  if (roleRows.length === 0)
+    return (
+      <EmptyState>
+        <UiText k="records.chrome.noRecords" />
+      </EmptyState>
+    );
 
   return (
     <div className="overflow-x-auto py-2">
       <table className="w-full text-left text-md">
         <thead>
           <tr className="border-b border-panel-border text-text-muted">
-            {["Contact Name", "Account Name", "Phone", "Email", "Role Name"].map((label) => (
-              <th key={label} className="px-2 py-2 font-semibold text-text-strong">
-                {label}
+            {(
+              [
+                "records.print.contactName",
+                "records.print.accountName",
+                "recordUi.common.phone",
+                "recordUi.common.email",
+                "recordUi.detail.roleName",
+              ] as const
+            ).map((key) => (
+              <th key={key} className="px-2 py-2 font-semibold text-text-strong">
+                {t(key)}
               </th>
             ))}
           </tr>

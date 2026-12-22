@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import type { BinSearch } from "./contracts";
 import { SearchRows } from "./search-rows";
@@ -49,6 +50,7 @@ export function RecycleBin({
 }: RecycleBinProps) {
   const copy = useUtilityLabel();
   const t = useUiTranslations();
+  const metadata = useMetadataDisplayAdapter();
   const titleId = useId();
   const [searchOpen, setSearchOpen] = useState(
     Boolean(
@@ -185,7 +187,7 @@ export function RecycleBin({
               <tr key={row.id} className="border-b border-row-separator">
                 <td className="px-2 py-3">
                   <Checkbox
-                    label={`Select ${row.name}`}
+                    label={t("records.list.selectRow", { text: row.name })}
                     isDisabled={busy}
                     hideLabel
                     isSelected={selection.has(row.id)}
@@ -202,7 +204,11 @@ export function RecycleBin({
                   />
                 </td>
                 <td className="px-3 py-3">{row.name}</td>
-                <td className="px-3 py-3">{row.type}</td>
+                <td className="px-3 py-3">
+                  {row.type === "Notes"
+                    ? t("metadata.relatedLists.notes")
+                    : metadata.getModulePlural(row.type)}
+                </td>
                 <td className="px-3 py-3">{row.deletedBy}</td>
                 <td className="whitespace-nowrap px-3 py-3">{row.deletedTime}</td>
                 <td />

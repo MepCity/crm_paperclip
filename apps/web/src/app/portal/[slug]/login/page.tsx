@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type React from "react";
 import { useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { loginPortal } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import { portalErrorMessage } from "@/modules/external-portal/portal-messages";
 
 export default function PortalLoginPage() {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug ?? "";
   const router = useRouter();
   const { refresh } = usePortal();
+  const t = useUiTranslations();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,7 +30,7 @@ export default function PortalLoginPage() {
       await refresh();
       router.push(`/portal/${encodeURIComponent(slug)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid email or password.");
+      setError(portalErrorMessage(err, t, "publicPages.portal.errors.invalidCredentials"));
     } finally {
       setSubmitting(false);
     }
@@ -36,9 +39,11 @@ export default function PortalLoginPage() {
   return (
     <div className="mx-auto mt-12 max-w-md">
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-sm">
-        <h1 className="mb-2 text-2xl font-bold text-[var(--color-text)]">Sign In</h1>
+        <h1 className="mb-2 text-2xl font-bold text-[var(--color-text)]">
+          {t("publicPages.portal.login.title")}
+        </h1>
         <p className="mb-6 text-sm text-[var(--color-text-muted)]">
-          Access your customer portal to view and manage your records.
+          {t("publicPages.portal.login.intro")}
         </p>
 
         {error && (
@@ -56,7 +61,7 @@ export default function PortalLoginPage() {
               htmlFor="portal-login-email"
               className="block text-xs font-semibold text-[var(--color-text)]"
             >
-              Email Address
+              {t("publicPages.portal.login.email")}
             </label>
             <input
               id="portal-login-email"
@@ -66,7 +71,7 @@ export default function PortalLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-              placeholder="you@example.com"
+              placeholder={t("publicPages.portal.login.emailPlaceholder")}
             />
           </div>
 
@@ -76,14 +81,14 @@ export default function PortalLoginPage() {
                 htmlFor="portal-login-password"
                 className="block text-xs font-semibold text-[var(--color-text)]"
               >
-                Password
+                {t("publicPages.portal.login.password")}
               </label>
               <Link
                 href={`/portal/${encodeURIComponent(slug)}/reset`}
                 className="text-xs text-[var(--color-primary)] hover:underline"
                 data-testid="portal-forgot-password-link"
               >
-                Forgot password?
+                {t("publicPages.portal.login.forgotPassword")}
               </Link>
             </div>
             <input
@@ -103,7 +108,9 @@ export default function PortalLoginPage() {
             data-testid="portal-login-submit"
             className="w-full rounded bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
           >
-            {submitting ? "Signing in..." : "Sign In"}
+            {submitting
+              ? t("publicPages.portal.login.submitting")
+              : t("publicPages.portal.login.submit")}
           </button>
         </form>
       </div>

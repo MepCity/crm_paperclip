@@ -36,6 +36,7 @@ import { TableRadio, TableRadioGroup } from "@/components/ui/table-radio";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModulePermission } from "@/lib/access";
 import {
   type ClientRecordService,
@@ -189,9 +190,16 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   };
 
   const screenDef = resolveModuleScreenByApiName(module);
-  const singularLabel = screenDef?.singularLabel ?? metadata?.singularLabel ?? module;
-  const pluralLabel = screenDef?.pluralLabel ?? metadata?.pluralLabel ?? module;
-  const dialogTitle = title ?? `Choose ${singularLabel}`;
+  const adapter = useMetadataDisplayAdapter();
+  const singularLabel = adapter.getModuleSingular(
+    module,
+    screenDef?.singularLabel ?? metadata?.singularLabel ?? module,
+  );
+  const pluralLabel = adapter.getModulePlural(
+    module,
+    screenDef?.pluralLabel ?? metadata?.pluralLabel ?? module,
+  );
+  const dialogTitle = title ?? t("recordUi.picker.choose", { module: singularLabel });
 
   // 1. Load module metadata and views
   useEffect(() => {
@@ -294,7 +302,9 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   );
 
   const nameColLabel =
-    fieldMap.get(linkField)?.label ?? screenDef?.list.linkFieldLabel ?? `${singularLabel} Name`;
+    fieldMap.get(linkField)?.label ??
+    screenDef?.list.linkFieldLabel ??
+    t("recordUi.picker.nameColumn", { module: singularLabel });
 
   const defaultColumnNames = (defaultView?.columns ?? [])
     .filter((colName) => colName !== linkField && colName !== "id")
@@ -360,12 +370,12 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
 
   /** The observed picker names its search field after the record column and shows no summary. */
   const effectiveSearchLabel = observed
-    ? (searchLabel ?? `Search by ${nameColLabel}`)
-    : (searchLabel ?? "Search");
+    ? (searchLabel ?? t("recordUi.picker.searchBy", { column: nameColLabel }))
+    : (searchLabel ?? t("records.chrome.search"));
   const effectiveSearchPlaceholder = observed
     ? effectiveSearchLabel
-    : (searchPlaceholder ?? `Search ${pluralLabel}`);
-  const newRecordLabel = `New ${singularLabel}`;
+    : (searchPlaceholder ?? t("records.links.search", { title: pluralLabel }));
+  const newRecordLabel = t("recordUi.picker.newRecord", { module: singularLabel });
   const canCreate =
     mayCreate && clientService !== null && metadata !== null && canQuickCreate(metadata);
   const created = (record: RecordData) => {
@@ -482,7 +492,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           <th scope="col" className="select-user-th-radio">
             {multiple ? (
               <Checkbox
-                label="Select all on this page"
+                label={t("recordUi.picker.selectAllOnPage")}
                 hideLabel
                 isDisabled={loading || isSubmitting || records.length === 0}
                 isSelected={records.length > 0 && records.every((r) => selected.has(r.id))}
@@ -516,7 +526,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
                 />
               </Button>
             ) : (
-              <span className="sr-only">Select</span>
+              <span className="sr-only">{t("records.utilities.select")}</span>
             )}
           </th>
           <th scope="col" className="select-user-th-name">
@@ -571,7 +581,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
         {rowCount === 0 && !loading && (
           <tr>
             <td colSpan={otherCols.length + 2} className="px-6 py-4 text-center text-text-muted">
-              {loadError ?? "No records found."}
+              {loadError ?? t("records.lookup.noResults")}
             </td>
           </tr>
         )}
@@ -620,7 +630,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
                   )}
                   {observed && col.field?.dataType === "phone" && record.fields[col.key] ? (
                     <Button
-                      aria-label="Phone"
+                      aria-label={t("recordUi.common.phone")}
                       variant="icon"
                       size="compact"
                       laterModule="M5"
@@ -682,7 +692,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       </h2>
       {observed ? (
         <Button
-          aria-label="Close"
+          aria-label={t("common.actions.close")}
           variant="icon"
           size="compact"
           className="select-record-close"
@@ -695,7 +705,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       {modules && modules.length > 1 ? (
         <div className="select-record-module-choice">
           <RecordChoice
-            label="Module"
+            label={t("records.utilities.module")}
             hideLabel
             value={module}
             onChange={(next) => {
@@ -707,7 +717,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             }}
             options={modules.map((m) => ({
               value: m,
-              label: resolveModuleScreenByApiName(m)?.pluralLabel ?? m,
+              label: adapter.getModulePlural(m, resolveModuleScreenByApiName(m)?.pluralLabel ?? m),
             }))}
           />
         </div>
@@ -733,10 +743,12 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
         {observed ? null : (
           <div className="select-user-summary" aria-live="polite">
             {multiple ? (
-              <span>{selected.size} selected</span>
+              <span>{t("records.participants.selected", { count: selected.size })}</span>
             ) : (
               <>
-                <span className="select-user-summary-label">Selected {singularLabel}:</span>
+                <span className="select-user-summary-label">
+                  {t("recordUi.picker.selectedRecord", { module: singularLabel })}
+                </span>
                 <div className="select-record-summary-icon" aria-hidden>
                   <Icons.recordLookup module={module} className="h-4 w-4" />
                 </div>
@@ -843,7 +855,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
         {observed ? (
           <div className="select-record-pagination-icons">
             <Button
-              aria-label="Previous"
+              aria-label={t("records.list.previous")}
               variant="icon"
               size="compact"
               isDisabled={page <= 1}
@@ -855,7 +867,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
               />
             </Button>
             <Button
-              aria-label="Next"
+              aria-label={t("records.list.next")}
               variant="icon"
               size="compact"
               isDisabled={!moreRecords}
@@ -869,7 +881,11 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           </div>
         ) : (
           <>
-            <span>{totalCount !== null ? `Total Records: ${totalCount}` : `Page ${page}`}</span>
+            <span>
+              {totalCount !== null
+                ? t("recordUi.picker.totalRecords", { count: totalCount })
+                : t("records.utilities.binPage", { page })}
+            </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
@@ -877,16 +893,16 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
                 isDisabled={page <= 1}
                 onPress={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Previous
+                {t("records.list.previous")}
               </Button>
-              <span className="text-sm">Page {page}</span>
+              <span className="text-sm">{t("records.utilities.binPage", { page })}</span>
               <Button
                 variant="secondary"
                 size="sm"
                 isDisabled={!moreRecords}
                 onPress={() => setPage((p) => p + 1)}
               >
-                Next
+                {t("records.list.next")}
               </Button>
             </div>
           </>

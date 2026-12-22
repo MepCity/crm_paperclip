@@ -2,12 +2,16 @@ import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/reco
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
+import { englishCrm } from "../leads/crm-i18n";
 
 function visible(field: FieldDefinition, record: RecordData) {
   return field.views.view && Object.hasOwn(record.fields, field.apiName);
 }
+/** The shared detail screen translates this English field label through the metadata names. */
 function label(field: FieldDefinition): FieldDefinition {
-  return field.apiName === "Full_Name" ? { ...field, label: "Contact Name" } : field;
+  return field.apiName === "Full_Name"
+    ? { ...field, label: englishCrm("metadata.fields.Contact_Name") }
+    : field;
 }
 export function buildContactsBusinessCardFields(
   module: ModuleMetadata,

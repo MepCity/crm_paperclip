@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { comparisonFields, isMergeValueSelectable, valuesConflict } from "./merge-field-selection";
 
 export interface MergeComparisonProps {
@@ -39,6 +40,7 @@ export function MergeComparison({
   onSelectAllFromRecord,
   onConflictsOnlyChange,
 }: MergeComparisonProps) {
+  const t = useUiTranslations();
   const rows = useMemo(() => comparisonFields(fields, records), [fields, records]);
   const visibleRows = conflictsOnly
     ? rows.filter((field) =>
@@ -50,7 +52,7 @@ export function MergeComparison({
     <div className="merge-comparison flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex items-center justify-end gap-2">
         <Checkbox
-          label="Show Conflicts Only"
+          label={t("recordTools.merge.showConflictsOnly")}
           isSelected={conflictsOnly}
           onChange={onConflictsOnlyChange}
         />
@@ -63,10 +65,13 @@ export function MergeComparison({
                 scope="col"
                 className="sticky left-0 z-10 bg-surface-muted px-4 py-3 text-left font-semibold text-text"
               >
-                Field
+                {t("recordTools.merge.field")}
               </th>
               {records.map((record, index) => {
-                const title = String(record.fields[displayNameField] ?? `Record ${index + 1}`);
+                const title = String(
+                  record.fields[displayNameField] ??
+                    t("recordTools.merge.recordNumber", { index: index + 1 }),
+                );
                 return (
                   <th
                     key={record.id}
@@ -80,7 +85,7 @@ export function MergeComparison({
                           name="merge-master"
                           checked={masterId === record.id}
                           onChange={() => onMasterChange(record.id)}
-                          aria-label={`Record ${index + 1}`}
+                          aria-label={t("recordTools.merge.recordNumber", { index: index + 1 })}
                         />
                         <span>{title}</span>
                       </label>
@@ -90,7 +95,7 @@ export function MergeComparison({
                         className="text-primary hover:underline"
                         onPress={() => onSelectAllFromRecord(record.id)}
                       >
-                        Select All
+                        {t("recordTools.merge.selectAll")}
                       </Link>
                     </div>
                   </th>
@@ -124,7 +129,9 @@ export function MergeComparison({
                               name={`merge-field-${field.apiName}`}
                               checked={checked}
                               onChange={() => onFieldChoiceChange(field.apiName, record.id)}
-                              aria-label={`${field.label} value choice`}
+                              aria-label={t("recordTools.merge.valueChoice", {
+                                field: field.label,
+                              })}
                             />
                           ) : (
                             <span className="w-4 shrink-0" aria-hidden="true" />
@@ -146,7 +153,7 @@ export function MergeComparison({
         </table>
       </div>
       {conflictsOnly && visibleRows.length === 0 ? (
-        <p className="text-sm text-text-muted">No conflicting fields.</p>
+        <p className="text-sm text-text-muted">{t("recordTools.merge.noConflicts")}</p>
       ) : null}
     </div>
   );
@@ -163,21 +170,23 @@ export function MergeComparisonHeaderActions({
   mergeDisabled?: boolean;
   busy?: boolean;
 }) {
+  const t = useUiTranslations();
   return (
     <div className="flex items-center gap-2">
       <Button variant="secondary" onPress={onCancel}>
-        Cancel
+        {t("common.actions.cancel")}
       </Button>
       <Button variant="primary" onPress={onMerge} isDisabled={mergeDisabled || busy}>
-        Merge
+        {t("recordTools.merge.merge")}
       </Button>
     </div>
   );
 }
 
 export function MergeComparisonInfoButton() {
+  const t = useUiTranslations();
   return (
-    <Button variant="icon" size="compact" aria-label="Merge information">
+    <Button variant="icon" size="compact" aria-label={t("recordTools.merge.info")}>
       <Icons.info aria-hidden className="size-4" />
     </Button>
   );

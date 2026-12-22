@@ -5,6 +5,8 @@ import type { HistorySource, RecordHistoryEvent, RecordHistoryQuery } from "@crm
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
+import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { createHttpRecordService } from "@/lib/api/client/http-record-service";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
@@ -28,47 +30,70 @@ const SOURCES: Partial<Record<string, HistorySource>> = {
   import: "import",
   workflow: "automation",
 };
-const RECORD_LABELS: Record<string, string> = {
-  Leads: "Lead",
-  Contacts: "Contact",
-  Accounts: "Account",
-  Deals: "Deal",
-  Tasks: "Task",
-  Events: "Meeting",
-  Calls: "Call",
-  Campaigns: "Campaign",
-  Cases: "Case",
-  Solutions: "Solution",
-  Products: "Product",
-  Quotes: "Quote",
-  Invoices: "Invoice",
-};
+/** Subject modules named by their singular in history titles; others keep the API name. */
+const RECORD_LABEL_MODULES = new Set([
+  "Leads",
+  "Contacts",
+  "Accounts",
+  "Deals",
+  "Tasks",
+  "Events",
+  "Calls",
+  "Campaigns",
+  "Cases",
+  "Solutions",
+  "Products",
+  "Quotes",
+  "Invoices",
+]);
+type Translate = (key: MessageKey, values?: MessageValues) => string;
+const englishTranslate: Translate = translator("en");
 
 export function historyEventToTimeline(
   event: RecordHistoryEvent,
   format: FormatOptions,
+  t: Translate = englishTranslate,
 ): TimelineEvent {
-  const label = RECORD_LABELS[event.subject.module] ?? event.subject.module;
+  const module = event.subject.module;
+  const label = RECORD_LABEL_MODULES.has(module)
+    ? t(`metadata.modules.${module}.singular` as MessageKey)
+    : module;
   const detail = (key: string) =>
     typeof event.payload?.[key] === "string" ? (event.payload[key] as string) : "";
   const name = event.subject.name ?? "";
   const changeLines = event.changes.map((change) => ({
     key: change.apiName,
-    text: `${change.label} changed from ${changeText(change, "old", format) ?? "—"} to ${changeText(change, "new", format) ?? "—"}`,
+    text: t("recordUi.history.changed", {
+      field: change.label,
+      old: changeText(change, "old", format) ?? "—",
+      new: changeText(change, "new", format) ?? "—",
+    }),
   }));
   const webform = detail("webform");
+  const named = (plain: MessageKey, withName: MessageKey) =>
+    name ? t(withName, { label, name }) : t(plain, { label });
   const titles: Record<RecordHistoryEvent["kind"], string> = {
-    record_created: webform ? `${label} created from web form: ${webform}` : `${label} created`,
-    fields_updated: changeLines[0]?.text ?? `${label} updated`,
-    record_deleted: `${label} deleted`,
-    record_restored: `${label} restored`,
-    record_converted: `${label} converted`,
-    records_merged: webform ? `Web form submission merged: ${webform}` : `${label} merged`,
-    related_record_added: `${label} added${name ? `: ${name}` : ""}`,
-    related_record_removed: `${label} removed${name ? `: ${name}` : ""}`,
-    note_added: name ? `Note added: ${name}` : "Note added",
-    attachment_added: `Attachment added${name ? `: ${name}` : ""}`,
-    attachment_deleted: `Attachment deleted${name ? `: ${name}` : ""}`,
+    record_created: webform
+      ? t("recordUi.history.createdFromWebform", { label, webform })
+      : t("recordUi.history.created", { label }),
+    fields_updated: changeLines[0]?.text ?? t("recordUi.history.updated", { label }),
+    record_deleted: t("recordUi.history.deleted", { label }),
+    record_restored: t("recordUi.history.restored", { label }),
+    record_converted: t("recordUi.history.converted", { label }),
+    records_merged: webform
+      ? t("recordUi.history.webformMerged", { webform })
+      : t("recordUi.history.merged", { label }),
+    related_record_added: named("recordUi.history.added", "recordUi.history.addedNamed"),
+    related_record_removed: named("recordUi.history.removed", "recordUi.history.removedNamed"),
+    note_added: named("recordUi.history.noteAdded", "recordUi.history.noteAddedNamed"),
+    attachment_added: named(
+      "recordUi.history.attachmentAdded",
+      "recordUi.history.attachmentAddedNamed",
+    ),
+    attachment_deleted: named(
+      "recordUi.history.attachmentDeleted",
+      "recordUi.history.attachmentDeletedNamed",
+    ),
   };
   return {
     id: event.id,
@@ -94,6 +119,7 @@ export function RecordTimelineHistory({
   recordId,
   ...props
 }: Omit<TimelineHistoryProps, "events"> & { module: string; recordId: string }) {
+  const t = useUiTranslations();
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   const http = useMemo(() => createHttpRecordService({ orgSlug }), [orgSlug]);
@@ -133,7 +159,9 @@ export function RecordTimelineHistory({
   return (
     <TimelineHistory
       {...props}
-      events={emptySource ? [] : server.map((event) => historyEventToTimeline(event, props.format))}
+      events={
+        emptySource ? [] : server.map((event) => historyEventToTimeline(event, props.format, t))
+      }
       serverFiltered
       onApply={apply}
       loading={!emptySource && history.isPending}

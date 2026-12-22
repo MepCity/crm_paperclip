@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import type { MessageKey, MessageValues } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 
@@ -38,8 +40,8 @@ export function addPendingFiles(
   return { files: next, overBudget: false };
 }
 
-export function notifyOverBudget() {
-  toast({ variant: "danger", title: NOTE_ATTACH_BUDGET_MESSAGE });
+export function notifyOverBudget(t: (key: MessageKey, values?: MessageValues) => string) {
+  toast({ variant: "danger", title: t("recordUi.notes.attachBudget") });
 }
 
 export function PendingFileChips({
@@ -49,6 +51,7 @@ export function PendingFileChips({
   files: readonly File[];
   onRemove: (index: number) => void;
 }) {
+  const t = useUiTranslations();
   if (files.length === 0) return null;
   return (
     <ul data-testid="note-pending-files" className="flex flex-wrap gap-2">
@@ -63,7 +66,7 @@ export function PendingFileChips({
           <Button
             variant="icon"
             size="sm"
-            aria-label={`Remove ${file.name}`}
+            aria-label={t("recordUi.notes.removeFile", { name: file.name })}
             onPress={() => onRemove(index)}
           >
             <X className="size-3" aria-hidden="true" />
@@ -126,13 +129,13 @@ export function useUploadNoteAttachments() {
   };
 }
 
-async function download(orgSlug: string, noteId: string, item: NoteAttachment) {
+async function download(orgSlug: string, noteId: string, item: NoteAttachment, failed: string) {
   const response = await fetch(attachmentPath(noteId, item.id), {
     credentials: "same-origin",
     headers: { [CRM_ORG_HEADER]: orgSlug },
   });
   if (!response.ok) {
-    toast({ variant: "danger", title: "Unable to download the file." });
+    toast({ variant: "danger", title: failed });
     return;
   }
   const url = URL.createObjectURL(await response.blob());
@@ -152,6 +155,7 @@ export function NoteAttachmentList({
   editable?: boolean;
   uploadError?: string | null;
 }) {
+  const t = useUiTranslations();
   const orgSlug = useOrgSlug();
   const queryClient = useQueryClient();
   const query = useNoteAttachments(noteId);
@@ -159,7 +163,7 @@ export function NoteAttachmentList({
     mutationFn: (attachmentId: string) =>
       apiFetch(orgSlug, attachmentPath(noteId, attachmentId), { method: "DELETE" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: attachmentsKey(orgSlug, noteId) }),
-    onError: () => toast({ variant: "danger", title: "Unable to delete the attachment." }),
+    onError: () => toast({ variant: "danger", title: t("recordUi.notes.deleteAttachmentFailed") }),
   });
   const items = query.data ?? [];
   if (items.length === 0 && !uploadError) return null;
@@ -167,7 +171,11 @@ export function NoteAttachmentList({
     <div data-testid="note-attachments" className="flex flex-col gap-1 text-sm">
       {items.map((item) => (
         <div key={item.id} className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onPress={() => download(orgSlug, noteId, item)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onPress={() => download(orgSlug, noteId, item, t("recordUi.notes.downloadFailed"))}
+          >
             {item.fileName}
           </Button>
           <span className="text-text-muted">{formatFileSize(item.size)}</span>
@@ -175,7 +183,7 @@ export function NoteAttachmentList({
             <Button
               variant="icon"
               size="sm"
-              aria-label={`Delete ${item.fileName}`}
+              aria-label={t("recordUi.attachments.deleteNamed", { name: item.fileName })}
               isDisabled={remove.isPending}
               onPress={() => remove.mutate(item.id)}
             >

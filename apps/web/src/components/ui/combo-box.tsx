@@ -27,6 +27,7 @@ import {
   Popover,
   Text,
 } from "react-aria-components";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { Icons } from "./icon";
 import { Spinner } from "./spinner";
 
@@ -87,6 +88,7 @@ export function ComboBox<T extends object>({
   children,
   ...props
 }: ComboBoxProps<T>) {
+  const t = useUiTranslations();
   const isAsync = loadOptions !== undefined;
   const [selected, setSelected] = useState(() => {
     if (defaultSelectedItem) return defaultSelectedItem;
@@ -265,17 +267,17 @@ export function ComboBox<T extends object>({
             {isLoading && (
               <div role="status" className={styles.status}>
                 <Spinner className="h-4 w-4" aria-hidden />
-                Loading
+                {t("common.loading")}
               </div>
             )}
             {showLoadError && (
               <div role="status" className={styles.status}>
-                Unable to load results. Please try again.
+                {t("work.ui.loadError")}
               </div>
             )}
             {showNoResults && (
               <div role="status" className={styles.status}>
-                No results
+                {t("work.ui.noResults")}
               </div>
             )}
             <ListBox items={isAsync ? loaded : items} className={styles.listbox}>

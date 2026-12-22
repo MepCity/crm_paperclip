@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useRecordLabel } from "@/i18n/record-labels";
 
 export type AttachSource = "upload" | "documents" | "cloud" | "link";
 
@@ -13,16 +13,15 @@ export interface AttachSourceMenuProps {
   onAttach: (source: AttachSource) => void;
 }
 
-const SOURCES: { id: AttachSource; label: string }[] = [
-  { id: "upload", label: "Upload File" },
-  { id: "documents", label: "Documents" },
-  { id: "cloud", label: "Other Cloud Drives" },
-  { id: "link", label: "Link (URL)" },
+const SOURCES: { id: AttachSource; labelKey: MessageKey }[] = [
+  { id: "upload", labelKey: "records.attachments.uploadFile" },
+  { id: "documents", labelKey: "records.attachments.documents" },
+  { id: "cloud", labelKey: "records.attachments.otherCloud" },
+  { id: "link", labelKey: "records.attachments.link" },
 ];
 
 export function AttachSourceMenu({ onAttach }: AttachSourceMenuProps) {
   const t = useUiTranslations();
-  const label = useRecordLabel();
   const [open, setOpen] = useState(false);
   const Chevron = open ? Icons.chevronUp : Icons.chevronDown;
   return (
@@ -36,13 +35,13 @@ export function AttachSourceMenu({ onAttach }: AttachSourceMenuProps) {
         <Chevron aria-hidden data-chevron={open ? "up" : "down"} className="size-3 shrink-0" />
       </Button>
       <Menu
-        aria-label="Attach source"
+        aria-label={t("recordUi.attachments.attachSource")}
         placement="bottom start"
         onAction={(key) => onAttach(String(key) as AttachSource)}
       >
         {SOURCES.map((s) => (
           <MenuItem key={s.id} id={s.id}>
-            {label(s.label)}
+            {t(s.labelKey)}
           </MenuItem>
         ))}
       </Menu>

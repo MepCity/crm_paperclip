@@ -19,7 +19,6 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { refusalText } from "@/i18n/refusals";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { fieldSections, withFieldPlaced } from "./fields-api";
 import { useFieldDialog } from "./fields-editor";
@@ -120,7 +119,7 @@ export function LayoutEditor({
       setSuccess(text("saved"));
       onSaved?.(layout, result.revision);
     } else {
-      setError({ message: refusalText(t, result.refusals), stale: result.stale });
+      setError({ message: result.message, stale: result.stale });
     }
   }
 

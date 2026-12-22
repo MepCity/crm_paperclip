@@ -1,3 +1,4 @@
+import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import type { RelatedListDefinition, RelatedListRailChromeDefinition } from "../types";
@@ -10,38 +11,40 @@ import type { RelatedListDefinition, RelatedListRailChromeDefinition } from "../
 export const solutionsRelatedListRail: RelatedListRailChromeDefinition = {
   organizeAriaLabel: "Organize Solutions Details",
   linksGroup: {
-    title: "Links",
-    addLink: { id: "add-link", label: "Add Link", moduleKey: "M11" },
+    title: english.metadata.relatedLists.links,
+    addLink: { id: "add-link", label: english.metadata.relatedLists.addLink, moduleKey: "M11" },
   },
 };
 
 export const solutionsRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "connected-records",
-    title: "Connected Records",
+    title: english.metadata.relatedLists.connectedRecords,
     moduleKey: "P3",
     order: 1,
     targetId: "related-list-connected-records",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "notes",
     renderBody: notesCardBody("Solutions"),
-    title: "Notes",
+    title: english.metadata.relatedLists.notes,
     moduleKey: "M2",
     order: 2,
     targetId: "related-list-notes",
-    railAction: { id: "notes-add", label: "Add", onAction: openNotesComposer },
-    emptyStateText: "No records found",
+    railAction: { id: "notes-add", label: english.common.actions.add, onAction: openNotesComposer },
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "attachments",
     renderCard: attachmentsCard("Solutions"),
-    title: "Attachments",
+    title: english.metadata.relatedLists.attachments,
     moduleKey: "M8",
     order: 3,
     targetId: "related-list-attachments",
-    upperControls: [{ id: "attach", label: "Attach", type: "split-button" }],
-    emptyStateText: "No Attachment",
+    upperControls: [
+      { id: "attach", label: english.records.attachments.attach, type: "split-button" },
+    ],
+    emptyStateText: english.records.chrome.noAttachment,
   },
 ];

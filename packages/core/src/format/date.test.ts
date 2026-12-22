@@ -303,3 +303,19 @@ it("localizes Turkish day periods while preserving explicit clock and date setti
   expect(formatNumericDateTime(instant, { ...options, clock: 24 })).toBe("15.03.2026 15:30");
   expect(formatNumericDateTime(instant, { ...options, clock: 12 })).toBe("15.03.2026 3:30 ÖS");
 });
+
+describe("month names follow the interface language", () => {
+  const turkishOrg = { locale: "tr-TR", timeZone: "UTC" };
+  it("keeps Turkish month names out of an English interface", () => {
+    expect(formatDate("2026-12-22", { ...turkishOrg, language: "en" })).toBe("Dec 22, 2026");
+    expect(formatDateTime("2026-12-22T10:00:00Z", { ...turkishOrg, language: "en" })).not.toMatch(
+      /Ara/,
+    );
+  });
+  it("uses Turkish month names in a Turkish interface for an English organization", () => {
+    expect(formatDate("2026-12-22", { locale: "en-US", timeZone: "UTC", language: "tr" })).toMatch(
+      /Ara/,
+    );
+    expect(formatDate("2026-12-22", { ...turkishOrg, language: "tr" })).toBe("22 Ara 2026");
+  });
+});

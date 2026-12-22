@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { Translate } from "@/components/auth/validation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -20,7 +21,7 @@ export function UserMenu({
   onSignOut = signOut,
 }: {
   user: ShellUser;
-  onSignOut?: () => Promise<AuthResult>;
+  onSignOut?: (t: Translate) => Promise<AuthResult>;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -38,7 +39,7 @@ export function UserMenu({
     setPending(true);
     setError(undefined);
     try {
-      const result = await onSignOut();
+      const result = await onSignOut(t);
       if (result.ok) {
         router.replace("/sign-in");
         router.refresh();

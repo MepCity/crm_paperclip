@@ -3,6 +3,7 @@
 import type { ModuleApiName } from "@crm/core/records";
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { AttachDocumentDialog } from "./attach-document-dialog";
 import { AttachLinkDialog } from "./attach-link-dialog";
 import { AttachmentsCard, type AttachSource } from "./attachments-card";
@@ -21,6 +22,7 @@ export function AttachmentsCardContainer({
   parentId,
   targetId,
 }: AttachmentsCardContainerProps) {
+  const t = useUiTranslations();
   const attachments = useAttachments(parentModule, parentId);
   const [dialog, setDialog] = useState<"link" | "cloud" | "documents" | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -39,8 +41,8 @@ export function AttachmentsCardContainer({
       await attachments.attachLink(url);
       setDialog(null);
     } catch {
-      setLinkError("Could not attach the link.");
-      toast({ variant: "danger", title: "Could not attach the link." });
+      setLinkError(t("recordUi.attachments.attachLinkFailed"));
+      toast({ variant: "danger", title: t("recordUi.attachments.attachLinkFailed") });
     } finally {
       setSubmitting(false);
     }

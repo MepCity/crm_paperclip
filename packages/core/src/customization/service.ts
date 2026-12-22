@@ -6,7 +6,8 @@ import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
-import { invalid, refusal } from "./resolver";
+import { refusal } from "./refusals";
+import { invalid } from "./resolver";
 import { parse } from "./schema";
 import type { ConversionMapping, CustomizationPatch, LayoutDefinition } from "./types";
 
@@ -65,7 +66,7 @@ export class CustomizationService {
         const target = fields.get(to);
         const source = leads.get(from);
         if (!target || target.readOnly || !source || !conversionFits(source, target))
-          throw refusal(to, "This lead field does not fit.", "mapping_misfit", {
+          throw refusal(to, "This lead field does not fit.", "mappingMisfit", {
             field: target?.label ?? to,
           });
       }

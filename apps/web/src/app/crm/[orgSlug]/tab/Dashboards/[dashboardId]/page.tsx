@@ -4,7 +4,7 @@ import { canViewFeature } from "@/lib/access/settings-gate";
 import { renderDashboard } from "@/lib/dashboards/dashboard-page";
 import { requireOrgContext } from "@/lib/session";
 
-export { metadata } from "../page";
+export { generateMetadata } from "../page";
 
 export default async function DashboardPage({
   params,

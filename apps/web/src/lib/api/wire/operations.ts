@@ -1,5 +1,5 @@
 import type { CustomizationService } from "@crm/core/customization";
-import { NotFoundError } from "@crm/core/errors";
+import { errorText, NotFoundError } from "@crm/core/errors";
 import type {
   ConvertLeadInput,
   ConvertLeadResult,
@@ -407,7 +407,7 @@ export const operations = {
       const metadata = await records.getModuleProjection(moduleOf(input));
       const id = input.params?.viewId || invalid("viewId");
       const view = metadata.views.find((candidate) => candidate.id === id);
-      if (!view) throw new NotFoundError("View not found.");
+      if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
       const [shown] = await withUserStates([view], moduleOf(input), viewStates);
       return ok({ custom_views: [encodeView(shown ?? view)], revision: metadata.revision });
     },

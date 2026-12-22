@@ -10,7 +10,7 @@ import { readRecordsRequest } from "@/modules/analytics/paths";
 import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
 import { RecordsScreen } from "@/modules/analytics/records-screen";
 
-export { metadata } from "../../page";
+export { generateMetadata } from "../../page";
 
 export default async function DashboardRecordsPage({
   params,

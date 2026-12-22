@@ -29,6 +29,7 @@ import {
   DATE_MASK_PLACEHOLDER,
   displayDateToModelShape,
 } from "@/lib/records/calendar-date";
+import { renderSlots, slotValues } from "@/lib/records/message-slots";
 import {
   REMINDER_CHANNELS,
   REMINDER_OFFSETS,
@@ -190,7 +191,7 @@ export function FieldInput({
   options,
   users = [],
   onOpenPicker,
-  pickerLabel = "Open owner picker",
+  pickerLabel: pickerLabelProp,
   searchLabel,
   currencyPrefix,
   currencyInformation,
@@ -287,7 +288,11 @@ export function FieldInput({
           }
           endAction={
             field.readOnly ? (
-              <span role="img" className="record-input-end" aria-label="Locked">
+              <span
+                role="img"
+                className="record-input-end"
+                aria-label={t("recordUi.systemFilter.locked")}
+              >
                 <Icons.lock className="record-input-end-icon" aria-hidden />
               </span>
             ) : undefined
@@ -358,7 +363,11 @@ export function FieldInput({
           }
           endAction={
             field.readOnly ? (
-              <span role="img" className="record-input-end" aria-label="Locked">
+              <span
+                role="img"
+                className="record-input-end"
+                aria-label={t("recordUi.systemFilter.locked")}
+              >
                 <Icons.lock className="record-input-end-icon" aria-hidden />
               </span>
             ) : field.percent ? (
@@ -371,13 +380,13 @@ export function FieldInput({
                   slot={null}
                   variant="ghost"
                   className="record-input-end"
-                  aria-label={`${field.label} information`}
+                  aria-label={t("records.kanban.information", { label: field.label })}
                   isDisabled={disabled}
                 >
                   <Icons.recordInfo className="record-input-end-icon" aria-hidden />
                 </Button>
                 <Popover
-                  title={`${field.label} information`}
+                  title={t("records.kanban.information", { label: field.label })}
                   hideTitle
                   placement="bottom end"
                   className="max-w-xs text-md text-text"
@@ -388,8 +397,13 @@ export function FieldInput({
                   />
                   <p>{currencyHelp.text}</p>
                   <p>
-                    For example, <strong>{currencyHelp.expression}</strong> gives{" "}
-                    <strong>{currencyHelp.result}</strong>.
+                    {renderSlots(
+                      t("recordUi.form.currencyExample", slotValues("expression", "result")),
+                      {
+                        expression: <strong>{currencyHelp.expression}</strong>,
+                        result: <strong>{currencyHelp.result}</strong>,
+                      },
+                    )}
                   </p>
                 </Popover>
               </PopoverTrigger>
@@ -468,7 +482,7 @@ export function FieldInput({
           options={ownerOptions}
           searchable
           owner
-          searchLabel={searchLabel ?? t("records.form.searchUsers")}
+          searchLabel={searchLabel ?? t("records.list.searchUsers")}
           disabled={common.isDisabled}
           required={field.required}
           errorMessage={errorMessage}
@@ -479,7 +493,7 @@ export function FieldInput({
               <button
                 type="button"
                 className="record-input-end"
-                aria-label={pickerLabel}
+                aria-label={pickerLabelProp ?? t("records.list.openOwnerPicker")}
                 disabled={common.isDisabled}
                 onClick={onOpenPicker}
               >
@@ -516,7 +530,7 @@ export function FieldInput({
                 <div className="record-prefix-select">
                   <RecordChoice
                     id={`${controlId}-module`}
-                    label={`${field.label} module`}
+                    label={t("recordUi.filters.moduleOf", { label: field.label })}
                     hideLabel
                     prefix
                     value={targetModule}
@@ -541,7 +555,7 @@ export function FieldInput({
                 type="button"
                 className="record-input-end"
                 aria-label={
-                  pickerLabel !== "Open owner picker" ? pickerLabel : `Open ${field.label} lookup`
+                  pickerLabelProp ?? t("recordUi.form.openLookup", { label: field.label })
                 }
                 disabled={common.isDisabled}
                 onClick={() => {

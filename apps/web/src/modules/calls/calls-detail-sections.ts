@@ -1,6 +1,7 @@
 import type { ModuleMetadata, RecordData } from "@crm/core/records";
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
+import { english } from "@/i18n/catalogs";
 import { referenceModuleSuffix, taskRelatedToSuffix } from "@/modules/tasks/tasks-detail-sections";
 
 /** Field order for the Calls business card: Call For, Related To, Call Type, Call Status, Call Start Time. */
@@ -32,7 +33,7 @@ export function callReferenceSuffix(
 
 /** Reference label for the Who_Id field on Calls. */
 function callField<T extends { apiName: string; label: string }>(field: T): T {
-  return field.apiName === "Who_Id" ? { ...field, label: "Call For" } : field;
+  return field.apiName === "Who_Id" ? { ...field, label: english.metadata.fields.Call_For } : field;
 }
 
 function callSuffix(name: string, value: unknown): string | undefined {

@@ -1,5 +1,6 @@
 "use client";
 
+import { containsText } from "@crm/core/text";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -36,11 +37,11 @@ export function PinPickerDialog({ conversations, isOpen, onClose, onPin }: PinPi
 
   if (!isOpen) return null;
 
-  const needle = search.trim().toLowerCase();
+  const needle = search.trim();
   // Filter out already pinned conversations; show ones available to pin
   const available = conversations
     .filter((c) => !c.pinned)
-    .filter((c) => !needle || c.title.toLowerCase().includes(needle));
+    .filter((c) => !needle || containsText(c.title, needle));
 
   async function handleSelect(id: string) {
     try {

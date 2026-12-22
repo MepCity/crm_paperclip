@@ -146,7 +146,7 @@
   },
   "emails": {
     "compose": "E-posta Yaz",
-    "composeTitle": "E-posta Yaz",
+    "composeTitle": "E-posta Oluştur",
     "from": "Kimden:",
     "to": "Kime:",
     "cc": "Bilgi:",

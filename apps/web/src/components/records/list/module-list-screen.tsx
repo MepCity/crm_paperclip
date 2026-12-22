@@ -36,6 +36,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { builtInViewLabel } from "@/i18n/record-labels";
 import { moduleListPrintPath } from "@/lib/crm-paths";
+import { useCatalogText } from "@/lib/records/catalog-text";
 import {
   combineCriteriaAnd,
   firstLetterCriteria,
@@ -299,6 +300,7 @@ function ModuleListScreenLoaded({
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
+  const catalogText = useCatalogText();
   const adapter = useMetadataDisplayAdapter();
   const singularLabel = adapter.getModuleSingular(config.module, config.singularLabel);
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
@@ -799,7 +801,7 @@ function ModuleListScreenLoaded({
         navigate({ ...searchState, page: page - 1 });
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Delete failed.";
+      const message = error instanceof Error ? error.message : t("records.detail.deleteFailed");
       setDeleteError(message);
       throw error;
     }
@@ -949,7 +951,7 @@ function ModuleListScreenLoaded({
           id: "import",
           label: Object.hasOwn(english.records.transfer.importItem, config.pluralLabel)
             ? t(`records.transfer.importItem.${config.pluralLabel}` as MessageKey)
-            : `Import ${config.pluralLabel}`,
+            : t("records.transfer.title", { module: config.pluralLabel }),
           onAction: () => router.push(moduleImportPath(orgSlug, config.module)),
         },
         ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
@@ -966,7 +968,7 @@ function ModuleListScreenLoaded({
   });
   // Only rows that fit the module and the profile are drawn; `false` leaves a row out.
   const selectionActions = [
-    notAvailable("run-macro", "Run Macro"),
+    notAvailable("run-macro", t("records.chrome.runMacro")),
     !isActivity &&
       allow.createTask && {
         id: "create-task",
@@ -982,21 +984,21 @@ function ModuleListScreenLoaded({
     ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) &&
       allow.enrollCadence && {
         id: "cadences",
-        label: "Cadences",
+        label: t("metadata.relatedLists.cadences"),
         onAction: () => setEnrollCadenceOpen(true),
       },
     isPerson && {
       id: "add-to-campaigns",
-      label: "Add to Campaigns",
+      label: t("records.chrome.addCampaigns"),
       onAction: () => setCampaignsOpen(true),
     },
-    isPerson && notAvailable("print-mailing-labels", "Print Mailing Labels"),
-    notAvailable("print-using-canvas", "Print Using Canvas"),
-    !isActivity && notAvailable("mail-merge", "Mail Merge"),
+    isPerson && notAvailable("print-mailing-labels", t("recordUi.list.printMailingLabels")),
+    notAvailable("print-using-canvas", t("records.chrome.printCanvas")),
+    !isActivity && notAvailable("mail-merge", t("records.chrome.mailMerge")),
     isLeads &&
       allow.convert && {
         id: "mass-convert",
-        label: "Mass Convert",
+        label: t("records.chrome.massConvert"),
         onAction: () => setMassConvertOpen(true),
       },
     allow.delete &&
@@ -1279,8 +1281,8 @@ function ModuleListScreenLoaded({
             <RecordBoard {...boardProps} toolbar={undefined} />
           ) : config.emptyState && records.length === 0 && total === 0 && !hasActiveFilter && !searchParams.get("search") ? (
             <ModuleListEmptyState
-              heading={config.emptyState.heading}
-              text={config.emptyState.text}
+              heading={catalogText(config.emptyState.heading)}
+              text={catalogText(config.emptyState.text)}
               onCreate={() => router.push(config.paths.create(orgSlug, config.module))}
               onImport={() => router.push(moduleImportPath(orgSlug, config.module))}
             />
@@ -1320,21 +1322,25 @@ function ModuleListScreenLoaded({
                 config.zeroState && total === 0 && !hasActiveFilter && records.length === 0 ? (
                   <div data-part="zero-state" className="flex flex-col items-center justify-center p-8 text-center">
                     <p className="max-w-lg text-sm text-(--color-text-secondary) mb-6">
-                      {config.zeroState.description}
+                      {catalogText(config.zeroState.description)}
                     </p>
                     <div className="flex items-center justify-center gap-3">
                       <Link
                         href={config.paths.create(orgSlug, config.module)}
                         className="inline-flex items-center justify-center h-8 px-4 text-xs font-semibold rounded bg-(--color-brand-primary) text-(--color-brand-foreground) hover:opacity-95"
                       >
-                        {config.zeroState.createLabel ?? createLabel}
+                        {config.zeroState.createLabel
+                          ? catalogText(config.zeroState.createLabel)
+                          : createLabel}
                       </Link>
                       <Link
                         href={moduleImportPath(orgSlug, config.module)}
                         laterModule={config.zeroState.importLaterModule}
                         className="inline-flex items-center justify-center h-8 px-4 text-xs font-semibold rounded border border-(--color-panel-border) bg-(--color-surface) text-(--color-text-primary) hover:bg-(--color-surface-hover)"
                       >
-                        {config.zeroState.importLabel ?? "Import"}
+                        {config.zeroState.importLabel
+                          ? catalogText(config.zeroState.importLabel)
+                          : t("common.actions.import")}
                       </Link>
                     </div>
                   </div>

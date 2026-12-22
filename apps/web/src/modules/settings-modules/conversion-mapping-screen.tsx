@@ -7,7 +7,6 @@ import { useMemo, useState, useTransition } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { refusalText } from "@/i18n/refusals";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import {
   type ConversionTargetData,
@@ -75,7 +74,7 @@ export function ConversionMappingScreen({
     setResult(
       saved.ok
         ? { ok: true, stale: false, message: "" }
-        : { ok: false, stale: saved.stale, message: refusalText(t, saved.refusals) },
+        : { ok: false, stale: saved.stale, message: saved.message },
     );
     if (saved.ok) startRefresh(() => router.refresh());
   }

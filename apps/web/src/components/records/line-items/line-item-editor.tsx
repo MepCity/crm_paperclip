@@ -3,6 +3,8 @@
 import { productLineDefaults } from "@crm/core/records/line-items";
 import { useMemo } from "react";
 import { Icons } from "@/components/ui/icon";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import {
   emptyRow,
@@ -42,6 +44,7 @@ export function LineItemEditor({
   onHeaderChange,
 }: LineItemEditorProps) {
   const format = useFormat();
+  const t = useUiTranslations();
   const live = useMemo(() => liveTotals(rows, header, format), [rows, header, format]);
   const totals = live.totals;
 
@@ -58,6 +61,8 @@ export function LineItemEditor({
   }
   const headerDiscountError = errors.Discount ?? errors.Discount_Percentage;
   const rowError = (index: number, field: string) => errors[`[${index}].${field}`];
+  const rowLabel = (key: MessageKey, index: number) =>
+    t("recordUi.lineItems.rowField", { field: t(key), n: index + 1 });
 
   const subTotal = totals?.Sub_Total ?? null;
   const headerDiscountPreview =
@@ -73,14 +78,24 @@ export function LineItemEditor({
         <thead>
           <tr>
             <th className="line-items__col-handle" aria-hidden />
-            <th className="line-items__col-serial">Serial Number</th>
-            <th className="line-items__col-product">Product Name</th>
-            <th className="line-items__num">Quantity</th>
-            <th className="line-items__num">List Price {UNIT}</th>
-            <th className="line-items__num">Amount {UNIT}</th>
-            <th className="line-items__num">Discount {UNIT}</th>
-            <th className="line-items__num">Tax {UNIT}</th>
-            <th className="line-items__num">Total {UNIT}</th>
+            <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>
+            <th className="line-items__col-product">{t("records.print.productName")}</th>
+            <th className="line-items__num">{t("records.print.quantity")}</th>
+            <th className="line-items__num">
+              {t("records.print.listPrice")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.convert.amount")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.print.discount")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.print.tax")} {UNIT}
+            </th>
+            <th className="line-items__num">
+              {t("records.print.total")} {UNIT}
+            </th>
             <th className="line-items__col-actions" aria-hidden />
           </tr>
         </thead>
@@ -93,7 +108,7 @@ export function LineItemEditor({
                   <button
                     type="button"
                     className="line-items__reorder"
-                    aria-label={`Move row ${index + 1} up`}
+                    aria-label={t("recordUi.lineItems.moveUp", { n: index + 1 })}
                     disabled={disabled || index === 0}
                     onClick={() => move(index, -1)}
                   >
@@ -102,7 +117,7 @@ export function LineItemEditor({
                   <button
                     type="button"
                     className="line-items__reorder"
-                    aria-label={`Move row ${index + 1} down`}
+                    aria-label={t("recordUi.lineItems.moveDown", { n: index + 1 })}
                     disabled={disabled || index === rows.length - 1}
                     onClick={() => move(index, 1)}
                   >
@@ -112,7 +127,7 @@ export function LineItemEditor({
                 <td className="line-items__col-serial">{index + 1}</td>
                 <td className="line-items__col-product">
                   <ProductPicker
-                    label={`Product Name ${index + 1}`}
+                    label={rowLabel("records.print.productName", index)}
                     value={row.product}
                     disabled={disabled}
                     invalid={Boolean(rowError(index, "Product_Name"))}
@@ -140,7 +155,7 @@ export function LineItemEditor({
                     type="text"
                     inputMode="decimal"
                     className="line-items__input line-items__input--num"
-                    aria-label={`Quantity ${index + 1}`}
+                    aria-label={rowLabel("records.print.quantity", index)}
                     aria-invalid={Boolean(rowError(index, "Quantity")) || undefined}
                     disabled={disabled}
                     value={row.quantity}
@@ -157,7 +172,7 @@ export function LineItemEditor({
                     type="text"
                     inputMode="decimal"
                     className="line-items__input line-items__input--num"
-                    aria-label={`List Price ${index + 1}`}
+                    aria-label={rowLabel("records.print.listPrice", index)}
                     aria-invalid={Boolean(rowError(index, "List_Price")) || undefined}
                     disabled={disabled}
                     value={row.listPrice}
@@ -174,7 +189,7 @@ export function LineItemEditor({
                 </td>
                 <td className="line-items__num">
                   <DiscountPopup
-                    label={`Discount ${index + 1}`}
+                    label={rowLabel("records.print.discount", index)}
                     mode={row.discountMode}
                     value={row.discountValue}
                     amount={computed?.Discount ?? null}
@@ -191,7 +206,7 @@ export function LineItemEditor({
                 </td>
                 <td className="line-items__num">
                   <TaxPopup
-                    label={`Tax ${index + 1}`}
+                    label={rowLabel("records.print.tax", index)}
                     selected={row.taxes}
                     amount={computed?.Tax ?? null}
                     disabled={disabled}
@@ -205,7 +220,7 @@ export function LineItemEditor({
                   <button
                     type="button"
                     className="line-items__delete"
-                    aria-label={`Delete row ${index + 1}`}
+                    aria-label={t("recordUi.lineItems.deleteRow", { n: index + 1 })}
                     disabled={disabled}
                     onClick={() => onRowsChange(rows.filter((_, i) => i !== index))}
                   >
@@ -229,18 +244,22 @@ export function LineItemEditor({
         onClick={() => onRowsChange([...rows, emptyRow()])}
       >
         <Icons.plus aria-hidden className="line-items__add-icon" />
-        Add row
+        {t("recordUi.lineItems.addRow")}
       </button>
-      <dl className="line-items__totals" aria-label="Totals">
+      <dl className="line-items__totals" aria-label={t("recordUi.lineItems.totals")}>
         <div>
-          <dt>Sub Total {UNIT}</dt>
+          <dt>
+            {t("records.print.subTotal")} {UNIT}
+          </dt>
           <dd data-total="sub">{formatMoney(subTotal, format)}</dd>
         </div>
         <div>
-          <dt>Discount {UNIT}</dt>
+          <dt>
+            {t("records.print.discount")} {UNIT}
+          </dt>
           <dd data-total="discount">
             <DiscountPopup
-              label="Discount"
+              label={t("records.print.discount")}
               mode={header.discountMode}
               value={header.discountValue}
               amount={totals?.Discount ?? headerDiscountPreview}
@@ -257,10 +276,12 @@ export function LineItemEditor({
           </dd>
         </div>
         <div>
-          <dt>Tax {UNIT}</dt>
+          <dt>
+            {t("records.print.tax")} {UNIT}
+          </dt>
           <dd data-total="tax">
             <TaxPopup
-              label="Tax"
+              label={t("records.print.tax")}
               selected={header.taxes}
               amount={totals?.Tax ?? null}
               disabled={disabled}
@@ -269,13 +290,15 @@ export function LineItemEditor({
           </dd>
         </div>
         <div>
-          <dt>Adjustment {UNIT}</dt>
+          <dt>
+            {t("records.print.adjustment")} {UNIT}
+          </dt>
           <dd>
             <input
               type="text"
               inputMode="decimal"
               className="line-items__input line-items__input--num"
-              aria-label="Adjustment"
+              aria-label={t("records.print.adjustment")}
               aria-invalid={Boolean(errors.Adjustment) || undefined}
               disabled={disabled}
               value={header.adjustment}
@@ -289,7 +312,9 @@ export function LineItemEditor({
           </dd>
         </div>
         <div className="line-items__grand">
-          <dt>Grand Total {UNIT}</dt>
+          <dt>
+            {t("records.print.grandTotal")} {UNIT}
+          </dt>
           <dd data-total="grand">{formatMoney(totals?.Grand_Total ?? null, format)}</dd>
         </div>
       </dl>

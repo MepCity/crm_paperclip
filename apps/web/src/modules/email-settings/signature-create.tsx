@@ -10,6 +10,7 @@ import { Icons } from "@/components/ui/icon";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 /** L13–L14 establish an unsaved editor and the missing-sender branch only. */
@@ -69,20 +70,20 @@ export function SignatureCreate({ onCancel }: { onCancel: () => void }) {
             <>
               {(
                 [
-                  ["Bold", "B", "bold"],
-                  ["Italic", "I", "italic"],
-                  ["Underline", "U", "underline"],
-                  ["Strikethrough", "S", "strikeThrough"],
-                  ["Alignment", "≡", "justifyLeft"],
-                  ["Numbered list", "1.", "insertOrderedList"],
-                  ["Bulleted list", "•", "insertUnorderedList"],
+                  ["bold", "B", "bold"],
+                  ["italic", "I", "italic"],
+                  ["underline", "U", "underline"],
+                  ["strikethrough", "S", "strikeThrough"],
+                  ["alignment", "≡", "justifyLeft"],
+                  ["numberedList", "1.", "insertOrderedList"],
+                  ["bulletedList", "•", "insertUnorderedList"],
                 ] as const
-              ).map(([label, glyph, command]) => (
+              ).map(([id, glyph, command]) => (
                 <Button
-                  key={label}
+                  key={id}
                   variant="ghost"
                   size="compact"
-                  aria-label={label}
+                  aria-label={t(`setup.emailSettings.signatureToolbar.${id}`)}
                   isDisabled={command.startsWith("justify")}
                   onPress={() => {
                     if (editor.current)
@@ -99,15 +100,21 @@ export function SignatureCreate({ onCancel }: { onCancel: () => void }) {
                 </Button>
               ))}
               {[
-                ["Font", "F⌄"],
-                ["Font size", "10⌄"],
-                ["Link", "↗"],
-                ["Table", "▦"],
-                ["Source", "‹/›"],
-                ["Image", "▧"],
-                ["Quote", "❞"],
-              ].map(([label, glyph]) => (
-                <Button key={label} variant="ghost" size="compact" aria-label={label} isDisabled>
+                ["font", "F⌄"],
+                ["fontSize", "10⌄"],
+                ["link", "↗"],
+                ["table", "▦"],
+                ["source", "‹/›"],
+                ["image", "▧"],
+                ["quote", "❞"],
+              ].map(([id, glyph]) => (
+                <Button
+                  key={id}
+                  variant="ghost"
+                  size="compact"
+                  aria-label={t(`setup.emailSettings.signatureToolbar.${id}` as MessageKey)}
+                  isDisabled
+                >
                   {glyph}
                 </Button>
               ))}

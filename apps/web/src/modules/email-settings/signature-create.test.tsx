@@ -43,6 +43,8 @@ it("localizes the signature text-mode switch and preserves the draft and validat
     </LanguageProvider>,
   );
   const body = screen.getByRole("textbox", { name: "İmza içeriği" });
+  expect(screen.getByRole("button", { name: "Kalın" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Alıntı" })).toBeTruthy();
   await user.type(body, "Regards");
   await user.click(screen.getByRole("button", { name: "Düz metin" }));
   expect((screen.getByRole("textbox", { name: "İmza içeriği" }) as HTMLTextAreaElement).value).toBe(

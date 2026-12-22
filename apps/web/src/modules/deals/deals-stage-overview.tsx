@@ -22,19 +22,21 @@ import {
   stageOptionKind,
 } from "./deals-stage-utils";
 
-const STAGE_BAR_LABELS: StageBarLabels = {
-  bar: "Deal stage",
-  startPrefix: "START ",
-  closingPrefix: "CLOSING ",
-  scrollPrevious: "Scroll previous stages",
-  scrollNext: "Scroll next stages",
-  wonMenu: "Choose won stage",
-  lostMenu: "Choose lost stage",
-  search: "Search stages",
-  searchPlaceholder: "Search",
-  empty: "No matching stages",
-  currentStageMarker: "Current stage",
-};
+function stageBarLabels(t: ReturnType<typeof useUiTranslations>): StageBarLabels {
+  return {
+    bar: t("crm.deals.stageBar.bar"),
+    startPrefix: t("records.chrome.start"),
+    closingPrefix: t("records.chrome.closing"),
+    scrollPrevious: t("crm.leads.statusRibbon.scrollPrevious"),
+    scrollNext: t("crm.leads.statusRibbon.scrollNext"),
+    wonMenu: t("crm.deals.stageBar.wonMenu"),
+    lostMenu: t("crm.deals.stageBar.lostMenu"),
+    search: t("crm.deals.stageBar.search"),
+    searchPlaceholder: t("crm.leads.statusRibbon.searchPlaceholder"),
+    empty: t("crm.deals.stageBar.empty"),
+    currentStageMarker: t("crm.deals.stageBar.currentStage"),
+  };
+}
 
 export interface DealsStageOverviewProps {
   module: ModuleMetadata;
@@ -90,7 +92,7 @@ export function DealsStageOverview({
     try {
       await saveRecord({ Stage: stageValue });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Update failed.");
+      setErrorMessage(error instanceof Error ? error.message : t("crm.deals.updateFailedMessage"));
     }
   }
 
@@ -112,11 +114,7 @@ export function DealsStageOverview({
         currentStageValue={currentStage}
         startDate={startDate}
         closingDate={closingDate}
-        labels={{
-          ...STAGE_BAR_LABELS,
-          startPrefix: t("records.chrome.start"),
-          closingPrefix: t("records.chrome.closing"),
-        }}
+        labels={stageBarLabels(t)}
         onSelectStage={(value) => void applyStage(value)}
         isDisabled={isSaving}
       />

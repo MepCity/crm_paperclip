@@ -25,15 +25,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
 import {
   errorText,
   HelpText,
-  LEVEL_LABELS,
+  LEVEL_KEYS,
   Screen,
-  SHARING_LEVEL_LABELS,
-  SUBJECT_KIND_LABELS,
+  SHARING_LEVEL_KEYS,
+  SUBJECT_KIND_KEYS,
   useLoad,
+  useModuleName,
 } from "./shared";
 
 type Data = {
@@ -43,16 +45,19 @@ type Data = {
   groups: GroupDetail[];
 };
 
-const LEVEL_ITEMS = Object.entries(LEVEL_LABELS).map(([id, label]) => ({ id, label }));
-const RULE_LEVEL_ITEMS = Object.entries(SHARING_LEVEL_LABELS).map(([id, label]) => ({ id, label }));
-const KIND_ITEMS = Object.entries(SUBJECT_KIND_LABELS).map(([id, label]) => ({ id, label }));
+const LEVEL_ITEMS = Object.entries(LEVEL_KEYS).map(([id, labelKey]) => ({ id, labelKey }));
+const RULE_LEVEL_ITEMS = Object.entries(SHARING_LEVEL_KEYS).map(([id, labelKey]) => ({
+  id,
+  labelKey,
+}));
+const KIND_ITEMS = Object.entries(SUBJECT_KIND_KEYS).map(([id, labelKey]) => ({ id, labelKey }));
 
 function subjectOptions(kind: SubjectKind, data: Data): { id: string; name: string }[] {
   return kind === "group" ? data.groups : data.roles;
 }
 
-function subjectName(kind: SubjectKind, id: string, data: Data): string {
-  return subjectOptions(kind, data).find((o) => o.id === id)?.name ?? "Unknown";
+function subjectName(kind: SubjectKind, id: string, data: Data): string | undefined {
+  return subjectOptions(kind, data).find((o) => o.id === id)?.name;
 }
 
 function SubjectFields({
@@ -72,6 +77,7 @@ function SubjectFields({
   onKind: (k: SubjectKind) => void;
   onId: (id: string) => void;
 }) {
+  const t = useUiTranslations();
   return (
     <div className="flex gap-2">
       <Select
@@ -83,7 +89,7 @@ function SubjectFields({
           onId("");
         }}
       >
-        {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+        {(item) => <SelectItem id={item.id}>{t(item.labelKey)}</SelectItem>}
       </Select>
       <Select
         label={prefix}
@@ -113,6 +119,8 @@ function RuleDialog({
   label: string;
   onDone: () => void;
 }) {
+  const t = useUiTranslations();
+  const moduleName = useModuleName();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const [name, setName] = useState(rule?.name ?? "");
   const [sourceKind, setSourceKind] = useState<SubjectKind>(rule?.sourceKind ?? "role");
@@ -126,7 +134,13 @@ function RuleDialog({
   return (
     <DialogTrigger>
       <Button variant={rule ? "secondary" : "primary"}>{label}</Button>
-      <Dialog title={rule ? "Edit sharing rule" : `New sharing rule: ${module}`}>
+      <Dialog
+        title={
+          rule
+            ? t("access.dataSharing.editRuleTitle")
+            : t("access.dataSharing.newRuleTitle", { module: moduleName(module) })
+        }
+      >
         {({ close }) => (
           <form
             className="flex flex-col gap-4"
@@ -147,16 +161,21 @@ function RuleDialog({
                 close();
                 onDone();
               } catch (e) {
-                setError(errorText(e));
+                setError(errorText(e, t));
                 setBusy(false);
               }
             }}
           >
             {error ? <Alert variant="danger">{error}</Alert> : null}
-            <TextField label="Rule name" value={name} onChange={setName} isRequired />
+            <TextField
+              label={t("access.dataSharing.ruleNameField")}
+              value={name}
+              onChange={setName}
+              isRequired
+            />
             <SubjectFields
-              prefix="Records owned by"
-              typeLabel="Owner type"
+              prefix={t("access.dataSharing.recordsOwnedBy")}
+              typeLabel={t("access.dataSharing.ownerType")}
               kind={sourceKind}
               id={sourceId}
               data={data}
@@ -164,8 +183,8 @@ function RuleDialog({
               onId={setSourceId}
             />
             <SubjectFields
-              prefix="Share with"
-              typeLabel="Target type"
+              prefix={t("access.dataSharing.shareWith")}
+              typeLabel={t("access.dataSharing.targetType")}
               kind={targetKind}
               id={targetId}
               data={data}
@@ -173,15 +192,15 @@ function RuleDialog({
               onId={setTargetId}
             />
             <Select
-              label="Access level"
+              label={t("access.dataSharing.accessLevel")}
               items={RULE_LEVEL_ITEMS}
               selectedKey={level}
               onSelectionChange={(key) => setLevel(String(key) as SharingLevel)}
             >
-              {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+              {(item) => <SelectItem id={item.id}>{t(item.labelKey)}</SelectItem>}
             </Select>
             <Button type="submit" isPending={busy}>
-              Save rule
+              {t("access.dataSharing.saveRule")}
             </Button>
           </form>
         )}
@@ -209,6 +228,8 @@ const DISPLAY_MODULES = [
 ];
 
 export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
+  const t = useUiTranslations();
+  const moduleName = useModuleName();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const load = useCallback(
     async (): Promise<Data> => ({
@@ -228,19 +249,24 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <Screen state={state} title="Data Sharing Settings">
+    <Screen state={state} title={t("access.tabs.dataSharing")}>
       {(data) => {
         const levelOf = (module: string): DefaultAccess =>
           draft[module] ?? data.defaults.find((d) => d.module === module)?.level ?? "private";
         const moduleRules = data.rules.filter((r) => r.module === ruleModule);
+        const subject = (kind: SubjectKind, id: string) =>
+          t("access.common.subject", {
+            kind: t(SUBJECT_KIND_KEYS[kind]),
+            name: subjectName(kind, id, data) ?? t("access.common.unknown"),
+          });
         return (
           <>
             <div className="flex items-center justify-between gap-4">
               <div role="tablist" className="flex gap-2">
                 {(
                   [
-                    ["defaults", "Organization Default Permissions"],
-                    ["rules", "Sharing Rules"],
+                    ["defaults", t("access.dataSharing.defaultsTab")],
+                    ["rules", t("access.dataSharing.rulesTab")],
                   ] as const
                 ).map(([id, text]) => (
                   <Button
@@ -271,13 +297,13 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                               setDraft({});
                               reload();
                             } catch (e) {
-                              setError(errorText(e));
+                              setError(errorText(e, t));
                             } finally {
                               setBusy(false);
                             }
                           }}
                         >
-                          Save
+                          {t("common.actions.save")}
                         </Button>
                         <Button
                           variant="secondary"
@@ -287,43 +313,42 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                             setError(null);
                           }}
                         >
-                          Cancel
+                          {t("common.actions.cancel")}
                         </Button>
                       </>
                     ) : (
                       <Button variant="ghost" size="sm" onPress={() => setEditing(true)}>
-                        Edit
+                        {t("common.actions.edit")}
                       </Button>
                     )}
                   </div>
                 ) : null}
-                <Icons.help aria-label="Help" role="img" className="size-5" />
+                <Icons.help aria-label={t("access.common.help")} role="img" className="size-5" />
               </div>
             </div>
             {error ? <Alert variant="danger">{error}</Alert> : null}
             {tab === "defaults" ? (
               <>
-                <HelpText>
-                  The default access of a module applies to every user who does not already get
-                  access through the owner, the role hierarchy or a sharing rule.
-                </HelpText>
+                <HelpText>{t("access.dataSharing.help")}</HelpText>
                 <Card>
                   <CardContent>
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Module</TableHead>
-                          <TableHead>Default Access</TableHead>
+                          <TableHead>{t("access.dataSharing.module")}</TableHead>
+                          <TableHead>{t("access.dataSharing.defaultAccess")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody columnCount={2}>
                         {DISPLAY_MODULES.map((module) => (
                           <TableRow key={module}>
-                            <TableCell>{module}</TableCell>
+                            <TableCell>{moduleName(module)}</TableCell>
                             <TableCell>
                               {editing ? (
                                 <Select
-                                  label={`${module} default access`}
+                                  label={t("access.dataSharing.moduleDefaultAccess", {
+                                    module: moduleName(module),
+                                  })}
                                   hideLabel
                                   items={LEVEL_ITEMS}
                                   selectedKey={levelOf(module)}
@@ -331,10 +356,12 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                                     setDraft({ ...draft, [module]: String(key) as DefaultAccess })
                                   }
                                 >
-                                  {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+                                  {(item) => (
+                                    <SelectItem id={item.id}>{t(item.labelKey)}</SelectItem>
+                                  )}
                                 </Select>
                               ) : (
-                                LEVEL_LABELS[levelOf(module)]
+                                t(LEVEL_KEYS[levelOf(module)])
                               )}
                             </TableCell>
                           </TableRow>
@@ -348,19 +375,19 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
               <>
                 <div className="flex items-end gap-3">
                   <Select
-                    label="Module"
+                    label={t("access.dataSharing.module")}
                     items={OWNED_MODULES.map((m) => ({ id: m }))}
                     selectedKey={ruleModule}
                     onSelectionChange={(key) => setRuleModule(String(key))}
                   >
-                    {(item) => <SelectItem id={item.id}>{item.id}</SelectItem>}
+                    {(item) => <SelectItem id={item.id}>{moduleName(item.id)}</SelectItem>}
                   </Select>
                   <RuleDialog
                     key={`new-${ruleModule}`}
                     orgSlug={orgSlug}
                     data={data}
                     module={ruleModule}
-                    label="New Rule"
+                    label={t("access.dataSharing.newRule")}
                     onDone={reload}
                   />
                 </div>
@@ -369,26 +396,20 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Rule Name</TableHead>
-                          <TableHead>Records owned by</TableHead>
-                          <TableHead>Shared with</TableHead>
-                          <TableHead>Access</TableHead>
-                          <TableHead>Actions</TableHead>
+                          <TableHead>{t("access.dataSharing.ruleName")}</TableHead>
+                          <TableHead>{t("access.dataSharing.recordsOwnedBy")}</TableHead>
+                          <TableHead>{t("access.dataSharing.sharedWith")}</TableHead>
+                          <TableHead>{t("access.dataSharing.access")}</TableHead>
+                          <TableHead>{t("access.common.actions")}</TableHead>
                         </TableRow>
                       </TableHeader>
-                      <TableBody columnCount={5} emptyMessage="No sharing rules for this module.">
+                      <TableBody columnCount={5} emptyMessage={t("access.dataSharing.empty")}>
                         {moduleRules.map((rule) => (
                           <TableRow key={rule.id}>
                             <TableCell>{rule.name}</TableCell>
-                            <TableCell>
-                              {SUBJECT_KIND_LABELS[rule.sourceKind]}:{" "}
-                              {subjectName(rule.sourceKind, rule.sourceId, data)}
-                            </TableCell>
-                            <TableCell>
-                              {SUBJECT_KIND_LABELS[rule.targetKind]}:{" "}
-                              {subjectName(rule.targetKind, rule.targetId, data)}
-                            </TableCell>
-                            <TableCell>{SHARING_LEVEL_LABELS[rule.level]}</TableCell>
+                            <TableCell>{subject(rule.sourceKind, rule.sourceId)}</TableCell>
+                            <TableCell>{subject(rule.targetKind, rule.targetId)}</TableCell>
+                            <TableCell>{t(SHARING_LEVEL_KEYS[rule.level])}</TableCell>
                             <TableCell>
                               <span className="inline-flex gap-2">
                                 <RuleDialog
@@ -396,22 +417,22 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                                   data={data}
                                   module={rule.module}
                                   rule={rule}
-                                  label="Edit"
+                                  label={t("common.actions.edit")}
                                   onDone={reload}
                                 />
                                 <Button
                                   variant="danger"
-                                  aria-label={`Delete ${rule.name}`}
+                                  aria-label={t("access.common.deleteName", { name: rule.name })}
                                   onPress={async () => {
                                     try {
                                       await api.deleteSharingRule(rule.id);
                                       reload();
                                     } catch (e) {
-                                      setError(errorText(e));
+                                      setError(errorText(e, t));
                                     }
                                   }}
                                 >
-                                  Delete
+                                  {t("common.actions.delete")}
                                 </Button>
                               </span>
                             </TableCell>

@@ -6,6 +6,7 @@ import { viewWithApiNames } from "../../customization/resolver";
 import type { EffectiveModuleDefinition } from "../../customization/types";
 import {
   ConflictError,
+  errorText,
   ForbiddenError,
   NotFoundError,
   RecordLockedError,
@@ -348,7 +349,7 @@ function effectiveBundle(
 
 function moduleBundle(module: string): FixtureModuleBundle {
   const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
-  if (!bundle) throw new NotFoundError("Module not found.");
+  if (!bundle) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
   return bundle;
 }
 
@@ -547,7 +548,7 @@ export function createFixtureRecordService(
   const moduleStore = (module: string) => {
     moduleExists(module);
     const moduleState = state.modules.get(module);
-    if (!moduleState) throw new NotFoundError("Module not found.");
+    if (!moduleState) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
     // Generic writes replace rows; copy the map without duplicating untouched rows.
     if (transactionOriginal?.get(module) === moduleState) {
       const staged = { ...moduleState, records: new Map(moduleState.records) };
@@ -596,7 +597,7 @@ export function createFixtureRecordService(
     const system = bundleFor(module).views.find((candidate) => candidate.id === id);
     if (system) return acc ? projectViewForViewer(system, acc.hiddenFields(module)) : system;
     const view = customViews.get(module, id, viewViewer(module, acc));
-    if (!view) throw new NotFoundError("View not found.");
+    if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
     return view;
   };
   /** What the view filters by, which includes criteria the viewer may not read. */
@@ -617,7 +618,7 @@ export function createFixtureRecordService(
   };
   const assertNoteParentVisible = (module: string, fields: RecordData["fields"]) => {
     if (module === "Notes" && !noteParentVisible(fields))
-      throw new NotFoundError("Record not found.");
+      throw new NotFoundError(errorText("recordNotFound", "Record not found."));
   };
   const childLevel: ChildLevelResolver = (module, fields, levelOf) => {
     if (
@@ -713,7 +714,7 @@ export function createFixtureRecordService(
   };
   const recordFor = (module: string, id: string) => {
     const record = moduleStore(module).records.get(id);
-    if (!record) throw new NotFoundError("Record not found.");
+    if (!record) throw new NotFoundError(errorText("recordNotFound", "Record not found."));
     assertNoteParentVisible(module, record.fields);
     return record;
   };
@@ -800,7 +801,9 @@ export function createFixtureRecordService(
     if (!Object.hasOwn(input, "Owner") && !chosen.length) return;
     const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
     const refuse = (name: string) =>
-      new ValidationError({ [name]: ["Choose a member of this organization."] });
+      new ValidationError({
+        [name]: [errorText("chooseMember", "Choose a member of this organization.")],
+      });
     if (
       Object.hasOwn(input, "Owner") &&
       (typeof input.Owner !== "string" || !members.includes(input.Owner))
@@ -1019,11 +1022,13 @@ export function createFixtureRecordService(
     if (record.fields.Locked__s === true)
       throw new RecordLockedError(
         operation === "delete"
-          ? "cannot delete record that is not approved yet"
-          : "Cannot update record that is not approved yet",
+          ? errorText("recordLockedDelete", "cannot delete record that is not approved yet")
+          : errorText("recordLocked", "Cannot update record that is not approved yet"),
       );
     if (operation === "update" && record.fields.Converted__s === true)
-      throw new ConflictError("This lead is converted and can no longer be changed.");
+      throw new ConflictError(
+        errorText("leadConverted", "This lead is converted and can no longer be changed."),
+      );
   };
   /** New work belongs to the contact, account or deal, never to the closed lead. */
   const assertNoConvertedLead = (module: string, input: RecordInput) => {
@@ -1228,7 +1233,11 @@ export function createFixtureRecordService(
   };
   const validateIds = (ids: readonly string[]) => {
     if (ids.length < 1 || ids.length > 500)
-      throw new ValidationError({ ids: ["Choose between 1 and 500 records."] }, undefined, "limit");
+      throw new ValidationError(
+        { ids: [errorText("selectionLimit", "Choose between 1 and 500 records.")] },
+        undefined,
+        "limit",
+      );
   };
   /** Resolves once the write is stored; plain memory stays synchronous. */
   const atomic = <T>(operation: FixtureHistoryOperation, write: () => T): T | Promise<T> =>
@@ -1350,7 +1359,7 @@ export function createFixtureRecordService(
     assertModule(module, write) {
       const bundle = bundleFor(module);
       if (!bundle.metadata.fields.some((field) => field.apiName === "Tag"))
-        throw new NotFoundError("Module not found.");
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
       if (write) assertModuleWritable(module);
     },
     assertRecord(module, id, write) {
@@ -1405,7 +1414,9 @@ export function createFixtureRecordService(
       for (const record of records) {
         const owner = record.fields.Owner;
         if (owner != null && (typeof owner !== "string" || !members.includes(owner)))
-          throw new ValidationError({ Owner: ["Choose a member of this organization."] });
+          throw new ValidationError({
+            Owner: [errorText("chooseMember", "Choose a member of this organization.")],
+          });
       }
     },
     validate(module, record) {
@@ -1646,7 +1657,7 @@ export function createFixtureRecordService(
           registeredModules: hookContext.registeredModules,
           moduleStore: (name) => {
             const store = staged.get(name);
-            if (!store) throw new NotFoundError("Module not found.");
+            if (!store) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
             return store;
           },
         });
@@ -2082,7 +2093,7 @@ export function createFixtureRecordService(
   const portalCaseInput = (module: string, input: RecordInput): RecordInput => {
     if (!portalActor || module !== "Cases") throw portalDenied();
     if (!state.modules.get("Contacts")?.records.has(portalActor.contactId))
-      throw new NotFoundError("Record not found.");
+      throw new NotFoundError(errorText("recordNotFound", "Record not found."));
     const allowed = new Set([...(portalActor.editableFields.Cases ?? []), "Owner"]);
     for (const key of Object.keys(input))
       if (!allowed.has(key))
@@ -2354,7 +2365,9 @@ export function createFixtureRecordService(
       const page = query.page ?? 1;
       const perPage = query.perPage ?? 30;
       if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(perPage) || perPage < 1)
-        throw new ValidationError({ page: ["Choose positive integer paging values."] });
+        throw new ValidationError({
+          page: [errorText("positivePaging", "Choose positive integer paging values.")],
+        });
       const groups = [];
       const acc = await accessFor();
       for (const module of new Set(
@@ -2370,7 +2383,9 @@ export function createFixtureRecordService(
             (name) => !bundle.metadata.fields.some((field) => field.apiName === name),
           )
         )
-          throw new ValidationError({ fields: ["Choose known field API names."] });
+          throw new ValidationError({
+            fields: [errorText("knownFields", "Choose known field API names.")],
+          });
         const fieldMap = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
         const rows = sortRecords(
           (await matching(module, { viewId: "", filters: query.filters }, false)).filter((record) =>
@@ -2538,7 +2553,9 @@ export function createFixtureRecordService(
       const { metadata, views } = bundleFor(module);
       const known = new Map(metadata.fields.map((field) => [field.apiName, field]));
       if (query.fields.some((name) => !known.has(name)))
-        throw new ValidationError({ fields: ["Choose known field API names."] });
+        throw new ValidationError({
+          fields: [errorText("knownFields", "Choose known field API names.")],
+        });
       const hidden = (await accessFor())?.hiddenFields(module);
       const shown = query.fields.filter((name) => !hidden?.has(name));
       const defaultView = views.find((view) => view.isDefault) ?? views[0];
@@ -2610,7 +2627,7 @@ export function createFixtureRecordService(
       const record = recordFor(module, id);
       await assertRecordLevel(module, [id], "read");
       if (module === "Attachments" && record.fields.$state !== "ready")
-        throw new NotFoundError("Record not found.");
+        throw new NotFoundError(errorText("recordNotFound", "Record not found."));
       const resolved = resolveRead(module, record);
       const acc = await accessFor();
       return copy(acc ? acc.project(module, resolved) : resolved);

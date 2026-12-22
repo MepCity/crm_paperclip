@@ -10,6 +10,8 @@ import { validateRecordForm } from "../form/form-validation";
 import { useDayOnly } from "./all-day-context";
 import { useInlineEdit } from "./inline-edit-context";
 import "./inline-field-editor.css";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface InlineFieldEditorProps {
   field: FieldDefinition;
@@ -36,6 +38,8 @@ export function InlineFieldEditor({
   autoFocus = true,
   lookupOwnerNames,
 }: InlineFieldEditorProps) {
+  const t = useUiTranslations();
+  const validationTexts = useValidationTexts();
   const inline = useInlineEdit();
   const effectiveOwnerNames =
     lookupOwnerNames ??
@@ -88,7 +92,9 @@ export function InlineFieldEditor({
       onComplete();
       return;
     }
-    const message = validateRecordForm([field], values, (item) => item.label)[field.apiName];
+    const message = validateRecordForm([field], values, (item) => item.label, validationTexts)[
+      field.apiName
+    ];
     if (message) {
       setError(message);
       return;
@@ -107,7 +113,7 @@ export function InlineFieldEditor({
             : undefined;
         setError(
           messages?.join(" ") ||
-            (failure instanceof Error ? failure.message : "Something went wrong."),
+            (failure instanceof Error ? failure.message : t("common.errorShort")),
         );
       }
     } finally {
@@ -163,7 +169,7 @@ export function InlineFieldEditor({
         <button
           type="button"
           className="detail-inline-save"
-          aria-label="Save"
+          aria-label={t("common.actions.save")}
           disabled={busy}
           onClick={() => void save()}
         >
@@ -172,7 +178,7 @@ export function InlineFieldEditor({
         <button
           type="button"
           className="detail-inline-cancel"
-          aria-label="Cancel"
+          aria-label={t("common.actions.cancel")}
           disabled={busy}
           onClick={onCancel}
         >

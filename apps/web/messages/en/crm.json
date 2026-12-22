@@ -1,0 +1,101 @@
+{
+  "accounts": {
+    "assignDeals": {
+      "assignError": "Could not assign the selected deals.",
+      "empty": "No deals available.",
+      "loadError": "Unable to load deals.",
+      "loading": "Loading...",
+      "title": "Assign Deals"
+    }
+  },
+  "convert": {
+    "closingDateRequired": "Closing Date is required.",
+    "converted": "Lead converted",
+    "convertedMessage": "{name} was converted.",
+    "dealNameRequired": "Deal Name is required.",
+    "failed": "Conversion failed",
+    "failedMessage": "Conversion failed.",
+    "loadError": "Could not load the lead.",
+    "loading": "Loading…",
+    "stageRequired": "Stage is required."
+  },
+  "deals": {
+    "contactRoles": {
+      "loadError": "Unable to load contact roles.",
+      "loading": "Loading...",
+      "noContacts": "No contacts available for this deal's account.",
+      "noOptions": "No contact role options available.",
+      "roleFor": "Role Name for {name}",
+      "saveError": "Unable to save contact roles. Please try again.",
+      "saving": "Saving..."
+    },
+    "dealUpdateFailed": "Failed to update deal.",
+    "stageBar": {
+      "bar": "Deal stage",
+      "currentStage": "Current stage",
+      "empty": "No matching stages",
+      "lostMenu": "Choose lost stage",
+      "search": "Search stages",
+      "wonMenu": "Choose won stage"
+    },
+    "stageUpdateFailed": "Failed to update deal stage.",
+    "summary": {
+      "at": "at",
+      "contactPerson": "Contact Person summary",
+      "nextAction": "Next Action summary"
+    },
+    "updateFailed": "Update failed",
+    "updateFailedMessage": "Update failed."
+  },
+  "leads": {
+    "statusRibbon": {
+      "empty": "No matching lead statuses",
+      "ribbon": "Lead status",
+      "scrollNext": "Scroll next stages",
+      "scrollPrevious": "Scroll previous stages",
+      "search": "Search lead statuses",
+      "searchPlaceholder": "Search",
+      "stageMenu": "Choose lead status",
+      "terminalMenu": "Choose rejected lead status",
+      "updateFailed": "Unable to update lead status."
+    }
+  },
+  "list": {
+    "approveContacts": "Approve Contacts",
+    "deduplicateAccounts": "Deduplicate Accounts",
+    "deduplicateContacts": "Deduplicate Contacts",
+    "deduplicateDeals": "Deduplicate Deals"
+  },
+  "moreOptions": {
+    "organizeAccountDetails": "Organize Account Details",
+    "organizeContactDetails": "Organize Contact Details",
+    "organizeDealDetails": "Organize Deal Details"
+  },
+  "related": {
+    "adAttribution": "Ad Attribution",
+    "addContactRoles": "Add Contacts Roles",
+    "attach": "Attach",
+    "composeEmail": "Compose Email",
+    "customize": "Customize",
+    "dealEmailsScope": "Emails associated with this Deal",
+    "editAll": "Edit All",
+    "enableFeature": "Enable feature",
+    "enroll": "Enroll",
+    "expand": "Expand",
+    "journeys": "Journeys",
+    "mails": "Mails",
+    "organizeAccountsDetails": "Organize Accounts Details",
+    "organizeContactsDetails": "Organize Contacts Details",
+    "reportingContacts": "Reporting Contacts",
+    "roleName": "Role Name",
+    "scheduled": "Scheduled",
+    "sent": "Sent",
+    "stageDuration": "Stage Duration (Calendar Days)",
+    "voiceOfCustomer": "Voice of the Customer",
+    "voiceOfCustomerIntro": "Voice of the Customer provides various visualizations based on individual customer feedback. Gain deeper insights into your customer's voices through Voice of the Customer feature."
+  },
+  "timeline": {
+    "manual": "Manual",
+    "workflowRules": "Workflow Rules"
+  }
+}

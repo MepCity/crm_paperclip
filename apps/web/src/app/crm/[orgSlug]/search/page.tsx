@@ -1,10 +1,9 @@
 import { AdvancedSearchScreen } from "@/components/records/search/advanced-search-screen";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 
-export const metadata = {
-  title: "Search Results",
-};
+export const generateMetadata = titleMetadata("app.titles.searchResults");
 
 export default async function SearchPage({
   params,

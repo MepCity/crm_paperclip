@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { TextCalendarField } from "@/components/ui/text-calendar-field";
 import { TextField } from "@/components/ui/text-field";
-import { useUiLanguage } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import {
   calendarShapeToDisplayDate,
@@ -39,6 +39,7 @@ export function DateTimeInput({
   disabled,
   errorMessage,
 }: DateTimeInputProps) {
+  const t = useUiTranslations();
   const language = useUiLanguage();
   const { timeZone } = useFormat();
   const [timeDraft, setTimeDraft] = useState<string | null>(null);
@@ -62,7 +63,7 @@ export function DateTimeInput({
     <div className="record-form-datetime" data-record-form-datetime>
       <TextCalendarField
         id={id}
-        label={`${label} ${language === "tr" ? "tarih" : "date"}`}
+        label={t("recordUi.form.dateOf", { label })}
         hideLabel
         type="text"
         name={`${id}-date`}
@@ -78,7 +79,7 @@ export function DateTimeInput({
       {dateOnly ? null : (
         <TextField
           id={`${id}-time`}
-          label={`${label} ${language === "tr" ? "saat" : "time"}`}
+          label={t("recordUi.form.timeOf", { label })}
           hideLabel
           type={language === "tr" ? "text" : "time"}
           name={`${id}-time`}

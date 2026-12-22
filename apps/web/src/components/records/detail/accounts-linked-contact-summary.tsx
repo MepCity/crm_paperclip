@@ -4,6 +4,7 @@ import type { Criteria, RecordData, RecordId } from "@crm/core/records";
 import { useMemo } from "react";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useViews } from "@/lib/api/client/hooks";
 
 // Only the first related contact is drawn, but the record service accepts page sizes 10, 20,
@@ -24,6 +25,7 @@ export function AccountsLinkedContactSummary({
   accountRecord,
   contactRecordPath,
 }: AccountsLinkedContactSummaryProps) {
+  const t = useUiTranslations();
   const viewsQuery = useViews("Contacts");
   const defaultViewId = useMemo(
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? null,
@@ -54,7 +56,7 @@ export function AccountsLinkedContactSummary({
 
   return (
     <section
-      aria-label="Contacts summary"
+      aria-label={t("recordUi.detail.contactsSummary")}
       data-accounts-contacts-summary
       className="mx-3 mb-3 flex gap-3 rounded-md border border-panel-border bg-surface px-4 py-3"
     >

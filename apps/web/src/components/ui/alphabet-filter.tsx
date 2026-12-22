@@ -3,6 +3,7 @@
 import "./alphabet-filter.css";
 import { useState } from "react";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { Popover, PopoverTrigger } from "./popover";
 
 /** `All`, then A to Z: the 27 rows of the measured layer, in screen order. */
@@ -27,8 +28,10 @@ export interface AlphabetFilterProps {
  * scrollable list of `All` and the letters. It loads no data and filters nothing itself.
  */
 export function AlphabetFilter({ label, value, onChange, className }: AlphabetFilterProps) {
+  const t = useUiTranslations();
   const [open, setOpen] = useState(false);
   const selected = value ?? ALL;
+  const shown = (option: string) => (option === ALL ? t("common.all") : option);
   function choose(option: string) {
     setOpen(false);
     onChange(option === ALL ? null : option);
@@ -46,7 +49,7 @@ export function AlphabetFilter({ label, value, onChange, className }: AlphabetFi
           }
         }}
       >
-        <span data-part="alphabet-value">{selected}</span>
+        <span data-part="alphabet-value">{shown(selected)}</span>
       </Button>
       <Popover
         title={label}
@@ -56,7 +59,7 @@ export function AlphabetFilter({ label, value, onChange, className }: AlphabetFi
         contentClassName="alphabet-dialog"
       >
         <ListBox
-          aria-label={`${label} choices`}
+          aria-label={t("common.choices", { label })}
           selectionMode="single"
           escapeKeyBehavior="none"
           autoFocus
@@ -72,11 +75,11 @@ export function AlphabetFilter({ label, value, onChange, className }: AlphabetFi
             <ListBoxItem
               key={option}
               id={option}
-              textValue={option}
+              textValue={shown(option)}
               data-part="alphabet-option"
               className="alphabet-option"
             >
-              {option}
+              {shown(option)}
             </ListBoxItem>
           ))}
         </ListBox>

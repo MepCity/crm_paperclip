@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { RecordFormScreen } from "@/components/records/form/record-form-screen";
 import { SelectUserDialog } from "@/components/records/form/select-user-dialog";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useHomeCurrency } from "@/lib/api/client/hooks";
 import { moduleCreatePath, moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
 import {
@@ -33,6 +34,7 @@ export function ModuleFormClient({
 }) {
   const moduleApiName = definition.apiName;
   const router = useRouter();
+  const t = useUiTranslations();
   const homeCurrency = useHomeCurrency();
   const [returnTo] = useState(() =>
     recordId || cloneSourceId
@@ -120,18 +122,18 @@ export function ModuleFormClient({
           renderOwnerPicker: (props) => (
             <SelectUserDialog
               {...props}
-              title="Select User"
-              searchLabel="Search Users"
-              searchPlaceholder="Search Users"
-              selectedUserLabel="Selected User:"
-              selectColumnLabel="Select"
-              columnUserName="User Name"
-              columnAvatarLabel="Avatar"
-              columnRole="Role"
-              columnEmail="Email"
-              columnProfile="Profile"
-              cancelLabel="Cancel"
-              doneLabel="Done"
+              title={t("records.dialogs.selectUser")}
+              searchLabel={t("work.selectUser.search")}
+              searchPlaceholder={t("work.selectUser.search")}
+              selectedUserLabel={t("work.selectUser.selected")}
+              selectColumnLabel={t("work.selectUser.select")}
+              columnUserName={t("work.selectUser.userName")}
+              columnAvatarLabel={t("work.selectUser.avatar")}
+              columnRole={t("work.selectUser.role")}
+              columnEmail={t("work.selectUser.email")}
+              columnProfile={t("work.selectUser.profile")}
+              cancelLabel={t("common.actions.cancel")}
+              doneLabel={t("work.selectUser.done")}
             />
           ),
         }}

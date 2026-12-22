@@ -1,9 +1,21 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { type MeetingsParticipant, MeetingsParticipantsCard } from "./meetings-participants-card";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 afterEach(cleanup);
+
+it("names the card in Turkish for Turkish users", () => {
+  render(
+    <LanguageProvider language="tr">
+      <MeetingsParticipantsCard participants={[]} />
+    </LanguageProvider>,
+  );
+  expect(screen.getByRole("region", { name: "Katılımcılar kartı" })).toBeTruthy();
+});
 
 describe("MeetingsParticipantsCard", () => {
   describe("header", () => {

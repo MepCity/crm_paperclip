@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ValidationError } from "../../errors";
+import { errorText, ValidationError } from "../../errors";
 import type { FieldValue, JsonObject } from "../contract";
 import { computeLineItemTotals, type LineItemInput } from "../line-items";
 import { findTax } from "../tax";
@@ -48,7 +48,9 @@ function toItem(
   };
   const taxes = raw.Line_Tax;
   if (taxes != null && !Array.isArray(taxes))
-    throw new ValidationError({ [key("Line_Tax")]: ["Choose a listed tax."] });
+    throw new ValidationError({
+      [key("Line_Tax")]: [errorText("listedTax", "Choose a listed tax.")],
+    });
   return {
     ...(typeof raw.id === "string" ? { id: raw.id } : {}),
     Product_Name: product,
@@ -59,7 +61,9 @@ function toItem(
     Discount_Percentage: num("Discount_Percentage"),
     Line_Tax: (taxes ?? []).map((tax: unknown) => {
       if (!isObject(tax) || typeof tax.name !== "string" || !findTax(tax.name))
-        throw new ValidationError({ [key("Line_Tax")]: ["Choose a listed tax."] });
+        throw new ValidationError({
+          [key("Line_Tax")]: [errorText("listedTax", "Choose a listed tax.")],
+        });
       return { name: tax.name };
     }),
   };
@@ -89,10 +93,11 @@ export function lineItemRules(itemsField: string): NonNullable<FixtureModuleHook
     );
     const headerTaxNames = fields.Header_Tax;
     if (headerTaxNames != null && !Array.isArray(headerTaxNames))
-      throw new ValidationError({ Header_Tax: ["Choose a listed tax."] });
+      throw new ValidationError({ Header_Tax: [errorText("listedTax", "Choose a listed tax.")] });
     const headerTaxes = ((headerTaxNames ?? []) as unknown[]).map((name) => {
       const tax = typeof name === "string" ? findTax(name) : undefined;
-      if (!tax) throw new ValidationError({ Header_Tax: ["Choose a listed tax."] });
+      if (!tax)
+        throw new ValidationError({ Header_Tax: [errorText("listedTax", "Choose a listed tax.")] });
       return tax;
     });
     const num = (value: FieldValue): number | null => (typeof value === "number" ? value : null);

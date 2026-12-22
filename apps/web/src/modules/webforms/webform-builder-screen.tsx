@@ -471,7 +471,11 @@ export function WebformBuilderScreen({
   }
 
   if (!form || !settings) {
-    return <div className="p-8 text-center text-destructive">{error || "Form not found"}</div>;
+    return (
+      <div className="p-8 text-center text-destructive">
+        {error || t("setup.webforms.builder.notFound")}
+      </div>
+    );
   }
 
   return (

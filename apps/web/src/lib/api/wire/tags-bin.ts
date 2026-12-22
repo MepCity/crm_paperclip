@@ -1,4 +1,4 @@
-import { ValidationError } from "@crm/core/errors";
+import { errorText, ValidationError } from "@crm/core/errors";
 import type { RecycleBinEntry, RecycleBinQuery, Tag } from "@crm/core/records";
 
 export function invalid(field: string, message = "Invalid value."): never {
@@ -28,7 +28,11 @@ export function requiredString(value: unknown, field: string): string {
 
 export function ids(value: unknown): string[] {
   if (!Array.isArray(value) || value.length < 1 || value.length > 500)
-    throw new ValidationError({ ids: ["Choose between 1 and 500 records."] }, undefined, "limit");
+    throw new ValidationError(
+      { ids: [errorText("selectionLimit", "Choose between 1 and 500 records.")] },
+      undefined,
+      "limit",
+    );
   return value.map((id) => requiredString(id, "ids"));
 }
 

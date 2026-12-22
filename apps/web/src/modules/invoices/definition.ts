@@ -1,4 +1,5 @@
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
@@ -50,13 +51,18 @@ export const invoicesScreenDefinition: ModuleScreenDefinition = {
         ? [
             {
               id: "print-preview",
-              label: "Print Preview",
+              label: english.records.actions.printPreview,
               variant: "secondary" as const,
               href: printHref,
             },
           ]
         : []),
-      { id: "edit", label: "Edit", variant: "secondary" as const, href: editHref },
+      {
+        id: "edit",
+        label: english.common.actions.edit,
+        variant: "secondary" as const,
+        href: editHref,
+      },
     ],
     businessCard: buildInvoicesBusinessCardFields,
     sections: buildInvoicesDetailSections,
@@ -74,7 +80,7 @@ export const invoicesScreenDefinition: ModuleScreenDefinition = {
       sources: ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeAccountsEventKind,
       upcomingAutomatedActions: {
-        label: "Show Upcoming Automated Actions",
+        label: english.records.chrome.upcomingActions,
         laterModule: "M12",
       },
     },

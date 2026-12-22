@@ -137,14 +137,14 @@ export function formatDate(
     if (options.datePattern !== undefined) {
       return renderDatePattern(options.datePattern, patternParts(new Date(day), "UTC"));
     }
-    return render(options.locale, "UTC", { dateStyle: "medium" }, day);
+    return render(textLocale(options), "UTC", { dateStyle: "medium" }, day);
   }
   const date = instant(value);
   if (date === undefined) return unreadable(value);
   if (options.datePattern !== undefined) {
     return renderDatePattern(options.datePattern, patternParts(date, options.timeZone));
   }
-  return render(options.locale, options.timeZone, { dateStyle: "medium" }, date);
+  return render(textLocale(options), options.timeZone, { dateStyle: "medium" }, date);
 }
 
 /**
@@ -158,7 +158,7 @@ export function formatRecordAuditDateTime(
   if (value === null || value === undefined) return "";
   const date = instant(value);
   if (date === undefined) return unreadable(value);
-  const formatter = new Intl.DateTimeFormat(options.locale, {
+  const formatter = new Intl.DateTimeFormat(textLocale(options), {
     timeZone: options.timeZone,
     weekday: "short",
     day: "2-digit",
@@ -185,12 +185,12 @@ export function formatDateTime(
   if (options.datePattern !== undefined || options.clock !== undefined) {
     const day =
       options.datePattern === undefined
-        ? render(options.locale, options.timeZone, { dateStyle: "medium" }, date)
+        ? render(textLocale(options), options.timeZone, { dateStyle: "medium" }, date)
         : renderDatePattern(options.datePattern, patternParts(date, options.timeZone));
     return `${day} ${clockTime(date, options.timeZone, options.clock ?? 12, options.language)}`;
   }
   return render(
-    options.locale,
+    textLocale(options),
     options.timeZone,
     { dateStyle: "medium", timeStyle: "short" },
     date,
@@ -365,6 +365,22 @@ function withSeparators(
       return part.value;
     })
     .join("");
+}
+
+/**
+ * Month and weekday names follow the interface language; the organization locale keeps its
+ * region conventions. `language: "en"` with locale `tr-TR` renders `en-TR`, never Turkish names.
+ */
+export function textLocale(options: FormatOptions): string {
+  const language = options.language;
+  if (!language) return options.locale;
+  try {
+    const current = new Intl.Locale(options.locale);
+    if (current.language === language) return options.locale;
+    return current.region ? `${language}-${current.region}` : language;
+  } catch {
+    return language;
+  }
 }
 
 function render(

@@ -3,6 +3,7 @@
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { ActivityCategoriesCardBody } from "@/components/records/detail/activity-categories-card-body";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
+import { UiText } from "@/lib/records/ui-text";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
 
 export interface ParentActivitiesCardBodyProps {
@@ -22,7 +23,7 @@ export function ParentActivitiesCardBody({
   if (activities.isLoading) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        Loading...
+        <UiText k="records.utilities.loading" />
       </div>
     );
   }

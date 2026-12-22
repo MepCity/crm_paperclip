@@ -4,6 +4,7 @@ import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, RecordData, RecordId } from "@crm/core/records";
 import { CellValue } from "@/components/records/list/cell-value";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export function MergeMatchingTable({
   records,
@@ -28,6 +29,7 @@ export function MergeMatchingTable({
   emptyMessage: string;
   onToggle: (id: RecordId, checked: boolean) => void;
 }) {
+  const t = useUiTranslations();
   if (records.length === 0) {
     return (
       <div
@@ -41,7 +43,10 @@ export function MergeMatchingTable({
 
   return (
     <div className="overflow-auto border border-panel-border">
-      <table className="w-full min-w-[48rem] border-collapse text-sm" aria-label="Matching records">
+      <table
+        className="w-full min-w-[48rem] border-collapse text-sm"
+        aria-label={t("recordTools.merge.matchingRecords")}
+      >
         <thead>
           <tr className="border-b border-panel-border bg-surface-muted text-left">
             <th scope="col" className="w-12 px-3 py-2 font-semibold">
@@ -59,7 +64,7 @@ export function MergeMatchingTable({
             const selected = selectedIds.has(record.id);
             const atCap = selectedIds.size >= maxSelected;
             const disabled = !selected && atCap;
-            const label = String(record.fields[linkField] ?? "Record");
+            const label = String(record.fields[linkField] ?? t("recordTools.merge.record"));
             return (
               <tr key={record.id} className="border-b border-row-separator">
                 <td className="px-3 py-2">

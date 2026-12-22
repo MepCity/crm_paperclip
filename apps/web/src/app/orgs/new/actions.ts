@@ -3,7 +3,8 @@
 import { createOrganization } from "@crm/core";
 import { redirect } from "next/navigation";
 import { declareActionExempt } from "@/lib/access/action-guard";
-import { type ActionState, toActionState } from "@/lib/action";
+import type { ActionState } from "@/lib/action";
+import { actionErrorState } from "@/lib/action-language";
 import { requireUser } from "@/lib/session";
 
 function readField(formData: FormData, name: string): string {
@@ -25,7 +26,7 @@ export async function createOrganizationAction(
     });
     destination = `/crm/${organization.slug}`;
   } catch (error) {
-    return toActionState(error);
+    return await actionErrorState(error);
   }
   redirect(destination);
 }

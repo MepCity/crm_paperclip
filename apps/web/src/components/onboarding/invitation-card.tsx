@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Form, SubmitButton } from "@/components/ui/form";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { type ActionState, initialActionState } from "@/lib/action";
 
 type AcceptAction = (previous: ActionState, formData: FormData) => Promise<ActionState>;
@@ -24,18 +25,19 @@ export type InvitationCardState =
   | { kind: "mismatch"; email: string };
 
 const CLOSED_COPY = {
-  expired: "This invitation has expired.",
-  revoked: "This invitation has been revoked.",
-  accepted: "This invitation has already been used.",
+  expired: "app.invite.expired",
+  revoked: "app.invite.revoked",
+  accepted: "app.invite.accepted",
 } as const;
 
 export function InvitationCard({ state }: { state: InvitationCardState }) {
+  const t = useUiTranslations();
   if (state.kind === "invalid") {
-    return <p className="text-sm text-text">This invitation link is not valid.</p>;
+    return <p className="text-sm text-text">{t("app.invite.invalid")}</p>;
   }
 
   if (state.kind === "expired" || state.kind === "revoked" || state.kind === "accepted") {
-    return <p className="text-sm text-text">{CLOSED_COPY[state.kind]}</p>;
+    return <p className="text-sm text-text">{t(CLOSED_COPY[state.kind])}</p>;
   }
 
   if (state.kind === "signed-out") {
@@ -44,8 +46,8 @@ export function InvitationCard({ state }: { state: InvitationCardState }) {
         <p className="text-sm text-text">{state.organizationName}</p>
         <p className="text-sm text-text-muted">{state.email}</p>
         <div className="flex gap-4">
-          <Link href={state.signUpHref}>Sign up</Link>
-          <Link href={state.signInHref}>Sign in</Link>
+          <Link href={state.signUpHref}>{t("app.invite.signUp")}</Link>
+          <Link href={state.signInHref}>{t("app.invite.signIn")}</Link>
         </div>
       </div>
     );
@@ -57,7 +59,7 @@ export function InvitationCard({ state }: { state: InvitationCardState }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-text">This invitation was sent to {state.email}.</p>
+      <p className="text-sm text-text">{t("app.invite.sentTo", { email: state.email })}</p>
       <SignOutButton />
     </div>
   );
@@ -71,9 +73,11 @@ function JoinOrganizationForm({
   action: AcceptAction;
 }) {
   const [actionState, formAction] = useActionState(action, initialActionState);
+  const t = useUiTranslations();
+  const label = t("app.invite.join", { organization: organizationName });
   return (
-    <Form action={formAction} actionState={actionState} aria-label={`Join ${organizationName}`}>
-      <SubmitButton>Join {organizationName}</SubmitButton>
+    <Form action={formAction} actionState={actionState} aria-label={label}>
+      <SubmitButton>{label}</SubmitButton>
     </Form>
   );
 }
