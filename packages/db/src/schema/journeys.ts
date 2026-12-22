@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { memberships } from "./tenancy";
+import { users } from "./auth";
 
 const id = () => uuid("id").default(sql`uuidv7()`).notNull();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -36,12 +36,12 @@ export const journeys = pgTable(
   (table) => [
     primaryKey({ columns: [table.organizationId, table.id] }),
     foreignKey({
-      columns: [table.organizationId, table.createdBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.createdBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     foreignKey({
-      columns: [table.organizationId, table.updatedBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.updatedBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("journeys_org_lower_name_idx").on(table.organizationId, sql`lower(${table.name})`),
     check(
@@ -73,8 +73,8 @@ export const journeyVersions = pgTable(
       foreignColumns: [journeys.organizationId, journeys.id],
     }).onDelete("cascade"),
     foreignKey({
-      columns: [table.organizationId, table.publishedBy],
-      foreignColumns: [memberships.organizationId, memberships.userId],
+      columns: [table.publishedBy],
+      foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("journey_versions_org_journey_number_idx").on(
       table.organizationId,

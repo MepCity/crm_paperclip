@@ -2,6 +2,7 @@ import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
+import { removeMember } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addTestMember, createTestOrganization } from "../testing";
 import { type FeedDeps, getFeedService } from "./service";
@@ -81,6 +82,25 @@ describe("feeds backend integration", () => {
     await expect(feedA.commentOnPost(post.id, { body: "<p>x</p>" })).rejects.toBeInstanceOf(
       NotFoundError,
     );
+  });
+
+  it("removes a member who posted and keeps their posts and comments under their name", async () => {
+    const { ctx } = await createTestOrganization();
+    const leaver = await addTestMember(ctx, "member");
+    const feed = getFeedService(leaver.ctx, depsFor(leaver.ctx));
+    const post = await feed.createPost({ body: "<p>Bye</p>" });
+    await feed.commentOnPost(post.id, { body: "<p>Really</p>" });
+    await feed.like("post", post.id);
+    const deleted = await feed.createPost({ body: "<p>Gone</p>" });
+    await feed.deletePost(deleted.id);
+
+    await removeMember(ctx, { userId: leaver.ctx.userId });
+
+    const page = await getFeedService(ctx, depsFor(ctx)).list();
+    const found = page.items.find((item) => item.id === post.id);
+    expect(post.author.name).not.toBe("");
+    expect(found?.type === "post" && found.author.name).toBe(post.author.name);
+    expect(found?.type === "post" && found.commentCount).toBe(1);
   });
 
   it("record feed shows field changes, follow state and mute of owned records", async () => {
