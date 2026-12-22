@@ -22,7 +22,7 @@ import {
   useUserNames,
   useUsers,
 } from "@/lib/api/client/hooks";
-import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { useOptionalClientRecordService, useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
 import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
@@ -313,6 +313,8 @@ function LoadedRecordForm({
         ? { ...baseline, ...config.editIntent.set }
         : baseline,
   );
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const dynamic = rules.dynamic?.(values);
   const isHidden = (apiName: string) => dynamic?.hidden?.includes(apiName) ?? false;
   const isRequired = (field: FieldDefinition) =>
@@ -333,6 +335,7 @@ function LoadedRecordForm({
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const writeInFlight = useRef(false);
   const errorFocusPending = useRef(false);
+  const recordService = useOptionalClientRecordService();
   const create = useCreateRecord(config.module, intent === "clone" ? sourceRecord?.id : undefined);
   const update = useUpdateRecord(config.module);
   const saving = create.isPending || update.isPending;
@@ -483,6 +486,43 @@ function LoadedRecordForm({
       for (const key of Object.keys(writes)) delete next[key];
       return next;
     });
+    fillFromLookup(name, value);
+  }
+
+  /** Fills the still-empty fields a `lookupFills` rule names from the record just picked. */
+  function fillFromLookup(name: string, value: FieldValue, depth = 0) {
+    const fill = rules.lookupFills?.[name];
+    if (!fill || !recordService || depth > 2) return;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+    const ref = value as { id?: unknown; module?: unknown };
+    if (typeof ref.id !== "string" || typeof ref.module !== "string") return;
+    recordService
+      .get(ref.module, ref.id)
+      .then((picked) => {
+        const offered = fill(picked);
+        const latest = valuesRef.current;
+        // The pick may have changed while the record loaded; a stale answer fills nothing.
+        // A chained fill (Deal → Account → address) may run before the first fill has rendered.
+        const currentId = (latest[name] as { id?: unknown } | null | undefined)?.id;
+        if (currentId !== ref.id && !(depth > 0 && currentId === undefined)) return;
+        const isEmpty = (key: string, current: FieldValue | undefined) => {
+          const field = byName.get(key);
+          return field !== undefined && normalizeFormValue(field, current) === null;
+        };
+        const filled: Record<string, FieldValue> = {};
+        for (const [key, next] of Object.entries(offered))
+          if (next !== undefined && next !== null && next !== "" && isEmpty(key, latest[key]))
+            filled[key] = next;
+        if (!Object.keys(filled).length) return;
+        setValues((previous) => {
+          const writes = Object.fromEntries(
+            Object.entries(filled).filter(([key]) => isEmpty(key, previous[key])),
+          );
+          return { ...previous, ...writes };
+        });
+        for (const [key, next] of Object.entries(filled)) fillFromLookup(key, next, depth + 1);
+      })
+      .catch(() => {});
   }
 
   const focusField = config.editIntent?.focus;

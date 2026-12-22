@@ -261,6 +261,13 @@ export interface FormRules {
   textSuggestions?: Readonly<Record<string, readonly string[]>>;
   owner: string;
   /**
+   * Picking a record in this lookup fills other fields from the picked record. Only fields that
+   * are still empty are filled, so nothing the user typed is overwritten.
+   */
+  lookupFills?: Readonly<
+    Record<string, (picked: RecordData) => Readonly<Record<string, FieldValue | undefined>>>
+  >;
+  /**
    * Replaces Save and New: saves, then opens a create form of `module` prefilled with `params`.
    * Provisional (the reference action was never invoked).
    */
