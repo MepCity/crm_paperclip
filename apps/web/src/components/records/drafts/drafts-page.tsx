@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { useLaterModuleReason } from "@/components/ui/later-module";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 
 export interface DraftsPageProps {
@@ -25,6 +26,10 @@ export interface DraftsPageProps {
 export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPageProps) {
   const copy = useUtilityLabel();
   const titleId = useId();
+  // A disabled control says why, by hover and to screen readers.
+  const laterReason = useLaterModuleReason();
+  const why = (enabled: boolean) =>
+    enabled ? {} : { title: laterReason, "aria-description": laterReason };
   const [isCriteriaExpanded, setIsCriteriaExpanded] = useState(true);
 
   return (
@@ -49,6 +54,7 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
             type="button"
             aria-label={copy("Information")}
             disabled={!onInfo}
+            {...why(Boolean(onInfo))}
             onClick={onInfo}
             className="inline-flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
           >
@@ -59,6 +65,7 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
         <button
           type="button"
           disabled={!onHelp}
+          {...why(Boolean(onHelp))}
           onClick={onHelp}
           aria-label={copy("Help")}
           className="inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm font-normal text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
@@ -104,6 +111,8 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
               <button
                 type="button"
                 disabled={!onAddCriterion}
+                {...why(Boolean(onAddCriterion))}
+                onClick={onAddCriterion}
                 aria-label={copy("Field selector")}
                 className="flex h-8 w-52 items-center justify-between rounded border border-border bg-surface px-3 text-sm text-text transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -116,6 +125,7 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
                 type="button"
                 disabled
                 aria-disabled="true"
+                {...why(false)}
                 aria-label={copy("Operator selector")}
                 className="flex h-8 w-36 cursor-not-allowed items-center justify-between rounded border border-border bg-surface-muted px-3 text-sm text-text-muted opacity-60"
               >
@@ -128,6 +138,7 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
                 type="text"
                 disabled
                 aria-disabled="true"
+                {...why(false)}
                 aria-label={copy("Criterion value")}
                 placeholder=""
                 className="h-8 flex-1 min-w-[200px] max-w-md cursor-not-allowed rounded border border-border bg-surface-muted px-3 text-sm text-text-muted opacity-60 focus:outline-none"
@@ -138,6 +149,7 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
                 type="button"
                 aria-label={copy("Add criterion")}
                 disabled={!onAddCriterion}
+                {...why(Boolean(onAddCriterion))}
                 onClick={onAddCriterion}
                 className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-success text-success transition-colors hover:bg-success/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -147,7 +159,7 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
 
             {/* PS-16: Search button disabled */}
             <div className="flex justify-end">
-              <Button variant="primary" isDisabled aria-label={copy("Search")}>
+              <Button variant="primary" isDisabled aria-label={copy("Search")} {...why(false)}>
                 {copy("Search")}
               </Button>
             </div>
