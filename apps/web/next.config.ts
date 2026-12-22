@@ -11,6 +11,24 @@ const config: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   turbopack: { root: monorepoRoot },
   devIndicators: false,
+  /**
+   * `pnpm dev` serves one origin, http://127.0.0.1:<port>, and sign-in refuses every other one.
+   * A page opened by the name localhost moves there instead of failing at the sign-in form.
+   */
+  async redirects() {
+    const appUrl = process.env.APP_URL;
+    if (process.env.NODE_ENV !== "development" || !appUrl) return [];
+    const { hostname, origin } = new URL(appUrl);
+    if (hostname !== "127.0.0.1") return [];
+    return [
+      {
+        source: "/:path((?!api/|_next/|crm/v).*)",
+        has: [{ type: "host", value: "localhost" }],
+        destination: `${origin}/:path`,
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {
