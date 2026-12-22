@@ -72,6 +72,9 @@ describe("Attachments record contract", () => {
       "Solutions",
       "Quotes",
       "Invoices",
+      "Products",
+      "Tasks",
+      "Events",
     ]);
     expect(attachmentParentModules).toEqual(
       expect.arrayContaining(["Tasks", "Events", "Campaigns", "Cases", "Solutions"]),

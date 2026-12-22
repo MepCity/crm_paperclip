@@ -15,7 +15,7 @@ test("defines Meetings identity labels and routes using the Event_Title link col
   expect(meetingsListPageConfig.viewMenuSearch).toBe(true);
   expect(meetingsListPageConfig.badgeColumn).toBe(false);
   expect(meetingsListPageConfig.paths.create("sample-org", "Events")).toContain(
-    "/tab/Events/create",
+    "/tab/Meetings/create",
   );
   expect(MEETINGS_SORT_FIELD_LABELS).toContain("Title");
   expect(MEETINGS_SORT_FIELD_LABELS).toContain("From");

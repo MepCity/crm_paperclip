@@ -1,5 +1,6 @@
 "use client";
 
+import { ATTACHMENT_PARENT_MODULES } from "@crm/core/attachments/modules";
 import type { Criteria, FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
@@ -122,6 +123,7 @@ function NotesPageLoader({
 }
 
 export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesCardBodyProps) {
+  const canAttach = ATTACHMENT_PARENT_MODULES.includes(parentModule);
   const copy = useUtilityLabel();
   const views = useViews("Notes");
   const users = useUsers();
@@ -339,6 +341,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
           <EditComposerWithBudget
             noteId={id}
             mode="edit"
+            canAttach={canAttach}
             expanded
             initial={{
               title: text(editing?.fields.Note_Title) ?? "",
@@ -361,6 +364,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         <div className="min-w-0 flex-1">
           <NoteComposer
             mode="create"
+            canAttach={canAttach}
             expanded={composing}
             onExpand={() => {
               setError(null);

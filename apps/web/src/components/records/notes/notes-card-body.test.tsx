@@ -86,6 +86,15 @@ describe("NotesCardBody", () => {
     expect(screen.getByTestId("note-composer")).toBeTruthy();
   });
 
+  it.each([
+    ["Tasks", 1],
+    ["Calls", 0],
+  ] as const)("offers files on a note of %s only where they can be stored", (module, buttons) => {
+    render(<NotesCardBody {...props} parentModule={module} />);
+    fireEvent.click(screen.getByTestId("note-composer-collapsed"));
+    expect(screen.queryAllByRole("button", { name: /Attach/ })).toHaveLength(buttons);
+  });
+
   it("renders stored notes through the safe content renderer", () => {
     state.records = [
       {

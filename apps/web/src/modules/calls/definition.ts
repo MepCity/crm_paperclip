@@ -2,6 +2,7 @@ import { Icons } from "@/components/ui/icon";
 import { isAccountInlineEditable } from "../accounts/accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "../accounts/accounts-last-update";
 import { ActivitySidePanel } from "../activity-detail";
+import { activityRelatedLists } from "../activity-related-lists";
 import type { ModuleScreenDefinition } from "../types";
 import { buildCallsBusinessCardFields, buildCallsDetailSections } from "./calls-detail-sections";
 import {
@@ -97,6 +98,7 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
     deleteTitle: CALLS_DELETE_CONFIRM_TITLE,
     deleteMessage: CALLS_DELETE_CONFIRM_MESSAGE,
     SidePanel: ActivitySidePanel,
+    relatedLists: activityRelatedLists("Calls"),
     timeline: {
       subtabs: CALLS_TIMELINE_SUBTABS,
       modules: CALLS_TIMELINE_MODULE_OPTIONS,

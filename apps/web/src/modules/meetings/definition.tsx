@@ -2,6 +2,7 @@ import { Icons } from "@/components/ui/icon";
 import { isAccountInlineEditable } from "../accounts/accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "../accounts/accounts-last-update";
 import { ActivitySidePanel } from "../activity-detail";
+import { activityRelatedLists } from "../activity-related-lists";
 import type { ModuleScreenDefinition } from "../types";
 import { MEETINGS_LIST_CURRENCY_CODE, meetingsListPageConfig } from "./list-config";
 import { buildMeetingsFilterGroups } from "./list-filters";
@@ -56,6 +57,7 @@ export const meetingsScreenDefinition: ModuleScreenDefinition = {
     deleteMessage: MEETINGS_DELETE_CONFIRM_MESSAGE,
     BetweenCards: ({ record }) => <MeetingParticipantsSlot record={record} />,
     SidePanel: ActivitySidePanel,
+    relatedLists: activityRelatedLists("Events"),
     timeline: {
       subtabs: MEETINGS_TIMELINE_SUBTABS,
       modules: MEETINGS_TIMELINE_MODULE_OPTIONS,

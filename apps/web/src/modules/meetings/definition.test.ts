@@ -31,7 +31,7 @@ test("binds the Meetings detail screen without a portrait, rail or completion co
   expect(detail.hasPortrait).toBe(false);
   expect(detail.recordNavigation).toBe(true);
   expect(detail.lastUpdatePlacement).toBe("tab-row");
-  expect(detail.relatedLists).toBeUndefined();
+  expect(detail.relatedLists?.map((card) => card.id)).toEqual(["notes", "attachments"]);
   expect(detail.relatedListRail).toBeUndefined();
   expect(detail.headerCommands).toBeUndefined();
   expect(
