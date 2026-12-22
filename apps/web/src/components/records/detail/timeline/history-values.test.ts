@@ -1,0 +1,32 @@
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
+import type { RecordHistoryEvent } from "@crm/core/records";
+import { expect, it } from "vitest";
+import { historyEventToTimeline } from "./record-timeline-history";
+
+const format = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+const title = (dataType: string, oldDisplay: string | null, newDisplay: string | null) =>
+  historyEventToTimeline(
+    {
+      id: "1",
+      kind: "fields_updated",
+      occurredAt: "2026-10-14T12:00:00Z",
+      subject: { module: "Deals", recordId: "1" },
+      actor: { id: "u", name: "User" },
+      changes: [
+        { apiName: "X", label: "X", dataType, old: null, new: null, oldDisplay, newDisplay },
+      ],
+    } as unknown as RecordHistoryEvent,
+    format,
+  ).title;
+
+it("shows changed numbers and dates in the organization format", () => {
+  expect(title("currency", "1234.55", "2500")).toBe(
+    "X changed from TL 1.234,55 to TL 2.500,00",
+  );
+  expect(title("double", null, "12.5")).toBe("X changed from — to 12,5");
+  expect(title("date", "2026-12-31", null)).toBe("X changed from 31.12.2026 to —");
+  expect(title("datetime", null, "2026-12-22T21:30:00.000Z")).toBe(
+    "X changed from — to 23.12.2026 12:30 AM",
+  );
+  expect(title("text", "1234.55", "2026-12-31")).toBe("X changed from 1234.55 to 2026-12-31");
+});

@@ -1,6 +1,7 @@
 "use client";
 
-import type { RecordHistoryEvent, RecordHistoryQuery } from "@crm/core/records";
+import type { FormatOptions } from "@crm/core/format";
+import type { FieldDefinition, RecordHistoryEvent, RecordHistoryQuery } from "@crm/core/records";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -8,6 +9,7 @@ import { createHttpRecordService } from "@/lib/api/client/http-record-service";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { decodeTimelineQuery, encodeTimelineFilters } from "@/lib/api/wire/timelines";
+import { valueText } from "@/lib/records/value-text";
 import { TimelineHistory, type TimelineHistoryProps } from "./timeline-history";
 import type { TimelineEvent, TimelineHistoryFilterValue } from "./types";
 
@@ -30,14 +32,38 @@ const RECORD_LABELS: Record<string, string> = {
   Campaigns: "Campaign",
 };
 
-export function historyEventToTimeline(event: RecordHistoryEvent): TimelineEvent {
+const NUMERIC_TYPES = ["integer", "double", "currency"];
+
+/** History keeps plain stored text (`1234.55`, an ISO instant); it is shown like the field itself. */
+function changeValue(
+  text: string | null,
+  change: { apiName: string; dataType: string },
+  format: FormatOptions,
+): string {
+  if (text === null) return "—";
+  const field = change as Pick<FieldDefinition, "apiName" | "dataType"> as FieldDefinition;
+  if (NUMERIC_TYPES.includes(change.dataType) && Number.isFinite(Number(text)))
+    return valueText(field, Number(text), {}, format) ?? text;
+  if (
+    (change.dataType === "date" || change.dataType === "datetime") &&
+    /^\d{4}-\d{2}-\d{2}/.test(text) &&
+    Number.isFinite(Date.parse(text))
+  )
+    return valueText(field, text, {}, format) ?? text;
+  return text;
+}
+
+export function historyEventToTimeline(
+  event: RecordHistoryEvent,
+  format: FormatOptions,
+): TimelineEvent {
   const label = RECORD_LABELS[event.subject.module] ?? event.subject.module;
   const detail = (key: string) =>
     typeof event.payload?.[key] === "string" ? (event.payload[key] as string) : "";
   const name = event.subject.name ?? "";
   const changeLines = event.changes.map((change) => ({
     key: change.apiName,
-    text: `${change.label} changed from ${change.oldDisplay ?? "—"} to ${change.newDisplay ?? "—"}`,
+    text: `${change.label} changed from ${changeValue(change.oldDisplay, change, format)} to ${changeValue(change.newDisplay, change, format)}`,
   }));
   const titles: Record<RecordHistoryEvent["kind"], string> = {
     record_created: `${label} created`,
@@ -119,7 +145,7 @@ export function RecordTimelineHistory({
   return (
     <TimelineHistory
       {...props}
-      events={emptySource ? [] : server.map(historyEventToTimeline)}
+      events={emptySource ? [] : server.map((event) => historyEventToTimeline(event, props.format))}
       serverFiltered
       onApply={apply}
       loading={!emptySource && history.isPending}
