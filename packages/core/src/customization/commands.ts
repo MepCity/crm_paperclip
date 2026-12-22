@@ -9,9 +9,12 @@ const propertyPatch = propertiesSchema
     (value) =>
       Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
   );
-const field = fieldSchema
-  .omit({ id: true, lifecycle: true })
-  .extend({ dataType: z.enum(ADDABLE_FIELD_TYPES) });
+const field = fieldSchema.omit({ id: true, lifecycle: true }).extend({
+  // Every stored record object already answers to `constructor` or `toString`; such a field would
+  // seem filled on records that never had it, in search, filters and checks alike.
+  apiName: fieldSchema.shape.apiName.refine((name) => !(name in Object.prototype)),
+  dataType: z.enum(ADDABLE_FIELD_TYPES),
+});
 const layout = { layout: layoutSchema.optional() };
 export const customizationCommandSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("field.create"), field, ...layout }),

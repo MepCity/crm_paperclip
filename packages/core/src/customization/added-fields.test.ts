@@ -111,3 +111,38 @@ describe("refusing a change of a definition", () => {
     });
   });
 });
+
+describe("naming an added field", () => {
+  const org = { ...ctx, orgId: "added-fields-names" };
+  const service = createFixtureRecordService(org);
+  const add = async (apiName: string) => {
+    const { revision } = await service.getModuleProjection("Leads");
+    const field = {
+      apiName,
+      label: apiName,
+      dataType: "text",
+      required: false,
+      readOnly: false,
+      unique: false,
+      massUpdate: true,
+      views: { view: true, create: true, edit: true, quickCreate: true },
+    };
+    await new CustomizationService(org, fixtureCustomizationPort(), true).execute(
+      "Leads",
+      { expectedRevision: revision, command: { type: "field.create", field } },
+      ["field.create"],
+    );
+  };
+
+  it("refuses a name every stored record would already answer to", async () => {
+    await service.create("Leads", { Last_Name: "Plain", Company: "Mep", Owner: org.userId });
+    for (const name of ["constructor", "toString", "valueOf", "hasOwnProperty"])
+      await expect(add(name)).rejects.toMatchObject({ code: "validation" });
+    const search = await service.search({ text: "object", modules: ["Leads"] });
+    expect(search.flatMap((group) => group.records)).toEqual([]);
+    await add("Constructor");
+    expect((await service.getModule("Leads")).fields.map((field) => field.apiName)).toContain(
+      "Constructor",
+    );
+  });
+});
