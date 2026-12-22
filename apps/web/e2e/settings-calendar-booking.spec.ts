@@ -50,7 +50,7 @@ test("business hours and holidays reach the calendar of a restricted member", as
   await page.getByRole("textbox", { name: "Date" }).fill("24.12.2026");
   await page.getByRole("textbox", { name: "Holiday" }).fill("Winter Day");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("cell", { name: "Winter Day" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Winter Day", exact: true })).toBeVisible();
   await page.goto(`${settings}/calendar-booking`);
   await expect(page.getByText(/booking pages are not available/)).toBeVisible();
 
