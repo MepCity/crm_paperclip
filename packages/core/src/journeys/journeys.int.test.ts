@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { AccessSnapshot } from "../access/types";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { RecordService } from "../records";
 import type { ActorRef } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
@@ -446,8 +447,9 @@ describe("journeys backend integration", () => {
       const tasks = await records.list("Tasks", { viewId: "all-tasks", page: 1, perPage: 10 });
       const followUp = tasks.records.find((t) => t.fields.Subject === "Initial Follow-up");
       // The action's due offset (1 day) becomes the task's due date.
+      // Days count in the organization's time zone, not in UTC.
       expect(followUp?.fields.Due_Date).toBe(
-        new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
+        zonedDay(Date.now() + 86400_000, DEFAULT_ORGANIZATION_TIME_ZONE),
       );
 
       // Verify partial unique: calling enterActiveJourneys again does NOT create duplicate
