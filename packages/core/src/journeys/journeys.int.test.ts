@@ -536,6 +536,74 @@ describe("journeys backend integration", () => {
       expect(instancesReentered.instances).toHaveLength(1);
       expect(instancesReentered.instances[0]?.id).not.toBe(inst.id);
     });
+
+    it("lets in only records that meet a 'record created' entry condition (N10)", async () => {
+      const { ctx } = await createTestOrganization();
+      const records = createFixtureRecordService(ctx);
+      const service = createJourneysService(makeJourneyDeps(records));
+      const journey = await service.createJourney(ctx, { name: "Big leads", module: "Leads" });
+      await service.updateJourneyDraft(ctx, journey.id, {
+        states: [
+          { id: "start", name: "Start", isStart: true, actions: [], deadline: null },
+          { id: "small", name: "Small", isStart: false, actions: [], deadline: null },
+          { id: "big", name: "Big", isStart: false, actions: [], deadline: null },
+        ],
+        transitions: [
+          {
+            id: "to_big",
+            from: "start",
+            to: "big",
+            trigger: "record_created",
+            criteria: {
+              kind: "criteria",
+              criteria: { field: "Annual_Revenue", comparator: "greater_equal", value: 50000 },
+            },
+            actions: [],
+          },
+          {
+            id: "to_small",
+            from: "start",
+            to: "small",
+            trigger: "record_created",
+            criteria: {
+              kind: "criteria",
+              criteria: { field: "Annual_Revenue", comparator: "less_than", value: 1000 },
+            },
+            actions: [],
+          },
+        ],
+      });
+      await service.publishJourney(ctx, journey.id);
+      const enter = async (revenue: number) => {
+        const lead = await records.create("Leads", {
+          Last_Name: `Revenue ${revenue}`,
+          Company: "Acme",
+          Annual_Revenue: revenue,
+        });
+        await service.handleRecordEvent(ctx, {
+          kind: "create",
+          module: "Leads",
+          record: lead,
+          previous: undefined,
+          label: lead.id,
+        });
+        return lead.id;
+      };
+      const outside = await enter(10_000);
+      const big = await enter(60_000);
+      const small = await enter(500);
+      const { instances } = await service.listJourneyInstances(ctx, journey.id);
+      expect(instances.find((instance) => instance.recordId === outside)).toBeUndefined();
+      // The first condition the record meets decides where it goes.
+      expect(instances.find((instance) => instance.recordId === big)?.currentStateId).toBe("big");
+      expect(instances.find((instance) => instance.recordId === small)?.currentStateId).toBe(
+        "small",
+      );
+      // The list names the last editor (N10), not a placeholder.
+      const [listed] = await service.listJourneys(ctx);
+      expect(listed?.lastModifiedBy.id).toBe(ctx.userId);
+      expect(listed?.lastModifiedBy.name).toBe("Test User");
+    });
   });
 
   describe("actor access checks and skipped actions", () => {

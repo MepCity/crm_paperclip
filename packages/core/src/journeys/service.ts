@@ -41,6 +41,7 @@ import {
 import {
   addJourneyDateWaits,
   addJourneyDueAction,
+  evaluateJourneyCriteria,
   executeActionEffect,
   executeJourneyTransition,
   type JourneysWorkerDeps,
@@ -275,6 +276,13 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           .groupBy(schema.journeyInstances.journeyId);
 
         const countMap = new Map(instanceCounts.map((ic) => [ic.journeyId, Number(ic.count)]));
+        // N10: the list names the last editor instead of a placeholder.
+        const editorIds = [...new Set(journeysList.map((j) => j.updatedBy))];
+        const editors = await tx
+          .select({ id: schema.users.id, name: schema.users.name })
+          .from(schema.users)
+          .where(inArray(schema.users.id, editorIds));
+        const editorNames = new Map(editors.map((editor) => [editor.id, editor.name]));
 
         return journeysList.map((j) => ({
           id: j.id,
@@ -288,7 +296,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           lastModifiedAt: j.updatedAt.toISOString(),
           lastModifiedBy: {
             id: j.updatedBy,
-            name: "User",
+            name: editorNames.get(j.updatedBy) ?? "",
             avatarUrl: null,
           },
         }));
@@ -1285,6 +1293,17 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           const startState = states.find((s) => s.isStart) ?? states[0];
           if (!startState) continue;
 
+          // N10: the "record created" transitions out of the start state are the entry condition.
+          // A record that meets none of them does not enter; without such a transition every new
+          // record enters, as before.
+          const createdTransitions = transitions.filter(
+            (t) => t.from === startState.id && normalizeTriggerKind(t.trigger) === "record_created",
+          );
+          const recordCreatedTransition = createdTransitions.find((t) =>
+            evaluateJourneyCriteria(input.record.fields, t.criteria),
+          );
+          if (createdTransitions.length > 0 && !recordCreatedTransition) continue;
+
           const deadlineAt = startState.deadline
             ? computeDueAt(now, startState.deadline, timeZone)
             : null;
@@ -1385,10 +1404,6 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
             timeZone,
           });
 
-          // Check if any transition from startState is triggered by record_created
-          const recordCreatedTransition = transitions.find(
-            (t) => t.from === startState.id && normalizeTriggerKind(t.trigger) === "record_created",
-          );
           if (recordCreatedTransition) {
             recordCreatedTransitions.push({
               instanceId: newInstance.id,
