@@ -314,7 +314,9 @@ test("a repeating meeting asks whether the move reaches the later ones", async (
   update.mockResolvedValue({});
   drag(item, 10.5 * 48, 11.5 * 48);
   const question = await screen.findByRole("alertdialog");
-  await userEvent.setup().click(within(question).getByRole("button", { name: "This and the later ones" }));
+  await userEvent
+    .setup()
+    .click(within(question).getByRole("button", { name: "This and the later ones" }));
   await screen.findByText("Planning was moved.");
   expect(applyToSeries).toHaveBeenCalledWith("acme", "Events", "meeting-a", [
     "Start_DateTime",

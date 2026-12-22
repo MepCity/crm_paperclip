@@ -180,7 +180,8 @@
     "settingsInvalid": "Working hours must end after they start, on at least one working day.",
     "dayItems": "Activities on {day}",
     "noOverdue": "No overdue activities.",
-    "notice": "Calendar notice"
+    "notice": "Calendar notice",
+    "settingsFailed": "Calendar settings could not be saved. Try again."
   },
   "setup": {
     "setup": "Setup",

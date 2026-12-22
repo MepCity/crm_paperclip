@@ -180,7 +180,8 @@
     "settingsInvalid": "Çalışma saatleri başladıktan sonra bitmeli ve en az bir çalışma günü seçilmeli.",
     "dayItems": "{day} etkinlikleri",
     "noOverdue": "Süresi geçmiş etkinlik yok.",
-    "notice": "Takvim bildirimi"
+    "notice": "Takvim bildirimi",
+    "settingsFailed": "Takvim ayarları kaydedilemedi. Yeniden deneyin."
   },
   "setup": {
     "setup": "Ayarlar",

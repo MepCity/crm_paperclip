@@ -1,6 +1,7 @@
 "use server";
 
 import { getCalendarPreferenceRepository } from "@crm/core/definitions/runtime";
+import { getUiTranslations } from "@/i18n/request";
 import { declareActionExempt } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { requireOrgContext } from "@/lib/session";
@@ -13,8 +14,9 @@ export async function saveCalendarPreferencesAction(
 ): Promise<ActionState> {
   declareActionExempt("memberOnly", "Changes only the signed-in user's own calendar preferences.");
   const org = await requireOrgContext(orgSlug);
+  const t = await getUiTranslations();
   const preferences = validCalendarPreferences(value);
-  if (!preferences) return { status: "error", message: "Invalid calendar preferences." };
+  if (!preferences) return { status: "error", message: t("modules.calendar.settingsInvalid") };
   try {
     const repository = await getCalendarPreferenceRepository();
     await repository.put(org.orgId, org.userId, {
@@ -22,7 +24,7 @@ export async function saveCalendarPreferencesAction(
       workDays: [...preferences.workDays],
     });
   } catch {
-    return { status: "error", message: "Calendar preferences could not be saved." };
+    return { status: "error", message: t("modules.calendar.settingsFailed") };
   }
   return { status: "success" };
 }

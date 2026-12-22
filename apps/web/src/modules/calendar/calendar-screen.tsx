@@ -860,7 +860,8 @@ export function CalendarScreen({
           onCancel={() => setSettingsOpen(false)}
           onSave={async (next) => {
             const result = await saveCalendarPreferencesAction(orgSlug, next);
-            if (result.status !== "success") return t("modules.calendar.settingsInvalid");
+            if (result.status !== "success")
+              return result.status === "error" ? result.message : null;
             setPreferences(next);
             setSettingsOpen(false);
             setNotice({ tone: "success", text: t("modules.calendar.settingsSaved") });
