@@ -8,7 +8,7 @@ export interface ExitRuleContext {
   recordModule: CadenceModule;
   recordId: string;
   enrollmentCreatedAt: Date;
-  orgId?: string;
+  orgId: string;
   recordService?: Pick<RecordService, "list">;
   mailRepository?: Pick<MailRepository, "read">;
 }
@@ -27,70 +27,70 @@ export async function evaluateExitRules(
         return rule;
       }
     } else if (rule.kind === "reply" || rule.kind === "on_reply") {
-      if (context.mailRepository) {
-        try {
-          const orgId =
-            context.orgId ??
-            (context.record as unknown as { organizationId?: string }).organizationId ??
-            "";
-          const snapshot = await context.mailRepository.read(orgId);
-          const email =
-            typeof context.record.fields.Email === "string"
-              ? context.record.fields.Email.toLowerCase().trim()
-              : null;
-          const matchingLink = snapshot.links.find(
-            (l) =>
-              l.module.toLowerCase() === context.recordModule.toLowerCase() &&
-              l.recordId === context.recordId,
-          );
-          const hasReply = snapshot.messages.some((msg) => {
-            if (msg.folder !== "inbox") return false;
-            if (
-              msg.receivedAt &&
-              new Date(msg.receivedAt).getTime() < context.enrollmentCreatedAt.getTime()
-            ) {
-              return false;
-            }
-            if (matchingLink && msg.id === matchingLink.messageId) return true;
-            if (email && msg.from.some((p) => p.address.toLowerCase().trim() === email))
-              return true;
-            return false;
-          });
-          if (hasReply) {
-            return rule;
-          }
-        } catch {
-          // Ignore mail repository read error in exit evaluation
-        }
-      }
+      if (context.mailRepository && (await hasReplySince(context))) return rule;
     } else if (rule.kind === "meeting_booked") {
-      if (context.recordService) {
-        try {
-          const eventsResult = await context.recordService.list("Events", {
-            viewId: "all-events",
-            page: 1,
-            perPage: 50,
-          });
-          const eventsList =
-            (eventsResult as unknown as { records?: readonly RecordData[] })?.records ?? [];
-          const hasMeeting = eventsList.some((event) => {
-            const createdTime = event.fields.Created_Time
-              ? new Date(event.fields.Created_Time as string).getTime()
-              : 0;
-            if (createdTime && createdTime < context.enrollmentCreatedAt.getTime()) return false;
-            const whatId = event.fields.What_Id as { module?: string; id?: string } | undefined;
-            const whoId = event.fields.Who_Id as { module?: string; id?: string } | undefined;
-            if (whatId?.id === context.recordId || whoId?.id === context.recordId) return true;
-            return false;
-          });
-          if (hasMeeting) {
-            return rule;
-          }
-        } catch {
-          // Ignore event list error
-        }
-      }
+      if (context.recordService && (await hasMeetingSince(context))) return rule;
     }
   }
   return null;
+}
+
+/** An inbox message since the enrollment that is linked to the record or sent from its address. */
+async function hasReplySince(context: ExitRuleContext): Promise<boolean> {
+  if (!context.mailRepository) return false;
+  const snapshot = await context.mailRepository.read(context.orgId);
+  const address = context.record.fields.Email;
+  const email = typeof address === "string" ? address.toLowerCase().trim() : null;
+  const linked = new Set(
+    snapshot.links
+      .filter(
+        (link) =>
+          link.module.toLowerCase() === context.recordModule.toLowerCase() &&
+          link.recordId === context.recordId,
+      )
+      .map((link) => link.messageId),
+  );
+  return snapshot.messages.some((message) => {
+    if (message.folder !== "inbox") return false;
+    if (
+      message.receivedAt &&
+      new Date(message.receivedAt).getTime() < context.enrollmentCreatedAt.getTime()
+    )
+      return false;
+    return (
+      linked.has(message.id) ||
+      (email !== null && message.from.some((from) => from.address.toLowerCase().trim() === email))
+    );
+  });
+}
+
+/** A meeting created since the enrollment that names the record: related to, contact or participant. */
+async function hasMeetingSince(context: ExitRuleContext): Promise<boolean> {
+  const { recordId, recordService } = context;
+  if (!recordService) return false;
+  const names = (value: unknown) =>
+    typeof value === "object" && value !== null && (value as { id?: unknown }).id === recordId;
+  for (let page = 1; ; page++) {
+    const listed = await recordService.list("Events", {
+      viewId: "all-meetings",
+      page,
+      perPage: 100,
+      sort: { field: "Created_Time", order: "desc" },
+    });
+    for (const event of listed.records) {
+      const created = Date.parse(String(event.fields.Created_Time ?? ""));
+      if (created && created < context.enrollmentCreatedAt.getTime()) return false;
+      const participants = event.fields.Participants;
+      if (
+        names(event.fields.What_Id) ||
+        names(event.fields.Who_Id) ||
+        (Array.isArray(participants) &&
+          participants.some(
+            (item) => names(item) || (item as { participant?: unknown })?.participant === recordId,
+          ))
+      )
+        return true;
+    }
+    if (!listed.moreRecords) return false;
+  }
 }

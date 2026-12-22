@@ -419,7 +419,7 @@ describe("Cadence Schemas and Validation", () => {
   describe("Job catalog and definitions (ADR 0019 §6, ADR 0013 §3)", () => {
     it("creates cadence job catalog and validates payloads", () => {
       expect(cadenceStepJobDefinition.kind).toBe(CADENCE_STEP_JOB_KIND);
-      expect(cadenceStepJobDefinition.retrySafe).toBe(false);
+      expect(cadenceStepJobDefinition.retrySafe).toBe(true);
       expect(cadenceSweepJobDefinition.kind).toBe(CADENCE_SWEEP_JOB_KIND);
       expect(cadenceSweepJobDefinition.retrySafe).toBe(true);
 

@@ -1,10 +1,10 @@
 import { schema } from "@crm/db";
-import { and, eq, lte, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { can, canOnRecord } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { matchesCriteria } from "../approvals/criteria";
 import { dueDateAfter } from "../cadences/delays";
-import { ForbiddenError } from "../errors";
+import { ForbiddenError, NotFoundError } from "../errors";
 import {
   type Job,
   JobCatalog,
@@ -12,6 +12,7 @@ import {
   JobExecutionError,
   type JobFence,
   type JobQueue,
+  jobKey,
 } from "../jobs";
 import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
@@ -19,6 +20,7 @@ import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
+import { instantOfWallTime, organizationTimeZone } from "../time-zone";
 import { computeDueAt } from "./delays";
 import type {
   JourneyAction,
@@ -35,6 +37,11 @@ import type {
 
 export interface JourneysWorkerDeps {
   recordService?: RecordService;
+  /** Record service acting as the given journey; a worker serves many organizations. */
+  recordServiceFor?: (
+    ctx: OrgContext,
+    journey: { id: string; versionId: string; module: string },
+  ) => RecordService;
   mailRepository?: MailRepository;
   outboxOptions?: OutboxOptions;
   accessSnapshotProvider: (ctx: OrgContext, userId: string) => Promise<AccessSnapshot>;
@@ -46,6 +53,124 @@ export interface JourneysWorkerDeps {
   ) => Promise<boolean> | boolean;
   timeZone?: string;
   jobQueue?: JobQueue;
+  /** Clock of the worker; tests inject their own. */
+  now?: () => Date;
+}
+
+/** Queues a stored due action for its due time, in the caller's transaction. */
+export async function scheduleJourneyDueAction(
+  queue: JobQueue | undefined,
+  row: {
+    id: string;
+    organizationId: string;
+    instanceId: string;
+    stateId: string;
+    actionId: string;
+    generation: number;
+    dueAt: Date;
+  },
+): Promise<void> {
+  await queue?.enqueue(
+    { organizationId: row.organizationId },
+    {
+      kind: JOURNEY_ACTION_JOB_KIND,
+      payloadVersion: JOURNEY_ACTION_JOB_VERSION,
+      payload: {
+        dueActionId: row.id,
+        instanceId: row.instanceId,
+        stateId: row.stateId,
+        actionId: row.actionId,
+        journeyGeneration: String(row.generation),
+      },
+      idempotencyKey: jobKey(
+        "journey-act",
+        row.instanceId,
+        row.stateId,
+        row.actionId,
+        row.generation,
+      ),
+      runAt: row.dueAt.getTime(),
+    },
+  );
+}
+
+type Transaction = Parameters<Parameters<typeof withOrg>[1]>[0];
+
+/** Stores a due action once and queues it. Undefined when the action was stored before. */
+export async function addJourneyDueAction(
+  tx: Transaction,
+  queue: JobQueue | undefined,
+  values: typeof schema.journeyDueActions.$inferInsert,
+): Promise<typeof schema.journeyDueActions.$inferSelect | undefined> {
+  const [row] = await tx
+    .insert(schema.journeyDueActions)
+    .values(values)
+    .onConflictDoNothing()
+    .returning();
+  if (row) await scheduleJourneyDueAction(queue, row);
+  return row;
+}
+
+/** Stores the date-reached waits of a state the record just entered. */
+export async function addJourneyDateWaits(
+  tx: Transaction,
+  deps: JourneysWorkerDeps | undefined,
+  input: {
+    organizationId: string;
+    instanceId: string;
+    stateId: string;
+    generation: number;
+    transitions: readonly JourneyTransition[];
+    record: RecordData;
+    timeZone: string;
+  },
+): Promise<void> {
+  for (const transition of input.transitions) {
+    if (transition.from !== input.stateId) continue;
+    if (normalizeTriggerKind(transition.trigger) !== "date_reached") continue;
+    const trigger = transition.trigger as { field: string; offset?: JourneyDeadline };
+    const value = input.record.fields[trigger.field];
+    if (typeof value !== "string" || Number.isNaN(Date.parse(value))) continue;
+    // A date without a time is reached when that day begins for the organization.
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? instantOfWallTime(`${value}T00:00`, input.timeZone)
+      : new Date(value);
+    await addJourneyDueAction(tx, deps?.jobQueue, {
+      organizationId: input.organizationId,
+      instanceId: input.instanceId,
+      stateId: input.stateId,
+      actionId: `__date_${transition.id}`,
+      dueAt: trigger.offset ? computeDueAt(base, trigger.offset, input.timeZone) : base,
+      generation: input.generation,
+    });
+  }
+}
+
+/** Records as the journey sees them; history names the journey as the author. */
+function journeyRecords(
+  ctx: OrgContext,
+  instance: { journeyId: string; versionId: string; recordModule: string },
+  deps: JourneysWorkerDeps | undefined,
+): RecordService {
+  return (
+    deps?.recordServiceFor?.(ctx, {
+      id: instance.journeyId,
+      versionId: instance.versionId,
+      module: instance.recordModule,
+    }) ??
+    deps?.recordService ??
+    createFixtureRecordService(ctx, {
+      actor: {
+        kind: "journey",
+        id: instance.journeyId,
+        versionId: instance.versionId,
+        module: instance.recordModule,
+      },
+      actorName: "Journey",
+      source: "journey",
+      now: deps?.now,
+    })
+  );
 }
 
 export interface ExecuteTransitionParams {
@@ -99,7 +224,8 @@ export const journeyJobDefinitions: readonly JobDefinition[] = [
     kind: JOURNEY_ACTION_JOB_KIND,
     version: JOURNEY_ACTION_JOB_VERSION,
     referenceKeys: ["dueActionId", "instanceId", "stateId", "actionId", "journeyGeneration"],
-    retrySafe: false,
+    // The due action's outcome and the record's idempotency key make a replay harmless.
+    retrySafe: true,
   },
   {
     kind: JOURNEY_SWEEP_JOB_KIND,
@@ -162,6 +288,8 @@ export async function executeActionEffect(
   ownerId: string,
   deps?: JourneysWorkerDeps,
 ): Promise<{ outcome: "completed" | "skipped"; outcomeReason?: string }> {
+  const now = deps?.now?.() ?? new Date();
+  const timeZone = deps?.timeZone ?? (await organizationTimeZone(ctx.orgId));
   // 1. Re-check owner is an active member
   const [membership] = await tx
     .select({ role: schema.memberships.role })
@@ -242,7 +370,8 @@ export async function executeActionEffect(
       if (!email) {
         return { outcome: "skipped", outcomeReason: "missing_email" };
       }
-      if (deps?.outboxOptions) {
+      if (!deps?.outboxOptions) return { outcome: "skipped", outcomeReason: "no_mail_account" };
+      {
         const outbox = createMailOutbox({ ...ctx, userId: ownerId }, deps.outboxOptions);
         const mailRepo = deps.mailRepository ?? deps.outboxOptions.repository;
         const mailSnapshot = await mailRepo.read(ctx.orgId);
@@ -250,7 +379,7 @@ export async function executeActionEffect(
           (m) => m.ownerUserId === ownerId && m.status === "connected",
         );
         if (!userMailbox) {
-          return { outcome: "skipped", outcomeReason: "actor_lost_access" };
+          return { outcome: "skipped", outcomeReason: "no_mail_account" };
         }
         const [ownerUser] = await tx
           .select({ email: schema.users.email })
@@ -278,16 +407,7 @@ export async function executeActionEffect(
         });
       }
     } else if (action.kind === "task") {
-      const recordService =
-        deps?.recordService ??
-        createFixtureRecordService(ctx, {
-          actor: {
-            kind: "journey",
-            id: instance.journeyId,
-            versionId: instance.versionId,
-            module: instance.recordModule,
-          },
-        });
+      const recordService = journeyRecords(ctx, instance, deps);
       const taskAction = action as JourneyTaskAction;
       const isContactOrLead =
         instance.recordModule === "Leads" || instance.recordModule === "Contacts";
@@ -297,7 +417,7 @@ export async function executeActionEffect(
           Subject: taskAction.subject,
           Priority: taskAction.priority,
           Status: "Not Started",
-          Due_Date: dueDateAfter(new Date(), taskAction.dueOffsetDays),
+          Due_Date: dueDateAfter(now, taskAction.dueOffsetDays, timeZone),
           Owner: ownerId,
           ...(isContactOrLead
             ? { Who_Id: { module: instance.recordModule, id: instance.recordId } }
@@ -306,16 +426,7 @@ export async function executeActionEffect(
         { idempotencyKey },
       );
     } else if (action.kind === "call") {
-      const recordService =
-        deps?.recordService ??
-        createFixtureRecordService(ctx, {
-          actor: {
-            kind: "journey",
-            id: instance.journeyId,
-            versionId: instance.versionId,
-            module: instance.recordModule,
-          },
-        });
+      const recordService = journeyRecords(ctx, instance, deps);
       const callAction = action as JourneyCallAction;
       const isContactOrLead =
         instance.recordModule === "Leads" || instance.recordModule === "Contacts";
@@ -324,7 +435,7 @@ export async function executeActionEffect(
         {
           Subject: callAction.subject,
           Call_Type: callAction.callType,
-          Call_Start_Time: new Date().toISOString(),
+          Call_Start_Time: now.toISOString(),
           Owner: ownerId,
           ...(isContactOrLead
             ? { Who_Id: { module: instance.recordModule, id: instance.recordId } }
@@ -333,16 +444,7 @@ export async function executeActionEffect(
         { idempotencyKey },
       );
     } else if (action.kind === "field_update") {
-      const recordService =
-        deps?.recordService ??
-        createFixtureRecordService(ctx, {
-          actor: {
-            kind: "journey",
-            id: instance.journeyId,
-            versionId: instance.versionId,
-            module: instance.recordModule,
-          },
-        });
+      const recordService = journeyRecords(ctx, instance, deps);
       const fieldUpdate = action as JourneyFieldUpdateAction;
       await recordService.update(
         instance.recordModule,
@@ -387,6 +489,8 @@ export async function executeJourneyTransition(
   ctx: OrgContext,
   params: ExecuteTransitionParams,
 ): Promise<TransitionExecutionResult> {
+  const now = params.deps?.now?.() ?? new Date();
+  const timeZone = params.deps?.timeZone ?? (await organizationTimeZone(ctx.orgId));
   return withOrg(ctx, async (tx) => {
     // 0. Job fence validation (ADR 0019 §6, ADR 0013 §3)
     if (params.jobFence) {
@@ -496,25 +600,17 @@ export async function executeJourneyTransition(
     let record = params.record ?? null;
     if (!record) {
       try {
-        const recordService =
-          params.deps?.recordService ??
-          createFixtureRecordService(ctx, {
-            actor: {
-              kind: "journey",
-              id: instance.journeyId,
-              versionId: instance.versionId,
-              module: instance.recordModule,
-            },
-          });
+        const recordService = journeyRecords(ctx, instance, params.deps);
         record = await recordService.get(instance.recordModule, instance.recordId);
-      } catch {
-        // Record deleted or missing -> stop instance with generation bump
+      } catch (error) {
+        // Only a record that is gone stops the instance; any other failure is retried.
+        if (!(error instanceof NotFoundError)) throw error;
         await tx
           .update(schema.journeyInstances)
           .set({
             status: "stopped",
             generation: sql`${schema.journeyInstances.generation} + 1`,
-            updatedAt: new Date(),
+            updatedAt: now,
           })
           .where(
             and(
@@ -541,7 +637,7 @@ export async function executeJourneyTransition(
           eventId: params.eventId,
           result: "criteria_failed",
           resultReason: "criteria_not_met",
-          executedAt: new Date(),
+          executedAt: now,
         });
         return {
           status: "criteria_failed",
@@ -566,13 +662,12 @@ export async function executeJourneyTransition(
       transitionId: transition.id,
       eventId: params.eventId,
       result: "success",
-      executedAt: new Date(),
+      executedAt: now,
     });
 
     // 9. Move instance to target state and schedule actions + deadline
-    const now = new Date();
     const deadlineAt = targetState.deadline
-      ? computeDueAt(now, targetState.deadline, params.deps?.timeZone ?? "UTC")
+      ? computeDueAt(now, targetState.deadline, timeZone)
       : null;
 
     await tx
@@ -592,17 +687,14 @@ export async function executeJourneyTransition(
 
     // Schedule deadline due action if targetState has a deadline
     if (deadlineAt) {
-      await tx
-        .insert(schema.journeyDueActions)
-        .values({
-          organizationId: ctx.orgId,
-          instanceId: instance.id,
-          stateId: targetState.id,
-          actionId: "__deadline__",
-          dueAt: deadlineAt,
-          generation: instance.generation,
-        })
-        .onConflictDoNothing();
+      await addJourneyDueAction(tx, params.deps?.jobQueue, {
+        organizationId: ctx.orgId,
+        instanceId: instance.id,
+        stateId: targetState.id,
+        actionId: "__deadline__",
+        dueAt: deadlineAt,
+        generation: instance.generation,
+      });
     }
 
     // Schedule target state actions
@@ -612,22 +704,21 @@ export async function executeJourneyTransition(
         action.timing === "immediate" ||
         (typeof action.timing === "object" && action.timing.type === "immediate");
 
-      const dueAt = isImmediate
-        ? now
-        : computeDueAt(now, action.timing, params.deps?.timeZone ?? "UTC");
+      const dueAt = isImmediate ? now : computeDueAt(now, action.timing, timeZone);
 
-      const [dueRow] = await tx
-        .insert(schema.journeyDueActions)
-        .values({
+      const dueRow = await addJourneyDueAction(
+        tx,
+        // An immediate action runs right here; only a delayed one needs a job.
+        isImmediate && record ? undefined : params.deps?.jobQueue,
+        {
           organizationId: ctx.orgId,
           instanceId: instance.id,
           stateId: targetState.id,
           actionId: action.id,
           dueAt,
           generation: instance.generation,
-        })
-        .onConflictDoNothing()
-        .returning();
+        },
+      );
 
       // If immediate and record is present, execute immediately
       if (isImmediate && record && dueRow) {
@@ -645,7 +736,7 @@ export async function executeJourneyTransition(
           .set({
             outcome: effectResult.outcome,
             outcomeReason: effectResult.outcomeReason ?? null,
-            executedAt: new Date(),
+            executedAt: now,
           })
           .where(
             and(
@@ -656,44 +747,16 @@ export async function executeJourneyTransition(
       }
     }
 
-    // Schedule any date_reached transitions from targetState
-    for (const t of transitions) {
-      if (t.from === targetState.id) {
-        const kind = normalizeTriggerKind(t.trigger);
-        if (kind === "date_reached" && record) {
-          const triggerObj = t.trigger as {
-            kind?: string;
-            type?: string;
-            field: string;
-            offset?: unknown;
-          };
-          const dateVal = record.fields[triggerObj.field];
-          if (dateVal && typeof dateVal === "string") {
-            const baseDate = new Date(dateVal);
-            if (!Number.isNaN(baseDate.getTime())) {
-              const dueAt = triggerObj.offset
-                ? computeDueAt(
-                    baseDate,
-                    triggerObj.offset as JourneyDeadline,
-                    params.deps?.timeZone ?? "UTC",
-                  )
-                : baseDate;
-              await tx
-                .insert(schema.journeyDueActions)
-                .values({
-                  organizationId: ctx.orgId,
-                  instanceId: instance.id,
-                  stateId: targetState.id,
-                  actionId: `__date_${t.id}`,
-                  dueAt,
-                  generation: instance.generation,
-                })
-                .onConflictDoNothing();
-            }
-          }
-        }
-      }
-    }
+    if (record)
+      await addJourneyDateWaits(tx, params.deps, {
+        organizationId: ctx.orgId,
+        instanceId: instance.id,
+        stateId: targetState.id,
+        generation: instance.generation,
+        transitions,
+        record,
+        timeZone,
+      });
 
     return {
       status: "completed",
@@ -711,6 +774,7 @@ export async function executeJourneyDueAction(
   ctx: OrgContext,
   params: ExecuteDueActionParams,
 ): Promise<ActionExecutionResult> {
+  const now = params.deps?.now?.() ?? new Date();
   return withOrg(ctx, async (tx) => {
     // 0. Job fence validation
     if (params.jobFence) {
@@ -774,7 +838,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "skipped",
           outcomeReason: "instance_not_found",
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -797,7 +861,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "skipped",
           outcomeReason: "generation_mismatch",
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -819,7 +883,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "skipped",
           outcomeReason: `instance_${instance.status}`,
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -841,7 +905,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "skipped",
           outcomeReason: "state_mismatch",
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -874,7 +938,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "skipped",
           outcomeReason: "journey_inactive",
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -930,7 +994,7 @@ export async function executeJourneyDueAction(
           .set({
             outcome: transResult.status === "completed" ? "completed" : "skipped",
             outcomeReason: transResult.status === "completed" ? null : transResult.status,
-            executedAt: new Date(),
+            executedAt: now,
           })
           .where(
             and(
@@ -952,7 +1016,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "completed",
           outcomeReason: "no_matching_transition",
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -990,7 +1054,7 @@ export async function executeJourneyDueAction(
           .set({
             outcome: transResult.status === "completed" ? "completed" : "skipped",
             outcomeReason: transResult.status === "completed" ? null : transResult.status,
-            executedAt: new Date(),
+            executedAt: now,
           })
           .where(
             and(
@@ -1018,7 +1082,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "skipped",
           outcomeReason: "action_not_found",
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -1037,25 +1101,16 @@ export async function executeJourneyDueAction(
     // Fetch target record
     let record: RecordData | null = null;
     try {
-      const recordService =
-        params.deps?.recordService ??
-        createFixtureRecordService(ctx, {
-          actor: {
-            kind: "journey",
-            id: instance.journeyId,
-            versionId: instance.versionId,
-            module: instance.recordModule,
-          },
-        });
+      const recordService = journeyRecords(ctx, instance, params.deps);
       record = await recordService.get(instance.recordModule, instance.recordId);
-    } catch {
-      // Record deleted or inaccessible -> stop instance with generation bump
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
       await tx
         .update(schema.journeyInstances)
         .set({
           status: "stopped",
           generation: sql`${schema.journeyInstances.generation} + 1`,
-          updatedAt: new Date(),
+          updatedAt: now,
         })
         .where(
           and(
@@ -1069,7 +1124,7 @@ export async function executeJourneyDueAction(
         .set({
           outcome: "skipped",
           outcomeReason: "record_missing",
-          executedAt: new Date(),
+          executedAt: now,
         })
         .where(
           and(
@@ -1108,7 +1163,7 @@ export async function executeJourneyDueAction(
       .set({
         outcome: effectResult.outcome,
         outcomeReason: effectResult.outcomeReason ?? null,
-        executedAt: new Date(),
+        executedAt: now,
       })
       .where(
         and(
@@ -1151,13 +1206,15 @@ export async function sweepDueJourneyActions(
   ctx: OrgContext,
   options?: SweepDueJourneyActionsOptions,
 ): Promise<number> {
-  const asOf = options?.asOf ?? new Date();
+  const asOf = options?.asOf ?? options?.deps?.now?.() ?? new Date();
   const limit = Math.min(options?.limit ?? 200, 200);
 
   const dueRows = await withOrg(ctx, async (tx) => {
     return tx
       .select({
         id: schema.journeyDueActions.id,
+        organizationId: schema.journeyDueActions.organizationId,
+        dueAt: schema.journeyDueActions.dueAt,
         instanceId: schema.journeyDueActions.instanceId,
         stateId: schema.journeyDueActions.stateId,
         actionId: schema.journeyDueActions.actionId,
@@ -1196,25 +1253,7 @@ export async function sweepDueJourneyActions(
   if (queue) {
     let enqueuedCount = 0;
     for (const row of dueRows) {
-      await queue.enqueue(
-        { organizationId: ctx.orgId },
-        {
-          kind: JOURNEY_ACTION_JOB_KIND,
-          payloadVersion: JOURNEY_ACTION_JOB_VERSION,
-          payload: {
-            dueActionId: row.id,
-            instanceId: row.instanceId,
-            stateId: row.stateId,
-            actionId: row.actionId,
-            journeyGeneration: String(row.generation),
-          },
-          idempotencyKey:
-            `journey-act_${row.instanceId}_${row.stateId}_${row.actionId}_${row.generation}`.slice(
-              0,
-              128,
-            ),
-        },
-      );
+      await scheduleJourneyDueAction(queue, row);
       enqueuedCount++;
     }
     return enqueuedCount;
@@ -1319,48 +1358,43 @@ export function createJourneyActionHandler(deps: JourneysWorkerDeps) {
   return {
     kind: JOURNEY_ACTION_JOB_KIND,
     version: JOURNEY_ACTION_JOB_VERSION,
+    // Only finished work is dropped here. A stale one still runs, so that its row says why
+    // nothing happened (generation, state or journey status).
     async isCurrent(c: JourneyHandlerContext): Promise<boolean> {
-      const { dueActionId, instanceId, journeyGeneration } = c.job.payload;
-      const gen = Number(journeyGeneration);
-      if (!instanceId || Number.isNaN(gen)) return false;
+      const { dueActionId } = c.job.payload;
+      if (!dueActionId) return false;
       return withOrg(systemOrgContext(c.organizationId), async (tx) => {
-        if (dueActionId) {
-          const [dueAction] = await tx
-            .select({ outcome: schema.journeyDueActions.outcome })
-            .from(schema.journeyDueActions)
-            .where(
-              and(
-                eq(schema.journeyDueActions.organizationId, c.organizationId),
-                eq(schema.journeyDueActions.id, dueActionId),
-              ),
-            );
-          if (dueAction?.outcome !== null) return false;
-        }
-        const [instance] = await tx
-          .select({
-            status: schema.journeyInstances.status,
-            generation: schema.journeyInstances.generation,
-            journeyId: schema.journeyInstances.journeyId,
-          })
-          .from(schema.journeyInstances)
+        const [dueAction] = await tx
+          .select({ outcome: schema.journeyDueActions.outcome })
+          .from(schema.journeyDueActions)
           .where(
             and(
-              eq(schema.journeyInstances.organizationId, c.organizationId),
-              eq(schema.journeyInstances.id, instanceId),
+              eq(schema.journeyDueActions.organizationId, c.organizationId),
+              eq(schema.journeyDueActions.id, dueActionId),
             ),
           );
-        if (instance?.status !== "active" || instance.generation !== gen) return false;
-        const [journey] = await tx
-          .select({ status: schema.journeys.status })
-          .from(schema.journeys)
-          .where(
-            and(
-              eq(schema.journeys.organizationId, c.organizationId),
-              eq(schema.journeys.id, instance.journeyId),
-            ),
-          );
-        return journey?.status === "active";
+        return dueAction?.outcome === null;
       });
+    },
+    async onFailed(job: Job): Promise<void> {
+      const { dueActionId } = job.payload;
+      if (!dueActionId) return;
+      await withOrg(systemOrgContext(job.organizationId), (tx) =>
+        tx
+          .update(schema.journeyDueActions)
+          .set({
+            outcome: "failed",
+            outcomeReason: job.lastErrorCode ?? "internal",
+            executedAt: deps.now?.() ?? new Date(),
+          })
+          .where(
+            and(
+              eq(schema.journeyDueActions.organizationId, job.organizationId),
+              eq(schema.journeyDueActions.id, dueActionId),
+              isNull(schema.journeyDueActions.outcome),
+            ),
+          ),
+      );
     },
     async run(c: JourneyHandlerContext): Promise<void> {
       const { dueActionId, instanceId, stateId, actionId, journeyGeneration } = c.job.payload;

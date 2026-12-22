@@ -1,37 +1,18 @@
+import { addZonedDays, wallTimeOf } from "../time-zone";
 import type { CadenceStepDelay } from "./types";
 
 /**
- * Computes next due date relative to a base date.
- * Delays relative to previous step completion (UTC; days in org time zone);
- * past-due after downtime run once, never back-filled.
+ * Due instant `delay` after `baseDate`. Minutes and hours are exact; days keep the wall-clock time
+ * of the organization's zone. Past-due work after downtime runs once, never back-filled.
  */
-export function computeDueAt(baseDate: Date, delay: CadenceStepDelay, _timeZone = "UTC"): Date {
-  if (delay.amount <= 0) {
-    return new Date(baseDate.getTime());
-  }
-
-  const result = new Date(baseDate.getTime());
-
-  if (delay.unit === "minutes") {
-    result.setTime(result.getTime() + delay.amount * 60 * 1000);
-    return result;
-  }
-
-  if (delay.unit === "hours") {
-    result.setTime(result.getTime() + delay.amount * 3600 * 1000);
-    return result;
-  }
-
-  if (delay.unit === "days") {
-    // Delays in days relative to org time zone
-    result.setTime(result.getTime() + delay.amount * 24 * 3600 * 1000);
-    return result;
-  }
-
-  return result;
+export function computeDueAt(baseDate: Date, delay: CadenceStepDelay, timeZone = "UTC"): Date {
+  if (delay.amount <= 0) return new Date(baseDate.getTime());
+  if (delay.unit === "days") return addZonedDays(baseDate, delay.amount, timeZone);
+  const unit = delay.unit === "minutes" ? 60_000 : 3_600_000;
+  return new Date(baseDate.getTime() + delay.amount * unit);
 }
 
-/** `Due_Date` of an automated task: the calendar day (UTC) `offsetDays` after `from`. */
-export function dueDateAfter(from: Date, offsetDays: number): string {
-  return new Date(from.getTime() + offsetDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
+/** `Due_Date` of an automated task: the calendar day in `timeZone`, `offsetDays` after `from`. */
+export function dueDateAfter(from: Date, offsetDays: number, timeZone = "UTC"): string {
+  return wallTimeOf(addZonedDays(from, offsetDays, timeZone), timeZone).slice(0, 10);
 }

@@ -260,6 +260,23 @@ export async function organizationOwner(orgId: string): Promise<string | null> {
   return org?.ownerUserId ?? null;
 }
 
+/** Every organization, for background work that is not started by a user. */
+export async function listOrganizationIds(): Promise<string[]> {
+  const rows = await getDb().select({ id: schema.organizations.id }).from(schema.organizations);
+  return rows.map((row) => row.id);
+}
+
+/** Member ids for a system actor, who is not a member itself. */
+export async function listMemberIds(orgId: string): Promise<string[]> {
+  return withOrg(systemOrgContext(orgId), async (tx) => {
+    const rows = await tx
+      .select({ userId: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, orgId));
+    return rows.map((row) => row.userId);
+  });
+}
+
 /**
  * People who were members and have left: they accepted an invitation and hold no membership.
  * Their records, history and deletions still name them, so names must stay resolvable.
