@@ -110,6 +110,11 @@ export interface ModuleListBoardProps {
   search?: string;
   sort?: SortSpec;
   perPage: number;
+  /** The filter panel's other applied conditions; the board's queries carry them like the table's. */
+  conditions?: Pick<
+    ListQuery,
+    "activityFilter" | "campaignFilter" | "systemFilters" | "relatedModules"
+  >;
 }
 
 export interface ModuleZeroStateConfig {
@@ -1161,6 +1166,12 @@ function ModuleListScreenLoaded({
               search={searchParams.get("search") ?? undefined}
               sort={appliedSort ?? undefined}
               perPage={searchState.perPage}
+              conditions={{
+                ...(appliedActivityFilter ? { activityFilter: appliedActivityFilter } : {}),
+                ...(appliedCampaignFilter ? { campaignFilter: appliedCampaignFilter } : {}),
+                ...(appliedSystemFilters ? { systemFilters: appliedSystemFilters } : {}),
+                ...(appliedRelatedModules ? { relatedModules: appliedRelatedModules } : {}),
+              }}
             />
           ) : boardProps ? (
             <RecordBoard {...boardProps} toolbar={undefined} />
