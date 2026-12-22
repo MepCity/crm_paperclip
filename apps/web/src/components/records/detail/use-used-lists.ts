@@ -4,21 +4,22 @@ import { fetchRecordAttribution, type RecordAttributionResponse } from "@/module
 import { fetchRecordJourneys } from "@/modules/journeys/api";
 import { fetchRecordWebformUsage } from "@/modules/webforms/api";
 
-/** How each conditional card loads its entries; the keys are the card's own, so they share a cache. */
+/** How each conditional card loads its entries; the keys are the card's own, so they share a cache.
+ *  The fetchers are read on call, so a screen that replaces a module API can still import this. */
 const SOURCES = {
   "webform-usage": {
     key: "record-webform-usage",
-    fetch: fetchRecordWebformUsage,
+    fetch: (...args: Parameters<typeof fetchRecordWebformUsage>) => fetchRecordWebformUsage(...args),
     used: (data: unknown) => (data as unknown[]).length > 0,
   },
   journeys: {
     key: "record-journeys",
-    fetch: fetchRecordJourneys,
+    fetch: (...args: Parameters<typeof fetchRecordJourneys>) => fetchRecordJourneys(...args),
     used: (data: unknown) => (data as unknown[]).length > 0,
   },
   "ad-attribution": {
     key: "record-ad-attribution",
-    fetch: fetchRecordAttribution,
+    fetch: (...args: Parameters<typeof fetchRecordAttribution>) => fetchRecordAttribution(...args),
     used: (data: unknown) => {
       const { attribution, options } = data as RecordAttributionResponse;
       return attribution !== null || (options?.campaigns.length ?? 0) > 0;
