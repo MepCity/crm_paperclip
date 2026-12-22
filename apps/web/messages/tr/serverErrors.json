@@ -81,6 +81,7 @@
     "chooseWritableFields": "Yazılabilir alanlar seçin.",
     "invalidChange": "Bu değişiklik yapılamaz.",
     "fieldNameTaken": "Bu modülde bu adla bir alan var ya da daha önce vardı.",
+    "moduleNameTaken": "Bu ad başka bir modülde kullanılıyor.",
     "optionRepeated": "Her seçeneğin kendi değeri olmalı.",
     "optionsMissing": "En az bir seçenek ekleyin.",
     "lookupTarget": "Aramanın bağlanacağı modülü seçin.",

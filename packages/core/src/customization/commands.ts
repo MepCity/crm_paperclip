@@ -6,6 +6,7 @@ const id = z.string().min(1);
 /** What the field dialog lets anyone type; stored built-in definitions are not bound by it. */
 const MAX_LABEL = 100;
 const MAX_OPTION = 120;
+const MAX_MODULE_NAME = 50;
 const MAX_API_NAME = 120;
 const option = propertiesSchema.shape.picklist.unwrap().element;
 const typed = {
@@ -45,8 +46,8 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("module.patch"),
     properties: z
       .strictObject({
-        singularLabel: id.optional(),
-        pluralLabel: id.optional(),
+        singularLabel: z.string().trim().min(1).max(MAX_MODULE_NAME).optional(),
+        pluralLabel: z.string().trim().min(1).max(MAX_MODULE_NAME).optional(),
         defaultLayoutId: id.optional(),
       })
       .refine(

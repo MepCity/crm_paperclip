@@ -138,6 +138,14 @@ export class CustomizationService {
         const { defaultLayoutId, ...labels } = command.properties;
         if (defaultLayoutId !== undefined && defaultLayoutId !== current.layouts[0]?.id)
           invalid("Unknown default layout.");
+        const taken = (name: string | undefined) => name?.toLocaleLowerCase("tr");
+        for (const [other, names] of this.metadata.moduleNames(this.context.orgId))
+          if (
+            other !== module &&
+            ((labels.singularLabel && taken(names.singularLabel) === taken(labels.singularLabel)) ||
+              (labels.pluralLabel && taken(names.pluralLabel) === taken(labels.pluralLabel)))
+          )
+            throw refusal("customization", `${other} has this name.`, "moduleNameTaken");
         patch.moduleProperties = labels;
         targetIds.push(module);
         break;

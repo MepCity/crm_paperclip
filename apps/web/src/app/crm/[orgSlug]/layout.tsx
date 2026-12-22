@@ -1,7 +1,10 @@
 import { listOrganizationsForUser } from "@crm/core";
 import { getAccessSnapshot, isCatalogueModule, toClientPermissions } from "@crm/core/access";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { ModuleNamesProvider } from "@/i18n/client-provider";
+import { renamedModules } from "@/i18n/module-names";
 import { PermissionsProvider } from "@/lib/access";
 import { FormatProvider } from "@/lib/format-context";
 import { loadUserFormat } from "@/lib/format-settings";
@@ -22,6 +25,9 @@ export default async function OrganizationLayout({
   const user = await requireUser(`/crm/${orgSlug}`);
   const organizations = await listOrganizationsForUser(user.id);
   const format = await loadUserFormat(org);
+  const modules = fixtureCustomizationPort();
+  await modules.open(org.orgId);
+  const names = renamedModules(modules.moduleNames(org.orgId));
   // ADR 0017 §8: one payload per navigation, built from the cached access snapshot.
   const snapshot = await getAccessSnapshot(org);
   const permissions = toClientPermissions(
@@ -40,18 +46,20 @@ export default async function OrganizationLayout({
   return (
     <PermissionsProvider permissions={permissions}>
       <FormatProvider format={format}>
-        <AppShell
-          orgSlug={orgSlug}
-          organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
-          user={{ id: user.id, name: user.name, email: user.email }}
-          inviteAction={boundInviteAction}
-          canInvite={canInvite}
-          feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
-        >
-          <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-            {children}
-          </PreferenceProvider>
-        </AppShell>
+        <ModuleNamesProvider names={names}>
+          <AppShell
+            orgSlug={orgSlug}
+            organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
+            user={{ id: user.id, name: user.name, email: user.email }}
+            inviteAction={boundInviteAction}
+            canInvite={canInvite}
+            feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
+          >
+            <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+              {children}
+            </PreferenceProvider>
+          </AppShell>
+        </ModuleNamesProvider>
       </FormatProvider>
     </PermissionsProvider>
   );

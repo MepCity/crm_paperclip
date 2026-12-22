@@ -69,7 +69,7 @@ export function CurrencyForm({
   const language = useUiLanguage();
   const format = useFormat();
   const nameOf = useCurrencyNames();
-  const [draft, setDraft] = useState<CurrencyDraft>(
+  const [draft, storeDraft] = useState<CurrencyDraft>(
     initial ?? {
       isoCode: "",
       symbol: "",
@@ -80,6 +80,11 @@ export function CurrencyForm({
     },
   );
   const [state, setState] = useState<ActionState>({ status: "idle" });
+  /** An answer about the previous values would also keep the form from being sent again. */
+  const setDraft = (next: CurrencyDraft) => {
+    storeDraft(next);
+    if (state.status === "error") setState({ status: "idle" });
+  };
   const [pending, setPending] = useState(false);
   const options = useMemo(
     () =>

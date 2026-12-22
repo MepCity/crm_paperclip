@@ -32,30 +32,10 @@ test("settings use Turkish vocabulary while custom module labels remain verbatim
   tr(
     <SettingsModulesScreen
       orgSlug="test-org"
-      port={{
-        listModules: async () => [
-          {
-            apiName: "Leads",
-            displayLabel: "Leads",
-            moduleName: "Leads",
-            kind: "system",
-            teamspaceCount: 1,
-            sharedTo: "All Profiles",
-            lastModifiedAt: null,
-            enabled: true,
-          },
-          {
-            apiName: "Custom",
-            displayLabel: "My module",
-            moduleName: "My module",
-            kind: "custom",
-            teamspaceCount: 1,
-            sharedTo: "All Profiles",
-            lastModifiedAt: null,
-            enabled: true,
-          },
-        ],
-      }}
+      modules={[
+        { apiName: "Leads", label: "Leads", lastModifiedAt: null },
+        { apiName: "Custom", label: "My module", lastModifiedAt: null },
+      ]}
     />,
   );
   expect(await screen.findAllByRole("cell", { name: "Tüm Profiller" })).toBeTruthy();
@@ -184,8 +164,13 @@ test("shared record chrome uses Turkish labels for activities, footer and client
 });
 
 test("module dates and company identity labels use the selected language", async () => {
-  const result = tr(<SettingsModulesScreen />);
-  expect((await screen.findAllByText("14 Eki 2026")).length).toBeGreaterThan(0);
+  const result = tr(
+    <SettingsModulesScreen
+      orgSlug="test-org"
+      modules={[{ apiName: "Leads", label: "Leads", lastModifiedAt: "2026-10-14T09:00:00.000Z" }]}
+    />,
+  );
+  expect(await screen.findByText("14.10.2026")).toBeTruthy();
   expect(screen.queryByText(/Oct 14/)).toBeNull();
   result.unmount();
   tr(

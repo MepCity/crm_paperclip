@@ -1,12 +1,30 @@
 export type ModuleSummary = {
   apiName: string;
-  displayLabel: string;
-  moduleName: string;
-  kind: "system" | "custom" | "team";
-  teamspaceCount: number;
-  sharedTo: string;
+  /** The built-in name, which the interface translates unless the organization gave its own. */
+  label: string;
+  /** When the organization last changed the module. */
   lastModifiedAt: string | null;
-  enabled: boolean;
+  /** Present for a module whose names, fields and layout can be changed. */
+  editor?: { module: string; revision: string };
 };
 
-export type ModuleListPort = { listModules(): Promise<ModuleSummary[]> };
+/** The modules of the settings list, in menu order. */
+export const LISTED_MODULES = [
+  "Home",
+  "Workqueue",
+  "Leads",
+  "Contacts",
+  "Accounts",
+  "Deals",
+  "Tasks",
+  "Meetings",
+  "Calls",
+  "Products",
+  "Quotes",
+  "Invoices",
+  "Campaigns",
+  "Cases",
+  "Solutions",
+  "Documents",
+  "Reports",
+] as const;

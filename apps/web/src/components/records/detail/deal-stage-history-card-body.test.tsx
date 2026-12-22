@@ -21,6 +21,7 @@ vi.mock("@/lib/api/client/hooks", () => ({
   }),
   useViews: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
   useUserNames: () => ({}),
+  useRecord: () => ({ data: undefined, isLoading: false, isError: false }),
   useRecordList: () => ({ data: { records: rows }, isLoading: false, isError: false }),
 }));
 

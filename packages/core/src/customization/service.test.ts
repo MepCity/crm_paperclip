@@ -151,6 +151,26 @@ describe("admin customization commands", () => {
     );
   });
 
+  it("renames a module, and refuses an empty, long or taken name", async () => {
+    const t = setup();
+    await t.execute({ type: "module.patch", properties: { pluralLabel: " Prospects " } });
+    expect(t.read().pluralLabel).toBe("Prospects");
+    for (const pluralLabel of ["  ", "x".repeat(51)])
+      await expect(
+        t.execute({ type: "module.patch", properties: { pluralLabel } }),
+      ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      t.service.execute(
+        "Contacts",
+        {
+          expectedRevision: t.metadata.revision(t.ctx.orgId, "Contacts"),
+          command: { type: "module.patch", properties: { pluralLabel: "PROSPECTS" } },
+        },
+        allCommands,
+      ),
+    ).rejects.toMatchObject({ fieldErrors: { customization: ["Leads has this name."] } });
+  });
+
   it("rejects invalid field/layout/default references and unreachable required fields", async () => {
     const t = setup();
     const layout = layoutSchema.parse(t.read().layouts[0]);

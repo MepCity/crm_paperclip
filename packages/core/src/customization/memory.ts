@@ -95,6 +95,17 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return immutable(structuredClone(this.storage.modules(orgId).get(module)?.audit ?? []));
   }
 
+  /** The names an organization gave its modules; a module without one keeps the built-in name. */
+  moduleNames(
+    orgId: string,
+  ): ReadonlyMap<string, { singularLabel?: string; pluralLabel?: string }> {
+    return new Map(
+      [...this.storage.modules(orgId)].flatMap(([module, { snapshot }]) =>
+        snapshot.moduleProperties ? [[module, snapshot.moduleProperties] as const] : [],
+      ),
+    );
+  }
+
   constructor(
     baselines: readonly ModuleBaseline[] | BaselineSource,
     private readonly storage: CustomizationStorage = memoryStorage(),

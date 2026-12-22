@@ -383,5 +383,17 @@
     "use": "Bu para birimini kullan",
     "homeChangeHelp": "Kayıtlarınızdaki tutarlar {code} olarak okunur; dönüştürülmez.",
     "recordsHelp": "Tutar içeren müşteri adayları, firmalar, kişiler, kampanyalar ve anlaşmalar etkin herhangi bir para birimini kullanabilir. Teklifler, faturalar ve ürünler yerel para biriminde kalır. Toplamlar ve raporlar her kaydı kendi kuruyla çevirir."
+  },
+  "moduleNames": {
+    "title": "{module} adını değiştir",
+    "singular": "Tekil ad",
+    "plural": "Çoğul ad",
+    "help": "Kuruluştaki herkes bu adları her dilde görür.",
+    "missing": "İki adı da girin.",
+    "taken": "Bu ad başka bir modülde kullanılıyor.",
+    "restore": "Özgün adı kullan",
+    "rename": "Yeniden adlandır",
+    "fixed": "Bu modül her zaman açıktır.",
+    "noCreate": "Yeni modül oluşturma bu CRM'de henüz yok."
   }
 }

@@ -383,5 +383,17 @@
     "use": "Use this currency",
     "homeChangeHelp": "Amounts already in your records are read as {code}; they are not converted.",
     "recordsHelp": "Leads, accounts, contacts, campaigns and deals with an amount can use any active currency. Quotes, invoices and products stay in the home currency. Totals and reports convert each record at its own rate."
+  },
+  "moduleNames": {
+    "title": "Rename {module}",
+    "singular": "Singular name",
+    "plural": "Plural name",
+    "help": "Everyone in the organization sees these names, in every language.",
+    "missing": "Enter both names.",
+    "taken": "Another module already has this name.",
+    "restore": "Use the original name",
+    "rename": "Rename",
+    "fixed": "This module is always on.",
+    "noCreate": "Creating modules is not available in this CRM yet."
   }
 }
