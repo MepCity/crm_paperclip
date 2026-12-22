@@ -11,8 +11,8 @@
 The engine is in `packages/core/src/automation`; `apps/web/src/lib/automation.ts` binds it to
 the record service. Where the proposal below differs, this section is right.
 
-- **Storage** (migrations 0026 and 0027): `workflow_rules`, `assignment_rules`,
-  `assignment_turns`, `automation_runs`, `automation_timers`, `automation_settings`, all behind
+- **Storage** (migrations 0026, 0027 and 0034): `workflow_rules`, `assignment_rules`,
+  `assignment_turns`, `automation_runs`, `automation_settings`, all behind
   tenant RLS. Older assignment shells were copied as inactive rules.
 - **Start**: one record write observer, fed by the stored events of
   [ADR 0020](0020-durable-record-store.md) §7. A crash between the commit and a rule neither
@@ -21,10 +21,16 @@ the record service. Where the proposal below differs, this section is right.
   with writes made by a rule, a web form or an approval decision, so that a late delivery still
   knows the chain. Bulk writes are answered before their actions are done.
 - **Once per change**: `automation_runs` is unique on event, rule and scheduled block. A run holds
-  a claim while it works; after a crash the clock finishes it. A webhook that had already started
+  a claim while it works; after a crash the worker finishes it. A webhook that had already started
   is then logged as interrupted and is not repeated.
 - **Loops** (Q4): a rule never starts again from its own change. A chain ends after 8 rules and a
   change after 100 runs; the refused run is logged as skipped with the reason.
+- **Other automation**: records written by cadences, journeys and repeating activities start
+  rules, but no approvals, journeys or cadences. Their origin adds a step such as `journey:<id>`
+  to the chain. A journey keeps the origin of the rule that moved it in `journey_instances.cause`,
+  also across a delay, so every rule still gets one turn per chain and the chain must end. The
+  rules' own work waits until the transaction of the cadence or journey is over, because it may
+  need the same rows. A rule started by the system acts for whoever saved the rule last.
 - **Approvals**: a change made by a rule is submitted like any other, once. While a request is
   open, rules cannot change the record and their log says so. Field updates of a decision start
   rules, after the decision is stored; what these rules change does not start the same process
@@ -37,15 +43,18 @@ the record service. Where the proposal below differs, this section is right.
   action does not stop the others. E-mail is logged as not sent while no mail account can be used.
   Webhooks are not sent until an administrator turns delivery on; internal addresses are refused,
   the checked address is the one connected to, and redirects are not followed.
-- **Time** (Q5): `TimerPort` ("run this at time T") has a PostgreSQL implementation, polled every
-  10 seconds. Days in conditions, dates and texts are counted in the
+- **Time** (Q5): scheduled actions and date rules are jobs of the queue of
+  [ADR 0010](0010-job-queue-and-worker.md), with its retries and its failure screen. A job names
+  the due time it was made for, so a moved date makes the old job void. Days in conditions, dates and texts are counted in the
   organization's zone; changing it moves waiting dates. Dates already past when a rule is
   switched on are not caught up. A scheduled action checks again that the rule is on and the
   record still matches, and follows its date field when that moves.
 - **Assignment** (Q3): first matching entry; its people (users, roles, groups) take turns under a
   row lock, so the order survives restarts and parallel requests. A row that could not be saved
   gives its turn back. The rule applies to imports, web forms, portal cases, API records with
-  `lar_id`, and through the "assign owner" action; not to records added by hand.
+  `lar_id`, and through the "assign owner" action. Records added by hand keep their owner:
+  "Rules apply to imported, webform and API records rather than ordinary manual creation"
+  ([Automation R1](../../research/specs/automation-rules.md), help articles D2 and D3).
 - **Rights** (Q6): `manageAutomation`; webhook delivery needs an administrator.
 
 Not built: availability and shifts, the follow-up task of an entry, score triggers, functions,

@@ -38,6 +38,7 @@ export type { TaxDefinition } from "./records/tax";
 export { findTax, listOrganisationTaxes, organisationTaxes, taxLabel } from "./records/tax";
 export {
   acceptInvitation,
+  afterOrgTransaction,
   changeMemberRole,
   createInvitation,
   createOrganization,

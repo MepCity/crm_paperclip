@@ -1554,7 +1554,7 @@
     },
     "jobs": {
       "title": "Zamanlanmış işler",
-      "description": "Zamanını bekleyen cadence adımları, journey beklemeleri, hatırlatmalar ve yinelenen aktiviteler ile başarısız olanlar.",
+      "description": "Zamanını bekleyen cadence adımları, journey beklemeleri, kurallar, hatırlatmalar ve yinelenen aktiviteler ile başarısız olanlar.",
       "waiting": "Bekleyen",
       "running": "Çalışan",
       "failed": "Başarısız",
@@ -1570,6 +1570,8 @@
         "journey_action": "Journey eylemi",
         "activity_reminder": "Hatırlatma",
         "activity_series": "Yinelenen aktivite",
+        "automation_run": "Kuralın zamanlanmış eylemleri",
+        "automation_date": "Tarih kuralı",
         "other": "Diğer"
       },
       "errors": {

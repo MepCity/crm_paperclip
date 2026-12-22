@@ -105,6 +105,8 @@ export const journeyInstances = pgTable(
     deadlineAt: timestamp("deadline_at", { withTimezone: true }),
     status: text("status").notNull().default("active"),
     generation: integer("generation").notNull().default(1),
+    /** Origin of the automated write that led to the current state; null after a person's. */
+    cause: jsonb("cause"),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

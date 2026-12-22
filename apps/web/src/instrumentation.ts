@@ -7,8 +7,6 @@ export async function register(): Promise<void> {
     if (process.env.CRM_AUTOMATION !== "off") {
       const { startAutomation } = await import("./server/automation/runtime");
       startAutomation();
-      const { startAutomationClock } = await import("./lib/automation");
-      startAutomationClock();
     }
   }
 }

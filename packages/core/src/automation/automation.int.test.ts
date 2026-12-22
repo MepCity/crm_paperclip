@@ -20,6 +20,7 @@ import {
 } from "./model";
 import type { RuleRecordsFactory } from "./records";
 import { AutomationRules } from "./rules";
+import { runDueRules } from "./testing";
 import type { WebhookSender } from "./webhook";
 
 const NOBODY = "00000000-0000-0000-0000-000000000000";
@@ -97,6 +98,8 @@ async function setup() {
     records,
     start,
     webhook,
+    /** The worker's round at the current time, with a restarted server's engine if one is given. */
+    due: (engine = first.engine) => runDueRules(engine, ctx.orgId, clock),
     at: (iso: string) => {
       clock = new Date(iso);
     },
@@ -371,7 +374,7 @@ describe("workflow rules", () => {
   });
 
   it("reads days in conditions, dates and texts in the organization's zone", async () => {
-    const { ctx, start, records, at } = await setup();
+    const { ctx, start, records, at, due } = await setup();
     await setOrganizationTimeZone(ctx, { timeZone: "America/New_York" });
     const { engine, rules } = start(true);
     // 02:00 UTC on the 23rd is still the evening of the 22nd in New York.
@@ -447,13 +450,13 @@ describe("workflow rules", () => {
     await setOrganizationTimeZone(ctx, { timeZone: IST });
     await engine.zoneChanged(ctx.orgId);
     at("2026-12-24T05:59:00.000Z");
-    await engine.tick(ctx.orgId);
+    await due();
     // The organization's sample deals have closing dates too.
     const ran = async () =>
       (await rules.runs(ctx, reminder.id)).filter(({ recordId }) => recordId === later.id).length;
     expect(await ran()).toBe(0);
     at("2026-12-24T06:00:30.000Z");
-    await engine.tick(ctx.orgId);
+    await due();
     expect(await ran()).toBe(1);
   });
 
@@ -560,7 +563,7 @@ describe("workflow rules", () => {
   });
 
   it("does scheduled actions after a restart, unless the record no longer matches", async () => {
-    const { ctx, rules, records, lead, start, at } = await setup();
+    const { ctx, rules, records, lead, start, at, due } = await setup();
     const saved = await rules.saveWorkflow(
       ctx,
       rule({
@@ -587,14 +590,14 @@ describe("workflow rules", () => {
     await records().update("Leads", moves.id, { City: "Ankara" });
     const { engine } = start();
     at("2026-12-22T10:59:00.000Z");
-    await engine.tick(ctx.orgId);
+    await due(engine);
     expect(await rules.runs(ctx, saved.id)).toMatchObject([
       { status: "scheduled", dueAt: "2026-12-22T11:00:00.000Z" },
       { status: "scheduled" },
     ]);
     at("2026-12-22T11:00:00.000Z");
-    await engine.tick(ctx.orgId);
-    await engine.tick(ctx.orgId);
+    await due(engine);
+    await due(engine);
     expect((await records().get("Leads", stays.id)).fields.Description).toBe("two hours later");
     expect((await records().get("Leads", moves.id)).fields.Description ?? null).toBeNull();
     const runs = await rules.runs(ctx, saved.id);
@@ -606,7 +609,7 @@ describe("workflow rules", () => {
   });
 
   it("follows a date field: moved dates move the run, and each date runs once", async () => {
-    const { ctx, rules, records, engine, at } = await setup();
+    const { ctx, rules, records, at, due } = await setup();
     const service = records();
     const deal = async (name: string, closing: string) => {
       const { fields } = await service.getModule("Deals");
@@ -644,19 +647,19 @@ describe("workflow rules", () => {
         [old.id, moved.id].includes(run.recordId),
       );
     at("2026-12-24T05:59:00.000Z");
-    await engine.tick(ctx.orgId);
+    await due();
     expect(await mine()).toHaveLength(0);
     at("2026-12-24T06:00:00.000Z");
-    await engine.tick(ctx.orgId);
-    await engine.tick(ctx.orgId);
+    await due();
+    await due();
     expect(await mine()).toMatchObject([{ recordId: old.id, trigger: "date", status: "done" }]);
     at("2026-12-29T06:00:00.000Z");
-    await engine.tick(ctx.orgId);
+    await due();
     expect((await mine())[0]).toMatchObject({ recordId: moved.id });
   });
 
   it("finishes a run that a stopped server left behind", async () => {
-    const { ctx, rules, records, lead, start, at } = await setup();
+    const { ctx, rules, records, lead, start, at, due } = await setup();
     const saved = await rules.saveWorkflow(
       ctx,
       rule({
@@ -677,7 +680,7 @@ describe("workflow rules", () => {
       Description: null,
     });
     at("2026-12-22T09:06:00.000Z");
-    await start().engine.tick(ctx.orgId);
+    await due(start().engine);
     expect((await records().get("Leads", id)).fields.Description).toBe("after restart");
     expect(await rules.runs(ctx, saved.id)).toMatchObject([
       { status: "failed", actions: [{ reason: "interrupted" }, { state: "done" }] },

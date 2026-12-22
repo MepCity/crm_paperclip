@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
 import { isAppError } from "../errors";
+import type { JobQueue } from "../jobs";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { matches } from "../records/fixture/query";
 import type {
@@ -26,13 +27,14 @@ import {
 } from "./model";
 import { changedFields, type RuleRecordsFactory, sameFieldValue } from "./records";
 import { runRow, type StoredRun, workflowRow } from "./rows";
+import { automationJobQueue, scheduleDate, scheduleRun } from "./schedule";
 import { fieldInstant, nextDateRun, shift } from "./time";
-import { postgresTimers, type Timer, type TimerPort } from "./timers";
 import { sendWebhook, type WebhookSender } from "./webhook";
 
 export interface AutomationEngineOptions {
   records: RuleRecordsFactory;
-  timers?: TimerPort;
+  /** Where scheduled actions and date rules wait; the application shares one with all its work. */
+  jobQueue?: JobQueue;
   webhook?: WebhookSender;
   now?: () => Date;
   /** Zone of calendar days and times of day in rules; by default the organization's own. */
@@ -63,6 +65,22 @@ const DECISION = "approval:";
 export const decidedIn = (path: readonly string[]): string[] =>
   path.flatMap((step) => (step.startsWith(DECISION) ? [step.slice(DECISION.length)] : []));
 
+/** Rule ids in a path; the other steps say what else had a part, as `<kind>:<id>`. */
+const ruleSteps = (path: readonly string[]) => path.filter((step) => !step.includes(":"));
+
+/**
+ * The origin of a write by a cadence, a journey or a repeat rule (`step`). `cause` is the origin
+ * of the write that moved it, so a rule that already had its turn does not start over.
+ */
+export function automatedOrigin(step: string, cause?: WriteOrigin | null): WriteOrigin {
+  const { rootId, path } = cause ?? {};
+  return {
+    kind: "rules",
+    rootId: typeof rootId === "string" ? rootId : randomUUID(),
+    path: [...(Array.isArray(path) ? path : []), step],
+  };
+}
+
 /** Writes only the rules hear of: web forms, and field updates of an approval decision. */
 export const rulesOnlyOrigin = (options: { userId?: string; processId?: string } = {}) => ({
   kind: "rules",
@@ -82,6 +100,7 @@ interface Occurrence {
   /** The kinds this event can start; `edit` and `field` need the changed fields. */
   event: "create" | "edit" | "delete" | "note";
   changed: ReadonlySet<string>;
+  /** Empty for a write by the system: then a rule acts for whoever saved it last. */
   actorUserId: string;
   chain: Chain;
 }
@@ -93,15 +112,12 @@ const LEASE_MS = 5 * 60_000;
 /** A date that has just passed still counts, for example "at the due time" set to now. */
 const GRACE_MS = 5 * 60_000;
 
-const dateKey = (ruleId: string, recordId: string) => `date:${ruleId}:${recordId}`;
-const runKey = (runId: string) => `run:${runId}`;
-
 export class AutomationEngine {
-  private readonly timers: TimerPort;
+  private readonly jobs: JobQueue;
   private readonly background = new Set<Promise<void>>();
 
   constructor(private readonly options: AutomationEngineOptions) {
-    this.timers = options.timers ?? postgresTimers;
+    this.jobs = options.jobQueue ?? automationJobQueue();
   }
 
   private zone(orgId: string): Promise<string> {
@@ -241,7 +257,7 @@ export class AutomationEngine {
         rule,
         record,
         definitions,
-        occurrence.actorUserId,
+        occurrence.actorUserId || rule.updatedBy,
       );
       if (branch === -1) continue;
       stored.push(...(await this.store(ctx.orgId, rule, branch, occurrence)));
@@ -296,7 +312,7 @@ export class AutomationEngine {
     });
   }
 
-  /** Returns the ids of the runs to do now; scheduled ones get a timer. */
+  /** Returns the ids of the runs to do now; scheduled ones get a job in the same transaction. */
   private async store(
     orgId: string,
     rule: StoredWorkflowRule,
@@ -308,8 +324,7 @@ export class AutomationEngine {
     const trigger = triggerOf(rule, occurrence) ?? "date";
     const snapshot = occurrence.event === "delete" ? JSON.stringify(record.fields) : null;
     const now = this.now();
-    const timers: Timer[] = [];
-    const runs = await automationTx(orgId, async (tx) => {
+    return automationTx(orgId, async (tx) => {
       if ("repeat" in rule.trigger && !rule.trigger.repeat && trigger !== "create") {
         // Serialise per rule and record, or two edits at once would both be the first.
         await tx.execute(
@@ -327,9 +342,7 @@ export class AutomationEngine {
         )[0]?.count,
       );
       if (count > MAX_RUNS_PER_CHANGE) return [];
-      const stopped =
-        chain.path.length - decidedIn(chain.path).length >= MAX_CHAIN ||
-        count === MAX_RUNS_PER_CHANGE;
+      const stopped = ruleSteps(chain.path).length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE;
       const insert = async (
         actions: readonly RunAction["action"][],
         scheduled: ScheduledActions | null,
@@ -350,22 +363,24 @@ export class AutomationEngine {
               ${trigger}, ${branchIndex}, ${status}, ${reason},
               ${JSON.stringify(actions.map((action) => ({ action, state: "pending" })))}::jsonb,
               ${snapshot}::jsonb, ${scheduled?.id ?? null},
-              ${due?.toISOString() ?? null}::timestamptz, ${occurrence.actorUserId},
+              ${due?.toISOString() ?? null}::timestamptz, ${occurrence.actorUserId || rule.updatedBy},
               ${chain.rootId}, ${JSON.stringify([...chain.path, rule.id])}::jsonb,
               ${now.toISOString()}::timestamptz,
               ${stopped ? now.toISOString() : null}::timestamptz)
             ON CONFLICT (organization_id, event_key, rule_id) DO NOTHING RETURNING id`),
         )[0]?.id as string | undefined;
         if (inserted && due && !stopped)
-          timers.push({ key: runKey(inserted), runAt: due, payload: { runId: inserted } });
+          await scheduleRun(this.jobs, orgId, inserted, {
+            module: occurrence.module,
+            recordId: record.id,
+            due: due.getTime(),
+          });
         return inserted && status === "pending" ? inserted : null;
       };
       const immediate = branch.actions.length ? await insert(branch.actions, null) : null;
       for (const scheduled of branch.scheduled) await insert(scheduled.actions, scheduled);
       return immediate ? [immediate] : [];
     });
-    if (timers.length) await this.timers.schedule(orgId, timers);
-    return runs;
   }
 
   private async dueAt(
@@ -414,16 +429,21 @@ export class AutomationEngine {
   }
 
   private async reschedule(orgId: string, run: StoredRun, due: Date | null) {
-    await automationTx(orgId, (tx) =>
-      tx.execute(sql`UPDATE automation_runs SET status = 'scheduled', claimed_until = NULL,
+    await automationTx(orgId, async (tx) => {
+      await tx.execute(sql`UPDATE automation_runs SET status = 'scheduled', claimed_until = NULL,
           due_at = ${due?.toISOString() ?? null}::timestamptz, reason = ${due ? null : "date_empty"}
-        WHERE organization_id = ${orgId} AND id = ${run.id} AND finished_at IS NULL`),
-    );
-    if (due)
-      await this.timers.schedule(orgId, [
-        { key: runKey(run.id), runAt: due, payload: { runId: run.id } },
-      ]);
-    else await this.timers.cancel(orgId, [runKey(run.id)]);
+        WHERE organization_id = ${orgId} AND id = ${run.id} AND finished_at IS NULL`);
+      // The job of the earlier time finds another due time and does nothing.
+      if (due) await this.enqueueRun(orgId, run, due);
+    });
+  }
+
+  private enqueueRun(orgId: string, run: StoredRun, due: Date) {
+    return scheduleRun(this.jobs, orgId, run.id, {
+      module: run.module,
+      recordId: run.recordId,
+      due: due.getTime(),
+    });
   }
 
   /** Puts the next run of date rules on the clock for these records. */
@@ -435,30 +455,21 @@ export class AutomationEngine {
   ) {
     if (!rules.some((rule) => rule.trigger.kind === "date")) return;
     const zone = await this.zone(orgId);
-    const timers: Timer[] = [];
-    const cancelled: string[] = [];
-    for (const rule of rules) {
-      if (rule.trigger.kind !== "date") continue;
-      for (const record of records) {
-        const value = record.fields[rule.trigger.field];
-        const due = nextDateRun(rule.trigger, value, from, zone);
-        const key = dateKey(rule.id, record.id);
-        if (due === null) cancelled.push(key);
-        else
-          timers.push({
-            key,
-            runAt: new Date(due),
-            payload: {
-              ruleId: rule.id,
+    await automationTx(orgId, async () => {
+      for (const rule of rules) {
+        if (rule.trigger.kind !== "date") continue;
+        for (const record of records) {
+          const due = nextDateRun(rule.trigger, record.fields[rule.trigger.field], from, zone);
+          // A job of an earlier date finds that the date moved and does nothing.
+          if (due !== null)
+            await scheduleDate(this.jobs, orgId, rule.id, {
               module: rule.module,
               recordId: record.id,
-              dueAt: new Date(due).toISOString(),
-            },
-          });
+              due,
+            });
+        }
       }
-    }
-    await this.timers.schedule(orgId, timers);
-    await this.timers.cancel(orgId, cancelled);
+    });
   }
 
   /** Called when a date rule was saved or switched on: only dates still to come count. */
@@ -495,37 +506,47 @@ export class AutomationEngine {
     }
   }
 
-  /** One round of time-based work and of runs a stopped server left behind. */
-  async tick(orgId: string): Promise<void> {
+  /** Puts runs back on the queue that a stopped server left behind or that lost their job. */
+  async recover(orgId: string): Promise<void> {
+    // Background work of this process is about to do its own runs.
+    if (this.background.size) return;
     const now = this.now();
-    await this.timers.runDue(orgId, now, (timer) => this.onTimer(orgId, timer));
     const waiting = await automationTx(orgId, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT * FROM automation_runs WHERE organization_id = ${orgId}
           AND ((status = 'pending' AND created_at < ${new Date(now.getTime() - 60_000).toISOString()}::timestamptz
               AND (claimed_until IS NULL OR claimed_until < ${now.toISOString()}::timestamptz))
             OR (status = 'scheduled' AND due_at < ${new Date(now.getTime() - GRACE_MS).toISOString()}::timestamptz))
-          ORDER BY created_at LIMIT 100`),
+          ORDER BY created_at LIMIT 1000`),
       ).map(runRow),
     );
-    // Background work of this process is about to do its own runs.
-    if (this.background.size) return;
     for (const run of waiting)
-      if (run.status === "pending")
-        await this.run(systemOrgContext(orgId, run.actorUserId), run.id);
-      else await this.onScheduled(orgId, run.id);
+      await automationTx(orgId, () =>
+        this.enqueueRun(orgId, run, new Date(run.dueAt ?? run.createdAt)),
+      );
   }
 
-  private async onTimer(orgId: string, { payload }: Timer): Promise<void> {
-    if (payload.runId) await this.onScheduled(orgId, payload.runId);
-    else if (payload.ruleId && payload.recordId && payload.dueAt)
-      await this.onDate(orgId, payload as { ruleId: string; recordId: string; dueAt: string });
+  /** Whether a job of this run and due time still has something to do. */
+  async isDue(orgId: string, runId: string, due: number): Promise<boolean> {
+    const run = await this.load(orgId, runId);
+    return (
+      run?.status === "pending" ||
+      (run?.status === "scheduled" && run.dueAt !== null && Date.parse(run.dueAt) === due)
+    );
   }
 
-  private async onDate(
+  /** Shows on the run that its job failed for good. */
+  async giveUp(orgId: string, runId: string): Promise<void> {
+    const run = await this.load(orgId, runId);
+    if (run?.status === "pending" || run?.status === "scheduled")
+      await this.close(orgId, run, "failed", "error");
+  }
+
+  /** A date rule's day for one record. */
+  async runDate(
     orgId: string,
-    { ruleId, recordId, dueAt }: { ruleId: string; recordId: string; dueAt: string },
-  ) {
+    { ruleId, recordId, due }: { ruleId: string; recordId: string; due: number },
+  ): Promise<void> {
     if (!isUuid(ruleId)) return;
     const [rule] = await this.rules(orgId, sql`id = ${ruleId}`);
     if (rule?.trigger.kind !== "date") return;
@@ -533,14 +554,13 @@ export class AutomationEngine {
     const records = this.options.records(ctx, null);
     const record = await gone(records.get(rule.module, recordId));
     if (!record) return;
-    const due = Date.parse(dueAt);
     const value = record.fields[rule.trigger.field];
     if (nextDateRun(rule.trigger, value, due, await this.zone(orgId)) === due) {
       const { fields } = await records.getModule(rule.module);
       const branch = await this.matchingBranch(orgId, rule, record, fields, rule.updatedBy);
       if (branch !== -1) {
         const runs = await this.store(orgId, rule, branch, {
-          key: `date:${recordId}:${dueAt}`,
+          key: `date:${recordId}:${new Date(due).toISOString()}`,
           module: rule.module,
           record,
           label: labelOf(record),
@@ -555,10 +575,13 @@ export class AutomationEngine {
     await this.scheduleDates(orgId, [rule], [record], due + 1);
   }
 
-  private async onScheduled(orgId: string, runId: string) {
+  /** The actions of a run whose time has come, or that a stopped server left undone. */
+  async runScheduled(orgId: string, runId: string): Promise<void> {
     const run = await this.load(orgId, runId);
-    if (run?.status !== "scheduled") return;
+    if (!run) return;
     const ctx = systemOrgContext(orgId, run.actorUserId);
+    if (run.status === "pending") return this.run(ctx, run.id);
+    if (run.status !== "scheduled") return;
     const timing = await this.timingOf(orgId, run);
     if (!timing) return this.close(orgId, run, "skipped", "rule_off");
     const records = this.options.records(ctx, null);
