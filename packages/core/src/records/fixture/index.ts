@@ -2491,15 +2491,18 @@ export function createFixtureRecordService(
       const acc = await accessFor();
       await assertRecordLevel("Products", [productId], "read");
       const price = recordFor("Products", productId).fields.Unit_Price;
-      const listPrice =
-        typeof price === "number" && !acc?.hiddenFields("Products").has("Unit_Price")
-          ? price
-          : null;
+      const priceHidden = acc?.hiddenFields("Products").has("Unit_Price") === true;
+      const listPrice = typeof price === "number" && !priceHidden ? price : null;
+      // A price that needs a hidden value is not told, so such a reader has no books to choose.
+      const hidden = acc?.hiddenFields("Price_Books");
       const books = [...(state.modules.get("Price_Books")?.records.values() ?? [])]
         .filter(({ id, fields }) => {
           const only = linkedIds(state.links, "Price_Books", id, "Products");
           return (
             fields.Active === true &&
+            !priceHidden &&
+            !hidden?.has("Pricing_Model") &&
+            !hidden?.has("Pricing_Details") &&
             (!only.length || only.includes(productId)) &&
             acc?.visible("Price_Books", fields) !== false
           );

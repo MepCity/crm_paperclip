@@ -39,6 +39,42 @@ async function quote(service: Service, more: RecordInput = {}, line: RecordInput
   } as RecordInput);
   return { id: record.id, Product_Name, record };
 }
+/** A member of the organisation with the standard profile and what the test changes in it. */
+function asMember(
+  ctx: OrgContext,
+  options: {
+    change?: (permissions: ProfilePermissions) => void;
+    readable?: readonly string[];
+    hidden?: readonly (readonly [module: string, field: string])[];
+  } = {},
+): Service {
+  const permissions = structuredClone(standardPermissions()) as ProfilePermissions;
+  options.change?.(permissions);
+  const userId = "restricted";
+  const snapshot = buildAccessSnapshot({
+    orgId: ctx.orgId,
+    userId,
+    version: 1,
+    profile: { id: "p", kind: "standard", permissions },
+    fieldRows: (options.hidden ?? []).map(([module, field]) => ({
+      module,
+      field,
+      access: "hidden" as const,
+    })),
+    roles: [{ id: "ceo", name: "CEO", parentRoleId: null, shareWithPeers: false }],
+    members: [
+      { userId, roleId: "ceo", profileId: "p" },
+      { userId: ctx.userId, roleId: "ceo", profileId: "p" },
+    ],
+    groupMembers: [],
+    defaults: (options.readable ?? []).map((module) => ({ module, level: "public_read" as const })),
+    rules: [],
+  });
+  return createFixtureRecordService(
+    { ...ctx, userId, role: "member" },
+    { access: async () => snapshot },
+  );
+}
 const demand = async (service: Service, id: string) =>
   (await service.get("Products", id)).fields.Qty_in_Demand ?? 0;
 
@@ -112,30 +148,14 @@ describe("conversion of documents", () => {
   it("needs the right to create the target", async () => {
     const ctx = context();
     const { id } = await quote(make(ctx));
-    const permissions = structuredClone(standardPermissions()) as ProfilePermissions;
-    const own = permissions.modules.Sales_Orders;
-    if (!own) throw new Error("Sales orders are missing from the standard profile.");
-    own.create = false;
-    const userId = "restricted";
-    const snapshot = buildAccessSnapshot({
-      orgId: ctx.orgId,
-      userId,
-      version: 1,
-      profile: { id: "p", kind: "standard", permissions },
-      fieldRows: [],
-      roles: [{ id: "ceo", name: "CEO", parentRoleId: null, shareWithPeers: false }],
-      members: [
-        { userId, roleId: "ceo", profileId: "p" },
-        { userId: ctx.userId, roleId: "ceo", profileId: "p" },
-      ],
-      groupMembers: [],
-      defaults: [{ module: "Quotes", level: "public_read" }],
-      rules: [],
+    const restricted = asMember(ctx, {
+      change: (permissions) => {
+        const own = permissions.modules.Sales_Orders;
+        if (!own) throw new Error("Sales orders are missing from the standard profile.");
+        own.create = false;
+      },
+      readable: ["Quotes"],
     });
-    const restricted = createFixtureRecordService(
-      { ...ctx, userId, role: "member" },
-      { access: async () => snapshot },
-    );
     expect(await restricted.conversionTargets("Quotes", id)).toEqual(["Invoices"]);
     await expect(restricted.convertDocument("Quotes", id, "Sales_Orders")).rejects.toMatchObject({
       code: "permission_denied",
@@ -287,7 +307,7 @@ describe("price books", () => {
     const Product_Name = await product(service);
     const { id } = await book(service);
     const vendor = await service.create("Vendors", { Vendor_Name: "V" });
-    const make_ = (Quantity: number) =>
+    const order = (Quantity: number) =>
       service.create(module, {
         Subject: "D",
         ...(module === "Purchase_Orders"
@@ -298,8 +318,22 @@ describe("price books", () => {
           { Product_Name, Quantity, List_Price: 1, Price_Book_Name: { module: "Price_Books", id } },
         ],
       } as RecordInput);
-    const price = async (quantity: number) => rowsOf(await make_(quantity), items)[0]?.List_Price;
+    const price = async (quantity: number) => rowsOf(await order(quantity), items)[0]?.List_Price;
     expect([await price(10), await price(11), await price(21)]).toEqual([100, 50, 100]);
+  });
+
+  it("are not offered to a reader who may not see their terms or the list price", async () => {
+    const ctx = context();
+    const service = make(ctx);
+    const Product_Name = await product(service);
+    await book(service);
+    const offered = async (hidden: readonly (readonly [string, string])[]) =>
+      asMember(ctx, { readable: ["Products", "Price_Books"], hidden }).priceBooksOf(
+        Product_Name.id,
+      );
+    expect((await offered([])).books.length).toBeGreaterThan(0);
+    expect((await offered([["Price_Books", "Pricing_Details"]])).books).toEqual([]);
+    expect(await offered([["Products", "Unit_Price"]])).toEqual({ listPrice: null, books: [] });
   });
 
   it("average the slices of a differential book", async () => {
@@ -377,6 +411,36 @@ describe("a sales order that names its quote", () => {
     const made = await order({ Quote_Name: { module: "Quotes", id } });
     expect(rowsOf(made, "Ordered_Items")[0]?.Line_Tax).toEqual(lines[0]?.Line_Tax);
     await expect(order({})).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
+describe("orders of a product", () => {
+  it.each([
+    ["Sales_Orders", "Ordered_Items", "Account_Name"],
+    ["Purchase_Orders", "Purchase_Items", "Vendor_Name"],
+  ] as const)("are found by a line of %s", async (module, items, party) => {
+    const service = make();
+    const [wanted, other] = [
+      await product(service),
+      await product(service, { Product_Name: "Other" }),
+    ];
+    const vendor = await service.create("Vendors", { Vendor_Name: "V" });
+    const order = (Product_Name: typeof wanted) =>
+      service.create(module, {
+        Subject: "Filtered",
+        [party]: party === "Account_Name" ? account : { module: "Vendors", id: vendor.id },
+        [items]: [{ Product_Name, Quantity: 1, List_Price: 1 }],
+      } as RecordInput);
+    const { id } = await order(wanted);
+    await order(other);
+    const views = await service.listViews(module);
+    const found = await service.list(module, {
+      viewId: views[0]?.id ?? "",
+      page: 1,
+      perPage: 10,
+      filters: { field: `${items}.Product_Name`, comparator: "equal", value: wanted.id },
+    });
+    expect(found.records.map((record) => record.id)).toEqual([id]);
   });
 });
 

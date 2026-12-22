@@ -329,7 +329,7 @@ const isChoiceList = (field: FieldDefinition | undefined) =>
   field?.acceptsJsonArray === true &&
   (field.apiName === "Tag" || field.dataType === "multiselectpicklist");
 
-const LINE_ITEM_PRODUCT = /^(Quoted_Items|Invoiced_Items)\.Product_Name$/;
+const LINE_ITEM_PRODUCT = /^(Quoted|Ordered|Purchase|Invoiced)_Items\.Product_Name$/;
 
 /** Adds the virtual "<line items>.Product_Name" filter fields of modules with line items. */
 export function withLineItemFilterFields(
