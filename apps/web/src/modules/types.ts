@@ -84,6 +84,11 @@ export interface RelatedListBodyContext {
 }
 
 export interface RelatedListDefinition {
+  /**
+   * The reference record page has no such list: it is offered only on a record that has entries
+   * (or, for ad attribution, once the organization has campaigns to attribute to).
+   */
+  onlyWhenUsed?: boolean;
   /** Replaces the whole card (header included); return null or undefined to use the generic card. */
   /**
    * The list shows records linked many-to-many to this module: the record page adds the count

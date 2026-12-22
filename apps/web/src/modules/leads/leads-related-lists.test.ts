@@ -5,23 +5,39 @@ import { createLeadsRelatedLists } from "./leads-related-lists";
 describe("createLeadsRelatedLists", () => {
   it("defines notes, open-activities and closed-activities cards in reference order", () => {
     const lists = createLeadsRelatedLists();
+    // The rail order of the reference Lead page, then the three lists offered only when used.
     expect(lists.map((card) => card.id)).toEqual([
       "notes",
+      "connected-records",
+      "cadences",
+      "attachments",
+      "products",
       "open-activities",
       "closed-activities",
-      "attachments",
+      "invited-meetings",
       "emails",
       "campaigns",
-      "products",
       "social",
+      "voice-of-the-customer",
       "webform-usage",
-      "cadences",
       "journeys",
       "ad-attribution",
     ]);
-    expect(lists.map((card) => card.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(lists.map((card) => card.order)).toEqual(lists.map((_, index) => index));
+    expect(lists.filter((card) => card.onlyWhenUsed).map((card) => card.id)).toEqual([
+      "webform-usage",
+      "journeys",
+      "ad-attribution",
+    ]);
+    // Lists with nothing behind them stay locked in the rail.
+    for (const id of ["connected-records", "invited-meetings", "voice-of-the-customer"])
+      expect(["M5", "P3"]).toContain(lists.find((card) => card.id === id)?.moduleKey);
 
-    const [notes, openActivities, closedActivities] = lists;
+    const [notes, openActivities, closedActivities] = [
+      "notes",
+      "open-activities",
+      "closed-activities",
+    ].map((id) => lists.find((card) => card.id === id));
     expect(notes).toBeDefined();
     expect(openActivities).toBeDefined();
     expect(closedActivities).toBeDefined();
@@ -34,13 +50,13 @@ describe("createLeadsRelatedLists", () => {
     expect(notes.targetId).toBe("related-list-notes");
     expect(notes.emptyStateText).toBe("No records found");
 
-    expect(openActivities.order).toBe(1);
+    expect(openActivities.order).toBe(5);
     expect(openActivities.id).toBe("open-activities");
     expect(openActivities.title).toBe("Open Activities");
     expect(openActivities.moduleKey).toBe("M5");
     expect(openActivities.targetId).toBe("related-list-open-activities");
 
-    expect(closedActivities.order).toBe(2);
+    expect(closedActivities.order).toBe(6);
     expect(closedActivities.id).toBe("closed-activities");
     expect(closedActivities.title).toBe("Closed Activities");
     expect(closedActivities.moduleKey).toBe("M5");
@@ -51,7 +67,7 @@ describe("createLeadsRelatedLists", () => {
     const lists = createLeadsRelatedLists();
     const emails = lists.find((card) => card.id === "emails");
     expect(emails).toBeDefined();
-    expect(emails?.order).toBe(4);
+    expect(emails?.order).toBe(8);
     expect(emails?.title).toBe("Emails");
     expect(emails?.moduleKey).toBe("M10");
     expect(emails?.targetId).toBe("related-list-emails");
@@ -72,7 +88,9 @@ describe("createLeadsRelatedLists", () => {
   });
 
   it("configures upper controls for open-activities and closed-activities as defined", () => {
-    const [, openActivities, closedActivities] = createLeadsRelatedLists();
+    const [openActivities, closedActivities] = ["open-activities", "closed-activities"].map((id) =>
+      createLeadsRelatedLists().find((card) => card.id === id),
+    );
     expect(openActivities).toBeDefined();
     expect(closedActivities).toBeDefined();
     if (!openActivities || !closedActivities) return;
@@ -170,7 +188,8 @@ describe("createLeadsRelatedLists", () => {
 
   it("edge case: provides executable renderBody functions for each card", () => {
     const lists = createLeadsRelatedLists();
-    for (const card of lists.filter((c) => !c.renderCard)) {
+    const placeholders = ["connected-records", "invited-meetings", "voice-of-the-customer"];
+    for (const card of lists.filter((c) => !c.renderCard && !placeholders.includes(c.id))) {
       expect(typeof card.renderBody).toBe("function");
       if (!card.renderBody) continue;
 

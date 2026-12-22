@@ -85,6 +85,7 @@ import { InlineEditProvider } from "./inline-edit-context";
 import { ACTIVITY_PARENT_MODULES, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
 import { RecordTimelineHistory } from "./timeline/record-timeline-history";
+import { useUsedLists } from "./use-used-lists";
 
 const FALLBACK_LIST_PAGE_SIZE = 30;
 
@@ -249,8 +250,16 @@ export function RecordDetailScreen({
     recordId,
     rawRelatedLists.flatMap(({ linkedModule }) => linkedModule ?? []),
   );
+  const usedLists = useUsedLists(
+    moduleApiName,
+    recordId,
+    rawRelatedLists.flatMap((item) => (item.onlyWhenUsed ? [item.id] : [])),
+  );
+  const usedKey = [...usedLists].join();
   const relatedLists = useMemo(() => {
+    const used = usedKey.split(",");
     return rawRelatedLists.flatMap((item) => {
+      if (item.onlyWhenUsed && !used.includes(item.id)) return [];
       if (item.linkedModule && permissions?.modules[item.linkedModule]?.view === false) return [];
       let upperControls = item.upperControls;
       let railAction = item.railAction;
@@ -272,7 +281,7 @@ export function RecordDetailScreen({
         title: adapter.getRelatedListTitle(item.id, item.title),
       };
     });
-  }, [adapter, linkCounts, permissions, rawRelatedLists]);
+  }, [adapter, linkCounts, permissions, rawRelatedLists, usedKey]);
   const hasRelatedLists = relatedLists.length > 0;
   const relatedEntries = useMemo(() => {
     const selfModuleKey = resolveModuleLaterKey(moduleApiName);

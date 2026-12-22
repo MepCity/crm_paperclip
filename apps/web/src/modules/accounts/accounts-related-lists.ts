@@ -574,6 +574,7 @@ export function createAccountsRelatedLists(
     },
     {
       id: "journeys",
+      onlyWhenUsed: true,
       renderBody: ({ record }) =>
         record
           ? createElement(JourneysCardBody, { module: "Accounts", recordId: record.id })

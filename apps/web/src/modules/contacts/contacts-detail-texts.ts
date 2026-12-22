@@ -19,7 +19,13 @@ export function contactsDetailTexts(
       { id: "send-email", label: t("records.actions.sendEmail"), variant: "primary" },
     ],
     moreOptions: (handlers) => buildContactsRecordMoreMenuGroups(handlers, t),
-    relatedListRail: { organizeAriaLabel: t("crm.related.organizeContactsDetails") },
+    relatedListRail: {
+      organizeAriaLabel: t("crm.related.organizeContactsDetails"),
+      linksGroup: {
+        title: t("metadata.relatedLists.links"),
+        addLink: { id: "add-link", label: t("metadata.relatedLists.addLink"), moduleKey: "M11" },
+      },
+    },
     timeline: {
       subtabs: buildTimelineSubtabs(t, true),
       modules: buildLeadsTimelineModuleOptions(t),

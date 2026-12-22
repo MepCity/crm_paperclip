@@ -511,6 +511,7 @@ export function createContactsRelatedLists(
     },
     {
       id: "webform-usage",
+      onlyWhenUsed: true,
       renderBody: ({ record }) =>
         record
           ? createElement(WebformUsageCardBody, { module: "Contacts", recordId: record.id })
@@ -523,6 +524,7 @@ export function createContactsRelatedLists(
     },
     {
       id: "journeys",
+      onlyWhenUsed: true,
       renderBody: ({ record }) =>
         record
           ? createElement(JourneysCardBody, { module: "Contacts", recordId: record.id })
@@ -535,6 +537,7 @@ export function createContactsRelatedLists(
     },
     {
       id: "ad-attribution",
+      onlyWhenUsed: true,
       renderBody: ({ record }) =>
         record
           ? createElement(AdAttributionCardBody, { module: "Contacts", recordId: record.id })
