@@ -4,8 +4,14 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type React from "react";
 import { useState } from "react";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { createPortalRecord } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import {
+  portalErrorMessage,
+  portalFieldLabel,
+  portalModuleLabel,
+} from "@/modules/external-portal/portal-messages";
 import { PortalNotFound } from "@/modules/external-portal/portal-not-found";
 
 export default function PortalNewCasePage() {
@@ -14,6 +20,8 @@ export default function PortalNewCasePage() {
   const router = useRouter();
 
   const { session, loading: sessionLoading } = usePortal();
+  const t = useUiTranslations();
+  const language = useUiLanguage();
 
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
@@ -31,7 +39,9 @@ export default function PortalNewCasePage() {
 
   if (sessionLoading) {
     return (
-      <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">Loading...</div>
+      <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
+        {t("publicPages.portal.loading")}
+      </div>
     );
   }
 
@@ -39,8 +49,8 @@ export default function PortalNewCasePage() {
     return (
       <PortalNotFound
         slug={slug}
-        title="Access Denied"
-        message="You do not have permission to create support cases."
+        title={t("publicPages.portal.newCase.accessDeniedTitle")}
+        message={t("publicPages.portal.newCase.accessDeniedBody")}
       />
     );
   }
@@ -48,7 +58,7 @@ export default function PortalNewCasePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!subject.trim()) {
-      setError("Subject is required.");
+      setError(t("publicPages.portal.newCase.subjectRequired"));
       return;
     }
 
@@ -64,7 +74,7 @@ export default function PortalNewCasePage() {
       });
       router.push(`/portal/${encodeURIComponent(slug)}/Cases/${encodeURIComponent(res.id)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create case");
+      setError(portalErrorMessage(err, t, "publicPages.portal.errors.createCaseFailed"));
       setSubmitting(false);
     }
   };
@@ -77,12 +87,16 @@ export default function PortalNewCasePage() {
             href={`/portal/${encodeURIComponent(slug)}/Cases`}
             className="text-xs text-[var(--color-primary)] hover:underline"
           >
-            &larr; Back to Cases
+            {t("publicPages.portal.newCase.backToCases", {
+              module: portalModuleLabel("Cases", t),
+            })}
           </Link>
         </div>
-        <h1 className="mt-2 text-2xl font-bold text-[var(--color-text)]">Submit New Case</h1>
+        <h1 className="mt-2 text-2xl font-bold text-[var(--color-text)]">
+          {t("publicPages.portal.newCase.title")}
+        </h1>
         <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-          Provide details about your question or issue, and our team will get back to you.
+          {t("publicPages.portal.newCase.intro")}
         </p>
       </div>
 
@@ -102,7 +116,7 @@ export default function PortalNewCasePage() {
               htmlFor="case-subject"
               className="block text-xs font-semibold text-[var(--color-text)]"
             >
-              Subject <span className="text-red-500">*</span>
+              {portalFieldLabel("Subject", t, language)} <span className="text-red-500">*</span>
             </label>
             <input
               id="case-subject"
@@ -112,7 +126,7 @@ export default function PortalNewCasePage() {
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-              placeholder="Brief summary of the issue"
+              placeholder={t("publicPages.portal.newCase.subjectPlaceholder")}
             />
           </div>
 
@@ -122,7 +136,7 @@ export default function PortalNewCasePage() {
                 htmlFor="case-priority"
                 className="block text-xs font-semibold text-[var(--color-text)]"
               >
-                Priority
+                {portalFieldLabel("Priority", t, language)}
               </label>
               <select
                 id="case-priority"
@@ -144,7 +158,7 @@ export default function PortalNewCasePage() {
                 htmlFor="case-description"
                 className="block text-xs font-semibold text-[var(--color-text)]"
               >
-                Description
+                {portalFieldLabel("Description", t, language)}
               </label>
               <textarea
                 id="case-description"
@@ -153,7 +167,7 @@ export default function PortalNewCasePage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-                placeholder="Describe what you need help with..."
+                placeholder={t("publicPages.portal.newCase.descriptionPlaceholder")}
               />
             </div>
           )}
@@ -163,7 +177,7 @@ export default function PortalNewCasePage() {
               href={`/portal/${encodeURIComponent(slug)}/Cases`}
               className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)]"
             >
-              Cancel
+              {t("publicPages.portal.newCase.cancel")}
             </Link>
             <button
               type="submit"
@@ -171,7 +185,9 @@ export default function PortalNewCasePage() {
               data-testid="portal-case-submit"
               className="rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
             >
-              {submitting ? "Submitting..." : "Submit Case"}
+              {submitting
+                ? t("publicPages.portal.newCase.submitting")
+                : t("publicPages.portal.newCase.submit")}
             </button>
           </div>
         </form>

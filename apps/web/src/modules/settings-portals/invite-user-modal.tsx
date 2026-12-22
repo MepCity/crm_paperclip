@@ -38,11 +38,11 @@ export function InviteUserModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contactId) {
-      setError("Please select a contact.");
+      setError(t("publicPages.portalSettings.errors.selectContact"));
       return;
     }
     if (!userTypeId) {
-      setError("Please select a user type.");
+      setError(t("publicPages.portalSettings.errors.selectUserType"));
       return;
     }
     setError(null);
@@ -51,7 +51,9 @@ export function InviteUserModal({
       await onInvite({ contactId, userTypeId });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to invite portal user.");
+      setError(
+        err instanceof Error ? err.message : t("publicPages.portalSettings.errors.inviteFailed"),
+      );
     } finally {
       setSubmitting(false);
     }

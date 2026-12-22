@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { fetchPortalRecords, PortalApiError } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import {
+  portalErrorMessage,
+  portalFieldLabel,
+  portalModuleLabel,
+} from "@/modules/external-portal/portal-messages";
 import { PortalNotFound } from "@/modules/external-portal/portal-not-found";
 import type { PortalListPageInfo, PortalModule } from "@/modules/external-portal/types";
 
@@ -14,6 +20,12 @@ export default function PortalModuleListPage() {
   const slug = params?.slug ?? "";
   const moduleParam = (params?.module ?? "") as PortalModule;
   const { session, loading: sessionLoading } = usePortal();
+  const t = useUiTranslations();
+  const language = useUiLanguage();
+  const moduleLabel = portalModuleLabel(moduleParam, t);
+  // The translator is rebuilt each render; the loader reads it through a ref to stay stable.
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const [records, setRecords] = useState<readonly Record<string, unknown>[]>([]);
   const [pageInfo, setPageInfo] = useState<PortalListPageInfo>({
@@ -64,7 +76,9 @@ export default function PortalModuleListPage() {
         if (err instanceof PortalApiError && err.status === 404) {
           setNotFound(true);
         } else {
-          setError(err instanceof Error ? err.message : "Failed to load records");
+          setError(
+            portalErrorMessage(err, tRef.current, "publicPages.portal.errors.loadRecordsFailed"),
+          );
         }
       } finally {
         setLoading(false);
@@ -85,7 +99,9 @@ export default function PortalModuleListPage() {
 
   if (sessionLoading) {
     return (
-      <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">Loading...</div>
+      <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
+        {t("publicPages.portal.loading")}
+      </div>
     );
   }
 
@@ -93,8 +109,8 @@ export default function PortalModuleListPage() {
     return (
       <PortalNotFound
         slug={slug}
-        title="Module Not Available"
-        message={`The module "${moduleParam}" is not enabled or accessible for your account.`}
+        title={t("publicPages.portal.list.moduleUnavailableTitle")}
+        message={t("publicPages.portal.list.moduleUnavailableBody", { module: moduleLabel })}
       />
     );
   }
@@ -125,9 +141,9 @@ export default function PortalModuleListPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--color-text)]">{moduleParam}</h1>
+          <h1 className="text-2xl font-bold text-[var(--color-text)]">{moduleLabel}</h1>
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            Viewing records available to your portal account
+            {t("publicPages.portal.list.subtitle")}
           </p>
         </div>
 
@@ -138,7 +154,7 @@ export default function PortalModuleListPage() {
               className="inline-flex items-center justify-center rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--color-primary-hover)]"
               data-testid="portal-create-case-button"
             >
-              + New Case
+              {t("publicPages.portal.list.newCase")}
             </Link>
           )}
         </div>
@@ -151,7 +167,7 @@ export default function PortalModuleListPage() {
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search records..."
+            placeholder={t("publicPages.portal.list.searchPlaceholder")}
             className="w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1.5 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
             data-testid="portal-search-input"
           />
@@ -160,11 +176,13 @@ export default function PortalModuleListPage() {
             className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-bg-muted)]"
             data-testid="portal-search-submit"
           >
-            Search
+            {t("publicPages.portal.list.search")}
           </button>
         </form>
 
-        <div className="text-xs text-[var(--color-text-muted)]">Page {pageInfo.page}</div>
+        <div className="text-xs text-[var(--color-text-muted)]">
+          {t("publicPages.portal.list.page", { page: pageInfo.page })}
+        </div>
       </div>
 
       {error && (
@@ -187,14 +205,20 @@ export default function PortalModuleListPage() {
                     data-testid={`portal-col-header-${col}`}
                   >
                     <div className="flex items-center gap-1">
-                      <span>{col.replace(/_/g, " ")}</span>
+                      <span>{portalFieldLabel(col, t, language)}</span>
                       {pageInfo.sort_by === col && (
-                        <span>{pageInfo.sort_order === "asc" ? "▲" : "▼"}</span>
+                        <span>
+                          {pageInfo.sort_order === "asc"
+                            ? t("publicPages.portal.list.sortAscending")
+                            : t("publicPages.portal.list.sortDescending")}
+                        </span>
                       )}
                     </div>
                   </th>
                 ))}
-                <th className="px-4 py-3 font-semibold text-right">Action</th>
+                <th className="px-4 py-3 font-semibold text-right">
+                  {t("publicPages.portal.list.action")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
@@ -204,7 +228,7 @@ export default function PortalModuleListPage() {
                     colSpan={displayColumns.length + 1}
                     className="py-12 text-center text-xs text-[var(--color-text-muted)]"
                   >
-                    Loading records...
+                    {t("publicPages.portal.list.loadingRecords")}
                   </td>
                 </tr>
               ) : records.length === 0 ? (
@@ -214,7 +238,7 @@ export default function PortalModuleListPage() {
                     className="py-12 text-center text-xs text-[var(--color-text-muted)]"
                     data-testid="portal-no-records"
                   >
-                    No records found.
+                    {t("publicPages.portal.list.noRecords")}
                   </td>
                 </tr>
               ) : (
@@ -256,7 +280,7 @@ export default function PortalModuleListPage() {
                           href={`/portal/${encodeURIComponent(slug)}/${encodeURIComponent(moduleParam)}/${encodeURIComponent(id)}`}
                           className="rounded border border-[var(--color-border)] px-2 py-1 text-[11px] font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-muted)]"
                         >
-                          View
+                          {t("publicPages.portal.list.view")}
                         </Link>
                       </td>
                     </tr>
@@ -269,7 +293,9 @@ export default function PortalModuleListPage() {
 
         {/* Pagination Bar */}
         <div className="flex items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3">
-          <div className="text-xs text-[var(--color-text-muted)]">Page {pageInfo.page}</div>
+          <div className="text-xs text-[var(--color-text-muted)]">
+            {t("publicPages.portal.list.page", { page: pageInfo.page })}
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -278,7 +304,7 @@ export default function PortalModuleListPage() {
               className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-bg-muted)] disabled:opacity-40"
               data-testid="portal-pagination-prev"
             >
-              Previous
+              {t("publicPages.portal.list.previous")}
             </button>
             <button
               type="button"
@@ -287,7 +313,7 @@ export default function PortalModuleListPage() {
               className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-bg-muted)] disabled:opacity-40"
               data-testid="portal-pagination-next"
             >
-              Next
+              {t("publicPages.portal.list.next")}
             </button>
           </div>
         </div>

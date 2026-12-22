@@ -3,14 +3,17 @@
 import { useParams, useRouter } from "next/navigation";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { acceptPortalInvite } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import { portalErrorMessage } from "@/modules/external-portal/portal-messages";
 
 export default function PortalAcceptPage() {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug ?? "";
   const router = useRouter();
   const { refresh } = usePortal();
+  const t = useUiTranslations();
 
   const [token, setToken] = useState<string | null>(null);
   const [tokenChecked, setTokenChecked] = useState(false);
@@ -36,17 +39,17 @@ export default function PortalAcceptPage() {
     setError(null);
 
     if (!token) {
-      setError("This link is no longer valid.");
+      setError(t("publicPages.portal.errors.linkInvalid"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("publicPages.portal.password.mismatch"));
       return;
     }
 
     if (password.length < 12) {
-      setError("Password must be at least 12 characters.");
+      setError(t("publicPages.portal.password.tooShort"));
       return;
     }
 
@@ -56,7 +59,7 @@ export default function PortalAcceptPage() {
       await refresh();
       router.push(`/portal/${encodeURIComponent(slug)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "This link is no longer valid.");
+      setError(portalErrorMessage(err, t, "publicPages.portal.errors.linkInvalid"));
     } finally {
       setSubmitting(false);
     }
@@ -70,9 +73,11 @@ export default function PortalAcceptPage() {
     return (
       <div className="mx-auto mt-12 max-w-md">
         <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-sm">
-          <h1 className="mb-2 text-xl font-bold text-[var(--color-text)]">Invalid Invitation</h1>
+          <h1 className="mb-2 text-xl font-bold text-[var(--color-text)]">
+            {t("publicPages.portal.accept.invalidTitle")}
+          </h1>
           <p data-testid="portal-accept-invalid" className="text-sm text-[var(--color-text-muted)]">
-            This link is no longer valid. Please request a new invitation.
+            {t("publicPages.portal.accept.invalidBody")}
           </p>
         </div>
       </div>
@@ -82,9 +87,11 @@ export default function PortalAcceptPage() {
   return (
     <div className="mx-auto mt-12 max-w-md">
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-sm">
-        <h1 className="mb-2 text-2xl font-bold text-[var(--color-text)]">Accept Invitation</h1>
+        <h1 className="mb-2 text-2xl font-bold text-[var(--color-text)]">
+          {t("publicPages.portal.accept.title")}
+        </h1>
         <p className="mb-6 text-sm text-[var(--color-text-muted)]">
-          Create a secure password to activate your portal account.
+          {t("publicPages.portal.accept.intro")}
         </p>
 
         {error && (
@@ -102,7 +109,7 @@ export default function PortalAcceptPage() {
               htmlFor="portal-accept-password"
               className="block text-xs font-semibold text-[var(--color-text)]"
             >
-              New Password
+              {t("publicPages.portal.password.newPassword")}
             </label>
             <input
               id="portal-accept-password"
@@ -113,10 +120,10 @@ export default function PortalAcceptPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-              placeholder="At least 12 characters"
+              placeholder={t("publicPages.portal.password.placeholder")}
             />
             <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-              Must be at least 12 characters with upper, lower, numbers, and symbols.
+              {t("publicPages.portal.password.rules")}
             </p>
           </div>
 
@@ -125,7 +132,7 @@ export default function PortalAcceptPage() {
               htmlFor="portal-accept-confirm"
               className="block text-xs font-semibold text-[var(--color-text)]"
             >
-              Confirm Password
+              {t("publicPages.portal.password.confirmPassword")}
             </label>
             <input
               id="portal-accept-confirm"
@@ -144,7 +151,9 @@ export default function PortalAcceptPage() {
             data-testid="portal-accept-submit"
             className="w-full rounded bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
           >
-            {submitting ? "Activating account..." : "Activate Account"}
+            {submitting
+              ? t("publicPages.portal.accept.submitting")
+              : t("publicPages.portal.accept.submit")}
           </button>
         </form>
       </div>

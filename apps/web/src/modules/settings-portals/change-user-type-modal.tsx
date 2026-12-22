@@ -37,7 +37,11 @@ export function ChangeUserTypeModal({
       await onSave(selectedUserTypeId);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to change user type.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : t("publicPages.portalSettings.errors.changeUserTypeFailed"),
+      );
     } finally {
       setSaving(false);
     }

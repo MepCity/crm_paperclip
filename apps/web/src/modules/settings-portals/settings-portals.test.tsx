@@ -1,8 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { PortalLanding } from "./portal-landing";
 import { PortalSetupScreen } from "./portal-setup-screen";
 import type { Portal, PortalIdentity, PortalUserType } from "./types";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const mockPortal: Portal = {
   id: "portal-1",
@@ -183,6 +186,9 @@ describe("Portal Member Setup UI", () => {
         expect(screen.getByText("customer@example.com")).toBeDefined();
         expect(screen.getByText("Jane Customer")).toBeDefined();
       });
+      expect(
+        (screen.getByTestId("user-status-filter") as HTMLSelectElement).options[0]?.textContent,
+      ).toBe("All");
 
       // Switch to Audit Events tab
       fireEvent.click(screen.getByTestId("tab-auth-events"));
@@ -190,5 +196,20 @@ describe("Portal Member Setup UI", () => {
         expect(mockFetchAuthEvents).toHaveBeenCalledWith("mep");
       });
     });
+  });
+
+  it("shows the Portal Users filter in Turkish for a Turkish user", async () => {
+    render(
+      <LanguageProvider language="tr">
+        <PortalSetupScreen orgSlug="mep" />
+      </LanguageProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("portal-setup-screen")).toBeDefined());
+    fireEvent.click(screen.getByTestId("tab-users"));
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId("user-status-filter") as HTMLSelectElement).options[0]?.textContent,
+      ).toBe("Tümü"),
+    );
   });
 });

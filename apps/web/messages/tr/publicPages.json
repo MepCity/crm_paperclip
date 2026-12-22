@@ -30,5 +30,166 @@
       "invalid": "{label} geçerli bir değer içermelidir.",
       "unexpected": "''{label}'' beklenmeyen bir alan."
     }
+  },
+  "portal": {
+    "metaTitle": "Müşteri Portalı",
+    "metaDescription": "Güvenli Müşteri Erişim Portalı",
+    "defaultName": "Müşteri Portalı",
+    "brandInitial": "P",
+    "home": "Ana Sayfa",
+    "loading": "Yükleniyor...",
+    "signOut": "Oturumu Kapat",
+    "signIn": "Oturum Aç",
+    "footer": "Portal • Güvenli Müşteri Erişimi",
+    "notFound": {
+      "title": "Sayfa veya Kayıt Bulunamadı",
+      "message": "İstediğiniz kayıt veya sayfa kullanılamıyor ya da mevcut değil.",
+      "returnHome": "Portal Ana Sayfasına Dön"
+    },
+    "homePage": {
+      "loading": "Portal yükleniyor...",
+      "welcome": "Tekrar hoş geldiniz, {name}",
+      "signedInTo": "{portal} portalında oturum açtınız. Kayıtlarınıza ve taleplerinize aşağıdan ulaşabilirsiniz.",
+      "submitNewCase": "+ Yeni Servis Dosyası Gönder",
+      "availableModules": "Kullanılabilir Modüller",
+      "noModules": "Hesabınız için şu anda kullanılabilir modül yok.",
+      "viewRecords": "Kayıtları Görüntüle →",
+      "newShort": "+ Yeni",
+      "identityProfile": "Kimlik Profili",
+      "viewProfile": "Kişi Profilini Görüntüle / Düzenle →",
+      "descriptions": {
+        "Contacts": "Hesabınızla ilişkili kişi bilgilerini görüntüleyin ve yönetin.",
+        "Accounts": "Şirket ve kuruluş firma bilgilerini görüntüleyin.",
+        "Deals": "Etkin fırsatları, satış hattı aşamalarını ve satış olanaklarını izleyin.",
+        "Cases": "Müşteri destek taleplerini ve sorularını gönderin ve izleyin.",
+        "Quotes": "Satış tekliflerini, fiyat önerilerini ve koşulları inceleyin.",
+        "Invoices": "Faturaları, ödeme durumlarını ve fatura kayıtlarını inceleyin."
+      }
+    },
+    "login": {
+      "title": "Oturum Aç",
+      "intro": "Kayıtlarınızı görüntülemek ve yönetmek için müşteri portalınıza erişin.",
+      "email": "E-posta Adresi",
+      "emailPlaceholder": "siz@ornek.com",
+      "password": "Parola",
+      "forgotPassword": "Parolanızı mı unuttunuz?",
+      "submitting": "Oturum açılıyor...",
+      "submit": "Oturum Aç"
+    },
+    "password": {
+      "newPassword": "Yeni Parola",
+      "confirmPassword": "Parolayı Onayla",
+      "placeholder": "En az 12 karakter",
+      "rules": "En az 12 karakter olmalı; büyük harf, küçük harf, rakam ve simge içermelidir.",
+      "mismatch": "Parolalar eşleşmiyor.",
+      "tooShort": "Parola en az 12 karakter olmalıdır."
+    },
+    "accept": {
+      "invalidTitle": "Geçersiz Davet",
+      "invalidBody": "Bu bağlantı artık geçerli değil. Lütfen yeni bir davet isteyin.",
+      "title": "Daveti Kabul Et",
+      "intro": "Portal hesabınızı etkinleştirmek için güvenli bir parola oluşturun.",
+      "submitting": "Hesap etkinleştiriliyor...",
+      "submit": "Hesabı Etkinleştir"
+    },
+    "reset": {
+      "title": "Parolanızı Sıfırlayın",
+      "intro": "Portal hesabınız için yeni ve güvenli bir parola girin.",
+      "saving": "Kaydediliyor...",
+      "save": "Yeni Parolayı Ayarla",
+      "sentTitle": "E-postanızı Kontrol Edin",
+      "sentBody": "Bu e-postaya ait bir hesap varsa parolayı sıfırlama bağlantısı gönderdik.",
+      "returnToSignIn": "Oturum Açma Sayfasına Dön",
+      "forgotTitle": "Parolamı Unuttum",
+      "forgotIntro": "Parolanızı sıfırlamak üzere güvenli bir bağlantı almak için e-posta adresinizi girin.",
+      "sending": "Gönderiliyor...",
+      "send": "Sıfırlama Bağlantısı Gönder",
+      "backToSignIn": "Oturum Açma Sayfasına Dön"
+    },
+    "list": {
+      "moduleUnavailableTitle": "Modül Kullanılamıyor",
+      "moduleUnavailableBody": "\"{module}\" modülü hesabınız için etkin değil veya erişilebilir değil.",
+      "subtitle": "Portal hesabınızın erişebildiği kayıtlar görüntüleniyor",
+      "newCase": "+ Yeni Servis Dosyası",
+      "searchPlaceholder": "Kayıtlarda ara...",
+      "search": "Ara",
+      "page": "Sayfa {page}",
+      "action": "İşlem",
+      "loadingRecords": "Kayıtlar yükleniyor...",
+      "noRecords": "Kayıt bulunamadı.",
+      "view": "Görüntüle",
+      "previous": "Önceki",
+      "next": "Sonraki",
+      "sortAscending": "▲",
+      "sortDescending": "▼"
+    },
+    "detail": {
+      "loading": "Kayıt yükleniyor...",
+      "notFoundTitle": "Kayıt Bulunamadı",
+      "notFoundBody": "İstenen {module} kaydı mevcut değil veya görüntüleme izniniz yok.",
+      "backTo": "← {module} listesine dön",
+      "idLine": "{module} • Kimlik: {id}",
+      "editProfile": "Profili Düzenle",
+      "cancel": "İptal",
+      "saving": "Kaydediliyor...",
+      "save": "Değişiklikleri Kaydet"
+    },
+    "newCase": {
+      "accessDeniedTitle": "Erişim Reddedildi",
+      "accessDeniedBody": "Destek servis dosyası oluşturma izniniz yok.",
+      "subjectRequired": "Konu zorunludur.",
+      "backToCases": "← {module} listesine dön",
+      "title": "Yeni Servis Dosyası Gönder",
+      "intro": "Sorunuz veya sorununuzla ilgili ayrıntıları paylaşın; ekibimiz size geri dönecektir.",
+      "subjectPlaceholder": "Sorunun kısa özeti",
+      "descriptionPlaceholder": "Hangi konuda yardıma ihtiyacınız olduğunu açıklayın...",
+      "cancel": "İptal",
+      "submitting": "Gönderiliyor...",
+      "submit": "Servis Dosyasını Gönder"
+    },
+    "errors": {
+      "invalidCredentials": "Geçersiz e-posta veya parola.",
+      "linkInvalid": "Bu bağlantı artık geçerli değil.",
+      "tooManyRequests": "Çok fazla istek. Daha sonra tekrar deneyin.",
+      "signInToContinue": "Devam etmek için oturum açın.",
+      "portalNotFound": "Portal bulunamadı.",
+      "notFound": "Bulunamadı.",
+      "checkFields": "İşaretli alanları kontrol edin.",
+      "invalidRequest": "Geçersiz istek.",
+      "invalidOrigin": "Geçersiz istek kaynağı.",
+      "currentPasswordIncorrect": "Mevcut parola yanlış.",
+      "passwordTooShort": "En az 10 karakter kullanın.",
+      "passwordTooLong": "En fazla 128 karakter kullanın.",
+      "passwordEqualsEmail": "Parola e-posta adresiniz olamaz.",
+      "passwordTooCommon": "Bu parola çok yaygın. Başka bir parola seçin.",
+      "requestFailed": "İstek başarısız oldu (durum {status})",
+      "sendResetFailed": "Sıfırlama bağlantısı gönderilemedi.",
+      "loadRecordsFailed": "Kayıtlar yüklenemedi",
+      "loadRecordFailed": "Kayıt yüklenemedi",
+      "updateRecordFailed": "Kayıt güncellenemedi",
+      "createCaseFailed": "Servis dosyası oluşturulamadı"
+    }
+  },
+  "portalSettings": {
+    "all": "Tümü",
+    "dismiss": "Kapat",
+    "errors": {
+      "loadFailed": "Portal yapılandırması yüklenemedi.",
+      "deleteFailed": "Portal silinemedi.",
+      "deleteUserTypeFailed": "Kullanıcı türü silinemedi.",
+      "saveFailed": "Portal ayarları kaydedilemedi.",
+      "nameRequired": "Portal adı zorunludur.",
+      "slugRequired": "Portal kısa adı zorunludur.",
+      "selectContact": "Lütfen bir kişi seçin.",
+      "selectUserType": "Lütfen bir kullanıcı türü seçin.",
+      "inviteFailed": "Portal kullanıcısı davet edilemedi.",
+      "changeUserTypeFailed": "Kullanıcı türü değiştirilemedi.",
+      "userTypeNameRequired": "Lütfen bir kullanıcı türü adı girin.",
+      "saveUserTypeFailed": "Kullanıcı türü kaydedilemedi."
+    },
+    "namePlaceholder": "örn. Müşteri Portalı",
+    "slugPlaceholder": "musteri-portali",
+    "slugHint": "3-50 küçük harf, rakam veya kısa çizgi.",
+    "userTypePlaceholder": "örn. Müşteriler"
   }
 }

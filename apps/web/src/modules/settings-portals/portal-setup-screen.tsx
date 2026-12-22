@@ -2,7 +2,7 @@
 
 import { formatDateTime } from "@crm/core/format";
 import { Edit, ExternalLink, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -53,6 +53,9 @@ interface PortalSetupScreenProps {
 
 export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
   const t = useUiTranslations();
+  // The translator is rebuilt each render; the loader reads it through a ref to stay stable.
+  const tRef = useRef(t);
+  tRef.current = t;
   const orgFormat = useFormat();
 
   const [loading, setLoading] = useState(true);
@@ -108,7 +111,11 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
         setMembers(mems);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load portal configuration.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : tRef.current("publicPages.portalSettings.errors.loadFailed"),
+      );
     } finally {
       setLoading(false);
     }
@@ -147,7 +154,9 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
       setPortal(null);
       setDeletePortalConfirmOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete portal.");
+      setError(
+        err instanceof Error ? err.message : t("publicPages.portalSettings.errors.deleteFailed"),
+      );
     } finally {
       setDeletingPortal(false);
     }
@@ -175,7 +184,11 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
       setUserTypes((prev) => prev.filter((ut) => ut.id !== deleteUserTypeTarget.id));
       setDeleteUserTypeTarget(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete user type.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : t("publicPages.portalSettings.errors.deleteUserTypeFailed"),
+      );
     } finally {
       setDeletingUserType(false);
     }
@@ -260,7 +273,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
         <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm rounded-lg flex items-center justify-between">
           <span>{error}</span>
           <Button variant="ghost" size="sm" onPress={() => setError(null)}>
-            Dismiss
+            {t("publicPages.portalSettings.dismiss")}
           </Button>
         </div>
       )}
@@ -459,7 +472,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
                 className="px-3 py-1.5 border border-border rounded-md text-sm bg-background"
                 data-testid="user-status-filter"
               >
-                <option value="all">Tümü</option>
+                <option value="all">{t("publicPages.portalSettings.all")}</option>
                 <option value="invited">{t("modules.portals.statusInvited")}</option>
                 <option value="active">{t("modules.portals.statusActive")}</option>
                 <option value="disabled">{t("modules.portals.statusDisabled")}</option>

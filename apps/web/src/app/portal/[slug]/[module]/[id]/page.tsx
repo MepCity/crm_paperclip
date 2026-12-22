@@ -3,13 +3,19 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import {
   fetchPortalRecord,
   PortalApiError,
   updatePortalRecord,
 } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import {
+  portalErrorMessage,
+  portalFieldLabel,
+  portalModuleLabel,
+} from "@/modules/external-portal/portal-messages";
 import { PortalNotFound } from "@/modules/external-portal/portal-not-found";
 import type { PortalModule } from "@/modules/external-portal/types";
 
@@ -20,6 +26,12 @@ export default function PortalRecordDetailPage() {
   const recordId = params?.id ?? "";
 
   const { session, loading: sessionLoading, refresh } = usePortal();
+  const t = useUiTranslations();
+  const language = useUiLanguage();
+  const moduleLabel = portalModuleLabel(moduleParam, t);
+  // The translator is rebuilt each render; the loader reads it through a ref to stay stable.
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const [record, setRecord] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,7 +76,9 @@ export default function PortalRecordDetailPage() {
       if (err instanceof PortalApiError && err.status === 404) {
         setNotFound(true);
       } else {
-        setError(err instanceof Error ? err.message : "Failed to load record");
+        setError(
+          portalErrorMessage(err, tRef.current, "publicPages.portal.errors.loadRecordFailed"),
+        );
       }
     } finally {
       setLoading(false);
@@ -84,7 +98,7 @@ export default function PortalRecordDetailPage() {
   if (sessionLoading || loading) {
     return (
       <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
-        Loading record...
+        {t("publicPages.portal.detail.loading")}
       </div>
     );
   }
@@ -93,8 +107,8 @@ export default function PortalRecordDetailPage() {
     return (
       <PortalNotFound
         slug={slug}
-        title="Record Not Found"
-        message={`The requested ${moduleParam} record does not exist or you do not have permission to view it.`}
+        title={t("publicPages.portal.detail.notFoundTitle")}
+        message={t("publicPages.portal.detail.notFoundBody", { module: moduleLabel })}
       />
     );
   }
@@ -121,7 +135,7 @@ export default function PortalRecordDetailPage() {
       await refresh();
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update record");
+      setError(portalErrorMessage(err, t, "publicPages.portal.errors.updateRecordFailed"));
     } finally {
       setSaving(false);
     }
@@ -139,7 +153,7 @@ export default function PortalRecordDetailPage() {
               href={`/portal/${encodeURIComponent(slug)}/${encodeURIComponent(moduleParam)}`}
               className="text-xs text-[var(--color-primary)] hover:underline"
             >
-              &larr; Back to {moduleParam}
+              {t("publicPages.portal.detail.backTo", { module: moduleLabel })}
             </Link>
           </div>
           <h1 className="mt-1 text-2xl font-bold text-[var(--color-text)]">
@@ -156,7 +170,7 @@ export default function PortalRecordDetailPage() {
             )}
           </h1>
           <p className="text-xs text-[var(--color-text-muted)]">
-            {moduleParam} &bull; ID: {recordId}
+            {t("publicPages.portal.detail.idLine", { module: moduleLabel, id: recordId })}
           </p>
         </div>
 
@@ -169,7 +183,7 @@ export default function PortalRecordDetailPage() {
                 className="rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--color-primary-hover)]"
                 data-testid="portal-contact-edit-button"
               >
-                Edit Profile
+                {t("publicPages.portal.detail.editProfile")}
               </button>
             ) : (
               <div className="flex items-center gap-2">
@@ -179,7 +193,7 @@ export default function PortalRecordDetailPage() {
                   className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)]"
                   data-testid="portal-contact-cancel-button"
                 >
-                  Cancel
+                  {t("publicPages.portal.detail.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -188,7 +202,9 @@ export default function PortalRecordDetailPage() {
                   className="rounded bg-[var(--color-primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
                   data-testid="portal-contact-save-button"
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving
+                    ? t("publicPages.portal.detail.saving")
+                    : t("publicPages.portal.detail.save")}
                 </button>
               </div>
             )}
@@ -215,7 +231,7 @@ export default function PortalRecordDetailPage() {
                   return (
                     <div key={key} className="rounded bg-[var(--color-bg-muted)] p-3">
                       <div className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase">
-                        {key.replace(/_/g, " ")}
+                        {portalFieldLabel(key, t, language)}
                       </div>
                       <div className="mt-1 text-xs text-[var(--color-text)]">
                         {String(record[key] ?? "—")}
@@ -230,7 +246,7 @@ export default function PortalRecordDetailPage() {
                       htmlFor={`field-${key}`}
                       className="block text-xs font-semibold text-[var(--color-text)]"
                     >
-                      {key.replace(/_/g, " ")}
+                      {portalFieldLabel(key, t, language)}
                     </label>
                     <input
                       id={`field-${key}`}
@@ -259,7 +275,7 @@ export default function PortalRecordDetailPage() {
               return (
                 <div key={key} className="space-y-1" data-testid={`portal-field-${key}`}>
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-                    {key.replace(/_/g, " ")}
+                    {portalFieldLabel(key, t, language)}
                   </div>
                   <div className="text-xs font-semibold text-[var(--color-text)]">
                     {val === null || val === undefined ? (

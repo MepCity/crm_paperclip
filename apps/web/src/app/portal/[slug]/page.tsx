@@ -3,17 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import { portalModuleLabel } from "@/modules/external-portal/portal-messages";
 import type { PortalModule } from "@/modules/external-portal/types";
-
-const MODULE_DESCRIPTIONS: Record<PortalModule, string> = {
-  Contacts: "View and manage contact details associated with your account.",
-  Accounts: "View company and organization account information.",
-  Deals: "Track active deals, pipeline stages, and sales opportunities.",
-  Cases: "Submit and track customer support tickets and inquiries.",
-  Quotes: "Review sales quotes, pricing proposals, and terms.",
-  Invoices: "Inspect invoices, payment statuses, and billing records.",
-};
 
 const MODULE_ICONS: Record<PortalModule, string> = {
   Contacts: "👤",
@@ -27,6 +20,7 @@ const MODULE_ICONS: Record<PortalModule, string> = {
 export default function PortalHomePage() {
   const { slug, session, loading } = usePortal();
   const router = useRouter();
+  const t = useUiTranslations();
 
   useEffect(() => {
     if (!loading && !session) {
@@ -37,13 +31,13 @@ export default function PortalHomePage() {
   if (loading || !session) {
     return (
       <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">
-        Loading portal...
+        {t("publicPages.portal.homePage.loading")}
       </div>
     );
   }
 
   const modulesConfig = session.userType?.modules;
-  const enabledModules = (Object.keys(MODULE_DESCRIPTIONS) as PortalModule[]).filter(
+  const enabledModules = (Object.keys(MODULE_ICONS) as PortalModule[]).filter(
     (mod) => modulesConfig?.[mod]?.enabled,
   );
 
@@ -58,11 +52,12 @@ export default function PortalHomePage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-[var(--color-text)]">
-              Welcome back, {session.user.name}
+              {t("publicPages.portal.homePage.welcome", { name: session.user.name })}
             </h1>
             <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-              You are signed in to {session.portal?.name || "Customer Portal"}. Access your records
-              and requests below.
+              {t("publicPages.portal.homePage.signedInTo", {
+                portal: session.portal?.name || t("publicPages.portal.defaultName"),
+              })}
             </p>
           </div>
           {canCreateCase && (
@@ -71,7 +66,7 @@ export default function PortalHomePage() {
               className="inline-flex items-center justify-center rounded bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)]"
               data-testid="portal-home-new-case"
             >
-              + Submit New Case
+              {t("publicPages.portal.homePage.submitNewCase")}
             </Link>
           )}
         </div>
@@ -79,10 +74,12 @@ export default function PortalHomePage() {
 
       {/* Enabled Modules Grid */}
       <div>
-        <h2 className="mb-4 text-base font-semibold text-[var(--color-text)]">Available Modules</h2>
+        <h2 className="mb-4 text-base font-semibold text-[var(--color-text)]">
+          {t("publicPages.portal.homePage.availableModules")}
+        </h2>
         {enabledModules.length === 0 ? (
           <div className="rounded-lg border border-dashed border-[var(--color-border)] p-8 text-center text-sm text-[var(--color-text-muted)]">
-            No modules are currently available for your account.
+            {t("publicPages.portal.homePage.noModules")}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -97,10 +94,12 @@ export default function PortalHomePage() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[var(--color-bg-muted)] text-lg">
                       {MODULE_ICONS[mod]}
                     </span>
-                    <h3 className="text-base font-semibold text-[var(--color-text)]">{mod}</h3>
+                    <h3 className="text-base font-semibold text-[var(--color-text)]">
+                      {portalModuleLabel(mod, t)}
+                    </h3>
                   </div>
                   <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-                    {MODULE_DESCRIPTIONS[mod]}
+                    {t(`publicPages.portal.homePage.descriptions.${mod}`)}
                   </p>
                 </div>
                 <div className="mt-5 flex items-center justify-between border-t border-[var(--color-border)] pt-3">
@@ -108,14 +107,14 @@ export default function PortalHomePage() {
                     href={`/portal/${encodeURIComponent(slug)}/${encodeURIComponent(mod)}`}
                     className="text-xs font-semibold text-[var(--color-primary)] hover:underline"
                   >
-                    View Records &rarr;
+                    {t("publicPages.portal.homePage.viewRecords")}
                   </Link>
                   {mod === "Cases" && canCreateCase && (
                     <Link
                       href={`/portal/${encodeURIComponent(slug)}/Cases/new`}
                       className="text-xs font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                     >
-                      + New
+                      {t("publicPages.portal.homePage.newShort")}
                     </Link>
                   )}
                 </div>
@@ -130,7 +129,7 @@ export default function PortalHomePage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
-              Identity Profile
+              {t("publicPages.portal.homePage.identityProfile")}
             </div>
             <div className="text-sm font-semibold text-[var(--color-text)]">
               {session.user.name} &bull; {session.user.email}
@@ -142,7 +141,7 @@ export default function PortalHomePage() {
               className="inline-flex items-center text-xs font-semibold text-[var(--color-primary)] hover:underline"
               data-testid="portal-view-my-profile"
             >
-              View / Edit Contact Profile &rarr;
+              {t("publicPages.portal.homePage.viewProfile")}
             </Link>
           )}
         </div>

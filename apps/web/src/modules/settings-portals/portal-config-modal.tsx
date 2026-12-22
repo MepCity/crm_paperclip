@@ -38,11 +38,11 @@ export function PortalConfigModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError("Portal name is required.");
+      setError(t("publicPages.portalSettings.errors.nameRequired"));
       return;
     }
     if (!isEditing && !slug.trim()) {
-      setError("Portal slug is required.");
+      setError(t("publicPages.portalSettings.errors.slugRequired"));
       return;
     }
     setError(null);
@@ -55,7 +55,9 @@ export function PortalConfigModal({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save portal settings.");
+      setError(
+        err instanceof Error ? err.message : t("publicPages.portalSettings.errors.saveFailed"),
+      );
     } finally {
       setSaving(false);
     }
@@ -90,7 +92,7 @@ export function PortalConfigModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full px-3 py-2 border border-border rounded-md text-sm bg-background text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40"
-            placeholder="e.g. Customer Portal"
+            placeholder={t("publicPages.portalSettings.namePlaceholder")}
             data-testid="portal-name-input"
           />
         </div>
@@ -112,12 +114,12 @@ export function PortalConfigModal({
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
                 className="w-full px-3 py-2 border border-border rounded-md text-sm bg-background text-foreground font-mono focus:outline-hidden focus:ring-2 focus:ring-primary/40"
-                placeholder="customer-portal"
+                placeholder={t("publicPages.portalSettings.slugPlaceholder")}
                 data-testid="portal-slug-input"
               />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              3-50 lowercase letters, digits, or hyphens.
+              {t("publicPages.portalSettings.slugHint")}
             </p>
           </div>
         )}

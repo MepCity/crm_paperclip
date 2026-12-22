@@ -3,30 +3,35 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type React from "react";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { usePortal } from "./portal-context";
+import { portalModuleLabel } from "./portal-messages";
 import type { PortalModule } from "./types";
 
-const MODULE_DISPLAY_NAMES: Record<PortalModule, string> = {
-  Contacts: "Contacts",
-  Accounts: "Accounts",
-  Deals: "Deals",
-  Cases: "Cases",
-  Quotes: "Quotes",
-  Invoices: "Invoices",
-};
+const PORTAL_MODULES: readonly PortalModule[] = [
+  "Contacts",
+  "Accounts",
+  "Deals",
+  "Cases",
+  "Quotes",
+  "Invoices",
+];
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const { slug, session, loading, logout } = usePortal();
   const pathname = usePathname();
+  const t = useUiTranslations();
+  const language = useUiLanguage();
 
-  const portalName = session?.portal?.name || "Customer Portal";
+  const portalName = session?.portal?.name || t("publicPages.portal.defaultName");
   const modulesConfig = session?.userType?.modules;
-  const enabledModules = (Object.keys(MODULE_DISPLAY_NAMES) as PortalModule[]).filter(
-    (mod) => modulesConfig?.[mod]?.enabled,
-  );
+  const enabledModules = PORTAL_MODULES.filter((mod) => modulesConfig?.[mod]?.enabled);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
+    <div
+      lang={language}
+      className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]"
+    >
       {/* Top Navbar */}
       <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
@@ -37,7 +42,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               data-testid="portal-brand-link"
             >
               <span className="flex h-7 w-7 items-center justify-center rounded bg-[var(--color-primary)] text-xs font-bold text-white">
-                P
+                {t("publicPages.portal.brandInitial")}
               </span>
               <span>{portalName}</span>
             </Link>
@@ -53,7 +58,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                       : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                   }`}
                 >
-                  Home
+                  {t("publicPages.portal.home")}
                 </Link>
                 {enabledModules.map((mod) => {
                   const href = `/portal/${encodeURIComponent(slug)}/${encodeURIComponent(mod)}`;
@@ -69,7 +74,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                       }`}
                       data-testid={`portal-nav-${mod}`}
                     >
-                      {MODULE_DISPLAY_NAMES[mod]}
+                      {portalModuleLabel(mod, t)}
                     </Link>
                   );
                 })}
@@ -79,7 +84,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-4">
             {loading ? (
-              <span className="text-xs text-[var(--color-text-muted)]">Loading...</span>
+              <span className="text-xs text-[var(--color-text-muted)]">
+                {t("publicPages.portal.loading")}
+              </span>
             ) : session ? (
               <div className="flex items-center gap-3">
                 <div className="text-right">
@@ -99,7 +106,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)]"
                   data-testid="portal-logout-button"
                 >
-                  Sign Out
+                  {t("publicPages.portal.signOut")}
                 </button>
               </div>
             ) : (
@@ -108,7 +115,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 className="rounded bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
                 data-testid="portal-login-nav-link"
               >
-                Sign In
+                {t("publicPages.portal.signIn")}
               </Link>
             )}
           </div>
@@ -121,7 +128,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       {/* Minimal Footer */}
       <footer className="border-t border-[var(--color-border)] bg-[var(--color-surface)] py-4 text-center text-xs text-[var(--color-text-muted)]">
         <div className="mx-auto max-w-7xl px-4">
-          <span>Portal &bull; Secure Client Access</span>
+          <span>{t("publicPages.portal.footer")}</span>
         </div>
       </footer>
     </div>
