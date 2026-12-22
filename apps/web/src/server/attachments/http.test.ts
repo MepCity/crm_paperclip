@@ -41,6 +41,9 @@ function setup(orgId: string = randomUUID(), blobDir = dir) {
     blobs: new LocalDiskBlobStore(blobDir),
     batches: createUploadBatchRegistry(),
     memberNames: async () => new Map([["test-user", "Test User"]]),
+    readDocument: async () => {
+      throw new NotFoundError();
+    },
   };
   return deps;
 }

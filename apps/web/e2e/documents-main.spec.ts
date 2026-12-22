@@ -1,37 +1,93 @@
+import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
-test("Documents screen over HTTP: roots, team folder, navigation, empty state", async ({
-  page,
-}) => {
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\n");
+const text = (name: string, content: string) => ({
+  name,
+  mimeType: "text/plain",
+  buffer: Buffer.from(content),
+});
+
+async function openDocuments(page: Page) {
   await page.setViewportSize({ width: 1470, height: 835 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/tab/Documents`);
-  await expect(page.getByRole("button", { name: /My Folders/ }).first()).toBeVisible();
-  // The personal root shows the application folder row and the Apps breadcrumb.
-  const docs = page.getByRole("list", { name: "Documents" });
-  await expect(docs.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Apps");
-  await expect(page.getByText("No items available.")).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Workspace Files", exact: true }).click();
-  await expect(docs.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByText("No items available.")).toHaveCount(0);
-  await expect(page.getByText("Getting started.pdf", { exact: true })).toBeVisible();
-
-  await page.getByRole("button", { name: /Team Folder/ }).click();
-  await expect(page.getByText("Last Modified")).toBeVisible();
-  await expect(page.getByLabel("Locked")).toBeVisible();
-  await expect(docs.getByRole("listitem")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "Select all" })).toBeDisabled();
-
-  await page.getByRole("button", { name: "Empty", exact: true }).click();
   await expect(page.getByText("No items available.")).toBeVisible();
-  const crumb = page.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumb).toContainText("Empty");
+  await page.getByRole("button", { name: "Add team folder" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Projects");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Projects" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  return org;
+}
 
-  await crumb.getByRole("button", { name: "Team Folder" }).click();
-  await expect(docs.getByRole("listitem")).toHaveCount(3);
+const rows = (page: Page) => page.getByRole("list", { name: "Documents" }).getByRole("listitem");
+
+async function rowAction(page: Page, name: string, action: string) {
+  await page.getByRole("button", { name: `More actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+test("Documents: upload, preview, version, trash and restore survive a reload", async ({
+  page,
+}) => {
+  await openDocuments(page);
+  const input = page.getByTestId("document-input");
+  await input.setInputFiles([
+    { name: "Plan.pdf", mimeType: "application/pdf", buffer: PDF },
+    text("notes.txt", "first <b>text</b>"),
+    { name: "page.html", mimeType: "text/html", buffer: Buffer.from("<script>1</script>") },
+  ]);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByText(/This file type is not allowed/)).toBeVisible();
+
+  await input.setInputFiles([text("notes.txt", "second")]);
+  await page.getByRole("button", { name: "Add as new version" }).click();
+  await page.reload();
+  await expect(rows(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "notes.txt", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("second")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+
+  await rowAction(page, "notes.txt", "Versions");
+  const panel = page.getByRole("region", { name: "Details" });
+  await expect(panel.getByText("Version 2 · Current")).toBeVisible();
+  await panel.getByRole("button", { name: "Restore" }).click();
+  await expect(panel.getByText("Version 3 · Current")).toBeVisible();
+  await page.getByRole("button", { name: "notes.txt", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("first <b>text</b>")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+
+  await rowAction(page, "Plan.pdf", "Move to Trash");
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Trash", exact: true }).click();
+  await rowAction(page, "Plan.pdf", "Restore");
+  await expect(page.getByText("No items available.")).toBeVisible();
+  await page.getByRole("button", { name: "Projects" }).click();
+  await expect(rows(page)).toHaveCount(2);
+
+  const download = page.waitForEvent("download");
+  await rowAction(page, "Plan.pdf", "Download");
+  expect((await download).suggestedFilename()).toBe("Plan.pdf");
+});
+
+test("Documents: a document attached to a record shows up in My Folders", async ({ page }) => {
+  const org = await openDocuments(page);
+  await page.getByTestId("document-input").setInputFiles([text("terms.txt", "terms")]);
+  await expect(rows(page)).toHaveCount(1);
+
+  await page.goto(`/crm/${org.slug}/tab/Leads/100000000000000000`);
+  const card = page.locator("#related-list-attachments");
+  await card.getByRole("button", { name: "Attach" }).click();
+  await page.getByRole("menuitem", { name: "Documents" }).click();
+  const dialog = page.getByRole("dialog", { name: "Attach from Documents" });
+  await dialog.getByRole("button", { name: "Projects" }).click();
+  await dialog.getByRole("checkbox", { name: "terms.txt" }).check();
+  await dialog.getByRole("button", { name: "Attach 1 file" }).click();
+  await expect(card.getByText("terms.txt")).toBeVisible();
 });
