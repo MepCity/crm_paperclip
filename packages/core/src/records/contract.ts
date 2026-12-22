@@ -351,6 +351,11 @@ export interface MergeInput {
   duplicateIds: readonly RecordId[];
   /** Omitted fields retain the master's values. */
   values: RecordInput;
+  /**
+   * Fields taken over from one of the merged records: field name to record id. The server copies
+   * the stored value, so links the caller cannot see survive.
+   */
+  sources?: Readonly<Record<string, RecordId>>;
 }
 export interface DuplicateGroup {
   records: readonly RecordData[];

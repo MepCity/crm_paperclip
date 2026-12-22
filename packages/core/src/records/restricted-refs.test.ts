@@ -257,4 +257,80 @@ describe("links to records the reader cannot see", () => {
     await restricted.update("Quotes", quote.id, { Quoted_Items: shown.fields.Quoted_Items ?? [] });
     expect(JSON.stringify(await admin.get("Quotes", quote.id))).toContain(product.id);
   });
+
+  it("merges the reader's own records and keeps a link they cannot see", async () => {
+    const { alice, bob, account } = await seed();
+    const master = await bob.create("Contacts", { Last_Name: "Twin" });
+    const other = await bob.create("Contacts", { Last_Name: "Twin" });
+    await system().update("Contacts", other.id, {
+      Account_Name: { module: "Accounts", id: account.id },
+    });
+    const merged = await bob.merge("Contacts", {
+      masterId: master.id,
+      duplicateIds: [other.id],
+      values: {},
+      sources: { Account_Name: other.id },
+    });
+    expect(merged.fields.Account_Name).toMatchObject({ id: RESTRICTED_ID, name: RESTRICTED_NAME });
+    expect((await alice.get("Contacts", master.id).catch(() => null)) ?? null).toBeNull();
+    expect((await system().get("Contacts", master.id)).fields.Account_Name).toMatchObject({
+      id: account.id,
+    });
+  });
+
+  it("takes merge sources only from the records being merged", async () => {
+    const { bob } = await seed();
+    const [master, other, stranger] = await Promise.all(
+      ["a", "b", "c"].map((name) => bob.create("Contacts", { Last_Name: name })),
+    );
+    await expect(
+      bob.merge("Contacts", {
+        masterId: master?.id ?? "",
+        duplicateIds: [other?.id ?? ""],
+        values: {},
+        sources: { Last_Name: stranger?.id ?? "" },
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("accepts each participant marker once and keeps the row it stands for", async () => {
+    const { alice, bob, lead, bobLead } = await seed();
+    const guest = (id: string) => ({ type: "lead" as const, id, name: "x", email: null });
+    const meeting = await alice.create("Events", {
+      Event_Title: "M",
+      Meeting_Venue__s: "In-office",
+      Owner: "bob",
+      Start_DateTime: "2027-01-05T10:00:00Z",
+      End_DateTime: "2027-01-05T11:00:00Z",
+      Participants: [guest(lead.id)],
+    });
+    const shown = (await bob.get("Events", meeting.id)).fields.Participants as { id: string }[];
+    const [marker] = shown;
+    if (!marker) throw new Error("participant expected");
+    await expect(
+      bob.update("Events", meeting.id, { Participants: [marker, marker] as never }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await bob.update("Events", meeting.id, { Participants: [guest(bobLead.id), marker] as never });
+    const stored = (await system().get("Events", meeting.id)).fields.Participants;
+    expect((stored as { id: string }[]).map((item) => item.id)).toEqual([bobLead.id, lead.id]);
+  });
+
+  it("refuses a marker in imported and system writes, such as web forms and field updates", async () => {
+    const { lead, taskId } = await linkedTask();
+    const value = { module: "Leads", id: RESTRICTED_ID };
+    for (const write of [
+      () => system().create("Tasks", { Subject: "from a web form", Who_Id: value }),
+      () =>
+        system().create(
+          "Tasks",
+          { Subject: "imported", Who_Id: value },
+          { sourceTimes: { createdTime: "2026-01-01T00:00:00Z" } },
+        ),
+      () =>
+        system().update("Tasks", taskId, { What_Id: { module: "Accounts", id: RESTRICTED_ID } }),
+    ]) {
+      await expect(write()).rejects.toBeInstanceOf(ValidationError);
+    }
+    expect((await system().get("Tasks", taskId)).fields.Who_Id).toMatchObject({ id: lead.id });
+  });
 });

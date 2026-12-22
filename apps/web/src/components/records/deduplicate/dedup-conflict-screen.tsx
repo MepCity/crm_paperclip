@@ -16,7 +16,7 @@ import {
   resolveMatchingTableColumns,
 } from "@/components/records/merge/merge-config";
 import {
-  buildMergeValues,
+  buildMergeSources,
   defaultFieldChoices,
   fieldValueKey,
 } from "@/components/records/merge/merge-field-selection";
@@ -151,7 +151,8 @@ export function DedupConflictGroups({
       await mergeMutation.mutateAsync({
         masterId,
         duplicateIds,
-        values: buildMergeValues(fields, group, fieldChoices),
+        values: {},
+        sources: buildMergeSources(fields, group, fieldChoices, masterId),
       });
       setConfirmOpen(false);
       setGroup([]);

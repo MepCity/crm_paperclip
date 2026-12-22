@@ -99,6 +99,11 @@ function createOptions(body: Record<string, unknown>): [] | [RecordWriteOptions]
   if (typeof source !== "string" || !/^[0-9]{1,32}$/.test(source)) invalid("clone_from");
   return [{ ...options, cloneFrom: source }];
 }
+function sourcesOf(value: unknown): Record<string, string> {
+  const sources = object(value, "sources");
+  if (Object.values(sources).some((id) => typeof id !== "string")) invalid("sources");
+  return sources as Record<string, string>;
+}
 // Match the existing long-text field limit without narrowing searches to short labels.
 export const MAX_SEARCH_LENGTH = 2000;
 async function restrictions(
@@ -270,6 +275,7 @@ export const operations = {
             masterId: body.masterId,
             duplicateIds: stringList(body.duplicateIds, "duplicateIds"),
             values: decodeInput(body.values, metadata),
+            ...(body.sources === undefined ? {} : { sources: sourcesOf(body.sources) }),
           },
           ...writeOptions(body),
         ),

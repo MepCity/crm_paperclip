@@ -2,7 +2,8 @@ import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../co
 import { isRestrictedId, RESTRICTED_ID, RESTRICTED_NAME, RESTRICTED_PREFIX } from "../restricted";
 
 type Ref = { module: string; id: string };
-type Hidden = (module: string, id: string) => boolean;
+/** Whether the caller must not see that `field` points at this record. */
+type Hidden = (module: string, id: string, field: string) => boolean;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -25,6 +26,36 @@ export function referenceFieldNames(fields: readonly FieldDefinition[]): Readonl
 /** Participant entries (meetings) name a Lead or Contact without the lookup shape. */
 const PARTICIPANT_MODULE: Readonly<Record<string, string>> = { lead: "Leads", contact: "Contacts" };
 
+/** No record ever has this id. */
+const MISSING_ID = "0";
+
+/**
+ * A raw id of a record the writer cannot read is replaced by one that does not exist, so every
+ * later check answers exactly as it does for a missing record.
+ */
+export function concealHiddenRefs(
+  input: RecordInput,
+  names: ReadonlySet<string>,
+  hidden: Hidden,
+): RecordInput {
+  const conceal = (value: unknown, field: string): unknown => {
+    if (Array.isArray(value)) return value.map((item) => conceal(item, field));
+    if (!isObject(value)) return value;
+    const ref = targetOf(value);
+    if (ref && !isRestrictedId(ref.id) && hidden(ref.module, ref.id, field))
+      return { ...value, id: MISSING_ID };
+    return Object.fromEntries(
+      Object.entries(value).map(([name, item]) => [name, conceal(item, field)]),
+    );
+  };
+  return Object.fromEntries(
+    Object.entries(input).map(([name, value]) => [
+      name,
+      names.has(name) ? conceal(value, name) : value,
+    ]),
+  ) as RecordInput;
+}
+
 function targetOf(value: unknown): Ref | undefined {
   if (!isObject(value) || typeof value.id !== "string") return undefined;
   const module =
@@ -42,14 +73,14 @@ export function maskRestrictedRefs(
   names: ReadonlySet<string>,
   hidden: Hidden,
 ): RecordData {
-  const mask = (value: unknown, row?: number): unknown => {
+  const mask = (value: unknown, field: string, row?: number): unknown => {
     if (Array.isArray(value)) {
-      const next = value.map((item, index) => mask(item, index));
+      const next = value.map((item, index) => mask(item, field, index));
       return next.some((item, index) => item !== value[index]) ? next : value;
     }
     if (!isObject(value)) return value;
     const ref = targetOf(value);
-    if (ref && hidden(ref.module, ref.id)) {
+    if (ref && hidden(ref.module, ref.id, field)) {
       const id = row === undefined ? RESTRICTED_ID : `${RESTRICTED_PREFIX}${row}`;
       return typeof value.module === "string"
         ? { module: ref.module, id, name: RESTRICTED_NAME }
@@ -57,7 +88,7 @@ export function maskRestrictedRefs(
     }
     let changed = false;
     const entries = Object.entries(value).map(([name, item]) => {
-      const next = mask(item, row);
+      const next = mask(item, field, row);
       changed ||= next !== item;
       return [name, next] as const;
     });
@@ -66,7 +97,7 @@ export function maskRestrictedRefs(
   let changed = false;
   const fields = Object.fromEntries(
     Object.entries(record.fields).map(([name, value]) => {
-      const next = names.has(name) ? mask(value) : value;
+      const next = names.has(name) ? mask(value, name) : value;
       changed ||= next !== value;
       return [name, next] as const;
     }),
@@ -90,21 +121,24 @@ export function restoreRestrictedRefs(
   mode: "update" | "clone",
 ): { input: RecordInput; kept: ReadonlySet<string> } {
   const kept = new Set<string>();
-  const secret = (value: unknown) => {
+  const secret = (value: unknown, field: string) => {
     const ref = targetOf(value);
-    return ref !== undefined && hidden(ref.module, ref.id);
+    return ref !== undefined && hidden(ref.module, ref.id, field);
   };
   const marked = (value: unknown): value is Record<string, unknown> =>
     isObject(value) && isRestrictedId(value.id);
   const slot = (value: Record<string, unknown>) =>
     Number((value.id as string).slice(RESTRICTED_PREFIX.length));
 
-  const restoreList = (items: readonly unknown[], before: unknown): unknown => {
+  const restoreList = (field: string, items: readonly unknown[], before: unknown): unknown => {
     const rows: readonly unknown[] = Array.isArray(before) ? before : [];
+    // Each marker stands for one stored row and is accepted once.
+    const used = new Set<string>();
+    const once = (key: string) => !used.has(key) && used.add(key);
     return items.map((item) => {
       if (marked(item)) {
         const stored = rows[slot(item)];
-        return secret(stored) ? stored : item;
+        return secret(stored, field) && once(String(slot(item))) ? stored : item;
       }
       if (!isObject(item)) return item;
       return Object.fromEntries(
@@ -114,7 +148,8 @@ export function restoreRestrictedRefs(
           // An update must address the same row; a clone's rows are new and carry no id.
           const same =
             isObject(row) && (item.id === row.id || (mode === "clone" && item.id === undefined));
-          return [name, same && secret(row[name]) ? row[name] : value];
+          const restored = same && secret(row[name], field) && once(`${slot(value)}.${name}`);
+          return [name, restored ? row[name] : value];
         }),
       );
     });
@@ -123,8 +158,8 @@ export function restoreRestrictedRefs(
   const entries: [string, unknown][] = [];
   for (const [name, value] of Object.entries(input)) {
     if (!names.has(name)) entries.push([name, value]);
-    else if (Array.isArray(value)) entries.push([name, restoreList(value, source[name])]);
-    else if (marked(value) && value.id === RESTRICTED_ID && secret(source[name])) {
+    else if (Array.isArray(value)) entries.push([name, restoreList(name, value, source[name])]);
+    else if (marked(value) && value.id === RESTRICTED_ID && secret(source[name], name)) {
       kept.add(name);
       if (mode === "clone") entries.push([name, source[name]]);
     } else entries.push([name, value]);

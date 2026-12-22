@@ -1,7 +1,7 @@
 import type { FieldDefinition, RecordData } from "@crm/core/records";
 import { describe, expect, it } from "vitest";
 import {
-  buildMergeValues,
+  buildMergeSources,
   defaultFieldChoices,
   isMergeValueSelectable,
   valuesConflict,
@@ -50,8 +50,8 @@ describe("merge field selection", () => {
       record("2", { Email: "two@test", Modified_Time: "2021-01-01T00:00:00.000Z" }),
     ];
     const choices = { Email: "2", Modified_Time: "2" };
-    const values = buildMergeValues([textField, readOnlyField], records, choices);
-    expect(values).toEqual({ Email: "two@test" });
+    const sources = buildMergeSources([textField, readOnlyField], records, choices, "1");
+    expect(sources).toEqual({ Email: "2" });
     expect(isMergeValueSelectable(readOnlyField)).toBe(false);
   });
 
