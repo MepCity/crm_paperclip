@@ -23,18 +23,22 @@ export function Workqueue({
   user,
   queues,
   page,
+  queue = "tasks",
 }: {
   accessDenied?: boolean;
   orgSlug: string;
   user: { id: string; name: string; role: string };
   queues: readonly QueueData[];
   page: number;
+  /** The queue named by the address, so that a reload and the back button keep it. */
+  queue?: QueueId;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
   const router = useRouter();
-  const [selected, setSelected] = useState<QueueId>("tasks");
+  const [selected, setSelected] = useState<QueueId>(queue);
+  useEffect(() => setSelected(queue), [queue]);
   const selectedQueueRef = useRef<HTMLButtonElement>(null);
   const [welcome, setWelcome] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -93,7 +97,8 @@ export function Workqueue({
   const base = `/crm/${orgSlug}/workqueue`;
   function select(id: QueueId) {
     setSelected(id);
-    if (page !== 1) startTransition(() => router.replace(base, { scroll: false }));
+    if (id !== queue || page !== 1)
+      startTransition(() => router.replace(`${base}?queue=${id}`, { scroll: false }));
   }
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg text-text">
@@ -399,8 +404,10 @@ export function Workqueue({
                   pageSize={PAGE_SIZE}
                   recordCount={data.result.records.length}
                   moreRecords={data.result.moreRecords}
-                  previousHref={page > 1 ? `${base}?page=${page - 1}` : null}
-                  nextHref={data.result.moreRecords ? `${base}?page=${page + 1}` : null}
+                  previousHref={page > 1 ? `${base}?queue=${selected}&page=${page - 1}` : null}
+                  nextHref={
+                    data.result.moreRecords ? `${base}?queue=${selected}&page=${page + 1}` : null
+                  }
                 />
               )}
             </>

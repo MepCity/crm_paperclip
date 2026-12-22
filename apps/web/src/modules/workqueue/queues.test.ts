@@ -39,7 +39,7 @@ describe("workqueue read model", () => {
     });
     const list = vi.spyOn(service, "list");
     const count = vi.spyOn(service, "count");
-    const queues = await loadQueues(service, 1);
+    const queues = await loadQueues(service, service.history, 1);
     const tasks = queues.find((queue) => queue.id === "tasks");
     expect(tasks?.columns.map((field) => field.apiName)).toEqual([
       "Subject",
@@ -63,6 +63,42 @@ describe("workqueue read model", () => {
       );
       expect(count).toHaveBeenCalledWith(definition.module, listCall?.[1]);
     }
+  });
+
+  it.each([
+    ["Leads", "leads", "recent-leads", { Last_Name: "Synthetic", Company: "Synthetic" }],
+    ["Contacts", "contacts", "recent-contacts", { Last_Name: "Synthetic" }],
+  ] as const)("shows only %s that came to the user in the last three hours", async (...args) => {
+    const [module, allId, recentId, input] = args;
+    let now = new Date("2026-10-24T06:00:00.000Z");
+    const service = createFixtureRecordService(
+      {
+        orgId: randomUUID(),
+        orgSlug: "recent-queue-test",
+        orgName: "Recent queue test",
+        userId: "queue-user",
+        role: "admin",
+      },
+      { now: () => now, listMemberIds: async () => ["queue-user", "other-user"] },
+    );
+    const old = await service.create(module, input);
+    const edited = await service.create(module, input);
+    const reassigned = await service.create(module, { ...input, Owner: "other-user" });
+    now = new Date("2026-10-24T11:00:00.000Z");
+    await service.update(module, edited.id, { Description: "Edited, owner unchanged" });
+    await service.changeOwner(module, [reassigned.id], "queue-user");
+    const fresh = await service.create(module, input);
+    const others = await service.create(module, { ...input, Owner: "other-user" });
+    now = new Date("2026-10-24T12:00:00.000Z");
+
+    const queues = await loadQueues(service, service.history, 1, now);
+    const read = (id: string) => queues.find((queue) => queue.id === id);
+    const ids = read(recentId)?.result.records.map((record) => record.id) ?? [];
+    expect([...ids].sort()).toEqual([fresh.id, reassigned.id].sort());
+    expect(read(recentId)?.count).toBe(2);
+    expect(ids).not.toContain(others.id);
+    expect(read(allId)?.count).toBeGreaterThanOrEqual(4);
+    expect(old.id).not.toBe(fresh.id);
   });
 
   it.each(["Events", "Calls"] as const)(
@@ -128,13 +164,17 @@ describe("workqueue read model", () => {
       const list = vi.spyOn(service, "list");
       const count = vi.spyOn(service, "count");
       const id = module === "Events" ? "meetings" : "calls";
-      const first = (await loadQueues(service, 1)).find((queue) => queue.id === id);
+      const first = (await loadQueues(service, service.history, 1)).find(
+        (queue) => queue.id === id,
+      );
       if (!first) throw new Error("Missing activity queue");
       expect(first.count).toBeGreaterThanOrEqual(included.length);
       expect(first.result.records).toHaveLength(10);
       const records = [...first.result.records];
       for (let page = 2; records.length < first.count; page++) {
-        const next = (await loadQueues(service, page)).find((queue) => queue.id === id);
+        const next = (await loadQueues(service, service.history, page)).find(
+          (queue) => queue.id === id,
+        );
         if (!next) throw new Error("Missing activity queue");
         expect(next.count).toBe(first.count);
         expect(next.result.records.length).toBeGreaterThan(0);
@@ -144,7 +184,9 @@ describe("workqueue read model", () => {
       expect(new Set(ids).size).toBe(first.count);
       for (const record of included) expect(ids).toContain(record.id);
       for (const record of excluded) expect(ids).not.toContain(record.id);
+      // The recent-assignment queues count what they read, so only this module's calls pair up.
       for (const [requestedModule, query] of list.mock.calls) {
+        if (requestedModule !== module) continue;
         expect(count).toHaveBeenCalledWith(requestedModule, query);
       }
     },

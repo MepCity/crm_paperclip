@@ -134,6 +134,8 @@ describe("Events", () => {
       expect(view.sort).toBeNull();
       await service.list("Events", { ...query, viewId: view.id });
     }
+    for (const viewId of ["cancelled-meetings", "my-cancelled-meetings"])
+      expect(await service.count("Events", { viewId })).toBe(0);
     expect(views.find((v) => v.id === "my-meetings")?.criteria).toEqual({
       field: "Host_or_Participant",
       comparator: "equal",
