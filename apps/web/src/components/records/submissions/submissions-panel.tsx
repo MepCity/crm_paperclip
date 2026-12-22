@@ -6,8 +6,10 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
+import { Select, SelectItem } from "@/components/ui/select";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useUserNames } from "@/lib/api/client/hooks";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
@@ -28,7 +30,17 @@ export function SubmissionsPanel({ module, formId }: { module?: string; formId?:
   const [state, setState] = useState<"waiting" | "decided">("waiting");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
-  const list = useSubmissions({ module, formId, state, page });
+  const [kind, setKind] = useState<"all" | "unique" | "duplicate">("all");
+  const [ownerId, setOwnerId] = useState("");
+  const userNames = useUserNames();
+  const list = useSubmissions({
+    module,
+    formId,
+    state,
+    page,
+    ...(kind === "all" ? {} : { kind }),
+    ...(ownerId ? { ownerId } : {}),
+  });
   const waiting = useSubmissions({ module, formId }).data?.total;
   const rows = list.data?.submissions ?? [];
   const pages = Math.max(1, Math.ceil((list.data?.total ?? 0) / SUBMISSIONS_PAGE_SIZE));
@@ -61,6 +73,48 @@ export function SubmissionsPanel({ module, formId }: { module?: string; formId?:
             {value === "waiting" && waiting !== undefined ? ` (${waiting})` : ""}
           </Button>
         ))}
+      </div>
+      <div className="flex flex-wrap items-end gap-4">
+        <Select
+          label={t("modules.webforms.submissions.ownerFilter")}
+          items={[
+            { id: "", name: t("modules.webforms.submissions.allUsers") },
+            ...Object.entries(userNames).map(([id, name]) => ({ id, name })),
+          ]}
+          selectedKey={ownerId}
+          onSelectionChange={(key) => {
+            setOwnerId(String(key ?? ""));
+            setPage(1);
+          }}
+          className="w-56"
+        >
+          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+        </Select>
+        <fieldset
+          aria-label={t("modules.webforms.submissions.kindFilter")}
+          className="m-0 flex gap-2 border-0 p-0"
+        >
+          {(["all", "unique", "duplicate"] as const).map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={kind === value ? "primary" : "secondary"}
+              aria-pressed={kind === value}
+              onPress={() => {
+                setKind(value);
+                setPage(1);
+              }}
+            >
+              {t(
+                value === "all"
+                  ? "modules.webforms.submissions.kindAll"
+                  : value === "unique"
+                    ? "modules.webforms.submissions.kindUnique"
+                    : "modules.webforms.submissions.kindDuplicate",
+              )}
+            </Button>
+          ))}
+        </fieldset>
       </div>
       {list.isError ? (
         <p role="alert" className="text-md text-danger">

@@ -1489,7 +1489,13 @@
       "failed": "Karar kaydedilemedi.",
       "page": "Sayfa {page} / {pages}",
       "previous": "Önceki",
-      "next": "Sonraki"
+      "next": "Sonraki",
+      "allUsers": "Tüm Kullanıcılar",
+      "ownerFilter": "Kayıt sahibi",
+      "kindFilter": "Gönderiler",
+      "kindAll": "Tümü",
+      "kindUnique": "Benzersiz",
+      "kindDuplicate": "Yinelenen"
     }
   },
   "cadences": {

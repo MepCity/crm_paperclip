@@ -107,6 +107,10 @@ describe("submissions waiting for a decision", () => {
       email: "ayse@example.com",
       reason: "duplicate_pending_approval",
     });
+    // DAVRANISLAR §13: the review page filters unique and duplicate entries and by owner.
+    expect((await review.list(ctx, { kind: "duplicate" })).total).toBe(1);
+    expect((await review.list(ctx, { kind: "unique" })).total).toBe(0);
+    expect((await review.list(ctx, { ownerId: "someone-else" })).total).toBe(0);
     const id = submissions[0]?.id ?? "";
     const detail = await review.get(ctx, id);
     expect(detail.matches).toMatchObject([

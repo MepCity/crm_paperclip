@@ -1489,7 +1489,13 @@
       "failed": "The decision could not be saved.",
       "page": "Page {page} of {pages}",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "allUsers": "All Users",
+      "ownerFilter": "Record owner",
+      "kindFilter": "Submissions",
+      "kindAll": "All",
+      "kindUnique": "Unique",
+      "kindDuplicate": "Duplicate"
     }
   },
   "cadences": {
