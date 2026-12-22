@@ -2,6 +2,7 @@
 
 import type { RuleRecipient } from "@crm/core/automation/model";
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { controlClass } from "./controls";
 import type { EditorChoices } from "./types";
@@ -62,7 +63,7 @@ export function PeoplePicker<T extends RuleRecipient>({
                 aria-label={t("automation.removeRecipient", { name: nameOf(person) })}
                 onPress={() => onChange(value.filter((other) => keyOf(other) !== keyOf(person)))}
               >
-                ×
+                <Icons.close className="size-4" aria-hidden="true" />
               </Button>
             </li>
           ))}

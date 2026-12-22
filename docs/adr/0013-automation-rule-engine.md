@@ -1,10 +1,47 @@
 # ADR 0013 — Automation rule engine and record event hooks
 
-- Status: Proposed
+- Status: Accepted in part; what runs today is in "Implementation" below
 - Date: 2026-10-23
 - Issue: MEP-1201; umbrella: MEP-1198
 - Decision owner: CTO, after Sonnet QA review
-- Scope: architecture only; no runtime code, migrations or execution enabled
+- Scope: architecture; the implementation notes were added with the first engine
+
+## Implementation
+
+The engine is in `packages/core/src/automation`; `apps/web/src/lib/automation.ts` binds it to
+the record service. Where the proposal below differs, this section is right.
+
+- **Storage** (migrations 0026 and 0027): `workflow_rules`, `assignment_rules`,
+  `assignment_turns`, `automation_runs`, `automation_timers`, `automation_settings`, all behind
+  tenant RLS. Older assignment shells were copied as inactive rules.
+- **Start**: one record write observer, after the record is committed. Imports that write
+  silently, web forms and quote conversion announce their records themselves. Bulk writes are
+  answered before their actions are done.
+- **Once per change**: `automation_runs` is unique on event, rule and scheduled block. A run holds
+  a claim while it works; after a crash the clock finishes it. A webhook that had already started
+  is then logged as interrupted and is not repeated.
+- **Loops** (Q4): a rule never starts again from its own change. A chain ends after 8 rules and a
+  change after 100 runs; the refused run is logged as skipped with the reason.
+- **Conditions** (Q1): rules of a module run in their order, all that match. Within a rule only
+  the first matching condition acts. Patterns such as `(1 and 2) or 3` may mix and/or only with
+  brackets.
+- **Actions** (Q2): field update, task, tags, owner, in-app notification, e-mail, webhook. They
+  act as the system, under the rule's name in the timeline, and respect approval locks. A failing
+  action does not stop the others. E-mail is logged as not sent while no mail account can be used.
+  Webhooks are not sent until an administrator turns delivery on; internal addresses are refused,
+  the checked address is the one connected to, and redirects are not followed.
+- **Time** (Q5): `TimerPort` ("run this at time T") has a PostgreSQL implementation, polled every
+  10 seconds. Days are counted in the organization's zone. Dates already past when a rule is
+  switched on are not caught up. A scheduled action checks again that the rule is on and the
+  record still matches, and follows its date field when that moves.
+- **Assignment** (Q3): first matching entry; its people (users, roles, groups) take turns under a
+  row lock, so the order survives restarts and parallel requests. A row that could not be saved
+  gives its turn back. The rule applies to imports, web forms, portal cases, API records with
+  `lar_id`, and through the "assign owner" action; not to records added by hand.
+- **Rights** (Q6): `manageAutomation`; webhook delivery needs an administrator.
+
+Not built: availability and shifts, the follow-up task of an entry, score triggers, functions,
+record creation and conversion as actions.
 
 ## Context and evidence boundary
 
