@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot, StoredFieldAccess } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
 import { createTransferService } from "../transfer/service";
-import type { RecordData, RecordService } from "./contract";
+import type { MergeInput, RecordData, RecordService } from "./contract";
 import { createFixtureRecordService } from "./fixture";
 
 /**
@@ -73,7 +73,7 @@ type World = Awaited<ReturnType<typeof setup>>;
 
 const lead = (w: World) =>
   w.system.create("Leads", { Last_Name: "Prospect", Company: "Prospect Co" });
-const merge = (w: World, input: { values?: object; sources?: Record<string, string> }) =>
+const merge = (w: World, input: Partial<Pick<MergeInput, "values" | "sources">>) =>
   w.user.merge("Contacts", {
     masterId: w.master.id,
     duplicateIds: [w.duplicate.id],
