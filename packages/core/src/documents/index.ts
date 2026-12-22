@@ -1,3 +1,3 @@
-export { createFixtureDocumentsRepository } from "./fixture";
-export { createDocumentsService } from "./service";
+export * from "./names";
+export * from "./service";
 export type * from "./types";
