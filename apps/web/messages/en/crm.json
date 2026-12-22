@@ -6,6 +6,22 @@
       "loadError": "Unable to load deals.",
       "loading": "Loading...",
       "title": "Assign Deals"
+    },
+    "assignContacts": {
+      "assignError": "Could not assign the selected contacts.",
+      "empty": "No contacts available.",
+      "loadError": "Unable to load contacts.",
+      "loading": "Loading...",
+      "title": "Assign Contacts"
+    },
+    "editContacts": {
+      "title": "Edit Contacts",
+      "hint": "Choose the contacts that no longer belong to this account. They stay in Contacts without an account.",
+      "empty": "This account has no contacts.",
+      "loadError": "Unable to load contacts.",
+      "loading": "Loading...",
+      "remove": "Remove from Account",
+      "removeError": "Could not remove the selected contacts."
     }
   },
   "convert": {

@@ -65,7 +65,10 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
     [relatedBadges, activityBadges],
   );
   const [hierarchyOpen, setHierarchyOpen] = useState(false);
-  const [dealsAssignOpen, setDealsAssignOpen] = useState(false);
+  const [assignDialog, setAssignDialog] = useState<{
+    module: "Deals" | "Contacts";
+    mode: "assign" | "unlink";
+  } | null>(null);
   const [activeRecord, setActiveRecord] = useState<RecordData | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -88,7 +91,15 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
             openCaseCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
           onDealsAssign: () => {
             setActiveRecord(record);
-            setDealsAssignOpen(true);
+            setAssignDialog({ module: "Deals", mode: "assign" });
+          },
+          onContactsAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Contacts", mode: "assign" });
+          },
+          onContactsEdit: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Contacts", mode: "unlink" });
           },
           onDealsNew: () =>
             openDealCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
@@ -116,11 +127,13 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
         buildRelatedLists={buildRelatedLists}
         linkedContactSummaryPath={contactRecordPath}
       />
-      {dealsAssignOpen ? (
+      {assignDialog ? (
         <AccountDealsAssignDialog
           isOpen
-          onClose={() => setDealsAssignOpen(false)}
+          onClose={() => setAssignDialog(null)}
           account={{ id: props.recordId, name: accountName }}
+          module={assignDialog.module}
+          mode={assignDialog.mode}
         />
       ) : null}
       {hierarchyOpen ? (

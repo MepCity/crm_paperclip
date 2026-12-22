@@ -6,6 +6,22 @@
       "loadError": "Satış fırsatları yüklenemedi.",
       "loading": "Yükleniyor...",
       "title": "Satış Fırsatları Ata"
+    },
+    "assignContacts": {
+      "assignError": "Seçilen kişiler atanamadı.",
+      "empty": "Uygun kişi yok.",
+      "loadError": "Kişiler yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Kişi Ata"
+    },
+    "editContacts": {
+      "title": "Kişileri Düzenle",
+      "hint": "Artık bu firmaya ait olmayan kişileri seçin. Kişiler, firmasız olarak Kişiler'de kalır.",
+      "empty": "Bu firmanın kişisi yok.",
+      "loadError": "Kişiler yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "remove": "Firmadan Çıkar",
+      "removeError": "Seçilen kişiler çıkarılamadı."
     }
   },
   "convert": {
