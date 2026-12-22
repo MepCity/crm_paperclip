@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
 import { errorText, HelpText, Screen, useLoad } from "./shared";
 
@@ -36,6 +37,7 @@ export function CloneProfileDialog({
   label: string;
 }) {
   const router = useRouter();
+  const t = useUiTranslations();
   const [source, setSource] = useState(defaultSourceId ?? profiles[0]?.id ?? "");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -62,16 +64,25 @@ export function CloneProfileDialog({
                 });
                 router.push(`/crm/${orgSlug}/settings/profiles/${created.id}`);
               } catch (e) {
-                setError(errorText(e));
+                setError(errorText(e, t));
                 setBusy(false);
               }
             }}
           >
             {error ? <Alert variant="danger">{error}</Alert> : null}
-            <TextField label="Profile name" value={name} onChange={setName} isRequired />
-            <TextArea label="Description" value={description} onChange={setDescription} />
+            <TextField
+              label={t("access.profiles.profileNameField")}
+              value={name}
+              onChange={setName}
+              isRequired
+            />
+            <TextArea
+              label={t("access.common.description")}
+              value={description}
+              onChange={setDescription}
+            />
             <Select
-              label="Clone from"
+              label={t("access.profiles.cloneFrom")}
               items={profiles}
               selectedKey={source}
               onSelectionChange={(key) => setSource(String(key))}
@@ -79,7 +90,7 @@ export function CloneProfileDialog({
               {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
             </Select>
             <Button type="submit" isPending={busy}>
-              Create profile
+              {t("access.profiles.createProfile")}
             </Button>
           </form>
         )}
@@ -92,6 +103,7 @@ const DESCRIPTION_LIMIT = 30;
 
 /** Long descriptions are cut with an ellipsis and a "More" link that reveals the rest. */
 function ProfileDescription({ text }: { text: string }) {
+  const t = useUiTranslations();
   const [open, setOpen] = useState(false);
   if (text.length <= DESCRIPTION_LIMIT) return <>{text}</>;
   return (
@@ -102,53 +114,55 @@ function ProfileDescription({ text }: { text: string }) {
         className="cursor-pointer text-primary hover:underline"
         onClick={() => setOpen((v) => !v)}
       >
-        {open ? "Less" : "More"}
+        {open ? t("access.profiles.less") : t("access.profiles.more")}
       </button>
     </span>
   );
 }
 
 export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
+  const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const [state] = useLoad(api.listProfiles);
   const [search, setSearch] = useState("");
 
   return (
-    <Screen state={state} title="Profiles">
+    <Screen state={state} title={t("access.profiles.title")}>
       {(profiles) => {
         const shown = profiles.filter((p) => foldCase(p.name).includes(foldCase(search.trim())));
         return (
           <>
-            <HelpText>
-              A profile is a set of permissions that decides what a user can do. A new profile is a
-              copy of an existing one that you then edit.
-            </HelpText>
+            <HelpText>{t("access.profiles.help")}</HelpText>
             {/* Reference layout: a visible search box on the left, New Profile on the right. */}
             <div className="flex items-center justify-between gap-4">
               <div className="w-60">
                 <TextField
-                  label="Search"
-                  placeholder="Search"
+                  label={t("access.profiles.search")}
+                  placeholder={t("access.profiles.search")}
                   hideLabel
                   variant="filter-search"
                   value={search}
                   onChange={setSearch}
                 />
               </div>
-              <CloneProfileDialog orgSlug={orgSlug} profiles={profiles} label="New Profile" />
+              <CloneProfileDialog
+                orgSlug={orgSlug}
+                profiles={profiles}
+                label={t("access.profiles.newProfile")}
+              />
             </div>
             <Card>
               <CardContent>
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Profile Name</TableHead>
-                      <TableHead>Profile Description</TableHead>
-                      <TableHead>Created By</TableHead>
-                      <TableHead>Modified By</TableHead>
+                      <TableHead>{t("access.profiles.profileName")}</TableHead>
+                      <TableHead>{t("access.profiles.profileDescription")}</TableHead>
+                      <TableHead>{t("access.profiles.createdBy")}</TableHead>
+                      <TableHead>{t("access.profiles.modifiedBy")}</TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody columnCount={4} emptyMessage="No profiles match your search.">
+                  <TableBody columnCount={4} emptyMessage={t("access.profiles.noMatch")}>
                     {shown.map((profile) => (
                       <TableRow key={profile.id}>
                         <TableCell>
