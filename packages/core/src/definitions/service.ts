@@ -57,6 +57,15 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   return result.success ? result.data : reject("validation");
 }
+function isCalendarDay(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  );
+}
+
 /** Bounded scalar criteria subset. Reject unsupported operators and malformed typed values. */
 function criteria(value: unknown, fields: ReadonlyMap<string, FieldDefinition>, depth = 0): void {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 10)
@@ -89,6 +98,7 @@ function criteria(value: unknown, fields: ReadonlyMap<string, FieldDefinition>, 
       "less_than",
       "is_empty",
       "is_not_empty",
+      "between",
     ].includes(String(v.comparator))
   )
     reject("validation");
@@ -97,8 +107,15 @@ function criteria(value: unknown, fields: ReadonlyMap<string, FieldDefinition>, 
     return;
   }
   const numeric = ["integer", "currency", "double"].includes(field.dataType);
-  if (["greater_than", "less_than"].includes(String(v.comparator)) && !numeric)
+  // A date-time is filtered by whole days of the reader's time zone, as in the list filters.
+  const dated = ["date", "datetime"].includes(field.dataType);
+  if (["greater_than", "less_than"].includes(String(v.comparator)) && !numeric && !dated)
     reject("validation");
+  if (v.comparator === "between") {
+    const [from, to] = Array.isArray(v.value) && v.value.length === 2 ? v.value : [];
+    if (!dated || !isCalendarDay(from) || !isCalendarDay(to) || from > to) reject("validation");
+    return;
+  }
   if (
     ["contains", "starts_with", "ends_with"].includes(String(v.comparator)) &&
     !["text", "textarea", "email", "phone", "website"].includes(field.dataType)
@@ -129,19 +146,7 @@ function criteria(value: unknown, fields: ReadonlyMap<string, FieldDefinition>, 
     if (typeof v.value !== "string" || v.value.length > 4000) reject("validation");
     if (field.dataType === "picklist" && !field.picklist?.some((p) => p.storedValue === v.value))
       reject("validation");
-    if (
-      field.dataType === "date" &&
-      (!/^\d{4}-\d{2}-\d{2}$/.test(v.value as string) ||
-        !Number.isFinite(Date.parse(v.value as string)) ||
-        new Date(v.value as string).toISOString().slice(0, 10) !== v.value)
-    )
-      reject("validation");
-    if (
-      field.dataType === "datetime" &&
-      (!/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v.value as string) ||
-        !Number.isFinite(Date.parse(v.value as string)))
-    )
-      reject("validation");
+    if (dated && !isCalendarDay(v.value)) reject("validation");
     if (field.dataType === "bigint" && !/^-?\d+$/.test(v.value as string)) reject("validation");
   } else reject("validation");
 }

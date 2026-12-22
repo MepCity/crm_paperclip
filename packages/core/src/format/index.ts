@@ -44,9 +44,12 @@ export {
   DEFAULT_ORGANIZATION_TIME_ZONE,
   isValidTimeZone,
   startOfZonedDay,
+  wallClockAsUtc,
+  wallClockToInstant,
   zonedDateTime,
   zonedDateTimeToInstant,
   zonedDay,
+  zonedDayRange,
   zoneOffsetLabel,
   zoneOffsetMinutes,
 } from "./zone";

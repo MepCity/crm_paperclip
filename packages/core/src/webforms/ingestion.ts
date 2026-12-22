@@ -1,3 +1,4 @@
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization, parseNumberInput, zonedDateTimeToInstant, zonedDay } from "../format";
 import { createHash } from "node:crypto";
 import { schema as dbSchema } from "@crm/db";
 import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
@@ -13,7 +14,7 @@ import { createFixtureRecordService } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
-import { systemOrgContext, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { checkRateLimit, consumeRenderToken, type RateLimitCheckResult } from "./rate-limit";
 import { computeClientHash, verifyChallenge, verifyRenderToken } from "./tokens";
@@ -179,7 +180,7 @@ export async function recordVisit(
   location: string,
   now = new Date(),
 ): Promise<void> {
-  const day = now.toISOString().slice(0, 10);
+  const day = zonedDay(now, await getOrganizationTimeZone(orgId));
   const ctx: OrgContext = {
     orgId,
     orgSlug: "public",
@@ -326,9 +327,27 @@ export function resolveLocation(params: {
   };
 }
 
+/** Visitors write numbers the way the organization does; the page does not reinterpret them. */
+const VISITOR_FORMAT = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+
+function submittedNumber(value: unknown, maximumFractionDigits?: number): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string") return null;
+  const parsed = parseNumberInput(value, VISITOR_FORMAT, { maximumFractionDigits });
+  return parsed.kind === "number" ? parsed.value : null;
+}
+
+/** An exact UTC instant, or the clock of a date-time input read in the organization's zone. */
+function submittedInstant(value: string, timeZone: string): string | null {
+  if (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value))
+    return Number.isFinite(Date.parse(value)) ? value : null;
+  const clock = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d)?$/.exec(value);
+  if (!clock) return null;
+  return zonedDateTimeToInstant(clock[1] ?? "", clock[2] ?? "", timeZone)?.toISOString() ?? null;
+}
+
 export async function submitWebform(input: SubmissionInput): Promise<SubmissionResult> {
   const now = input.now ?? new Date();
-  const day = now.toISOString().slice(0, 10);
   const clientHash = computeClientHash(input.ip);
 
   // 1. Tenant resolution (hash lookup in crm_auth boundary)
@@ -338,12 +357,15 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
   }
 
   const { orgId, form, version: publishedVersion, locations } = resolved;
+  const timeZone = await getOrganizationTimeZone(orgId);
+  const day = zonedDay(now, timeZone);
   const ctx: OrgContext = {
     orgId,
     orgSlug: "public-submission",
     orgName: "Public Submission",
     userId: "00000000-0000-0000-0000-000000000000",
     role: "member",
+    timeZone,
   };
 
   return withOrg(ctx, async (tx) => {
@@ -614,10 +636,9 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
             sanitizedRecordInput[field.fieldApiName] = match?.storedValue ?? stringVal;
           }
         } else if (fieldDef?.dataType === "integer") {
-          if (typeof val === "number" && Number.isSafeInteger(val)) {
-            sanitizedRecordInput[field.fieldApiName] = val;
-          } else if (typeof val === "string" && /^-?\d+$/.test(val.trim())) {
-            sanitizedRecordInput[field.fieldApiName] = parseInt(val.trim(), 10);
+          const number = submittedNumber(val, 0);
+          if (number !== null && Number.isSafeInteger(number)) {
+            sanitizedRecordInput[field.fieldApiName] = number;
           } else {
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tam sayı olmalı.`];
           }
@@ -626,14 +647,9 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
           fieldDef?.dataType === "currency" ||
           fieldDef?.dataType === "bigint"
         ) {
-          if (typeof val === "number" && Number.isFinite(val)) {
-            sanitizedRecordInput[field.fieldApiName] = val;
-          } else if (
-            typeof val === "string" &&
-            val.trim() !== "" &&
-            !Number.isNaN(Number(val.trim()))
-          ) {
-            sanitizedRecordInput[field.fieldApiName] = Number(val.trim());
+          const number = submittedNumber(val);
+          if (number !== null) {
+            sanitizedRecordInput[field.fieldApiName] = number;
           } else {
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir sayı olmalı.`];
           }
@@ -645,12 +661,9 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih olmalı.`];
           }
         } else if (fieldDef?.dataType === "datetime") {
-          const dtStr = String(val).trim();
-          if (
-            /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(dtStr) &&
-            Number.isFinite(Date.parse(dtStr))
-          ) {
-            sanitizedRecordInput[field.fieldApiName] = dtStr;
+          const instant = submittedInstant(String(val).trim(), timeZone);
+          if (instant) {
+            sanitizedRecordInput[field.fieldApiName] = instant;
           } else {
             fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih ve saat olmalı.`];
           }
@@ -685,7 +698,13 @@ export async function submitWebform(input: SubmissionInput): Promise<SubmissionR
     // 2) Hidden fields: take server defaults, client values ignored
     for (const field of hiddenFields) {
       if (field.defaultValue !== undefined && field.defaultValue !== null) {
-        sanitizedRecordInput[field.fieldApiName] = field.defaultValue;
+        const type = fieldDefs.find((def) => def.apiName === field.fieldApiName)?.dataType;
+        // The builder keeps a numeric default as the plain text of its number input.
+        const numeric = type === "integer" || type === "double" || type === "currency";
+        sanitizedRecordInput[field.fieldApiName] =
+          numeric && typeof field.defaultValue === "string" && field.defaultValue.trim()
+            ? Number(field.defaultValue)
+            : field.defaultValue;
       }
     }
 

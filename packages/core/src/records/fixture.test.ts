@@ -1044,6 +1044,7 @@ describe("interim fixture policies (not reference parity)", () => {
       {
         orgId: randomUUID(),
         orgSlug: "fixture-views",
+        timeZone: "UTC",
         orgName: "Fixture Organization",
         userId,
         role: "admin",

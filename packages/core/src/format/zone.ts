@@ -37,7 +37,7 @@ export function isValidTimeZone(timeZone: unknown): timeZone is string {
 }
 
 /** The clock reading in `timeZone` at `instant`, encoded as if it were a UTC timestamp. */
-function wallOf(instant: number, timeZone: string): number {
+export function wallClockAsUtc(instant: number, timeZone: string): number {
   const parts: Record<string, number> = {};
   for (const part of formatterFor(timeZone).formatToParts(instant))
     if (part.type !== "literal") parts[part.type] = Number(part.value);
@@ -50,17 +50,17 @@ function wallOf(instant: number, timeZone: string): number {
 /** Minutes `timeZone` is ahead of UTC at `instant`. */
 export function zoneOffsetMinutes(instant: number | Date, timeZone: string): number {
   const at = typeof instant === "number" ? instant : instant.getTime();
-  return Math.round((wallOf(at, timeZone) - at) / 60_000);
+  return Math.round((wallClockAsUtc(at, timeZone) - at) / 60_000);
 }
 
 /**
- * The instant a clock reading stands for. A reading that happens twice (clocks go back) is the
+ * The instant a clock reading (encoded as if it were UTC) stands for. A reading that happens twice (clocks go back) is the
  * first one; one that is skipped (clocks go forward) moves on by the length of the gap.
  */
-function wallToInstant(wall: number, timeZone: string): number {
+export function wallClockToInstant(wall: number, timeZone: string): number {
   const before = zoneOffsetMinutes(wall - 86_400_000, timeZone) * 60_000;
   const after = zoneOffsetMinutes(wall + 86_400_000, timeZone) * 60_000;
-  const matches = [wall - before, wall - after].filter((at) => wallOf(at, timeZone) === wall);
+  const matches = [wall - before, wall - after].filter((at) => wallClockAsUtc(at, timeZone) === wall);
   return matches.length ? Math.min(...matches) : wall - before;
 }
 
@@ -72,7 +72,7 @@ export function zonedDateTime(
   timeZone: string,
 ): { date: string; time: string } {
   const at = typeof instant === "number" ? instant : instant.getTime();
-  const iso = new Date(wallOf(at, timeZone)).toISOString();
+  const iso = new Date(wallClockAsUtc(at, timeZone)).toISOString();
   return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
 
@@ -86,14 +86,14 @@ export function zonedDateTimeToInstant(date: string, time: string, timeZone: str
   const day = dayToUtc(date);
   if (!clock || day === null || Number(clock[1]) > 23 || Number(clock[2]) > 59) return null;
   const wall = day + Number(clock[1]) * 3_600_000 + Number(clock[2]) * 60_000;
-  return new Date(wallToInstant(wall, timeZone));
+  return new Date(wallClockToInstant(wall, timeZone));
 }
 
 /** The first instant of a day in `timeZone`; the day need not start at 00:00 there. */
 export function startOfZonedDay(date: string, timeZone: string): number {
   const day = dayToUtc(date);
   if (day === null) return Number.NaN;
-  return wallToInstant(day, timeZone);
+  return wallClockToInstant(day, timeZone);
 }
 
 /** A day as UTC midnight, or null when it is not a real day. */
@@ -107,6 +107,20 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00.000Z`) + days * 86_400_000)
     .toISOString()
     .slice(0, 10);
+}
+
+/** Instants `[from, before)` of the calendar days `start`..`end` in `timeZone`; bad days are ignored. */
+export function zonedDayRange(
+  start: string | undefined,
+  end: string | undefined,
+  timeZone: string,
+): { from: Date | null; before: Date | null } {
+  const first = start?.slice(0, 10) ?? "";
+  const last = end?.slice(0, 10) ?? "";
+  return {
+    from: dayToUtc(first) === null ? null : new Date(startOfZonedDay(first, timeZone)),
+    before: dayToUtc(last) === null ? null : new Date(startOfZonedDay(addDays(last, 1), timeZone)),
+  };
 }
 
 /** `GMT +3:00` for `timeZone` at `at`. */

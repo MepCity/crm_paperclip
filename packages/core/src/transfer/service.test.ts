@@ -4,6 +4,7 @@ import { ForbiddenError } from "../errors";
 import type { RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import type { OrgContext } from "../tenancy/types";
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "../format";
 import { parseCsv, serializeCsv } from "./csv";
 import { createTransferService } from "./service";
 import type {
@@ -655,7 +656,12 @@ describe("activity transfers", () => {
         );
         // References export a name column and a companion "<Field> Id" column.
         const header = reference ? `${field?.label} Id` : (field?.label ?? "");
-        expect(row?.[csv.headers.indexOf(header)]).toBe(value);
+        const cell = row?.[csv.headers.indexOf(header)] ?? "";
+        // A date-time is written on the reader's clock with its offset: the same instant.
+        if (field?.dataType === "datetime") {
+          expect(cell).toMatch(/\+03:00$/);
+          expect(new Date(cell).toISOString()).toBe(value);
+        } else expect(cell).toBe(value);
       }
       const updated = await s.run(module, [{ id, [title]: "Updated transfer" }], {
         mode: "update",
@@ -1228,5 +1234,71 @@ describe("job history scope (ADR 0017 §7.3)", () => {
     expect((await manager.listImports(other)).map((j) => j.id)).toEqual([job.id]);
     expect((await manager.listExports(other)).map((j) => j.id)).toEqual([exported.id]);
     expect((await manager.getImport(other, job.id)).id).toBe(job.id);
+  });
+});
+
+describe("organization numbers and zone", () => {
+  const numberFormat = () => formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+
+  it("reads Turkish-style amounts; malformed ones stay empty with a warning, never another number", async () => {
+    const s = setup({ numberFormat });
+    const base = await data(s.records, "Deals", "Deal");
+    const job = await s.run(
+      "Deals",
+      ["2.500", "2.500,50", "12,5", "1.23.4", "12.5", "abc"].map((Amount, index) => ({
+        ...base,
+        Deal_Name: `Deal ${index}`,
+        Amount,
+      })),
+    );
+    expect(job.counts).toMatchObject({ created: 6, warnings: 2 });
+    const deals = await s.records.list("Deals", {
+      viewId: "all-deals",
+      page: 1,
+      perPage: 100,
+      filters: { field: "Deal_Name", comparator: "starts_with", value: "Deal " },
+    });
+    expect(
+      deals.records
+        .map((record) => [record.fields.Deal_Name, record.fields.Amount ?? null])
+        .filter(([name]) => /^Deal \d$/.test(String(name)))
+        .sort(),
+    ).toEqual([
+      ["Deal 0", 2500],
+      ["Deal 1", 2500.5],
+      ["Deal 2", 12.5],
+      ["Deal 3", null],
+      ["Deal 4", 12.5],
+      ["Deal 5", null],
+    ]);
+  });
+
+  it.each([
+    ["Europe/Istanbul", "2026-07-15T06:00:00.000Z"],
+    ["America/New_York", "2026-07-15T13:00:00.000Z"],
+  ])("reads clocks in %s and keeps all-day meetings on their day", async (zone, instant) => {
+    const s = setup({ timeZone: () => zone });
+    const job = await s.run("Events", [
+      {
+        Event_Title: "Timed import",
+        Meeting_Venue__s: "In-office",
+        Start_DateTime: "2026-07-15 09:00:00",
+        End_DateTime: "2026-07-15 10:00:00",
+        All_day: "false",
+      },
+      {
+        Event_Title: "All-day import",
+        Meeting_Venue__s: "In-office",
+        Start_DateTime: "2026-07-15 00:00:00",
+        End_DateTime: "2026-07-15 23:59:59",
+        All_day: "true",
+      },
+    ]);
+    expect(job.counts.created).toBe(2);
+    const events = await s.records.list("Events", { viewId: "all-meetings", page: 1, perPage: 100 });
+    const start = (title: string) =>
+      events.records.find((record) => record.fields.Event_Title === title)?.fields.Start_DateTime;
+    expect(start("Timed import")).toBe(instant);
+    expect(start("All-day import")).toBe("2026-07-15T00:00:00.000Z");
   });
 });

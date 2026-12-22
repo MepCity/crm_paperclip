@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
+import {
+  addDays,
+  DEFAULT_ORGANIZATION_TIME_ZONE,
+  startOfZonedDay,
+  zonedDateTimeToInstant,
+} from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
@@ -81,8 +87,11 @@ export function retainDeletion(
   deps.manifests().set(entry.id, { entry, operationId, graph });
 }
 
-/** OrgContext has no timezone; use half-open UTC day/minute intervals. */
-function deletedOnRange(value: RecycleBinQuery["deletedOn"]): [number, number] | undefined {
+/** Half-open interval of the chosen day, or minute, in the reader's time zone. */
+function deletedOnRange(
+  value: RecycleBinQuery["deletedOn"],
+  timeZone: string,
+): [number, number] | undefined {
   if (value === undefined) return undefined;
   if (
     value === null ||
@@ -96,10 +105,16 @@ function deletedOnRange(value: RecycleBinQuery["deletedOn"]): [number, number] |
     throw new ValidationError({
       deletedOn: ["Choose a valid date (YYYY-MM-DD) and time (HH:mm)."],
     });
-  const start = Date.parse(`${value.date}T${value.time ?? "00:00"}:00.000Z`);
-  if (!Number.isFinite(start) || new Date(start).toISOString().slice(0, 10) !== value.date)
+  const start =
+    value.time === undefined
+      ? startOfZonedDay(value.date, timeZone)
+      : (zonedDateTimeToInstant(value.date, value.time, timeZone)?.getTime() ?? Number.NaN);
+  if (!Number.isFinite(start))
     throw new ValidationError({ deletedOn: ["Choose a valid calendar date (YYYY-MM-DD)."] });
-  return [start, start + (value.time === undefined ? 86_400_000 : 60_000)];
+  return [
+    start,
+    value.time === undefined ? startOfZonedDay(addDays(value.date, 1), timeZone) : start + 60_000,
+  ];
 }
 
 export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService {
@@ -175,7 +190,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         (query.deletedByContains !== undefined && typeof query.deletedByContains !== "string")
       )
         throw new ValidationError({ query: ["Choose valid search values."] });
-      const range = deletedOnRange(query.deletedOn);
+      const range = deletedOnRange(query.deletedOn, ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
       const actorContains = query.deletedByContains?.toLowerCase();
       const entries = [...manifests().values()]
         .filter(visible)
