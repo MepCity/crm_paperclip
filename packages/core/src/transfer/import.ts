@@ -9,6 +9,7 @@ import type {
 } from "../records/contract";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { OrgContext } from "../tenancy/types";
+import { DEFAULT_TIME_ZONE, isValidTimeZone, wallClockToInstant } from "../time-zone";
 import type { Upload } from "./history";
 import { matchPicklistOption, normalizeKey } from "./mapping";
 import {
@@ -78,58 +79,7 @@ export function importMetadata(metadata: ModuleMetadata, module: TransferModule)
 export const normalizeHeader = normalizeKey;
 
 /** Zone applied to source timestamps that carry no offset until organization/user settings exist. */
-export const DEFAULT_IMPORT_TIME_ZONE = "Europe/Istanbul";
-
-const offsetFormats = new Map<string, Intl.DateTimeFormat>();
-/** Offset of `timeZone` from UTC, in minutes, at the given instant. */
-function zoneOffsetMinutes(instant: number, timeZone: string): number {
-  let format = offsetFormats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric",
-    });
-    offsetFormats.set(timeZone, format);
-  }
-  const parts = format.formatToParts(new Date(instant));
-  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value);
-  const local = Date.UTC(
-    part("year"),
-    part("month") - 1,
-    part("day"),
-    part("hour"),
-    part("minute"),
-    part("second"),
-  );
-  return Math.round((local - Math.floor(instant / 1000) * 1000) / 60_000);
-}
-
-/** True when the runtime knows the IANA zone. */
-export function isValidTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The instant at which a zone's wall clock shows the given fields. The offset is solved from the
- * zone rules, so the result is right on both sides of a daylight-saving change; a wall time that
- * does not exist (clock moved forward) resolves to the instant just after the change.
- */
-function wallClockToInstant(wall: number, timeZone: string): number {
-  let instant = wall - zoneOffsetMinutes(wall, timeZone) * 60_000;
-  instant = wall - zoneOffsetMinutes(instant, timeZone) * 60_000;
-  return wall - zoneOffsetMinutes(instant, timeZone) * 60_000;
-}
+export const DEFAULT_IMPORT_TIME_ZONE = DEFAULT_TIME_ZONE;
 
 /**
  * Reads a source timestamp as a UTC instant. Accepts ISO 8601 (space or T, optional fraction,
