@@ -15,7 +15,7 @@ import type {
 } from "../records/contract";
 import { serializeCsv } from "./csv";
 import { allView, nameFieldOf } from "./import";
-import { exportableFields, isReferenceType } from "./mapping";
+import { exportableFields, isReferenceType, OPTION_SEPARATOR } from "./mapping";
 import {
   type Actor,
   type ExportRequest,
@@ -114,6 +114,16 @@ export async function exportRecords(
       const option = field.picklist.find((item) => item.storedValue === value);
       return [option?.displayValue ?? value];
     }
+    if (field.dataType === "multiselectpicklist" && Array.isArray(value))
+      return [
+        value
+          .map(
+            (item) =>
+              field.picklist?.find((option) => option.storedValue === item)?.displayValue ??
+              String(item),
+          )
+          .join(OPTION_SEPARATOR),
+      ];
     if (typeof value === "number" && context.numberFormat)
       return [formatNumberInput(value, context.numberFormat)];
     // An all-day event has a day and no clock, so its stored day is written as it is.

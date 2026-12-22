@@ -71,10 +71,28 @@ export async function addTestFields(
   fields: readonly NewField[] = everyField,
 ): Promise<void> {
   const records = createFixtureRecordService(ctx);
-  const service = new CustomizationService(ctx, fixtureCustomizationPort(), true);
+  const port = fixtureCustomizationPort();
+  const service = new CustomizationService(ctx, port, true);
   for (const field of fields) {
     const expectedRevision = (await records.getModuleProjection(module)).revision;
-    const command = { type: "field.create", field } as const;
+    const [current] = (await port.readEffective(ctx.orgId, module)).layouts;
+    if (!current) throw new Error("Missing layout.");
+    // At the end of the first section, where the settings put a new field as well.
+    const layout = {
+      ...current,
+      sections: current.sections.map((section, index) =>
+        index
+          ? section
+          : {
+              ...section,
+              fields: [...section.fields, field.apiName],
+              columns: section.columns.map((column, at) =>
+                at ? column : [...column, field.apiName],
+              ),
+            },
+      ),
+    };
+    const command = { type: "field.create", field, layout } as const;
     await service.execute(module, { expectedRevision, command }, [command.type]);
   }
 }

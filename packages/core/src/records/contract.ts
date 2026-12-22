@@ -104,6 +104,8 @@ export interface FieldDefinition {
   tooltip?: string;
   /** Format of an auto number the organization added. */
   autoNumber?: { prefix: string; start: number; suffix: string };
+  /** Added by the organization: its label is shown as typed, in every language. */
+  custom?: boolean;
 }
 
 /** Most decimals a numeric field keeps: none for integers, 2 for money, 9 for other decimals. */

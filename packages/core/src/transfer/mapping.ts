@@ -150,3 +150,24 @@ export function matchPicklistOption<T extends PicklistChoice>(
   );
   return hits.length === 1 ? hits[0] : undefined;
 }
+
+/** Separates the options of a multi-select in one cell. */
+export const OPTION_SEPARATOR = ";";
+
+/** The options a multi-select cell names, or undefined when one of them is unknown. */
+export function matchPicklistOptions<T extends PicklistChoice>(
+  options: readonly T[],
+  raw: string,
+  extraLabels?: (option: T) => readonly string[],
+): T[] | undefined {
+  // A label may hold a comma itself, so commas only separate when semicolons do not explain it.
+  for (const separator of [OPTION_SEPARATOR, ","]) {
+    const names = raw.split(separator).map((name) => name.trim());
+    const found = names
+      .filter(Boolean)
+      .map((name) => matchPicklistOption(options, name, extraLabels));
+    if (found.length && found.every((option) => option !== undefined))
+      return [...new Set(found)] as T[];
+  }
+  return undefined;
+}

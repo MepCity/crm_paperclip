@@ -313,6 +313,7 @@ export function decodeField(field: WireField): FieldDefinition {
     ...(field.length === undefined ? {} : { maxLength: field.length }),
     ...(field.default_value === undefined ? {} : { defaultValue: field.default_value }),
     ...(field.tooltip ? { tooltip: field.tooltip } : {}),
+    ...(field.custom_field ? { custom: true } : {}),
     ...(field.auto_number
       ? {
           autoNumber: {
