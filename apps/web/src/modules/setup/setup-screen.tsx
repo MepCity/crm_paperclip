@@ -5,24 +5,21 @@ import { ArrowDown, Search, X } from "lucide-react";
 import { useCallback, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
-import { type MessageKey, SAFE_ERROR } from "@/i18n/catalogs";
+import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type SetupCategory, type SetupLinkItem, setupCategories } from "./setup-data";
 
-function getCategoryTitle(cat: SetupCategory, t: ReturnType<typeof useUiTranslations>): string {
-  try {
-    const val = t(`modules.setup.categories.${cat.id}` as MessageKey);
-    if (val && val !== SAFE_ERROR) return val;
-  } catch {}
-  return cat.title;
+type Translate = (key: MessageKey, values?: MessageValues) => string;
+
+/** English labels stay searchable in every interface language. */
+const englishText = translator("en");
+
+function categoryKey(cat: SetupCategory) {
+  return `setup.categories.${cat.id}` as MessageKey;
 }
 
-function getItemLabel(item: SetupLinkItem, t: ReturnType<typeof useUiTranslations>): string {
-  try {
-    const val = t(`modules.setup.items.${item.id}` as MessageKey);
-    if (val && val !== SAFE_ERROR) return val;
-  } catch {}
-  return item.label;
+function itemKey(item: SetupLinkItem) {
+  return `setup.items.${item.id}` as MessageKey;
 }
 
 export function SetupScreen({
@@ -36,8 +33,8 @@ export function SetupScreen({
   const [query, setQuery] = useState("");
   const searchId = useId();
 
-  const categoryTitle = useCallback((cat: SetupCategory) => getCategoryTitle(cat, t), [t]);
-  const itemLabel = useCallback((item: SetupLinkItem) => getItemLabel(item, t), [t]);
+  const categoryTitle = useCallback((cat: SetupCategory) => t(categoryKey(cat)), [t]);
+  const itemLabel = useCallback((item: SetupLinkItem) => t(itemKey(item)), [t]);
 
   const filteredCategories = useMemo(() => {
     const trimmed = foldCase(query.trim());
@@ -47,7 +44,8 @@ export function SetupScreen({
       .map((cat) => {
         const title = categoryTitle(cat);
         const titleMatches =
-          foldCase(title).includes(trimmed) || foldCase(cat.title).includes(trimmed);
+          foldCase(title).includes(trimmed) ||
+          foldCase(englishText(categoryKey(cat))).includes(trimmed);
         if (titleMatches) {
           return cat;
         }
@@ -55,7 +53,8 @@ export function SetupScreen({
         const matchingItems = cat.items.filter((item) => {
           const label = itemLabel(item);
           const labelMatches =
-            foldCase(label).includes(trimmed) || foldCase(item.label).includes(trimmed);
+            foldCase(label).includes(trimmed) ||
+            foldCase(englishText(itemKey(item))).includes(trimmed);
           const aliasMatches = item.aliases?.some((a) => foldCase(a).includes(trimmed));
           return labelMatches || aliasMatches;
         });
@@ -80,9 +79,7 @@ export function SetupScreen({
       {/* Subheader: Setup Title, Search Input, and Customize Setup */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-4">
-          <h1 className="text-2xl font-bold tracking-tight text-text">
-            {t("modules.setup.setup")}
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-text">{t("setup.screen.setup")}</h1>
           <div className="relative w-full sm:w-80">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
@@ -91,8 +88,8 @@ export function SetupScreen({
             <input
               id={searchId}
               type="search"
-              placeholder={t("modules.setup.searchSetup")}
-              aria-label={t("modules.setup.searchSetup")}
+              placeholder={t("setup.screen.searchSetup")}
+              aria-label={t("setup.screen.searchSetup")}
               data-zcqa="setup_search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -102,7 +99,7 @@ export function SetupScreen({
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label={t("modules.setup.clearSearch")}
+                aria-label={t("setup.screen.clearSearch")}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text"
               >
                 <X className="size-4" />
@@ -118,18 +115,18 @@ export function SetupScreen({
             isDisabled
             className="h-9 rounded-lg border-border bg-surface px-4 text-sm font-semibold text-text shadow-xs hover:bg-surface-hover"
           >
-            {t("modules.setup.customizeSetup")}
+            {t("setup.screen.customizeSetup")}
           </Button>
         </div>
       </div>
 
       {/* Category Cards Navigation Grid */}
-      <nav aria-label={t("modules.setup.navigation")}>
+      <nav aria-label={t("setup.screen.navigation")}>
         {filteredCategories.length === 0 ? (
           <div className="rounded-xl border border-border/80 bg-surface p-12 text-center text-text-muted shadow-xs">
-            <p className="text-base">{t("modules.setup.noSettings", { query })}</p>
+            <p className="text-base">{t("setup.screen.noSettings", { query })}</p>
             <Button variant="ghost" size="sm" onClick={() => setQuery("")} className="mt-3">
-              {t("modules.setup.clearSearchBtn")}
+              {t("setup.screen.clearSearchBtn")}
             </Button>
           </div>
         ) : (
@@ -152,7 +149,7 @@ export function SetupScreen({
       <button
         type="button"
         onClick={scrollToBottom}
-        aria-label={t("modules.setup.scrollToBottom")}
+        aria-label={t("setup.screen.scrollToBottom")}
         className="fixed bottom-12 right-8 z-20 flex size-10 items-center justify-center rounded-full border border-border/80 bg-surface text-text shadow-md transition-transform hover:scale-105 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-accent-blue"
       >
         <ArrowDown className="size-4" />
@@ -172,7 +169,7 @@ function SetupCard({
   title: string;
   getItemLabel: (item: SetupLinkItem) => string;
   orgSlug: string;
-  t: ReturnType<typeof useUiTranslations>;
+  t: Translate;
 }) {
   const Icon = category.icon;
 
@@ -209,10 +206,10 @@ function SetupItemRow({
   item: SetupLinkItem;
   label: string;
   orgSlug: string;
-  t: ReturnType<typeof useUiTranslations>;
+  t: Translate;
 }) {
-  const newBadge = t("modules.setup.newBadge");
-  const notConfigured = t("modules.setup.notConfigured");
+  const newBadge = t("setup.screen.newBadge");
+  const notConfigured = t("setup.screen.notConfigured");
 
   if (item.href && !item.disabled) {
     return (
