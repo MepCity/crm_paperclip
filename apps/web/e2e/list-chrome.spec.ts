@@ -1,13 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
-
+import { openGallery } from "./support/gallery";
 import { expectType } from "./support/typography";
 
 // All expected metrics cite research/specs/list-views.md › Layout › Visual layout.
 test("list chrome matches the measured tab, toolbar and button rows", async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "list chrome" });
   const chrome = demo.locator('[data-list-demo="with-menus"]');
   const measured: Record<string, unknown> = {};
@@ -174,7 +174,7 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
 
 test("Sort popover matches its measured size and supports Apply and Cancel", async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "list chrome" });
   const trigger = demo
     .locator('[data-list-demo="sort"]')

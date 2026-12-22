@@ -3,6 +3,7 @@ import { expect, type Locator, test } from "@playwright/test";
 import { DEV_UI_A11Y_EXCLUDE, expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { LEADS_MODULE, moduleListDefaultPath } from "./support/crm-paths";
+import { openGallery } from "./support/gallery";
 import { createOrganization } from "./support/org";
 import { expectType } from "./support/typography";
 
@@ -35,7 +36,7 @@ test("field filter editors match measured rows, keyboard, sticky actions and acc
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "filter editors", exact: true });
   const panel = demo.getByRole("region", { name: "Field filter editors", exact: true });
   await panel.scrollIntoViewIfNeeded();
@@ -179,7 +180,7 @@ test("field filter editors match measured rows, keyboard, sticky actions and acc
 test("filter multi-select placeholders use measured ink until an option is selected", async ({
   page,
 }, testInfo) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "filter editors", exact: true });
   const panel = demo.getByRole("region", { name: "Field filter editors", exact: true });
   const measurements = [];
@@ -232,7 +233,7 @@ test("filter multi-select placeholders use measured ink until an option is selec
 });
 
 test("observed value lists and currency range use measured dimensions", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "filter editors", exact: true });
   const panel = demo.getByRole("region", { name: "Field filter editors", exact: true });
   await panel.getByRole("button", { name: "Clear", exact: true }).click();
@@ -298,7 +299,7 @@ test("observed value lists and currency range use measured dimensions", async ({
 test("observed operator value editors cover date, range, days unit, role search and blocked fields", async ({
   page,
 }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const panel = page
     .getByRole("region", { name: "filter editors", exact: true })
     .getByRole("region", { name: "Field filter editors", exact: true });

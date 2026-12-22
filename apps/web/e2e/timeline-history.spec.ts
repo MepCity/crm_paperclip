@@ -1,4 +1,5 @@
 import { expect, type Locator, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 import { expectType } from "./support/typography";
 
 // record-detail.md › Layout › Visual layout › Timeline
@@ -35,7 +36,7 @@ async function caretBorderTopColor(caret: Locator) {
 }
 
 test("timeline history matches scoped Visual layout measurements", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "timeline history" });
   const open = demo.locator('[data-timeline-demo="filter-open"]');
   const surface = open.locator("[data-timeline-surface]");
@@ -258,7 +259,7 @@ test("timeline history matches scoped Visual layout measurements", async ({ page
 });
 
 test("selector accessible name follows the selection", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "timeline history" });
   const open = demo.locator('[data-timeline-demo="filter-open"]');
   const modules = open.getByRole("button", { name: "Modules All Modules", exact: true });
@@ -282,7 +283,7 @@ test("selector accessible name follows the selection", async ({ page }) => {
 });
 
 test("the day-boundary demo splits 22:30Z into the next local day", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "timeline history" });
   const boundary = demo.locator('[data-timeline-demo="day-boundary"]');
   const days = boundary.locator(".timeline-event-day");

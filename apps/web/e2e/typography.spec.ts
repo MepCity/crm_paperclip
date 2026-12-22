@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 import { expectType } from "./support/typography";
 
 // typography.md → List and detail text roles → Create form field label.
 test("shared input labels use the adopted regular body role in every demo state", async ({
   page,
 }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const common = ["Empty", "Filled", "With description", "With error", "Disabled", "Required"];
   const demos = [
     [
@@ -40,14 +41,14 @@ test("shared input labels use the adopted regular body role in every demo state"
 });
 
 test("list primary links share the adopted primary button typography", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const region = page.getByRole("region", { name: "split button", exact: true });
   await expectType(page, region.getByRole("link"), "--text-md", "--font-weight-semibold");
 });
 
 // typography.md → List and detail text roles → Sort popover and list menus.
 test("list sort popover and menus use measured dialog and menu text roles", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "list chrome" });
   const chrome = demo.locator('[data-list-demo="with-menus"]');
   const sortDemo = demo.locator('[data-list-demo="sort"]');

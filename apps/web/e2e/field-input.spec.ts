@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { DEV_UI_A11Y_EXCLUDE, expectNoA11yViolations } from "./support/a11y";
+import { openGallery } from "./support/gallery";
 import { expect, test } from "./support/test";
 import { expectType } from "./support/typography";
 
@@ -117,7 +118,7 @@ function verticalCenterOffset(
 
 test("form input geometry and composite inks match the measured form rows", async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "field input" });
   const input = demo.getByRole("textbox", { name: "text empty", exact: true });
   await hydrate(input);
@@ -358,7 +359,7 @@ test("standard, searchable and owner panel geometry matches the dropdown table",
   page,
 }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const focusToken = await focusGlowToken(page);
   const demo = page.getByRole("region", { name: "field input" });
   const standard = demo.getByRole("button", { name: "picklist empty", exact: true });
@@ -589,7 +590,7 @@ test("standard, searchable and owner panel geometry matches the dropdown table",
 });
 
 test("form demo meets the accessibility baseline", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "field input" });
   await hydrate(demo.getByRole("textbox", { name: "text empty", exact: true }));
   await expect(demo.getByRole("button", { name: "Salutation" })).toBeVisible();
@@ -603,7 +604,7 @@ test("form demo meets the accessibility baseline", async ({ page }) => {
 });
 
 test("open form panels meet the accessibility baseline", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "field input" });
   for (const name of ["picklist empty", "Country empty", "ownerlookup filled"]) {
     const trigger = demo.getByRole("button", { name, exact: true });

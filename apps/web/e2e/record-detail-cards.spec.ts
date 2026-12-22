@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 import {
   expectWithin1,
   firstLineSolidCapTop,
@@ -84,7 +85,7 @@ test.describe("record detail cards visual layout", () => {
   });
 
   test("business and details cards match spec layout", async ({ page }, testInfo) => {
-    await page.goto("/dev/ui");
+    await openGallery(page);
     const heading = page.getByRole("heading", { name: "record detail cards", exact: true });
     await heading.scrollIntoViewIfNeeded();
     const demo = page.locator("[data-record-detail-demo]");

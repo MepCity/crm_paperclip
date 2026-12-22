@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 import { expectWithin, svgPathGeometrySize, svgStrokeInclusiveInkSize } from "./support/geometry";
 import { expectType } from "./support/typography";
 
@@ -17,7 +18,7 @@ test.use({ viewport: { width: 1470, height: 835 } });
 test("record frame matches the header, rail, tab and grouped-menu measurements", async ({
   page,
 }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "record detail" });
   const frame = demo.locator('[data-record-demo="frame"]');
   await frame.scrollIntoViewIfNeeded();

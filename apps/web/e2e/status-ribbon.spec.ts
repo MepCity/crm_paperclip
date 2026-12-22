@@ -2,13 +2,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
+import { openGallery } from "./support/gallery";
 import { expectType } from "./support/typography";
 
 // Expected geometry: record-detail.md › Visual layout › Status strip,
 // Hidden-rail layout and Stage menu and terminal popover (including corrected pointer/divider).
 test("status ribbon matches measured geometry at both rail widths", async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   await page.evaluate(() => document.fonts.ready);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
@@ -192,7 +193,7 @@ test("open menu examples mount on demand with valid labels and focused search", 
   page,
 }) => {
   test.setTimeout(180_000);
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "status ribbon", exact: true });
   await expect(page.locator(".picklist-popover")).toHaveCount(0);
   for (const [exampleLabel, label] of [

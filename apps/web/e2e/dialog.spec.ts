@@ -1,8 +1,9 @@
 import { expectNoA11yViolations } from "./support/a11y";
+import { openGallery } from "./support/gallery";
 import { expect, test } from "./support/test";
 
 test("Dialog keeps focus and closes on Escape after its content is replaced", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const region = page.getByRole("region", { name: "dialog", exact: true });
   const trigger = region.getByRole("button", { name: "Replace content" });
 

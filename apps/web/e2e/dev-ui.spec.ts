@@ -1,4 +1,5 @@
 import { DEV_UI_A11Y_EXCLUDE, expectNoA11yViolations } from "./support/a11y";
+import { openGallery } from "./support/gallery";
 import { expect, test } from "./support/test";
 
 test("dev ui gallery has no console errors and form demo works", async ({ page }) => {
@@ -13,7 +14,7 @@ test("dev ui gallery has no console errors and form demo works", async ({ page }
     if (msg.type() === "error") errors.push(msg.text());
   });
 
-  await page.goto("/dev/ui");
+  await openGallery(page);
   await expect(page).toHaveTitle(/Component Gallery/);
   // Empty-list copy is the measured #8B9AB9 on white (2.83:1). The value stays.
   // Empty selection text keeps the measured #8C91AB on white (3.11:1): ADR 0003 §8.
@@ -160,7 +161,7 @@ test("dev ui gallery has no console errors and form demo works", async ({ page }
  * `--size-*` metric as a bar whose width is the metric, so one computed style proves the token.
  */
 test("token demo renders the values measured in the shell and list specs", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
 
   const tokens = page.getByRole("region", { name: "tokens" });
   await expect(tokens).toBeVisible();
@@ -296,7 +297,7 @@ test("type roles load one local variable font and preserve measured advances", a
       fontResponses.push({ url: response.url(), status: response.status() });
     }
   });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   // document.fonts.ready settles before a face is requested. Ask for the file and
   // poll until both measured weights check; a rejected load retries instead of failing.
   const figTreeReady = async (weight: 400 | 510 | 650) => {

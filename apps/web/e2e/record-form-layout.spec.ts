@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 import { expectType, tokenValue } from "./support/typography";
 
 // record-detail.md › Layout › Visual layout › Create/edit form; MEP-172 / MEP-174 interim vertical measures
@@ -115,12 +116,7 @@ async function sectionContentTop(section: Locator) {
 }
 
 test("create lead form layout matches measured geometry", async ({ page }) => {
-  await page.goto("/dev/ui");
-  // Font loading can reflow earlier gallery sections between bounding-box reads.
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  });
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "record form layout", exact: true });
   const shell = demo.locator("[data-record-form-shell]");
   const strip = shell.locator("[data-record-form-strip]");

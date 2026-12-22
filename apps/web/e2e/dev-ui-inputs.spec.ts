@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { DEV_UI_A11Y_EXCLUDE, expectNoA11yViolations } from "./support/a11y";
+import { openGallery } from "./support/gallery";
 import { expect, test } from "./support/test";
 
 /**
@@ -25,7 +26,7 @@ async function whenHydrated(locator: Locator): Promise<void> {
 test("dev ui gallery is accessible with the data entry primitives", async ({ page }) => {
   // Full-gallery axe scans exceed 90s once more demos land on /dev/ui.
   test.setTimeout(180_000);
-  await page.goto("/dev/ui");
+  await openGallery(page);
 
   for (const name of [
     "text area",
@@ -47,7 +48,7 @@ test("dev ui gallery is accessible with the data entry primitives", async ({ pag
 });
 
 test("number field steps and submits from the keyboard", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
 
   const region = page.getByRole("region", { name: "number field" });
   const field = region.getByRole("textbox", { name: "Filled" });
@@ -68,7 +69,7 @@ test("number field steps and submits from the keyboard", async ({ page }) => {
 });
 
 test("radio group and checkbox move with the keyboard", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
 
   const radios = page.getByRole("region", { name: "radio group" });
   const hot = radios.getByRole("radio", { name: "Hot" }).first();
@@ -86,7 +87,7 @@ test("radio group and checkbox move with the keyboard", async ({ page }) => {
 });
 
 test("date picker opens its calendar from the keyboard", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
 
   const region = page.getByRole("region", { name: "date picker" });
   const trigger = region.getByRole("button", { name: /Calendar/ }).first();
@@ -108,7 +109,7 @@ test("date picker opens its calendar from the keyboard", async ({ page }) => {
 });
 
 test("combo box filters, searches and selects from the keyboard", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
 
   const region = page.getByRole("region", { name: "combo box" });
 
@@ -138,7 +139,7 @@ test("combo box filters, searches and selects from the keyboard", async ({ page 
 });
 
 test("saved lookup restores its label after an unfinished search", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const region = page.getByRole("region", { name: "combo box" });
   const lookup = region.getByRole("combobox", { name: "Saved lookup" });
   const submitted = () =>

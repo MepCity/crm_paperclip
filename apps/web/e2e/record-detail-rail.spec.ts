@@ -1,3 +1,4 @@
+import { openGallery } from "./support/gallery";
 import { expect, test } from "./support/test";
 
 const PREF_KEY = "crm:pref:dev-ui:dev-ui:record-detail.rail-visible";
@@ -6,7 +7,7 @@ test.use({ viewport: { width: 1470, height: 835 } });
 test.describe.configure({ mode: "serial" });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   await page.evaluate((key) => localStorage.removeItem(key), PREF_KEY);
 });
 

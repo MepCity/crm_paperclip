@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 
 test("board supports successful and rejected native moves and horizontal scrolling", async ({
   page,
 }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.locator("[data-board-demo]");
   await demo.scrollIntoViewIfNeeded();
   const card = demo.locator('[data-board-card="example"]');

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 import {
   expectBaseline,
   expectCapTop,
@@ -14,7 +15,7 @@ const viewport = { width: 1470, height: 835 };
 test.use({ viewport });
 
 async function openThreeUserDialog(page: import("@playwright/test").Page) {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "select user dialog", exact: true });
   await demo.getByRole("button", { name: "Open (3 users, measure)" }).click();
   const modal = page.locator(".select-user-modal-panel");
@@ -218,7 +219,7 @@ test("Select User dialog stays centred at 1200px width", async ({ page }) => {
 });
 
 test("Select User dialog shows five rows and keeps Done inside the shell", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "select user dialog", exact: true });
   await demo.getByRole("button", { name: "Open (5 users, owner u1)" }).click();
   const modal = page.locator(".select-user-modal-panel");
@@ -245,7 +246,7 @@ test("Select User dialog scrolls the table on a short viewport and keeps actions
   page,
 }) => {
   await page.setViewportSize({ width: 1470, height: 400 });
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "select user dialog", exact: true });
   await demo.getByRole("button", { name: "Open (5 users, owner u1)" }).click();
   const modal = page.locator(".select-user-modal-panel");

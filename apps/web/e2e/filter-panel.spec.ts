@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { DEV_UI_A11Y_EXCLUDE, expectNoA11yViolations } from "./support/a11y";
+import { openGallery } from "./support/gallery";
 import { expectType, tokenValue } from "./support/typography";
 
 // Compare document coordinates: gallery focus/scroll anchoring can move the viewport
@@ -30,7 +31,7 @@ test("filter panel matches the scoped Visual layout measurements", async ({ page
   // Detailed geometry checks plus the growing gallery's accessibility scan
   // use the gallery smoke test budget; keep every measured threshold intact.
   test.setTimeout(180_000);
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "filter panel", exact: true });
   const panel = demo.getByRole("region", { name: "Filter Leads by" });
   await expect(panel).toBeVisible();
@@ -335,7 +336,7 @@ test("filter panel matches the scoped Visual layout measurements", async ({ page
 });
 
 test("filter demo exposes closed, searched, selected and disabled states", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const demo = page.getByRole("region", { name: "filter panel", exact: true });
   const system = demo.getByRole("button", { name: "System Defined Filters" });
   await system.focus();

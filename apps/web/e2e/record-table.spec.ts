@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { openGallery } from "./support/gallery";
 
 /**
  * Expected values are the list spec's Visual layout tokens, read from the cascade
@@ -7,7 +8,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
  */
 
 test("record table matches the measured list layout", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   const populated = page.getByRole("region", { name: "Populated records" });
   await expect(populated).toBeVisible();
 

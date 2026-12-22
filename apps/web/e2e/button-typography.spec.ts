@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath, moduleRecordPath } from "./support/crm-paths";
+import { openGallery } from "./support/gallery";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { expectType } from "./support/typography";
@@ -23,7 +24,7 @@ async function expectNoClippedLabel(button: Locator) {
 test.use({ viewport: { width: 1470, height: 835 } });
 
 test("default command buttons use the standard command text role", async ({ page }) => {
-  await page.goto("/dev/ui");
+  await openGallery(page);
   // typography.md > List and detail text roles: Command & buttons use --text-md,
   // and the adopted Semibold role is --font-weight-semibold.
   for (const name of ["Primary", "Secondary", "Ghost", "Danger"]) {
