@@ -111,5 +111,9 @@
   "organizations": "Organizations",
   "createOrganization": "Create organization",
   "organizationSwitcher": "Organization switcher",
-  "organizationSwitcherFor": "Organization switcher: {name}"
+  "organizationSwitcherFor": "Organization switcher: {name}",
+  "profiles": "Profiles",
+  "roles": "Roles and Sharing",
+  "field-permissions": "Field Permissions",
+  "usersAndControl": "Users and Control"
 }

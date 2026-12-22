@@ -111,5 +111,9 @@
   "organizations": "Organizasyonlar",
   "createOrganization": "Organizasyon oluştur",
   "organizationSwitcher": "Organizasyon değiştirici",
-  "organizationSwitcherFor": "Organizasyon değiştirici: {name}"
+  "organizationSwitcherFor": "Organizasyon değiştirici: {name}",
+  "profiles": "Profiller",
+  "roles": "Roller ve Paylaşım",
+  "field-permissions": "Alan İzinleri",
+  "usersAndControl": "Kullanıcılar ve Denetim"
 }

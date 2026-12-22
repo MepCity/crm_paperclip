@@ -75,7 +75,7 @@ export function SettingsNavigation({
               className="mt-3 flex items-center gap-2 px-3 pb-1 text-sm font-semibold text-text-muted"
             >
               <Icon className="size-5" aria-hidden="true" />
-              {copy(link.group ?? "")}
+              {label(link.group ?? "", copy(link.group ?? ""))}
             </span>
           ) : null,
           <Link

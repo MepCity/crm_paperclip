@@ -1,5 +1,6 @@
 import type { NavLink } from "@/components/shell/nav";
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 
 /**
  * Access settings links (ADR 0017 §9). As in the reference, Groups is a tab of the Users page and
@@ -8,33 +9,33 @@ import { Icons } from "@/components/ui/icon";
 export const accessSettingsNav: readonly NavLink[] = [
   {
     id: "profiles",
-    label: "Profiles",
+    label: english.shell.profiles,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/profiles`,
     activePrefix: (slug) => `/crm/${slug}/settings/profiles`,
     match: "prefix",
-    group: "Users and Control",
+    group: english.shell.usersAndControl,
     requiresUserManagement: true,
   },
   {
     id: "roles",
-    label: "Roles and Sharing",
+    label: english.shell.roles,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/roles`,
     activePrefix: (slug) => `/crm/${slug}/settings/roles`,
     alsoActive: (slug) => [`/crm/${slug}/settings/data-sharing`],
     match: "prefix",
-    group: "Users and Control",
+    group: english.shell.usersAndControl,
     requiresUserManagement: true,
   },
   {
     id: "field-permissions",
-    label: "Field Permissions",
+    label: english.shell["field-permissions"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/field-permissions`,
     activePrefix: (slug) => `/crm/${slug}/settings/field-permissions`,
     match: "prefix",
-    group: "Users and Control",
+    group: english.shell.usersAndControl,
     requiresUserManagement: true,
   },
 ];
