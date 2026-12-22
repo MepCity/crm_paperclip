@@ -1,26 +1,47 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { AppError } from "@crm/core/errors";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
 import { render } from "@/test/render";
+import { createMemoryDraftsPort, type MailDraftsPort } from "./drafts-port";
 import { MailCompose } from "./mail-compose";
-import { fixtureComposeMailboxes, type MailComposePort } from "./port";
+import { type ComposeMailbox, fixtureComposeMailboxes, type MailComposePort } from "./port";
 
 afterEach(cleanup);
-function setup(port: MailComposePort = { send: vi.fn().mockResolvedValue({ id: "sent" }) }) {
+function setup(
+  port: MailComposePort = { send: vi.fn().mockResolvedValue({ id: "sent" }) },
+  options: {
+    drafts?: MailDraftsPort;
+    mailboxes?: readonly ComposeMailbox[];
+    draftId?: string;
+    record?: { module: string; id: string };
+    templates?: ReturnType<typeof createFixtureTemplatesPort>;
+  } = {},
+) {
   const onClose = vi.fn();
   const onSent = vi.fn();
-  render(
+  const drafts = options.drafts ?? createMemoryDraftsPort();
+  const view = render(
     <MailCompose
       mailboxes={fixtureComposeMailboxes}
       port={port}
       onClose={onClose}
       onSent={onSent}
+      {...options}
+      drafts={drafts}
     />,
   );
-  return { port, onClose, onSent };
+  return { port, onClose, onSent, drafts, view };
 }
 function fill(label: string, value: string) {
-  fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
+  const box = screen.getByRole("textbox", { name: label });
+  if (box instanceof HTMLInputElement) fireEvent.change(box, { target: { value } });
+  else {
+    box.innerHTML = value;
+    fireEvent.input(box);
+  }
 }
+const message = () => screen.getByRole("textbox", { name: "Message" });
 
 test("parses named recipients into removable chips and sends To, Cc, Bcc and body", async () => {
   const { port, onSent, onClose } = setup();
@@ -58,8 +79,8 @@ test("blocks empty and malformed recipients", async () => {
   expect(port.send).not.toHaveBeenCalled();
 });
 
-test("rejects too many and oversized attachments and supports removing accepted files", () => {
-  setup();
+test("rejects too many and oversized attachments and supports removing accepted files", async () => {
+  const { drafts } = setup();
   const picker = screen.getByLabelText("Attach files", { selector: "input" });
   fireEvent.change(picker, {
     target: {
@@ -74,9 +95,17 @@ test("rejects too many and oversized attachments and supports removing accepted 
   fireEvent.change(picker, {
     target: { files: [new File(["ok"], "a.txt", { type: "text/plain" })] },
   });
-  expect(screen.getByText("a.txt")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "a.txt" })).toBeTruthy();
+  // The file is stored with the draft, not only shown.
+  expect((await drafts.list())[0]?.attachmentCount).toBe(1);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Remove attachment 1" }).hasAttribute("disabled"),
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Remove attachment 1" }));
-  expect(screen.queryByText("a.txt")).toBeNull();
+  await waitFor(() => expect(screen.queryByText("a.txt")).toBeNull());
+  expect((await drafts.list())[0]?.attachmentCount).toBe(0);
 });
 
 test("locks while sending and preserves the intent key when retrying a failure", async () => {
@@ -96,34 +125,72 @@ test("locks while sending and preserves the intent key when retrying a failure",
   expect(screen.getByRole("textbox", { name: "To" }).hasAttribute("disabled")).toBe(true);
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   expect(onClose).not.toHaveBeenCalled();
+  await waitFor(() => expect(send).toHaveBeenCalledOnce());
   rejectSend(new Error("failed"));
-  await screen.findByText("Unable to send your message. Please try again.");
+  await screen.findByText(/^Unable to send your message/);
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
   expect(send.mock.calls[0]?.[0].idempotencyKey).toBe(send.mock.calls[1]?.[0].idempotencyKey);
 });
 
-test("cancel and Escape confirm dirty content; keep editing retains it", async () => {
-  const { onClose } = setup();
-  fill("Message", "Keep this");
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(await screen.findByRole("alertdialog")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe(
-    "Keep this",
-  );
-  fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Escape" });
-  await screen.findByRole("alertdialog");
-  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+test("Close keeps what was written as a draft that can be reopened and discarded", async () => {
+  const { onClose, drafts, view } = setup();
+  fill("To", "person@example.com");
+  fill("Message", "Keep <b>this</b>");
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  const [stored] = await drafts.list();
+  expect(stored).toMatchObject({ to: "person@example.com", bodyHtml: "Keep <b>this</b>" });
+  view.unmount();
+
+  const again = setup(undefined, { drafts, draftId: stored?.id });
+  await waitFor(() => expect(message().innerHTML).toBe("Keep <b>this</b>"));
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  const confirm = await screen.findByRole("alertdialog");
+  expect(await drafts.list()).toHaveLength(1);
+  fireEvent.click(within(confirm).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(again.onClose).toHaveBeenCalledOnce());
+  expect(await drafts.list()).toEqual([]);
 });
 
-test("cancel without edits closes immediately", () => {
-  const { onClose } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(onClose).toHaveBeenCalledOnce();
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+test("asks before closing when the draft could not be stored", async () => {
+  const drafts = { ...createMemoryDraftsPort(), save: vi.fn().mockRejectedValue(new Error("no")) };
+  const { onClose } = setup(undefined, { drafts });
+  fill("Message", "Keep this");
+  fireEvent.keyDown(message(), { key: "Escape" });
+  await screen.findByRole("alertdialog", { name: "Close without saving?" });
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(message().textContent).toBe("Keep this");
+  expect(screen.getByRole("status").textContent).toContain("Draft not saved");
+});
+
+test("saves by itself, one save at a time, and ends with the newest text", async () => {
+  const memory = createMemoryDraftsPort();
+  const waiting: (() => void)[] = [];
+  const save = vi.fn(async (...args: Parameters<MailDraftsPort["save"]>) => {
+    await new Promise<void>((resolve) => waiting.push(resolve));
+    return memory.save(...args);
+  });
+  setup(undefined, { drafts: { ...memory, save } });
+  fill("Subject", "First");
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 3000 });
+  fill("Subject", "Second");
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  expect(save).toHaveBeenCalledTimes(1);
+  waiting.shift()?.();
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  waiting.shift()?.();
+  await waitFor(async () => expect((await memory.list())[0]?.subject).toBe("Second"));
+  expect(await memory.list()).toHaveLength(1);
+});
+
+test("closing an untouched window stores nothing", async () => {
+  const { onClose, drafts } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(await drafts.list()).toEqual([]);
 });
 
 test("accepts the attachment boundary and includes metadata in the send input", async () => {
@@ -134,6 +201,10 @@ test("accepts the attachment boundary and includes metadata in the send input", 
   fireEvent.change(screen.getByLabelText("Attach files", { selector: "input" }), {
     target: { files: [attachment] },
   });
+  await screen.findByRole("button", { name: "boundary.txt" });
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() =>
     expect(port.send).toHaveBeenCalledWith(
@@ -150,7 +221,7 @@ test("accepts the attachment boundary and includes metadata in the send input", 
   );
 });
 
-test("blocks disallowed attachment types and enforces the aggregate size limit", () => {
+test("blocks disallowed attachment types and enforces the aggregate size limit", async () => {
   setup();
   const picker = screen.getByLabelText("Attach files", { selector: "input" });
   fireEvent.change(picker, {
@@ -160,6 +231,7 @@ test("blocks disallowed attachment types and enforces the aggregate size limit",
   const file = new File(["a"], "a.txt", { type: "text/plain" });
   Object.defineProperty(file, "size", { value: 11 * 1024 * 1024 });
   fireEvent.change(picker, { target: { files: [file] } });
+  await screen.findByRole("button", { name: "a.txt" });
   fireEvent.change(picker, { target: { files: [file] } });
   expect(screen.getByRole("alert").textContent).toContain("20 MB");
 });
@@ -174,11 +246,9 @@ test("HTTP compose retains content and window key after failure, then closes on 
   fill("To", "person@example.com");
   fill("Message", "Retain this body");
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await screen.findByText("Unable to send your message. Please try again.");
+  await screen.findByText(/^Unable to send your message/);
   expect(onClose).not.toHaveBeenCalled();
-  expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe(
-    "Retain this body",
-  );
+  expect(message().textContent).toBe("Retain this body");
   fill("Subject", "Edited subject");
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() =>
@@ -210,25 +280,56 @@ test("existing fixture mounts use HTTP in organization routes", async () => {
     setup(fixtureComposePort);
     fill("To", "person@example.com");
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    expect(fetch.mock.calls[0]?.[1].headers.get("X-CRM-ORG")).toBe("demo");
+    const sent = () =>
+      fetch.mock.calls.filter(([path]) => String(path).endsWith("/crm/v2.2/mail/messages"));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[1].headers.get("X-CRM-ORG")).toBe("demo");
   } finally {
     window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
   }
 });
 
-test("disables Send and rejects submission when no mailboxes are available", async () => {
-  const port = { send: vi.fn() };
-  render(<MailCompose mailboxes={[]} port={port} onClose={vi.fn()} onSent={vi.fn()} />);
-  const sendButton = screen.getByRole("button", { name: "Send" });
-  expect(sendButton.hasAttribute("disabled")).toBe(true);
+test("without a mail account it says so, keeps the draft and never reports success", async () => {
+  const send = vi.fn().mockRejectedValue(new AppError("mail_not_connected", "No mail account."));
+  const { onSent, onClose, drafts } = setup({ send }, { mailboxes: [] });
+  expect(screen.getByText(/No mail account is connected, so this message cannot/)).toBeTruthy();
   fill("To", "person@example.com");
-  const form = sendButton.closest("form");
-  expect(form).toBeTruthy();
-  if (form) fireEvent.submit(form);
-  expect(await screen.findByText("Select a connected mailbox.")).toBeTruthy();
-  expect(port.send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Not sent: no mail account is connected. The message is kept in Drafts.",
+  );
+  expect(send.mock.calls[0]?.[0]).not.toHaveProperty("mailboxId");
+  expect(onSent).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  expect((await drafts.list())[0]?.to).toBe("person@example.com");
+});
+
+test("inserts an active template of the record's module and keeps a written subject", async () => {
+  const templates = createFixtureTemplatesPort([
+    { name: "Lead hello", subject: "Hi", bodyHtml: "<p>Dear &lt;Ada&gt;</p>" },
+    { name: "Lead draft", status: "draft" },
+    { name: "Deal note", module: "Deals" },
+  ]);
+  const render = vi.spyOn(templates, "render");
+  setup(undefined, { templates, record: { module: "Leads", id: "7" } });
+  fireEvent.click(screen.getByRole("button", { name: "Insert template" }));
+  const dialog = await screen.findByRole("dialog", { name: "Choose a template" });
+  const choice = await within(dialog).findByRole("button", { name: /Lead hello/ });
+  expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
+  fireEvent.click(choice);
+  await waitFor(() => expect(message().innerHTML).toBe("<p>Dear &lt;Ada&gt;</p>"));
+  expect(render).toHaveBeenCalledWith("template-1", { module: "Leads", id: "7" });
+  const subject = screen.getByRole("textbox", { name: "Subject" }) as HTMLInputElement;
+  expect(subject.value).toBe("Hi");
+  fill("Subject", "Mine");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /template/ })).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Insert template" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Lead hello/ }));
+  await waitFor(() =>
+    expect(message().innerHTML).toBe("<p>Dear &lt;Ada&gt;</p><p>Dear &lt;Ada&gt;</p>"),
+  );
+  expect(subject.value).toBe("Mine");
 });
 
 test("Enter in an address or subject box does not submit the message", () => {

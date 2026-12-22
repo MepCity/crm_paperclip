@@ -28,12 +28,8 @@ test("exposes five rows in two groups with expected order", () => {
   ]);
 });
 
-test("Send Email is the only M10 row", () => {
-  expect(
-    rows()
-      .filter((r) => r.laterModule === "M10")
-      .map((r) => r.id),
-  ).toEqual(["send-email"]);
+test("Send Email is available", () => {
+  expect(rows().find((r) => r.id === "send-email")).not.toHaveProperty("laterModule");
 });
 
 test("omits Clone and customization rows", () => {

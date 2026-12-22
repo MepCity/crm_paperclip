@@ -40,6 +40,12 @@ async function fixtureSource(ctx: OrgContext): Promise<MailReadSource> {
 
 export const mailReadSource = { create: fixtureSource };
 
+export const isOwnConnected = (
+  ctx: OrgContext,
+  box: { organizationId: string; ownerUserId: string; status: string },
+) =>
+  box.organizationId === ctx.orgId && box.ownerUserId === ctx.userId && box.status === "connected";
+
 const address = (p: MailParticipant) => ({ name: p.name ?? "", address: p.address });
 // Same decimal size convention as the record attachment formatter; no client component import.
 const sizeLabel = (bytes: number) =>
@@ -75,12 +81,9 @@ export async function listMailConversations(
     throw new NotFoundError();
   }
   const snapshot = await source.repository.read(ctx.orgId);
-  const connected = snapshot.mailboxes.some(
-    (m) =>
-      m.organizationId === ctx.orgId && m.ownerUserId === ctx.userId && m.status === "connected",
-  );
+  const connected = snapshot.mailboxes.some((box) => isOwnConnected(ctx, box));
   if (!connected) return { connected: false, data: [] };
-  // Drafts and scheduled mail have no core read model in this slice.
+  // Drafts have their own routes (`mail/drafts`); scheduled mail has no read model yet.
   if (scope === "drafts" || scope === "scheduled") return { connected: true, data: [] };
   const service = createMailService(ctx, source);
   const groups = new Map<string, EmailConversation>();

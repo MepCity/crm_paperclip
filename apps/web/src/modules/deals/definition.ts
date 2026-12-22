@@ -52,9 +52,7 @@ export const dealsScreenDefinition: ModuleScreenDefinition = {
     headerCurrency: true,
     hasPortrait: false,
     recordNavigation: false,
-    headerCommands: [
-      { id: "send-email", label: "Send Email", variant: "primary", laterModule: "M10" },
-    ],
+    headerCommands: [{ id: "send-email", label: "Send Email", variant: "primary" }],
     businessCard: buildDealsBusinessCardFields,
     sections: buildDealsDetailSections,
     inlineEditable: isDealInlineEditable,

@@ -2,11 +2,13 @@ import { act, cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { isValidElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access/permissions";
 import { accountsRelatedLists } from "@/modules/accounts/accounts-related-lists";
 import { contactsRelatedLists } from "@/modules/contacts/contacts-related-lists";
 import { dealsRelatedLists } from "@/modules/deals/deals-related-lists";
 import { createLeadsRelatedLists } from "@/modules/leads/leads-related-lists";
 import { render } from "@/test/render";
+import { recordRecipient } from "../compose/record-compose";
 import type { EmailConversation } from "../inbox/view-model";
 import { emailsCard } from "./emails-card";
 import { EmailsRecordCard } from "./emails-record-card";
@@ -71,11 +73,25 @@ afterEach(cleanup);
 
 describe("EmailsRecordCard component", () => {
   it("opens compose with the record email prefilled", async () => {
-    render(<EmailsRecordCard parentModule="Contacts" recipientEmail="record@example.com" />);
+    render(
+      <EmailsRecordCard parentModule="Contacts" recipient={{ address: "record@example.com" }} />,
+    );
     await userEvent.setup().click(screen.getByRole("button", { name: "Compose Email" }));
     expect((screen.getByRole("textbox", { name: "To" }) as HTMLInputElement).value).toBe(
       "record@example.com",
     );
+  });
+
+  it("offers no compose button to a person who may not send email", () => {
+    const flags = { sendEmail: false };
+    render(
+      <PermissionsProvider
+        permissions={{ modules: { Contacts: flags } } as unknown as ClientPermissions}
+      >
+        <EmailsRecordCard parentModule="Contacts" />
+      </PermissionsProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Compose Email" })).toBeNull();
   });
 
   it("renders tabs Mails, Drafts, Scheduled with Mails selected first and empty state", () => {
@@ -272,6 +288,21 @@ describe("EmailsRecordCard component", () => {
   });
 });
 
+describe("recordRecipient", () => {
+  it("uses the record's own address, then its contact, else nobody", () => {
+    expect(recordRecipient({ Email: " a@b.co ", Contact_Name: { id: "1" } })).toEqual({
+      address: "a@b.co",
+    });
+    expect(recordRecipient({ Contact_Name: { id: "1", name: "Ada" } })).toEqual({
+      person: { module: "Contacts", id: "1" },
+    });
+    expect(recordRecipient({ Who_Id: { id: "2", module: "Leads" } })).toEqual({
+      person: { module: "Leads", id: "2" },
+    });
+    expect(recordRecipient({ Account_Name: "Acme" })).toBeNull();
+  });
+});
+
 describe("emailsCard factory", () => {
   it("returns a renderCard function that produces an EmailsRecordCard element", () => {
     const supportedModules = ["Leads", "Contacts", "Accounts", "Deals"] as const;
@@ -298,9 +329,9 @@ describe("emailsCard factory", () => {
         expect(element.type).toBe(EmailsRecordCard);
         expect((element.props as Record<string, unknown>).parentModule).toBe(mod);
         expect((element.props as Record<string, unknown>).recordId).toBe("rec-test");
-        expect((element.props as Record<string, unknown>).recipientEmail).toBe(
-          "person@example.com",
-        );
+        expect((element.props as Record<string, unknown>).recipient).toEqual({
+          address: "person@example.com",
+        });
         expect((element.props as Record<string, unknown>).targetId).toBe("related-list-emails");
       }
     }

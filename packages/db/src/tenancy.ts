@@ -102,6 +102,23 @@ export const recordStoreTableContracts: readonly TableContract[] = [
   { name: "record_store_entries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Documents module (ADR 0008, Addendum B). */
+export const documentTableContracts: readonly TableContract[] = [
+  { name: "content_blobs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "document_nodes", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "document_versions", privileges: ["SELECT", "INSERT", "DELETE"] },
+  { name: "document_shares", privileges: ["SELECT", "INSERT", "DELETE"] },
+];
+
+export const mailContentTableContracts: readonly TableContract[] = [
+  { name: "email_template_folders", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "email_templates", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "email_template_shares", privileges: ["SELECT", "INSERT", "DELETE"] },
+  { name: "email_template_favorites", privileges: ["SELECT", "INSERT", "DELETE"] },
+  { name: "mail_drafts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
+];
+
 /** Workflow and assignment rules with their execution log (ADR 0013). */
 export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -196,6 +213,8 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
+    ...documentTableContracts,
+    ...mailContentTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];
   const contracts = new Map(tables.map((table) => [table.name, table]));

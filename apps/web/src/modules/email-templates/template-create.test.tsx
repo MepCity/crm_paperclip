@@ -1,17 +1,21 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { mergeToken } from "@crm/core/mail/merge";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { createFixtureTemplatesPort } from "./fixture-port";
 import { TemplateCreate } from "./template-create";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
-it("selects a module, opens the gallery and editor, preserves text across modes and exposes both save choices", async () => {
+it("selects a module, opens the gallery and editor, preserves text across modes and stores the template", async () => {
   const user = userEvent.setup();
   const close = vi.fn();
-  render(<TemplateCreate modules={["Leads", "Contacts"]} onClose={close} />);
+  const saved = vi.fn();
+  const port = createFixtureTemplatesPort();
+  render(<TemplateCreate port={port} onSaved={saved} onClose={close} />);
   expect(screen.getByRole("dialog", { name: "Create Email Template" })).toBeDefined();
   await user.click(screen.getByRole("button", { name: /Select Module/ }));
   await user.click(screen.getByRole("option", { name: "Contacts" }));
@@ -42,17 +46,18 @@ it("selects a module, opens the gallery and editor, preserves text across modes 
   expect(screen.getByRole("textbox", { name: "Template body" }).textContent).toBe("Hello there");
   await user.click(screen.getByRole("button", { name: "Save" }));
   const menu = screen.getByRole("menu", { name: "Save" });
-  for (const name of ["Save now", "Save as draft"])
-    expect(within(menu).getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true");
-  await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(close).toHaveBeenCalledOnce();
+  expect(within(menu).getByRole("menuitem", { name: "Save now" })).toBeDefined();
+  await user.click(within(menu).getByRole("menuitem", { name: "Save as draft" }));
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect((await port.list()).templates).toMatchObject([
+    { name: "Welcome", module: "Contacts", status: "draft", bodyHtml: "Hello there" },
+  ]);
 });
 
 it("cancels the module dialog without entering the gallery", async () => {
   const user = userEvent.setup();
   const close = vi.fn();
-  render(<TemplateCreate modules={["Leads"]} onClose={close} />);
+  render(<TemplateCreate port={createFixtureTemplatesPort()} onSaved={vi.fn()} onClose={close} />);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(close).toHaveBeenCalledOnce();
 });
@@ -61,7 +66,7 @@ it("renders the observed Turkish gallery labels and editor mode without replacin
   const user = userEvent.setup();
   render(
     <LanguageProvider language="tr">
-      <TemplateCreate modules={["Leads"]} onClose={vi.fn()} />
+      <TemplateCreate port={createFixtureTemplatesPort()} onSaved={vi.fn()} onClose={vi.fn()} />
     </LanguageProvider>,
   );
   await user.click(screen.getByRole("button", { name: "Sonraki" }));
@@ -90,4 +95,55 @@ it("renders the observed Turkish gallery labels and editor mode without replacin
   expect(body.textContent).toBe("Merhaba");
   expect(screen.getByRole("button", { name: "HTML" })).toBeDefined();
   expect(screen.getByRole("button", { name: "İpuçlarını Göster" })).toBeDefined();
+});
+
+it("opens the editor from the blank layout, needs a name and puts merge fields where the work is", async () => {
+  const user = userEvent.setup();
+  const port = createFixtureTemplatesPort();
+  const saved = vi.fn();
+  render(<TemplateCreate port={port} onSaved={saved} onClose={vi.fn()} />);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.click(screen.getByRole("button", { name: "Blank" }));
+  const save = async () => {
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Save now" }));
+  };
+  await save();
+  expect((await screen.findByRole("alert")).textContent).toBe("Enter a template name.");
+  await user.type(screen.getByRole("textbox", { name: "Template name" }), "Hello");
+
+  await user.type(screen.getByRole("textbox", { name: "Template subject" }), "Hi #");
+  await user.click(await screen.findByRole("button", { name: /Company/ }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Insert merge field" })).toBeNull(),
+  );
+
+  const body = screen.getByRole("textbox", { name: "Template body" });
+  body.textContent = "Dear #";
+  const text = body.firstChild as Text;
+  window.getSelection()?.collapse(text, 6);
+  fireEvent.focus(body);
+  fireEvent.input(body, { data: "#" });
+  await user.type(await screen.findByRole("textbox", { name: "Search fields" }), "last");
+  await user.click(screen.getByRole("button", { name: /Last Name/ }));
+  await save();
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(await port.get("template-1")).toMatchObject({
+    subject: `Hi ${mergeToken("Leads", "Company")}`,
+    bodyHtml: `Dear ${mergeToken("Leads", "Last_Name")}`,
+  });
+});
+
+it("previews the text with a record", async () => {
+  const user = userEvent.setup();
+  const port = createFixtureTemplatesPort();
+  render(<TemplateCreate port={port} onSaved={vi.fn()} onClose={vi.fn()} />);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.click(screen.getByRole("button", { name: "Blank" }));
+  const body = screen.getByRole("textbox", { name: "Template body" });
+  body.textContent = `Dear ${mergeToken("Leads", "Last_Name")}`;
+  fireEvent.input(body);
+  await user.click(screen.getByRole("button", { name: "Preview" }));
+  expect(await screen.findByText("Dear Value")).toBeDefined();
+  expect(screen.getByRole("button", { name: /Example Record/ })).toBeDefined();
 });

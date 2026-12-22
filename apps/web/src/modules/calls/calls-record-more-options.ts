@@ -27,7 +27,7 @@ export const CALLS_RECORD_MORE_OPTIONS_GROUPS: readonly {
     id: "calls-more-secondary",
     items: [
       { id: "print-preview", label: "Print Preview", laterModule: "M6" },
-      { id: "send-email", label: "Send Email", laterModule: "M10" },
+      { id: "send-email", label: "Send Email" },
     ],
   },
 ];

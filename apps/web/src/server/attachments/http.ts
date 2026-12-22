@@ -10,6 +10,7 @@ import {
   selectionBudget,
 } from "@crm/core/attachments";
 import { ATTACHMENT_PARENT_MODULES } from "@crm/core/attachments/modules";
+import type { DocumentContent } from "@crm/core/documents";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { OrgContext, RecordData, RecordService } from "@crm/core/records";
 import type { createFixtureAttachmentLifecycle } from "@crm/core/records/fixture";
@@ -59,6 +60,8 @@ export interface AttachmentDeps {
   blobs: BlobStore;
   batches: ReturnType<typeof createUploadBatchRegistry>;
   memberNames: () => Promise<ReadonlyMap<string, string>>;
+  /** Current version of a Documents file the actor can open; anything else is not found. */
+  readDocument: (id: string) => Promise<DocumentContent>;
 }
 
 export interface AttachmentParams {
@@ -218,9 +221,12 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
   }
   const file = form.get("file");
   const url = form.get("attachmentUrl");
+  const documentId = form.get("documentId");
   const hasFile = file instanceof File;
   const hasUrl = typeof url === "string" && url !== "";
-  if (hasFile === hasUrl) return invalid("file", "Send exactly one file or one attachment URL.");
+  const hasDocument = typeof documentId === "string" && documentId !== "";
+  if ([hasFile, hasUrl, hasDocument].filter(Boolean).length !== 1)
+    return invalid("file", "Send exactly one file, one document or one attachment URL.");
   const parent = { module: params.module, id: params.recordId };
 
   if (hasUrl) {
@@ -243,10 +249,17 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
     });
   }
 
-  const upload = file as File;
   const batchHeader = request.headers.get("X-Upload-Batch");
   if (batchHeader !== null && !UUID.test(batchHeader))
     return invalid("X-Upload-Batch", "Send a valid upload batch id.");
+  // A document is copied: the record keeps this version whatever happens to the document later.
+  const source = hasDocument ? await deps.readDocument(documentId) : (file as File);
+  const upload = {
+    name: source.name,
+    size: source.size,
+    type: source instanceof File ? source.type : source.mediaType,
+    stream: () => (source instanceof File ? source.stream() : source.body),
+  };
   if (upload.size > budget.maxBytes) return error(413, "LIMIT_EXCEEDED", "The file is too large.");
   const key = batchHeader
     ? { organizationId: deps.ctx.orgId, userId: deps.ctx.userId, batchId: batchHeader, kind }

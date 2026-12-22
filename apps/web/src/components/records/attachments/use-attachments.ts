@@ -79,6 +79,8 @@ export interface UseAttachments {
   uploading: UploadState[];
   upload: (files: File[]) => Promise<void>;
   attachLink: (url: string) => Promise<void>;
+  /** Copies the current version of a Documents file to the record. */
+  attachDocument: (documentId: string) => Promise<void>;
   download: (row: AttachmentRow) => Promise<void>;
   remove: (row: AttachmentRow) => Promise<void>;
 }
@@ -153,15 +155,17 @@ export function useAttachments(
     [orgSlug, parentModule, parentId, refresh],
   );
 
-  const attachLink = useCallback(
-    async (url: string) => {
+  const attachFrom = useCallback(
+    async (field: "attachmentUrl" | "documentId", value: string) => {
       const form = new FormData();
-      form.set("attachmentUrl", url);
+      form.set(field, value);
       await apiFetch(orgSlug, attachmentsPath(parentModule, parentId), { method: "POST", form });
       await refresh();
     },
     [orgSlug, parentModule, parentId, refresh],
   );
+  const attachLink = useCallback((url: string) => attachFrom("attachmentUrl", url), [attachFrom]);
+  const attachDocument = useCallback((id: string) => attachFrom("documentId", id), [attachFrom]);
 
   const download = useCallback(
     async (row: AttachmentRow) => {
@@ -206,6 +210,7 @@ export function useAttachments(
     uploading,
     upload,
     attachLink,
+    attachDocument,
     download,
     remove,
   };

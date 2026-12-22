@@ -11,6 +11,7 @@ import { createFixtureAttachmentLifecycle, openRecordStore } from "@crm/core/rec
 import { assertRoutePermission } from "@/lib/access/route-permission";
 import { encodeError } from "@/lib/api/wire/errors";
 import { getRecordService } from "@/lib/records";
+import { getDocumentStore } from "@/server/documents/service";
 import { type AttachmentParams, handleAttachmentRequest } from "./http";
 
 const blobs = new LocalDiskBlobStore();
@@ -58,6 +59,7 @@ export function attachmentRoute() {
           blobs,
           batches,
           memberNames: () => userNameMap(ctx),
+          readDocument: (id) => getDocumentStore(ctx).readContent(id),
         },
         params,
         request,

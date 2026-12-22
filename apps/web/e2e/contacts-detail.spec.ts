@@ -238,7 +238,7 @@ test.describe("Contacts record detail", () => {
     ignoreFailedResponses(pageErrors, [400]);
   });
 
-  test("later-module header control stays inert", async ({ page, pageErrors }) => {
+  test("Send Email opens a message to the contact", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openContactDetail(page, org.slug, MANAGER_RECORD_ID);
@@ -246,9 +246,10 @@ test.describe("Contacts record detail", () => {
     const sendEmail = page
       .locator("[data-record-header]")
       .getByRole("button", { name: "Send Email" });
-    await expect(sendEmail).toHaveAttribute("data-later-module", "M10");
     await expect(sendEmail).toHaveClass(/bg-primary/);
-    await sendEmail.click({ force: true });
+    await sendEmail.click();
+    const compose = page.getByRole("dialog", { name: "Compose Email" });
+    await expect(compose.getByRole("textbox", { name: "To", exact: true })).toHaveValue(/@/);
     expect(page.url()).toBe(before);
     ignoreFailedResponses(pageErrors, [400]);
   });

@@ -100,6 +100,7 @@ export type ClientModulePermissions = {
   merge: boolean;
   print: boolean;
   enrollCadence: boolean;
+  sendEmail: boolean;
 };
 export type ClientPermissions = {
   profile: { id: string; name: string; kind: ProfileKind };
