@@ -36,6 +36,8 @@ const WIRE_TO_SOURCE: Record<string, HistorySource> = {
   import: "import",
   webform: "webform",
   cadence: "cadence",
+  journey: "journey",
+  recurrence: "recurrence",
   portal: "portal",
 };
 const SOURCE_TO_WIRE: Record<HistorySource, string> = {
@@ -44,6 +46,8 @@ const SOURCE_TO_WIRE: Record<HistorySource, string> = {
   import: "import",
   webform: "webform",
   cadence: "cadence",
+  journey: "journey",
+  recurrence: "recurrence",
   portal: "portal",
 };
 const DEFAULT_PER_PAGE = 25;

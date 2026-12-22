@@ -1,5 +1,6 @@
 import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { activityWriteObserver } from "@crm/core/activity-automation";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   ModuleMetadataReader,
@@ -16,7 +17,9 @@ import {
 } from "@crm/core/records/fixture";
 import { combineWriteObservers } from "@crm/core/records/write-observer";
 
+import { activityAutomation } from "@/server/automation/records";
 import { getApprovals } from "./approvals";
+import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 
@@ -30,6 +33,8 @@ export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadat
       getApprovals().writeObserver(ctx),
       getJourneys().writeObserver(ctx),
       portalContactDeleteObserver(ctx),
+      getCadences().writeObserver(ctx),
+      activityWriteObserver(ctx, activityAutomation),
     ),
   });
 }
