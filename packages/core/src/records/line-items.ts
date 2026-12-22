@@ -185,18 +185,21 @@ export interface ProductForLine {
   Product_Active?: boolean | null;
 }
 
+/** The taxes a line of this product may carry: the product's own, and only when it is taxable. */
+export function productTaxNames(product: Pick<ProductForLine, "Taxable" | "Tax">): string[] {
+  if (product.Taxable !== true) return [];
+  return (product.Tax ?? []).filter((name) => findTax(name) !== undefined);
+}
+
 /** Values a product pick writes into a line; keeps an existing discount and non-empty quantity. */
 export function productLineDefaults(
   product: ProductForLine,
   current: Partial<LineItemInput> = {},
 ): LineItemInput {
-  const taxes: { name: string; percentage: number }[] =
-    product.Taxable === true
-      ? (product.Tax ?? []).flatMap((name) => {
-          const definition = findTax(name);
-          return definition ? [{ name: definition.name, percentage: definition.percentage }] : [];
-        })
-      : [];
+  const taxes = productTaxNames(product).flatMap((name) => {
+    const definition = findTax(name);
+    return definition ? [{ name: definition.name, percentage: definition.percentage }] : [];
+  });
   return {
     ...current,
     Product_Name: { module: "Products", id: product.id, name: product.Product_Name },

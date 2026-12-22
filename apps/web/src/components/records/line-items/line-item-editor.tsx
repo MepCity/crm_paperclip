@@ -208,10 +208,16 @@ export function LineItemEditor({
                   <TaxPopup
                     label={rowLabel("records.print.tax", index)}
                     selected={row.taxes}
+                    product={row.product}
                     amount={computed?.Tax ?? null}
                     disabled={disabled}
                     onChange={(taxes) => patch(index, { taxes })}
                   />
+                  {rowError(index, "Line_Tax") && (
+                    <p className="line-items__error" role="alert">
+                      {rowError(index, "Line_Tax")}
+                    </p>
+                  )}
                 </td>
                 <td className="line-items__num line-items__calc">
                   {formatMoney(computed?.Net_Total ?? null, format)}

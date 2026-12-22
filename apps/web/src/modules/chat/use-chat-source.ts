@@ -58,6 +58,8 @@ function clientUuid(): string {
   return crypto.randomUUID();
 }
 
+type ListLoader = () => Promise<(state: ChatState) => ChatState>;
+
 export function useChatSource({
   orgSlug,
   selfId,
@@ -81,6 +83,23 @@ export function useChatSource({
     stateRef.current = fn(stateRef.current);
     setState(stateRef.current);
   }, []);
+
+  // Lists opened since the panel opened. They come from their own request, so new messages
+  // must refresh them; the entry itself marks the latest request of a list.
+  const openListsRef = useRef(new Map<string, { load: ListLoader }>());
+  const loadList = useCallback(
+    async (key: string, load: ListLoader) => {
+      const entry = { load };
+      openListsRef.current.set(key, entry);
+      try {
+        const apply = await load();
+        if (openListsRef.current.get(key) === entry) update(apply);
+      } catch {
+        // best effort: the next message or opening retries
+      }
+    },
+    [update],
+  );
 
   const refreshContacts = useCallback(async () => {
     try {
@@ -118,6 +137,8 @@ export function useChatSource({
           const before = stateRef.current.cursor;
           const response = await api.sync(before);
           update((current) => mergeSync(current, response));
+          if (response.messages.length)
+            for (const [key, { load }] of [...openListsRef.current]) void loadList(key, load);
           more = response.hasMore && response.cursor > before;
         }
       } catch (error) {
@@ -151,12 +172,13 @@ export function useChatSource({
       document.removeEventListener("visibilitychange", onVisibility);
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [api, update, refreshContacts]);
+  }, [api, update, refreshContacts, loadList]);
 
   const setPanelOpen = useCallback(
     (open: boolean) => {
       const changed = panelOpenRef.current !== open;
       panelOpenRef.current = open;
+      if (!open) openListsRef.current.clear();
       if (changed && open) {
         syncNowRef.current();
         void refreshContacts();
@@ -446,23 +468,23 @@ export function useChatSource({
     [api, selfId, update],
   );
 
-  const loadThreads = useCallback(async () => {
-    try {
-      const rows = await api.threads();
-      update((s) => setThreads(s, rows));
-    } catch {
-      // best effort
-    }
-  }, [api, update]);
+  const loadThreads = useCallback(
+    () =>
+      loadList("threads", async () => {
+        const rows = await api.threads();
+        return (s) => setThreads(s, rows);
+      }),
+    [api, loadList],
+  );
 
-  const loadMentions = useCallback(async () => {
-    try {
-      const rows = await api.mentions();
-      update((s) => setMentions(s, rows));
-    } catch {
-      // best effort
-    }
-  }, [api, update]);
+  const loadMentions = useCallback(
+    () =>
+      loadList("mentions", async () => {
+        const rows = await api.mentions();
+        return (s) => setMentions(s, rows);
+      }),
+    [api, loadList],
+  );
 
   const markAllMentionsRead = useCallback(async () => {
     const mentions = stateRef.current.mentionsList;

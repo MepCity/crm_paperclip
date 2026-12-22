@@ -859,6 +859,10 @@
     "none": "NA"
   },
   "lineItems": {
-    "noMatchingProduct": "No matching product for \"{name}\". Choose one from the list."
+    "noMatchingProduct": "No matching product for \"{name}\". Choose one from the list.",
+    "done": "Done",
+    "cancel": "Cancel",
+    "noProductTaxes": "No taxes are associated with this product.",
+    "chooseProduct": "Choose a product first."
   }
 }
