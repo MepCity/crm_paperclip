@@ -56,6 +56,7 @@ export function ListToolbar({
 }: ListToolbarProps) {
   const t = useUiTranslations();
   const label = useRecordLabel();
+  const notAvailable = t("records.bulk.notAvailable");
   return (
     <div
       className="flex h-(--size-list-toolbar-height) items-center justify-between gap-3"
@@ -115,18 +116,22 @@ export function ListToolbar({
               }
             >
               {actions.map((item) => {
+                const reason =
+                  item.unavailableReason ??
+                  (item.laterModule && !item.submenu ? notAvailable : undefined);
                 const row = (
                   <MenuItem
                     key={item.id}
                     id={item.id}
                     textValue={label(item.label)}
                     laterModule={item.submenu ? undefined : item.laterModule}
-                    isDisabled={item.isDisabled}
-                    className={
-                      item.separatorBefore ? "mt-1 border-t border-border pt-1" : undefined
-                    }
+                    isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
+                    className={[
+                      item.separatorBefore ? "mt-1 border-t border-border pt-1" : "",
+                      reason ? "opacity-50" : "",
+                    ].join(" ")}
                   >
-                    <span className="flex items-center justify-between gap-3">
+                    <span className="flex items-center justify-between gap-3" title={reason}>
                       {label(item.label)}
                       {item.submenuIndicator || item.submenu ? (
                         <Icons.chevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -145,9 +150,12 @@ export function ListToolbar({
                           textValue={label(child.label)}
                           appearance="measured"
                           laterModule={child.laterModule}
+                          className={child.laterModule ? "opacity-50" : undefined}
                           onAction={child.onAction}
                         >
-                          {label(child.label)}
+                          <span title={child.laterModule ? notAvailable : undefined}>
+                            {label(child.label)}
+                          </span>
                           {child.accent ? (
                             <Icons.sparkles
                               aria-hidden="true"

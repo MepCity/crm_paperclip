@@ -1,6 +1,6 @@
 import type { ModuleMetadata } from "../../contract";
 
-/** Confirmed parent modules, including activity records. */
+/** Modules whose reference metadata lists Notes as a related list. */
 export const notesParentModules = [
   "Leads",
   "Contacts",
@@ -14,6 +14,7 @@ export const notesParentModules = [
   "Tasks",
   "Events",
   "Calls",
+  "Products",
 ] as const;
 
 /** Sanitized field export; se_module denotes a polymorphic lookup. */

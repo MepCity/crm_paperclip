@@ -75,7 +75,9 @@ export function AppShell({
   }
   return (
     <PageTitleContext.Provider value={setTitle}>
-      <div className="flex h-dvh bg-surface pb-(--size-utility-strip-height)">
+      {/* The shell owns the viewport: only regions inside it scroll, never the document.
+          `clip` (unlike `hidden`) also stops focus from scrolling the shell away. */}
+      <div className="relative flex h-dvh overflow-clip bg-surface pb-(--size-utility-strip-height)">
         <Link
           href="#main-content"
           onClick={(event) => {
@@ -225,7 +227,7 @@ export function AppShell({
             ref={mainContent}
             id="main-content"
             tabIndex={-1}
-            className={`min-h-0 flex-1 overflow-auto outline-none ${isSettings ? "bg-bg" : "bg-surface"}`}
+            className={`relative min-h-0 flex-1 overflow-auto outline-none ${isSettings ? "bg-bg" : "bg-surface"}`}
           >
             <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
               <FeedsAccessProvider value={feedsAccess}>{children}</FeedsAccessProvider>

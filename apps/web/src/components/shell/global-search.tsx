@@ -1,6 +1,7 @@
 "use client";
 
 import type { SearchQuery } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DOCUMENTED_MODULE_FILTER_ITEMS } from "@/components/records/search/constants";
@@ -298,7 +299,7 @@ function ModuleChooser({
         />
         <div className="mt-2 max-h-48 overflow-auto">
           {entries
-            .filter((entry) => entry.pluralLabel.toLowerCase().includes(query.toLowerCase()))
+            .filter((entry) => foldCase(entry.pluralLabel).includes(foldCase(query)))
             .map((entry) => (
               <Button
                 key={entry.apiName}

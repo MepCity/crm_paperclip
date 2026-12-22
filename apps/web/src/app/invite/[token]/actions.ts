@@ -2,7 +2,7 @@
 
 import { acceptInvitation } from "@crm/core";
 import { redirect } from "next/navigation";
-import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
+import { declareActionExempt, } from "@/lib/access/action-guard";
 import { type ActionState, toActionState } from "@/lib/action";
 import { requireUser } from "@/lib/session";
 

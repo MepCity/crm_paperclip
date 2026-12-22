@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import "./record-input.css";
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -81,11 +82,11 @@ export function RecordChoice({
   const items = options.map((option, index) => ({ ...option, id: String(index) }));
   const selectedId = items.find((option) => option.value === value)?.id;
   const filtered = items.filter((option) => {
-    const needle = query.toLowerCase();
+    const needle = foldCase(query);
     return (
       option.value === null ||
-      option.label.toLowerCase().includes(needle) ||
-      (owner && (option.secondaryLabel ?? "").toLowerCase().includes(needle))
+      foldCase(option.label).includes(needle) ||
+      (owner && foldCase(option.secondaryLabel ?? "").includes(needle))
     );
   });
   const labelId = `${id}-label`;

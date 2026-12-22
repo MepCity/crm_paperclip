@@ -1,6 +1,7 @@
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import { isAllDayValue } from "../records/activities";
 import type { Criteria, FieldValue } from "../records/contract";
+import { containsText, foldCase, sameText } from "../text";
 import type { ProcessCondition } from "./types";
 
 type Fields = Readonly<Record<string, FieldValue>>;
@@ -30,7 +31,7 @@ function sameValue(actual: unknown, expected: unknown): boolean {
   if (Array.isArray(actual)) return actual.some((item) => sameValue(item, expected));
   if (typeof actual === "boolean" || typeof expected === "boolean")
     return String(actual) === String(expected);
-  return text(actual).toLowerCase() === text(expected).toLowerCase();
+  return sameText(text(actual), text(expected));
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -89,13 +90,13 @@ function leaf(
         ? !expected.some((item) => sameValue(actual, item))
         : !sameValue(actual, expected);
     case "contains":
-      return text(scalarOf(actual)).toLowerCase().includes(text(expected).toLowerCase());
+      return containsText(text(scalarOf(actual)), text(expected));
     case "not_contains":
-      return !text(scalarOf(actual)).toLowerCase().includes(text(expected).toLowerCase());
+      return !containsText(text(scalarOf(actual)), text(expected));
     case "starts_with":
-      return text(scalarOf(actual)).toLowerCase().startsWith(text(expected).toLowerCase());
+      return foldCase(text(scalarOf(actual))).startsWith(foldCase(text(expected)));
     case "ends_with":
-      return text(scalarOf(actual)).toLowerCase().endsWith(text(expected).toLowerCase());
+      return foldCase(text(scalarOf(actual))).endsWith(foldCase(text(expected)));
     case "less_than":
     case "less_equal":
     case "greater_than":

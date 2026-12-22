@@ -7,6 +7,7 @@ import type {
   FieldDefinition,
   ListView,
 } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -103,7 +104,7 @@ export function buildTypedValue(
     return null;
   }
   if (def?.dataType === "boolean") {
-    const normalized = row.value.trim().toLowerCase();
+    const normalized = foldCase(row.value.trim());
     if (normalized === "false" || normalized === "0") {
       return false;
     }
@@ -401,11 +402,11 @@ function CustomViewDialogContent({
   }, [mode, selectedColumns.length, fields]);
 
   const availableColumns = useMemo(() => {
-    const q = columnSearch.trim().toLowerCase();
+    const q = foldCase(columnSearch.trim());
     return fields.filter((f) => {
       if (selectedColumns.includes(f.apiName)) return false;
       if (!q) return true;
-      return f.label.toLowerCase().includes(q) || f.apiName.toLowerCase().includes(q);
+      return foldCase(f.label).includes(q) || foldCase(f.apiName).includes(q);
     });
   }, [fields, selectedColumns, columnSearch]);
 

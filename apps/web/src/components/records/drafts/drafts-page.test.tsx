@@ -107,3 +107,12 @@ test("PS-07–PS-16: renders header, criteria card, controls, and empty results 
   expect(screen.getByRole("button", { name: "Field selector" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
 });
+
+test("disables every control that has nothing to do yet", () => {
+  render(<DraftsPage onBack={() => {}} />);
+  const enabled = screen
+    .getAllByRole("button")
+    .filter((button) => !(button as HTMLButtonElement).disabled)
+    .map((button) => button.getAttribute("aria-label"));
+  expect(enabled).toEqual(["Back", "Hide criteria"]);
+});

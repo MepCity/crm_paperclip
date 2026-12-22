@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -41,13 +42,14 @@ export function FeedComposer({
   const [error, setError] = useState(false);
 
   const members = users.data ?? [];
-  const query = /(?:^|\s)@(\S*)$/.exec(text)?.[1]?.toLowerCase();
+  const mention = /(?:^|\s)@(\S*)$/.exec(text)?.[1];
+  const query = mention === undefined ? undefined : foldCase(mention);
   const suggestions =
     query === undefined
       ? picker
         ? members.slice(0, 8)
         : []
-      : members.filter((m) => m.name.toLowerCase().includes(query)).slice(0, 8);
+      : members.filter((m) => foldCase(m.name).includes(query)).slice(0, 8);
 
   function pick(id: string, name: string) {
     setText((current) =>

@@ -678,19 +678,14 @@ export function RecordDetailScreen({
             showPortrait={hasPortrait ?? rules.hasPortrait ?? true}
             portraitAppearance={rules.portraitAppearance}
             showRecordNavigation={recordNavigation ?? rules.recordNavigation ?? true}
-            addTags={
-              rules.addTags
-                ? { ...rules.addTags, label: recordLabel(rules.addTags.label) }
-                : undefined
-            }
             tagsContent={
-              rules.addTags && !rules.addTags.laterModule ? (
+              module.fields.some((field) => field.apiName === "Tag") ? (
                 <RecordTags
                   key={`${orgSlug}:${definition.apiName}:${recordId}`}
                   orgSlug={orgSlug}
                   module={definition.apiName}
                   recordId={recordId}
-                  label={recordLabel(rules.addTags.label)}
+                  label={recordLabel("Add Tags")}
                 />
               ) : undefined
             }

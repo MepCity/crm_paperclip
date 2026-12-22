@@ -26,12 +26,14 @@ const generators = {
   Calls: generateFixtureCalls,
 };
 const seedModules = notesParentModules.filter(
-  (module): module is Exclude<(typeof notesParentModules)[number], "Quotes" | "Invoices"> =>
-    module !== "Quotes" && module !== "Invoices",
+  (
+    module,
+  ): module is Exclude<(typeof notesParentModules)[number], "Quotes" | "Invoices" | "Products"> =>
+    module !== "Quotes" && module !== "Invoices" && module !== "Products",
 );
 
 describe("Notes metadata and seed", () => {
-  it("supports all twelve note parents", () => {
+  it("supports all thirteen note parents", () => {
     expect(notesParentModules).toEqual([
       "Leads",
       "Contacts",
@@ -45,6 +47,7 @@ describe("Notes metadata and seed", () => {
       "Tasks",
       "Events",
       "Calls",
+      "Products",
     ]);
   });
   it("preserves evidenced fields and restricts the polymorphic parent", () => {
