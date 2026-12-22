@@ -1,5 +1,5 @@
 import type { ModuleMetadata, RecordService } from "@crm/core/records";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
@@ -354,33 +354,51 @@ test("Enter in the search takes the only result", async () => {
   expect(onDone).toHaveBeenCalledWith({ module: "Contacts", id: "c-2", name: "Bob Jones" });
 });
 
-test("observed chrome paints the unexercised picker controls without handlers", async () => {
+test("observed chrome sorts by a column, changes the columns and filters the rows", async () => {
   const user = userEvent.setup();
   const service = createMockService();
+  const list = vi.spyOn(service, "list");
+  const count = vi.spyOn(service, "count");
   const onDone = vi.fn();
-  const onCancel = vi.fn();
-
   render(
     <SelectRecordDialog
       module="Contacts"
       recordService={service}
       chrome="observed"
       onDone={onDone}
-      onCancel={onCancel}
+      onCancel={() => {}}
     />,
   );
+  await screen.findByRole("radio", { name: "Alice Smith" });
 
-  await waitFor(() => {
-    expect(screen.getByRole("radio", { name: "Alice Smith" })).toBeTruthy();
-  });
+  await user.click(screen.getByRole("button", { name: "Email column options" }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Sort descending" }));
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith(
+      "Contacts",
+      expect.objectContaining({ sort: { field: "Email", order: "desc" }, page: 1 }),
+    ),
+  );
 
-  // AF-11.4, AF-11.13: their actions were never exercised in the reference capture.
-  for (const name of ["Table columns", "Filter"]) {
-    await user.click(screen.getByRole("button", { name }));
-  }
+  await user.click(screen.getByRole("button", { name: "Table columns" }));
+  const columns = await screen.findByRole("dialog", { name: /columns/i });
+  await user.click(within(columns).getByRole("checkbox", { name: "Email" }));
+  await user.click(within(columns).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByText("alice@example.test")).toBeNull());
+  expect(screen.getByText("555-0100")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Filter" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Email" }));
+  await user.type(screen.getByPlaceholderText("Type here"), "bob");
+  await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+  const filters = expect.objectContaining({ field: "Email" });
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith("Contacts", expect.objectContaining({ filters })),
+  );
+  expect(count).toHaveBeenLastCalledWith("Contacts", expect.objectContaining({ filters }));
+  await user.click(screen.getByRole("checkbox", { name: "Email" }));
+  await waitFor(() => expect(list.mock.lastCall?.[1]).not.toHaveProperty("filters"));
   expect(onDone).not.toHaveBeenCalled();
-  expect(onCancel).not.toHaveBeenCalled();
-  expect(screen.getByRole("radio", { name: "Alice Smith" })).toBeTruthy();
 });
 
 test("interim chrome keeps the summary and paints no picker-only marks", async () => {

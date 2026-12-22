@@ -683,5 +683,29 @@
   "lookup": {
     "unmatched": "\"{text}\" ile eşleşen kayıt yok. {field} için listeden bir kayıt seçin.",
     "noResults": "Kayıt bulunamadı."
+  },
+  "links": {
+    "add": "{title} Ekle",
+    "addConfirm": "Ekle",
+    "search": "{title} ara",
+    "remove": "Kaldır",
+    "removeNamed": "{name} kaydını kaldır",
+    "removeTitle": "Listeden kaldır",
+    "removeMessage": "{name} bu listeden kaldırılır. Kaydın kendisi silinmez.",
+    "actions": "İşlemler",
+    "loading": "Yükleniyor...",
+    "empty": "Kayıt bulunamadı",
+    "failed": "Değişiklik kaydedilemedi.",
+    "page": "Sayfa {page} / {pages} ({total} kayıt)",
+    "previous": "Önceki",
+    "next": "Sonraki"
+  },
+  "picker": {
+    "columns": "Tablo sütunları",
+    "filter": "Filtre",
+    "loadFailed": "Kayıtlar yüklenemedi.",
+    "ascending": "Artan sırala",
+    "descending": "Azalan sırala",
+    "columnOptions": "{column} sütun seçenekleri"
   }
 }

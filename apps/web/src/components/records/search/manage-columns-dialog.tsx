@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { MAX_SELECTED_COLUMNS } from "./constants";
+import { MAX_SELECTED_COLUMNS } from "./column-limit";
 
 export interface ManageColumnsDialogProps {
   isOpen: boolean;

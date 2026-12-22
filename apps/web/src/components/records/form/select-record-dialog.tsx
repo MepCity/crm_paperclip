@@ -2,6 +2,7 @@
 
 import type { FormatOptions } from "@crm/core/format";
 import type {
+  Criteria,
   FieldDefinition,
   FieldValue,
   ListView,
@@ -10,6 +11,7 @@ import type {
   ModuleRecordReference,
   RecordData,
   RecordService,
+  SortSpec,
 } from "@crm/core/records";
 import {
   type CSSProperties,
@@ -22,19 +24,26 @@ import {
   useState,
 } from "react";
 import { formatFieldValue } from "@/components/records/field-format";
+import { effectiveFilterGroups } from "@/components/records/list/effective-fields";
+import { FilterPanel } from "@/components/records/list/filter-panel";
+import { ManageColumnsDialog } from "@/components/records/search/manage-columns-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { TableRadio, TableRadioGroup } from "@/components/ui/table-radio";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useModulePermission } from "@/lib/access";
 import {
   type ClientRecordService,
   useOptionalClientRecordService,
 } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import { panelFiltersToCriteria } from "@/lib/records/filter-criteria";
+import type { AppliedFilter } from "@/lib/records/filter-operators";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import "./select-record-dialog.css";
@@ -160,6 +169,24 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   const [moreRecords, setMoreRecords] = useState<boolean>(false);
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const t = useUiTranslations();
+  /** What the user set on the table itself; all of it ends with the dialog. */
+  const [columnNames, setColumnNames] = useState<readonly string[] | null>(null);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [sort, setSort] = useState<SortSpec | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterSelection, setFilterSelection] = useState<string[]>([]);
+  const [filters, setFilters] = useState<AppliedFilter[]>([]);
+  const [criteria, setCriteria] = useState<Criteria | undefined>(undefined);
+  const resetTable = () => {
+    setColumnNames(null);
+    setSort(null);
+    setFilterOpen(false);
+    setFilterSelection([]);
+    setFilters([]);
+    setCriteria(undefined);
+  };
 
   const screenDef = resolveModuleScreenByApiName(module);
   const singularLabel = screenDef?.singularLabel ?? metadata?.singularLabel ?? module;
@@ -211,18 +238,23 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             page,
             perPage: 10,
             search: trimmedSearch || undefined,
+            ...(criteria ? { filters: criteria } : {}),
+            ...(sort ? { sort } : {}),
           }),
           service.count(module, {
             viewId: defaultView.id,
             search: trimmedSearch || undefined,
+            ...(criteria ? { filters: criteria } : {}),
           }),
         ]);
         if (!active) return;
+        setLoadError(null);
         setRecords(listRes.records);
         setMoreRecords(listRes.moreRecords);
         setTotalCount(countRes);
-      } catch {
+      } catch (failure) {
         if (!active) return;
+        setLoadError(failure instanceof Error ? failure.message : t("records.picker.loadFailed"));
         setRecords([]);
         setMoreRecords(false);
       } finally {
@@ -234,7 +266,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     return () => {
       active = false;
     };
-  }, [module, service, defaultView, search, page, reload]);
+  }, [module, service, defaultView, search, page, reload, criteria, sort]);
 
   // Determine columns
   const linkField =
@@ -264,14 +296,67 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   const nameColLabel =
     fieldMap.get(linkField)?.label ?? screenDef?.list.linkFieldLabel ?? `${singularLabel} Name`;
 
-  const otherCols: ColumnInfo[] = (defaultView?.columns ?? [])
+  const defaultColumnNames = (defaultView?.columns ?? [])
     .filter((colName) => colName !== linkField && colName !== "id")
-    .slice(0, 3)
-    .map((colName) => ({
-      key: colName,
-      label: fieldMap.get(colName)?.label ?? colName,
-      field: fieldMap.get(colName),
-    }));
+    .slice(0, 3);
+  const otherCols: ColumnInfo[] = (columnNames ?? defaultColumnNames).map((colName) => ({
+    key: colName,
+    label: fieldMap.get(colName)?.label ?? colName,
+    field: fieldMap.get(colName),
+  }));
+
+  const filterGroups =
+    observed && filterOpen && metadata && screenDef
+      ? effectiveFilterGroups(
+          screenDef
+            .buildFilterGroups({
+              fields: metadata.fields,
+              users: Object.entries(ownerNames ?? {}).map(([userId, name]) => ({ userId, name })),
+              linkField,
+              currencyCode: screenDef.listCurrencyCode,
+            })
+            .filter((group) => group.id === "fields"),
+          metadata.fields,
+          linkField,
+          nameColLabel,
+          // The tag list belongs to a list page, and a row without an editor cannot filter.
+        ).map((group) => ({
+          ...group,
+          items: group.items.filter((item) => item.editor && !item.editor.tagModule),
+        }))
+      : null;
+  const canFilter = observed && screenDef !== undefined && metadata !== null;
+  const columnMenu = (name: string, label: string) => (
+    <MenuTrigger>
+      <Button
+        aria-label={t("records.picker.columnOptions", { column: label })}
+        variant="icon"
+        size="compact"
+      >
+        <Icons.sort
+          aria-hidden
+          className={`h-(--size-menu-icon) w-(--size-menu-icon)${
+            sort?.field === name ? " text-primary" : ""
+          }`}
+        />
+      </Button>
+      <Menu
+        onAction={(key) => {
+          setSort(
+            sort?.field === name && sort.order === key
+              ? null
+              : { field: name, order: key === "desc" ? "desc" : "asc" },
+          );
+          setPage(1);
+        }}
+        selectionMode="single"
+        selectedKeys={sort?.field === name ? [sort.order] : []}
+      >
+        <MenuItem id="asc">{t("records.picker.ascending")}</MenuItem>
+        <MenuItem id="desc">{t("records.picker.descending")}</MenuItem>
+      </Menu>
+    </MenuTrigger>
+  );
 
   /** The observed picker names its search field after the record column and shows no summary. */
   const effectiveSearchLabel = observed
@@ -418,10 +503,12 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
               />
             ) : observed ? (
               <Button
-                aria-label="Table columns"
+                aria-label={t("records.picker.columns")}
                 variant="icon"
                 size="compact"
                 className="select-record-table-icon"
+                isDisabled={!metadata}
+                onPress={() => setColumnsOpen(true)}
               >
                 <Icons.tableChevronDown
                   aria-hidden
@@ -436,9 +523,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             {observed ? (
               <span className="select-record-th-label">
                 <span>{nameColLabel}</span>
-                <Button aria-label={`${nameColLabel} column options`} variant="icon" size="compact">
-                  <Icons.sort aria-hidden className="h-(--size-menu-icon) w-(--size-menu-icon)" />
-                </Button>
+                {columnMenu(linkField, nameColLabel)}
               </span>
             ) : (
               nameColLabel
@@ -449,9 +534,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
               {observed ? (
                 <span className="select-record-th-label">
                   <span>{col.label}</span>
-                  <Button aria-label={`${col.label} column options`} variant="icon" size="compact">
-                    <Icons.sort aria-hidden className="h-(--size-menu-icon) w-(--size-menu-icon)" />
-                  </Button>
+                  {columnMenu(col.key, col.label)}
                 </span>
               ) : (
                 col.label
@@ -460,14 +543,23 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           ))}
           {observed ? (
             <th scope="col" className="select-record-th-filter">
-              <Button
-                aria-label="Filter"
-                variant="icon"
-                size="compact"
-                className="select-record-filter-icon"
-              >
-                <Icons.filter aria-hidden className="h-(--size-menu-icon) w-(--size-menu-icon)" />
-              </Button>
+              {canFilter ? (
+                <Button
+                  aria-label={t("records.picker.filter")}
+                  aria-pressed={filterOpen}
+                  variant="icon"
+                  size="compact"
+                  className="select-record-filter-icon"
+                  onPress={() => setFilterOpen(!filterOpen)}
+                >
+                  <Icons.filter
+                    aria-hidden
+                    className={`h-(--size-menu-icon) w-(--size-menu-icon)${
+                      criteria ? " text-primary" : ""
+                    }`}
+                  />
+                </Button>
+              ) : null}
             </th>
           ) : null}
         </tr>
@@ -479,7 +571,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
         {rowCount === 0 && !loading && (
           <tr>
             <td colSpan={otherCols.length + 2} className="px-6 py-4 text-center text-text-muted">
-              No records found.
+              {loadError ?? "No records found."}
             </td>
           </tr>
         )}
@@ -607,6 +699,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
               setDraftId("");
               setSelected(new Map());
               setPage(1);
+              resetTable();
             }}
             options={modules.map((m) => ({
               value: m,
@@ -662,7 +755,52 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
         ) : null}
       </div>
 
-      <div className="select-user-table-wrap select-record-table-wrap">
+      <div
+        className={`select-user-table-wrap select-record-table-wrap${
+          filterGroups ? " select-record-table-wrap--filter" : ""
+        }`}
+      >
+        {filterGroups ? (
+          <FilterPanel
+            title={t("records.filter.filterBy", { plural: pluralLabel })}
+            searchLabel={t("records.filter.searchChoices")}
+            searchPlaceholder={t("common.actions.search")}
+            groups={filterGroups}
+            selectedIds={filterSelection}
+            onSelectionChange={(next) => {
+              setFilterSelection(next);
+              // Clearing the last choice shows everything again, as on the list page.
+              if (next.length === 0 && criteria) {
+                setFilters([]);
+                setCriteria(undefined);
+                setPage(1);
+              }
+            }}
+            initialFilters={filters}
+            userOptions={Object.entries(ownerNames ?? {}).map(([id, label]) => ({ id, label }))}
+            timeZone={format.timeZone}
+            onApply={(applied) => {
+              setFilters(applied);
+              setCriteria(
+                panelFiltersToCriteria(
+                  applied.map(({ itemId, operatorId, value, daysUnit }) => ({
+                    field: itemId,
+                    operatorId,
+                    value,
+                    daysUnit,
+                  })),
+                ),
+              );
+              setPage(1);
+            }}
+            onClear={() => {
+              setFilterSelection([]);
+              setFilters([]);
+              setCriteria(undefined);
+              setPage(1);
+            }}
+          />
+        ) : null}
         <div
           ref={panelRef}
           className="select-user-table-frame"
@@ -683,6 +821,19 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           )}
         </div>
       </div>
+
+      {columnsOpen && metadata ? (
+        <ManageColumnsDialog
+          isOpen
+          onClose={() => setColumnsOpen(false)}
+          moduleLabel={pluralLabel}
+          allFields={metadata.fields.filter(
+            (field) => field.views.view && field.apiName !== linkField,
+          )}
+          selectedColumns={otherCols.map((column) => column.key)}
+          onSave={setColumnNames}
+        />
+      ) : null}
 
       <div className="select-record-pagination">
         {observed ? (

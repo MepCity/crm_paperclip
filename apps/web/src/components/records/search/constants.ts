@@ -98,4 +98,4 @@ export const NOTES_CARD_COLUMNS = [
 ] as const;
 
 export const DEFAULT_PAGE_SIZE = 10;
-export const MAX_SELECTED_COLUMNS = 10;
+export { MAX_SELECTED_COLUMNS } from "./column-limit";
