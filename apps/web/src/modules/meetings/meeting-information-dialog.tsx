@@ -9,6 +9,7 @@ import {
   buildFormModel,
   formPayload,
   initialFormValues,
+  shiftedRangeEnds,
 } from "@/components/records/form/form-model";
 import { FormRow } from "@/components/records/form/form-row";
 import {
@@ -40,6 +41,9 @@ export const MEETING_INFORMATION_FIELDS = [
   "End_DateTime",
   "Owner",
   "Participants",
+  // The reference window also asks Related To and, beside it, the contact (Name) (D5).
+  "What_Id",
+  "Who_Id",
 ] as const;
 
 const MODULE = "Events";
@@ -109,13 +113,14 @@ export function MeetingInformationDialog({
     const omitted = new Set<string>(meetingsFormRules.omitted ?? []);
     return buildFormModel(metadata.data, "create", meetingsFormRules)
       .flatMap((section) => section.columns.flat())
-      .filter((f) => !shown.has(f.apiName) && !omitted.has(f.apiName) && f.apiName !== "Who_Id");
+      .filter((f) => !shown.has(f.apiName) && !omitted.has(f.apiName));
   }, [metadata.data, windowFields]);
   const fields = useMemo(() => {
     if (!expanded) return windowFields;
     const ordered = [...windowFields, ...extraFields];
     const tail = [
       "What_Id",
+      "Who_Id",
       "Recurring_Activity",
       "Remind_Participants",
       "Description",
@@ -128,7 +133,10 @@ export function MeetingInformationDialog({
   }, [expanded, windowFields, extraFields]);
 
   function change(name: string, value: FieldValue) {
-    const writes: Record<string, FieldValue> = { [name]: value };
+    const writes: Record<string, FieldValue> = {
+      [name]: value,
+      ...shiftedRangeEnds(meetingsFormRules.ranges, name, value, values),
+    };
     if (name === "All_day") {
       const dayOnly = value === true;
       (["Start_DateTime", "End_DateTime"] as const).forEach((apiName, index) => {
