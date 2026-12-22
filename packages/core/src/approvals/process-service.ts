@@ -1,11 +1,19 @@
 import { sql } from "drizzle-orm";
 import type { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
-import type { ModuleMetadataReader } from "../records/contract";
+import type {
+  Criteria,
+  FieldDefinition,
+  FieldValue,
+  ModuleMetadataReader,
+  RecordInput,
+} from "../records/contract";
+import { validateCriteria } from "../records/fixture/query";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { iso, isUuid, nameConflict, pgCode, type Row, requireProcessAdmin, rowsOf } from "./shared";
 import {
+  APPROVAL_OPEN_STATUSES,
   type ApprovalProcess,
   type CreateProcessInput,
   createProcessSchema,
@@ -13,6 +21,8 @@ import {
   type UpdateProcessInput,
   updateProcessSchema,
 } from "./types";
+
+const OPEN_SQL = sql.raw(`('${APPROVAL_OPEN_STATUSES.join("','")}')`);
 
 export function mapProcess(row: Row): ApprovalProcess {
   return {
@@ -44,6 +54,21 @@ function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {
   throw new ValidationError(fields);
 }
 
+/** Checks values against the module without writing a record (the record service's own rules). */
+export interface FieldUpdateValidator {
+  validateUpdate(module: string, input: RecordInput): Promise<void>;
+}
+
+type SetupReader = Partial<ModuleMetadataReader> & Partial<FieldUpdateValidator>;
+type Definition = Pick<
+  ApprovalProcess,
+  "module" | "criteria" | "reviewFields" | "onApprove" | "onReject"
+>;
+
+function criteriaLeaves(criteria: Criteria): Extract<Criteria, { field: string }>[] {
+  return "group" in criteria ? criteria.group.flatMap(criteriaLeaves) : [criteria];
+}
+
 type CacheEntry = { version: string; processes: ApprovalProcess[] };
 
 /**
@@ -54,7 +79,7 @@ type CacheEntry = { version: string; processes: ApprovalProcess[] };
 export class ProcessService {
   private readonly cache = new Map<string, CacheEntry>();
 
-  constructor(private readonly metadata?: (ctx: OrgContext) => Partial<ModuleMetadataReader>) {}
+  constructor(private readonly metadata?: (ctx: OrgContext) => SetupReader) {}
 
   async activeProcesses(tx: Transaction, orgId: string): Promise<ApprovalProcess[]> {
     const versionRows = rowsOf(
@@ -68,7 +93,7 @@ export class ProcessService {
     if (hit && hit.version === version) return hit.processes;
     const processes = rowsOf(
       await tx.execute(
-        sql`SELECT * FROM approval_processes WHERE organization_id = ${orgId} AND active
+        sql`SELECT * FROM approval_processes WHERE organization_id = ${orgId} AND active AND deleted_at IS NULL
             ORDER BY position, created_at, id`,
       ),
     ).map(mapProcess);
@@ -85,7 +110,7 @@ export class ProcessService {
       await requireProcessAdmin(tx, ctx);
       const result = await tx.execute(
         sql`SELECT * FROM approval_processes WHERE organization_id = ${ctx.orgId} AND kind = ${kind}
-            ORDER BY position, created_at, id`,
+              AND deleted_at IS NULL ORDER BY position, created_at, id`,
       );
       return rowsOf(result).map(mapProcess);
     });
@@ -108,44 +133,83 @@ export class ProcessService {
     const row = rowsOf(
       await tx.execute(
         sql`SELECT * FROM approval_processes
-            WHERE organization_id = ${ctx.orgId} AND kind = ${kind} AND id = ${id}`,
+            WHERE organization_id = ${ctx.orgId} AND kind = ${kind} AND id = ${id} AND deleted_at IS NULL`,
       ),
     )[0];
     if (!row) throw new NotFoundError();
     return mapProcess(row);
   }
 
-  private async assertModule(ctx: OrgContext, module: string): Promise<void> {
+  /**
+   * Everything a process says about its module must exist and fit: a wrong field name would
+   * otherwise surface only when an approver decides, and block the request for good.
+   */
+  private async assertDefinition(ctx: OrgContext, definition: Definition): Promise<void> {
     const reader = this.metadata?.(ctx);
     if (!reader?.getModuleProjection) return;
+    let fields: readonly FieldDefinition[];
     try {
-      await reader.getModuleProjection(module);
+      fields = (await reader.getModuleProjection(definition.module)).fields;
     } catch {
       throw new ValidationError({ module: ["Choose an existing module."] });
     }
+    const byName = new Map(fields.map((field) => [field.apiName, field]));
+    const errors: Record<string, string[]> = {};
+    if (definition.criteria.kind === "criteria")
+      for (const [index, leaf] of criteriaLeaves(definition.criteria.criteria).entries()) {
+        try {
+          validateCriteria(leaf, byName);
+        } catch {
+          errors[`criteria.${index}`] = [`The condition on "${leaf.field}" is not valid.`];
+        }
+      }
+    for (const [index, name] of definition.reviewFields.entries())
+      if (!byName.has(name)) errors[`reviewFields.${index}`] = ["Choose an existing field."];
+    for (const key of ["onApprove", "onReject"] as const) {
+      const updates = definition[key];
+      for (const [index, update] of updates.entries()) {
+        if (!byName.has(update.field)) errors[`${key}.${index}`] = ["Choose an existing field."];
+        else if (updates.findIndex((other) => other.field === update.field) !== index)
+          errors[`${key}.${index}`] = ["Each field can be updated once."];
+        else
+          try {
+            await reader.validateUpdate?.(definition.module, {
+              [update.field]: update.value as FieldValue,
+            });
+          } catch (error) {
+            if (!(error instanceof ValidationError)) throw error;
+            errors[`${key}.${index}`] = Object.values(error.fieldErrors).flat();
+          }
+      }
+    }
+    if (Object.keys(errors).length) throw new ValidationError(errors);
   }
 
-  /** Group steps must name existing groups of the organisation (MEP-1518). */
+  /** Every approver a step names must exist in the organisation (MEP-1518). */
   private async assertApproverRefs(
     tx: Transaction,
     orgId: string,
     steps: ApprovalProcess["steps"],
   ): Promise<void> {
     for (const [index, step] of steps.entries()) {
-      if (step.approvers.kind !== "groups") continue;
-      const refs = [...new Set(step.approvers.refs)];
+      const { kind } = step.approvers;
+      if (kind === "record_owner_manager") continue;
+      // The two membership roles are named, every other approver is an id.
+      const refs = [...new Set(step.approvers.refs)].filter(
+        (ref) => !(kind === "roles" && (ref === "admin" || ref === "member")),
+      );
       const valid = refs.filter(isUuid);
-      const found = valid.length
-        ? rowsOf(
-            await tx.execute(
-              sql`SELECT id FROM access_groups WHERE organization_id = ${orgId}
-                  AND id = ANY(${`{${valid.join(",")}}`}::uuid[])`,
-            ),
-          ).length
-        : 0;
+      const ids = sql`${`{${valid.join(",")}}`}::uuid[]`;
+      const source =
+        kind === "users"
+          ? sql`SELECT user_id FROM memberships WHERE organization_id = ${orgId} AND user_id = ANY(${ids})`
+          : kind === "roles"
+            ? sql`SELECT id FROM access_roles WHERE organization_id = ${orgId} AND id = ANY(${ids})`
+            : sql`SELECT id FROM access_groups WHERE organization_id = ${orgId} AND id = ANY(${ids})`;
+      const found = valid.length ? rowsOf(await tx.execute(source)).length : 0;
       if (found !== refs.length)
         throw new ValidationError({
-          [`steps.${index}.approvers.refs`]: ["Choose existing groups."],
+          [`steps.${index}.approvers.refs`]: [`Choose existing ${kind}.`],
         });
     }
   }
@@ -176,7 +240,7 @@ export class ProcessService {
   ): Promise<ApprovalProcess> {
     const input = parseInput(createProcessSchema, rawInput);
     this.shape(kind, input);
-    await this.assertModule(ctx, input.module);
+    await this.assertDefinition(ctx, input);
     try {
       return await withOrg(ctx, async (tx) => {
         await requireProcessAdmin(tx, ctx);
@@ -188,7 +252,7 @@ export class ProcessService {
                 VALUES (${ctx.orgId}, ${kind}, ${input.name}, ${input.module}, ${input.trigger},
                   ${JSON.stringify(input.criteria)}::jsonb, ${JSON.stringify(input.steps)}::jsonb,
                   ${JSON.stringify(input.reviewFields)}::jsonb, ${JSON.stringify(input.onApprove)}::jsonb,
-                  ${JSON.stringify(input.onReject)}::jsonb, false,
+                  ${JSON.stringify(input.onReject)}::jsonb, ${input.active},
                   (SELECT COALESCE(max(position) + 1, 0) FROM approval_processes
                     WHERE organization_id = ${ctx.orgId} AND kind = ${kind}),
                   ${ctx.userId}, ${ctx.userId})
@@ -212,7 +276,6 @@ export class ProcessService {
   ): Promise<ApprovalProcess> {
     if (!isUuid(id)) throw new NotFoundError();
     const input = parseInput(updateProcessSchema, rawInput);
-    if (input.module) await this.assertModule(ctx, input.module);
     try {
       return await withOrg(ctx, async (tx) => {
         await requireProcessAdmin(tx, ctx);
@@ -229,6 +292,10 @@ export class ProcessService {
           active: input.active ?? current.active,
         };
         this.shape(kind, next);
+        const definitionChanged =
+          input.module || input.criteria || input.reviewFields || input.onApprove || input.onReject;
+        if (definitionChanged || (next.active && !current.active))
+          await this.assertDefinition(ctx, next);
         if (input.steps || (next.active && !current.active))
           await this.assertApproverRefs(tx, ctx.orgId, next.steps);
         const row = rowsOf(
@@ -252,22 +319,30 @@ export class ProcessService {
     }
   }
 
+  /**
+   * Deletes a process. One that already decided requests is archived instead, so My Jobs and the
+   * history keep its name; one with open requests stays until they are decided or recalled.
+   */
   async remove(ctx: OrgContext, kind: ProcessKind, id: string): Promise<null> {
     if (!isUuid(id)) throw new NotFoundError();
-    try {
-      await withOrg(ctx, async (tx) => {
-        await requireProcessAdmin(tx, ctx);
-        const result = await tx.execute(
-          sql`DELETE FROM approval_processes
-              WHERE organization_id = ${ctx.orgId} AND kind = ${kind} AND id = ${id} RETURNING id`,
+    await withOrg(ctx, async (tx) => {
+      await requireProcessAdmin(tx, ctx);
+      const archived = await tx.execute(
+        sql`UPDATE approval_processes SET deleted_at = now(), active = false, updated_at = now(),
+              updated_by = ${ctx.userId}
+            WHERE organization_id = ${ctx.orgId} AND kind = ${kind} AND id = ${id}
+              AND deleted_at IS NULL RETURNING id`,
+      );
+      if (archived.rows.length === 0) throw new NotFoundError();
+      const open = await tx.execute(
+        sql`SELECT 1 FROM approval_requests WHERE organization_id = ${ctx.orgId}
+              AND process_id = ${id} AND status IN ${OPEN_SQL} LIMIT 1`,
+      );
+      if (open.rows.length > 0)
+        throw new ConflictError(
+          "This process has open requests. Decide or recall them first, or deactivate the process.",
         );
-        if (result.rows.length === 0) throw new NotFoundError();
-      });
-    } catch (error) {
-      if (pgCode(error) === "23503" || pgCode(error) === "23001")
-        throw new ConflictError("This process has requests. Deactivate it instead of deleting it.");
-      throw error;
-    }
+    });
     return null;
   }
 
@@ -284,7 +359,7 @@ export class ProcessService {
       const existing = rowsOf(
         await tx.execute(
           sql`SELECT id FROM approval_processes WHERE organization_id = ${ctx.orgId} AND kind = ${kind}
-              ORDER BY position, created_at, id FOR UPDATE`,
+              AND deleted_at IS NULL ORDER BY position, created_at, id FOR UPDATE`,
         ),
       ).map((row) => String(row.id));
       if (ids.some((id) => !existing.includes(id)))
@@ -298,7 +373,7 @@ export class ProcessService {
       }
       const result = await tx.execute(
         sql`SELECT * FROM approval_processes WHERE organization_id = ${ctx.orgId} AND kind = ${kind}
-            ORDER BY position, created_at, id`,
+              AND deleted_at IS NULL ORDER BY position, created_at, id`,
       );
       return rowsOf(result).map(mapProcess);
     });

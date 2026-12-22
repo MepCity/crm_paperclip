@@ -25,12 +25,17 @@ export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadat
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
-    writeObserver: combineWriteObservers(
-      getApprovals().writeObserver(ctx),
-      getJourneys().writeObserver(ctx),
-      portalContactDeleteObserver(ctx),
-    ),
+    writeObserver: recordWriteObserver(ctx),
   });
+}
+
+/** Everything that follows a user's record write, delete or restore. */
+export function recordWriteObserver(ctx: OrgContext) {
+  return combineWriteObservers(
+    getApprovals().writeObserver(ctx),
+    getJourneys().writeObserver(ctx),
+    portalContactDeleteObserver(ctx),
+  );
 }
 
 /** Read-only record history facade sharing the tenant's record state. */

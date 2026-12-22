@@ -27,9 +27,12 @@ export interface RecordWriteObserver {
    */
   afterWrite(event: RecordWriteEvent): Promise<void>;
   /**
-   * Runs after records are deleted.
+   * Runs after records are deleted, including the activities a parent delete removes and the
+   * duplicates a merge removes. A {@link WriteObserverFailure} undoes the delete.
    */
   afterDelete?(event: { module: string; ids: readonly string[] }): Promise<void>;
+  /** Runs after records come back from the recycle bin. */
+  afterRestore?(event: { module: string; ids: readonly string[] }): Promise<void>;
 }
 
 export function combineWriteObservers(
@@ -53,6 +56,9 @@ export function combineWriteObservers(
           await o.afterDelete(event);
         }
       }
+    },
+    async afterRestore(event) {
+      for (const o of active) await o.afterRestore?.(event);
     },
   };
 }

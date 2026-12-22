@@ -219,6 +219,8 @@ export function createFixtureRecordService(
   ModuleMetadataReader & {
     readonly attachmentLifecycle: ReturnType<typeof fixtureAttachmentLifecycle>;
     readonly history: RecordHistoryService;
+    /** The checks of an update that need no record, without writing (approval process setup). */
+    readonly validateUpdate: (module: string, input: RecordInput) => Promise<void>;
     readonly tags: TagService;
     readonly recycleBin: RecycleBinService;
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
@@ -774,6 +776,21 @@ export function createFixtureRecordService(
       }
     }
   };
+  /** Tells the observer what a commit removed; a fail-closed refusal undoes that commit. */
+  const publishDeletes = async (
+    deletions: readonly { module: string; ids: readonly string[] }[],
+    commit: ObservedCommit,
+  ) => {
+    for (const deletion of deletions) {
+      if (!observer?.afterDelete || deletion.ids.length === 0) continue;
+      try {
+        await observer.afterDelete(deletion);
+      } catch (error) {
+        if (isWriteObserverFailure(error)) rollback(commit);
+        throw error;
+      }
+    }
+  };
   /** Activities the parent delete cascade removes with `roots` (activity-hooks.ts). */
   const cascadeChildren = (module: string, roots: readonly RecordData[]) => {
     const result = new Map<string, RecordData[]>();
@@ -1050,7 +1067,9 @@ export function createFixtureRecordService(
                 }
               : portalActor
                 ? { id: portalActor.identityId, name: options?.actorName ?? "Portal user" }
-                : { id: ctx.userId, name: options?.actorName ?? ctx.userId },
+                : options?.source === "automation"
+                  ? { id: "system", name: "System" }
+                  : { id: ctx.userId, name: options?.actorName ?? ctx.userId },
         source:
           options?.actor?.kind === "webform"
             ? ("webform" as const)
@@ -1130,6 +1149,9 @@ export function createFixtureRecordService(
     ...recycleDependencies,
     atomic,
     access: accessFor,
+    async afterRestore(restored) {
+      for (const [module, ids] of restored) await observer?.afterRestore?.({ module, ids });
+    },
     async validateOwners(records) {
       const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
       for (const record of records) {
@@ -1404,6 +1426,7 @@ export function createFixtureRecordService(
         return copy(resolveRead(module, recordFor(module, master.id)));
       },
     );
+    await publishDeletes([{ module, ids }], commit);
     await publishWrites([{ module, kind: "edit", record: merged, previous }], commit);
     return merged;
   };
@@ -1553,8 +1576,9 @@ export function createFixtureRecordService(
       await validateOwner(normalized);
       await assertReferencesReadable(module, normalized);
     }
-    // The approval lock covers the converted lead and every reused record (MEP-1518).
-    await assertUnlocked("Leads", [leadId], "update");
+    // The approval lock covers the converted lead and every reused record (MEP-1518). Converting
+    // ends the lead, so it needs the delete lock: an approver may edit it, not convert it.
+    await assertUnlocked("Leads", [leadId], "delete");
     for (const [module, target] of targets)
       if (target && "reuseId" in target) await assertUnlocked(module, [target.reuseId], "update");
     const observed: ObservedWrite[] = [];
@@ -1775,6 +1799,7 @@ export function createFixtureRecordService(
     ModuleMetadataReader & {
       attachmentLifecycle: typeof attachmentLifecycle;
       history: RecordHistoryService;
+      validateUpdate: (module: string, input: RecordInput) => Promise<void>;
       tags: TagService;
       recycleBin: RecycleBinService;
       portalSelect: typeof portalSelect;
@@ -2325,6 +2350,13 @@ export function createFixtureRecordService(
       const viewer = await accessFor();
       return viewer ? viewer.project(module, updatedRecord) : updatedRecord;
     },
+    async validateUpdate(module: string, input: RecordInput) {
+      const bundle = bundleFor(module);
+      const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
+      validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
+      validateReferences(module, normalized);
+      await validateOwner(normalized);
+    },
     async massUpdate(module, ids, input) {
       assertWebformCanMutate();
       if (isCadenceActor || isJourneyActor)
@@ -2404,7 +2436,11 @@ export function createFixtureRecordService(
       await assertUnlocked(module, [...new Set(ids)], "delete");
       await assertCascadeDeletable(module, records);
       const operationId = randomUUID();
-      atomic({ module, mechanism: "delete", operationId }, () => {
+      const cascaded = [...cascadeChildren(module, records)].map(([childModule, children]) => ({
+        module: childModule,
+        ids: children.map((child) => child.id),
+      }));
+      const { commit } = observedAtomic({ module, mechanism: "delete", operationId }, () => {
         // Re-check the children's write lock after the asynchronous checks, without yielding.
         for (const children of cascadeChildren(module, records).values())
           for (const child of children) assertWritable(child, "delete");
@@ -2419,7 +2455,7 @@ export function createFixtureRecordService(
           });
         }
       });
-      await observer?.afterDelete?.({ module, ids: [...new Set(ids)] });
+      await publishDeletes([{ module, ids: [...new Set(ids)] }, ...cascaded], commit);
     },
   };
   const bound = schema ? schemaRecordService(ctx, service, schema) : service;

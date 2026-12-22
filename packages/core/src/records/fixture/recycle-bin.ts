@@ -27,6 +27,8 @@ interface Dependencies {
   validateOwners: (records: readonly RecordData[]) => Promise<void>;
   /** Access decisions of ADR 0017 §7.3; `undefined` = system actor (legacy admin rule). */
   access?: () => Promise<RecordAccessChecker | undefined>;
+  /** Announces the records a restore brought back. */
+  afterRestore?: (restored: ReadonlyMap<string, readonly string[]>) => Promise<void>;
 }
 
 /** Move canonical rows into the deleted partition; the manifest contains references only. */
@@ -216,6 +218,10 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       );
       // Membership resolution can yield. Re-resolve visibility, expiry and graph at commit.
       const current = selection(ids);
+      const restoredIds = new Map<string, string[]>();
+      for (const manifest of current)
+        for (const ref of manifest.graph)
+          restoredIds.set(ref.module, [...(restoredIds.get(ref.module) ?? []), ref.id]);
       atomic({ module: current[0]?.entry.module ?? "", mechanism: "restore" }, () => {
         const restored: { module: string; record: RecordData }[] = [];
         for (const manifest of current) {
@@ -278,6 +284,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         }
         for (const manifest of current) manifests().delete(manifest.entry.id);
       });
+      await deps.afterRestore?.(restoredIds);
     },
     async purge(ids) {
       await refresh();

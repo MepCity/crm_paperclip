@@ -31,6 +31,19 @@ function sameValue(actual: unknown, expected: unknown): boolean {
   return text(actual).toLowerCase() === text(expected).toLowerCase();
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A condition with a calendar day compares a date-time by its day, like the list filters do. */
+function comparable(actual: unknown, expected: unknown): unknown {
+  const days = Array.isArray(expected) ? expected : [expected];
+  return typeof actual === "string" &&
+    /^\d{4}-\d{2}-\d{2}T/.test(actual) &&
+    days.length > 0 &&
+    days.every((day) => typeof day === "string" && DATE_ONLY.test(day))
+    ? actual.slice(0, 10)
+    : actual;
+}
+
 function compareNumbers(actual: unknown, expected: unknown): number | null {
   const a = typeof actual === "number" ? actual : Number(text(actual));
   const b = typeof expected === "number" ? expected : Number(text(expected));
@@ -44,8 +57,8 @@ function compareNumbers(actual: unknown, expected: unknown): number | null {
 }
 
 function leaf(fields: Fields, node: Extract<Criteria, { field: string }>): boolean {
-  const actual = fields[node.field];
   const expected = node.value;
+  const actual = comparable(fields[node.field], expected);
   if (typeof expected === "object" && expected !== null && !Array.isArray(expected)) {
     // Date tokens are not evaluated by the approval engine; they never match.
     return false;

@@ -28,7 +28,10 @@ export type ActionKind =
   | "rejected"
   | "delegated"
   | "recalled"
-  | "auto_approved";
+  | "auto_approved"
+  | "record_deleted"
+  | "record_restored"
+  | "record_converted";
 
 const scalar = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]);
 
@@ -103,7 +106,10 @@ const processShape = {
   onReject: z.array(fieldUpdateSchema).max(20).default([]),
 };
 
-export const createProcessSchema = z.object(processShape);
+export const createProcessSchema = z.object({
+  ...processShape,
+  active: z.boolean().default(false),
+});
 /** No defaults here: an omitted field must keep its stored value. */
 export const updateProcessSchema = z.object({
   name: processShape.name.optional(),
