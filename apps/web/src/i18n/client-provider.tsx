@@ -45,9 +45,15 @@ export function useUiLanguage() {
   return useContext(LanguageContext);
 }
 
-/** Safe shared wrapper, including English ICU fallback under the English plural rules. */
+/**
+ * Safe shared wrapper, including English ICU fallback under the English plural rules.
+ * The function keeps its identity until the language changes: effects and memos depend on it,
+ * and a new function per render made them run again after every answer they caused.
+ */
 export function useUiTranslations() {
   const language = useUiLanguage();
-  const translate = useMemo(() => translator(language), [language]);
-  return (key: MessageKey, values?: MessageValues) => translate(key, values);
+  return useMemo(() => {
+    const translate = translator(language);
+    return (key: MessageKey, values?: MessageValues) => translate(key, values);
+  }, [language]);
 }
