@@ -1,5 +1,6 @@
 "use client";
 
+import { containsText } from "@crm/core/text";
 import "./chat.css";
 
 import { type SVGProps, useCallback, useEffect, useRef, useState } from "react";
@@ -171,44 +172,39 @@ export function ChatPanel({
   const contacts =
     contactCategory === "frequents" ? dataSource.frequentContacts : dataSource.recentContacts;
 
-  const needle = searchText.trim().toLowerCase();
+  const needle = searchText.trim();
 
   // Chats rows
   const chatRows = dataSource.conversations
     .filter((c: ChatConversation) => destination === "chats" && c.kind !== "channel")
-    .filter((c) => !needle || c.title.toLowerCase().includes(needle));
+    .filter((c) => !needle || containsText(c.title, needle));
   const unreadChatRows = chatRows.filter((c) => c.unreadCount > 0);
 
   // Contacts rows
   const visibleContacts = contacts.filter(
-    (c) =>
-      !needle ||
-      c.name.toLowerCase().includes(needle) ||
-      (c.email ?? "").toLowerCase().includes(needle),
+    (c) => !needle || containsText(c.name, needle) || containsText(c.email ?? "", needle),
   );
 
   // Pinned rows
   const pinnedRows = dataSource.conversations
     .filter((c: ChatConversation) => Boolean(c.pinned))
-    .filter((c) => !needle || c.title.toLowerCase().includes(needle));
+    .filter((c) => !needle || containsText(c.title, needle));
   const unreadPinnedRows = pinnedRows.filter((c) => c.unreadCount > 0);
 
   // Channel rows
   const myChannels = dataSource.conversations
     .filter((c: ChatConversation) => c.kind === "channel" && c.isMember !== false)
-    .filter((c) => !needle || c.title.toLowerCase().includes(needle));
+    .filter((c) => !needle || containsText(c.title, needle));
   const browseChannels = dataSource.conversations
     .filter(
       (c: ChatConversation) => c.kind === "channel" && !c.isMember && c.visibility === "public",
     )
-    .filter((c) => !needle || c.title.toLowerCase().includes(needle));
+    .filter((c) => !needle || containsText(c.title, needle));
 
   // Thread rows
   const threadItems = dataSource.threads.filter(
     (th) =>
-      !needle ||
-      th.body.toLowerCase().includes(needle) ||
-      (th.conversationTitle ?? "").toLowerCase().includes(needle),
+      !needle || containsText(th.body, needle) || containsText(th.conversationTitle ?? "", needle),
   );
   const unreadThreads = threadItems.filter((th) => th.unread);
 
