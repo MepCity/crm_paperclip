@@ -60,9 +60,9 @@ describe("LeadConvertScreen", () => {
 
   it("links the conversion mapping to its settings page", async () => {
     await renderScreen();
-    expect(
-      screen.getByRole("link", { name: "Lead Conversion Mapping" }).getAttribute("href"),
-    ).toBe(`/crm/${ctx.orgSlug}/settings/modules/Leads/conversion-mapping`);
+    expect(screen.getByRole("link", { name: "Lead Conversion Mapping" }).getAttribute("href")).toBe(
+      `/crm/${ctx.orgSlug}/settings/modules/Leads/conversion-mapping`,
+    );
   });
 
   it("offers no mapping link to a member who may not customise modules", async () => {

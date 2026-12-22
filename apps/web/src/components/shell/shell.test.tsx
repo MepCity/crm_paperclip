@@ -1,17 +1,17 @@
-import { cleanup, render, screen, waitFor, within, act } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { AppShell } from "./app-shell";
 import { isNavLinkActive, type NavConfig, navLinkIconClassName, shellNav } from "./nav";
 import { Navigation } from "./navigation";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { PageHeader } from "./page-header";
 import { PageTitle } from "./page-title";
-import { hydrateRoot } from "react-dom/client";
-import { renderToString } from "react-dom/server";
-import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { SettingsNavigation } from "./settings-navigation";
 import { UserMenu } from "./user-menu";
 

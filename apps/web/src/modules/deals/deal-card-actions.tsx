@@ -7,7 +7,11 @@ import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
-import { ACTIVITY_ADD_NEW_ENTRIES, type ActivityModule, openActivityCreate } from "../activity-add-new";
+import {
+  ACTIVITY_ADD_NEW_ENTRIES,
+  type ActivityModule,
+  openActivityCreate,
+} from "../activity-add-new";
 
 /** The task and add-activity buttons in the corner of a deal card; both open the create form. */
 export function DealCardActions({ orgSlug, deal }: { orgSlug: string; deal: RecordData }) {
