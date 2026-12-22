@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { Check, ChevronDown, HelpCircle, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,6 +20,7 @@ interface JourneysListScreenProps {
 
 export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const router = useRouter();
 
   const [journeys, setJourneys] = useState<JourneySummary[]>([]);
@@ -112,20 +115,7 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
     }
   };
 
-  const formatDate = (isoString: string) => {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return isoString;
-    }
-  };
+  const formatDate = (isoString: string) => formatDateTime(isoString, orgFormat);
 
   return (
     <div className="flex flex-col w-full">

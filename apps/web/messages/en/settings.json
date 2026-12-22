@@ -9,6 +9,7 @@
   "dateFormat": "Date Format",
   "timeFormat": "Time Format",
   "timeZone": "Time Zone",
+  "organizationTimeZone": "Organization time zone: {zone}",
   "distanceUnit": "Preferred Unit for Distance",
   "numberFormat": "Number Format",
   "labels": {

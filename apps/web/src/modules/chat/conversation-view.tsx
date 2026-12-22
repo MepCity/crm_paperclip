@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormat } from "@/lib/format-context";
+import { type FormatOptions, formatTime } from "@crm/core/format";
 import {
   Fragment,
   type KeyboardEvent,
@@ -40,16 +42,8 @@ export function Avatar({ name, presence }: { name: string; presence?: ShownPrese
   );
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-const dateFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-export function formatMessageTime(iso: string): string {
-  return timeFormat.format(new Date(iso));
+export function MessageTime({ iso }: { iso: string }) {
+  return formatTime(iso, useFormat());
 }
 
 function MessageText({ body }: { body: string }) {
@@ -147,7 +141,7 @@ function MessageRow({
         <div className="chat-message-meta">
           <span className="chat-message-author">{own ? t("chat.you") : message.authorName}</span>
           <time className="chat-message-time" dateTime={message.createdAt}>
-            {formatMessageTime(message.createdAt)}
+            <MessageTime iso={message.createdAt} />
           </time>
         </div>
       )}
@@ -205,7 +199,7 @@ function MessageRow({
           <span>{t("chat.repliesCount", { count: message.replyCount ?? 0 })}</span>
           {message.lastReplyAt && (
             <span className="text-text-muted font-normal">
-              ({formatMessageTime(message.lastReplyAt)})
+              (<MessageTime iso={message.lastReplyAt} />)
             </span>
           )}
         </button>
@@ -325,11 +319,21 @@ function MessageRow({
   );
 }
 
-function dayLabel(iso: string, t: ReturnType<typeof useUiTranslations>): string {
-  const diff = dayDiff(iso);
+function dayLabel(
+  iso: string,
+  t: ReturnType<typeof useUiTranslations>,
+  format: FormatOptions,
+): string {
+  const diff = dayDiff(iso, format.timeZone);
   if (diff === 0) return t("chat.today");
   if (diff === 1) return t("chat.yesterday");
-  return dateFormat.format(new Date(iso));
+  return new Intl.DateTimeFormat(format.language ?? format.locale, {
+    timeZone: format.timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(iso));
 }
 
 export interface ConversationViewProps {
@@ -351,6 +355,7 @@ export function ConversationView({
   onBack,
 }: ConversationViewProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const prevHeightRef = useRef<number | null>(null);
@@ -427,8 +432,8 @@ export function ConversationView({
     let lastAuthor = "";
     let lastTime = 0;
     for (const message of messages) {
-      const day = dayKey(message.createdAt);
-      const separator = day !== lastDay ? dayLabel(message.createdAt, t) : undefined;
+      const day = dayKey(message.createdAt, orgFormat.timeZone);
+      const separator = day !== lastDay ? dayLabel(message.createdAt, t, orgFormat) : undefined;
       const time = new Date(message.createdAt).getTime();
       const showAuthor =
         Boolean(separator) || message.authorId !== lastAuthor || time - lastTime > 5 * 60_000;

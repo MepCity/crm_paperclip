@@ -5,6 +5,7 @@ import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { Link } from "@/components/ui/link";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
+import { useDayOnly } from "./all-day-context";
 import { useNumericDates } from "./numeric-dates-context";
 
 export interface FieldValueViewProps {
@@ -27,6 +28,7 @@ export function FieldValueView({
 }: FieldValueViewProps) {
   const contextOrgSlug = useOptionalOrgSlug();
   const numericDates = useNumericDates();
+  const dateOnly = useDayOnly(field);
   const effectiveOrgSlug = orgSlug ?? contextOrgSlug ?? undefined;
 
   if (isFieldValueEmpty(field, value)) {
@@ -39,6 +41,7 @@ export function FieldValueView({
     linkWebsite: true,
     orgSlug: effectiveOrgSlug,
     numericDates,
+    dateOnly,
   });
 
   if (rendered.kind === "empty") {

@@ -3,6 +3,7 @@
 import { NotFoundError } from "@crm/core/errors";
 import type { RecordId } from "@crm/core/records";
 import { useMemo } from "react";
+import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { useModule, useRecord, useUsers } from "@/lib/api/client/hooks";
@@ -67,7 +68,7 @@ export function RecordPrintScreen({
   return (
     <div className="print-page" data-print-kind="record">
       <PrintToolbar title={title} moduleLabel={definition.singularLabel} />
-      {sections.map((section) => (
+      <AllDayProvider value={record.fields.All_day === true}>{sections.map((section) => (
         <section key={section.title} className="print-page__section">
           <h2 className="print-page__section-title">{section.title}</h2>
           <dl className="print-page__fields">
@@ -92,7 +93,7 @@ export function RecordPrintScreen({
             ))}
           </dl>
         </section>
-      ))}
+      ))}</AllDayProvider>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -57,6 +59,7 @@ function draftOf(view: RecordAttributionView | null): ManualAttributionBody {
 
 export function AdAttributionCardBody({ module, recordId }: AdAttributionCardBodyProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const orgSlug = useOrgSlug();
   const queryClient = useQueryClient();
   const supported = isAdAttributionModule(module);
@@ -163,7 +166,7 @@ export function AdAttributionCardBody({ module, recordId }: AdAttributionCardBod
       t("modules.adAttribution.fields.source"),
       t(`modules.adAttribution.sources.${view.source}`),
     ],
-    ["modifiedTime", t("modules.adAttribution.fields.modifiedTime"), formatTime(view.modifiedTime)],
+    ["modifiedTime", t("modules.adAttribution.fields.modifiedTime"), formatDateTime(view.modifiedTime, orgFormat)],
   ];
 
   return (
@@ -181,18 +184,6 @@ export function AdAttributionCardBody({ module, recordId }: AdAttributionCardBod
       </dl>
     </div>
   );
-}
-
-function formatTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function AttributionForm({

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Composer } from "./composer";
-import { formatMessageTime } from "./conversation-view";
+import { MessageTime } from "./conversation-view";
 import type { ChatDataSource, ChatMessageView } from "./data";
 
 export interface ThreadPaneProps {
@@ -58,7 +58,7 @@ export function ThreadPane({ rootMessage, dataSource, conversationId, onClose }:
           <div className="flex items-center justify-between text-xs mb-1">
             <span className="font-semibold text-text">{rootMessage.authorName}</span>
             <span className="text-text-muted text-[11px]">
-              {formatMessageTime(rootMessage.createdAt)}
+              <MessageTime iso={rootMessage.createdAt} />
             </span>
           </div>
           <p className="text-xs text-text">{rootMessage.body}</p>
@@ -89,7 +89,7 @@ export function ThreadPane({ rootMessage, dataSource, conversationId, onClose }:
                   <span className="font-semibold text-text">
                     {own ? t("chat.you") : reply.authorName}
                   </span>
-                  <span className="text-text-muted">{formatMessageTime(reply.createdAt)}</span>
+                  <span className="text-text-muted"><MessageTime iso={reply.createdAt} /></span>
                 </div>
                 <p className="text-xs text-text">{reply.body}</p>
               </div>

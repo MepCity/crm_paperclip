@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
-import { type ExportHistoryProps, formatTime, reasonMessage, TRANSFER_MODULES } from "./types";
+import { type ExportHistoryProps, reasonMessage, TRANSFER_MODULES } from "./types";
 
 export function ExportHistory({
   jobs,
@@ -24,7 +26,7 @@ export function ExportHistory({
   moduleLabel,
 }: ExportHistoryProps) {
   const t = useUiTranslations();
-  const locale = useUiLanguage() === "tr" ? "tr-TR" : "en-US";
+  const orgFormat = useFormat();
   const [module, setModule] = useState<string>("all");
   if (loading) return <Skeleton variant="block" />;
 
@@ -62,7 +64,7 @@ export function ExportHistory({
               <TableCell>{moduleLabel(j.module)}</TableCell>
               <TableCell>{j.scope}</TableCell>
               <TableCell>{j.createdBy.name}</TableCell>
-              <TableCell>{formatTime(j.createdAt, locale)}</TableCell>
+              <TableCell>{formatDateTime(j.createdAt, orgFormat)}</TableCell>
               <TableCell>{j.rowCount}</TableCell>
               <TableCell>
                 <Badge variant={j.status === "completed" ? "success" : "danger"}>

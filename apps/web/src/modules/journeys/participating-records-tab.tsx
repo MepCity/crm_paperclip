@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { Clock, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +32,8 @@ export function ParticipatingRecordsTab({
   transitions,
 }: ParticipatingRecordsTabProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
+  const { timeZone } = orgFormat;
 
   const [instances, setInstances] = useState<JourneyInstanceSummary[]>([]);
   const [total, setTotal] = useState(0);
@@ -59,8 +63,9 @@ export function ParticipatingRecordsTab({
       let enteredAfter: string | undefined;
       const now = new Date();
       if (entryDateFilter === "today") {
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        enteredAfter = startOfToday.toISOString();
+        enteredAfter = new Date(
+          startOfZonedDay(zonedDay(now, timeZone), timeZone),
+        ).toISOString();
       } else if (entryDateFilter === "7d") {
         enteredAfter = new Date(now.getTime() - 7 * 86400000).toISOString();
       } else if (entryDateFilter === "30d") {
@@ -87,7 +92,7 @@ export function ParticipatingRecordsTab({
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, journeyId, stateFilter, statusFilter, entryDateFilter, deadlineFilter]);
+  }, [orgSlug, journeyId, stateFilter, statusFilter, entryDateFilter, deadlineFilter, timeZone]);
 
   useEffect(() => {
     loadInstances();
@@ -108,21 +113,8 @@ export function ParticipatingRecordsTab({
     }
   };
 
-  const formatDate = (isoString: string | null) => {
-    if (!isoString) return "-";
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return isoString;
-    }
-  };
+  const formatDate = (isoString: string | null) =>
+    isoString ? formatDateTime(isoString, orgFormat) : "-";
 
   const getStateName = (stateId: string) => {
     return states.find((s) => s.id === stateId)?.name ?? stateId;

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +19,6 @@ import { useUtilityLabel } from "@/i18n/utility-labels";
 import { ImportDetails } from "./import-details";
 import {
   displayStatus,
-  formatTime,
   IMPORT_STATUS_KEYS,
   type ImportHistoryProps,
   type ImportJob,
@@ -43,7 +44,7 @@ export function ImportHistory({
 }: ImportHistoryProps) {
   const copy = useUtilityLabel();
   const t = useUiTranslations();
-  const locale = useUiLanguage() === "tr" ? "tr-TR" : "en-US";
+  const orgFormat = useFormat();
   const [tab, setTab] = useState("history");
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
@@ -119,7 +120,7 @@ export function ImportHistory({
                     <TableCell>{moduleLabel(j.module)}</TableCell>
                     <TableCell>{j.fileName}</TableCell>
                     <TableCell>{j.createdBy.name}</TableCell>
-                    <TableCell>{formatTime(j.createdAt, locale)}</TableCell>
+                    <TableCell>{formatDateTime(j.createdAt, orgFormat)}</TableCell>
                     <TableCell>{j.counts.created}</TableCell>
                     <TableCell>{j.counts.updated}</TableCell>
                     <TableCell>{j.counts.skipped}</TableCell>

@@ -1,5 +1,6 @@
 "use client";
 
+import { timelinePeriod } from "@/lib/api/wire/timelines";
 import type { FormatOptions } from "@crm/core/format";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -38,30 +39,19 @@ const NO_FILTER: TimelineHistoryFilterValue = {
   sourceIds: [],
 };
 
-function startOfDay(now: Date, daysBack: number): number {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack).getTime();
-}
-
-function inTimeRange(at: string, time: TimelineTimePreset, now: Date): boolean {
-  const t = new Date(at).getTime();
-  switch (time) {
-    case "today":
-      return t >= startOfDay(now, 0);
-    case "yesterday":
-      return t >= startOfDay(now, 1) && t < startOfDay(now, 0);
-    case "last7":
-      return t >= startOfDay(now, 7);
-    case "last30":
-      return t >= startOfDay(now, 30);
-    default:
-      return true;
-  }
+/** The same day windows as the server filter (`timelinePeriod`), in the reader's zone. */
+function inTimeRange(at: string, time: TimelineTimePreset, now: Date, timeZone: string): boolean {
+  if (time === "any") return true;
+  const { from, to } = timelinePeriod(time, now, timeZone);
+  const instant = Date.parse(at);
+  return instant >= Date.parse(from) && instant < Date.parse(to);
 }
 
 /** Events without a module id (record field changes) are hidden once a Modules filter is applied. */
 export function filterTimelineEvents(
   events: readonly TimelineEvent[],
   filter: TimelineHistoryFilterValue,
+  timeZone: string,
   now: Date = new Date(),
 ): TimelineEvent[] {
   return events.filter(
@@ -69,7 +59,7 @@ export function filterTimelineEvents(
       (filter.moduleIds.length === 0 ||
         (event.moduleId !== undefined && filter.moduleIds.includes(event.moduleId))) &&
       (filter.userId === null || event.actorId === filter.userId) &&
-      inTimeRange(event.at, filter.time, now),
+      inTimeRange(event.at, filter.time, now, timeZone),
   );
 }
 
@@ -94,8 +84,8 @@ export function TimelineHistory({
   const t = useUiTranslations();
   const [applied, setApplied] = useState<TimelineHistoryFilterValue>(NO_FILTER);
   const visibleEvents = useMemo(
-    () => (serverFiltered ? events : filterTimelineEvents(events, applied)),
-    [events, applied, serverFiltered],
+    () => (serverFiltered ? events : filterTimelineEvents(events, applied, format.timeZone)),
+    [events, applied, serverFiltered, format.timeZone],
   );
   const [filterExpanded, setFilterExpanded] = useState(initialFilterExpanded);
   return (

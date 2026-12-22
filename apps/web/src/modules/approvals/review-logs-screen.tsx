@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormat } from "@/lib/format-context";
+import { addDays, formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/components/ui/link";
 import { fetchHistory, fetchHistoryMeta } from "./api";
@@ -28,6 +30,8 @@ const TIME_RANGES = [
 ];
 
 export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
+  const orgFormat = useFormat();
+  const { timeZone } = orgFormat;
   const [meta, setMeta] = useState<HistoryMeta>({
     types: ["approval", "review"],
     actions: [],
@@ -59,13 +63,17 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
     const calculateDates = (rangeId: string) => {
       if (!rangeId) return { from: undefined, to: undefined };
       const now = new Date();
+      const dayStart = (days: number) =>
+        new Date(
+          startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone),
+        ).toISOString();
       if (rangeId === "today") {
-        const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+        const from = dayStart(0);
         return { from, to: now.toISOString() };
       }
       if (rangeId === "yesterday") {
-        const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toISOString();
-        const to = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+        const from = dayStart(-1);
+        const to = dayStart(0);
         return { from, to };
       }
       if (rangeId === "last7") {
@@ -98,7 +106,7 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, timeFilter, moduleFilter, userFilter, actionFilter]);
+  }, [orgSlug, timeFilter, moduleFilter, userFilter, actionFilter, timeZone]);
 
   useEffect(() => {
     loadHistory();
@@ -257,7 +265,7 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
                     </td>
                     <td className="px-4 py-3 text-text-muted">{item.actor?.name ?? "Sistem"}</td>
                     <td className="px-4 py-3 text-text-muted">
-                      {new Date(item.actedAt).toLocaleString("tr-TR")}
+                      {formatDateTime(item.actedAt, orgFormat)}
                     </td>
                     <td className="px-4 py-3 text-text-muted italic">{item.comment || "-"}</td>
                   </tr>

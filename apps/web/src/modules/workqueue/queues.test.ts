@@ -76,6 +76,7 @@ describe("workqueue read model", () => {
           orgName: "Activity queue test",
           userId: "queue-user",
           role: "admin",
+          timeZone: "UTC",
         },
         { now: () => now, listMemberIds: async () => ["queue-user", "other-user"] },
       );

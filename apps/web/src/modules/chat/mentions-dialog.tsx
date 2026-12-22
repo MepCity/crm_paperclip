@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDate } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -47,6 +49,7 @@ export function MentionsDialog({
   onGoToMessage,
 }: MentionsDialogProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
   const [hideBroadcast, setHideBroadcast] = useState(false);
 
@@ -144,7 +147,7 @@ export function MentionsDialog({
                 >
                   <div className="flex items-center justify-between mb-1 text-xs">
                     <span className="font-semibold text-text">{m.authorName}</span>
-                    <span className="text-text-muted text-[11px]">{m.createdAt.slice(0, 10)}</span>
+                    <span className="text-text-muted text-[11px]">{formatDate(m.createdAt, orgFormat)}</span>
                   </div>
                   {m.conversationTitle && (
                     <div className="text-[11px] text-text-muted mb-1.5">{m.conversationTitle}</div>

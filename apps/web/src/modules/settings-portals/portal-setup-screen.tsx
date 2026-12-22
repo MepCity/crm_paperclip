@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { Edit, ExternalLink, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +53,7 @@ interface PortalSetupScreenProps {
 
 export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -528,7 +531,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
                           </Badge>
                         </td>
                         <td className="px-4 py-3 text-muted-foreground text-xs">
-                          {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "—"}
+                          {u.lastLoginAt ? formatDateTime(u.lastLoginAt, orgFormat) : "—"}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
@@ -629,7 +632,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
                         {evt.identityId ?? "—"}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground text-xs">
-                        {new Date(evt.at).toLocaleString()}
+                        {formatDateTime(evt.at, orgFormat)}
                       </td>
                     </tr>
                   ))

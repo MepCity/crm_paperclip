@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
@@ -22,6 +24,7 @@ export function isJourneySupported(module: string): boolean {
 
 export function JourneysCardBody({ module, recordId }: JourneysCardBodyProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const orgSlug = useOrgSlug();
 
   const isSupported = isJourneySupported(module);
@@ -69,20 +72,7 @@ export function JourneysCardBody({ module, recordId }: JourneysCardBodyProps) {
     );
   }
 
-  const formatDate = (isoString: string) => {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return isoString;
-    }
-  };
+  const formatDate = (isoString: string) => formatDateTime(isoString, orgFormat);
 
   return (
     <div className="overflow-x-auto py-1" data-testid="journeys-related-table">

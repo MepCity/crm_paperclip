@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormat } from "@/lib/format-context";
+import { type FormatOptions, formatDate } from "@crm/core/format";
 import { supportsAttachmentCard } from "@crm/core/attachments/modules";
 import type { ModuleApiName } from "@crm/core/records";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,13 +47,7 @@ function attachmentsPath(module: string, id: string, attachmentId?: string): str
   return attachmentId ? `${base}/${encodeURIComponent(attachmentId)}` : base;
 }
 
-function formatDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-function toRow(item: WireAttachment): AttachmentRow {
+function toRow(item: WireAttachment, format: FormatOptions): AttachmentRow {
   return {
     id: item.id,
     fileName: item.File_Name,
@@ -59,7 +55,7 @@ function toRow(item: WireAttachment): AttachmentRow {
     type: item.$type,
     ...(item.$type === "link" && item.$link_url ? { linkUrl: item.$link_url } : {}),
     attachedBy: item.Created_By?.name ?? "",
-    createdTime: formatDate(item.Created_Time),
+    createdTime: formatDate(item.Created_Time, format),
   };
 }
 
@@ -95,6 +91,7 @@ export function useAttachments(
   options: { enabled?: boolean } = {},
 ): UseAttachments {
   const orgSlug = useOrgSlug();
+  const format = useFormat();
   const queryClient = useQueryClient();
   const key = attachmentsKey(orgSlug, parentModule, parentId);
   // Pages load on demand (the card's "Show more"); never the whole list up front.
@@ -198,7 +195,7 @@ export function useAttachments(
     [orgSlug, parentModule, parentId, refresh],
   );
 
-  const rows = useMemo(() => loaded.map(toRow), [loaded]);
+  const rows = useMemo(() => loaded.map((item) => toRow(item, format)), [loaded, format]);
   return {
     rows,
     loading: query.isLoading,

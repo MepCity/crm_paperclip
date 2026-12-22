@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDate } from "@crm/core/format";
+import { useFormat } from "@/lib/format-context";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -29,6 +31,7 @@ export function AdvancedSearchDialog({
   onSelectResult,
 }: AdvancedSearchDialogProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const [q, setQ] = useState("");
   const [fromUser, setFromUser] = useState("");
   const [inConversation, setInConversation] = useState("");
@@ -408,7 +411,7 @@ export function AdvancedSearchDialog({
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="font-semibold text-text">{m.authorName}</span>
                         <span className="text-text-muted text-[11px]">
-                          {m.createdAt.slice(0, 10)}
+                          {formatDate(m.createdAt, orgFormat)}
                         </span>
                       </div>
                       {m.conversationTitle && (

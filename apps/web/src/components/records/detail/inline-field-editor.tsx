@@ -7,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import { FieldInput, type OwnerOption } from "../form/field-input";
 import { formPayload } from "../form/form-model";
 import { validateRecordForm } from "../form/form-validation";
+import { useDayOnly } from "./all-day-context";
 import { useInlineEdit } from "./inline-edit-context";
 import "./inline-field-editor.css";
 
@@ -50,6 +51,7 @@ export function InlineFieldEditor({
       ? (id: string, module?: string) => recordPath(module ?? lookupModule, id)
       : undefined);
   const [draft, setDraft] = useState(value);
+  const dateOnly = useDayOnly(field);
   const [error, setError] = useState(initialError);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
@@ -157,6 +159,7 @@ export function InlineFieldEditor({
           defaultOpen={field.dataType === "picklist"}
           errorMessage={error}
           disabled={busy}
+          dateOnly={dateOnly}
           lookupRecordHref={effectiveLookupHref}
           lookupOwnerNames={effectiveOwnerNames}
         />

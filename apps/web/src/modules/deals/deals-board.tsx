@@ -1,7 +1,7 @@
 "use client";
 
 import { ValidationError } from "@crm/core/errors";
-import { type FormatOptions, formatCurrency, formatNumber } from "@crm/core/format";
+import { type FormatOptions, formatCurrency, formatNumber, formatNumericDate, zonedDay } from "@crm/core/format";
 import type { FieldDefinition, ListQuery, ModuleMetadata, RecordData } from "@crm/core/records";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -45,17 +45,6 @@ export function buildOptimisticDealCard(card: BoardCard, targetColumn: BoardColu
   };
 }
 
-export function formatClosingDate(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (match) {
-    const [, y, m, d] = match;
-    return `${d}.${m}.${y}`;
-  }
-  return trimmed;
-}
-
 /** Stored values of the terminal stages (Closed Won, Closed Lost, Closed Lost to Competition). */
 function closedStageKeys(
   options: readonly { storedValue: string; stage?: { category?: string } }[],
@@ -63,20 +52,16 @@ function closedStageKeys(
   return new Set(options.filter((o) => o.stage?.category !== "Open").map((o) => o.storedValue));
 }
 
-function localIsoDate(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-/** Open stage = not a terminal stage; a Closing Date before `now` (local day) is overdue. */
+/** Open stage = not a terminal stage; a Closing Date before today in the reader's zone is overdue. */
 export function isOverdueClosingDate(
   closingDate: string,
   closedStage: boolean,
   now: Date,
+  timeZone: string,
 ): boolean {
   if (closedStage) return false;
   const match = closingDate.trim().match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? (match[1] as string) < localIsoDate(now) : false;
+  return match ? (match[1] as string) < zonedDay(now, timeZone) : false;
 }
 
 /** Card fields of the seeded stage view; used until a saved view is available. */
@@ -164,13 +149,14 @@ export function buildDealCardRows(
       );
     } else if (key === "Closing_Date") {
       const closingDate = typeof value === "string" ? value.trim() : "";
-      const formatted = closingDate ? formatClosingDate(closingDate) : "";
+      const formatted = formatNumericDate(closingDate.slice(0, 10) || null, orgFormat);
       if (formatted) {
         const stageKey = typeof deal.fields.Stage === "string" ? deal.fields.Stage : "";
         const overdue = isOverdueClosingDate(
           closingDate,
           options.closedStages?.has(stageKey) ?? false,
           options.now ?? new Date(),
+          orgFormat.timeZone,
         );
         push(key, overdue ? { text: formatted, tone: "danger" } : { text: formatted });
       }

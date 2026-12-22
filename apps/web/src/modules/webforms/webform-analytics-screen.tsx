@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@crm/core/format";
+import { formatDate, formatNumber } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Icons } from "@/components/ui/icon";
@@ -218,7 +218,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
                   {t("modules.webforms.analytics.visits")}
                 </span>
                 <span className="text-2xl font-bold text-foreground" data-testid="kpi-visits">
-                  {analytics.totalVisits.toLocaleString()}
+                  {formatNumber(analytics.totalVisits, orgFormat)}
                 </span>
               </div>
 
@@ -227,7 +227,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
                   {t("modules.webforms.analytics.submissions")}
                 </span>
                 <span className="text-2xl font-bold text-foreground" data-testid="kpi-submissions">
-                  {analytics.totalSubmissions.toLocaleString()}
+                  {formatNumber(analytics.totalSubmissions, orgFormat)}
                 </span>
               </div>
 
@@ -236,7 +236,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
                   {t("modules.webforms.analytics.accepted")}
                 </span>
                 <span className="text-2xl font-bold text-success" data-testid="kpi-accepted">
-                  {analytics.totalAccepted.toLocaleString()}
+                  {formatNumber(analytics.totalAccepted, orgFormat)}
                 </span>
               </div>
 

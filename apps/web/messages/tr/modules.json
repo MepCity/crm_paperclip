@@ -1017,6 +1017,8 @@
     "endsWith": "ile biter",
     "greaterThan": "büyüktür",
     "lessThan": "küçüktür",
+    "after": "sonra",
+    "before": "önce",
     "isEmpty": "boş",
     "isNotEmpty": "boş değil",
     "addFilter": "Filtre ekle",

@@ -115,7 +115,17 @@ export async function runReport(
     const { getRecordService } = await import("@/lib/records");
     const { executeReport } = await import("@/modules/reports/record-port");
     const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
-    return { ok: true as const, value: await executeReport(getRecordService(ctx), validated) };
+    const { loadOrganizationFormat } = await import("@/lib/format-settings");
+    const { listMembers } = await import("@crm/core");
+    const [format, members] = await Promise.all([
+      loadOrganizationFormat(ctx.timeZone),
+      listMembers(ctx),
+    ]);
+    const value = await executeReport(getRecordService(ctx), validated, {
+      format,
+      ownerNames: new Map(members.map((member) => [member.userId, member.name])),
+    });
+    return { ok: true as const, value };
   } catch (error) {
     const code =
       error && typeof error === "object" && "definitionCode" in error ? error.definitionCode : null;

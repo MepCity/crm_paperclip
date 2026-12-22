@@ -14,6 +14,7 @@ import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
+import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
 import { RECORD_DETAIL_RAIL_VISIBLE_KEY } from "@/components/records/detail/record-detail-rail";
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
@@ -434,6 +435,7 @@ export function RecordDetailScreen({
   const lastUpdateInTabRow = rules.lastUpdatePlacement === "tab-row";
   const overview = (
     <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
+      <AllDayProvider value={record.fields.All_day === true}>
       <RecordCallProvider
         value={
           ACTIVITY_PARENT_MODULES.includes(moduleApiName)
@@ -504,6 +506,7 @@ export function RecordDetailScreen({
           ) : null}
         </InlineEditProvider>
       </RecordCallProvider>
+      </AllDayProvider>
     </NumericDatesProvider>
   );
 

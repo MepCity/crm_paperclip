@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Icons } from "@/components/ui/icon";
-import { NumberField } from "@/components/ui/number-field";
+import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
@@ -25,7 +25,7 @@ import {
 import { moduleRecordPath } from "@/lib/crm-paths";
 
 type Mode = "new" | "existing";
-type DealErrors = Partial<Record<"Deal_Name" | "Closing_Date" | "Stage", string>>;
+type DealErrors = Partial<Record<"Amount" | "Deal_Name" | "Closing_Date" | "Stage", string>>;
 
 function ExistingRecordSelect({
   module,
@@ -150,7 +150,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const [accountId, setAccountId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [withDeal, setWithDeal] = useState(false);
-  const [amount, setAmount] = useState<number | null>(null);
+  const [amount, setAmount] = useState<DecimalValue>(null);
   const [dealName, setDealName] = useState<string | null>(null);
   const [closingDate, setClosingDate] = useState<string | null>(null);
   const [stage, setStage] = useState<string | null>(null);
@@ -187,6 +187,10 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
     const nextDealErrors: DealErrors = {};
     if (withDeal) {
       if (!effectiveDealName.trim()) nextDealErrors.Deal_Name = "Deal Name is required.";
+      if (typeof amount === "string")
+        nextDealErrors.Amount = t("records.form.fieldInvalid", {
+          field: t("records.convert.amount"),
+        });
       if (!closingDate) nextDealErrors.Closing_Date = "Closing Date is required.";
       if (!effectiveStage) nextDealErrors.Stage = "Stage is required.";
     }
@@ -293,11 +297,14 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
           />
           {withDeal ? (
             <div data-convert-deal className="flex w-[600px] flex-col gap-4">
-              <NumberField
+              <DecimalField
                 label={t("records.convert.amount")}
                 prefix="TL"
-                value={amount ?? Number.NaN}
-                onChange={(value) => setAmount(Number.isNaN(value) ? null : value)}
+                value={amount}
+                onChange={setAmount}
+                maximumFractionDigits={2}
+                errorMessage={dealErrors.Amount}
+                isInvalid={Boolean(dealErrors.Amount)}
               />
               <TextField
                 label={t("records.convert.dealName")}
