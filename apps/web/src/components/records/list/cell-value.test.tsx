@@ -153,7 +153,8 @@ test("integer, boolean, currency and Created_By match shared field formatting", 
   expect(screen.getByText("false")).toBeTruthy();
 
   rerender(<CellValue field={field("currency")} value={1200.5} format={DEFAULT_FORMAT} />);
-  expect(screen.getByText("1,200.5")).toBeTruthy();
+  // Money without a record currency is in the home currency, never a bare number.
+  expect(screen.getByText("TRY 1,200.50")).toBeTruthy();
 
   rerender(
     <CellValue
