@@ -12,6 +12,11 @@ const config: NextConfig = {
   turbopack: { root: monorepoRoot },
   devIndicators: false,
   /**
+   * No upgrade reminders: they would rewrite the tracked AGENTS.md on every `next dev` and look
+   * up advisories during builds. Dependency updates go through the repository's own review.
+   */
+  experimental: { agentUpgrade: false },
+  /**
    * `pnpm dev` serves one origin, http://127.0.0.1:<port>, and sign-in refuses every other one.
    * A page opened by the name localhost moves there instead of failing at the sign-in form.
    */
