@@ -1,9 +1,11 @@
 import type { LayoutDefinition } from "@crm/core/customization";
+import type { Refusal } from "@crm/core/errors";
+import { readRefusals } from "@/lib/api/wire/errors";
 
 export type FieldsApiResult =
   | { ok: true; revision: string }
-  /** `message` is what the server said; empty when it gave no reason. */
-  | { ok: false; stale: boolean; message: string };
+  /** Why the server refused it; empty when it gave no reason. */
+  | { ok: false; stale: boolean; refusals: readonly Refusal[] };
 
 type Command = Record<string, unknown>;
 
@@ -12,15 +14,6 @@ const PATHS = {
   layouts: "/crm/v2.1/settings/layouts",
   mapping: "/crm/v2.2/settings/conversion_mapping",
 };
-
-/** The reasons under `details.fields`; the message above them only points at a form. */
-function reasons(details: unknown): string[] {
-  const fields = (details as { fields?: unknown } | null | undefined)?.fields;
-  if (!fields || typeof fields !== "object") return [];
-  return Object.values(fields).flatMap((value) =>
-    Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [],
-  );
-}
 
 /** Sends one revisioned customization command to the existing settings routes. */
 export async function sendFieldCommand(
@@ -40,21 +33,15 @@ export async function sendFieldCommand(
     const body = (await res.json().catch(() => ({}))) as {
       revision?: string;
       code?: string;
-      message?: string;
-      details?: unknown;
+      details?: { refusals?: unknown };
     };
     if (res.ok && typeof body.revision === "string") return { ok: true, revision: body.revision };
-    if (body.code === "SCHEMA_REVISION_MISMATCH" || res.status === 409) {
-      return { ok: false, stale: true, message: "" };
+    if (body.code === "SCHEMA_REVISION_MISMATCH") {
+      return { ok: false, stale: true, refusals: [] };
     }
-    const why = reasons(body.details);
-    return {
-      ok: false,
-      stale: false,
-      message: why.length ? why.join(" ") : (body.message ?? ""),
-    };
+    return { ok: false, stale: false, refusals: readRefusals(body.details?.refusals) };
   } catch {
-    return { ok: false, stale: false, message: "" };
+    return { ok: false, stale: false, refusals: [] };
   }
 }
 

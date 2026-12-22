@@ -6,8 +6,10 @@ import {
   ForbiddenError,
   isAppError,
   NotFoundError,
+  REFUSAL_CODES,
   RecordLockedError,
   RecordLockedForApprovalError,
+  type Refusal,
   SchemaStaleError,
   UnauthenticatedError,
   ValidationError,
@@ -93,7 +95,7 @@ export type WireErrorCode =
 
 export type WireErrorBody = {
   code: WireErrorCode;
-  details: { fields?: FieldErrors; revision?: string };
+  details: { fields?: FieldErrors; refusals?: readonly Refusal[]; revision?: string };
   message: string;
   status: "error";
 };
@@ -154,6 +156,20 @@ function readFieldErrors(details: Record<string, unknown>): FieldErrors | null {
     fieldErrors[field] = [...messages];
   }
   return fieldErrors;
+}
+
+/** Codes this client does not know are left out; the caller then says what it can. */
+export function readRefusals(value: unknown): Refusal[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!isPlainObject(item)) return [];
+    const code = REFUSAL_CODES.find((known) => known === item.code);
+    if (!code) return [];
+    const values = isPlainObject(item.values)
+      ? Object.fromEntries(Object.entries(item.values).map(([key, text]) => [key, String(text)]))
+      : undefined;
+    return [values ? { code, values } : { code }];
+  });
 }
 
 function coerceBody(body: unknown): unknown {
@@ -222,6 +238,7 @@ function restore(parsed: ParsedBody, status: number): AppError | UnexpectedApiEr
           : parsed.code === "LIMIT_EXCEEDED"
             ? "limit"
             : "invalid",
+        readRefusals(parsed.details.refusals),
       );
     }
     default: {
@@ -240,7 +257,12 @@ export function encodeError(error: unknown): { status: number; body: WireErrorBo
       error.code === "schema_stale"
         ? { revision: (error as SchemaStaleError).revision }
         : error.code === "validation"
-          ? { fields: copyFieldErrors((error as ValidationError).fieldErrors) }
+          ? {
+              fields: copyFieldErrors((error as ValidationError).fieldErrors),
+              ...((error as ValidationError).refusals?.length
+                ? { refusals: (error as ValidationError).refusals }
+                : {}),
+            }
           : {};
     return {
       status,

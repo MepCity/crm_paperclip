@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildAccessSnapshot, standardPermissions } from "../access";
 import { createFixtureRecordService } from "../records/fixture";
+import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
-import { addTestFields } from "./test-fields";
+import { CustomizationService } from "./service";
+import { addTestFields, retireTestField } from "./test-fields";
 
 const ctx: OrgContext = {
   orgId: "added-fields-search",
@@ -45,5 +47,66 @@ describe("searching the fields an organization added", () => {
       "Note",
     );
     expect((await limited.get("Leads", id)).fields).not.toHaveProperty("Note");
+  });
+});
+
+describe("refusing a change of a definition", () => {
+  const org = { ...ctx, orgId: "added-fields-refusals" };
+  const service = createFixtureRecordService(org);
+  const patch = async (apiName: string, properties: object) => {
+    const { fields, revision } = await service.getModuleProjection("Leads");
+    const fieldId = fields.find((field) => field.apiName === apiName)?.id ?? "";
+    await new CustomizationService(org, fixtureCustomizationPort(), true).execute(
+      "Leads",
+      { expectedRevision: revision, command: { type: "field.patch", fieldId, properties } },
+      ["field.patch"],
+    );
+  };
+
+  it("names the reason as a code the client can translate", async () => {
+    await addTestFields(org, "Leads");
+    for (const Last_Name of ["One", "Two"])
+      await service.create("Leads", {
+        Last_Name,
+        Company: "Mep",
+        Owner: org.userId,
+        Line: "+90 212 000 00 00",
+        Choice: "a",
+      });
+    const refused = (code: string, values?: object) => ({
+      code: "validation",
+      refusals: [values ? { code, values } : { code }],
+    });
+    // Repeated values are a reason, not a stale page that a refresh would cure.
+    await expect(patch("Line", { unique: true })).rejects.toMatchObject(refused("stored_repeated"));
+    await expect(
+      patch("Choice", { picklist: [{ displayValue: "b", storedValue: "b" }] }),
+    ).rejects.toMatchObject(refused("option_in_use", { option: "a" }));
+    await expect(patch("Choice", { picklist: [] })).rejects.toMatchObject({ code: "validation" });
+    await service.createView("Leads", {
+      name: "By line",
+      columns: ["Line"],
+      criteria: { field: "Line", comparator: "contains", value: "212" },
+      sort: null,
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    await expect(retireTestField(org, "Leads", "Line")).rejects.toMatchObject(
+      refused("used_by_views", { views: "By line" }),
+    );
+    await expect(
+      service.createView("Leads", {
+        name: "by LINE",
+        columns: [],
+        criteria: null,
+        sort: null,
+        sharing: { access: "selected", userIds: [], roleIds: [] },
+      }),
+    ).rejects.toMatchObject({
+      refusals: [
+        { code: "view_name_taken" },
+        { code: "view_columns_missing" },
+        { code: "view_sharing_missing" },
+      ],
+    });
   });
 });

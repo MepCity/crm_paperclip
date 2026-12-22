@@ -1,5 +1,6 @@
 "use client";
 
+import { isAppError, type ValidationError } from "@crm/core/errors";
 import {
   type CustomViewInput,
   criteriaFromPattern,
@@ -18,7 +19,6 @@ import {
   patternDraft,
 } from "@/components/records/criteria/criteria-draft";
 import type { ValueUser } from "@/components/records/criteria/value-input";
-import { formSaveFieldErrors } from "@/components/records/form/form-save-error";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { MultiSelect } from "@/components/ui/multi-select";
@@ -27,6 +27,7 @@ import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { refusalText } from "@/i18n/refusals";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import { PatternEditor } from "./pattern-editor";
@@ -158,14 +159,8 @@ export function CustomViewDialog({
           : await service.createView?.(module, input);
       if (saved) onSaved(saved);
     } catch (failure) {
-      const fieldErrors = formSaveFieldErrors(failure);
-      setError(
-        fieldErrors?.name?.includes("already exists")
-          ? t("common.customViews.errors.nameTaken")
-          : fieldErrors
-            ? Object.values(fieldErrors).join(" ")
-            : t("common.customViews.errors.saveFailed"),
-      );
+      const refusals = isAppError(failure) ? (failure as ValidationError).refusals : undefined;
+      setError(refusalText(t, refusals ?? []) || t("common.customViews.errors.saveFailed"));
     } finally {
       setPending(false);
     }

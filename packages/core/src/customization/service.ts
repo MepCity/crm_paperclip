@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { type AccessLoader, adminPermitted } from "../access-gate";
-import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
+import { ForbiddenError, SchemaStaleError } from "../errors";
 import { conversionFits } from "../records/conversion-fit";
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
-import { invalid } from "./resolver";
+import { invalid, refusal } from "./resolver";
 import { parse } from "./schema";
 import type { ConversionMapping, CustomizationPatch, LayoutDefinition } from "./types";
 
@@ -65,7 +65,9 @@ export class CustomizationService {
         const target = fields.get(to);
         const source = leads.get(from);
         if (!target || target.readOnly || !source || !conversionFits(source, target))
-          throw new ValidationError({ [to]: ["This lead field does not fit."] });
+          throw refusal(to, "This lead field does not fit.", "mapping_misfit", {
+            field: target?.label ?? to,
+          });
       }
     }
   }

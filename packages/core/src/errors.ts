@@ -31,6 +31,39 @@ export type ErrorCode =
   | "not_undoable"
   | "mail_not_connected";
 
+/** Reasons a definition or a view is refused, in a form the client can say in the user's language. */
+export const REFUSAL_CODES = [
+  "invalid_change",
+  "field_name_taken",
+  "option_repeated",
+  "options_missing",
+  "lookup_target",
+  "unique_unsupported",
+  "default_misfit",
+  "required_unplaced",
+  "protected",
+  "stored_too_long",
+  "stored_repeated",
+  "option_in_use",
+  "used_by_views",
+  "used_elsewhere",
+  "mapping_misfit",
+  "view_name_missing",
+  "view_name_too_long",
+  "view_name_taken",
+  "view_columns_missing",
+  "view_columns_unknown",
+  "view_columns_repeated",
+  "view_criteria_limit",
+  "view_sort_unknown",
+  "view_sharing_missing",
+] as const;
+export type RefusalCode = (typeof REFUSAL_CODES)[number];
+export interface Refusal {
+  code: RefusalCode;
+  values?: Record<string, string>;
+}
+
 /** Messages per input field, keyed by the field's name in the service input. */
 export type FieldErrors = Record<string, string[]>;
 
@@ -125,6 +158,8 @@ export class ValidationError extends AppError {
     fieldErrors: FieldErrors,
     message = "Check the highlighted fields.",
     reason: "invalid" | "mandatory" | "limit" = "invalid",
+    /** The same reasons as codes, where the client translates them. */
+    readonly refusals: readonly Refusal[] = [],
   ) {
     super("validation", message);
     this.fieldErrors = fieldErrors;

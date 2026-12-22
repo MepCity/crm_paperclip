@@ -118,12 +118,12 @@ describe("FieldsScreen", () => {
       expect(refresh).toHaveBeenCalled();
     });
 
-    it("shows the server message when a required field is rejected", async () => {
+    it("says why when a required field is rejected", async () => {
       vi.stubGlobal(
         "fetch",
         vi.fn(async () =>
           Response.json(
-            { code: "INVALID_DATA", message: "Required field must be placed." },
+            { code: "INVALID_DATA", details: { refusals: [{ code: "required_unplaced" }] } },
             { status: 400 },
           ),
         ),
@@ -132,7 +132,33 @@ describe("FieldsScreen", () => {
       await userEvent.click(screen.getByRole("button", { name: "Edit Custom A" }));
       await userEvent.click(screen.getByLabelText("Required"));
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
-      expect(screen.getByRole("alert").textContent).toContain("Required field must be placed.");
+      expect(screen.getByRole("alert").textContent).toContain(
+        "A required field has to be in a section of the layout.",
+      );
+    });
+
+    it("says a refusal in the user's language", async () => {
+      const refusals = [
+        { code: "option_in_use", values: { option: "Kuzey" } },
+        { code: "new_one" },
+      ];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          Response.json({ code: "INVALID_DATA", details: { refusals } }, { status: 400 }),
+        ),
+      );
+      render(
+        <LanguageProvider language="tr">
+          <FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={editor} />
+        </LanguageProvider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Custom A alanını düzenle" }));
+      await userEvent.type(screen.getByLabelText("Alan etiketi"), " X");
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      expect(screen.getByRole("alert").textContent).toBe(
+        'Kayıtlar hâlâ "Kuzey" seçeneğini kullanıyor.',
+      );
     });
 
     it("adds a pick list and a decimal in Turkish, with ordered options and a default", async () => {
@@ -175,7 +201,7 @@ describe("FieldsScreen", () => {
       const refused = {
         code: "INVALID_DATA",
         message: "Check the highlighted fields.",
-        details: { fields: { Custom_A: ["Used by these views: North."] } },
+        details: { refusals: [{ code: "used_by_views", values: { views: "North" } }] },
       };
       const fetchMock = vi
         .fn(async () => Response.json({ revision: "r2" }))

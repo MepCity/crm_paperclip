@@ -66,13 +66,6 @@
     "deleteView": "Delete View",
     "deleteTitle": "Delete custom view",
     "deleteMessage": "\"{name}\" is deleted for everybody it is shared with. The records stay.",
-    "editCurrentView": "Edit Current View",
-    "cloneCurrentView": "Clone Current View",
-    "deleteCurrentView": "Delete Current View",
-    "addFavorite": "Add to Favourites",
-    "removeFavorite": "Remove from Favourites",
-    "setDefault": "Open by Default",
-    "unsetDefault": "Do Not Open by Default",
     "manage": {
       "title": "Manage Custom Views",
       "name": "View Name",
@@ -80,7 +73,7 @@
       "createdBy": "Created By",
       "modifiedBy": "Last Modified By",
       "actions": "Actions",
-      "systemNote": "* Ready-made view: it can be cloned but not changed or deleted.",
+      "systemNote": "* Ready-made view: only its columns can be changed.",
       "edit": "Edit {name}",
       "clone": "Clone {name}",
       "delete": "Delete {name}",
@@ -96,11 +89,44 @@
     },
     "errors": {
       "enterName": "Enter a custom view name.",
-      "nameTaken": "A view with this name already exists.",
       "selectColumn": "Select at least one column.",
       "chooseSubjects": "Choose at least one user or role.",
       "saveFailed": "The view could not be saved.",
       "deleteFailed": "The view could not be deleted."
+    },
+    "tab": {
+      "options": "Options of {name}",
+      "edit": "Edit",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "clone": "Clone",
+      "close": "Close View"
     }
+  },
+  "refusals": {
+    "invalid_change": "This change is not possible.",
+    "field_name_taken": "This module already has, or had, a field with this name.",
+    "option_repeated": "Each option needs its own value.",
+    "options_missing": "Add at least one option.",
+    "lookup_target": "Choose the module the lookup points to.",
+    "unique_unsupported": "Fields of this type cannot be made unique.",
+    "default_misfit": "The default value does not fit the field.",
+    "required_unplaced": "A required field has to be in a section of the layout.",
+    "protected": "This setting of a built-in field cannot be changed.",
+    "stored_too_long": "Records already hold longer values than this limit.",
+    "stored_repeated": "Several records hold the same value, so the field cannot be made unique.",
+    "option_in_use": "Records still use the option \"{option}\".",
+    "used_by_views": "Used by these views: {views}.",
+    "used_elsewhere": "The field is still used elsewhere.",
+    "mapping_misfit": "The lead field chosen for {field} does not fit.",
+    "view_name_missing": "Enter a custom view name.",
+    "view_name_too_long": "The view name is too long.",
+    "view_name_taken": "A view with this name already exists.",
+    "view_columns_missing": "Select at least one column.",
+    "view_columns_unknown": "A chosen column no longer exists or is hidden from you.",
+    "view_columns_repeated": "Choose each column once.",
+    "view_criteria_limit": "A view can have at most {max} conditions.",
+    "view_sort_unknown": "The view cannot be sorted by this field.",
+    "view_sharing_missing": "Choose at least one user or role."
   }
 }

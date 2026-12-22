@@ -39,7 +39,7 @@ test("admin customizes layout, reorders fields and sections, catches unreachable
 
   await page.getByRole("button", { name: "Save Layout" }).click();
   const alert = page.locator('[role="alert"]:not(#__next-route-announcer__)');
-  await expect(alert).toContainText("Required field is unreachable without a server value.");
+  await expect(alert).toContainText("A required field has to be in a section of the layout.");
 
   // Verify draft is preserved (Last Name still in Available Fields, Custom Info still present)
   await expect(page.getByLabel("Section Name Custom Info")).toBeVisible();
