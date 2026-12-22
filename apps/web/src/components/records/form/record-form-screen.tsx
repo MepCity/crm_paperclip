@@ -29,6 +29,7 @@ import {
   headerFromValues,
   LINE_ITEM_HEADER_FIELDS,
   LineItemsField,
+  cloneLineItems,
   pickLineItemExtras,
   rowsFromValue,
   validateLineItems,
@@ -281,6 +282,7 @@ function LoadedRecordForm({
   };
   const cloneSeed =
     intent === "clone" && sourceRecord ? buildCloneInput(metadata, sourceRecord.fields) : undefined;
+  const itemsField = fields.find((field) => field.dataType === "subform")?.apiName;
   const [baseline] = useState(() =>
     intent === "edit"
       ? {
@@ -289,7 +291,9 @@ function LoadedRecordForm({
         }
       : {
           ...initialFormValues(fields, cloneSeed ?? config.createPrefill),
-          ...pickLineItemExtras(cloneSeed),
+          ...(cloneSeed && sourceRecord && itemsField
+            ? cloneLineItems(sourceRecord.fields, itemsField)
+            : {}),
         },
   );
   const [values, setValues] = useState(() =>
