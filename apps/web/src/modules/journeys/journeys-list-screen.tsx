@@ -11,7 +11,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import { interfaceFormat } from "@/modules/setup/interface-format";
 import { createJourney, fetchJourneys } from "./api";
 import type { JourneyModule, JourneySummary } from "./types";
 
@@ -21,7 +20,7 @@ interface JourneysListScreenProps {
 
 export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
   const t = useUiTranslations();
-  const orgFormat = interfaceFormat(useFormat());
+  const orgFormat = useFormat();
   const router = useRouter();
 
   const [journeys, setJourneys] = useState<JourneySummary[]>([]);

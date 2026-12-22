@@ -9,7 +9,6 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import { interfaceFormat } from "@/modules/setup/interface-format";
 import { fetchWebform, fetchWebformAnalytics } from "./api";
 import type { WebformAnalyticsSummary, WebformDetail } from "./types";
 
@@ -22,7 +21,7 @@ type DateRangeOption = "7d" | "30d" | "90d" | "all";
 
 export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScreenProps) {
   const t = useUiTranslations();
-  const orgFormat = interfaceFormat(useFormat());
+  const orgFormat = useFormat();
   const timeZone = orgFormat.timeZone;
   const [form, setForm] = useState<WebformDetail | null>(null);
   const [analytics, setAnalytics] = useState<WebformAnalyticsSummary | null>(null);

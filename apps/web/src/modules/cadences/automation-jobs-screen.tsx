@@ -9,7 +9,6 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { interfaceFormat } from "@/modules/setup/interface-format";
 
 interface JobsResponse {
   counts: Record<"queued" | "running" | "failed", number>;
@@ -40,7 +39,7 @@ const ERRORS: Record<string, MessageKey> = {
 /** Counts of the durable queue and every failure an administrator should know about. */
 export function AutomationJobsScreen({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
-  const format = interfaceFormat(useFormat());
+  const format = useFormat();
   const [data, setData] = useState<JobsResponse | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {

@@ -9,7 +9,6 @@ import { resolveLaterModule } from "@/components/ui/later-module";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useModulePermission } from "@/lib/access/permissions";
 import { useFormat } from "@/lib/format-context";
-import { interfaceFormat } from "@/modules/setup/interface-format";
 import type { RelatedListControlDefinition } from "@/modules/types";
 import { DraftList, useDrafts } from "../compose/draft-list";
 import { RecordCompose } from "../compose/record-compose";
@@ -73,7 +72,7 @@ export function EmailsRecordCard({
   loader,
 }: EmailsRecordCardProps) {
   const t = useUiTranslations();
-  const orgFormat = interfaceFormat(useFormat());
+  const orgFormat = useFormat();
   const canSend = useModulePermission(parentModule, "sendEmail");
   /** The open compose window: a new message or a stored draft. */
   const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
