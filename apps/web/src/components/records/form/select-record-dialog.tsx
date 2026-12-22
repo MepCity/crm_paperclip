@@ -38,6 +38,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModulePermission } from "@/lib/access";
+import { readDefaultView } from "@/lib/api/client/default-view";
 import {
   type ClientRecordService,
   useOptionalClientRecordService,
@@ -209,14 +210,12 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     async function init() {
       if (!service) return;
       try {
-        const [modMeta, views] = await Promise.all([
+        const [modMeta, defView] = await Promise.all([
           service.getModule(module),
-          service.listViews(module),
+          readDefaultView(service, module),
         ]);
         if (!active) return;
         setMetadata(modMeta);
-        const viewsList: readonly ListView[] = views;
-        const defView = viewsList.find((v) => v.isDefault) ?? viewsList[0] ?? null;
         setDefaultView(defView);
       } catch {
         // Handle error silently or allow fallback

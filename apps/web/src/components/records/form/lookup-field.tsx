@@ -12,6 +12,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Popover } from "react-aria-components";
 import { TextField, type TextFieldProps } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { readDefaultViewId } from "@/lib/api/client/default-view";
 import {
   type ClientRecordService,
   useOptionalClientRecordService,
@@ -90,12 +91,9 @@ export function LookupField({
     const timer = setTimeout(async () => {
       let next: Results = { text: query, items: [], more: false };
       try {
-        let viewId = viewIds.current.get(module);
-        if (!viewId) {
-          const views = await service.listViews(module);
-          viewId = (views.find((view) => view.isDefault) ?? views[0])?.id ?? "";
-          viewIds.current.set(module, viewId);
-        }
+        const viewId =
+          viewIds.current.get(module) || ((await readDefaultViewId(service, module)) ?? "");
+        viewIds.current.set(module, viewId);
         const page = await service.list(module, {
           viewId,
           page: 1,

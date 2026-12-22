@@ -23,6 +23,7 @@ import type {
 import { RESTRICTED_PREFIX } from "@crm/core/records/restricted";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { readDefaultViewId } from "./default-view";
 import type { OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
 import { useClientRecordService, useOrgSlug } from "./provider";
@@ -182,8 +183,7 @@ export function useAccountChildren(
       "account-children",
     ],
     queryFn: async () => {
-      const views = await service.listViews(module);
-      const viewId = (views.find((view) => view.isDefault) ?? views[0])?.id ?? "";
+      const viewId = (await readDefaultViewId(service, module)) ?? "";
       const found: ModuleRecordReference[] = [];
       for (let page = 1; found.length < ACCOUNT_CHILD_LIMIT; page += 1) {
         const result = await service.list(module, { viewId, page, perPage: 100, filters });

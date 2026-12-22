@@ -5,6 +5,7 @@ import { sameText } from "@crm/core/text";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { readDefaultViewId } from "@/lib/api/client/default-view";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 
 interface ProductHit extends ProductForLine {
@@ -40,8 +41,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
     void (async () => {
       try {
         if (!viewId.current) {
-          const views = await service.listViews("Products");
-          viewId.current = (views.find((view) => view.isDefault) ?? views[0])?.id ?? null;
+          viewId.current = await readDefaultViewId(service, "Products");
         }
         if (!viewId.current) return;
         const result = await service.list("Products", {
