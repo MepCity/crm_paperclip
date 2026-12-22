@@ -6,7 +6,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { RecordData } from "../records";
 import { derivedId } from "../records/derived-id";
-import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
+import type { RecordWriteEvent, RecordWriteObserver, WriteOrigin } from "../records/write-observer";
 import { getOrganizationTimeZone, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { computeDueAt } from "./delays";
@@ -1194,7 +1194,14 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
 
     async enterActiveJourneys(
       ctx: OrgContext,
-      input: { module: string; recordId: string; record: RecordData; eventId?: string | undefined },
+      input: {
+        module: string;
+        recordId: string;
+        record: RecordData;
+        eventId?: string | undefined;
+        /** Set when a rule made the record. */
+        cause?: WriteOrigin | undefined;
+      },
     ): Promise<string[]> {
       const activeJourneys = await getActiveJourneysForModule(ctx, input.module);
       if (activeJourneys.length === 0) return [];
@@ -1296,6 +1303,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               deadlineAt,
               status: "active",
               generation: 1,
+              cause: input.cause ?? null,
             })
             .returning();
 
@@ -1401,19 +1409,25 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           generation: 1,
           deps: resolvedDeps,
           record: input.record,
+          cause: input.cause ?? null,
         });
       }
 
       return instanceIds;
     },
 
-    async handleRecordEvent(ctx: OrgContext, event: RecordWriteEvent): Promise<void> {
+    async handleRecordEvent(
+      ctx: OrgContext,
+      event: RecordWriteEvent,
+      cause?: WriteOrigin,
+    ): Promise<void> {
       if (event.kind === "create") {
         await this.enterActiveJourneys(ctx, {
           module: event.module,
           recordId: event.record.id,
           record: event.record,
           eventId: event.eventId,
+          cause,
         });
       } else if (event.kind === "edit") {
         const activeJourneys = await getActiveJourneysForModule(ctx, event.module);
@@ -1466,6 +1480,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               generation: inst.generation,
               deps: resolvedDeps,
               record: event.record,
+              cause: cause ?? null,
             });
             if (res.status === "completed") {
               break;
@@ -1571,11 +1586,12 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
       }
     },
 
-    writeObserver(ctx: OrgContext): RecordWriteObserver {
+    /** `cause`: the origin of an automated write, kept so that its effects end in no loop. */
+    writeObserver(ctx: OrgContext, cause?: WriteOrigin): RecordWriteObserver {
       return {
         assertEditable: async () => {},
         afterWrite: async (event: RecordWriteEvent) => {
-          await this.handleRecordEvent(ctx, event);
+          await this.handleRecordEvent(ctx, event, cause);
         },
         afterDelete: async (event: { module: string; ids: readonly string[] }) => {
           await this.handleRecordDelete(ctx, event);

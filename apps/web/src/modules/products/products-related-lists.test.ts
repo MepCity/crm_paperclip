@@ -25,7 +25,6 @@ test("products related list rail and lists match specification", () => {
 test("cases and solutions list the records that name the product", () => {
   for (const id of ["cases", "solutions"])
     expect(productsRelatedLists.find((l) => l.id === id)?.renderBody, id).toBeDefined();
-  expect(productsRelatedLists.map((l) => l.id)).toEqual(
-    expect.arrayContaining(["contacts", "leads", "deals", "accounts"]),
-  );
+  for (const module of ["Contacts", "Leads", "Deals", "Accounts"])
+    expect(productsRelatedLists.find((l) => l.linkedModule === module)?.renderCard).toBeDefined();
 });

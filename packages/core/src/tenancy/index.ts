@@ -190,6 +190,8 @@ type OrgFrame = {
   open: boolean;
   /** Serialises sibling nested calls: they share one connection and one savepoint stack. */
   queue: Promise<unknown>;
+  /** Shared with the nested frames: what waits for the end of the whole transaction. */
+  after: (() => Promise<void>)[];
 };
 
 const orgFrames = new AsyncLocalStorage<OrgFrame>();
@@ -203,8 +205,9 @@ async function runInFrame<T>(
   tx: Transaction,
   orgId: string,
   work: (tx: Transaction) => Promise<T>,
+  after: OrgFrame["after"] = [],
 ): Promise<T> {
-  const frame: OrgFrame = { tx, orgId, open: true, queue: Promise.resolve() };
+  const frame: OrgFrame = { tx, orgId, open: true, queue: Promise.resolve(), after };
   try {
     return await orgFrames.run(frame, () => work(tx));
   } finally {
@@ -229,7 +232,7 @@ export async function withOrg<T>(
   const outer = orgFrames.getStore();
   if (outer?.open && outer.orgId === ctx.orgId) {
     const turn = outer.queue.then(() =>
-      outer.tx.transaction((nested) => runInFrame(nested, ctx.orgId, work)),
+      outer.tx.transaction((nested) => runInFrame(nested, ctx.orgId, work, outer.after)),
     );
     outer.queue = turn.catch(() => undefined);
     return turn;
@@ -249,15 +252,42 @@ export function withReservedOrg<T>(
   return orgFrames.exit(() => topLevel(getReservedDb(), ctx, work));
 }
 
-function topLevel<T>(
+async function topLevel<T>(
   db: ReturnType<typeof getDb>,
   ctx: OrgContext,
   work: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.org_id', ${ctx.orgId}, true)`);
-    return runInFrame(tx, ctx.orgId, work);
-  });
+  const after: OrgFrame["after"] = [];
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.org_id', ${ctx.orgId}, true)`);
+      return runInFrame(tx, ctx.orgId, work, after);
+    });
+  } finally {
+    for (const next of after)
+      await orgFrames
+        .exit(next)
+        .catch((error) => console.error("Work after a transaction failed", error));
+  }
+}
+
+/**
+ * Takes work that must wait until the caller's organisation transaction has released its locks;
+ * undefined outside of one. The work also runs after a rollback, because record writes commit on
+ * their own (ADR 0020) and their consequences stay due.
+ */
+export function afterOrgTransaction(): ((work: () => Promise<void>) => void) | undefined {
+  const frame = orgFrames.getStore();
+  return frame?.open ? (work) => void frame.after.push(work) : undefined;
+}
+
+/** Lets `withOrg` calls inside `work` join a transaction the caller opened on another pool. */
+export function joinOrgTransaction<T>(
+  tx: Transaction,
+  orgId: string,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return runInFrame(tx, orgId, work);
 }
 
 /**

@@ -42,6 +42,11 @@ const RECORD_LABELS: Record<string, string> = {
   Events: "Meeting",
   Calls: "Call",
   Campaigns: "Campaign",
+  Cases: "Case",
+  Solutions: "Solution",
+  Products: "Product",
+  Quotes: "Quote",
+  Invoices: "Invoice",
 };
 
 const NUMERIC_TYPES = ["integer", "double", "currency", "bigint"];
@@ -75,15 +80,16 @@ export function historyEventToTimeline(
     key: change.apiName,
     text: `${change.label} changed from ${changeValue(change, change.old, change.oldDisplay, format)} to ${changeValue(change, change.new, change.newDisplay, format)}`,
   }));
+  const webform = detail("webform");
   const titles: Record<RecordHistoryEvent["kind"], string> = {
-    record_created: `${label} created`,
+    record_created: webform ? `${label} created from web form: ${webform}` : `${label} created`,
     fields_updated: changeLines[0]?.text ?? `${label} updated`,
     record_deleted: `${label} deleted`,
     record_restored: `${label} restored`,
     record_converted: `${label} converted`,
-    records_merged: `${label} merged`,
-    related_record_added: `${label} added`,
-    related_record_removed: `${label} removed`,
+    records_merged: webform ? `Web form submission merged: ${webform}` : `${label} merged`,
+    related_record_added: `${label} added${name ? `: ${name}` : ""}`,
+    related_record_removed: `${label} removed${name ? `: ${name}` : ""}`,
     note_added: name ? `Note added: ${name}` : "Note added",
     attachment_added: `Attachment added${name ? `: ${name}` : ""}`,
     attachment_deleted: `Attachment deleted${name ? `: ${name}` : ""}`,

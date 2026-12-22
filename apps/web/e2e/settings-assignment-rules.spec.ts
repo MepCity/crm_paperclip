@@ -19,11 +19,12 @@ test("an assignment rule is built, kept, switched off and offered to imports", a
   await entry
     .getByRole("combobox", { name: "Assign to: Add recipient" })
     .selectOption({ label: "Role: Manager" });
-  await expectNoA11yViolations(page, { include: ['section[aria-label="Rule entry 1"]'] });
+  await expectNoA11yViolations(page, { include: ['section[aria-label="New Assignment Rule"]'] });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/assignment-rules\/[0-9a-f-]{36}$/);
   await page.reload();
   await expect(entry.getByRole("button", { name: "Remove Role: Manager" })).toBeVisible();
+  await expectNoA11yViolations(page, { include: ['section[aria-label="Share leads"]'] });
 
   const offered = async () => {
     await page.goto(`/crm/${org.slug}/tab/Leads/import`);
@@ -38,6 +39,8 @@ test("an assignment rule is built, kept, switched off and offered to imports", a
   };
   await expect(await offered()).toBeVisible();
   await page.goto(`/crm/${org.slug}/settings/assignment-rules`);
+  await expect(page.getByRole("link", { name: "Share leads", exact: true })).toBeVisible();
+  await expectNoA11yViolations(page, { include: ['section[aria-label="Assignment Rules"]'] });
   await page.getByText("Share leads is active").locator("..").click();
   await expect(page.getByRole("switch", { name: "Share leads is active" })).not.toBeChecked();
   await expect(await offered()).toHaveCount(0);

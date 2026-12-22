@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { FieldDefinition, FieldValue, RecordData } from "../contract";
+import type { FieldDefinition, FieldValue, JsonObject, RecordData } from "../contract";
 import type {
   HistoryChange,
   HistoryEventKind,
@@ -75,6 +75,8 @@ export interface FixtureHistoryOperation {
   kind?: HistoryEventKind;
   mechanism: string;
   operationId?: string;
+  /** Details kept with the entry of the written record. */
+  payload?: JsonObject;
 }
 export function historyBatch(
   before: Map<string, FixtureModuleStore>,
@@ -161,7 +163,10 @@ export function historyBatch(
         ordinal: events.length,
         mechanism: operation.mechanism,
         changes,
-        payload: null,
+        payload:
+          module === operation.module && (!operation.recordId || id === operation.recordId)
+            ? (operation.payload ?? null)
+            : null,
       });
     }
   }

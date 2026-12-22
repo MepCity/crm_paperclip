@@ -27,6 +27,7 @@ import type { OrgContext } from "../tenancy/types";
 import { addTestMember, createTestOrganization } from "../testing";
 import { automationTx } from "./database";
 import type { RuleAction, WorkflowRuleInput } from "./model";
+import { runDueRules } from "./testing";
 
 let db: Database;
 let appUrl: string;
@@ -143,7 +144,7 @@ async function restart(ctx: OrgContext) {
   });
   await vi.waitFor(async () => expect(await pending(ctx)).toBe(0), 10_000);
   clock.now = () => new Date(Date.now() + 10 * 60_000);
-  await engine.tick(ctx.orgId);
+  await runDueRules(engine, ctx.orgId, clock.now());
 }
 
 describe("rules of a killed process", () => {

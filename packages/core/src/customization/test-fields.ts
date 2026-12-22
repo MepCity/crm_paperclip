@@ -97,6 +97,7 @@ export async function addTestFields(
   }
 }
 
+/** Deletes a field the way the settings do: off the layout and out of use in one step. */
 export async function retireTestField(
   ctx: OrgContext,
   module: string,
@@ -104,9 +105,22 @@ export async function retireTestField(
 ): Promise<void> {
   const { fields, revision } = await createFixtureRecordService(ctx).getModuleProjection(module);
   const fieldId = fields.find((field) => field.apiName === apiName)?.id ?? "";
-  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+  const port = fixtureCustomizationPort();
+  const [current] = (await port.readEffective(ctx.orgId, module)).layouts;
+  if (!current) throw new Error("Missing layout.");
+  const others = (ids: readonly string[]) => ids.filter((id) => id !== fieldId);
+  const layout = {
+    ...current,
+    sections: current.sections.map((section) => ({
+      ...section,
+      fields: others(section.fields),
+      columns: section.columns.map(others),
+    })),
+  };
+  const command = { type: "field.retire", fieldId, layout } as const;
+  await new CustomizationService(ctx, port, true).execute(
     module,
-    { expectedRevision: revision, command: { type: "field.retire", fieldId } },
-    ["field.retire"],
+    { expectedRevision: revision, command },
+    [command.type],
   );
 }

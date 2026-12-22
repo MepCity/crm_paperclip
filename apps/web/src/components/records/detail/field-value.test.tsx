@@ -46,7 +46,7 @@ function show(
   );
 }
 
-test("empty text and picklist values render an em dash, booleans a checkbox", () => {
+test("empty text, picklist and unticked boolean values render an em dash", () => {
   show(field("text", "text"), null);
   expect(screen.getByText(EMPTY_FIELD_DISPLAY)).toBeTruthy();
 
@@ -61,7 +61,8 @@ test("empty text and picklist values render an em dash, booleans a checkbox", ()
 
   cleanup();
   show(field("flag", "boolean"), false);
-  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByText(EMPTY_FIELD_DISPLAY)).toBeTruthy();
+  expect(screen.queryByRole("checkbox")).toBeNull();
 });
 
 test("email and website values use links", () => {

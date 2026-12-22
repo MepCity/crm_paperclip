@@ -8,6 +8,7 @@ import { DraftsPage } from "@/components/records/drafts/drafts-page";
 import { MergeDuplicatesScreen } from "@/components/records/merge/merge-duplicates-screen";
 import { ListPrintScreen } from "@/components/records/print/list-print-screen";
 import { RecordPrintScreen } from "@/components/records/print/record-print-screen";
+import { SubmissionsPage } from "@/components/records/submissions/submissions-page";
 import { ManageTagsClient } from "@/components/records/tags/manage-tags-client";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { usePermissions } from "@/lib/access";
@@ -35,6 +36,7 @@ export type ModuleRouteKind =
   | "deduplicate"
   | "tags"
   | "drafts"
+  | "submissions"
   | "print"
   | "print-list";
 
@@ -52,6 +54,7 @@ const routePermission: Record<
   deduplicate: "merge",
   tags: "view",
   drafts: "create",
+  submissions: "view",
   print: "print",
   "print-list": "print",
 };
@@ -122,6 +125,14 @@ function ModuleRoute({
     const listHref = moduleListDefaultPath(orgSlug, definition.tab);
     return <DraftsPage onBack={() => router.push(listHref)} />;
   }
+  if (kind === "submissions")
+    return (
+      <SubmissionsPage
+        module={definition.apiName}
+        pluralLabel={definition.pluralLabel}
+        listHref={moduleListDefaultPath(orgSlug, definition.tab)}
+      />
+    );
   if (kind === "list")
     return (
       <ModuleListClient

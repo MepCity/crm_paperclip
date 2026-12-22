@@ -114,6 +114,7 @@ function snapshot(ctx: OrgContext) {
     kanban: list(store.kanban),
     customization: list(store.customization),
     views: list(store.views),
+    links: list(store.links),
     events: list(store.events),
     sequence: store.sequence,
   };

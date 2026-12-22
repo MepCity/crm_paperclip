@@ -49,7 +49,7 @@ test("Invoice create with lines, totals, detail, edit quantity", async ({ page }
   });
 });
 
-test("Invoice detail related lists and Created Time column", async ({ page }) => {
+test("Invoice detail related lists and the exported default columns", async ({ page }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(moduleListDefaultPath(org.slug, "Invoices"));
@@ -66,5 +66,6 @@ test("Invoice detail related lists and Created Time column", async ({ page }) =>
   }
 
   await page.goto(moduleListDefaultPath(org.slug, "Invoices"));
-  await expect(page.getByRole("columnheader", { name: "Created Time" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Invoice Owner" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Created Time" })).toHaveCount(0);
 });

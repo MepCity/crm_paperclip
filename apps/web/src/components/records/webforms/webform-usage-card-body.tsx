@@ -10,6 +10,9 @@ import { useOrgSlug } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import { fetchRecordWebformUsage } from "@/modules/webforms/api";
 import type { WebformRecordUsageItem } from "@/modules/webforms/types";
+import { isWebformUsageSupported } from "./webform-modules";
+
+export { isWebformUsageSupported };
 
 export interface WebformUsageCardBodyProps {
   module: string;
@@ -17,10 +20,6 @@ export interface WebformUsageCardBodyProps {
 }
 
 export const WEBFORM_USAGE_TITLE = "Webform Usage";
-
-export function isWebformUsageSupported(module: string): boolean {
-  return module === "Leads" || module === "Contacts" || module === "Cases";
-}
 
 export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyProps) {
   const t = useUiTranslations();
@@ -37,6 +36,8 @@ export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyP
       t("modules.webforms.analytics.outcomeRejectedLocation") || "Rejected location",
     duplicate_pending_approval:
       t("modules.webforms.analytics.outcomeDuplicate") || "Duplicate pending approval",
+    approved: t("modules.webforms.submissions.approved"),
+    merged: t("modules.webforms.submissions.merged"),
   };
 
   const {
@@ -118,7 +119,11 @@ export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyP
                     : sub.location}
               </td>
               <td className="py-2.5 text-right">
-                <Badge variant={sub.outcome === "accepted" ? "success" : "neutral"}>
+                <Badge
+                  variant={
+                    ["accepted", "approved", "merged"].includes(sub.outcome) ? "success" : "neutral"
+                  }
+                >
                   {outcomeLabels[sub.outcome] ?? sub.outcome}
                 </Badge>
               </td>

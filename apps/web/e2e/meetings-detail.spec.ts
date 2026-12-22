@@ -89,7 +89,14 @@ test.describe("Meetings record detail", () => {
       await page
         .locator(".detail-card")
         .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
-    ).toEqual(["Business card", "Participants card", "Details card"]);
+    ).toEqual([
+      "Business card",
+      "Participants card",
+      "Details card",
+      "Notes",
+      "Attachments",
+      "Record Management Section",
+    ]);
     await expect(page.getByText("Meeting Information", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Hide Details" }).click();
     await expect(page.getByRole("button", { name: "Show Details" })).toBeVisible();

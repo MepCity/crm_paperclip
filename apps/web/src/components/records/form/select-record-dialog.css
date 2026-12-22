@@ -146,3 +146,24 @@
 .select-record-modal-panel--with-options .select-user-footer {
   justify-content: flex-end;
 }
+
+/* The picker's filter stands beside the rows; both scroll on their own. */
+.select-record-table-wrap--filter {
+  display: flex;
+  gap: var(--space-4);
+  overflow: hidden;
+}
+
+.select-record-table-wrap--filter .select-user-table-frame {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.select-record-modal-panel--observed .select-user-table-frame {
+  overflow-x: auto;
+}
+
+.select-record-modal-panel--observed:has(.select-record-table-wrap--filter) {
+  min-height: var(--size-select-user-panel-max-height);
+}

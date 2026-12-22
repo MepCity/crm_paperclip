@@ -1,0 +1,63 @@
+import { relatedFilterRows } from "@crm/core/records/related-module-filters";
+import { expect, test } from "vitest";
+import { accountsFilterGroups } from "./accounts/list-filters";
+import { callsFilterGroups } from "./calls/list-filters";
+import { campaignsFilterGroups } from "./campaigns/list-filters";
+import { casesFilterGroups } from "./cases/list-filters";
+import { contactsFilterGroups } from "./contacts/list-filters";
+import { dealsFilterGroups } from "./deals/list-filters";
+import { invoicesFilterGroups } from "./invoices/list-filters";
+import { leadsFilterGroups } from "./leads/list-filters";
+import { meetingsFilterGroups } from "./meetings/list-filters";
+import { productsFilterGroups } from "./products/list-filters";
+import { quotesFilterGroups } from "./quotes/list-filters";
+import { solutionsFilterGroups } from "./solutions/list-filters";
+import { tasksFilterGroups } from "./tasks/list-filters";
+
+const groups = {
+  Accounts: accountsFilterGroups,
+  Calls: callsFilterGroups,
+  Campaigns: campaignsFilterGroups,
+  Cases: casesFilterGroups,
+  Contacts: contactsFilterGroups,
+  Deals: dealsFilterGroups,
+  Events: meetingsFilterGroups,
+  Invoices: invoicesFilterGroups,
+  Leads: leadsFilterGroups,
+  Products: productsFilterGroups,
+  Quotes: quotesFilterGroups,
+  Solutions: solutionsFilterGroups,
+  Tasks: tasksFilterGroups,
+};
+
+test("every module with related rows shows them, usable wherever the relation exists", () => {
+  expect(Object.keys(groups)).toEqual(Object.keys(relatedFilterRows).sort());
+  for (const [module, list] of Object.entries(groups)) {
+    const items = list.find((group) => group.id === "related")?.items ?? [];
+    expect(items.map((item) => item.label)).toEqual(
+      relatedFilterRows[module]?.map((row) => row.label),
+    );
+    relatedFilterRows[module]?.forEach((row, index) => {
+      expect(items[index]?.relatedModule?.module).toBe(row.relation);
+      expect(Boolean(items[index]?.disabled || items[index]?.laterModule)).toBe(!row.relation);
+    });
+  }
+});
+
+test("Accounts can be filtered by the records that name an account", () => {
+  const items = accountsFilterGroups.find((group) => group.id === "related")?.items ?? [];
+  expect(items.filter((item) => item.relatedModule).map((item) => item.label)).toEqual([
+    "Accounts (Member Accounts)",
+    "Cases",
+    "Contacts",
+    "Deals",
+    "Invoices",
+    "Leads (Converted Leads)",
+    "Quotes",
+  ]);
+  expect(items.find((item) => item.label === "Contacts")?.relatedModule).toEqual({
+    module: "Contacts",
+    fieldModule: "Contacts",
+    parentLabel: "Accounts",
+  });
+});

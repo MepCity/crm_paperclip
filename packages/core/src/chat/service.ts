@@ -1116,7 +1116,8 @@ export class ChatService {
       if (!existingPres) {
         await tx.execute(
           sql`INSERT INTO chat_presence (organization_id, user_id, status, last_seen_at)
-          VALUES (${ctx.orgId}, ${ctx.userId}, 'available', now())`,
+          VALUES (${ctx.orgId}, ${ctx.userId}, 'available', now())
+          ON CONFLICT (organization_id, user_id) DO NOTHING`,
         );
       } else {
         const lastSeen = toDate(existingPres.last_seen_at);

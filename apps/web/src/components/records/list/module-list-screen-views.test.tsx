@@ -32,6 +32,7 @@ const navigation = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => navigation,
   useSearchParams: () => navigation.params,
+  usePathname: () => "/crm/dev-admin/tab/Leads/list",
 }));
 
 function wrapper(service: ReturnType<typeof createClientRecordService>) {

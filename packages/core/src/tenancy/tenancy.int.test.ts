@@ -6,12 +6,14 @@ import { ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError } fr
 import { addTestMember, createTestOrganization, createTestUser } from "../testing";
 import {
   acceptInvitation,
+  afterOrgTransaction,
   changeMemberRole,
   createInvitation,
   createOrganization,
   getInvitationPreview,
   getOrganizationTimeZone,
   getUserTimeZone,
+  insideOrgTransaction,
   listInvitations,
   listMembers,
   listOrganizationsForUser,
@@ -366,4 +368,28 @@ describe("time zones", () => {
     );
     expect(await getOrganizationTimeZone(ctx.orgId)).toBe("America/New_York");
   });
+});
+
+it("does work left for after the transaction once, outside it, also after a rollback", async () => {
+  const { ctx } = await createTestOrganization();
+  expect(afterOrgTransaction()).toBeUndefined();
+  const seen: string[] = [];
+  const attempt = (name: string, fail: boolean) =>
+    withOrg(ctx, async () => {
+      await withOrg(ctx, async () => {
+        afterOrgTransaction()?.(async () => {
+          seen.push(`${name} after, inside: ${insideOrgTransaction()}`);
+        });
+      });
+      seen.push(name);
+      if (fail) throw new Error("rolled back");
+    });
+  await attempt("commit", false);
+  await expect(attempt("rollback", true)).rejects.toThrow("rolled back");
+  expect(seen).toEqual([
+    "commit",
+    "commit after, inside: false",
+    "rollback",
+    "rollback after, inside: false",
+  ]);
 });

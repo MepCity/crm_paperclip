@@ -51,7 +51,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
           actorName: rule.name,
           writeObserver: combineWriteObservers(
             { ...approvals.writeObserver(ctx, rule.decided), assertEditable: lock },
-            journeys.writeObserver(ctx),
+            journeys.writeObserver(ctx, rule.observer.origin),
             rule.observer,
           ),
         }
@@ -76,7 +76,7 @@ export function realObserver(ctx: OrgContext, origin?: WriteOrigin): RecordWrite
   if (origin?.kind === "rules") return automation;
   return combineWriteObservers(
     approvals.writeObserver(ctx, Array.isArray(origin?.path) ? decidedIn(origin.path) : []),
-    journeys.writeObserver(ctx),
+    journeys.writeObserver(ctx, origin),
     automation,
   );
 }

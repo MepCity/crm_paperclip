@@ -122,9 +122,14 @@ export const webformSubmissions = pgTable(
     recordModule: text("record_module"),
     recordId: text("record_id"),
     payload: jsonb("payload"),
+    attribution: jsonb("attribution"),
     clientHash: text("client_hash").notNull(),
     notificationState: text("notification_state").notNull().default("none"),
     createdAt: createdAt(),
+    /** A member's decision on a waiting submission; set once. */
+    decision: text("decision").$type<"approved" | "merged" | "rejected">(),
+    decidedBy: uuid("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.organizationId, table.id] }),
@@ -140,6 +145,13 @@ export const webformSubmissions = pgTable(
       table.organizationId,
       table.formId,
       sql`${table.createdAt} desc`,
+    ),
+    index("webform_submissions_waiting_idx")
+      .on(table.organizationId, table.createdAt)
+      .where(sql`${table.decision} is null and ${table.payload} is not null`),
+    check(
+      "webform_submissions_decided_check",
+      sql`(${table.decision} is null) = (${table.decidedBy} is null) and (${table.decision} is null) = (${table.decidedAt} is null)`,
     ),
     check(
       "webform_submissions_outcome_check",

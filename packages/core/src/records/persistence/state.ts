@@ -85,6 +85,7 @@ function changedCollections(
     kanban,
     customization,
     views,
+    links,
     events,
     ...unknown
   } = after;
@@ -102,6 +103,7 @@ function changedCollections(
   add("kanban", "", before?.kanban ?? NONE, kanban);
   add("customization", "", before?.customization ?? NONE, customization);
   add("view", "", before?.views ?? NONE, views);
+  add("link", "", before?.links ?? NONE, links);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -186,6 +188,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     kanban: new Map(),
     customization: new Map(),
     views: new Map(),
+    links: new Map(),
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
@@ -197,6 +200,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "kanban") state.kanban.set(key, value as never);
     else if (kind === "customization") customization.set(key, value as StoredCustomization);
     else if (kind === "view") views.set(key, value as CustomView);
+    else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {

@@ -126,7 +126,6 @@ export const automationTableContracts: readonly TableContract[] = [
   { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
-  { name: "automation_timers", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Favourite, own default and last use of a view; the views themselves live in the record store. */

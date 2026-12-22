@@ -21,6 +21,7 @@ import { type RecordCommand, RecordHeader } from "@/components/records/detail/re
 import { RecordPageFrame } from "@/components/records/detail/record-page-frame";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { TimelineSurface } from "@/components/records/detail/timeline";
+import { useLinkCounts } from "@/components/records/links/use-record-links";
 import { supportsRecordPrint } from "@/components/records/print/print-modules";
 import {
   type SeriesScope,
@@ -238,12 +239,19 @@ export function RecordDetailScreen({
     [adapter, moduleQuery.data],
   );
 
+  const permissions = usePermissions();
   const rawRelatedLists = useMemo(() => {
     if (recordQuery.data && buildRelatedLists) return buildRelatedLists(recordQuery.data);
     return rules.relatedLists ?? [];
   }, [buildRelatedLists, recordQuery.data, rules.relatedLists]);
+  const linkCounts = useLinkCounts(
+    moduleApiName,
+    recordId,
+    rawRelatedLists.flatMap(({ linkedModule }) => linkedModule ?? []),
+  );
   const relatedLists = useMemo(() => {
-    return rawRelatedLists.map((item) => {
+    return rawRelatedLists.flatMap((item) => {
+      if (item.linkedModule && permissions?.modules[item.linkedModule]?.view === false) return [];
       let upperControls = item.upperControls;
       let railAction = item.railAction;
       if (item.id === "cadences") {
@@ -260,10 +268,11 @@ export function RecordDetailScreen({
         ...item,
         upperControls,
         railAction,
+        ...(item.linkedModule ? { countBadge: linkCounts[item.linkedModule] || undefined } : {}),
         title: adapter.getRelatedListTitle(item.id, item.title),
       };
     });
-  }, [adapter, rawRelatedLists]);
+  }, [adapter, linkCounts, permissions, rawRelatedLists]);
   const hasRelatedLists = relatedLists.length > 0;
   const relatedEntries = useMemo(() => {
     const selfModuleKey = resolveModuleLaterKey(moduleApiName);
@@ -308,7 +317,6 @@ export function RecordDetailScreen({
     (viewsQueryEnabled && viewsQuery.isLoading) ||
     (!listContext && fallbackListQuery !== null && fallbackList.isLoading && !fallbackList.data);
 
-  const permissions = usePermissions();
   if (loading) return <RecordLoadingShell definition={definition} />;
 
   if (recordQuery.isError) {

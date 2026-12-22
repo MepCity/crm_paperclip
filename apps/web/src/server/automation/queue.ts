@@ -1,4 +1,5 @@
 import { activityJobDefinitions } from "@crm/core/activity-automation";
+import { automationJobDefinitions } from "@crm/core/automation";
 import { cadenceJobDefinitions } from "@crm/core/cadences";
 import { JobCatalog, PostgresJobQueue } from "@crm/core/jobs";
 import { journeyJobDefinitions } from "@crm/core/journeys";
@@ -8,6 +9,7 @@ export const jobCatalog = new JobCatalog([
   ...cadenceJobDefinitions,
   ...journeyJobDefinitions,
   ...activityJobDefinitions,
+  ...automationJobDefinitions,
 ]);
 
 /** The one durable queue; requests write to it and the worker reads from it. */

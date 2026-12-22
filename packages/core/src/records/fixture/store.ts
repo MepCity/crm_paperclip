@@ -15,6 +15,7 @@ import type { CustomView } from "./custom-views";
 import type { fixtureHistoryReader } from "./history-read";
 import type { FixtureModuleStore } from "./hooks";
 import type { ModuleKanbanState } from "./kanban-views";
+import type { RecordLinks } from "./links";
 import type { DeletionManifest } from "./recycle-bin";
 
 /**
@@ -46,6 +47,8 @@ export interface RecordState {
   /** Fields, layouts, labels and conversion mapping of the organization, by module. */
   customization: ReadonlyMap<string, StoredCustomization>;
   views: ReadonlyMap<string, CustomView>;
+  /** Many-to-many relations between records of two modules. */
+  links: RecordLinks;
   events: Map<string, PendingWrites>;
 }
 
@@ -176,6 +179,12 @@ export class FixtureStore {
   }
   set views(value) {
     this.current.views = value;
+  }
+  get links() {
+    return this.current.links;
+  }
+  set links(value) {
+    this.current.links = value;
   }
   get events() {
     return this.current.events;

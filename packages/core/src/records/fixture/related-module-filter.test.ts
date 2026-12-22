@@ -76,9 +76,10 @@ describe("related-module list filter (Cases)", () => {
     await expect(ids([{ ...row, criteria: [c, c, c, c, c, c] }])).rejects.toBeInstanceOf(
       ValidationError,
     );
-    const quotesView = (await service.listViews("Quotes")).find((v) => v.isDefault)?.id ?? "";
+    // Solutions offers Notes alone, although a call can name a solution.
+    const view = (await service.listViews("Solutions")).find((v) => v.isDefault)?.id ?? "";
     await expect(
-      service.list("Quotes", { viewId: quotesView, page: 1, perPage: 10, relatedModules: [row] }),
+      service.list("Solutions", { viewId: view, page: 1, perPage: 10, relatedModules: [row] }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
   it("filters the other parents too, a campaign through the activity's related record", async () => {

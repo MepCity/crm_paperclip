@@ -23,6 +23,8 @@ import { RecordBoard, type RecordBoardProps } from "@/components/records/board/r
 import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
 import { writePrintListQuery } from "@/components/records/print/print-list-handoff";
 import { supportsListPrint } from "@/components/records/print/print-modules";
+import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
+import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { ModuleKey } from "@/components/ui/later-module";
@@ -78,6 +80,7 @@ import {
   moduleDeduplicatePath,
   moduleDraftsPath,
   moduleImportPath,
+  moduleSubmissionsPath,
   moduleTagsPath,
   withSearchParams,
 } from "@/lib/crm-paths";
@@ -810,6 +813,10 @@ function ModuleListScreenLoaded({
       router.push(href);
       return;
     }
+    if (action === "approve") {
+      router.push(moduleSubmissionsPath(orgSlug, config.module));
+      return;
+    }
     openSelectedMassAction(action);
   }
 
@@ -1210,6 +1217,9 @@ function ModuleListScreenLoaded({
           selectedColumns={columns.map((field) => field.apiName)}
           onSave={(names) => setSavedColumns(names.join(","))}
         />
+      ) : null}
+      {isWebformUsageSupported(config.module) ? (
+        <WaitingSubmissionsNotice module={config.module} />
       ) : null}
       <div className="module-list-body">
         {filterOpen ? (
