@@ -1,24 +1,19 @@
 import { Icons } from "@/components/ui/icon";
-import { english } from "@/i18n/catalogs";
 import type { ModuleScreenDefinition } from "../types";
+import { englishCrm } from "./crm-i18n";
 import { LeadRecordScreen } from "./lead-record-screen";
 import { LeadStatusRibbonSection } from "./lead-status-ribbon-section";
 import { buildLeadsBusinessCardFields, buildLeadsDetailSections } from "./leads-detail-sections";
+import { leadsDetailTexts } from "./leads-detail-texts";
 import { leadsFormRules } from "./leads-form-rules";
 import { isLeadInlineEditable } from "./leads-inline-edit";
 import { formatLeadsLastUpdateLabel } from "./leads-last-update";
 import { leadsRecordHeaderIdentity } from "./leads-record-header";
 import {
-  buildLeadsRecordMoreMenuGroups,
   LEADS_DELETE_CONFIRM_MESSAGE,
   LEADS_DELETE_CONFIRM_TITLE,
 } from "./leads-record-more-options";
 import { readLeadStatusValue } from "./leads-status-ribbon";
-import {
-  LEADS_TIMELINE_MODULE_OPTIONS,
-  LEADS_TIMELINE_SOURCE_OPTIONS,
-  LEADS_TIMELINE_SUBTABS,
-} from "./leads-timeline";
 import { LEADS_LIST_CURRENCY_CODE, LEADS_MODULE, leadsListPageConfig } from "./list-config";
 import { buildLeadsFilterGroups } from "./list-filters";
 
@@ -52,24 +47,7 @@ export const leadsScreenDefinition: ModuleScreenDefinition = {
   buildFilterGroups: buildLeadsFilterGroups,
   form: { rules: leadsFormRules, inventoryChrome: true },
   detail: {
-    buildHeaderCommands: (record, { editHref }) => [
-      {
-        id: "send-email",
-        label: english.records.actions.sendEmail,
-        variant: "primary",
-      },
-      ...(record.fields.Converted__s === true
-        ? []
-        : [
-            {
-              id: "convert",
-              label: "Convert",
-              variant: "secondary" as const,
-              href: editHref.replace(/\/edit$/, "/convert"),
-            },
-          ]),
-      { id: "edit", label: "Edit", variant: "secondary" as const, href: editHref },
-    ],
+    ...leadsDetailTexts(englishCrm),
     Screen: LeadRecordScreen,
     header: leadsRecordHeaderIdentity,
     businessCard: buildLeadsBusinessCardFields,
@@ -77,7 +55,6 @@ export const leadsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isLeadInlineEditable,
     lastUpdate: formatLeadsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildLeadsRecordMoreMenuGroups,
     deleteTitle: LEADS_DELETE_CONFIRM_TITLE,
     deleteMessage: LEADS_DELETE_CONFIRM_MESSAGE,
     loadingAttributes: { "data-lead-record-loading": true },
@@ -85,12 +62,6 @@ export const leadsScreenDefinition: ModuleScreenDefinition = {
       field: "Lead_Status",
       readValue: readLeadStatusValue,
       component: LeadStatusRibbonSection,
-    },
-    timeline: {
-      subtabs: LEADS_TIMELINE_SUBTABS,
-      modules: LEADS_TIMELINE_MODULE_OPTIONS,
-      sources: LEADS_TIMELINE_SOURCE_OPTIONS,
-      normalizeEventKind: (kind) => (kind === "lead_image_upload" ? "image_upload" : kind),
     },
     relatedLists: [],
   },

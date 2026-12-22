@@ -1,22 +1,9 @@
 import { createElement } from "react";
-import {
-  AD_ATTRIBUTION_TITLE,
-  AdAttributionCardBody,
-} from "@/components/records/ads/ad-attribution-card-body";
-import {
-  CADENCE_ENROLL_LABEL,
-  CADENCES_RELATED_TITLE,
-  CadencesCardBody,
-} from "@/components/records/cadences/cadences-card-body";
+import { AdAttributionCardBody } from "@/components/records/ads/ad-attribution-card-body";
+import { CadencesCardBody } from "@/components/records/cadences/cadences-card-body";
 import { campaignsCardBody } from "@/components/records/campaigns/campaigns-card";
-import {
-  JOURNEYS_RELATED_TITLE,
-  JourneysCardBody,
-} from "@/components/records/journeys/journeys-card-body";
-import {
-  WEBFORM_USAGE_TITLE,
-  WebformUsageCardBody,
-} from "@/components/records/webforms/webform-usage-card-body";
+import { JourneysCardBody } from "@/components/records/journeys/journeys-card-body";
+import { WebformUsageCardBody } from "@/components/records/webforms/webform-usage-card-body";
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
 import { emailsCard } from "../emails/record-card";
@@ -25,6 +12,7 @@ import { notesCardBody } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import { SocialRecordCardBody } from "../social/social-record-card";
 import type { RelatedListDefinition } from "../types";
+import { type CrmTranslate, englishCrm } from "./crm-i18n";
 
 export interface LeadsRelatedListBadges {
   openActivities?: number;
@@ -40,24 +28,24 @@ function badgeValue(count: number | undefined): number | undefined {
   return count !== undefined && count > 0 ? count : undefined;
 }
 
-function viewControls(suffix: "open" | "closed") {
+function viewControls(suffix: "open" | "closed", t: CrmTranslate) {
   return [
     {
       id: `column-view-${suffix}`,
-      label: "Column View",
+      label: t("records.chrome.columnView"),
       type: "select",
       moduleKey: "M5",
     },
     {
       id: `table-plus-${suffix}`,
-      label: "Customize",
+      label: t("crm.related.customize"),
       type: "icon-button",
       moduleKey: "M11",
       icon: Icons.tablePlus,
     },
     {
       id: `expand-${suffix}`,
-      label: "Expand",
+      label: t("crm.related.expand"),
       type: "icon-button",
       moduleKey: "M5",
       icon: Icons.diagonalExpand,
@@ -68,71 +56,74 @@ function viewControls(suffix: "open" | "closed") {
 export function createLeadsRelatedLists(
   badges: LeadsRelatedListBadges = {},
   handlers: LeadsRelatedListHandlers = {},
+  t: CrmTranslate = englishCrm,
 ): readonly RelatedListDefinition[] {
   return [
     {
       id: "notes",
       renderBody: notesCardBody("Leads"),
-      title: "Notes",
+      title: t("metadata.relatedLists.notes"),
       moduleKey: "M2",
       order: 0,
       targetId: "related-list-notes",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "open-activities",
       renderBody: parentActivitiesBody("Leads", "open"),
-      title: "Open Activities",
+      title: t("metadata.relatedLists.openActivities"),
       moduleKey: "M5",
       order: 1,
       targetId: "related-list-open-activities",
       countBadge: badgeValue(badges.openActivities),
       upperControls: [
-        { id: "add-new", label: "Add New", type: "split-button", moduleKey: "M5" },
-        ...viewControls("open"),
+        { id: "add-new", label: t("records.chrome.addNew"), type: "split-button", moduleKey: "M5" },
+        ...viewControls("open", t),
       ],
     },
     {
       id: "closed-activities",
       renderBody: parentActivitiesBody("Leads", "closed"),
-      title: "Closed Activities",
+      title: t("metadata.relatedLists.closedActivities"),
       moduleKey: "M5",
       order: 2,
       targetId: "related-list-closed-activities",
       countBadge: badgeValue(badges.closedActivities),
-      upperControls: [...viewControls("closed")],
+      upperControls: [...viewControls("closed", t)],
     },
     {
       id: "attachments",
       renderCard: attachmentsCard("Leads"),
-      title: "Attachments",
+      title: t("metadata.relatedLists.attachments"),
       moduleKey: "M6",
       order: 3,
       targetId: "related-list-attachments",
-      upperControls: [{ id: "attach", label: "Attach", type: "split-button", moduleKey: "M6" }],
-      emptyStateText: "No Attachment",
+      upperControls: [
+        { id: "attach", label: t("crm.related.attach"), type: "split-button", moduleKey: "M6" },
+      ],
+      emptyStateText: t("records.chrome.noAttachment"),
     },
     {
       id: "emails",
       renderCard: emailsCard("Leads"),
-      title: "Emails",
+      title: t("metadata.relatedLists.emails"),
       moduleKey: "M10",
       order: 4,
       targetId: "related-list-emails",
       upperControls: [
         {
           id: "compose-email",
-          label: "Compose Email",
+          label: t("crm.related.composeEmail"),
           type: "button",
           moduleKey: "M10",
         },
       ],
       subtabs: [
-        { id: "mails", label: "Mails" },
-        { id: "drafts", label: "Drafts" },
-        { id: "scheduled", label: "Scheduled" },
+        { id: "mails", label: t("crm.related.mails") },
+        { id: "drafts", label: t("records.chrome.drafts") },
+        { id: "scheduled", label: t("crm.related.scheduled") },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "campaigns",
@@ -140,7 +131,7 @@ export function createLeadsRelatedLists(
         record
           ? campaignsCardBody("Leads", record.id, (id) => recordPath("Campaigns", id))
           : undefined,
-      title: "Campaigns",
+      title: t("metadata.relatedLists.campaigns"),
       // The card is live; "M2" keeps the rail entry and controls unlocked.
       moduleKey: "M2",
       order: 5,
@@ -148,24 +139,24 @@ export function createLeadsRelatedLists(
       countBadge: badgeValue(badges.campaigns),
       railAction: {
         id: "add-campaigns",
-        label: "Add Campaigns",
+        label: t("records.chrome.addCampaignRecords"),
         onAction: handlers.onAddCampaigns,
       },
       upperControls: [
         {
           id: "add-campaigns",
-          label: "Add Campaigns",
+          label: t("records.chrome.addCampaignRecords"),
           type: "button",
           onAction: handlers.onAddCampaigns,
         },
       ],
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     linkedRecordsList("Leads", "Products", 6),
     {
       id: "social",
       renderBody: () => createElement(SocialRecordCardBody),
-      title: "Social",
+      title: t("metadata.relatedLists.social"),
       moduleKey: "M2",
       order: 7,
       targetId: "related-list-social",
@@ -176,11 +167,11 @@ export function createLeadsRelatedLists(
         record
           ? createElement(WebformUsageCardBody, { module: "Leads", recordId: record.id })
           : undefined,
-      title: WEBFORM_USAGE_TITLE,
+      title: t("metadata.relatedLists.webformUsage"),
       moduleKey: "M2",
       order: 8,
       targetId: "related-list-webform-usage",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "cadences",
@@ -188,19 +179,19 @@ export function createLeadsRelatedLists(
         record
           ? createElement(CadencesCardBody, { module: "Leads", recordId: record.id })
           : undefined,
-      title: CADENCES_RELATED_TITLE,
+      title: t("metadata.relatedLists.cadences"),
       moduleKey: "M2",
       order: 9,
       targetId: "related-list-cadences",
       railAction: {
         id: "cadences-enroll",
-        label: CADENCE_ENROLL_LABEL,
+        label: t("crm.related.enroll"),
         moduleKey: "M2",
       },
       upperControls: [
         {
           id: "enroll",
-          label: CADENCE_ENROLL_LABEL,
+          label: t("crm.related.enroll"),
           type: "button",
           moduleKey: "M2",
         },
@@ -212,11 +203,11 @@ export function createLeadsRelatedLists(
         record
           ? createElement(JourneysCardBody, { module: "Leads", recordId: record.id })
           : undefined,
-      title: JOURNEYS_RELATED_TITLE,
+      title: t("crm.related.journeys"),
       moduleKey: "M2",
       order: 10,
       targetId: "related-list-journeys",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
     {
       id: "ad-attribution",
@@ -224,11 +215,11 @@ export function createLeadsRelatedLists(
         record
           ? createElement(AdAttributionCardBody, { module: "Leads", recordId: record.id })
           : undefined,
-      title: AD_ATTRIBUTION_TITLE,
+      title: t("crm.related.adAttribution"),
       moduleKey: "M2",
       order: 11,
       targetId: "related-list-ad-attribution",
-      emptyStateText: "No records found",
+      emptyStateText: t("records.chrome.noRecords"),
     },
   ];
 }

@@ -226,10 +226,10 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   if (lead.isError)
     return (
       <div className="p-8 text-md text-danger" role="alert">
-        Could not load the lead.
+        {t("crm.convert.loadError")}
       </div>
     );
-  if (!fields) return <div className="p-8 text-md text-text-muted">Loading…</div>;
+  if (!fields) return <div className="p-8 text-md text-text-muted">{t("crm.convert.loading")}</div>;
 
   const cancel = () => router.push(leadPath);
   if (lead.data && fields.Converted__s === true && !convert.isPending && !convert.isSuccess)
@@ -242,17 +242,17 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
     const contactId = asReference(existingContact)?.id ?? null;
     const nextDealErrors: DealErrors = {};
     if (withDeal) {
-      if (!effectiveDealName.trim()) nextDealErrors.Deal_Name = "Deal Name is required.";
+      if (!effectiveDealName.trim()) nextDealErrors.Deal_Name = t("crm.convert.dealNameRequired");
       if (typeof amount === "string")
         nextDealErrors.Amount = t("records.form.fieldInvalid", {
           field: t("records.convert.amount"),
         });
-      if (!closingDate) nextDealErrors.Closing_Date = "Closing Date is required.";
+      if (!closingDate) nextDealErrors.Closing_Date = t("crm.convert.closingDateRequired");
       else if (!isCalendarDate(closingDate))
         nextDealErrors.Closing_Date = t("records.form.fieldInvalid", {
           field: t("records.convert.closingDate"),
         });
-      if (!effectiveStage) nextDealErrors.Stage = "Stage is required.";
+      if (!effectiveStage) nextDealErrors.Stage = t("crm.convert.stageRequired");
     }
     const campaignError =
       withDeal && typeof campaign === "string" ? validationLookupMessage(campaignLabel) : undefined;
@@ -296,7 +296,11 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
     };
     try {
       const result = await convert.mutateAsync({ leadId: recordId, input });
-      toast({ variant: "success", title: "Lead converted", message: `${fullName} was converted.` });
+      toast({
+        variant: "success",
+        title: t("crm.convert.converted"),
+        message: t("crm.convert.convertedMessage", { name: fullName }),
+      });
       router.push(
         result.contactId ? moduleRecordPath(orgSlug, "Contacts", result.contactId) : leadPath,
       );
@@ -307,9 +311,9 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
           if (error.fieldErrors[key]?.[0]) dealFieldErrors[key] = error.fieldErrors[key][0];
         setDealErrors(dealFieldErrors);
       }
-      const message = error instanceof Error ? error.message : "Conversion failed.";
+      const message = error instanceof Error ? error.message : t("crm.convert.failedMessage");
       setFormError(message);
-      toast({ variant: "danger", title: "Conversion failed", message });
+      toast({ variant: "danger", title: t("crm.convert.failed"), message });
     }
   };
 

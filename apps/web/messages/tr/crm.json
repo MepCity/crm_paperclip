@@ -1,1 +1,63 @@
-{}
+{
+  "convert": {
+    "closingDateRequired": "Kapanış Tarihi zorunludur.",
+    "converted": "Müşteri adayı dönüştürüldü",
+    "convertedMessage": "{name} dönüştürüldü.",
+    "dealNameRequired": "Satış Fırsatı Adı zorunludur.",
+    "failed": "Dönüştürme başarısız oldu",
+    "failedMessage": "Dönüştürme başarısız oldu.",
+    "loadError": "Müşteri adayı yüklenemedi.",
+    "loading": "Yükleniyor…",
+    "stageRequired": "Aşama zorunludur."
+  },
+  "leads": {
+    "statusRibbon": {
+      "empty": "Eşleşen müşteri adayı durumu yok",
+      "ribbon": "Müşteri Adayı Durumu",
+      "scrollNext": "Sonraki aşamalara kaydır",
+      "scrollPrevious": "Önceki aşamalara kaydır",
+      "search": "Müşteri adayı durumlarını ara",
+      "searchPlaceholder": "Ara",
+      "stageMenu": "Müşteri adayı durumunu seçin",
+      "terminalMenu": "Reddedilen müşteri adayı durumunu seçin",
+      "updateFailed": "Müşteri adayı durumu güncellenemedi."
+    }
+  },
+  "list": {
+    "approveContacts": "Kişiler: Onayla",
+    "deduplicateAccounts": "Firmalar Tekrarlananları Bul ve Düzelt",
+    "deduplicateContacts": "Kişiler Tekrarlananları Bul ve Düzelt",
+    "deduplicateDeals": "Satış Fırsatları Tekrarlananları Bul ve Düzelt"
+  },
+  "moreOptions": {
+    "organizeAccountDetails": "Firma Detaylarını Düzenle",
+    "organizeContactDetails": "Kişi Detaylarını Düzenle",
+    "organizeDealDetails": "Satış Fırsatı Detaylarını Düzenle"
+  },
+  "related": {
+    "adAttribution": "Reklam İlişkilendirmesi",
+    "addContactRoles": "Kişiler Rolleri Ekle",
+    "attach": "Ekle",
+    "composeEmail": "E-posta Oluştur",
+    "customize": "Özelleştir",
+    "dealEmailsScope": "Bu Satış Fırsatı ile ilişkilendirilmiş e-postalar",
+    "editAll": "Tümünü Düzenle",
+    "enableFeature": "Özelliği etkinleştir",
+    "enroll": "Kaydol",
+    "expand": "Genişlet",
+    "journeys": "Journey’ler",
+    "mails": "Postalar",
+    "organizeAccountsDetails": "Firma Detaylarını Düzenle",
+    "organizeContactsDetails": "Kişi Detaylarını Düzenle",
+    "reportingContacts": "Kişiler Raporlama",
+    "roleName": "Rol Adı",
+    "scheduled": "Zamanlandı",
+    "sent": "Gönderilen",
+    "stageDuration": "Aşama Süresi (Takvim Günleri)",
+    "voiceOfCustomer": "Müşterinin Sesi"
+  },
+  "timeline": {
+    "manual": "Manuel",
+    "workflowRules": "İş Akışı Kuralları"
+  }
+}

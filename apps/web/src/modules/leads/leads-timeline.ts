@@ -1,20 +1,40 @@
 import type { TimelineFilterOption, TimelineSubtab } from "@/components/records/detail/timeline";
+import { type CrmTranslate, englishCrm } from "./crm-i18n";
 
-export const LEADS_TIMELINE_SUBTABS: readonly TimelineSubtab[] = [
-  { id: "history", label: "History" },
-];
+/** Timeline subtabs; Contacts adds Interactions next to History. */
+export function buildTimelineSubtabs(
+  t: CrmTranslate,
+  withInteractions = false,
+): readonly TimelineSubtab[] {
+  return [
+    { id: "history", label: t("records.chrome.history") },
+    ...(withInteractions ? [{ id: "interactions", label: t("records.chrome.interactions") }] : []),
+  ];
+}
 
-export const LEADS_TIMELINE_MODULE_OPTIONS: readonly TimelineFilterOption[] = [
-  { id: "notes", label: "Notes" },
-  { id: "attachments", label: "Attachments" },
-  { id: "tasks", label: "Tasks" },
-  { id: "calls", label: "Calls" },
-  { id: "meetings", label: "Meetings" },
-  { id: "emails", label: "Emails" },
-];
+export function buildLeadsTimelineModuleOptions(t: CrmTranslate): readonly TimelineFilterOption[] {
+  return [
+    { id: "notes", label: t("metadata.relatedLists.notes") },
+    { id: "attachments", label: t("metadata.relatedLists.attachments") },
+    { id: "tasks", label: t("metadata.modules.Tasks.plural") },
+    { id: "calls", label: t("metadata.modules.Calls.plural") },
+    { id: "meetings", label: t("metadata.modules.Meetings.plural") },
+    { id: "emails", label: t("metadata.relatedLists.emails") },
+  ];
+}
 
-export const LEADS_TIMELINE_SOURCE_OPTIONS: readonly TimelineFilterOption[] = [
-  { id: "workflow", label: "Workflow Rules" },
-  { id: "manual", label: "Manual" },
-  { id: "import", label: "Import" },
-];
+export function buildLeadsTimelineSourceOptions(t: CrmTranslate): readonly TimelineFilterOption[] {
+  return [
+    { id: "workflow", label: t("crm.timeline.workflowRules") },
+    { id: "manual", label: t("crm.timeline.manual") },
+    { id: "import", label: t("common.actions.import") },
+  ];
+}
+
+export const LEADS_TIMELINE_SUBTABS: readonly TimelineSubtab[] = buildTimelineSubtabs(englishCrm);
+
+export const LEADS_TIMELINE_MODULE_OPTIONS: readonly TimelineFilterOption[] =
+  buildLeadsTimelineModuleOptions(englishCrm);
+
+export const LEADS_TIMELINE_SOURCE_OPTIONS: readonly TimelineFilterOption[] =
+  buildLeadsTimelineSourceOptions(englishCrm);

@@ -5,10 +5,11 @@ import type { FieldDefinition, ModuleApiName, RecordId } from "@crm/core/records
 import { useCallback, useState } from "react";
 import { StatusRibbon } from "@/components/records/detail/status-ribbon";
 import { useUpdateRecord } from "@/lib/api/client/hooks";
+import { useCrmTranslate } from "@/modules/leads/crm-i18n";
 import {
   buildLeadStatusStages,
   buildLeadStatusTerminalGroups,
-  LEADS_STATUS_RIBBON_LABELS,
+  buildLeadsStatusRibbonLabels,
 } from "@/modules/leads/leads-status-ribbon";
 
 export type LeadStatusRibbonSectionProps = {
@@ -28,7 +29,8 @@ export function LeadStatusRibbonSection({
 }: LeadStatusRibbonSectionProps) {
   const update = useUpdateRecord(module);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const stages = buildLeadStatusStages(field);
+  const t = useCrmTranslate();
+  const stages = buildLeadStatusStages(field, t);
   const terminalGroups = buildLeadStatusTerminalGroups(stages);
   const busy = update.isPending;
 
@@ -42,12 +44,14 @@ export function LeadStatusRibbonSection({
         await update.mutateAsync({ id: recordId, input: { Lead_Status: next } });
       } catch (error) {
         onValueChange(previous);
-        setErrorMessage(isAppError(error) ? error.message : "Unable to update lead status.");
+        setErrorMessage(
+          isAppError(error) ? error.message : t("crm.leads.statusRibbon.updateFailed"),
+        );
       } finally {
         onValueChange(undefined);
       }
     },
-    [onValueChange, recordId, update, value],
+    [onValueChange, recordId, t, update, value],
   );
 
   return (
@@ -56,7 +60,7 @@ export function LeadStatusRibbonSection({
         stages={stages}
         value={value}
         terminalGroups={terminalGroups}
-        labels={LEADS_STATUS_RIBBON_LABELS}
+        labels={buildLeadsStatusRibbonLabels(t)}
         onSelect={(next) => {
           void handleSelect(next);
         }}
