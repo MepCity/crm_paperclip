@@ -640,6 +640,35 @@ describe("ModuleListScreen", () => {
     }
   });
 
+  it("sorts by a column on the address, not on a render that still shows the removed letter", async () => {
+    const records = createFixtureRecordService(ctx);
+    const config = await leadsConfigWithFilters(records);
+    const user = userEvent.setup();
+    const listPath = config.paths.customList(ctx.orgSlug, config.module, "all-leads");
+    const letter = writeListFilter(ctx.orgSlug, config.module, "all-leads", {
+      ...NO_LIST_FILTER,
+      letter: "A",
+    });
+    navigation.params = new URLSearchParams({ filter: letter ?? "", page: "2" });
+    // The letter was removed a moment ago; the screen still shows it and page 2.
+    window.history.replaceState(null, "", `${listPath}?page=2`);
+    try {
+      render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="all-leads" />, {
+        wrapper: wrapper(createClientRecordService(records, { listUsers: async () => [] })),
+      });
+      await screen.findByRole("table", { name: "Records" });
+      await user.click(screen.getByRole("button", { name: "Company column options" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Desc" }));
+      await waitFor(() => expect(window.location.search).toContain("sort_by=Company"));
+      const address = new URLSearchParams(window.location.search);
+      expect(address.get("filter")).toBeNull();
+      expect(address.get("sort_order")).toBe("desc");
+      expect(address.get("page")).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("restores the applied filter and its panel row from the address after a reload", async () => {
     navigation.params = new URLSearchParams("sort_by=Company&sort_order=asc");
     const records = createFixtureRecordService(ctx);
