@@ -109,6 +109,7 @@ import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
 import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkHistory, mergeLinks, revertLinks } from "./links";
+import { lookupRelationHistory } from "./lookup-relation-history";
 import {
   fixtureSchemaCoordinator,
   readFixtureModuleProjection,
@@ -1327,6 +1328,17 @@ export function createFixtureRecordService(
           (event) => event.kind !== "note_added" || !noteIds.has(event.subject.recordId),
         ),
       );
+      events.push(
+        ...lookupRelationHistory(
+          previous,
+          state.modules,
+          events,
+          Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
+          commit,
+          operationId,
+          events.length,
+        ),
+      );
       if (operation.mechanism === "link")
         events.push(...linkHistory(previousLinks, state.links, commit, operationId, events.length));
       const nextHistory = new Map(state.history);
@@ -2301,7 +2313,12 @@ export function createFixtureRecordService(
             options?.canReadField?.("Attachments", "File_Name") !== false
           )
             return { name: event.subject.name ?? undefined, payload: null };
-          if (event.mechanism === "link") {
+          // Links and lookups that make a record related to this one name that record.
+          if (
+            event.mechanism === "link" ||
+            ((event.kind === "related_record_added" || event.kind === "related_record_removed") &&
+              typeof event.payload?.field === "string")
+          ) {
             const { module, recordId } = event.subject;
             const { displayNameField } = bundleFor(module);
             const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
