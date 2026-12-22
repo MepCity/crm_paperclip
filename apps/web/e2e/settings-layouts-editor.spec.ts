@@ -28,15 +28,17 @@ test("admin customizes layout, reorders fields and sections, catches unreachable
   await expect(page.getByRole("button", { name: "Move First Name up" })).toBeEnabled();
 
   // 4. Hide optional field
-  await page.getByRole("button", { name: "Hide Email" }).click();
-  await expect(page.getByRole("button", { name: "Add Email to layout" })).toBeVisible();
+  await page.getByRole("button", { name: "Hide Email", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Add Email to layout", exact: true }),
+  ).toBeVisible();
 
   // 5. Hide required field (Last Name) -> verify server rejects unreachable required field
   await page.getByRole("button", { name: "Hide Last Name" }).click();
   await expect(page.getByRole("button", { name: "Add Last Name to layout" })).toBeVisible();
 
   await page.getByRole("button", { name: "Save Layout" }).click();
-  const alert = page.getByRole("alert");
+  const alert = page.locator('[role="alert"]:not(#__next-route-announcer__)');
   await expect(alert).toContainText("Required field is unreachable without a server value.");
 
   // Verify draft is preserved (Last Name still in Available Fields, Custom Info still present)
@@ -63,22 +65,20 @@ test("admin customizes layout, reorders fields and sections, catches unreachable
 
   // Attempt save with stale revision
   await page.getByRole("button", { name: "Save Layout" }).click();
-  await expect(page.getByRole("alert")).toContainText("The layout changed since this page loaded");
+  await expect(alert).toContainText("The layout changed since this page loaded");
 
   // The draft is kept, and saves on the refreshed definition.
   await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(alert).toHaveCount(0);
   await expect(page.getByLabel("Section Name Custom Info")).toBeVisible();
-  await page.getByLabel("Section of Phone").selectOption({ label: "Custom Info" });
-  await expect(async () => {
-    await page.getByRole("button", { name: "Save Layout" }).click();
-    await expect(page.getByRole("status")).toContainText("Layout saved", { timeout: 2_000 });
-  }).toPass();
+  await page.getByLabel("Section of Phone", { exact: true }).selectOption({ label: "Custom Info" });
+  await page.getByRole("button", { name: "Save Layout" }).click();
+  await expect(page.getByText("Layout saved")).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Customize Layout" }).click();
-  await expect(page.getByLabel("Section of Phone").locator("option:checked")).toHaveText(
-    "Custom Info",
-  );
+  await expect(
+    page.getByLabel("Section of Phone", { exact: true }).locator("option:checked"),
+  ).toHaveText("Custom Info");
 
   ignoreFailedResponses(pageErrors, [400, 409]);
 });

@@ -2,7 +2,7 @@
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -45,14 +45,18 @@ export function useFieldDialog(
   const router = useRouter();
   const [draft, setDraft] = useState<FieldDraft | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  // Until the new definition is here, another command would carry the old revision.
+  const [refreshing, startRefresh] = useTransition();
+  const refresh = () => startRefresh(() => router.refresh());
+  const busy = sending || refreshing;
 
   async function send(
     method: "POST" | "PATCH" | "DELETE",
     resource: "fields" | "layouts",
     command: Record<string, unknown>,
   ): Promise<Failure | null> {
-    setBusy(true);
+    setSending(true);
     const result = await sendFieldCommand(
       orgSlug,
       module,
@@ -61,12 +65,12 @@ export function useFieldDialog(
       data.revision,
       command,
     );
-    setBusy(false);
+    setSending(false);
     const failed = result.ok ? null : { message: result.message, stale: result.stale };
     setFailure(failed);
     if (!failed) {
       draftLayout?.onSaved();
-      router.refresh();
+      refresh();
     }
     return failed;
   }
@@ -126,7 +130,7 @@ export function useFieldDialog(
         onSave={save}
         onRefresh={() => {
           setFailure(null);
-          router.refresh();
+          refresh();
         }}
         onClose={() => {
           setFailure(null);

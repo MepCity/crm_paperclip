@@ -3,7 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -38,7 +38,9 @@ export function ConversionMappingScreen({
   const [pairs, setPairs] = useState<Record<string, Pairs>>(() =>
     Object.fromEntries(targets.map((target) => [target.module, currentPairs(target)])),
   );
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const busy = sending || refreshing;
   const [result, setResult] = useState<{ ok: boolean; stale: boolean; message: string } | null>(
     null,
   );
@@ -60,7 +62,7 @@ export function ConversionMappingScreen({
   );
 
   async function save() {
-    setBusy(true);
+    setSending(true);
     const mapping = Object.fromEntries(
       targets.map((target) => [target.module, mappingChanges(target, pairs[target.module] ?? {})]),
     );
@@ -68,9 +70,9 @@ export function ConversionMappingScreen({
       type: "conversion.patch",
       mapping,
     });
-    setBusy(false);
+    setSending(false);
     setResult(saved.ok ? { ok: true, stale: false, message: "" } : saved);
-    if (saved.ok) router.refresh();
+    if (saved.ok) startRefresh(() => router.refresh());
   }
 
   return (
@@ -112,7 +114,7 @@ export function ConversionMappingScreen({
               className="rounded-md border border-border px-3 py-1"
               onClick={() => {
                 setResult(null);
-                router.refresh();
+                startRefresh(() => router.refresh());
               }}
             >
               {t("settings.fieldEditor.refresh")}

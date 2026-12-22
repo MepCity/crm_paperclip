@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -72,7 +72,9 @@ export function LayoutEditor({
     reload.current = false;
     setLayout(latest.current);
   }, [initialRevision]);
-  const [saving, setSaving] = useState(false);
+  const [sending, setSaving] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const saving = sending || refreshing;
   const [error, setError] = useState<{ message: string; stale: boolean } | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -193,7 +195,7 @@ export function LayoutEditor({
                   type="button"
                   onClick={() => {
                     setError(null);
-                    router.refresh();
+                    startRefresh(() => router.refresh());
                   }}
                   className="mt-2 rounded-md border border-border bg-surface px-3 py-1 text-xs font-semibold text-text"
                 >

@@ -70,7 +70,7 @@ test("an added pick list is used on the form, the record page and a view", async
   await page.goto(`/crm/${org.slug}/tab/Leads/create`);
   await page.getByLabel("Last Name", { exact: true }).fill("Regional");
   await page.getByLabel("Company", { exact: true }).fill("Region Co");
-  await page.getByRole("button", { name: /Region/ }).click();
+  await page.locator("#record-form-Region").click();
   await page.getByRole("option", { name: "South" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator('[data-detail-field="Region"]').last()).toContainText("South");
@@ -85,7 +85,7 @@ test("an added pick list is used on the form, the record page and a view", async
   await dialog.getByLabel("Value 1").selectOption({ label: "South" });
   await dialog
     .getByRole("list", { name: "Available columns" })
-    .getByRole("button", { name: "Region" })
+    .getByRole("button", { name: "Region", exact: true })
     .click();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(/custom-view/);
