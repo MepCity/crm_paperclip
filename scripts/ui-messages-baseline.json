@@ -4794,24 +4794,6 @@
     "hash": "d6e645b7d2b2da64"
   },
   {
-    "file": "apps/web/src/modules/activity-related-lists.ts",
-    "line": 12,
-    "column": 12,
-    "hash": "8a7525b1492fb848"
-  },
-  {
-    "file": "apps/web/src/modules/activity-related-lists.ts",
-    "line": 24,
-    "column": 14,
-    "hash": "634de114775082f0"
-  },
-  {
-    "file": "apps/web/src/modules/activity-related-lists.ts",
-    "line": 28,
-    "column": 46,
-    "hash": "d406ade2958cb5b6"
-  },
-  {
     "file": "apps/web/src/modules/assignment-rules/assignment-rule-detail.tsx",
     "line": 43,
     "column": 43,
