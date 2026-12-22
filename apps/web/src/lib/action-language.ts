@@ -1,10 +1,17 @@
 import { isAppError } from "@crm/core/errors";
 import { requestLanguage } from "@/i18n/request";
+import type { UiLanguage } from "@/i18n/resolve-language";
 import { type ActionState, toActionState } from "./action";
 import { errorLocalizer } from "./api/error-language";
 
 /** Server-action failure state with the message in the signed-in user's language. */
 export async function actionErrorState(error: unknown): Promise<ActionState> {
   if (!isAppError(error)) return toActionState(error);
-  return toActionState(error, errorLocalizer(await requestLanguage()));
+  let language: UiLanguage = "en";
+  try {
+    language = await requestLanguage();
+  } catch {
+    /* Without a readable session the message stays English. */
+  }
+  return toActionState(error, errorLocalizer(language));
 }
