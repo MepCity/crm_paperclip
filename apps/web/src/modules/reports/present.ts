@@ -82,8 +82,10 @@ export function relationLabel(
   const name = display.getModulePlural(relation.module);
   const same = all.filter((other) => other.module === relation.module).length > 1;
   if ((!same && relation.module !== primary) || !relation.linkField) return name;
-  const owner = relation.type === "parent" ? primary : relation.module;
-  return `${name}, ${display.getFieldLabel(owner, relation.linkField)}`;
+  // A module that points to itself can be joined both ways: "Parent Account" and the accounts below.
+  return relation.type === "parent"
+    ? display.getFieldLabel(primary, relation.linkField)
+    : `${name}, ${display.getFieldLabel(relation.module, relation.linkField)}`;
 }
 
 /** Local wall time without a zone, for spreadsheet cells. */
