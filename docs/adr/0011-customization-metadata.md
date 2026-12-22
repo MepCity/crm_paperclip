@@ -6,6 +6,22 @@
 - Decision owner: CTO; board policy answers in §5
 - Scope: Architecture draft only; no runtime changes, migrations or grants
 
+## Amendment (2026-12-22): durable, without a flag, more field types
+
+- Customization is part of the durable record state of the organization (ADR 0020). The
+  `MEP_EPHEMERAL_CUSTOMIZATION` flag is gone and settings editing is always available to a profile
+  with `admin.moduleCustomization` (ADR 0017), not only to the `admin` membership of decision 1.
+- Decision 4 is widened: pick list, multi-select, lookup to one module, user, percent and auto
+  number can be added as well. Formula and subform cannot; the settings say so for formula.
+- Decision 3 applies to values, not to absence: a field can become required while records lack a
+  value, and the next save of such a record asks for it.
+- The lead conversion mapping can be changed (`conversion.patch`).
+- Custom views belong to people, with sharing, favourites and a last used view, and are stored
+  outside the customization snapshot.
+
+Where the text below calls the adapter ephemeral or lists slice J as missing, this amendment
+applies. The current contract is `packages/core/src/customization/README.md`.
+
 ## Context and evidence boundary
 
 Organization customization must change fields, field properties, layouts,

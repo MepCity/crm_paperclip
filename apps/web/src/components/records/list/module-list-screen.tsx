@@ -55,7 +55,7 @@ import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
-import { useCustomViewModal } from "./module-list-custom-view";
+import { useViewActions } from "./module-list-custom-view";
 import { ModuleListEmptyState } from "./module-list-empty-state";
 import type { RelatedModuleDraft } from "./related-module-filter-editor";
 import { SelectionBar } from "./selection-bar";
@@ -64,6 +64,7 @@ import type { SystemFilterDraft } from "./system-filter-editor";
 import "./module-list-page.css";
 import { usePermissions } from "@/lib/access";
 import {
+  useChangeViewState,
   useDeleteRecords,
   useModule,
   useRecordCount,
@@ -74,6 +75,7 @@ import {
   useView,
   useViews,
 } from "@/lib/api/client/hooks";
+import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import {
   moduleDeduplicatePath,
   moduleDraftsPath,
@@ -237,8 +239,6 @@ export interface ModuleListScreenProps {
   viewId?: string;
   /** The signed-in user; a quick-create dialog uses it as the default Host. */
   currentUserId?: string;
-  userRole?: "admin" | "member";
-  isAdmin?: boolean;
 }
 
 function ListNotFound() {
@@ -249,18 +249,31 @@ function ListNotFound() {
   );
 }
 
+/** The user's own default, else the view used last, else the module's ready-made default. */
+function landingViewId(views: readonly ViewSummary[]): string | null {
+  const used = views
+    .filter((view) => view.lastUsedAt)
+    .sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)));
+  const view =
+    views.find((candidate) => candidate.userDefault) ??
+    used[0] ??
+    views.find((candidate) => candidate.isDefault);
+  return view?.id ?? null;
+}
+
 // biome-ignore format: preserve line numbers
 export function ModuleListScreen({
   orgSlug,
   config,
   viewId: routeViewId,
-  currentUserId, userRole, isAdmin: explicitIsAdmin,
+  currentUserId,
 }: ModuleListScreenProps) {
-  const isAdmin = Boolean(explicitIsAdmin ?? userRole === "admin"), viewsQuery = useViews(config.module);
-  const resolvedViewId = useMemo(() => {
-    if (routeViewId) return routeViewId;
-    return viewsQuery.data?.find((view) => view.isDefault)?.id ?? null;
-  }, [routeViewId, viewsQuery.data]);
+  const viewsQuery = useViews(config.module);
+  // Choosing another default must not move the list the user is reading.
+  const landing = useRef<string | null>(null);
+  if (!viewsQuery.data?.some((view) => view.id === landing.current))
+    landing.current = landingViewId(viewsQuery.data ?? []);
+  const resolvedViewId = routeViewId ?? landing.current;
 
   if (viewsQuery.isError) throw viewsQuery.error;
   if (viewsQuery.isLoading) {
@@ -272,7 +285,7 @@ export function ModuleListScreen({
 
   return (
     // biome-ignore format: preserve line numbers
-    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} userRole={userRole} isAdmin={isAdmin} />
+    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} />
   );
 }
 
@@ -282,7 +295,7 @@ function ModuleListScreenLoaded({
   config,
   routeViewId,
   viewId,
-  currentUserId, userRole, isAdmin: explicitIsAdmin,
+  currentUserId,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
@@ -291,7 +304,6 @@ function ModuleListScreenLoaded({
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
   const linkFieldLabel = adapter.getFieldLabel(config.module, { apiName: config.linkField, label: config.linkFieldLabel });
   const orgFormat = useFormat();
-  const isAdmin = Boolean(explicitIsAdmin ?? userRole === "admin");
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
@@ -361,11 +373,30 @@ function ModuleListScreenLoaded({
   const viewQuery = useView(config.module, viewId);
   const users = useUsers();
   const view = viewQuery.data;
-  // biome-ignore format: preserve line numbers
-  const { onNewView, onEditView, modalElement } = useCustomViewModal({ config, orgSlug, currentUserId, isAdmin, view, views: viewsQuery.data, moduleFields: moduleQuery.data?.fields });
+  const changeViewState = useChangeViewState(config.module);
+  const viewLoaded = view !== undefined;
+  useEffect(() => {
+    if (viewLoaded) changeViewState?.(viewId, { used: true });
+  }, [viewLoaded, viewId, changeViewState]);
   const [columnsOpen, setColumnsOpen] = useState(false);
   // The person's own column choice for this view, as comma-separated field names.
   const [savedColumns, setSavedColumns] = usePreference(`list.columns.${viewId}`, "");
+  const sortedByName = ["Campaigns", "Cases", "Solutions"].includes(config.module);
+  const shownViews = (viewsQuery.data ?? [])
+    .map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) }))
+    .sort((a, b) => (sortedByName ? a.name.localeCompare(b.name, adapter.language) : 0));
+  const viewActions = useViewActions({
+    config,
+    orgSlug,
+    viewId,
+    views: shownViews,
+    fields: moduleQuery.data?.fields,
+    manage: permissions?.tools.manageViews ?? true,
+    // The new definition decides the columns again.
+    onSaved: (id) => {
+      if (id === viewId) setSavedColumns("");
+    },
+  });
   const columnApiNames = useMemo(
     () => (savedColumns ? savedColumns.split(",") : (view?.columns ?? [])),
     [savedColumns, view?.columns],
@@ -515,8 +546,18 @@ function ModuleListScreenLoaded({
 
   const filterGroups = useMemo(
     () =>
-      effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel),
-    [config.filterGroups, config.linkField, linkFieldLabel, adaptedFields],
+      effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel, {
+        users: users.data?.map((user) => ({ id: user.userId, label: user.name })),
+        currencyCode: config.cellCurrencyCode,
+      }),
+    [
+      config.filterGroups,
+      config.linkField,
+      config.cellCurrencyCode,
+      linkFieldLabel,
+      adaptedFields,
+      users.data,
+    ],
   );
 
   const massUpdateFields = useMemo(
@@ -971,7 +1012,7 @@ function ModuleListScreenLoaded({
     >
       <ViewTabStrip
         viewName={builtInViewLabel(view, config.pluralLabel, pluralLabel, t)}
-        views={viewsQuery.data?.map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) })).sort((a,b) => ["Campaigns","Cases","Solutions"].includes(config.module) ? a.name.localeCompare(b.name, adapter.language) : 0)}
+        views={shownViews}
         hideEmptyCreatedGroup={["Campaigns","Cases","Solutions"].includes(config.module)}
         pinnedViews={config.pinnedViews?.map((name) => {
           const item = viewsQuery.data?.find((candidate) => candidate.name === name);
@@ -986,8 +1027,8 @@ function ModuleListScreenLoaded({
           );
         }}
         hideViewManagement={!allow.manageViews}
-        onNewView={allow.manageViews ? onNewView : undefined}
-        onEditView={allow.manageViews ? onEditView : undefined}
+        viewId={viewId}
+        {...viewActions.actions}
       />
       {selectionActive && presentation === "table" ? (
         <SelectionBar
@@ -1176,7 +1217,7 @@ function ModuleListScreenLoaded({
           onConfirm={confirmDelete}
         />
       ) : null}
-      {modalElement}
+      {viewActions.dialogs}
       {columnsOpen && moduleQuery.data ? (
         <ManageColumnsDialog
           isOpen

@@ -106,10 +106,16 @@ function setup(extra: Parameters<typeof createFixtureRecordService>[1] = {}) {
 const leadInput = { Last_Name: "Synthetic", Company: "Example" };
 
 describe("schema coordinated fixture records", () => {
-  it("requires a revision, rejects unknown/read-only values, and validates inline/mass edits", async () => {
+  it("checks a sent revision, rejects unknown/read-only values, and validates inline/mass edits", async () => {
     const t = setup();
     await t.add();
-    await expect(t.records.create("Leads", leadInput)).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      t.records.create("Leads", leadInput, { expectedRevision: "test-v1:0" }),
+    ).rejects.toBeInstanceOf(SchemaStaleError);
+    // Automation and API clients send none and are held to the current fields.
+    await expect(
+      t.records.create("Leads", { ...leadInput, Custom_Note: 7 }),
+    ).rejects.toBeInstanceOf(ValidationError);
     const row = await t.records.create(
       "Leads",
       { ...leadInput, Custom_Note: "short" },
@@ -132,7 +138,7 @@ describe("schema coordinated fixture records", () => {
     expect((await t.records.get("Leads", row.id)).fields.Custom_Note).toBe("short");
     // Opening a second service without the option cannot bypass the tenant's coordinator.
     await expect(
-      createFixtureRecordService(t.ctx).create("Leads", leadInput),
+      createFixtureRecordService(t.ctx).create("Leads", { ...leadInput, Custom_Note: "too long" }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 

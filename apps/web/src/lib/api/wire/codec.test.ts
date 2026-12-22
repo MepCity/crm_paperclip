@@ -657,11 +657,11 @@ describe("wire codec", () => {
       lookup: { module: { api_name: "Contacts" } },
     });
   });
-  it("preserves core custom identities and ignores them when decoding domain fields", () => {
+  it("keeps the mark of a custom field and drops its identity when decoding", () => {
     const definition = field("Custom_Text", "text");
     const encoded = encodeField({ ...definition, id: "local-custom-id", custom: true });
     expect(encoded).toMatchObject({ id: "local-custom-id", custom_field: true });
-    expect(decodeField(encoded)).toEqual(definition);
+    expect(decodeField(encoded)).toEqual({ ...definition, custom: true });
   });
   it("round-trips a selected view, nested groups, arrays, nulls and sort", () => {
     const view: ListView = {

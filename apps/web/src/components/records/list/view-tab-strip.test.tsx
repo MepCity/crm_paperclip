@@ -77,14 +77,14 @@ test("searchable draws the search box only when enabled and filters case-insensi
   expect(screen.getAllByRole("menuitem", { name: /Tasks$/ })).toHaveLength(2);
 });
 
-test("calls onNewView when New Custom View is clicked and handler is provided", async () => {
+test("calls onNew when New Custom View is clicked and handler is provided", async () => {
   const user = userEvent.setup();
   const onNewView = vi.fn();
   render(
     <ViewTabStrip
       viewName="All Contacts"
       views={[{ id: "all", name: "All Contacts" }]}
-      onNewView={onNewView}
+      onNew={onNewView}
     />,
   );
   await user.click(screen.getByRole("button", { name: "Custom views" }));
@@ -94,7 +94,7 @@ test("calls onNewView when New Custom View is clicked and handler is provided", 
   expect(onNewView).toHaveBeenCalledTimes(1);
 });
 
-test("renders Edit Current View and calls onEditView with active view id", async () => {
+test("renders Edit Current View and calls onEdit", async () => {
   const user = userEvent.setup();
   const onEditView = vi.fn();
   render(
@@ -104,13 +104,13 @@ test("renders Edit Current View and calls onEditView with active view id", async
         { id: "all", name: "All Contacts" },
         { id: "mine", name: "My Contacts" },
       ]}
-      onEditView={onEditView}
+      onEdit={onEditView}
     />,
   );
   await user.click(screen.getByRole("button", { name: "Custom views" }));
   const editItem = screen.getByRole("menuitem", { name: "Edit Current View" });
   await user.click(editItem);
-  expect(onEditView).toHaveBeenCalledWith("mine");
+  expect(onEditView).toHaveBeenCalledTimes(1);
 });
 
 test("keeps created and public view groups independently collapsible", async () => {
@@ -121,7 +121,7 @@ test("keeps created and public view groups independently collapsible", async () 
       viewName="All Contacts"
       views={[
         { id: "all", name: "All Contacts", systemDefined: true },
-        { id: "custom", name: "Custom Contacts", systemDefined: false, isDefault: false },
+        { id: "custom", name: "Custom Contacts", category: "created_by_me" },
       ]}
       onViewChange={change}
     />,
@@ -154,7 +154,7 @@ test("support module menus omit an empty created group and retain custom views w
       viewName="All Cases"
       views={[
         { id: "all", name: "All Cases", systemDefined: true },
-        { id: "custom", name: "My custom view", systemDefined: false, isDefault: false },
+        { id: "custom", name: "My custom view", category: "created_by_me" },
       ]}
       hideEmptyCreatedGroup
     />,
@@ -162,4 +162,44 @@ test("support module menus omit an empty created group and retain custom views w
   await user.click(screen.getByRole("button", { name: "Custom views" }));
   expect(screen.getByRole("menuitem", { name: "Created By Me" })).toBeTruthy();
   expect(screen.getByRole("menuitem", { name: "My custom view" })).toBeTruthy();
+});
+
+test("groups views, tells equal names apart by id and offers the personal choices", async () => {
+  const user = userEvent.setup();
+  const change = vi.fn();
+  const onState = vi.fn();
+  render(
+    <ViewTabStrip
+      viewName="Hot"
+      viewId="theirs"
+      views={[
+        { id: "all", name: "All Leads", systemDefined: true },
+        { id: "mine", name: "Hot", category: "created_by_me", favorite: true },
+        { id: "theirs", name: "Hot", category: "shared_with_me", userDefault: true },
+        { id: "other", name: "Private", category: "other_users_views" },
+      ]}
+      onViewChange={change}
+      onState={onState}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Custom views" }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Favourites",
+    "Hot",
+    "Created By Me",
+    "Hot",
+    "Shared With Me",
+    "Hot",
+    "Public Views",
+    "All Leads",
+    "Other Users' Views",
+    "Private",
+    "Show custom views as Dropdown",
+    expect.stringContaining("New Custom View"),
+    expect.stringContaining("Manage Custom View"),
+    "Add to Favourites",
+    "Do Not Open by Default",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Do Not Open by Default" }));
+  expect(onState).toHaveBeenCalledWith({ isDefault: false });
 });

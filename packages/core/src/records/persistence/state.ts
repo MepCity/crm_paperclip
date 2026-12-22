@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@crm/db/record-store";
+import type { StoredCustomization } from "../../customization/memory";
 import type { RecordData } from "../contract";
+import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
@@ -31,6 +33,7 @@ function moduleCollections(module: string, store: FixtureModuleStore | undefined
     idempotencyMap: _idempotencyMap,
     nextId,
     nextAutoNumber,
+    addedAutoNumbers,
     attachmentCleanupIntents,
     ...unknown
   } = store ?? ({} as FixtureModuleStore);
@@ -51,6 +54,7 @@ function moduleCollections(module: string, store: FixtureModuleStore | undefined
               {
                 nextId,
                 ...(nextAutoNumber === undefined ? {} : { nextAutoNumber }),
+                ...(addedAutoNumbers === undefined ? {} : { addedAutoNumbers }),
                 ...(attachmentCleanupIntents?.length ? { attachmentCleanupIntents } : {}),
               },
             ],
@@ -73,7 +77,18 @@ function changedCollections(
         { kind, module, values: next },
       ]);
   };
-  const { modules, history, sequence, deletions, kanban, links, events, ...unknown } = after;
+  const {
+    modules,
+    history,
+    sequence,
+    deletions,
+    kanban,
+    customization,
+    views,
+    links,
+    events,
+    ...unknown
+  } = after;
   unknown satisfies Record<string, never>;
   for (const [module, store] of modules) {
     const old = before?.modules.get(module);
@@ -86,6 +101,8 @@ function changedCollections(
   add("history", "", before?.history ?? NONE, history);
   add("deletion", "", before?.deletions ?? NONE, deletions);
   add("kanban", "", before?.kanban ?? NONE, kanban);
+  add("customization", "", before?.customization ?? NONE, customization);
+  add("view", "", before?.views ?? NONE, views);
   add("link", "", before?.links ?? NONE, links);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
@@ -169,14 +186,20 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     sequence: 0,
     deletions: new Map(),
     kanban: new Map(),
+    customization: new Map(),
+    views: new Map(),
     links: new Map(),
     events: new Map(),
   };
+  const customization = new Map<string, StoredCustomization>();
+  const views = new Map<string, CustomView>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
     else if (kind === "deletion") state.deletions.set(key, value as never);
     else if (kind === "kanban") state.kanban.set(key, value as never);
+    else if (kind === "customization") customization.set(key, value as StoredCustomization);
+    else if (kind === "view") views.set(key, value as CustomView);
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
@@ -199,5 +222,5 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
       }
     }
   }
-  return state;
+  return { ...state, customization, views };
 }

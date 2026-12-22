@@ -13,8 +13,9 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useUsers } from "@/lib/api/client/hooks";
+import { useFormat } from "@/lib/format-context";
 import { FieldInput } from "./field-input";
-import { formPayload, initialFormValues } from "./form-model";
+import { defaultFormValues, formPayload, initialFormValues } from "./form-model";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
 import { validateRecordForm } from "./form-validation";
 
@@ -23,7 +24,8 @@ export function quickCreateFields(metadata: ModuleMetadata): FieldDefinition[] {
   return metadata.fields.filter(
     (field) =>
       !field.readOnly &&
-      field.dataType !== "ownerlookup" &&
+      // The new record belongs to the person who makes it; other people are fields like any other.
+      (field.dataType !== "ownerlookup" || field.custom) &&
       (field.views.quickCreate || (field.required && field.views.create)),
   );
 }
@@ -69,12 +71,16 @@ export function QuickCreateDialog({
   const t = useUiTranslations();
   const metadata = useMetadataDisplayAdapter().adaptModule(rawMetadata);
   const fields = quickCreateFields(metadata);
+  const { timeZone } = useFormat();
   const users = useUsers();
   const create = useCreateRecord(module);
   const titleId = useId();
   const saving = useRef(false);
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
-    initialFormValues(fields, startValues(metadata, nameField, initialName)),
+    initialFormValues(fields, {
+      ...defaultFormValues(fields, timeZone),
+      ...startValues(metadata, nameField, initialName),
+    }),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
@@ -134,21 +140,23 @@ export function QuickCreateDialog({
         ) : null}
         <div className="flex max-w-[480px] flex-col gap-4">
           {fields.map((field) => (
-            <FieldInput
-              key={field.apiName}
-              field={field}
-              value={values[field.apiName] ?? null}
-              users={users.data?.map((user) => ({
-                id: user.userId,
-                name: user.name,
-                email: user.email,
-              }))}
-              errorMessage={errors[field.apiName]}
-              onChange={(value) => {
-                setValues((current) => ({ ...current, [field.apiName]: value }));
-                setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
-              }}
-            />
+            <div key={field.apiName}>
+              <FieldInput
+                field={field}
+                value={values[field.apiName] ?? null}
+                users={users.data?.map((user) => ({
+                  id: user.userId,
+                  name: user.name,
+                  email: user.email,
+                }))}
+                errorMessage={errors[field.apiName]}
+                onChange={(value) => {
+                  setValues((current) => ({ ...current, [field.apiName]: value }));
+                  setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
+                }}
+              />
+              {field.tooltip && <p className="mt-1 text-sm text-text-muted">{field.tooltip}</p>}
+            </div>
           ))}
         </div>
         <div className="flex justify-end gap-3">

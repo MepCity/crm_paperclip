@@ -14,8 +14,10 @@ export function isLeadInlineEditable(field: FieldDefinition): boolean {
     field.views.edit &&
     !field.readOnly &&
     !excluded.has(field.apiName) &&
-    !["profileimage", "lookup", "multi_module_lookup", "datetime", "bigint"].includes(
-      field.dataType,
-    )
+    // The kinds left to the full form are the ones of the ready-made fields.
+    (field.custom ||
+      !["profileimage", "lookup", "multi_module_lookup", "datetime", "bigint"].includes(
+        field.dataType,
+      ))
   );
 }

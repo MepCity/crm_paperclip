@@ -1,5 +1,6 @@
 "use client";
 
+import { isRuleWritable } from "@crm/core/automation/model";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { ValueInput } from "@/components/records/criteria/value-input";
@@ -9,29 +10,6 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { ApproverOptions } from "./types";
 
 export type UpdateDraft = { id: number; field: string; value: FieldValue };
-
-const UPDATABLE = [
-  "text",
-  "textarea",
-  "email",
-  "phone",
-  "website",
-  "picklist",
-  "boolean",
-  "integer",
-  "currency",
-  "double",
-  "date",
-  "datetime",
-  "ownerlookup",
-];
-
-/** Fields a process may write: editable on the record form and holding one plain value. */
-export const isUpdatable = (field: FieldDefinition) =>
-  !field.readOnly &&
-  field.views.edit &&
-  UPDATABLE.includes(field.dataType) &&
-  !field.acceptsJsonArray;
 
 /** The fields a decision sets, each with a value of the field's own type. */
 export function FieldUpdatesEditor({
@@ -75,7 +53,7 @@ export function FieldUpdatesEditor({
                 .filter(
                   (candidate) =>
                     candidate.apiName === update.field ||
-                    (isUpdatable(candidate) &&
+                    (isRuleWritable(candidate) &&
                       !updates.some((other) => other.field === candidate.apiName)),
                 )
                 .map((candidate) => (

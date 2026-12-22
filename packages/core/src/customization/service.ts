@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { type AccessLoader, adminPermitted } from "../access-gate";
 import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
+import { conversionFits } from "../records/conversion-fit";
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
-import type { InMemoryCustomizationAdapter } from "./memory";
+import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
 import { invalid } from "./resolver";
 import { parse } from "./schema";
-import type { CustomizationPatch, LayoutDefinition } from "./types";
+import type { ConversionMapping, CustomizationPatch, LayoutDefinition } from "./types";
 
 /** Authenticated command boundary. The caller supplies a freshly resolved OrgContext. */
 export class CustomizationService {
@@ -45,20 +46,39 @@ export class CustomizationService {
       fields: allowed,
       layouts: allowed && module !== "Attachments",
       module: allowed,
-      sharedViews: allowed,
     };
+  }
+
+  /** A mapping copies a value only between fields that can hold the same kind of value. */
+  private assertMapping(mapping: ConversionMapping): void {
+    const fieldsOf = (module: string) =>
+      new Map(
+        this.metadata
+          .readEffectiveSync(this.context.orgId, module)
+          .fields.map((field) => [field.apiName, field]),
+      );
+    const leads = fieldsOf("Leads");
+    for (const [module, targets] of Object.entries(mapping)) {
+      const fields = fieldsOf(module);
+      for (const [to, from] of Object.entries(targets ?? {})) {
+        if (from === null) continue;
+        const target = fields.get(to);
+        const source = leads.get(from);
+        if (!target || target.readOnly || !source || !conversionFits(source, target))
+          throw new ValidationError({ [to]: ["This lead field does not fit."] });
+      }
+    }
   }
 
   async execute(
     module: string,
     input: unknown,
     allowed: readonly CustomizationCommand["type"][],
-    viewId?: string,
   ): Promise<{ revision: string }> {
     this.assertAllowed();
     const { command, expectedRevision } = parse(customizationRequestSchema, input);
     if (!allowed.includes(command.type)) invalid("Command is not supported by this route.");
-    const current = this.metadata.readEffectiveSync(this.context.orgId, module);
+    const current = await this.metadata.readEffective(this.context.orgId, module);
     if (expectedRevision !== schemaRevision(current))
       throw new SchemaStaleError(schemaRevision(current));
     const patch: CustomizationPatch = {};
@@ -111,45 +131,26 @@ export class CustomizationService {
       }
       case "layout.patch":
         break;
-      case "view.create":
-        if (current.views.some((view) => view.id === command.view.id))
-          invalid("View identity already exists.");
-        if (viewId !== undefined) invalid("Create uses the view collection resource.");
-        patch.views = [...current.views, command.view];
-        targetIds.push(command.view.id);
+      case "conversion.patch":
+        if (module !== "Leads") invalid("Only leads are converted.");
+        this.assertMapping(command.mapping);
+        patch.conversionMapping = command.mapping;
+        targetIds.push(module);
         break;
-      case "view.patch":
-      case "view.delete": {
-        const original = current.views.find((view) => view.id === viewId);
-        if (!original) invalid("Unknown view.");
-        if (original.systemDefined || original.isDefault)
-          throw new ValidationError({
-            customization: ["protected_view: system and default views are immutable."],
-            view: ["protected_view"],
-          });
-        if (command.type === "view.patch" && command.view.id !== viewId)
-          invalid("View identity does not match the resource.");
-        patch.views =
-          command.type === "view.delete"
-            ? current.views.filter((view) => view.id !== viewId)
-            : current.views.map((view) => (view.id === viewId ? command.view : view));
-        targetIds.push(original.id);
-        break;
-      }
     }
-    // No await separates token check, candidate validation, audit and publication.
-    const next = await this.metadata.applyPatch(
-      this.context.orgId,
-      module,
-      current.revision,
-      patch,
-      {
+    // The adapter compares the revision again in the commit that publishes the patch.
+    const next = await this.metadata
+      .applyPatch(this.context.orgId, module, current.revision, patch, {
         actorId: this.context.userId,
         operation: command.type,
         targetIds,
         timestamp: this.now().toISOString(),
-      },
-    );
+      })
+      .catch((error: unknown) => {
+        if (error instanceof CustomizationConflictError)
+          throw new SchemaStaleError(this.metadata.revision(this.context.orgId, module));
+        throw error;
+      });
     return { revision: schemaRevision(next) };
   }
 }

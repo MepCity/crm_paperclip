@@ -1885,13 +1885,13 @@
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 386,
+    "line": 390,
     "column": 22,
     "hash": "74d2d951a827ab7f"
   },
   {
     "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 387,
+    "line": 391,
     "column": 76,
     "hash": "64ea62de2928a9ac"
   },
@@ -2395,19 +2395,19 @@
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 930,
+    "line": 971,
     "column": 16,
     "hash": "75c4d64dd295ea85"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 935,
+    "line": 976,
     "column": 14,
     "hash": "fee59ce0ce197df2"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 944,
+    "line": 985,
     "column": 16,
     "hash": "86a94a959b984925"
   },
@@ -2737,175 +2737,175 @@
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 281,
+    "line": 293,
     "column": 41,
     "hash": "3b6a5653bf5b240d"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 318,
+    "line": 330,
     "column": 51,
     "hash": "68a2d57d57929a14"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 323,
+    "line": 335,
     "column": 46,
     "hash": "d158186186073533"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 335,
+    "line": 347,
     "column": 61,
     "hash": "9f67b5a7ee55ca5f"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 373,
+    "line": 385,
     "column": 26,
     "hash": "8851aaa7d08ca1ae"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 374,
+    "line": 386,
     "column": 25,
     "hash": "19766ed6ccb2f4a3"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 388,
+    "line": 400,
     "column": 57,
     "hash": "a8ba2beb9653f503"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 391,
+    "line": 403,
     "column": 61,
     "hash": "fe7557729e4d721f"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 393,
+    "line": 405,
     "column": 61,
     "hash": "1dd2026651ad339e"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 395,
+    "line": 407,
     "column": 21,
     "hash": "8247f77c8efeff90"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 402,
+    "line": 414,
     "column": 37,
     "hash": "c3cf17287de0bf51"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 403,
+    "line": 415,
     "column": 36,
     "hash": "8247f77c8efeff90"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 445,
+    "line": 462,
     "column": 27,
     "hash": "291101a07fe980e9"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 457,
+    "line": 474,
     "column": 48,
     "hash": "beeb20fbd6769508"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 458,
+    "line": 475,
     "column": 45,
     "hash": "e93cb41d4a7d2395"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 465,
+    "line": 482,
     "column": 27,
     "hash": "ca4e5add8d54ac90"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 478,
+    "line": 495,
     "column": 32,
     "hash": "5a1f9631acef7a2e"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 493,
+    "line": 510,
     "column": 26,
     "hash": "1efb7935d7995b36"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 515,
+    "line": 536,
     "column": 26,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 517,
+    "line": 538,
     "column": 14,
     "hash": "49c266baaaa70981"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 523,
+    "line": 544,
     "column": 56,
     "hash": "f8ab9c9eb31005f7"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 526,
+    "line": 547,
     "column": 30,
     "hash": "70ce871f8a3d3fb4"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 526,
+    "line": 547,
     "column": 69,
     "hash": "d7cbbb688b2e506c"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 529,
+    "line": 550,
     "column": 75,
     "hash": "83b12c2216efb4fd"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 532,
+    "line": 553,
     "column": 101,
     "hash": "1ff57a29d7c9d11b"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 543,
+    "line": 564,
     "column": 28,
     "hash": "1208ec01f223c616"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 552,
+    "line": 573,
     "column": 28,
     "hash": "c08ac736a5e29c29"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 569,
+    "line": 590,
     "column": 26,
     "hash": "decc9a3569158be4"
   },
   {
     "file": "apps/web/src/components/records/merge/merge-duplicates-screen.tsx",
-    "line": 575,
+    "line": 596,
     "column": 77,
     "hash": "19766ed6ccb2f4a3"
   },
@@ -3727,7 +3727,7 @@
   },
   {
     "file": "apps/web/src/components/ui/multi-select.tsx",
-    "line": 70,
+    "line": 84,
     "column": 45,
     "hash": "6b0cc904d081a8c1"
   },
@@ -6739,7 +6739,7 @@
   },
   {
     "file": "apps/web/src/modules/emails/record-card/emails-record-card.tsx",
-    "line": 274,
+    "line": 288,
     "column": 68,
     "hash": "1b9f384c1436f607"
   },
@@ -8443,133 +8443,133 @@
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 19,
+    "line": 20,
     "column": 30,
     "hash": "cf8d2d856900e000"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 20,
+    "line": 21,
     "column": 29,
     "hash": "ca1048507ded5d1d"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 21,
+    "line": 22,
     "column": 26,
     "hash": "e43a5f8abe7cba61"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 39,
+    "line": 45,
     "column": 33,
     "hash": "14688ba5dde1a12b"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 50,
+    "line": 56,
     "column": 73,
     "hash": "76c86c4c32432be3"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 51,
+    "line": 57,
     "column": 31,
     "hash": "76c86c4c32432be3"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 75,
+    "line": 81,
     "column": 28,
     "hash": "6902614f9cee5f26"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 81,
+    "line": 87,
     "column": 18,
     "hash": "6f7cb7b186500043"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 87,
+    "line": 93,
     "column": 18,
     "hash": "14688ba5dde1a12b"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 91,
+    "line": 97,
     "column": 25,
     "hash": "c2a29dbceda905b7"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 97,
+    "line": 103,
     "column": 25,
     "hash": "d696a35bdd1883da"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 112,
+    "line": 118,
     "column": 32,
     "hash": "ae0215400b52c4bb"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 113,
+    "line": 119,
     "column": 33,
     "hash": "ae0215400b52c4bb"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 119,
+    "line": 125,
     "column": 79,
     "hash": "64e945a913597205"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 190,
+    "line": 196,
     "column": 60,
     "hash": "ba3bbbe10d8bef66"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 220,
+    "line": 226,
     "column": 51,
     "hash": "def7a15bb5e12728"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 222,
+    "line": 228,
     "column": 31,
     "hash": "2791be6450744f26"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 225,
+    "line": 231,
     "column": 20,
     "hash": "2d4b87972ac23045"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 234,
+    "line": 240,
     "column": 55,
     "hash": "616f48c1db195b6f"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 251,
+    "line": 257,
     "column": 73,
     "hash": "89db19f651b18285"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 274,
+    "line": 280,
     "column": 71,
     "hash": "1509f561f2416598"
   },
   {
     "file": "apps/web/src/modules/settings-access/field-permissions-screen.tsx",
-    "line": 284,
+    "line": 290,
     "column": 12,
     "hash": "19766ed6ccb2f4a3"
   },
@@ -9754,264 +9754,6 @@
     "line": 475,
     "column": 24,
     "hash": "74ad5a16135be83a"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-api.ts",
-    "line": 44,
-    "column": 11,
-    "hash": "6f60b440a2d14b3a"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-api.ts",
-    "line": 54,
-    "column": 48,
-    "hash": "c1ae9753ec468ad7"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 69,
-    "column": 27,
-    "hash": "c84b79ef724a3b26"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 107,
-    "column": 6,
-    "hash": "64e945a913597205"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 131,
-    "column": 10,
-    "hash": "464c4ffd019e1e96"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 168,
-    "column": 12,
-    "hash": "da8597f3f278b486"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 184,
-    "column": 42,
-    "hash": "545388546e8b9a69"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 185,
-    "column": 60,
-    "hash": "545388546e8b9a69"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 208,
-    "column": 14,
-    "hash": "a76e13b9839270eb"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 228,
-    "column": 57,
-    "hash": "8f5e3a6a7a8aef4d"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 237,
-    "column": 59,
-    "hash": "51fb172a8d569d88"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 257,
-    "column": 13,
-    "hash": "4850b174b713d88c"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 265,
-    "column": 13,
-    "hash": "8ac767353080eae7"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 275,
-    "column": 87,
-    "hash": "0e91610117029a62"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 279,
-    "column": 83,
-    "hash": "19766ed6ccb2f4a3"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/fields-editor.tsx",
-    "line": 287,
-    "column": 12,
-    "hash": "1509f561f2416598"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 102,
-    "column": 24,
-    "hash": "e2b51af2a78a5363"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 104,
-    "column": 64,
-    "hash": "e2b51af2a78a5363"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 108,
-    "column": 87,
-    "hash": "a511909161e1b84f"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 116,
-    "column": 12,
-    "hash": "19766ed6ccb2f4a3"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 140,
-    "column": 54,
-    "hash": "034ad58b632a5f48"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 164,
-    "column": 63,
-    "hash": "9bae918add9affa5"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 170,
-    "column": 28,
-    "hash": "9b1cff43fbe2f495"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 172,
-    "column": 63,
-    "hash": "9b1cff43fbe2f495"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 181,
-    "column": 68,
-    "hash": "6394c7b18ada087e"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 185,
-    "column": 30,
-    "hash": "01e4cf64f6b4f088"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 186,
-    "column": 31,
-    "hash": "32fe9f85a8d73192"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 192,
-    "column": 61,
-    "hash": "4913a77da85e1f0c"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 214,
-    "column": 20,
-    "hash": "9fd728c66c9a256b"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 224,
-    "column": 20,
-    "hash": "19766ed6ccb2f4a3"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 266,
-    "column": 24,
-    "hash": "9ae0d96653f2cdfb"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 278,
-    "column": 89,
-    "hash": "a5c76d6f00689de8"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 327,
-    "column": 31,
-    "hash": "3fdc9a587693f9e6"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 328,
-    "column": 46,
-    "hash": "bfe5d697162d9029"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 332,
-    "column": 117,
-    "hash": "8045cd05653b724b"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 353,
-    "column": 124,
-    "hash": "4850b174b713d88c"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 446,
-    "column": 63,
-    "hash": "31b373ff2a111549"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 452,
-    "column": 50,
-    "hash": "817958b5e92297f0"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 462,
-    "column": 78,
-    "hash": "6fcf3399ebf7f047"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 475,
-    "column": 112,
-    "hash": "4850b174b713d88c"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layout-editor.tsx",
-    "line": 496,
-    "column": 67,
-    "hash": "9fd728c66c9a256b"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layouts-api.ts",
-    "line": 53,
-    "column": 11,
-    "hash": "1e50d0b59591fea3"
-  },
-  {
-    "file": "apps/web/src/modules/settings-modules/layouts-api.ts",
-    "line": 64,
-    "column": 48,
-    "hash": "7cc9232e4405d1ad"
   },
   {
     "file": "apps/web/src/modules/settings-personal/language-editor.tsx",

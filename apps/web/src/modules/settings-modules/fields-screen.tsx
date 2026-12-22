@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { ArrowLeft, HelpCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -12,10 +13,11 @@ import {
   type FieldRow,
   filterFieldRows,
   groupAddressRows,
-  isAllowedSettingsModule,
   LEAD_FIELD_LIST_ORDER,
   MODULE_TABS,
   SIDEBAR_MODULES,
+  settingsModuleLabel,
+  settingsModuleOf,
 } from "./fields-model";
 
 const SUBTABS = ["Field Listing", "Field Permissions", "AI Governance"];
@@ -38,6 +40,7 @@ export function FieldsScreen({
 const NO_EDITOR: FieldEditorData = {
   revision: "",
   layout: { id: "", label: "", isDefault: true, sections: [] },
+  fields: [],
   retired: [],
 };
 
@@ -57,6 +60,7 @@ function FieldsScreenBody({
   const display = useMetadataDisplayAdapter();
   const edit = useFieldEditor(orgSlug, module, editor ?? NO_EDITOR);
   const [query, setQuery] = useState("");
+  const current = settingsModuleLabel(module);
   const [moduleQuery, setModuleQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const sortedRows = useMemo(
@@ -92,8 +96,8 @@ function FieldsScreenBody({
     [rows, module, display, copy, t],
   );
   const shown = useMemo(() => filterFieldRows(sortedRows, query), [sortedRows, query]);
-  const modules = SIDEBAR_MODULES.filter(
-    (m) => !moduleQuery.trim() || m.toLowerCase().includes(moduleQuery.trim().toLowerCase()),
+  const modules = SIDEBAR_MODULES.filter((m) =>
+    foldCase(copy(m)).includes(foldCase(moduleQuery.trim())),
   );
 
   return (
@@ -129,16 +133,16 @@ function FieldsScreenBody({
           <ul>
             {modules.map((m) => (
               <li key={m}>
-                {m === module ? (
+                {m === current ? (
                   <span
                     aria-current="page"
                     className="block rounded-md bg-surface-muted px-2 py-2 text-sm font-semibold text-text"
                   >
                     {copy(m)}
                   </span>
-                ) : isAllowedSettingsModule(m) ? (
+                ) : settingsModuleOf(m) ? (
                   <Link
-                    href={`/crm/${orgSlug}/settings/modules/${encodeURIComponent(m)}/fields`}
+                    href={`/crm/${orgSlug}/settings/modules/${settingsModuleOf(m)}/fields`}
                     className="block px-2 py-2 text-sm text-text-muted hover:text-text"
                   >
                     {copy(m)}
@@ -155,7 +159,7 @@ function FieldsScreenBody({
       </aside>
       <div className="min-w-0 flex-1">
         <div className="border-b border-border px-6 pt-5 pb-3">
-          <h1 className="text-xl font-semibold text-text">{copy(module)}</h1>
+          <h1 className="text-xl font-semibold text-text">{copy(current)}</h1>
         </div>
         <div
           role="tablist"
@@ -217,24 +221,36 @@ function FieldsScreenBody({
             aria-label={copy("Field views")}
             className="mb-4 inline-flex rounded-full border border-border bg-surface-muted p-1"
           >
-            {SUBTABS.map((t, i) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={i === 0}
-                disabled={i !== 0}
-                className={`rounded-full px-4 py-1 text-sm transition-colors ${
-                  i === 0
-                    ? "bg-surface font-semibold text-text shadow-xs"
-                    : "text-text-muted opacity-60 cursor-not-allowed"
-                }`}
-              >
-                {copy(t)}
-              </button>
-            ))}
+            {SUBTABS.map((t, i) =>
+              editor && t === "Field Permissions" ? (
+                <Link
+                  key={t}
+                  href={`/crm/${orgSlug}/settings/field-permissions?module=${current}`}
+                  role="tab"
+                  aria-selected="false"
+                  className="rounded-full px-4 py-1 text-sm text-text-muted hover:text-text"
+                >
+                  {copy(t)}
+                </Link>
+              ) : (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === 0}
+                  disabled={i !== 0}
+                  className={`rounded-full px-4 py-1 text-sm transition-colors ${
+                    i === 0
+                      ? "bg-surface font-semibold text-text shadow-xs"
+                      : "text-text-muted opacity-60 cursor-not-allowed"
+                  }`}
+                >
+                  {copy(t)}
+                </button>
+              ),
+            )}
           </div>
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <div className="relative">
               <Search
                 className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-text-muted"
@@ -249,6 +265,14 @@ function FieldsScreenBody({
                 className="w-72 rounded-md border border-border bg-surface py-2 pl-8 pr-3 text-sm focus:border-primary focus:outline-hidden"
               />
             </div>
+            {editor && module === "Leads" ? (
+              <Link
+                href={`/crm/${orgSlug}/settings/modules/Leads/conversion-mapping`}
+                className="ml-auto text-sm font-semibold text-accent-blue"
+              >
+                {t("settings.fieldEditor.conversionMapping")}
+              </Link>
+            ) : null}
             {editor ? (
               edit.toolbar
             ) : (
@@ -286,9 +310,16 @@ function FieldsScreenBody({
                 ) : (
                   shown.map((r) => (
                     <tr key={r.apiName} className="border-b border-border last:border-0">
-                      <td className="px-4 py-3">{r.label}</td>
+                      <td className="px-4 py-3">
+                        {r.label}
+                        {r.placed === false ? (
+                          <span className="ml-2 rounded bg-surface-muted px-1.5 py-0.5 text-xs text-text-muted">
+                            {t("settings.fieldEditor.unused")}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="px-4 py-3">{copy(r.dataType)}</td>
-                      <td className="px-4 py-3">{r.custom ? "Custom" : ""}</td>
+                      <td className="px-4 py-3">{r.custom ? copy("Custom") : ""}</td>
                       {editor ? (
                         <td className="px-4 py-3">
                           {r.apiName === "Address" ? null : edit.actions(r)}

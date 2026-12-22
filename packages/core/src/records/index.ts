@@ -2,6 +2,19 @@ export type { OrgContext } from "../tenancy/types";
 export type { CallStatus, MeetingParticipant } from "./activity-types";
 export type * from "./contract";
 export { fieldFractionDigits, lookupTargetModules } from "./contract";
+export type { CriteriaGroupOperator, CriteriaRow, PatternProblem } from "./criteria-pattern";
+export {
+  CriteriaPatternError,
+  criteriaFromPattern,
+  criteriaPattern,
+  criteriaRows,
+  joinedPattern,
+  patternWithoutRow,
+  patternWithRow,
+} from "./criteria-pattern";
+export type * from "./custom-views";
+export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";
+export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";
 export { campaignMemberStatuses } from "./fixture/campaign-members/picklists";
 export type * from "./history";
 export { isJsonArray, isJsonObject } from "./json";

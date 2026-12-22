@@ -111,6 +111,9 @@ interface Row {
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const payloadOf = (row: Row) => (row.submission.payload ?? {}) as Record<string, FieldValue>;
+/** Every field of the module with those the organization added; the caller hides the unreadable. */
+const fieldsOf = async (ctx: OrgContext, module: WebformModule) =>
+  (await createFixtureRecordService(ctx).getModule(module)).fields;
 const text = (value: FieldValue | undefined) => (typeof value === "string" ? value : "");
 
 export function createSubmissionReviewService(deps: SubmissionReviewDependencies) {
@@ -232,7 +235,12 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
   const matchesOf = async (ctx: OrgContext, access: RecordAccessChecker, row: Row) => {
     const { module } = row.form;
     const payload = payloadOf(row);
-    const filters = duplicateCriteria(module, payload, access.hiddenFields(module));
+    const filters = duplicateCriteria(
+      module,
+      await fieldsOf(ctx, module),
+      payload,
+      access.hiddenFields(module),
+    );
     if (!filters) return [];
     const { records } = await deps.records(ctx).list(module, {
       viewId: defaultModuleView(module),
@@ -303,7 +311,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
       const hidden = access.hiddenFields(module);
       const readOnly = access.readOnlyFields(module);
       const definitions = new Map(
-        fixtureModules[module]?.metadata.fields.map((field) => [field.apiName, field]),
+        (await fieldsOf(ctx, module)).map((field) => [field.apiName, field]),
       );
       // Stored JSON has no field order; the form does.
       const order = row.version.fields.map((field) => field.fieldApiName);

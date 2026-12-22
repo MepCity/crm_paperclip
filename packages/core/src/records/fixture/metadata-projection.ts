@@ -1,132 +1,207 @@
-import { InMemoryCustomizationAdapter } from "../../customization/memory";
+import {
+  InMemorySchemaCoordinator,
+  type SchemaRecordSource,
+} from "../../customization/coordinator";
+import { ADDABLE_FIELD_TYPES } from "../../customization/field-types";
+import {
+  type CustomizationStorage,
+  InMemoryCustomizationAdapter,
+} from "../../customization/memory";
 import { viewWithApiNames } from "../../customization/resolver";
 import type { CustomizationPort, ModuleBaseline } from "../../customization/types";
 import { NotFoundError } from "../../errors";
 import type { Criteria, ModuleReadProjection } from "../contract";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
+import { viewUsesField } from "./custom-views";
+import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
+import type { FixtureStore } from "./store";
 
-export function fixtureMetadataBaselines(): ModuleBaseline[] {
-  return Object.entries(fixtureModules).map(([module, bundle]): ModuleBaseline => {
-    const { metadata } = bundle;
-    const ids = new Map(
-      metadata.fields.map((field) => [field.apiName, baselineFieldId(field.apiName)]),
-    );
-    // This explicitly declared legacy criterion is not a field or a column.
-    const externalCriteriaFields = [
-      "Leads",
-      "Contacts",
-      "Accounts",
-      "Deals",
-      "Campaigns",
-      "Cases",
-      "Solutions",
-      "Products",
-    ].includes(module)
-      ? ["Common_Status"]
-      : module === "Events"
-        ? ["Host_or_Participant"]
-        : [];
-    const fieldId = (name: string) => {
-      const id = ids.get(name);
-      if (!id) throw new Error(`Unknown baseline field reference: ${module}.${name}`);
-      return id;
-    };
-    const criteria = (value: Criteria): Criteria =>
-      "group" in value
-        ? { ...value, group: value.group.map(criteria) }
-        : {
-            ...value,
-            field: externalCriteriaFields.includes(value.field)
-              ? value.field
-              : fieldId(value.field),
-          };
-    const placed = new Set<string>();
-    return {
-      apiName: module,
-      version: "v1",
-      singularLabel: metadata.singularLabel,
-      pluralLabel: metadata.pluralLabel,
-      fields: metadata.fields.map((field) => ({
-        ...field,
-        id: fieldId(field.apiName),
-        lifecycle: "active" as const,
-        customizable: ["label", "required", "readOnly", "maxLength", "picklist", "views"] as const,
-        systemRequired: field.required,
-        serverValue:
-          (module === "Attachments" &&
-            ["File_Name", "Size", "Parent_Id"].includes(field.apiName)) ||
-          bundle.managedFields.has(field.apiName) ||
-          field.readOnly ||
-          field.dataType === "ownerlookup",
-      })),
-      layouts: [
-        {
-          id: baselineLayoutId(module),
-          label: "Default",
-          isDefault: true,
-          sections: metadata.layout.map((section, index) => ({
-            id: `${module}:section:${index}`,
-            label: section.label,
-            columnCount: section.columnCount,
-            fields: section.fields.map(fieldId),
-            columns: section.columns.map((column) =>
-              column
-                .filter((name) => {
-                  // Calls has repeated legacy placement; membership remains unchanged.
-                  if (module === "Calls" && name === "Description" && placed.has(name))
-                    return false;
-                  placed.add(name);
-                  return true;
-                })
-                .map(fieldId),
-            ),
-          })),
-        },
-      ],
-      views: bundle.views.map((view) => ({
-        ...view,
-        columns: view.columns.map(fieldId),
-        criteria: view.criteria ? criteria(view.criteria) : null,
-        sort: view.sort ? { ...view.sort, field: fieldId(view.sort.field) } : null,
-      })),
-      externalCriteriaFields,
-      reservedApiNames: [],
-      customFieldTypes: [
-        "text",
-        "textarea",
-        "email",
-        "phone",
-        "website",
+const BASELINE_VERSION = "v1";
+export const fixtureMetadataBaselines = (): ModuleBaseline[] =>
+  Object.keys(fixtureModules).map(moduleBaseline);
+
+function moduleBaseline(module: string): ModuleBaseline {
+  const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
+  if (!bundle) throw new NotFoundError("Module not found.");
+  const { metadata } = bundle;
+  const ids = new Map(
+    metadata.fields.map((field) => [field.apiName, baselineFieldId(field.apiName)]),
+  );
+  // This explicitly declared legacy criterion is not a field or a column.
+  const externalCriteriaFields = [
+    "Leads",
+    "Contacts",
+    "Accounts",
+    "Deals",
+    "Campaigns",
+    "Cases",
+    "Solutions",
+    "Products",
+  ].includes(module)
+    ? ["Common_Status"]
+    : module === "Events"
+      ? ["Host_or_Participant"]
+      : [];
+  const fieldId = (name: string) => {
+    const id = ids.get(name);
+    if (!id) throw new Error(`Unknown baseline field reference: ${module}.${name}`);
+    return id;
+  };
+  const criteria = (value: Criteria): Criteria =>
+    "group" in value
+      ? { ...value, group: value.group.map(criteria) }
+      : {
+          ...value,
+          field: externalCriteriaFields.includes(value.field) ? value.field : fieldId(value.field),
+        };
+  const placed = new Set<string>();
+  return {
+    apiName: module,
+    version: BASELINE_VERSION,
+    singularLabel: metadata.singularLabel,
+    pluralLabel: metadata.pluralLabel,
+    fields: metadata.fields.map((field) => ({
+      ...field,
+      id: fieldId(field.apiName),
+      lifecycle: "active" as const,
+      customizable: [
+        "label",
+        "required",
+        "readOnly",
+        "maxLength",
         "picklist",
-        "integer",
-        "currency",
-        "boolean",
-        "date",
-        "datetime",
-        "double",
-        "bigint",
-      ],
-      supportedColumnCounts: [
-        ...new Set([1, 2, ...metadata.layout.map((section) => section.columnCount)]),
-      ],
-      capabilities: module === "Attachments" ? { layouts: false } : {},
-      engineCapabilities: {},
-    };
-  });
+        "views",
+        "unique",
+        "defaultValue",
+        "tooltip",
+      ] as const,
+      systemRequired: field.required,
+      serverValue:
+        (module === "Attachments" && ["File_Name", "Size", "Parent_Id"].includes(field.apiName)) ||
+        bundle.managedFields.has(field.apiName) ||
+        field.readOnly ||
+        field.dataType === "ownerlookup",
+    })),
+    layouts: [
+      {
+        id: baselineLayoutId(module),
+        label: "Default",
+        isDefault: true,
+        sections: metadata.layout.map((section, index) => ({
+          id: `${module}:section:${index}`,
+          label: section.label,
+          columnCount: section.columnCount,
+          fields: section.fields.map(fieldId),
+          columns: section.columns.map((column) =>
+            column
+              .filter((name) => {
+                // Calls has repeated legacy placement; membership remains unchanged.
+                if (module === "Calls" && name === "Description" && placed.has(name)) return false;
+                placed.add(name);
+                return true;
+              })
+              .map(fieldId),
+          ),
+        })),
+      },
+    ],
+    views: bundle.views.map((view) => ({
+      ...view,
+      columns: view.columns.map(fieldId),
+      criteria: view.criteria ? criteria(view.criteria) : null,
+      sort: view.sort ? { ...view.sort, field: fieldId(view.sort.field) } : null,
+    })),
+    externalCriteriaFields,
+    reservedApiNames: [],
+    customFieldTypes: [...ADDABLE_FIELD_TYPES],
+    supportedColumnCounts: [
+      ...new Set([1, 2, ...metadata.layout.map((section) => section.columnCount)]),
+    ],
+    capabilities: module === "Attachments" ? { layouts: false } : {},
+    engineCapabilities: {},
+  };
 }
 
 // Pinned to globalThis like the record stores: development bundles each page and route
 // separately, and they must still share one adapter per process.
 const runtime = globalThis as typeof globalThis & {
-  __crmFixtureCustomizationPort?: InMemoryCustomizationAdapter;
+  __crmFixtureSchemaCoordinator?: InMemorySchemaCoordinator;
 };
-/** Shared ephemeral publication port; no HTTP mutation is exposed by slice B. */
-export function fixtureCustomizationPort(): InMemoryCustomizationAdapter {
-  runtime.__crmFixtureCustomizationPort ??= new InMemoryCustomizationAdapter(
-    fixtureMetadataBaselines(),
+
+const NO_OVERLAY: ReturnType<CustomizationStorage["modules"]> = new Map();
+/**
+ * Snapshots are part of the organization's record state (ADR 0020): a publication is one commit
+ * in the same write queue as the records it has to fit, and it is durable when it resolves.
+ */
+const recordStateStorage: CustomizationStorage = {
+  async open(orgId) {
+    const ctx = { orgId, orgSlug: "", orgName: "", userId: "system", role: "admin" as const };
+    if (!readyStore(ctx, () => new Date())) await openRecordStore(ctx);
+  },
+  modules: (orgId) => loadedStore(orgId)?.customization ?? NO_OVERLAY,
+  replace(orgId, next) {
+    const store = loadedStore(orgId);
+    if (!store) throw new Error("Organization records are not open.");
+    store.customization = next;
+  },
+  transact(orgId, work) {
+    const store = loadedStore(orgId);
+    if (!store) throw new Error("Organization records are not open.");
+    return store.transact(work);
+  },
+};
+
+/** What a publication for one module has to fit. */
+export function recordSource(
+  store: Pick<FixtureStore, "modules" | "views" | "kanban">,
+  module: string,
+  fieldId: (apiName: string) => string,
+): SchemaRecordSource {
+  return {
+    records: () => {
+      const current = store.modules.get(module);
+      return [...(current?.records.values() ?? []), ...(current?.deletedRecords?.values() ?? [])];
+    },
+    dependencies: () => ({
+      complete: true,
+      // Built-in code can depend on any baseline field.
+      fieldIds: (fixtureModules[module]?.metadata.fields ?? []).map((field) =>
+        fieldId(field.apiName),
+      ),
+    }),
+    // Columns and sorting live without a deleted field; a filter would silently match more.
+    usedBy: (apiName) => [
+      ...[...store.views.values()]
+        .filter((view) => view.module === module && viewUsesField(view, apiName))
+        .map((view) => view.name),
+      ...(store.kanban.get(module)?.views ?? [])
+        .filter((view) => view.categorizeBy === apiName || view.aggregateBy === apiName)
+        .map((view) => view.name),
+    ],
+  };
+}
+
+/** The one coordinator of the process; every record service validates and commits through it. */
+export function fixtureSchemaCoordinator(): InMemorySchemaCoordinator {
+  runtime.__crmFixtureSchemaCoordinator ??= new InMemorySchemaCoordinator(
+    new InMemoryCustomizationAdapter(
+      {
+        version: BASELINE_VERSION,
+        has: (module) => Object.hasOwn(fixtureModules, module),
+        load: moduleBaseline,
+      },
+      recordStateStorage,
+    ),
+    (orgId, module) => {
+      const store = loadedStore(orgId);
+      return store && recordSource(store, module, baselineFieldId);
+    },
   );
-  return runtime.__crmFixtureCustomizationPort;
+  return runtime.__crmFixtureSchemaCoordinator;
+}
+export function fixtureCustomizationPort(): InMemoryCustomizationAdapter {
+  return fixtureSchemaCoordinator().metadata;
 }
 
 export async function readFixtureModuleProjection(

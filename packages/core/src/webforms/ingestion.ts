@@ -13,9 +13,8 @@ import {
   zonedDay,
 } from "../format";
 import type { JobQueue } from "../jobs/types";
-import type { ActorRef, RecordData } from "../records/contract";
+import type { ActorRef, FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
-import { fixtureModules } from "../records/fixture/registry";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { RecordWriteObserver } from "../records/write-observer";
@@ -375,6 +374,63 @@ function submittedInstant(value: string, timeZone: string): string | null {
   return zonedDateTimeToInstant(clock[1] ?? "", clock[2] ?? "", timeZone)?.toISOString() ?? null;
 }
 
+/** What a visitor sent for one field as the value its type stores, or what is wrong with it. */
+export function submittedValue(
+  field: FieldDefinition | undefined,
+  sent: unknown,
+  timeZone: string,
+): { value: FieldValue } | { problem: string } {
+  const text = typeof sent === "string" ? sent.trim() : String(sent);
+  if (field?.picklist) {
+    const stored = (value: string) =>
+      field.picklist?.find(
+        (option) => option.storedValue === value || option.displayValue === value,
+      )?.storedValue ?? (OPEN_PICKLIST_FIELDS.has(field.apiName) ? value : undefined);
+    const several = field.dataType === "multiselectpicklist";
+    // A multi-select sends one value per chosen option.
+    const values = (several && Array.isArray(sent) ? sent.map(String) : [text]).map(stored);
+    if (values.some((value) => value === undefined))
+      return { problem: "için geçerli bir seçenek seçin." };
+    return { value: several ? (values as string[]) : (values[0] as string) };
+  }
+  switch (field?.dataType) {
+    case "integer": {
+      const number = submittedNumber(sent, 0);
+      return number !== null && Number.isSafeInteger(number)
+        ? { value: number }
+        : { problem: "geçerli bir tam sayı olmalı." };
+    }
+    case "bigint":
+      // Long integers stay digits; a number would round the last ones away.
+      return /^-?\d{1,18}$/.test(text)
+        ? { value: text }
+        : { problem: "geçerli bir tam sayı olmalı." };
+    case "double":
+    case "currency": {
+      const number = submittedNumber(sent);
+      return number !== null ? { value: number } : { problem: "geçerli bir sayı olmalı." };
+    }
+    case "date":
+      return isValidDateOnly(text) ? { value: text } : { problem: "geçerli bir tarih olmalı." };
+    case "datetime": {
+      const instant = submittedInstant(text, timeZone);
+      return instant ? { value: instant } : { problem: "geçerli bir tarih ve saat olmalı." };
+    }
+    case "email":
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
+        ? { value: text }
+        : { problem: "geçerli bir e-posta olmalı." };
+    case "boolean":
+      if (sent === true || ["true", "on", "1"].includes(text)) return { value: true };
+      if (sent === false || ["false", "0", ""].includes(text)) return { value: false };
+      return { problem: "geçerli bir mantıksal değer olmalı." };
+    default:
+      return field?.maxLength && text.length > field.maxLength
+        ? { problem: "değeri çok uzun." }
+        : { value: text };
+  }
+}
+
 export async function submitWebform(input: SubmissionInput): Promise<SubmissionResult> {
   return withDeferredAutomation((defer) => ingest(input, defer));
 }
@@ -581,8 +637,12 @@ async function ingest(
     }
 
     // 5. Input allowlist, hidden-field defaults and validation (§3.4)
-    const visibleFields = activeVersion.fields.filter((f) => !f.hidden);
-    const hiddenFields = activeVersion.fields.filter((f) => f.hidden);
+    const { fields: fieldDefs } = await createFixtureRecordService(ctx).getModule(form.module);
+    const fieldDefMap = new Map(fieldDefs.map((f) => [f.apiName, f]));
+    // A field deleted after the form was published is no longer asked for or stored.
+    const formFields = activeVersion.fields.filter((f) => fieldDefMap.has(f.fieldApiName));
+    const visibleFields = formFields.filter((f) => !f.hidden);
+    const hiddenFields = formFields.filter((f) => f.hidden);
 
     const allowedKeys = new Set<string>([
       ...activeVersion.fields.map((f) => f.fieldApiName),
@@ -628,9 +688,6 @@ async function ingest(
 
     // Prepare submitted values
     const sanitizedRecordInput: Record<string, unknown> = {};
-    const bundle = fixtureModules[form.module];
-    const fieldDefs = bundle?.metadata.fields ?? [];
-    const fieldDefMap = new Map(fieldDefs.map((f) => [f.apiName, f]));
 
     // 1) Visible fields
     for (const field of visibleFields) {
@@ -648,91 +705,25 @@ async function ingest(
       if (field.required && isEmpty) {
         fieldErrors[field.fieldApiName] = [`${fieldLabel} zorunludur.`];
       } else if (!isEmpty) {
-        if (fieldDef?.picklist) {
-          const isAllowed =
-            OPEN_PICKLIST_FIELDS.has(field.fieldApiName) ||
-            fieldDef.picklist.some(
-              (opt) => opt.storedValue === stringVal || opt.displayValue === stringVal,
-            );
-          if (!isAllowed) {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} için geçerli bir seçenek seçin.`];
-          } else {
-            const match = fieldDef.picklist.find(
-              (opt) => opt.storedValue === stringVal || opt.displayValue === stringVal,
-            );
-            sanitizedRecordInput[field.fieldApiName] = match?.storedValue ?? stringVal;
-          }
-        } else if (fieldDef?.dataType === "integer") {
-          const number = submittedNumber(val, 0);
-          if (number !== null && Number.isSafeInteger(number)) {
-            sanitizedRecordInput[field.fieldApiName] = number;
-          } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tam sayı olmalı.`];
-          }
-        } else if (
-          fieldDef?.dataType === "double" ||
-          fieldDef?.dataType === "currency" ||
-          fieldDef?.dataType === "bigint"
-        ) {
-          const number = submittedNumber(val);
-          if (number !== null) {
-            sanitizedRecordInput[field.fieldApiName] = number;
-          } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir sayı olmalı.`];
-          }
-        } else if (fieldDef?.dataType === "date") {
-          const dateStr = String(val).trim();
-          if (isValidDateOnly(dateStr)) {
-            sanitizedRecordInput[field.fieldApiName] = dateStr;
-          } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih olmalı.`];
-          }
-        } else if (fieldDef?.dataType === "datetime") {
-          const instant = submittedInstant(String(val).trim(), timeZone);
-          if (instant) {
-            sanitizedRecordInput[field.fieldApiName] = instant;
-          } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir tarih ve saat olmalı.`];
-          }
-        } else if (fieldDef?.dataType === "email") {
-          const emailStr = String(val).trim();
-          if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr)) {
-            sanitizedRecordInput[field.fieldApiName] = emailStr;
-          } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir e-posta olmalı.`];
-          }
-        } else if (fieldDef?.dataType === "boolean") {
-          if (typeof val === "boolean") {
-            sanitizedRecordInput[field.fieldApiName] = val;
-          } else if (val === "true" || val === "on" || val === "1") {
-            sanitizedRecordInput[field.fieldApiName] = true;
-          } else if (val === "false" || val === "0" || val === "") {
-            sanitizedRecordInput[field.fieldApiName] = false;
-          } else {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} geçerli bir mantıksal değer olmalı.`];
-          }
-        } else {
-          const str = typeof val === "string" ? val.trim() : String(val);
-          if (fieldDef?.maxLength && str.length > fieldDef.maxLength) {
-            fieldErrors[field.fieldApiName] = [`${fieldLabel} değeri çok uzun.`];
-          } else {
-            sanitizedRecordInput[field.fieldApiName] = str;
-          }
-        }
+        const read = submittedValue(fieldDef, val, timeZone);
+        if ("problem" in read) fieldErrors[field.fieldApiName] = [`${fieldLabel} ${read.problem}`];
+        else sanitizedRecordInput[field.fieldApiName] = read.value;
       }
     }
 
     // 2) Hidden fields: take server defaults, client values ignored
     for (const field of hiddenFields) {
-      if (field.defaultValue !== undefined && field.defaultValue !== null) {
-        const type = fieldDefs.find((def) => def.apiName === field.fieldApiName)?.dataType;
-        // The builder keeps a numeric default as the plain text of its number input.
-        const numeric = type === "integer" || type === "double" || type === "currency";
-        sanitizedRecordInput[field.fieldApiName] =
-          numeric && typeof field.defaultValue === "string" && field.defaultValue.trim()
-            ? Number(field.defaultValue)
-            : field.defaultValue;
-      }
+      const { defaultValue } = field;
+      if (defaultValue === undefined || defaultValue === null || defaultValue === "") continue;
+      // The builder keeps a default as the text of its input; a number there has a decimal point.
+      const fieldDef = fieldDefMap.get(field.fieldApiName);
+      const numeric = ["integer", "double", "currency"].includes(fieldDef?.dataType ?? "");
+      const read = submittedValue(
+        fieldDef,
+        numeric && typeof defaultValue === "string" ? Number(defaultValue) : defaultValue,
+        timeZone,
+      );
+      sanitizedRecordInput[field.fieldApiName] = "value" in read ? read.value : defaultValue;
     }
 
     // Return 422 if required fields missing or typed validations failed
@@ -775,7 +766,7 @@ async function ingest(
 
     // 6. Duplicate check (§3.7)
     // Run unique-field check before create
-    const duplicates = duplicateCriteria(form.module, sanitizedRecordInput);
+    const duplicates = duplicateCriteria(form.module, fieldDefs, sanitizedRecordInput);
     const isDuplicate =
       duplicates !== null &&
       (await createFixtureRecordService(ctx).count(form.module, {

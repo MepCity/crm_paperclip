@@ -3,7 +3,25 @@ import type { FieldDataType, FieldDefinition, ListView } from "../records/contra
 export type CustomizationRevision = number;
 export type FieldProperties = Pick<
   FieldDefinition,
-  "label" | "required" | "readOnly" | "maxLength" | "picklist" | "views"
+  | "label"
+  | "required"
+  | "readOnly"
+  | "maxLength"
+  | "picklist"
+  | "views"
+  | "unique"
+  | "defaultValue"
+  | "tooltip"
+  | "decimalPlaces"
+>;
+
+export type ConversionTarget = "Accounts" | "Contacts" | "Deals";
+/**
+ * Changes to the built-in lead conversion mapping, as target field to lead field. Null leaves a
+ * target field out that the built-in mapping fills.
+ */
+export type ConversionMapping = Readonly<
+  Partial<Record<ConversionTarget, Readonly<Record<string, string | null>>>>
 >;
 export type FieldProperty = keyof FieldProperties;
 
@@ -65,9 +83,12 @@ export interface CustomizationSnapshot {
   /** Omitted means inherit the baseline; supplied arrays replace placement. */
   layouts?: readonly LayoutDefinition[];
   views?: readonly SavedViewDefinition[];
+  /** Leads only. */
+  conversionMapping?: ConversionMapping;
 }
 
 export interface CustomizationPatch {
+  conversionMapping?: ConversionMapping;
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   retireFields?: readonly string[];
   restoreFields?: readonly string[];
@@ -90,11 +111,12 @@ export interface EffectiveModuleDefinition {
   views: readonly SavedViewDefinition[];
   /** API names allowed only in saved-view criteria, outside the field catalog. */
   externalCriteriaFields: readonly string[];
+  conversionMapping?: ConversionMapping;
   /** Engine intersection only. The authorization service must narrow this further. */
   capabilities: Readonly<Record<string, boolean>>;
 }
 
-/** Internal ephemeral metadata port; authorization and record coordination are separate slices. */
+/** Internal metadata port; callers check the authorization and coordinate it with the records. */
 export interface CustomizationPort {
   readEffective(orgId: string, module: string): Promise<EffectiveModuleDefinition>;
   applyPatch(

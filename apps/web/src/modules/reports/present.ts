@@ -13,6 +13,7 @@ import { serializeXlsx, XLSX_MIME, type XlsxCell, type XlsxRow } from "@crm/core
 import { formatFieldValue } from "@/components/records/field-format";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { valueText } from "@/lib/records/value-text";
 import type {
   ReportColumn,
   ReportGrouping,
@@ -112,7 +113,12 @@ export function createReportPresenter(
         ? ""
         : item.field.dataType === "currency" && result.currency
           ? formatCurrency(value, result.currency, format)
-          : formatNumberInput(Number(value.toFixed(2)), format),
+          : (valueText(
+              { ...item.field, dataType: "double" },
+              Number(value.toFixed(2)),
+              {},
+              format,
+            ) ?? ""),
     cell,
     groupLabel,
   };

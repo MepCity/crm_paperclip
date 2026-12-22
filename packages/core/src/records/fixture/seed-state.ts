@@ -42,6 +42,8 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     sequence: 0,
     deletions: new Map(),
     kanban: seedKanbanViews(userId),
+    customization: new Map(),
+    views: new Map(),
     links: new Map(),
     events: new Map(),
   };

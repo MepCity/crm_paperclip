@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { addTestFields, everyField, fieldBase } from "../customization/test-fields";
 import { ForbiddenError } from "../errors";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "../format";
 import type { RecordService } from "../records/contract";
@@ -1355,5 +1356,132 @@ describe("organization numbers and zone", () => {
       events.records.find((record) => record.fields.Event_Title === title)?.fields.Start_DateTime;
     expect(start("Timed import")).toBe(instant);
     expect(start("All-day import")).toBe("2026-07-15T00:00:00.000Z");
+  });
+
+  it("exports every kind of field an organization adds and imports the same file", async () => {
+    const turkish = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+    const s = setup({ numberFormat: async () => turkish, timeZone: async () => "Europe/Istanbul" });
+    await addTestFields(s.ctx, "Leads");
+    const product = await s.records.create("Products", { Product_Name: "Boiler" });
+    const values = {
+      Note: "N-1",
+      Memo: "Two\nlines",
+      Mail: "a@example.test",
+      Line: "0212 000 00 00",
+      Link: "https://example.test",
+      Count: 4,
+      Ratio: 2.25,
+      Share: 12.5,
+      Cost: 1250.75,
+      Serial: "9007199254740993",
+      Checked: false,
+      Day: "2026-03-01",
+      Moment: "2026-02-28T22:30:00.000Z",
+      Choice: "b",
+      Choices: ["x", "z"],
+      Product: { module: "Products", id: product.id },
+      Engineer: s.ctx.userId,
+    };
+    const lead = await s.records.create("Leads", {
+      Last_Name: "Original",
+      Company: "Example",
+      ...values,
+    });
+    const include = ["Last_Name", "Company", ...everyField.map((field) => field.apiName)];
+    const job = await s.service.runExport(s.ctx, {
+      module: "Leads",
+      ids: [lead.id],
+      fields: { include },
+    });
+    const file = await s.service.downloadExport(s.ctx, job.id);
+    const { headers, rows } = parseCsv(new TextEncoder().encode(file.body), {
+      charset: "UTF-8",
+      maxColumns: 200,
+      maxRows: 10,
+    });
+    const row = Object.fromEntries(headers.map((name, index) => [name, rows[0]?.[index]]));
+    expect(row).toMatchObject({
+      Share: "12,5",
+      Choice: "b label",
+      Choices: "x label;z label",
+      Product: "Boiler",
+      Engineer: "Example User",
+      Number: "K-7/26",
+    });
+
+    const upload = await s.preview(
+      "Leads",
+      [...headers],
+      rows.map((cells) => [...cells]),
+    );
+    const suggested = new Map(upload.suggestedMapping.map((item) => [item.column, item.field]));
+    const imported = await s.service.runImport(s.ctx, "Leads", upload.uploadId, {
+      mode: "add",
+      matchField: "Email",
+      ignoreEmptyOnUpdate: false,
+      mapping: headers.map((name, column) => ({
+        column,
+        // The first column is the record's own number, and the note is unique.
+        field: column === 0 || name === "Note" ? null : (suggested.get(column) ?? null),
+      })),
+      defaults: [{ field: "Note", value: "N-2" }],
+    });
+    expect(imported.rows).toEqual([]);
+    expect(imported.counts.created).toBe(1);
+    const copy = (
+      await s.records.list("Leads", {
+        viewId: "all-leads",
+        page: 1,
+        perPage: 10,
+        filters: { field: "Note", comparator: "equal", value: "N-2" },
+      })
+    ).records[0];
+    expect(copy?.fields).toMatchObject({ ...values, Note: "N-2", Number: "K-8/26" });
+  });
+
+  it("reads multi-select cells, clears unknown options and finds records by a unique number", async () => {
+    const s = setup();
+    await addTestFields(s.ctx, "Leads", [
+      ...everyField.filter((field) => ["Choices", "Engineer"].includes(field.apiName)),
+      { ...fieldBase, apiName: "Code", label: "Code", dataType: "integer", unique: true },
+      {
+        ...fieldBase,
+        apiName: "Must",
+        label: "Must",
+        dataType: "text",
+        required: true,
+        defaultValue: "given",
+      },
+    ]);
+    const lead = (extra: Record<string, string>) => ({
+      Last_Name: "Lead",
+      Company: "Example",
+      ...extra,
+    });
+    const first = await s.run("Leads", [
+      lead({ Code: "1", Choices: "X label, y", Engineer: "Nobody" }),
+      lead({ Code: "2", Choices: "x;unknown", Engineer: "" }),
+    ]);
+    expect(first.counts).toMatchObject({ created: 2, errors: 0, warnings: 2 });
+    expect(first.rows.map(({ field, code }) => ({ field, code }))).toEqual([
+      // A person who is not known is not replaced by whoever imports the file.
+      { field: "Engineer", code: "not_found" },
+      { field: "Choices", code: "value_cleared" },
+    ]);
+    await s.run("Leads", [{ Code: "1", Company: "Changed" }], {
+      mode: "update",
+      matchField: "Code",
+    });
+    const { records } = await s.records.list("Leads", {
+      viewId: "all-leads",
+      page: 1,
+      perPage: 10,
+      filters: { field: "Code", comparator: "is_not_empty", value: null },
+      sort: { field: "Code", order: "asc" },
+    });
+    expect(records.map(({ fields }) => [fields.Company, fields.Choices, fields.Must])).toEqual([
+      ["Changed", ["x", "y"], "given"],
+      ["Example", null, "given"],
+    ]);
   });
 });

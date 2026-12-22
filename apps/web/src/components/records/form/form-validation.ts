@@ -85,7 +85,9 @@ function validateField(
   if (field.dataType === "bigint") {
     // A record-array field (Meeting participants) carries its own list shape.
     if (field.acceptsJsonArray && Array.isArray(normalized)) return undefined;
-    if (typeof normalized !== "string" || !/^\d+$/.test(normalized))
+    // Built-in long integers are account numbers and counts; an added number can be negative.
+    const digits = field.custom ? /^-?\d+$/ : /^\d+$/;
+    if (typeof normalized !== "string" || !digits.test(normalized))
       return validationFormatMessage(label);
   }
 

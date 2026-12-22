@@ -7,22 +7,29 @@ import {
   type FieldInfo,
   FieldPermissionsScreen,
 } from "@/modules/settings-access/field-permissions-screen";
+import { settingsModuleOf } from "@/modules/settings-modules/fields-model";
 import { AccessPage, canManageAccess } from "@/server/access/page-gate";
 
 export const metadata = shellPageMetadata(shellPageTitle.settings);
 
 export default async function FieldPermissionsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ module?: string | string[] }>;
 }) {
+  const { module: initialModule } = await searchParams;
   const { orgSlug } = await params;
   const org = await requireOrgContext(orgSlug);
   const fieldsByModule: Record<string, FieldInfo[]> = {};
   if (await canManageAccess(orgSlug)) {
     for (const module of OWNED_MODULES) {
       try {
-        const projection = await readFixtureModuleProjection(org.orgId, module);
+        const projection = await readFixtureModuleProjection(
+          org.orgId,
+          settingsModuleOf(module) ?? module,
+        );
         fieldsByModule[module] = projection.fields.map((field) => ({
           apiName: field.apiName,
           label: field.label,
@@ -37,7 +44,11 @@ export default async function FieldPermissionsPage({
     <>
       <PageTitle title={shellPageTitle.settings} />
       <AccessPage orgSlug={orgSlug}>
-        <FieldPermissionsScreen orgSlug={orgSlug} fieldsByModule={fieldsByModule} />
+        <FieldPermissionsScreen
+          orgSlug={orgSlug}
+          fieldsByModule={fieldsByModule}
+          initialModule={String(initialModule ?? "")}
+        />
       </AccessPage>
     </>
   );

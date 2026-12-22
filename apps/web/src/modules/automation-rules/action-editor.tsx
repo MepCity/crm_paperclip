@@ -92,9 +92,7 @@ function ActionFields({
                 label={t("automation.value")}
                 value={action.value}
                 users={users}
-                onChange={(value) =>
-                  onChange({ ...action, value: value as string | number | boolean | null })
-                }
+                onChange={(value) => onChange({ ...action, value: value as typeof action.value })}
               />
             </div>
           )}

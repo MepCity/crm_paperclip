@@ -20,7 +20,7 @@ import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import type { Upload } from "./history";
-import { matchPicklistOption, normalizeKey } from "./mapping";
+import { matchPicklistOption, matchPicklistOptions, normalizeKey } from "./mapping";
 import {
   type Actor,
   englishLocale,
@@ -221,12 +221,12 @@ async function matching(
   records: RecordService,
   module: string,
   field: string,
-  value: string,
+  value: string | number,
   comparator: "equal" | "contains" = "equal",
 ): Promise<readonly RecordData[]> {
   if (field === "id") {
     try {
-      return [await records.get(module, value)];
+      return [await records.get(module, String(value))];
     } catch (error) {
       if (isAppError(error) && error.code === "not_found") return [];
       throw error;
@@ -293,6 +293,7 @@ export function validateMapping(
       (field) =>
         writable(field) &&
         field.required &&
+        field.defaultValue == null &&
         !seen.has(field.apiName) &&
         !defaults.has(field.apiName),
     )
@@ -351,6 +352,15 @@ async function convert(
     // Address state fields are free text: the options only suggest values.
     if (OPEN_PICKLIST_FIELDS.has(field.apiName)) return raw.trim();
     throw new RowError("invalid_value", field.apiName);
+  }
+  if (field.dataType === "multiselectpicklist" && field.picklist?.length) {
+    const options = matchPicklistOptions(field.picklist, raw, optionLabels);
+    if (!options) throw new RowError("invalid_value", field.apiName);
+    return options.map((option) => option.storedValue);
+  }
+  if (field.dataType === "bigint" && !field.acceptsJsonArray) {
+    if (!/^-?\d+$/.test(raw.trim())) throw new RowError("invalid_value", field.apiName);
+    return raw.trim();
   }
   if (field.dataType === "ownerlookup") {
     const byId = actors.filter((actor) => actor.id === raw);
@@ -499,7 +509,22 @@ export async function importRows(
         continue;
       }
       if (!key && settings.mode !== "add") throw new RowError("required_missing", matchField);
-      const matches = key ? await matching(records, upload.module, matchField, key) : [];
+      const keyField = byName.get(matchField);
+      const wanted =
+        key && keyField && ["integer", "double", "currency"].includes(keyField.dataType)
+          ? ((await convert(
+              keyField,
+              key,
+              records,
+              actors,
+              false,
+              undefined,
+              undefined,
+              timeZone,
+              numberFormat,
+            )) as number)
+          : key;
+      const matches = key ? await matching(records, upload.module, matchField, wanted) : [];
       if (matches.length > 1) throw new RowError("multiple_matches", matchField);
       if (matches.length && settings.mode === "add") {
         job.counts.skipped++;
@@ -619,7 +644,7 @@ export async function importRows(
           } else values[field.apiName] = await convertValue();
         } catch (error) {
           if (!(error instanceof RowError) || !droppable(field.apiName)) throw error;
-          if (field.dataType === "ownerlookup" && error.code !== "invalid_value") {
+          if (field.apiName === "Owner" && error.code !== "invalid_value") {
             // An owner that cannot be resolved becomes the importing user on new records.
             if (!target) values[field.apiName] = ctx.userId;
             warnings.push({ field: field.apiName, code: "owner_defaulted" });

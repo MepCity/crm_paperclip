@@ -31,6 +31,8 @@ export interface KanbanOption {
 export interface KanbanFieldOption {
   apiName: string;
   label: string;
+  /** Named by the organization; shown as typed. */
+  custom?: boolean;
   required?: boolean;
 }
 export interface KanbanSettingsDialogProps {
@@ -108,7 +110,7 @@ function SettingsContent({
   const available = fieldOptions.filter(
     (field) =>
       !input.fields.includes(field.apiName) &&
-      foldCase(adapter.getNamedLabel(field.label)).includes(foldCase(search.trim())),
+      foldCase(adapter.getNamedLabel(field.label, field.custom)).includes(foldCase(search.trim())),
   );
   const selected = input.fields.flatMap((apiName) => {
     const field = fieldOptions.find((option) => option.apiName === apiName);
@@ -254,11 +256,11 @@ function SettingsContent({
                         isDisabled={pending}
                         className="kanban-settings-field"
                         aria-label={t("records.kanban.add", {
-                          field: adapter.getNamedLabel(field.label),
+                          field: adapter.getNamedLabel(field.label, field.custom),
                         })}
                         onPress={() => change("fields", [...input.fields, field.apiName])}
                       >
-                        {adapter.getNamedLabel(field.label)}
+                        {adapter.getNamedLabel(field.label, field.custom)}
                       </Button>
                     </li>
                   ))}
@@ -277,7 +279,7 @@ function SettingsContent({
                         className="kanban-settings-field"
                         aria-label={t(
                           field.required ? "records.kanban.required" : "records.kanban.remove",
-                          { field: adapter.getNamedLabel(field.label) },
+                          { field: adapter.getNamedLabel(field.label, field.custom) },
                         )}
                         onPress={() =>
                           change(
@@ -286,7 +288,7 @@ function SettingsContent({
                           )
                         }
                       >
-                        {adapter.getNamedLabel(field.label)}
+                        {adapter.getNamedLabel(field.label, field.custom)}
                         {field.required && <span className="ml-1 text-danger">*</span>}
                       </Button>
                     </li>

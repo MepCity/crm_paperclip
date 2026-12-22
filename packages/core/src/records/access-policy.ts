@@ -56,6 +56,13 @@ export interface RecordAccessChecker {
   readOnlyFields(module: string): ReadonlySet<string>;
   /** Hidden fields in filters, sort or group-by are rejected (403 `field_forbidden`). */
   assertCriteria(module: string, criteria?: Criteria, sort?: SortSpec, groupBy?: string): void;
+  /** Who asks, for things that belong to users and roles. */
+  readonly viewer: {
+    userId: string;
+    roleId: string;
+    administrator: boolean;
+    managesViews: boolean;
+  };
   /** Removes hidden fields from a payload copy. */
   project<T extends { fields: Record<string, FieldValue> }>(module: string, record: T): T;
 }
@@ -128,6 +135,13 @@ export function createRecordAccessChecker(
   };
   const checker: RecordAccessChecker = {
     level,
+    viewer: {
+      userId: snapshot.userId,
+      roleId: snapshot.roleId,
+      administrator: snapshot.profileKind === "administrator",
+      managesViews:
+        snapshot.profileKind === "administrator" || snapshot.permissions.tools.manageViews,
+    },
     visible: (module, fields) => level(module, fields) !== "none",
     assert(module, fields, operation) {
       const have = level(module, fields);

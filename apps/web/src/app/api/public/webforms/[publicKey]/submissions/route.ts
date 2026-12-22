@@ -154,6 +154,12 @@ function renderNotFoundHtml(isTr = false): string {
 </html>`;
 }
 
+/** A multi-select sends its name once per chosen option. */
+function add(data: Record<string, unknown>, key: string, value: string): void {
+  if (!Object.hasOwn(data, key)) data[key] = value;
+  else data[key] = [data[key], value].flat();
+}
+
 function getCorsHeaders(
   request: Request,
   restrictLocations: boolean,
@@ -242,7 +248,7 @@ export const POST = exemptRoute(
     } else if (contentType.includes("application/x-www-form-urlencoded")) {
       const searchParams = new URLSearchParams(rawText);
       for (const [key, value] of searchParams.entries()) {
-        data[key] = value;
+        add(data, key, value);
       }
     } else if (contentType.includes("multipart/form-data")) {
       try {
@@ -254,7 +260,7 @@ export const POST = exemptRoute(
         }).formData();
         for (const [key, value] of formData.entries()) {
           if (typeof value === "string") {
-            data[key] = value;
+            add(data, key, value);
           }
         }
       } catch {
@@ -267,7 +273,7 @@ export const POST = exemptRoute(
       } catch {
         const searchParams = new URLSearchParams(rawText);
         for (const [key, value] of searchParams.entries()) {
-          data[key] = value;
+          add(data, key, value);
         }
       }
     }

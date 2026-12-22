@@ -1,20 +1,10 @@
 "use client";
 
 import { patternWithoutRow, patternWithRow } from "@crm/core/automation/pattern";
-import type { Comparator, FieldDefinition } from "@crm/core/records";
-import {
-  type CriteriaRow,
-  comparatorsFor,
-  isDayField,
-  needsNoValue,
-  needsRange,
-  newRow,
-} from "@/components/records/criteria/criteria-draft";
-import { ValueInput } from "@/components/records/criteria/value-input";
+import { type CriteriaRow, newRow } from "@/components/records/criteria/criteria-draft";
+import { CriterionRow } from "@/components/records/criteria/criterion-row";
 import { Button } from "@/components/ui/button";
-import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { controlClass, Labeled } from "./controls";
 import type { ConditionDraft } from "./draft";
 import type { EditorChoices } from "./types";
@@ -36,7 +26,6 @@ export function ConditionEditor({
   onChange: (draft: ConditionDraft) => void;
 }) {
   const t = useUiTranslations();
-  const display = useMetadataDisplayAdapter();
   const { module, fields, users } = choices;
   const add = () =>
     onChange({
@@ -49,12 +38,6 @@ export function ConditionEditor({
       ...draft,
       rows: draft.rows.map((row) => (row.id === id ? { ...row, ...patch } : row)),
     });
-  const operatorLabel = (field: FieldDefinition, comparator: Comparator) =>
-    t(
-      (isDayField(field) && ["less_than", "greater_than", "equal"].includes(comparator)
-        ? `criteria.dayOperators.${comparator}`
-        : `criteria.operators.${comparator}`) as MessageKey,
-    );
   return (
     <div className="space-y-3">
       <fieldset className="flex flex-wrap gap-6 text-md text-text">
@@ -78,100 +61,27 @@ export function ConditionEditor({
       </fieldset>
       {draft.all ? null : (
         <>
-          {draft.rows.map((row, index) => {
-            const number = index + 1;
-            const field = fields.find((candidate) => candidate.apiName === row.field);
-            const input = field && {
-              ...field,
-              // Date-times are compared by day.
-              dataType: isDayField(field) ? ("date" as const) : field.dataType,
-            };
-            return (
-              <fieldset
-                key={row.id}
-                aria-label={t("criteria.condition", { count: number })}
-                className="flex flex-wrap items-center gap-3"
-              >
-                <span className="w-5 text-right text-text-muted">{number}</span>
-                <select
-                  aria-label={t("criteria.field", { count: number })}
-                  className={controlClass}
-                  value={row.field}
-                  onChange={(event) => {
-                    const next = fields.find((f) => f.apiName === event.target.value);
-                    update(row.id, {
-                      field: event.target.value,
-                      comparator: (next && comparatorsFor(next)[0]) ?? "equal",
-                      value: null,
-                      valueTo: null,
-                    });
-                  }}
-                >
-                  <option value="">{t("criteria.selectField")}</option>
-                  {fields
-                    .filter((candidate) => comparatorsFor(candidate).length > 0)
-                    .map((candidate) => (
-                      <option key={candidate.apiName} value={candidate.apiName}>
-                        {display.getFieldLabel(module, candidate)}
-                      </option>
-                    ))}
-                </select>
-                {field && (
-                  <select
-                    aria-label={t("criteria.operator", { count: number })}
-                    className={controlClass}
-                    value={row.comparator}
-                    onChange={(event) =>
-                      update(row.id, { comparator: event.target.value as Comparator })
-                    }
-                  >
-                    {comparatorsFor(field).map((comparator) => (
-                      <option key={comparator} value={comparator}>
-                        {operatorLabel(field, comparator)}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {input && !needsNoValue(row.comparator) && (
-                  <ValueInput
-                    module={module}
-                    field={input}
-                    label={t(needsRange(row.comparator) ? "criteria.from" : "criteria.value", {
-                      count: number,
-                    })}
-                    value={row.value}
-                    users={users}
-                    onChange={(value) => update(row.id, { value })}
-                  />
-                )}
-                {input && needsRange(row.comparator) && (
-                  <ValueInput
-                    module={module}
-                    field={input}
-                    label={t("criteria.to", { count: number })}
-                    value={row.valueTo}
-                    users={users}
-                    onChange={(valueTo) => update(row.id, { valueTo })}
-                  />
-                )}
-                {draft.rows.length > 1 && (
-                  <Button
-                    variant="ghost"
-                    aria-label={t("criteria.removeRow", { count: number })}
-                    onPress={() =>
+          {draft.rows.map((row, index) => (
+            <CriterionRow
+              key={row.id}
+              module={module}
+              fields={fields}
+              users={users}
+              row={row}
+              number={index + 1}
+              onChange={(patch) => update(row.id, patch)}
+              onRemove={
+                draft.rows.length > 1
+                  ? () =>
                       onChange({
                         ...draft,
                         rows: draft.rows.filter((other) => other.id !== row.id),
                         pattern: patternWithoutRow(draft.pattern, draft.rows.length - 1),
                       })
-                    }
-                  >
-                    {t("criteria.remove")}
-                  </Button>
-                )}
-              </fieldset>
-            );
-          })}
+                  : undefined
+              }
+            />
+          ))}
           <Button variant="ghost" isDisabled={draft.rows.length >= MAX_ROWS} onPress={add}>
             {t("criteria.add")}
           </Button>

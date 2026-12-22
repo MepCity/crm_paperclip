@@ -35,5 +35,35 @@
     "equal": "günüdür",
     "less_than": "öncesindedir",
     "greater_than": "sonrasındadır"
+  },
+  "currentUser": "Geçerli kullanıcı",
+  "keptValue": "hazır görünümün belirlediği değer",
+  "date": "Bir tarih",
+  "dayChoice": "{label}: gün",
+  "pattern": "Koşul düzeni",
+  "changePattern": "Düzeni değiştir",
+  "patternInput": "Koşul düzeni",
+  "patternHint": "Örneğin ((1 and 2) or 3)",
+  "patternSave": "Düzeni uygula",
+  "patternCancel": "Düzenden vazgeç",
+  "patternErrors": {
+    "syntax": "Parantezleri kontrol edin; koşul numaraları arasında yalnızca and / or kullanın.",
+    "unknown_row": "Düzende listede olmayan bir koşul numarası var.",
+    "unused_row": "Düzen bütün koşulları kullanmalı."
+  },
+  "incomplete": "Her koşulu tamamlayın ya da kaldırın.",
+  "days": {
+    "TODAY": "Bugün",
+    "TOMORROW": "Yarın",
+    "YESTERDAY": "Dün",
+    "TILL_YESTERDAY": "Düne kadar",
+    "STARTING_TOMORROW": "Yarından itibaren",
+    "THIS_WEEK": "Bu hafta",
+    "PREVIOUS_WEEK": "Geçen hafta",
+    "THIS_MONTH": "Bu ay",
+    "PREVIOUS_MONTH": "Geçen ay",
+    "THIS_YEAR": "Bu yıl",
+    "PREVIOUS_YEAR": "Geçen yıl",
+    "NEXT_YEAR": "Gelecek yıl"
   }
 }

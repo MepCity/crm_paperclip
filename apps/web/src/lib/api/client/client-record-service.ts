@@ -1,10 +1,11 @@
 import type { ModuleApiName, RecordService } from "@crm/core/records";
-import type { ClientRecordService, OrgMember, ViewSummary } from "./http-record-service";
+import type { ClientRecordService, ViewSummary } from "./http-record-service";
 
 /** Wraps a port `RecordService` with browser-only helpers for tests and fixtures. */
 export function createClientRecordService(
   records: RecordService,
-  extensions: { listUsers: () => Promise<readonly OrgMember[]> },
+  extensions: Pick<ClientRecordService, "listUsers"> &
+    Partial<Pick<ClientRecordService, "changeViewState" | "listViewShareSubjects">>,
 ): ClientRecordService {
   return {
     ...records,
@@ -13,15 +14,10 @@ export function createClientRecordService(
     merge: (module, input) => records.merge(module, input),
     deduplicate: (module, fields) => records.deduplicate(module, fields),
     getHomeCurrency: () => records.getHomeCurrency(),
-    listUsers: extensions.listUsers,
+    ...extensions,
     async listViewSummaries(module: ModuleApiName): Promise<readonly ViewSummary[]> {
       const views = await records.listViews(module);
-      return views.map(({ id, name, systemDefined, isDefault }) => ({
-        id,
-        name,
-        systemDefined,
-        isDefault,
-      }));
+      return views.map(({ columns: _columns, criteria: _criteria, sort: _sort, ...view }) => view);
     },
   };
 }

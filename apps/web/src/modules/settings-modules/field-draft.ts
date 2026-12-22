@@ -1,0 +1,315 @@
+import type { CustomizationField, FieldProperties } from "@crm/core/customization";
+import { UNIQUE_TYPES } from "@crm/core/customization/field-types";
+import type { FieldDefinition, FieldValue, PicklistOption } from "@crm/core/records";
+import { NOW_DEFAULT, TODAY_DEFAULT } from "@crm/core/records";
+import { normalizeFormValue } from "@/components/records/form/form-model";
+import { validateRecordForm } from "@/components/records/form/form-validation";
+import type { MessageKey } from "@/i18n/catalogs";
+import { apiNameFromLabel } from "./fields-model";
+
+/** What an administrator can choose to add; a percent is a decimal shown with its sign. */
+export const FIELD_KINDS = [
+  "text",
+  "textarea",
+  "email",
+  "phone",
+  "website",
+  "integer",
+  "bigint",
+  "double",
+  "currency",
+  "percent",
+  "date",
+  "datetime",
+  "boolean",
+  "picklist",
+  "multiselectpicklist",
+  "lookup",
+  "ownerlookup",
+  "autonumber",
+] as const;
+export type FieldKind = (typeof FIELD_KINDS)[number];
+
+export type DraftOption = {
+  key: string;
+  label: string;
+  /** An option that already exists keeps the value the records hold. */
+  existing?: PicklistOption;
+};
+
+export type FieldDraft = {
+  /** The edited field; absent while adding one. */
+  field?: CustomizationField;
+  kind: FieldKind;
+  label: string;
+  section: string;
+  required: boolean;
+  readOnly: boolean;
+  unique: boolean;
+  quickCreate: boolean;
+  maxLength: string;
+  decimals: string;
+  tooltip: string;
+  options: DraftOption[];
+  target: string;
+  prefix: string;
+  start: string;
+  suffix: string;
+  onCreation: boolean;
+  defaultValue: FieldValue;
+};
+
+const LENGTHS: Partial<Record<FieldKind, number>> = { text: 255, textarea: 32000 };
+const DECIMALS: Partial<Record<FieldKind, number>> = { double: 2, currency: 2, percent: 2 };
+const CHOICES: ReadonlySet<FieldKind> = new Set(["picklist", "multiselectpicklist"]);
+
+let optionKeys = 0;
+export const newOption = (label = "", existing?: PicklistOption): DraftOption => ({
+  key: `option-${++optionKeys}`,
+  label,
+  ...(existing ? { existing } : {}),
+});
+
+export function kindOf(field: Pick<FieldDefinition, "dataType" | "percent">): FieldKind {
+  return field.percent ? "percent" : (field.dataType as FieldKind);
+}
+
+/** The settings each kind of field has; the dialog shows these and nothing else. */
+export function settingsOf(kind: FieldKind, field?: CustomizationField) {
+  const given = kind === "autonumber";
+  const stage = Boolean(field?.picklist?.some((option) => option.stage));
+  const system = Boolean(field?.id.startsWith("field:"));
+  return {
+    required: !given,
+    readOnly: !given,
+    unique: (UNIQUE_TYPES as ReadonlySet<string>).has(kind) || kind === "percent",
+    maxLength: LENGTHS[kind],
+    decimals: DECIMALS[kind] !== undefined && !system,
+    options: CHOICES.has(kind) && !stage,
+    stageOptions: stage,
+    target: kind === "lookup",
+    autoNumber: given,
+    defaultValue: !given && !stage && kind !== "lookup" && kind !== "ownerlookup",
+    onCreation: kind === "date" || kind === "datetime",
+  };
+}
+
+export function newDraft(section: string, target: string): FieldDraft {
+  return {
+    kind: "text",
+    label: "",
+    section,
+    required: false,
+    readOnly: false,
+    unique: false,
+    quickCreate: false,
+    maxLength: "255",
+    decimals: "2",
+    tooltip: "",
+    options: [newOption(), newOption()],
+    target,
+    prefix: "",
+    start: "1",
+    suffix: "",
+    onCreation: false,
+    defaultValue: null,
+  };
+}
+
+/** Another type starts with its own length and without the default value of the previous one. */
+export function withKind(draft: FieldDraft, kind: FieldKind): FieldDraft {
+  return {
+    ...draft,
+    kind,
+    maxLength: String(LENGTHS[kind] ?? ""),
+    decimals: String(DECIMALS[kind] ?? ""),
+    unique: draft.unique && settingsOf(kind).unique,
+    required: draft.required && settingsOf(kind).required,
+    onCreation: false,
+    defaultValue: null,
+  };
+}
+
+export function draftOf(field: CustomizationField, section: string): FieldDraft {
+  const value = field.defaultValue ?? null;
+  const onCreation = value === TODAY_DEFAULT || value === NOW_DEFAULT;
+  return {
+    field,
+    kind: kindOf(field),
+    label: field.label,
+    section,
+    required: field.required,
+    readOnly: field.readOnly,
+    unique: field.unique,
+    quickCreate: field.views.quickCreate,
+    maxLength: field.maxLength === undefined ? "" : String(field.maxLength),
+    decimals: field.decimalPlaces === undefined ? "" : String(field.decimalPlaces),
+    tooltip: field.tooltip ?? "",
+    options: (field.picklist ?? []).map((option) => newOption(option.displayValue, option)),
+    target: field.lookup?.module ?? "",
+    prefix: field.autoNumber?.prefix ?? "",
+    start: String(field.autoNumber?.start ?? 1),
+    suffix: field.autoNumber?.suffix ?? "",
+    onCreation,
+    defaultValue: onCreation ? null : (value as FieldValue),
+  };
+}
+
+function picklistOf(draft: FieldDraft): PicklistOption[] {
+  return draft.options.map(({ label, existing }) => {
+    const name = label.trim();
+    return existing
+      ? { ...existing, displayValue: name }
+      : { displayValue: name, storedValue: name };
+  });
+}
+
+const DATA_TYPE = (kind: FieldKind) => (kind === "percent" ? "double" : kind);
+
+/** The field whose input edits the default value: the drafted type without its obligations. */
+export function defaultValueField(draft: FieldDraft, label: string): FieldDefinition {
+  const settings = settingsOf(draft.kind, draft.field);
+  return {
+    apiName: "Default_Value",
+    label,
+    dataType: DATA_TYPE(draft.kind),
+    required: false,
+    readOnly: false,
+    unique: false,
+    massUpdate: false,
+    views: { view: true, create: true, edit: true, quickCreate: false },
+    ...(draft.kind === "percent" ? { percent: true as const } : {}),
+    ...(settings.options ? { picklist: picklistOf(draft).filter((o) => o.displayValue) } : {}),
+    ...(draft.kind === "multiselectpicklist" ? { acceptsJsonArray: true } : {}),
+    ...(settings.maxLength && whole(draft.maxLength) ? { maxLength: Number(draft.maxLength) } : {}),
+    ...(settings.decimals && whole(draft.decimals)
+      ? { decimalPlaces: Number(draft.decimals) }
+      : {}),
+  };
+}
+
+const whole = (text: string) => /^\d{1,9}$/.test(text.trim());
+
+export type DraftError = { key: MessageKey; values?: Record<string, number> };
+
+/** The first thing that keeps the draft from being saved. */
+export function draftError(
+  draft: FieldDraft,
+  others: readonly CustomizationField[],
+): DraftError | null {
+  const settings = settingsOf(draft.kind, draft.field);
+  const label = draft.label.trim();
+  const fold = (text: string) => text.trim().toLocaleLowerCase("tr");
+  if (!label) return { key: "settings.fieldEditor.errors.label" };
+  if (
+    label !== draft.field?.label &&
+    others.some((field) => field.id !== draft.field?.id && fold(field.label) === fold(label))
+  )
+    return { key: "settings.fieldEditor.errors.labelExists" };
+  // A field that came without a length keeps having none.
+  if (
+    settings.maxLength &&
+    (draft.maxLength || draft.field?.maxLength !== undefined || !draft.field)
+  ) {
+    const length = whole(draft.maxLength) ? Number(draft.maxLength) : 0;
+    if (length < 1 || length > settings.maxLength)
+      return {
+        key: "settings.fieldEditor.errors.length",
+        values: { max: settings.maxLength },
+      };
+  }
+  if (settings.decimals && draft.decimals && !/^\d$/.test(draft.decimals.trim()))
+    return { key: "settings.fieldEditor.errors.decimals" };
+  if (settings.options) {
+    if (!draft.options.length) return { key: "settings.fieldEditor.errors.options" };
+    if (draft.options.some((option) => !option.label.trim()))
+      return { key: "settings.fieldEditor.errors.optionEmpty" };
+    const names = draft.options.map((option) => fold(option.label));
+    const stored = picklistOf(draft).map((option) => option.storedValue);
+    if (new Set(names).size !== names.length || new Set(stored).size !== stored.length)
+      return { key: "settings.fieldEditor.errors.optionExists" };
+  }
+  if (settings.autoNumber && !draft.field && !whole(draft.start))
+    return { key: "settings.fieldEditor.errors.start" };
+  if (settings.defaultValue && !draft.onCreation) {
+    const field = defaultValueField(draft, label);
+    if (
+      validateRecordForm([field], { [field.apiName]: draft.defaultValue }, () => label)[
+        field.apiName
+      ]
+    )
+      return { key: "settings.fieldEditor.errors.defaultValue" };
+  }
+  return null;
+}
+
+function defaultOf(draft: FieldDraft): FieldProperties["defaultValue"] {
+  if (draft.onCreation) return draft.kind === "date" ? TODAY_DEFAULT : NOW_DEFAULT;
+  const field = defaultValueField(draft, draft.label);
+  const value = normalizeFormValue(field, draft.defaultValue);
+  const offered = new Set(field.picklist?.map((option) => option.storedValue));
+  // A default that was one of the removed options is no longer a default.
+  if (draft.kind === "picklist" && typeof value === "string" && !offered.has(value)) return null;
+  if (Array.isArray(value)) {
+    const kept = value.filter(
+      (item): item is string => typeof item === "string" && offered.has(item),
+    );
+    return kept.length ? kept : null;
+  }
+  // An unchecked box is the empty state, not a default of its own.
+  return value === false ? null : (value as FieldProperties["defaultValue"]);
+}
+
+function propertiesOf(draft: FieldDraft) {
+  const settings = settingsOf(draft.kind, draft.field);
+  const value = settings.defaultValue ? defaultOf(draft) : null;
+  return {
+    label: draft.label.trim(),
+    required: settings.required && draft.required,
+    readOnly: settings.autoNumber || draft.readOnly,
+    ...(settings.unique ? { unique: draft.unique } : {}),
+    ...(settings.maxLength && draft.maxLength ? { maxLength: Number(draft.maxLength) } : {}),
+    ...(settings.decimals && draft.decimals ? { decimalPlaces: Number(draft.decimals) } : {}),
+    ...(settings.options ? { picklist: picklistOf(draft) } : {}),
+    ...(draft.tooltip.trim() || draft.field?.tooltip ? { tooltip: draft.tooltip.trim() } : {}),
+    ...(value !== null || (draft.field?.defaultValue ?? null) !== null
+      ? { defaultValue: value }
+      : {}),
+  };
+}
+
+const VIEWS = { view: true, create: true, edit: true };
+
+/** The field a create command adds. */
+export function fieldOf(draft: FieldDraft, taken: Iterable<string>) {
+  return {
+    apiName: apiNameFromLabel(draft.label, taken),
+    dataType: DATA_TYPE(draft.kind),
+    unique: false,
+    massUpdate: draft.kind !== "autonumber",
+    views: { ...VIEWS, quickCreate: draft.kind !== "autonumber" && draft.quickCreate },
+    ...propertiesOf(draft),
+    ...(draft.kind === "percent" ? { percent: true as const } : {}),
+    ...(draft.kind === "multiselectpicklist" ? { acceptsJsonArray: true } : {}),
+    ...(draft.kind === "lookup" ? { lookup: { module: draft.target } } : {}),
+    ...(draft.kind === "autonumber"
+      ? {
+          autoNumber: { prefix: draft.prefix, start: Number(draft.start), suffix: draft.suffix },
+        }
+      : {}),
+  };
+}
+
+/** Only what the draft changed: a system field refuses properties it does not let go of. */
+export function changesOf(draft: FieldDraft, field: CustomizationField): Partial<FieldProperties> {
+  const next = {
+    ...propertiesOf(draft),
+    views: { ...field.views, quickCreate: draft.quickCreate },
+  };
+  return Object.fromEntries(
+    Object.entries(next).filter(
+      ([name, value]) =>
+        JSON.stringify(value) !== JSON.stringify(field[name as keyof CustomizationField]),
+    ),
+  );
+}

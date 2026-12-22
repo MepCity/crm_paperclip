@@ -1,10 +1,16 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { ArrowLeft, HelpCircle, MoreHorizontal, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useSettingsLabel } from "@/i18n/settings-labels";
-import { isAllowedSettingsModule, MODULE_TABS, SIDEBAR_MODULES } from "./fields-model";
+import {
+  MODULE_TABS,
+  SIDEBAR_MODULES,
+  settingsModuleLabel,
+  settingsModuleOf,
+} from "./fields-model";
 import { LayoutEditor } from "./layout-editor";
 import { defaultLayoutRow, type LayoutEditorData, type LayoutRow } from "./layouts-model";
 
@@ -21,10 +27,11 @@ export function LayoutsScreen({
 }) {
   const copy = useSettingsLabel();
   const [editing, setEditing] = useState(false);
+  const current = settingsModuleLabel(module);
   const [moduleQuery, setModuleQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const modules = SIDEBAR_MODULES.filter(
-    (m) => !moduleQuery.trim() || m.toLowerCase().includes(moduleQuery.trim().toLowerCase()),
+  const modules = SIDEBAR_MODULES.filter((m) =>
+    foldCase(copy(m)).includes(foldCase(moduleQuery.trim())),
   );
 
   return (
@@ -63,16 +70,16 @@ export function LayoutsScreen({
           <ul>
             {modules.map((m) => (
               <li key={m}>
-                {m === module ? (
+                {m === current ? (
                   <span
                     aria-current="page"
                     className="block rounded-md bg-surface-muted px-2 py-2 text-sm font-semibold text-text"
                   >
                     {copy(m)}
                   </span>
-                ) : isAllowedSettingsModule(m) ? (
+                ) : settingsModuleOf(m) ? (
                   <Link
-                    href={`/crm/${orgSlug}/settings/modules/${encodeURIComponent(m)}/layouts`}
+                    href={`/crm/${orgSlug}/settings/modules/${settingsModuleOf(m)}/layouts`}
                     className="block px-2 py-2 text-sm text-text-muted hover:text-text"
                   >
                     {copy(m)}
@@ -89,7 +96,7 @@ export function LayoutsScreen({
       </aside>
       <div className="min-w-0 flex-1">
         <div className="border-b border-border px-6 pt-5 pb-3">
-          <h1 className="text-xl font-semibold text-text">{copy(module)}</h1>
+          <h1 className="text-xl font-semibold text-text">{copy(current)}</h1>
         </div>
         <div
           role="tablist"
@@ -152,6 +159,7 @@ export function LayoutsScreen({
               module={module}
               initialLayout={editor.layout}
               fields={editor.fields}
+              retired={editor.retired}
               initialRevision={editor.revision}
               onCancel={() => setEditing(false)}
               onSaved={(savedLayout, nextRevision) => {

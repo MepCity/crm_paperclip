@@ -354,6 +354,7 @@ describe("wire operations", () => {
         op !== operations.users &&
         op !== operations.currencies &&
         op !== operations.search &&
+        op !== operations.viewShareSubjects &&
         !Object.values(customizationOperations).includes(op),
     )) {
       await expect(
@@ -362,6 +363,7 @@ describe("wire operations", () => {
             { ids: "missing", group_by: "Stage" },
             {
               data: [{ Company: "Example", Last_Name: "Example" }],
+              custom_views: [{ name: "Example", fields: [{ api_name: "Last_Name" }] }],
               ids: ["missing"],
               fields: ["Last_Name"],
               masterId: "missing",

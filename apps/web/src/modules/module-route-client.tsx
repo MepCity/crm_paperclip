@@ -66,7 +66,6 @@ interface ModuleRouteProps {
   viewId?: string;
   recordId?: string;
   currentUserId: string;
-  userRole?: "admin" | "member";
   orgName?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
 }
@@ -94,7 +93,6 @@ function ModuleRoute({
   viewId,
   recordId,
   currentUserId,
-  userRole,
   orgName = "",
   createPrefill,
 }: ModuleRouteProps) {
@@ -142,7 +140,6 @@ function ModuleRoute({
         orgSlug={orgSlug}
         viewId={viewId}
         currentUserId={currentUserId}
-        userRole={userRole}
       />
     );
   if (kind === "print-list")

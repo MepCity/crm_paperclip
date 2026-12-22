@@ -11,6 +11,8 @@ import type {
   RecordWriteOptions,
   SearchQuery,
   SortSpec,
+  ViewUserState,
+  ViewUserStateChange,
 } from "@crm/core/records";
 import {
   decodeActivityFilter,
@@ -28,11 +30,13 @@ import {
   encodeRecord,
   encodeRecordWriteResult,
   encodeView,
+  encodeViewSummary,
   encodeWriteResult,
   invalid,
   object,
   referenceKeys,
 } from "./codec";
+import { customViewOperations, withUserStates } from "./custom-views";
 import { customizationOperations } from "./customization";
 import { kanbanViewOperations } from "./kanban-views";
 import { bodyOf } from "./request-body";
@@ -46,6 +50,16 @@ export type OperationDeps = {
   /** User ids the actor may pick as owner (`onlyListSubordinates`); undefined/null = everyone. */
   pickableUserIds?: () => Promise<ReadonlySet<string> | null>;
   customization?: () => CustomizationService;
+  /** What the actor chose for the views of a module; without it views carry no personal facts. */
+  viewStates?: {
+    list(module: string): Promise<readonly ViewUserState[]>;
+    change(module: string, viewId: string, change: ViewUserStateChange): Promise<void>;
+  };
+  /** Whom a view can be shared with. */
+  shareSubjects?: () => Promise<{
+    users: readonly { id: string; name: string }[];
+    roles: readonly { id: string; name: string }[];
+  }>;
   /** The owner an assignment rule (`lar_id`) gives a new record; null when it chooses nobody. */
   assignOwner?: (
     module: string,
@@ -376,33 +390,26 @@ export const operations = {
   views: {
     method: "GET",
     path: "/crm/v9/settings/custom_views",
-    async run({ records }, input) {
+    async run({ records, viewStates }, input) {
       const metadata = await records.getModuleProjection(moduleOf(input));
-      const views = metadata.views;
+      const views = await withUserStates(metadata.views, moduleOf(input), viewStates);
       const defaultView = views.find((view) => view.isDefault);
-      return collection(
-        views.map(({ id, name, systemDefined, isDefault }) => ({
-          id,
-          name,
-          system_defined: systemDefined,
-          default: isDefault,
-        })),
-        "custom_views",
-        input,
-        200,
-        { ...(defaultView ? { default: defaultView.id } : {}), revision: metadata.revision },
-      );
+      return collection(views.map(encodeViewSummary), "custom_views", input, 200, {
+        ...(defaultView ? { default: defaultView.id } : {}),
+        revision: metadata.revision,
+      });
     },
   },
   view: {
     method: "GET",
     path: "/crm/v9/settings/custom_views/{viewId}",
-    async run({ records }, input) {
+    async run({ records, viewStates }, input) {
       const metadata = await records.getModuleProjection(moduleOf(input));
       const id = input.params?.viewId || invalid("viewId");
       const view = metadata.views.find((candidate) => candidate.id === id);
       if (!view) throw new NotFoundError("View not found.");
-      return ok({ custom_views: [encodeView(view)], revision: metadata.revision });
+      const [shown] = await withUserStates([view], moduleOf(input), viewStates);
+      return ok({ custom_views: [encodeView(shown ?? view)], revision: metadata.revision });
     },
   },
   bulk: {
@@ -605,6 +612,7 @@ export const operations = {
   },
   ...kanbanViewOperations,
   ...customizationOperations,
+  ...customViewOperations,
 } satisfies Record<string, Operation>;
 
 export function operationPath(

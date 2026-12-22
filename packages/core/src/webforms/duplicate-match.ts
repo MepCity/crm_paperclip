@@ -1,4 +1,4 @@
-import type { Criteria, FieldValue } from "../records/contract";
+import type { Criteria, FieldDefinition, FieldValue } from "../records/contract";
 import { fixtureModules } from "../records/fixture/registry";
 import type { WebformModule } from "./types";
 
@@ -13,14 +13,11 @@ export function defaultModuleView(module: WebformModule): string {
  */
 export function duplicateCriteria(
   module: WebformModule,
+  fields: readonly FieldDefinition[],
   submitted: Readonly<Record<string, unknown>>,
   ignored: ReadonlySet<string> = new Set(),
 ): Criteria | null {
-  const names = new Set(
-    (fixtureModules[module]?.metadata.fields ?? [])
-      .filter((field) => field.unique)
-      .map((field) => field.apiName),
-  );
+  const names = new Set(fields.filter((field) => field.unique).map((field) => field.apiName));
   if (module === "Leads" || module === "Contacts") names.add("Email");
   const group: Criteria[] = [];
   for (const field of names) {

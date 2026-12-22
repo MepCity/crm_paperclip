@@ -196,7 +196,17 @@ const catalog = {
   },
 } as const satisfies Record<string, FilterOperatorDefinition>;
 export const numericFilterOperators: FilterOperatorDefinition = catalog.currency;
-export const filterOperators = { ...catalog, integer: numericFilterOperators };
+const typedText: FilterOperatorDefinition = catalog.text;
+const multiChoice: FilterOperatorDefinition = catalog.picklist;
+export const filterOperators = {
+  ...catalog,
+  integer: numericFilterOperators,
+  bigint: numericFilterOperators,
+  double: numericFilterOperators,
+  textarea: typedText,
+  autonumber: typedText,
+  multiselectpicklist: multiChoice,
+};
 export type FilterFieldType = keyof typeof filterOperators;
 
 /** Field types with observed editors but no Apply criteria contract yet. */

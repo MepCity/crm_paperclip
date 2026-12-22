@@ -1,0 +1,94 @@
+import { type CustomizationField, customizationCommandSchema } from "@crm/core/customization";
+import { NOW_DEFAULT, TODAY_DEFAULT } from "@crm/core/records";
+import { describe, expect, it } from "vitest";
+import {
+  changesOf,
+  draftError,
+  draftOf,
+  FIELD_KINDS,
+  fieldOf,
+  newDraft,
+  newOption,
+  withKind,
+} from "./field-draft";
+import { apiNameFromLabel } from "./fields-model";
+
+const choices = [newOption("Kuzey"), newOption("Güney")];
+const drafted = (kind: (typeof FIELD_KINDS)[number]) => ({
+  ...withKind(newDraft("s", "Products"), kind),
+  label: "Bölge",
+  options: choices,
+});
+const stored = (draft: ReturnType<typeof drafted>): CustomizationField => ({
+  ...fieldOf(draft, []),
+  id: "f1",
+  lifecycle: "active",
+});
+
+describe("field draft", () => {
+  it.each(FIELD_KINDS)("makes a field the server accepts of kind %s", (kind) => {
+    const draft = drafted(kind);
+    expect(draftError(draft, [])).toBeNull();
+    const command = { type: "field.create", field: fieldOf(draft, []) };
+    expect(customizationCommandSchema.safeParse(command).error).toBeUndefined();
+    const field = stored(draft);
+    // Opening and saving without a change sends nothing.
+    expect(changesOf(draftOf(field, "s"), field)).toEqual({});
+  });
+
+  it("keeps the stored value of a renamed option and orders options as shown", () => {
+    const field = stored(drafted("picklist"));
+    const draft = draftOf(field, "s");
+    const [north, south] = draft.options;
+    if (!north || !south) throw new Error("options");
+    const options = [south, { ...north, label: "Kuzeydoğu" }, newOption("Batı")];
+    expect(changesOf({ ...draft, options }, field)).toEqual({
+      picklist: [
+        { displayValue: "Güney", storedValue: "Güney" },
+        { displayValue: "Kuzeydoğu", storedValue: "Kuzey" },
+        { displayValue: "Batı", storedValue: "Batı" },
+      ],
+    });
+  });
+
+  it("drops a default value together with the option it named", () => {
+    const field = { ...stored(drafted("picklist")), defaultValue: "Kuzey" };
+    const draft = draftOf(field, "s");
+    expect(changesOf({ ...draft, options: draft.options.slice(1) }, field)).toMatchObject({
+      defaultValue: null,
+    });
+  });
+
+  it("stores the creation day and moment as tokens", () => {
+    expect(fieldOf({ ...drafted("date"), onCreation: true }, []).defaultValue).toBe(TODAY_DEFAULT);
+    expect(fieldOf({ ...drafted("datetime"), onCreation: true }, []).defaultValue).toBe(
+      NOW_DEFAULT,
+    );
+  });
+
+  it("names what is wrong", () => {
+    const key = (draft: Parameters<typeof draftError>[0], others: CustomizationField[] = []) =>
+      draftError(draft, others)?.key.split(".").pop();
+    const text = drafted("text");
+    expect(key({ ...text, label: " " })).toBe("label");
+    expect(key({ ...text, label: "BÖLGE" }, [stored(text)])).toBe("labelExists");
+    expect(key({ ...text, maxLength: "300" })).toBe("length");
+    expect(key({ ...drafted("double"), decimals: "12" })).toBe("decimals");
+    expect(key({ ...drafted("autonumber"), start: "x" })).toBe("start");
+    expect(key({ ...drafted("integer"), defaultValue: "abc" })).toBe("defaultValue");
+    expect(key({ ...drafted("picklist"), options: [] })).toBe("options");
+    expect(key({ ...drafted("picklist"), options: [newOption("a"), newOption("")] })).toBe(
+      "optionEmpty",
+    );
+    expect(key({ ...drafted("picklist"), options: [newOption("a"), newOption("A")] })).toBe(
+      "optionExists",
+    );
+  });
+});
+
+it("makes a free API name of any label", () => {
+  expect(apiNameFromLabel("İşçilik ücreti (ığdır)")).toBe("Iscilik_Ucreti_Igdir");
+  expect(apiNameFromLabel("3. taraf")).toBe("Custom_3_Taraf");
+  expect(apiNameFromLabel("说明")).toBe("Custom_Field");
+  expect(apiNameFromLabel("Phone", ["phone", "Phone1"])).toBe("Phone2");
+});

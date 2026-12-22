@@ -22,6 +22,14 @@ import {
 } from "./index";
 import type { WebformField, WebformSettings } from "./types";
 
+const ctx = {
+  orgId: "webform-org",
+  orgSlug: "o",
+  orgName: "O",
+  userId: "u",
+  role: "admin",
+} as const;
+
 describe("Webforms core validation", () => {
   describe("field eligibility", () => {
     it("accepts supported creatable types and rejects system and readOnly fields", () => {
@@ -52,18 +60,18 @@ describe("Webforms core validation", () => {
       ).toBe(false);
     });
 
-    it("extracts eligible fields for Leads, Contacts, and Cases from module projections", () => {
-      const leadsFields = getEligibleFieldsForModule("Leads");
+    it("extracts eligible fields for Leads, Contacts, and Cases from module projections", async () => {
+      const leadsFields = await getEligibleFieldsForModule(ctx, "Leads");
       expect(leadsFields.length).toBeGreaterThan(5);
       expect(leadsFields.some((f) => f.apiName === "Last_Name" && f.required)).toBe(true);
       expect(leadsFields.some((f) => f.apiName === "Company" && f.required)).toBe(true);
       expect(leadsFields.every((f) => f.apiName !== "id" && f.apiName !== "Created_By")).toBe(true);
 
-      const contactsFields = getEligibleFieldsForModule("Contacts");
+      const contactsFields = await getEligibleFieldsForModule(ctx, "Contacts");
       expect(contactsFields.length).toBeGreaterThan(5);
       expect(contactsFields.some((f) => f.apiName === "Last_Name" && f.required)).toBe(true);
 
-      const casesFields = getEligibleFieldsForModule("Cases");
+      const casesFields = await getEligibleFieldsForModule(ctx, "Cases");
       expect(casesFields.length).toBeGreaterThan(5);
       expect(casesFields.some((f) => f.apiName === "Case_Number" && f.readOnly)).toBe(false);
     });

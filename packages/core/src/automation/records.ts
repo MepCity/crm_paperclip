@@ -93,11 +93,19 @@ export function mergeFields(
   text: string,
   fields: Readonly<Record<string, FieldValue>>,
   timeZone: string,
+  definitions: readonly FieldDefinition[] = [],
+  people: ReadonlyMap<string, string> = new Map(),
 ): string {
   const format = { ...formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT), timeZone };
   return text.replace(/\$\{([\w.]+)\}/g, (_whole, name: string) => {
     const value = fields[name];
     if (value === null || value === undefined) return "";
+    const field = definitions.find(({ apiName }) => apiName === name);
+    const shown = (item: unknown) =>
+      field?.picklist?.find((option) => option.storedValue === item)?.displayValue ?? String(item);
+    if (Array.isArray(value)) return field?.picklist ? value.map(shown).join(", ") : "";
+    if (field?.picklist) return shown(value);
+    if (field?.dataType === "ownerlookup") return people.get(String(value)) ?? "";
     if (typeof value === "object")
       return "name" in value ? String((value as { name?: unknown }).name ?? "") : "";
     if (typeof value === "number") return formatNumber(value, format);

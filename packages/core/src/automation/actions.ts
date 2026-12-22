@@ -68,6 +68,19 @@ function recipientsOf(step: Step, recipients: readonly RuleRecipient[]): Assignm
   });
 }
 
+/** The text with the record's values as people read them: names, not ids or stored codes. */
+async function filled(step: Step, text: string): Promise<string> {
+  if (!text.includes("${")) return text;
+  const { ctx, records, run, record, timeZone } = step;
+  const { fields } = await records.getModule(run.module);
+  const ids = fields
+    .filter((field) => field.dataType === "ownerlookup")
+    .flatMap((field) => record.fields[field.apiName] ?? [])
+    .filter((id): id is string => typeof id === "string");
+  const names = await automationTx(ctx.orgId, (tx) => peopleNames(tx, ids));
+  return mergeFields(text, record.fields, timeZone, fields, names);
+}
+
 async function createTask(
   step: Step,
   action: Extract<RuleAction, { kind: "create_task" }>,
@@ -81,14 +94,12 @@ async function createTask(
   await records.create(
     "Tasks",
     {
-      Subject: mergeFields(action.subject, record.fields, timeZone).slice(0, 255),
+      Subject: (await filled(step, action.subject)).slice(0, 255),
       Owner: action.ownerId ?? ownerOf(record) ?? run.actorUserId,
       ...(due ? { Due_Date: zonedDay(due, timeZone) } : {}),
       ...(action.priority ? { Priority: action.priority } : {}),
       ...(action.status ? { Status: action.status } : {}),
-      ...(action.description
-        ? { Description: mergeFields(action.description, record.fields, timeZone) }
-        : {}),
+      ...(action.description ? { Description: await filled(step, action.description) } : {}),
       ...(parentField ? { [parentField]: { module: run.module, id: record.id } } : {}),
     },
     { idempotencyKey: `automation:${run.id}:${step.index}` },
@@ -200,6 +211,7 @@ export async function runAction(step: Step): Promise<StepResult> {
       // There is no outgoing mail account: say so instead of pretending.
       if (action.kind === "email")
         return { state: "not_sent", reason: "no_mail_account", detail: names };
+      const message = (await filled(step, action.message)).slice(0, 1000);
       return {
         state: "done",
         detail: names,
@@ -209,7 +221,7 @@ export async function runAction(step: Step): Promise<StepResult> {
             kind: "workflow_rule",
             subject: {
               ruleName: run.ruleName,
-              message: mergeFields(action.message, record.fields, step.timeZone).slice(0, 1000),
+              message,
               ...(step.deleted ? {} : { recordModule: run.module, recordId: record.id }),
               recordName: run.recordLabel,
             },

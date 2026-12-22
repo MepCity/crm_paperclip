@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fieldUpdateValueSchema } from "../automation/model";
 import type { Criteria } from "../records/contract";
 
 export const PROCESS_KINDS = ["approval", "review"] as const;
@@ -91,7 +92,7 @@ export type ProcessStep = z.infer<typeof stepSchema>;
 export const fieldUpdateSchema = z.object({
   kind: z.literal("field_update"),
   field: z.string().min(1).max(120),
-  value: scalar,
+  value: fieldUpdateValueSchema,
 });
 export type FieldUpdateAction = z.infer<typeof fieldUpdateSchema>;
 

@@ -5,6 +5,6 @@ export const dynamic = "force-dynamic";
 
 export const GET = operationRoute(operations.view);
 
-export const PATCH = operationRoute(operations.patchSharedView);
+export const PATCH = operationRoute(operations.updateView);
 
-export const DELETE = operationRoute(operations.deleteSharedView);
+export const DELETE = operationRoute(operations.deleteView);

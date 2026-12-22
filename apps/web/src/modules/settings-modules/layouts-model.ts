@@ -1,4 +1,4 @@
-import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
+import type { FieldEditorData } from "./fields-editor";
 
 export type LayoutRow = {
   id: string;
@@ -18,8 +18,4 @@ export function defaultLayoutRow(): LayoutRow {
   };
 }
 
-export type LayoutEditorData = {
-  revision: string;
-  layout: LayoutDefinition;
-  fields: CustomizationField[];
-};
+export type LayoutEditorData = FieldEditorData;

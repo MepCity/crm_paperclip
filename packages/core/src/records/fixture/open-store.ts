@@ -36,6 +36,11 @@ export function readyStore(ctx: OrgContext, now: () => Date): FixtureStore | und
   return created;
 }
 
+/** The store as last loaded; a running unit sees its own changes through it. */
+export function loadedStore(orgId: string): FixtureStore | undefined {
+  return stores.get(orgId);
+}
+
 /** Loads the organization once per process; concurrent first requests share the same load. */
 export async function openRecordStore(ctx: OrgContext, now = () => new Date()): Promise<void> {
   const persistence = runtime[persistenceKey];

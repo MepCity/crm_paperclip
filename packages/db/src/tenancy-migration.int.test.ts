@@ -47,6 +47,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0027_automation_timers.sql",
       "0028_webform_submission_review.sql",
       "0030_dashboards.sql",
+      "0031_custom_view_user_state.sql",
       "0034_automation_jobs.sql",
       "0035_calendar_invitations.sql",
       "0036_calendar_preferences.sql",

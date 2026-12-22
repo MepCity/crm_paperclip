@@ -1,4 +1,5 @@
 import type { OrgContext } from "../tenancy/types";
+import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 
 export type ModuleApiName = string;
@@ -95,6 +96,16 @@ export interface FieldDefinition {
   decimalPlaces?: number;
   picklist?: readonly PicklistOption[];
   lookup?: { module: ModuleApiName; modules?: readonly ModuleApiName[] };
+  /** Shown with a percent sign; stored and calculated as the plain number (12.5 = 12.5 %). */
+  percent?: true;
+  /** Value of a new record; `field-defaults.ts` lists the date tokens. */
+  defaultValue?: FieldValue;
+  /** Help text beside the field on forms. */
+  tooltip?: string;
+  /** Format of an auto number the organization added. */
+  autoNumber?: { prefix: string; start: number; suffix: string };
+  /** Added by the organization: its label is shown as typed, in every language. */
+  custom?: boolean;
 }
 
 /** Most decimals a numeric field keeps: none for integers, 2 for money, 9 for other decimals. */
@@ -220,7 +231,21 @@ export interface ListView {
   columns: readonly string[];
   criteria: Criteria | null;
   sort: SortSpec | null;
+  /** The remaining facts are answers to one viewer about a saved view; system views do not carry them. */
+  category?: ViewCategory;
+  favorite?: boolean;
+  /** The viewer's own choice for this module, unlike `isDefault`. */
+  userDefault?: boolean;
+  lastUsedAt?: string | null;
+  /** Whether the viewer may change, share and delete the view. */
+  editable?: boolean;
+  /** The view filters by a field the viewer may not read; `criteria` is null here. */
+  criteriaHidden?: true;
+  details?: ViewDetails;
 }
+
+/** A view without what it filters, sorts and shows. */
+export type ListViewSummary = Omit<ListView, "columns" | "criteria" | "sort">;
 
 export type ActivityKind = "task" | "meeting" | "call";
 export type ActivityDueRange = "today" | "tomorrow" | "next_7_days" | "today_overdue";
@@ -501,6 +526,10 @@ export interface RecordService {
     ids: readonly RecordId[],
     options?: RecordWriteOptions,
   ): Promise<void>;
+  /** Saved views need `tools.manageViews`; changing one also its owner or an administrator. */
+  createView?(module: ModuleApiName, input: CustomViewInput): Promise<ListView>;
+  updateView?(module: ModuleApiName, id: string, input: CustomViewInput): Promise<ListView>;
+  deleteView?(module: ModuleApiName, id: string): Promise<void>;
   listKanbanViews(module: ModuleApiName): Promise<readonly KanbanView[]>;
   getKanbanView(module: ModuleApiName, id: string): Promise<KanbanView>;
   createKanbanView(module: ModuleApiName, input: KanbanViewInput): Promise<KanbanView>;

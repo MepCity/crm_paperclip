@@ -50,7 +50,7 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   Reports: BarChart3,
 };
 
-import { isAllowedSettingsModule } from "./fields-model";
+import { settingsModuleOf } from "./fields-model";
 
 export function SettingsModulesScreen({
   port = fixtureModuleListPort,
@@ -173,9 +173,9 @@ export function SettingsModulesScreen({
                     <td className="px-4 py-4">
                       <span className="flex items-center gap-2">
                         <ModuleIcon apiName={r.apiName} />
-                        {orgSlug && isAllowedSettingsModule(r.apiName) ? (
+                        {orgSlug && settingsModuleOf(r.apiName) ? (
                           <Link
-                            href={`/crm/${orgSlug}/settings/modules/${r.apiName}/fields`}
+                            href={`/crm/${orgSlug}/settings/modules/${settingsModuleOf(r.apiName)}/fields`}
                             className="text-accent-blue"
                           >
                             {r.kind === "system" ? copy(r.displayLabel) : r.displayLabel}

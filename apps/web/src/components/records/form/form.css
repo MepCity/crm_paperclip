@@ -914,3 +914,10 @@
   height: 30px;
   background-color: #c8cdd6;
 }
+.record-form-row__hint {
+  height: auto;
+  min-height: 0;
+  margin-left: var(--space-1);
+  padding: 0;
+  vertical-align: middle;
+}

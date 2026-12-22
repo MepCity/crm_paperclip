@@ -38,7 +38,7 @@ describe("discovery helpers", () => {
       "bigint",
       "autonumber",
       "website",
-      "multipicklist",
+      "multiselectpicklist",
     ])
       expect(
         matchesGlobalSearch({ id: "test", fields: { Value: "Marker" } }, [field(type)], "marker"),

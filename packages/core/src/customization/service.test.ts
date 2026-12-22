@@ -45,8 +45,8 @@ function setup() {
   );
   const read = () => metadata.readEffectiveSync(ctx.orgId, "Leads");
   const revision = () => schemaRevision(read());
-  const execute = (command: CustomizationCommand, viewId?: string) =>
-    service.execute("Leads", { expectedRevision: revision(), command }, allCommands, viewId);
+  const execute = (command: CustomizationCommand) =>
+    service.execute("Leads", { expectedRevision: revision(), command }, allCommands);
   const audit = () => metadata.auditEntries(ctx.orgId, "Leads");
   return { ctx, metadata, records, service, read, revision, execute, audit };
 }
@@ -168,16 +168,22 @@ describe("admin customization commands", () => {
     }
   });
 
-  it("rejects required publication against existing/recoverable records even with valid placement", async () => {
+  it("requires a field only from the next save on, not of the records that already exist", async () => {
     const t = setup();
     const layout = layoutSchema.parse(t.read().layouts[0]);
     required(layout.sections[0]).fields.push(scalarField.apiName);
     required(required(layout.sections[0]).columns[0]).push(scalarField.apiName);
-    await expect(
-      t.execute({ type: "field.create", field: { ...scalarField, required: true }, layout }),
-    ).rejects.toBeInstanceOf(ValidationError);
-    expect(t.read().revision).toBe(0);
-    expect(t.audit()).toEqual([]);
+    await t.execute({ type: "field.create", field: { ...scalarField, required: true }, layout });
+    const lead = { Last_Name: "Synthetic", Company: "Example" };
+    await expect(t.records.create("Leads", lead)).rejects.toMatchObject({
+      fieldErrors: { Custom_Note: ["This field is required."] },
+    });
+    const [existing] = (await t.records.readAll("Leads", { fields: ["Last_Name"] })) ?? [];
+    const id = required(existing).id;
+    await t.records.update("Leads", id, { Last_Name: "Changed" });
+    await expect(t.records.update("Leads", id, { Custom_Note: null })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it("publishes a required field and its generated placement in one snapshot when records are compatible", async () => {
@@ -271,66 +277,6 @@ describe("admin customization commands", () => {
     expect(t.read().layouts).toHaveLength(1);
     expect(t.read().layouts[0]).toMatchObject({ id: layout.id, isDefault: true, label: "Main" });
     expect(t.audit()).toHaveLength(2);
-  });
-
-  it("uses the existing view collection and protects system/default views and typed criteria", async () => {
-    const t = setup();
-    const view = {
-      id: "shared-test",
-      name: "Shared test",
-      systemDefined: false as const,
-      isDefault: false as const,
-      columns: [required(t.read().fields[0]).id],
-      criteria: null,
-      sort: null,
-    };
-    await t.execute({ type: "view.create", view });
-    expect((await t.records.getView("Leads", view.id)).name).toBe("Shared test");
-    await t.execute({ type: "view.patch", view: { ...view, name: "Renamed" } }, view.id);
-    await expect(t.execute({ type: "view.patch", view }, "all-leads")).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    await expect(t.execute({ type: "view.delete" }, "all-leads")).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    await expect(
-      t.execute(
-        {
-          type: "view.patch",
-          view: { ...view, criteria: { field: "missing", comparator: "equal", value: 1 } },
-        },
-        view.id,
-      ),
-    ).rejects.toBeInstanceOf(ValidationError);
-    await t.execute({ type: "view.delete" }, view.id);
-    await expect(t.records.getView("Leads", view.id)).rejects.toMatchObject({ code: "not_found" });
-    expect(t.audit()).toHaveLength(3);
-  });
-
-  it("names the field of a rejected view and gives protected views a clear code", async () => {
-    const t = setup();
-    const view = {
-      id: "shared-names",
-      name: "Shared names",
-      systemDefined: false as const,
-      isDefault: false as const,
-      columns: [required(t.read().fields[0]).id],
-      criteria: null,
-      sort: null,
-    };
-    await expect(
-      t.execute({ type: "view.create", view: { ...view, columns: ["gone-field"] } }),
-    ).rejects.toMatchObject({ fieldErrors: { view_field: ["gone-field"] } });
-    await expect(
-      t.execute({
-        type: "view.create",
-        view: { ...view, criteria: { field: "missing", comparator: "equal", value: 1 } },
-      }),
-    ).rejects.toMatchObject({ fieldErrors: { view_field: ["missing"] } });
-    await expect(t.execute({ type: "view.delete" }, "all-leads")).rejects.toMatchObject({
-      fieldErrors: { view: ["protected_view"] },
-    });
-    expect(t.audit()).toEqual([]);
   });
 
   it("invalid audit metadata rolls back a fully valid candidate", async () => {

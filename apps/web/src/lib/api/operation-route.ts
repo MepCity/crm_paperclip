@@ -1,10 +1,12 @@
 import { listFormerMembers, listMembers } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
+import { viewUserStates } from "@crm/core/records/view-states";
 import { getAttribution } from "@/lib/ads";
 import { assignOwner } from "@/lib/automation";
 import { getCustomizationService } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
+import { shareSubjects } from "@/lib/share-subjects";
 import { moveLeadMailToContact } from "@/server/mail/service";
 import { operationPermission } from "./route-permissions";
 import { apiRoute } from "./server";
@@ -31,6 +33,12 @@ export function operationRoute(operation: Operation) {
               return new Set([snapshot.userId, ...snapshot.subordinateUserIds]);
             },
             assignOwner: (module, ruleId, fields) => assignOwner(input.ctx, module, ruleId, fields),
+            viewStates: {
+              list: (module) => viewUserStates.list(input.ctx, module),
+              change: (module, viewId, change) =>
+                viewUserStates.change(input.ctx, module, viewId, change),
+            },
+            shareSubjects: () => shareSubjects(input.ctx),
             customization: () => getCustomizationService(input.ctx),
             afterLeadConvert: async (leadId, result) => {
               // The record store commits first; the copy must not turn a committed

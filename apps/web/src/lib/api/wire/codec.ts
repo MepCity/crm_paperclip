@@ -6,13 +6,16 @@ import type {
   CriteriaToken,
   CriteriaValue,
   CurrencyDefinition,
+  CustomViewInput,
   FieldDefinition,
   FieldValue,
   ListResult,
   ListView,
+  ListViewSummary,
   ModuleMetadata,
   RecordData,
   RecordInput,
+  ViewAccess,
 } from "@crm/core/records";
 import {
   baselineFieldId,
@@ -20,6 +23,7 @@ import {
   isJsonArray,
   isJsonObject,
   lookupTargetModules,
+  VIEW_ACCESS,
 } from "@crm/core/records";
 import { validateActivityFilter } from "@crm/core/records/activities";
 import { validateCampaignFilter } from "@crm/core/records/campaigns";
@@ -41,6 +45,7 @@ import type {
   WireRecord,
   WireValue,
   WireView,
+  WireViewSummary,
 } from "./types";
 
 export function invalid(key: string, message = "Invalid value."): never {
@@ -196,7 +201,11 @@ export function encodeField(
     custom_field: field.custom ?? false,
     api_name: field.apiName,
     field_label: field.label,
-    data_type: field.dataType,
+    data_type: field.percent
+      ? "percent"
+      : field.custom && field.dataType === "ownerlookup"
+        ? "userlookup"
+        : field.dataType,
     ...(field.acceptsJsonArray === undefined ? {} : { accepts_json_array: field.acceptsJsonArray }),
     system_mandatory: field.required,
     read_only: field.readOnly,
@@ -209,6 +218,17 @@ export function encodeField(
       quick_create: field.views.quickCreate,
     },
     ...(field.maxLength === undefined ? {} : { length: field.maxLength }),
+    ...(field.defaultValue === undefined ? {} : { default_value: field.defaultValue }),
+    ...(field.tooltip ? { tooltip: field.tooltip } : {}),
+    ...(field.autoNumber
+      ? {
+          auto_number: {
+            prefix: field.autoNumber.prefix,
+            start_number: field.autoNumber.start,
+            suffix: field.autoNumber.suffix,
+          },
+        }
+      : {}),
     ...(field.decimalPlaces === undefined ? {} : { decimal_place: field.decimalPlaces }),
     ...(field.picklist === undefined
       ? {}
@@ -270,7 +290,13 @@ export function decodeField(field: WireField): FieldDefinition {
   return {
     apiName: field.api_name,
     label: field.field_label,
-    dataType: field.data_type,
+    dataType:
+      field.data_type === "percent"
+        ? "double"
+        : field.data_type === "userlookup"
+          ? "ownerlookup"
+          : field.data_type,
+    ...(field.data_type === "percent" ? { percent: true as const } : {}),
     ...(field.accepts_json_array === undefined
       ? {}
       : { acceptsJsonArray: field.accepts_json_array }),
@@ -285,6 +311,18 @@ export function decodeField(field: WireField): FieldDefinition {
       quickCreate: field.view_type.quick_create,
     },
     ...(field.length === undefined ? {} : { maxLength: field.length }),
+    ...(field.default_value === undefined ? {} : { defaultValue: field.default_value }),
+    ...(field.tooltip ? { tooltip: field.tooltip } : {}),
+    ...(field.custom_field ? { custom: true } : {}),
+    ...(field.auto_number
+      ? {
+          autoNumber: {
+            prefix: field.auto_number.prefix,
+            start: field.auto_number.start_number,
+            suffix: field.auto_number.suffix,
+          },
+        }
+      : {}),
     ...(field.decimal_place === undefined ? {} : { decimalPlaces: field.decimal_place }),
     ...(field.pick_list_values === undefined
       ? {}
@@ -589,12 +627,126 @@ function decodeCriteriaNode(
     value: decodeCriteriaValue(criteria.value),
   };
 }
-export function encodeView(view: ListView): WireView {
+export function encodeViewSummary(view: ListViewSummary): WireViewSummary {
+  const { details } = view;
   return {
     id: view.id,
     name: view.name,
     system_defined: view.systemDefined,
     default: view.isDefault,
+    ...(view.category ? { category: view.category } : {}),
+    ...(view.editable === undefined ? {} : { editable: view.editable }),
+    ...(view.criteriaHidden ? { criteria_hidden: true as const } : {}),
+    ...(details
+      ? {
+          access_type: details.sharing.access,
+          shared_to: [
+            ...details.sharing.userIds.map((id) => ({ type: "users" as const, id })),
+            ...details.sharing.roleIds.map((id) => ({ type: "roles" as const, id })),
+          ],
+          created_by: { id: details.createdBy },
+          created_time: details.createdTime,
+          modified_by: { id: details.modifiedBy },
+          modified_time: details.modifiedTime,
+        }
+      : {}),
+    ...(view.favorite === undefined ? {} : { favorite: view.favorite }),
+    ...(view.userDefault === undefined ? {} : { user_default: view.userDefault }),
+    ...(view.lastUsedAt === undefined ? {} : { last_accessed_time: view.lastUsedAt }),
+  };
+}
+export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
+  const shared = (type: "users" | "roles") =>
+    (view.shared_to ?? []).filter((item) => item.type === type).map((item) => item.id);
+  return {
+    id: view.id,
+    name: view.name,
+    systemDefined: view.system_defined,
+    isDefault: view.default,
+    ...(view.category ? { category: view.category } : {}),
+    ...(view.editable === undefined ? {} : { editable: view.editable }),
+    ...(view.criteria_hidden ? { criteriaHidden: true as const } : {}),
+    ...(view.access_type
+      ? {
+          details: {
+            sharing: {
+              access: view.access_type,
+              userIds: shared("users"),
+              roleIds: shared("roles"),
+            },
+            createdBy: view.created_by?.id ?? "",
+            createdTime: view.created_time ?? "",
+            modifiedBy: view.modified_by?.id ?? "",
+            modifiedTime: view.modified_time ?? "",
+          },
+        }
+      : {}),
+    ...(view.favorite === undefined ? {} : { favorite: view.favorite }),
+    ...(view.user_default === undefined ? {} : { userDefault: view.user_default }),
+    ...(view.last_accessed_time === undefined ? {} : { lastUsedAt: view.last_accessed_time }),
+  };
+}
+export function encodeViewInput(view: CustomViewInput): Record<string, unknown> {
+  return {
+    name: view.name,
+    fields: view.columns.map((api_name) => ({ api_name })),
+    // An omitted key keeps the stored criteria.
+    ...(view.criteria === undefined
+      ? {}
+      : { criteria: view.criteria ? encodeCriteria(view.criteria) : null }),
+    sort_by: view.sort?.field ?? null,
+    sort_order: view.sort?.order ?? null,
+    access_type: view.sharing.access,
+    shared_to: [
+      ...view.sharing.userIds.map((id) => ({ type: "users", id })),
+      ...view.sharing.roleIds.map((id) => ({ type: "roles", id })),
+    ],
+  };
+}
+export function decodeViewInput(value: unknown): CustomViewInput {
+  const view = object(value, "custom_views");
+  if (typeof view.name !== "string") invalid("name", "Enter a name.");
+  if (!Array.isArray(view.fields)) invalid("columns", "Choose at least one column.");
+  const columns = view.fields.map((field) => {
+    const name = object(field, "columns").api_name;
+    return typeof name === "string" ? name : invalid("columns", "Choose known field API names.");
+  });
+  const direction = view.sort_order ?? "asc";
+  const order: "asc" | "desc" =
+    direction === "asc" || direction === "desc"
+      ? direction
+      : invalid("sort", "Unknown sort field or order.");
+  const sort: CustomViewInput["sort"] =
+    view.sort_by === null || view.sort_by === undefined
+      ? null
+      : typeof view.sort_by === "string"
+        ? { field: view.sort_by, order }
+        : invalid("sort", "Unknown sort field or order.");
+  const access = view.access_type ?? "only_me";
+  if (!(VIEW_ACCESS as readonly unknown[]).includes(access))
+    invalid("sharing", "Choose who can see this view.");
+  const shared = view.shared_to ?? [];
+  if (!Array.isArray(shared)) invalid("sharing");
+  const targets = shared.map((item) => {
+    const { type, id } = object(item, "sharing");
+    return (type === "users" || type === "roles") && typeof id === "string"
+      ? { type, id }
+      : invalid("sharing");
+  });
+  const ids = (type: string) => targets.filter((item) => item.type === type).map(({ id }) => id);
+  return {
+    name: view.name,
+    columns,
+    ...(view.criteria === undefined
+      ? {}
+      : { criteria: view.criteria === null ? null : decodeCriteria(view.criteria) }),
+    sort,
+    sharing: { access: access as ViewAccess, userIds: ids("users"), roleIds: ids("roles") },
+  };
+}
+export function encodeView(view: ListView): WireView {
+  return {
+    ...encodeViewSummary(view),
     fields: view.columns.map((api_name) => ({ api_name })),
     criteria: view.criteria ? encodeCriteria(view.criteria) : null,
     sort_by: view.sort?.field ?? null,
@@ -603,10 +755,7 @@ export function encodeView(view: ListView): WireView {
 }
 export function decodeView(view: WireView): ListView {
   return {
-    id: view.id,
-    name: view.name,
-    systemDefined: view.system_defined,
-    isDefault: view.default,
+    ...decodeViewSummary(view),
     columns: view.fields.map((field) => field.api_name),
     criteria: view.criteria ? decodeCriteria(view.criteria) : null,
     sort:

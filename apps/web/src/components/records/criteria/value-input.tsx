@@ -1,16 +1,20 @@
 "use client";
 
-import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import type { CriteriaValue, FieldDefinition, FieldValue } from "@crm/core/records";
 import { useId } from "react";
 import { FieldInput } from "@/components/records/form/field-input";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { controlClass } from "./control-class";
+import { isCriteriaToken, RELATIVE_DAYS, relativeDay, relativeDayName } from "./criteria-draft";
 
 export interface ValueUser {
   id: string;
   name: string;
 }
+
+const CURRENT_USER = "current-user";
 
 /** One typed value for a field: choices for closed fields, the record form's own input otherwise. */
 export function ValueInput({
@@ -19,14 +23,17 @@ export function ValueInput({
   label,
   value,
   users,
+  relative = false,
   onChange,
 }: {
   module: string;
   field: FieldDefinition;
   label: string;
-  value: FieldValue;
+  value: CriteriaValue;
   users: readonly ValueUser[];
-  onChange: (value: FieldValue) => void;
+  /** Offers days such as "this month" next to a date. */
+  relative?: boolean;
+  onChange: (value: CriteriaValue) => void;
 }) {
   const t = useUiTranslations();
   const id = useId();
@@ -43,17 +50,28 @@ export function ValueInput({
             label: display.getPicklistOptionLabel(module, field.apiName, option),
           }))
         : field.dataType === "ownerlookup"
-          ? users.map((user) => ({ id: user.id, label: user.name }))
+          ? [
+              { id: CURRENT_USER, label: t("criteria.currentUser") },
+              ...users.map((user) => ({ id: user.id, label: user.name })),
+            ]
           : null;
   if (options)
     return (
       <select
         aria-label={label}
         className={controlClass}
-        value={value === null ? "" : String(value)}
+        value={value === null ? "" : isCriteriaToken(value) ? CURRENT_USER : String(value)}
         onChange={(event) => {
           const next = event.target.value;
-          onChange(next === "" ? null : field.dataType === "boolean" ? next === "true" : next);
+          onChange(
+            next === ""
+              ? null
+              : next === CURRENT_USER
+                ? { token: "CURRENTUSER" }
+                : field.dataType === "boolean"
+                  ? next === "true"
+                  : next,
+          );
         }}
       >
         <option value="">{t("criteria.selectValue")}</option>
@@ -64,7 +82,7 @@ export function ValueInput({
         ))}
       </select>
     );
-  return (
+  const entry = (
     <FieldInput
       field={{
         ...field,
@@ -75,8 +93,35 @@ export function ValueInput({
       }}
       id={id}
       hideLabel
-      value={value}
+      value={value as FieldValue}
+      users={users.map((user) => ({ ...user, email: "" }))}
       onChange={onChange}
     />
+  );
+  if (!relative || field.dataType !== "date") return entry;
+  const day = relativeDayName(value);
+  return (
+    <>
+      <select
+        aria-label={t("criteria.dayChoice", { label })}
+        className={controlClass}
+        value={day ?? ""}
+        onChange={(event) =>
+          onChange(
+            event.target.value
+              ? relativeDay(event.target.value as (typeof RELATIVE_DAYS)[number])
+              : null,
+          )
+        }
+      >
+        <option value="">{t("criteria.date")}</option>
+        {RELATIVE_DAYS.map((name) => (
+          <option key={name} value={name}>
+            {t(`criteria.days.${name}` as MessageKey)}
+          </option>
+        ))}
+      </select>
+      {day ? null : entry}
+    </>
   );
 }

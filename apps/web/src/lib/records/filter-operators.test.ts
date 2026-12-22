@@ -122,7 +122,7 @@ test("integer reuses the observed numeric operators without a currency prefix", 
 test("date takes the datetime operator set and default", () => {
   expect(filterOperators.date).toEqual(filterOperators.datetime);
 });
-test("unobserved field types have no editor catalog", () => {
+test("only field types with an editor have a catalog", () => {
   expect(Object.keys(filterOperators)).toEqual([
     "text",
     "email",
@@ -139,5 +139,11 @@ test("unobserved field types have no editor catalog", () => {
     "multilookup",
     "compound_address",
     "integer",
+    // Types an organization can add.
+    "bigint",
+    "double",
+    "textarea",
+    "autonumber",
+    "multiselectpicklist",
   ]);
 });
