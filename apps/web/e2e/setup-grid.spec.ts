@@ -72,7 +72,7 @@ test("Setup grid full-page layout, search, and navigation to 5+ pages with back 
   // Destination 2: Company Details
   await nav.getByRole("link", { name: "Company Details" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/company-details$`));
-  await expect(page.getByRole("heading", { name: "Example Company" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: org.name })).toBeVisible();
   await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
