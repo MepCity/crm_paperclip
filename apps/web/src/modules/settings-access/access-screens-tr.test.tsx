@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
+import { DataSharingScreen } from "./data-sharing-screen";
+import { FieldPermissionsScreen } from "./field-permissions-screen";
 import { GroupsScreen } from "./groups-screen";
 import { ProfileDetailScreen } from "./profile-detail-screen";
 import { ProfilesScreen } from "./profiles-screen";
@@ -42,6 +44,9 @@ const api = {
   getProfile: vi.fn(async () => ({ ...standard, permissions: standardPermissions() })),
   listRoles: vi.fn(async () => roles),
   listGroups: vi.fn(async () => []),
+  getModuleDefaults: vi.fn(async () => [{ module: "Leads", level: "public_read" }]),
+  listSharingRules: vi.fn(async () => []),
+  getFieldPermissions: vi.fn(async () => []),
   listMembers: vi.fn(async () => []),
 };
 
@@ -83,4 +88,23 @@ test("profile permissions render in Turkish", async () => {
   expect(screen.getByRole("switch", { name: "Müşteri Adayları" })).toBeTruthy();
   expect(screen.getByRole("switch", { name: "Toplu Güncelle" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Kullanıcıları Görüntüle (2)" })).toBeTruthy();
+});
+
+test("field permissions render in Turkish", async () => {
+  tr(
+    <FieldPermissionsScreen
+      orgSlug="acme"
+      fieldsByModule={{ Leads: [{ apiName: "Company", label: "Company", required: true }] }}
+    />,
+  );
+  expect(await screen.findByRole("heading", { name: "Alan İzinleri" })).toBeTruthy();
+  expect(await screen.findByRole("columnheader", { name: "Salt Okunur" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Müşteri Adayları" })).toBeTruthy();
+});
+
+test("data sharing settings render in Turkish", async () => {
+  tr(<DataSharingScreen orgSlug="acme" />);
+  expect(await screen.findByRole("heading", { name: "Veri Paylaşma Ayarları" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Organizasyon Varsayılan İzinleri" })).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Müşteri Adayları Ortak (Salt Okunur)" })).toBeTruthy();
 });
