@@ -1,0 +1,322 @@
+{
+  "fields": [
+    {
+      "apiName": "Owner",
+      "label": "Price Book Owner",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_By",
+      "label": "Created By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_By",
+      "label": "Modified By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_Time",
+      "label": "Created Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_Time",
+      "label": "Modified Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Price_Book_Name",
+      "label": "Price Book Name",
+      "dataType": "text",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Active",
+      "label": "Active",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Description",
+      "label": "Description",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 32000
+    },
+    {
+      "apiName": "Pricing_Model",
+      "label": "Pricing Model",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Pricing_Details",
+      "label": "Pricing Details",
+      "dataType": "subform",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      }
+    },
+    {
+      "apiName": "Tag",
+      "label": "Tag",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "id",
+      "label": "Record Id",
+      "dataType": "bigint",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 18
+    },
+    {
+      "apiName": "Locked__s",
+      "label": "Locked",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Last_Activity_Time",
+      "label": "Last Activity Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    }
+  ],
+  "layout": [
+    {
+      "label": "Price Book Information",
+      "columnCount": 2,
+      "columns": [
+        ["Owner", "Active", "Created_By", "Created_Time", "id"],
+        [
+          "Price_Book_Name",
+          "Pricing_Model",
+          "Modified_By",
+          "Modified_Time",
+          "Tag",
+          "Last_Activity_Time"
+        ]
+      ],
+      "fields": [
+        "Owner",
+        "Active",
+        "Created_By",
+        "Created_Time",
+        "id",
+        "Price_Book_Name",
+        "Pricing_Model",
+        "Modified_By",
+        "Modified_Time",
+        "Tag",
+        "Last_Activity_Time"
+      ]
+    },
+    {
+      "label": "Description Information",
+      "columnCount": 1,
+      "columns": [["Description"]],
+      "fields": ["Description"]
+    },
+    {
+      "label": "Pricing Details",
+      "columnCount": 1,
+      "columns": [["Pricing_Details"]],
+      "fields": ["Pricing_Details"]
+    }
+  ],
+  "picklists": {
+    "Pricing_Model": [
+      {
+        "displayValue": "-None-",
+        "storedValue": "-None-"
+      },
+      {
+        "displayValue": "Flat",
+        "storedValue": "Flat"
+      },
+      {
+        "displayValue": "Differential",
+        "storedValue": "Differential"
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "all-price-books",
+      "name": "All Price Books",
+      "systemDefined": true,
+      "isDefault": true,
+      "columns": ["Price_Book_Name", "Active", "Owner"],
+      "criteria": null,
+      "sort": null
+    },
+    {
+      "id": "all-locked-price-books",
+      "name": "All Locked Price Books",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Price_Book_Name", "Active"],
+      "criteria": {
+        "field": "Locked__s",
+        "comparator": "equal",
+        "value": true
+      },
+      "sort": null
+    },
+    {
+      "id": "unread-price-books",
+      "name": "Unread Price Books",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Price_Book_Name", "Active", "Owner"],
+      "criteria": {
+        "field": "Common_Status",
+        "comparator": "not_contains",
+        "value": "v"
+      },
+      "sort": null
+    }
+  ]
+}

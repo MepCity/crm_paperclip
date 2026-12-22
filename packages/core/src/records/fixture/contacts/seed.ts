@@ -1,5 +1,6 @@
 import type { FieldValue, RecordData } from "../../contract";
 import { fixtureAccountId } from "../accounts/seed";
+import { fixtureVendorId, fixtureVendorName } from "../vendors/seed";
 import { contactsMetadata } from "./metadata";
 
 const DAY_MS = 86_400_000;
@@ -83,7 +84,11 @@ export function generateFixtureContacts(
           : null,
       Vendor_Name:
         index % 9 === 0
-          ? { module: "Vendors", id: `vendor-${suffix}`, name: `Vendor ${suffix}` }
+          ? {
+              module: "Vendors",
+              id: fixtureVendorId(index / 9),
+              name: fixtureVendorName(index / 9),
+            }
           : null,
       Locked__s: locked,
       Email_Opt_Out: emailOptOut,

@@ -1,0 +1,1079 @@
+{
+  "fields": [
+    {
+      "apiName": "Billing_Latitude",
+      "label": "Billing Address - Latitude",
+      "dataType": "double",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 50
+    },
+    {
+      "apiName": "Billing_Longitude",
+      "label": "Billing Address - Longitude",
+      "dataType": "double",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 50
+    },
+    {
+      "apiName": "Shipping_Latitude",
+      "label": "Shipping Address - Latitude",
+      "dataType": "double",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 50
+    },
+    {
+      "apiName": "Shipping_Longitude",
+      "label": "Shipping Address - Longitude",
+      "dataType": "double",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 50
+    },
+    {
+      "apiName": "PO_Number",
+      "label": "PO Number",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Subject",
+      "label": "Subject",
+      "dataType": "text",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Vendor_Name",
+      "label": "Vendor Name",
+      "dataType": "lookup",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120,
+      "lookup": {
+        "module": "Vendors"
+      }
+    },
+    {
+      "apiName": "Requisition_No",
+      "label": "Requisition Number",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Tracking_Number",
+      "label": "Tracking Number",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Contact_Name",
+      "label": "Contact Name",
+      "dataType": "lookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120,
+      "lookup": {
+        "module": "Contacts"
+      }
+    },
+    {
+      "apiName": "PO_Date",
+      "label": "PO Date",
+      "dataType": "date",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 20
+    },
+    {
+      "apiName": "Due_Date",
+      "label": "Due Date",
+      "dataType": "date",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 20
+    },
+    {
+      "apiName": "Carrier",
+      "label": "Carrier",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Excise_Duty",
+      "label": "Excise Duty",
+      "dataType": "currency",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Sales_Commission",
+      "label": "Sales Commission",
+      "dataType": "currency",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Status",
+      "label": "Status",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Owner",
+      "label": "Purchase Order Owner",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_By",
+      "label": "Created By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_By",
+      "label": "Modified By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_Time",
+      "label": "Created Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_Time",
+      "label": "Modified Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Sub_Total",
+      "label": "Sub Total",
+      "dataType": "currency",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Tax",
+      "label": "Tax",
+      "dataType": "currency",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Adjustment",
+      "label": "Adjustment",
+      "dataType": "currency",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Grand_Total",
+      "label": "Grand Total",
+      "dataType": "currency",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Terms_and_Conditions",
+      "label": "Terms and Conditions",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 32000
+    },
+    {
+      "apiName": "Description",
+      "label": "Description",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 32000
+    },
+    {
+      "apiName": "Discount",
+      "label": "Discount",
+      "dataType": "currency",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Tag",
+      "label": "Tag",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Purchase_Items",
+      "label": "Purchase Items",
+      "dataType": "subform",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      }
+    },
+    {
+      "apiName": "id",
+      "label": "Record Id",
+      "dataType": "bigint",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 18
+    },
+    {
+      "apiName": "Locked__s",
+      "label": "Locked",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Last_Activity_Time",
+      "label": "Last Activity Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Billing_Address",
+      "label": "Billing Address",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Billing_Country",
+      "label": "Billing Address - Country / Region",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Billing_Flat_House_No_Building_Apartment_Name",
+      "label": "Billing Address - Flat / House No./ Building / Apartment Name",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Billing_Street",
+      "label": "Billing Address - Street Address",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Billing_City",
+      "label": "Billing Address - City",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Billing_State",
+      "label": "Billing Address - State / Province",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Billing_Code",
+      "label": "Billing Address - Zip / Postal Code",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Billing_Coordinates",
+      "label": "Billing Address - Coordinates",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Shipping_Address",
+      "label": "Shipping Address",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Shipping_Country",
+      "label": "Shipping Address - Country / Region",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Shipping_Flat_House_No_Building_Apartment_Name",
+      "label": "Shipping Address - Flat / House No./ Building / Apartment Name",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Shipping_Street",
+      "label": "Shipping Address - Street Address",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Shipping_City",
+      "label": "Shipping Address - City",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Shipping_State",
+      "label": "Shipping Address - State / Province",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Shipping_Code",
+      "label": "Shipping Address - Zip / Postal Code",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Shipping_Coordinates",
+      "label": "Shipping Address - Coordinates",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "nearby_distance__s",
+      "label": "Distance",
+      "dataType": "double",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Connected_To__s",
+      "label": "Connected To",
+      "dataType": "multi_module_lookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Discount_Percentage",
+      "label": "Discount Percentage",
+      "dataType": "double",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      }
+    },
+    {
+      "apiName": "Header_Tax",
+      "label": "Header Tax",
+      "dataType": "multiselectpicklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "acceptsJsonArray": true
+    }
+  ],
+  "layout": [
+    {
+      "label": "Purchase Order Information",
+      "columnCount": 2,
+      "columns": [
+        [
+          "Owner",
+          "Subject",
+          "Requisition_No",
+          "Contact_Name",
+          "Due_Date",
+          "Excise_Duty",
+          "Status",
+          "Created_By",
+          "Created_Time",
+          "id",
+          "Connected_To__s"
+        ],
+        [
+          "PO_Number",
+          "Vendor_Name",
+          "Tracking_Number",
+          "PO_Date",
+          "Carrier",
+          "Sales_Commission",
+          "Modified_By",
+          "Modified_Time",
+          "Tag",
+          "Last_Activity_Time"
+        ]
+      ],
+      "fields": [
+        "Owner",
+        "Subject",
+        "Requisition_No",
+        "Contact_Name",
+        "Due_Date",
+        "Excise_Duty",
+        "Status",
+        "Created_By",
+        "Created_Time",
+        "id",
+        "Connected_To__s",
+        "PO_Number",
+        "Vendor_Name",
+        "Tracking_Number",
+        "PO_Date",
+        "Carrier",
+        "Sales_Commission",
+        "Modified_By",
+        "Modified_Time",
+        "Tag",
+        "Last_Activity_Time"
+      ]
+    },
+    {
+      "label": "Address Information",
+      "columnCount": 2,
+      "columns": [
+        [
+          "Billing_Address",
+          "Billing_Coordinates",
+          "Billing_Flat_House_No_Building_Apartment_Name",
+          "Billing_Longitude",
+          "Billing_Street",
+          "Shipping_Address",
+          "Shipping_Coordinates",
+          "Shipping_Flat_House_No_Building_Apartment_Name",
+          "Shipping_Longitude",
+          "Shipping_Street"
+        ],
+        [
+          "Billing_City",
+          "Billing_Country",
+          "Billing_Latitude",
+          "Billing_State",
+          "Billing_Code",
+          "Shipping_City",
+          "Shipping_Country",
+          "Shipping_Latitude",
+          "Shipping_State",
+          "Shipping_Code"
+        ]
+      ],
+      "fields": [
+        "Billing_Address",
+        "Billing_Coordinates",
+        "Billing_Flat_House_No_Building_Apartment_Name",
+        "Billing_Longitude",
+        "Billing_Street",
+        "Shipping_Address",
+        "Shipping_Coordinates",
+        "Shipping_Flat_House_No_Building_Apartment_Name",
+        "Shipping_Longitude",
+        "Shipping_Street",
+        "Billing_City",
+        "Billing_Country",
+        "Billing_Latitude",
+        "Billing_State",
+        "Billing_Code",
+        "Shipping_City",
+        "Shipping_Country",
+        "Shipping_Latitude",
+        "Shipping_State",
+        "Shipping_Code"
+      ]
+    },
+    {
+      "label": "Purchase Items",
+      "columnCount": 1,
+      "columns": [["Purchase_Items", "Sub_Total", "Discount", "Tax", "Adjustment", "Grand_Total"]],
+      "fields": ["Purchase_Items", "Sub_Total", "Discount", "Tax", "Adjustment", "Grand_Total"]
+    },
+    {
+      "label": "Terms and Conditions",
+      "columnCount": 1,
+      "columns": [["Terms_and_Conditions"]],
+      "fields": ["Terms_and_Conditions"]
+    },
+    {
+      "label": "Description Information",
+      "columnCount": 1,
+      "columns": [["Description"]],
+      "fields": ["Description"]
+    }
+  ],
+  "picklists": {
+    "Carrier": [
+      {
+        "displayValue": "FedEX",
+        "storedValue": "FedEX"
+      },
+      {
+        "displayValue": "UPS",
+        "storedValue": "UPS"
+      },
+      {
+        "displayValue": "USPS",
+        "storedValue": "USPS"
+      },
+      {
+        "displayValue": "DHL",
+        "storedValue": "DHL"
+      },
+      {
+        "displayValue": "BlueDart",
+        "storedValue": "BlueDart"
+      }
+    ],
+    "Status": [
+      {
+        "displayValue": "Created",
+        "storedValue": "Created"
+      },
+      {
+        "displayValue": "Approved",
+        "storedValue": "Approved"
+      },
+      {
+        "displayValue": "Delivered",
+        "storedValue": "Delivered"
+      },
+      {
+        "displayValue": "Cancelled",
+        "storedValue": "Cancelled"
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "all-purchase-orders",
+      "name": "All Purchase Orders",
+      "systemDefined": true,
+      "isDefault": true,
+      "columns": ["Subject", "Status", "Grand_Total", "Vendor_Name", "Contact_Name", "Owner"],
+      "criteria": null,
+      "sort": null
+    },
+    {
+      "id": "all-locked-purchase-orders",
+      "name": "All Locked Purchase Orders",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Subject", "Status", "Grand_Total", "Vendor_Name", "Contact_Name", "Owner"],
+      "criteria": {
+        "field": "Locked__s",
+        "comparator": "equal",
+        "value": true
+      },
+      "sort": null
+    },
+    {
+      "id": "my-purchase-orders",
+      "name": "My Purchase Orders",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Subject", "Status", "Grand_Total", "Vendor_Name", "Contact_Name"],
+      "criteria": {
+        "field": "Owner",
+        "comparator": "equal",
+        "value": {
+          "token": "CURRENTUSER"
+        }
+      },
+      "sort": null
+    },
+    {
+      "id": "overdue-purchase-orders",
+      "name": "Overdue Purchase Orders",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Subject", "Status", "Grand_Total", "Vendor_Name", "Contact_Name", "Owner"],
+      "criteria": {
+        "field": "Due_Date",
+        "comparator": "equal",
+        "value": {
+          "token": "PERIOD",
+          "name": "TILL_YESTERDAY"
+        }
+      },
+      "sort": null
+    }
+  ]
+}

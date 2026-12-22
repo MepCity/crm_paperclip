@@ -11,14 +11,6 @@ import { generateFixtureSolutions } from "../solutions/seed";
 import { generateFixtureTasks } from "../tasks/seed";
 import { notesMetadata, notesParentModules } from "./metadata";
 
-/** Quotes, Invoices and Products accept notes but start without seeded ones. */
-const seedParentModules = notesParentModules.filter(
-  (
-    module,
-  ): module is Exclude<(typeof notesParentModules)[number], "Quotes" | "Invoices" | "Products"> =>
-    module !== "Quotes" && module !== "Invoices" && module !== "Products",
-);
-
 const parentGenerators = {
   Leads: generateFixtureLeads,
   Contacts: generateFixtureContacts,
@@ -31,6 +23,11 @@ const parentGenerators = {
   Events: generateFixtureEvents,
   Calls: generateFixtureCalls,
 };
+
+/** The other modules accept notes but start without seeded ones. */
+const seedParentModules = notesParentModules.filter(
+  (module): module is keyof typeof parentGenerators => module in parentGenerators,
+);
 
 /** Synthetic notes bound to the first generated record of each confirmed parent. */
 export function generateFixtureNotes(

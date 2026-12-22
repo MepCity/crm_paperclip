@@ -627,3 +627,111 @@ export const invoicesRecordServiceContractModule: RecordServiceContractModuleDef
     ["Due_Date", "soon"],
   ],
 };
+
+export const salesOrdersRecordServiceContractModule: RecordServiceContractModuleDefinition = {
+  apiName: "Sales_Orders",
+  singularLabel: "Sales Order",
+  pluralLabel: "Sales Orders",
+  expectedFieldCount: 55,
+  buildMinimalValidInput: (extra = {}) => ({
+    Account_Name: { module: "Accounts", id: "500000000000000000" },
+    Subject: "Example sales order",
+    Ordered_Items: [sampleLine],
+    ...extra,
+  }),
+  systemFields: leadsSystemFields,
+  filterMarker: {
+    field: "Subject",
+    sample: "Contract sample",
+    updated: "Contract updated",
+    tenantOther: "Other tenant",
+  },
+  duplicatePermittedField: "Description",
+  sortFields: ["Subject", "Status"],
+  expectedUniqueFields: [],
+  typeValidationCases: [
+    ["Subject", 1],
+    ["Locked__s", "true"],
+    ["Due_Date", "soon"],
+  ],
+};
+
+export const purchaseOrdersRecordServiceContractModule: RecordServiceContractModuleDefinition = {
+  apiName: "Purchase_Orders",
+  singularLabel: "Purchase Order",
+  pluralLabel: "Purchase Orders",
+  expectedFieldCount: 53,
+  buildMinimalValidInput: (extra = {}) => ({
+    Vendor_Name: { module: "Vendors", id: "370000000000000000" },
+    Subject: "Example purchase order",
+    Purchase_Items: [sampleLine],
+    ...extra,
+  }),
+  systemFields: leadsSystemFields,
+  filterMarker: {
+    field: "Subject",
+    sample: "Contract sample",
+    updated: "Contract updated",
+    tenantOther: "Other tenant",
+  },
+  duplicatePermittedField: "Description",
+  sortFields: ["Subject", "Status"],
+  expectedUniqueFields: [],
+  typeValidationCases: [
+    ["Subject", 1],
+    ["Locked__s", "true"],
+    ["PO_Date", "soon"],
+  ],
+};
+
+export const vendorsRecordServiceContractModule: RecordServiceContractModuleDefinition = {
+  apiName: "Vendors",
+  singularLabel: "Vendor",
+  pluralLabel: "Vendors",
+  expectedFieldCount: 32,
+  buildMinimalValidInput: (extra = {}) => ({
+    Vendor_Name: "Example vendor",
+    ...extra,
+  }),
+  systemFields: leadsSystemFields,
+  filterMarker: {
+    field: "Vendor_Name",
+    sample: "Contract sample",
+    updated: "Contract updated",
+    tenantOther: "Other tenant",
+  },
+  duplicatePermittedField: "Description",
+  sortFields: ["Vendor_Name", "Category"],
+  expectedUniqueFields: [],
+  typeValidationCases: [
+    ["Vendor_Name", 1],
+    ["Locked__s", "true"],
+    ["Email_Opt_Out", "no"],
+  ],
+};
+
+export const priceBooksRecordServiceContractModule: RecordServiceContractModuleDefinition = {
+  apiName: "Price_Books",
+  singularLabel: "Price Book",
+  pluralLabel: "Price Books",
+  expectedFieldCount: 14,
+  buildMinimalValidInput: (extra = {}) => ({
+    Price_Book_Name: "Example price book",
+    ...extra,
+  }),
+  systemFields: leadsSystemFields,
+  filterMarker: {
+    field: "Price_Book_Name",
+    sample: "Contract sample",
+    updated: "Contract updated",
+    tenantOther: "Other tenant",
+  },
+  duplicatePermittedField: "Description",
+  sortFields: ["Price_Book_Name", "Pricing_Model"],
+  expectedUniqueFields: [],
+  typeValidationCases: [
+    ["Price_Book_Name", 1],
+    ["Locked__s", "true"],
+    ["Active", "no"],
+  ],
+};

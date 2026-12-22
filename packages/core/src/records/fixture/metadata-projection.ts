@@ -38,6 +38,8 @@ function moduleBaseline(module: string): ModuleBaseline {
     "Cases",
     "Solutions",
     "Products",
+    "Vendors",
+    "Price_Books",
   ].includes(module)
     ? ["Common_Status"]
     : module === "Events"

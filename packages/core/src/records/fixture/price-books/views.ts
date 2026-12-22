@@ -1,0 +1,1 @@
+export { priceBooksViews } from "./metadata";

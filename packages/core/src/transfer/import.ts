@@ -44,7 +44,11 @@ export const defaultMatch: Record<TransferModule, string> = {
   Cases: "id",
   Products: "Product_Name",
   Quotes: "Subject",
+  Sales_Orders: "Subject",
+  Purchase_Orders: "Subject",
   Invoices: "Subject",
+  Vendors: "Vendor_Name",
+  Price_Books: "Price_Book_Name",
 };
 const managed = new Set([
   "id",
@@ -661,8 +665,11 @@ export async function importRows(
           } else throw error;
         }
       }
-      const allowEmptyLines =
-        upload.module === "Quotes" || upload.module === "Invoices" ? true : undefined;
+      const allowEmptyLines = ["Quotes", "Sales_Orders", "Purchase_Orders", "Invoices"].includes(
+        upload.module,
+      )
+        ? true
+        : undefined;
       const options =
         settings.expectedRevision === undefined &&
         !sourceTimes.createdTime &&

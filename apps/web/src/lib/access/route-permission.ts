@@ -4,6 +4,7 @@ import {
   can,
   isCatalogueModule,
   type ModuleAction,
+  OWNED_MODULES,
   type ProfilePermissions,
   profileModuleOf,
   RECORD_STORE_PARENT_MODULES,
@@ -99,23 +100,7 @@ function requestModule(module: string, request: PermissionRequest): string {
 export function canonicalModule(value: string): string {
   const lower = value.toLowerCase();
   if (lower === "events") return "Meetings";
-  const all = [
-    ...CHILD_MODULES,
-    ...Object.keys(RECORD_STORE_PARENT_MODULES),
-    "Leads",
-    "Contacts",
-    "Accounts",
-    "Deals",
-    "Tasks",
-    "Meetings",
-    "Calls",
-    "Campaigns",
-    "Cases",
-    "Solutions",
-    "Products",
-    "Quotes",
-    "Invoices",
-  ];
+  const all = [...CHILD_MODULES, ...Object.keys(RECORD_STORE_PARENT_MODULES), ...OWNED_MODULES];
   return all.find((name) => name.toLowerCase() === lower) ?? value;
 }
 

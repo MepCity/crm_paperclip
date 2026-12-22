@@ -298,8 +298,11 @@ export type RelatedFilterModule =
   | "Meetings"
   | "Member_Accounts"
   | "Notes"
+  | "Products"
+  | "Purchase_Orders"
   | "Quotes"
   | "Reporting_Contacts"
+  | "Sales_Orders"
   | "Tasks";
 export interface RelatedModuleFilter {
   module: RelatedFilterModule;

@@ -28,6 +28,8 @@ export function buildExportModule(
 ) {
   const picklists: Record<string, readonly PicklistOption[]> = {
     ...table.picklists,
+    Country: accountsPicklists.Billing_Country ?? [],
+    State: accountsPicklists.Billing_State ?? [],
     Billing_Country: accountsPicklists.Billing_Country ?? [],
     Billing_State: accountsPicklists.Billing_State ?? [],
     Shipping_Country: accountsPicklists.Billing_Country ?? [],

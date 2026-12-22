@@ -317,13 +317,14 @@ describe("Events", () => {
       await expect(service.get("Events", created.id)).rejects.toBeInstanceOf(NotFoundError);
     },
   );
-  it("rejects disallowed reference targets and preserves allowed unregistered targets", async () => {
+  it("rejects disallowed reference targets and resolves allowed ones", async () => {
     const service = make();
     for (const field of ["Who_Id", "What_Id"])
       await expect(
         service.create("Events", input({ [field]: { module: "Events", id: "missing" } })),
       ).rejects.toBeInstanceOf(ValidationError);
-    const ref = { module: "Vendors", id: "synthetic-vendor", name: "Synthetic Vendor" };
+    const { id } = await service.create("Vendors", { Vendor_Name: "Synthetic Vendor" });
+    const ref = { module: "Vendors", id, name: "Synthetic Vendor" };
     expect((await service.create("Events", input({ What_Id: ref }))).fields.What_Id).toEqual(ref);
   });
   it("has deterministic all-day/timed, past/future and empty/populated arrays", () => {

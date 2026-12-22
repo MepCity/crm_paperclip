@@ -57,10 +57,10 @@
       "unique": false,
       "massUpdate": false,
       "views": {
-        "view": false,
-        "edit": false,
+        "view": true,
+        "edit": true,
         "quickCreate": false,
-        "create": false
+        "create": true
       },
       "maxLength": 120,
       "lookup": {

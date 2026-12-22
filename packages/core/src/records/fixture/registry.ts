@@ -48,12 +48,24 @@ import { leadsMetadata } from "./metadata";
 import { notesHooks, removeNotesForParents, transferNotesToMaster } from "./notes/hooks";
 import { notesMetadata } from "./notes/metadata";
 import { generateFixtureNotes } from "./notes/seed";
+import { priceBooksMetadata } from "./price-books/metadata";
+import { generateFixturePriceBooks, fullName as priceBooksFullName } from "./price-books/seed";
+import { priceBooksViews } from "./price-books/views";
 import { productsMetadata } from "./products/metadata";
 import { generateFixtureProducts, fullName as productsFullName } from "./products/seed";
 import { productsViews } from "./products/views";
+import { purchaseOrdersMetadata } from "./purchase-orders/metadata";
+import {
+  generateFixturePurchaseOrders,
+  fullName as purchaseOrdersFullName,
+} from "./purchase-orders/seed";
+import { purchaseOrdersViews } from "./purchase-orders/views";
 import { quotesMetadata } from "./quotes/metadata";
 import { generateFixtureQuotes, fullName as quotesFullName } from "./quotes/seed";
 import { quotesViews } from "./quotes/views";
+import { salesOrdersMetadata } from "./sales-orders/metadata";
+import { generateFixtureSalesOrders, fullName as salesOrdersFullName } from "./sales-orders/seed";
+import { salesOrdersViews } from "./sales-orders/views";
 import { generateFixtureLeads, fullName as leadsFullName } from "./seed";
 import { solutionsMetadata } from "./solutions/metadata";
 import { generateFixtureSolutions, fullName as solutionsFullName } from "./solutions/seed";
@@ -63,6 +75,9 @@ import { tasksHooks } from "./tasks/hooks";
 import { tasksMetadata } from "./tasks/metadata";
 import { generateFixtureTasks, fullName as tasksFullName } from "./tasks/seed";
 import { tasksViews } from "./tasks/views";
+import { vendorsMetadata } from "./vendors/metadata";
+import { generateFixtureVendors, fullName as vendorsFullName } from "./vendors/seed";
+import { vendorsViews } from "./vendors/views";
 import { leadsViews } from "./views";
 
 export interface FixtureModuleBundle extends FixtureModuleHooks {
@@ -106,6 +121,8 @@ const contactsManaged = new Set([
   "id",
 ]);
 
+const recordManaged = new Set([...contactsManaged].filter((field) => field !== "Full_Name"));
+
 function parentDeleteHook(module: string, existing?: FixtureModuleHooks["afterDelete"]) {
   return activityDeleteHook(module, (ids, ctx) => {
     existing?.(ids, ctx);
@@ -129,26 +146,25 @@ function parentMergeHook(module: string): NonNullable<FixtureModuleHooks["transf
   };
 }
 
+type DocumentSource = Pick<FixtureModuleBundle, "metadata" | "views" | "fullName" | "generateSeed">;
+
+/** Quotes, orders and invoices: the same rules around a list of product lines. */
 const documentBundle = (
-  module: "Quotes" | "Invoices",
+  module: string,
   itemsField: string,
-  numberField: string,
+  numberField: string | null,
   base: bigint,
+  source: DocumentSource,
 ): FixtureModuleBundle => ({
-  autoNumberField: numberField,
+  ...source,
+  ...(numberField ? { autoNumberField: numberField } : {}),
   ignoredInputFields: lineItemIgnoredFields,
   applyRules: lineItemRules(itemsField, module),
   afterDelete: parentDeleteHook(module),
   transferMergedRecords: parentMergeHook(module),
-  metadata: module === "Quotes" ? quotesMetadata : invoicesMetadata,
-  views: module === "Quotes" ? quotesViews : invoicesViews,
   displayNameField: "Subject",
-  fullName: module === "Quotes" ? quotesFullName : invoicesFullName,
-  generateSeed: module === "Quotes" ? generateFixtureQuotes : generateFixtureInvoices,
-  managedFields: new Set(
-    [...contactsManaged].filter((field) => field !== "Full_Name").concat(numberField),
-  ),
-  searchFields: ["Subject", numberField],
+  managedFields: new Set([...recordManaged, ...(numberField ? [numberField] : [])]),
+  searchFields: ["Subject", ...(numberField ? [numberField] : [])],
   initialNextId: base,
   createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
 });
@@ -174,8 +190,65 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
       Modified_Time: stamp,
     }),
   },
-  Quotes: documentBundle("Quotes", "Quoted_Items", "Quote_Number", 340000000000000000n),
-  Invoices: documentBundle("Invoices", "Invoiced_Items", "Invoice_Number", 360000000000000000n),
+  Quotes: documentBundle("Quotes", "Quoted_Items", "Quote_Number", 340000000000000000n, {
+    metadata: quotesMetadata,
+    views: quotesViews,
+    fullName: quotesFullName,
+    generateSeed: generateFixtureQuotes,
+  }),
+  Sales_Orders: documentBundle("Sales_Orders", "Ordered_Items", "SO_Number", 395000000000000000n, {
+    metadata: salesOrdersMetadata,
+    views: salesOrdersViews,
+    fullName: salesOrdersFullName,
+    generateSeed: generateFixtureSalesOrders,
+  }),
+  // The number of a purchase order is typed by the user.
+  Purchase_Orders: {
+    ...documentBundle("Purchase_Orders", "Purchase_Items", null, 415000000000000000n, {
+      metadata: purchaseOrdersMetadata,
+      views: purchaseOrdersViews,
+      fullName: purchaseOrdersFullName,
+      generateSeed: generateFixturePurchaseOrders,
+    }),
+    searchFields: ["Subject", "PO_Number"],
+  },
+  Invoices: documentBundle("Invoices", "Invoiced_Items", "Invoice_Number", 360000000000000000n, {
+    metadata: invoicesMetadata,
+    views: invoicesViews,
+    fullName: invoicesFullName,
+    generateSeed: generateFixtureInvoices,
+  }),
+  Vendors: {
+    afterDelete: parentDeleteHook("Vendors"),
+    transferMergedRecords: parentMergeHook("Vendors"),
+    metadata: vendorsMetadata,
+    views: vendorsViews,
+    displayNameField: "Vendor_Name",
+    fullName: vendorsFullName,
+    generateSeed: generateFixtureVendors,
+    managedFields: recordManaged,
+    searchFields: ["Vendor_Name", "Email", "Phone", "Website"],
+    initialNextId: 375000000000000000n,
+    createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+  },
+  Price_Books: {
+    afterDelete: parentDeleteHook("Price_Books"),
+    transferMergedRecords: parentMergeHook("Price_Books"),
+    metadata: priceBooksMetadata,
+    views: priceBooksViews,
+    displayNameField: "Price_Book_Name",
+    fullName: priceBooksFullName,
+    generateSeed: generateFixturePriceBooks,
+    managedFields: recordManaged,
+    searchFields: ["Price_Book_Name"],
+    initialNextId: 385000000000000000n,
+    createDefaults: (stamp, input) => ({
+      Locked__s: false,
+      Active: input?.Active ?? true,
+      Created_Time: stamp,
+      Modified_Time: stamp,
+    }),
+  },
   Solutions: {
     autoNumberField: "Solution_Number",
     afterDelete: parentDeleteHook("Solutions"),

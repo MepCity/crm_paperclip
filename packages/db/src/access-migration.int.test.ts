@@ -8,6 +8,14 @@ import { defaultMigrationsDir, runOwnerMigrations } from "./migrate";
 import { dropDatabase, withDatabase } from "./testing";
 
 const MIGRATION = "0008_access_control.sql";
+const INVENTORY = "0060_inventory_modules.sql";
+
+/** The migration appends modules; the order of a permission list means nothing. */
+const sortedLists = (value: unknown): unknown => {
+  if (Array.isArray(value)) return [...value].sort();
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, sortedLists(entry)]));
+};
 
 it("backfills profiles, roles, defaults, members and owner on an existing organisation", async () => {
   const adminUrl = inject("crmAdminUrl");
@@ -116,20 +124,74 @@ it("backfills profiles, roles, defaults, members and owner on an existing organi
         (await db.query("select owner_user_id from organizations where id = $1", [empty])).rows[0]
           .owner_user_id,
       ).toBeNull();
-      // The seeded JSON documents are exactly the catalogue defaults.
+      // A custom profile that may not import invoices, nor see products.
       const { administratorPermissions, standardPermissions } = await import(
         "../../core/src/access/catalogue"
       );
+      const custom = structuredClone(standardPermissions({ schemaVersion: 1 })) as {
+        modules: Record<string, unknown>;
+        importModules: string[];
+      };
+      const nothing = { view: false, create: false, edit: false, delete: false };
+      const readOnly = { ...nothing, view: true };
+      for (const added of ["Sales_Orders", "Purchase_Orders", "Vendors", "Price_Books"])
+        delete custom.modules[added];
+      custom.modules.Invoices = readOnly;
+      custom.modules.Products = nothing;
+      custom.importModules = ["Leads"];
+      await db.query(
+        "insert into access_profiles (organization_id, name, kind, permissions) values ($1, 'Limited', 'custom', $2)",
+        [org, JSON.stringify(custom)],
+      );
+      await db.query(
+        "update access_module_defaults set level = 'public_read' where organization_id = $1 and module = 'Invoices'",
+        [org],
+      );
+      await copyFile(join(defaultMigrationsDir, INVENTORY), join(dir, INVENTORY));
+      await runOwnerMigrations(owner.toString(), dir);
+
+      // The new modules follow Invoices and Products; what a profile had stays as it was.
+      const limited = (
+        await db.query("select permissions from access_profiles where name = 'Limited'")
+      ).rows[0].permissions;
+      expect(limited).toEqual({
+        ...custom,
+        modules: {
+          ...custom.modules,
+          Sales_Orders: readOnly,
+          Purchase_Orders: readOnly,
+          Vendors: readOnly,
+          Price_Books: nothing,
+        },
+        exportModules: expect.arrayContaining(["Sales_Orders", "Vendors", "Price_Books"]),
+        email: expect.anything(),
+        tools: expect.anything(),
+      });
+      const levels = (
+        await db.query(
+          "select module, level from access_module_defaults where organization_id = $1",
+          [org],
+        )
+      ).rows;
+      expect(levels).toHaveLength(17);
+      expect(levels).toEqual(
+        expect.arrayContaining([
+          { module: "Sales_Orders", level: "public_read" },
+          { module: "Price_Books", level: "public_read" },
+        ]),
+      );
+
+      // The seeded JSON documents are exactly the catalogue defaults.
       const stored = (
         await db.query("select kind, permissions from access_profiles where organization_id = $1", [
           org,
         ])
       ).rows;
-      expect(stored.find((r) => r.kind === "administrator")?.permissions).toEqual(
-        administratorPermissions({ schemaVersion: 1 }),
+      expect(sortedLists(stored.find((r) => r.kind === "administrator")?.permissions)).toEqual(
+        sortedLists(administratorPermissions({ schemaVersion: 1 })),
       );
-      expect(stored.find((r) => r.kind === "standard")?.permissions).toEqual(
-        standardPermissions({ schemaVersion: 1 }),
+      expect(sortedLists(stored.find((r) => r.kind === "standard")?.permissions)).toEqual(
+        sortedLists(standardPermissions({ schemaVersion: 1 })),
       );
     } finally {
       await db.end();

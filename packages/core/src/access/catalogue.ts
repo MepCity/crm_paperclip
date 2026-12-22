@@ -21,7 +21,11 @@ export const OWNED_MODULES = [
   "Solutions",
   "Products",
   "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
   "Invoices",
+  "Vendors",
+  "Price_Books",
 ] as const;
 /** Modules whose access follows their parent record (ADR 0017 §4.3 item 5). */
 export const CHILD_MODULES = ["Notes", "Attachments"] as const;
@@ -66,6 +70,15 @@ const moduleActions = z.object({
   delete: z.boolean(),
 });
 
+const NO_ACTIONS = { view: false, create: false, edit: false, delete: false };
+/** Modules that came after the first profiles were stored (ADR 0022). */
+const ADDED_MODULES: readonly string[] = [
+  "Sales_Orders",
+  "Purchase_Orders",
+  "Vendors",
+  "Price_Books",
+];
+
 const reportsFeature = z.object({
   view: z.boolean(),
   manage: z.boolean(),
@@ -102,10 +115,13 @@ const attachmentsFeature = z.object({
 export const profilePermissionsSchema = z.object({
   schemaVersion: z.union([z.literal(1), z.literal(2)]).default(SCHEMA_VERSION),
   modules: z.object(
-    Object.fromEntries(OWNED_MODULES.map((m) => [m, moduleActions])) as Record<
-      ModuleApiName,
-      typeof moduleActions
-    >,
+    Object.fromEntries(
+      OWNED_MODULES.map((m) => [
+        m,
+        // Without a stored setting nothing is allowed; migration 0060 copies one per profile.
+        ADDED_MODULES.includes(m) ? moduleActions.default(NO_ACTIONS) : moduleActions,
+      ]),
+    ) as unknown as Record<ModuleApiName, typeof moduleActions>,
   ),
   features: z.object({
     reports: reportsFeature,
@@ -351,13 +367,16 @@ export const STANDARD_NAME = "Standard";
 export const ROOT_ROLE_NAME = "CEO";
 export const MANAGER_ROLE_NAME = "Manager";
 
-/** Module defaults of a fresh organisation: private except Products (ADR 0017 §10). */
+/** Everyone reads the catalogue records: a price book is a price list of the products. */
+const PUBLIC_READ_MODULES: readonly string[] = ["Products", "Price_Books"];
+
+/** Module defaults of a fresh organisation: private except the above (ADR 0017 §10, 0022). */
 export function seedModuleDefaults(): {
   module: ModuleApiName;
   level: "private" | "public_read";
 }[] {
   return OWNED_MODULES.map((module) => ({
     module,
-    level: module === "Products" ? "public_read" : "private",
+    level: PUBLIC_READ_MODULES.includes(module) ? "public_read" : "private",
   }));
 }

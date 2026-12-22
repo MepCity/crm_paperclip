@@ -1,0 +1,1 @@
+export { vendorsViews } from "./metadata";

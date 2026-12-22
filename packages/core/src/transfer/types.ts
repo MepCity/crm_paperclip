@@ -20,7 +20,11 @@ export const IMPORT_MODULES = [
   "Cases",
   "Products",
   "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
   "Invoices",
+  "Vendors",
+  "Price_Books",
 ] as const;
 export const TRANSFER_MODULES = IMPORT_MODULES;
 export type TransferModule = (typeof TRANSFER_MODULES)[number];

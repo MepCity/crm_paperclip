@@ -1,0 +1,704 @@
+{
+  "fields": [
+    {
+      "apiName": "Latitude",
+      "label": "Address - Latitude",
+      "dataType": "double",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 50
+    },
+    {
+      "apiName": "Longitude",
+      "label": "Address - Longitude",
+      "dataType": "double",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 50
+    },
+    {
+      "apiName": "Vendor_Name",
+      "label": "Vendor Name",
+      "dataType": "text",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Phone",
+      "label": "Phone",
+      "dataType": "phone",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Email",
+      "label": "Email",
+      "dataType": "email",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 100
+    },
+    {
+      "apiName": "Website",
+      "label": "Website",
+      "dataType": "website",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "GL_Account",
+      "label": "GL Account",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Category",
+      "label": "Category",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Owner",
+      "label": "Vendor Owner",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_By",
+      "label": "Created By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_By",
+      "label": "Modified By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_Time",
+      "label": "Created Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_Time",
+      "label": "Modified Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Description",
+      "label": "Description",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 32000
+    },
+    {
+      "apiName": "Tag",
+      "label": "Tag",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Record_Image",
+      "label": "Vendor Image",
+      "dataType": "profileimage",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "id",
+      "label": "Record Id",
+      "dataType": "bigint",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 18
+    },
+    {
+      "apiName": "Locked__s",
+      "label": "Locked",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Email_Opt_Out",
+      "label": "Email Opt Out",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Unsubscribed_Mode",
+      "label": "Unsubscribed Mode",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Unsubscribed_Time",
+      "label": "Unsubscribed Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Last_Activity_Time",
+      "label": "Last Activity Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Address",
+      "label": "Address",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Country",
+      "label": "Address - Country / Region",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Flat_House_No_Building_Apartment_Name",
+      "label": "Address - Flat / House No./ Building / Apartment Name",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Street",
+      "label": "Address - Street Address",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "City",
+      "label": "Address - City",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "State",
+      "label": "Address - State / Province",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Zip_Code",
+      "label": "Address - Zip / Postal Code",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Coordinates",
+      "label": "Address - Coordinates",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "nearby_distance__s",
+      "label": "Distance",
+      "dataType": "double",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Connected_To__s",
+      "label": "Connected To",
+      "dataType": "multi_module_lookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    }
+  ],
+  "layout": [
+    {
+      "label": "Vendor Image",
+      "columnCount": 1,
+      "columns": [["Record_Image"]],
+      "fields": ["Record_Image"]
+    },
+    {
+      "label": "Vendor Information",
+      "columnCount": 2,
+      "columns": [
+        [
+          "Owner",
+          "Phone",
+          "Website",
+          "Category",
+          "Created_By",
+          "Created_Time",
+          "Unsubscribed_Mode",
+          "Last_Activity_Time",
+          "Connected_To__s"
+        ],
+        [
+          "Vendor_Name",
+          "Email",
+          "GL_Account",
+          "Email_Opt_Out",
+          "Modified_By",
+          "Modified_Time",
+          "Unsubscribed_Time",
+          "Tag",
+          "id"
+        ]
+      ],
+      "fields": [
+        "Owner",
+        "Phone",
+        "Website",
+        "Category",
+        "Created_By",
+        "Created_Time",
+        "Unsubscribed_Mode",
+        "Last_Activity_Time",
+        "Connected_To__s",
+        "Vendor_Name",
+        "Email",
+        "GL_Account",
+        "Email_Opt_Out",
+        "Modified_By",
+        "Modified_Time",
+        "Unsubscribed_Time",
+        "Tag",
+        "id"
+      ]
+    },
+    {
+      "label": "Address Information",
+      "columnCount": 2,
+      "columns": [
+        ["Address", "Coordinates", "Flat_House_No_Building_Apartment_Name", "Longitude", "Street"],
+        ["City", "Country", "Latitude", "State", "Zip_Code"]
+      ],
+      "fields": [
+        "Address",
+        "Coordinates",
+        "Flat_House_No_Building_Apartment_Name",
+        "Longitude",
+        "Street",
+        "City",
+        "Country",
+        "Latitude",
+        "State",
+        "Zip_Code"
+      ]
+    },
+    {
+      "label": "Description Information",
+      "columnCount": 1,
+      "columns": [["Description"]],
+      "fields": ["Description"]
+    }
+  ],
+  "picklists": {
+    "GL_Account": [
+      {
+        "displayValue": "Sales-Software",
+        "storedValue": "Sales-Software"
+      },
+      {
+        "displayValue": "Sales-Hardware",
+        "storedValue": "Sales-Hardware"
+      },
+      {
+        "displayValue": "Rental Income",
+        "storedValue": "Rental-Income"
+      },
+      {
+        "displayValue": "Interest Income",
+        "storedValue": "Interest-Income"
+      },
+      {
+        "displayValue": "Sales Software Support",
+        "storedValue": "Sales-Software-Support"
+      },
+      {
+        "displayValue": "Sales Other",
+        "storedValue": "Sales Other"
+      },
+      {
+        "displayValue": "Interest Sales",
+        "storedValue": "Interest Sales"
+      },
+      {
+        "displayValue": "Labor Hardware Service",
+        "storedValue": "Service-Hardware Labor"
+      }
+    ],
+    "Unsubscribed_Mode": [
+      {
+        "displayValue": "Consent form",
+        "storedValue": "Consent form"
+      },
+      {
+        "displayValue": "Manual",
+        "storedValue": "Manual"
+      },
+      {
+        "displayValue": "Unsubscribe link",
+        "storedValue": "Unsubscribe link"
+      },
+      {
+        "displayValue": "Campaigns",
+        "storedValue": "Campaigns"
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "all-vendors",
+      "name": "All Vendors",
+      "systemDefined": true,
+      "isDefault": true,
+      "columns": ["Vendor_Name", "Email", "Phone", "Website", "Owner"],
+      "criteria": null,
+      "sort": null
+    },
+    {
+      "id": "all-locked-vendors",
+      "name": "All Locked Vendors",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Vendor_Name", "Phone", "Email", "Website", "Category", "Country"],
+      "criteria": {
+        "field": "Locked__s",
+        "comparator": "equal",
+        "value": true
+      },
+      "sort": null
+    },
+    {
+      "id": "my-vendors",
+      "name": "My Vendors",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Vendor_Name", "Email", "Phone", "Website"],
+      "criteria": {
+        "field": "Owner",
+        "comparator": "equal",
+        "value": {
+          "token": "CURRENTUSER"
+        }
+      },
+      "sort": null
+    },
+    {
+      "id": "unread-vendors",
+      "name": "Unread Vendors",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Vendor_Name", "Email", "Phone", "Website", "Owner"],
+      "criteria": {
+        "field": "Common_Status",
+        "comparator": "not_contains",
+        "value": "v"
+      },
+      "sort": null
+    }
+  ]
+}

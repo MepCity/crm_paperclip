@@ -9,6 +9,7 @@ export const RECORD_LINK_RELATIONS = [
   { holder: "Contacts", item: "Products" },
   { holder: "Accounts", item: "Products" },
   { holder: "Deals", item: "Products" },
+  { holder: "Price_Books", item: "Products" },
 ] as const satisfies readonly { holder: ModuleApiName; item: ModuleApiName }[];
 
 export interface RecordLinkQuery {

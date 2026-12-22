@@ -55,6 +55,7 @@ const COVERED: Record<string, string> = {
   "Cases.Connected_To__s": "Leads",
   "Contacts.Account_Name": "Accounts",
   "Contacts.Reporting_To": "Contacts",
+  "Contacts.Vendor_Name": "Vendors",
   "Contacts.Connected_To__s": "Leads",
   "Contact_Roles.Deal": "Deals",
   "Contact_Roles.Contact": "Contacts",
@@ -73,15 +74,27 @@ const COVERED: Record<string, string> = {
   "Leads.Connected_To__s": "Leads",
   "Notes.Parent_Id": "Leads",
   "Products.Connected_To__s": "Leads",
+  "Products.Vendor_Name": "Vendors",
+  "Purchase_Orders.Contact_Name": "Contacts",
+  "Purchase_Orders.Vendor_Name": "Vendors",
+  "Purchase_Orders.Purchase_Items": "Products",
+  "Purchase_Orders.Connected_To__s": "Leads",
   "Quotes.Deal_Name": "Deals",
   "Quotes.Contact_Name": "Contacts",
   "Quotes.Account_Name": "Accounts",
   "Quotes.Quoted_Items": "Products",
   "Quotes.Connected_To__s": "Leads",
+  "Sales_Orders.Deal_Name": "Deals",
+  "Sales_Orders.Quote_Name": "Quotes",
+  "Sales_Orders.Contact_Name": "Contacts",
+  "Sales_Orders.Account_Name": "Accounts",
+  "Sales_Orders.Ordered_Items": "Products",
+  "Sales_Orders.Connected_To__s": "Leads",
   "Solutions.Product_Name": "Products",
   "Solutions.Connected_To__s": "Leads",
   "Tasks.Who_Id": "Leads",
   "Tasks.What_Id": "Accounts",
+  "Vendors.Connected_To__s": "Leads",
 };
 
 const NAMES: Record<string, RecordInput> = {
@@ -91,11 +104,16 @@ const NAMES: Record<string, RecordInput> = {
   Deals: { Deal_Name: "D", Stage: "Qualification", Closing_Date: "2027-01-01" },
   Leads: { Last_Name: "L", Company: "Co" },
   Products: { Product_Name: "P" },
+  Vendors: { Vendor_Name: "V" },
+  Quotes: { Subject: "Q" },
 };
 
-/** A deal needs an account of its own. */
-const linked = (module: string, input: RecordInput, ids: Record<string, string>): RecordInput =>
-  module === "Deals" ? { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") } : input;
+/** A deal needs an account of its own, a quote also a product. */
+const linked = (module: string, input: RecordInput, ids: Record<string, string>): RecordInput => {
+  if (module !== "Deals" && module !== "Quotes") return input;
+  const owned = { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") };
+  return module === "Deals" ? owned : { ...owned, Quoted_Items: lines(ids.Products ?? "") };
+};
 
 async function scene() {
   org++;
@@ -145,6 +163,12 @@ function base(module: string, own: Record<string, string>): RecordInput {
     Invoices: { Subject: "I", Account_Name: account, Invoiced_Items: lines(own.Products ?? "") },
     Notes: { Note_Content: "n", Parent_Id: lead },
     Quotes: { Subject: "Q", Account_Name: account, Quoted_Items: lines(own.Products ?? "") },
+    Sales_Orders: { Subject: "S", Account_Name: account, Ordered_Items: lines(own.Products ?? "") },
+    Purchase_Orders: {
+      Subject: "P",
+      Vendor_Name: ref("Vendors", own.Vendors ?? ""),
+      Purchase_Items: lines(own.Products ?? ""),
+    },
     Solutions: { Solution_Title: "S", Question: "q", Answer: "a" },
     Tasks: { Subject: "T" },
   };
@@ -184,8 +208,8 @@ describe("reference fields", () => {
           ["lookup", "multi_module_lookup", "subform"].includes(field.dataType) ||
           field.apiName === "Participants";
         const writable = !field.readOnly && (field.views.create || field.views.edit);
-        // Vendors is not a module here, so there is no record to protect.
-        if (names && writable && field.lookup?.module !== "Vendors")
+        // Price ranges are rows of numbers.
+        if (names && writable && field.apiName !== "Pricing_Details")
           found.push(`${module}.${field.apiName}`);
       }
     }

@@ -1,0 +1,1 @@
+export { salesOrdersViews } from "./metadata";

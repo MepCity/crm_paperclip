@@ -22,7 +22,10 @@ export const activityParentModules = new Set([
   "Cases",
   "Solutions",
   "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
   "Invoices",
+  "Vendors",
 ]);
 
 /** Shared parent identity matching for activity reads and cascading deletion. */

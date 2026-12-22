@@ -1,0 +1,1 @@
+export { vendorsPicklists } from "./metadata";

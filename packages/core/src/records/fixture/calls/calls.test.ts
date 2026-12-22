@@ -160,9 +160,13 @@ describe("Calls activity foundation", () => {
     expect(listed.records).toHaveLength(0);
   });
 
-  it("retains allowed unregistered target modules without resolution", async () => {
+  it("resolves a vendor target and rejects one that does not exist", async () => {
     const service = make();
-    const ref = { module: "Vendors", id: "synthetic-vendor", name: "Synthetic Vendor" };
+    const { id } = await service.create("Vendors", { Vendor_Name: "Synthetic Vendor" });
+    const ref = { module: "Vendors", id, name: "Synthetic Vendor" };
+    await expect(
+      service.create("Calls", input({ What_Id: { module: "Vendors", id: "missing" } })),
+    ).rejects.toBeInstanceOf(ValidationError);
     const call = await service.create("Calls", input({ What_Id: ref }));
     expect(call.fields.What_Id).toEqual(ref);
   });

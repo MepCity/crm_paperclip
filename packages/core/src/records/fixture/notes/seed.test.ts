@@ -26,14 +26,11 @@ const generators = {
   Calls: generateFixtureCalls,
 };
 const seedModules = notesParentModules.filter(
-  (
-    module,
-  ): module is Exclude<(typeof notesParentModules)[number], "Quotes" | "Invoices" | "Products"> =>
-    module !== "Quotes" && module !== "Invoices" && module !== "Products",
+  (module): module is keyof typeof generators => module in generators,
 );
 
 describe("Notes metadata and seed", () => {
-  it("supports all thirteen note parents", () => {
+  it("supports all seventeen note parents", () => {
     expect(notesParentModules).toEqual([
       "Leads",
       "Contacts",
@@ -43,7 +40,11 @@ describe("Notes metadata and seed", () => {
       "Cases",
       "Solutions",
       "Quotes",
+      "Sales_Orders",
+      "Purchase_Orders",
       "Invoices",
+      "Vendors",
+      "Price_Books",
       "Tasks",
       "Events",
       "Calls",
