@@ -104,6 +104,8 @@
     "viewSharingMissing": "Choose at least one user or role.",
     "foreignLineTax": "{tax} is not a tax of this product.",
     "requiredField": "This field is required.",
-    "campaignEndBeforeStart": "The end date cannot be before the start date."
+    "campaignEndBeforeStart": "The end date cannot be before the start date.",
+    "portalSenderNotVerified": "No verified sender address is configured for this organization. An address added in email settings can be verified only once a mail provider is connected.",
+    "portalSenderMissing": "No verified sender address is configured for portal mails."
   }
 }

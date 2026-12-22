@@ -33,7 +33,7 @@ it("retains failed drafts and retry keys, then shows the saved unverified addres
   actions.list = vi.fn(async () => ({ ok: true as const, value: [row] }));
   render(<OrganizationAddresses actions={actions} />);
   expect(await screen.findByText("support@example.test")).toBeTruthy();
-  expect(screen.getByText(/No verification email/)).toBeTruthy();
+  expect(screen.getByText(/can be verified only once a mail provider is connected/)).toBeTruthy();
 });
 it("shows forbidden list errors without allowing create", async () => {
   render(

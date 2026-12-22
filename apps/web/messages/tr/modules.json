@@ -1170,7 +1170,7 @@
     "validation": "Zorunlu alanları ve filtre değerlerini kontrol edin.",
     "error": "İstek tamamlanamadı. Tekrar deneyin.",
     "unverified": "Doğrulanmamış",
-    "verificationPending": "Doğrulama bekleniyor. Doğrulama e-postası gönderilmedi.",
+    "verificationPending": "Doğrulanmadı. Adres ancak bir e-posta sağlayıcısı bağlandığında doğrulanabilir; bu yüzden ondan e-posta gönderilmez.",
     "builder": "Rapor Oluşturucu",
     "run": "Çalıştır",
     "columns": "Sütunlar",
@@ -1183,7 +1183,8 @@
     "remove": "Kaldır",
     "backToRules": "Atama Kurallarına Dön",
     "noFallback": "Varsayılan alıcı yapılandırılmamış.",
-    "complexFilter": "Bu rapor, bu düzenleyicide değiştirilemeyen iç içe koşullar kullanıyor. Kayıtlı filtreleriniz korunur."
+    "complexFilter": "Bu rapor, bu düzenleyicide değiştirilemeyen iç içe koşullar kullanıyor. Kayıtlı filtreleriniz korunur.",
+    "verified": "Doğrulandı"
   },
   "webforms": {
     "title": "Web Formları",

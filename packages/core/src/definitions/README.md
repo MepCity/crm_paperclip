@@ -35,7 +35,8 @@ All table names come from a fixed adapter allowlist and all values are bound.
   creates them: `packages/core/src/automation` holds the rules that act (ADR 0013).
 - `organizationAddresses.add(ctx, input, { idempotencyKey })` and list require
   admin. Addresses normalize to lowercase, remain unverified and grant no send
-  capability. There is no provider integration or background work.
+  capability: portal mail uses only a `verified` address (A6-13), and no provider
+  verifies one yet. There is no provider integration or background work.
 
 Keys are unique per tenant and family. After checking authorization and the key,
 retries read the existing row before revalidating current metadata. Concurrent

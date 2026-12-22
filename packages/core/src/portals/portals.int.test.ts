@@ -9,7 +9,11 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { InMemoryJobQueue } from "../jobs/memory";
 import { createFixtureRecordService } from "../records/fixture";
 import type { OrgContext } from "../tenancy/types";
-import { addAccessTestMember, createTestOrganization } from "../testing";
+import {
+  addAccessTestMember,
+  createTestOrganization,
+  markOrganizationAddressVerified,
+} from "../testing";
 import { computeClientHash } from "../webforms/tokens";
 import * as passwords from "./auth/password";
 import {
@@ -25,6 +29,7 @@ import {
   portalContactDeleteObserver,
   RESET_ACCEPTED_MESSAGE,
 } from "./index";
+import { organizationSender } from "./mail";
 
 vi.mock("./auth/password", async (original) => {
   const actual = await original<typeof import("./auth/password")>();
@@ -718,5 +723,27 @@ describe("portal audit", () => {
     ]) {
       expect(kinds.has(k)).toBe(true);
     }
+  });
+});
+
+describe("portal sender (A6-13)", () => {
+  it("sends only from a verified organization address", async () => {
+    const { ctx } = await createTestOrganization();
+    const insert = (address: string) =>
+      getDb().execute(
+        sql`INSERT INTO organization_email_addresses
+              (organization_id, display_name, address_normalized, idempotency_key, created_by)
+            VALUES (${ctx.orgId}, 'Support', ${address}, ${address}, ${ctx.userId})`,
+      );
+    expect(await organizationSender(ctx.orgId)).toBeNull();
+    await insert("first@example.test");
+    // An unverified address grants no send capability.
+    expect(await organizationSender(ctx.orgId)).toBeNull();
+    await insert("second@example.test");
+    await markOrganizationAddressVerified(ctx.orgSlug, "second@example.test");
+    expect(await organizationSender(ctx.orgId)).toEqual({
+      address: "second@example.test",
+      name: "Support",
+    });
   });
 });

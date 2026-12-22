@@ -104,6 +104,8 @@
     "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
     "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
     "requiredField": "Bu alan zorunludur.",
-    "campaignEndBeforeStart": "Bitiş tarihi başlangıç tarihinden önce olamaz."
+    "campaignEndBeforeStart": "Bitiş tarihi başlangıç tarihinden önce olamaz.",
+    "portalSenderNotVerified": "Bu kuruluş için doğrulanmış bir gönderen adresi yok. E-posta ayarlarında eklenen adres ancak bir e-posta sağlayıcısı bağlandığında doğrulanabilir.",
+    "portalSenderMissing": "Portal e-postaları için doğrulanmış gönderen adresi yok."
   }
 }
