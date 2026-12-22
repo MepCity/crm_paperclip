@@ -47,7 +47,8 @@ export function AppShell({
     pathname === `/crm/${orgSlug}/settings` || pathname.startsWith(`/crm/${orgSlug}/settings/`);
   const isSettingsHome =
     pathname === `/crm/${orgSlug}/settings` || pathname === `/crm/${orgSlug}/settings/`;
-  const [title, setTitle] = useState("Loading");
+  // No title yet: the screen sets it; until then the interface-language "Loading" shows.
+  const [title, setTitle] = useState<string | null>(null);
   const [railVisible, setRailVisible] = useState<boolean | null>(null);
   const mainContent = useRef<HTMLElement>(null);
   const showControl = useRef<HTMLButtonElement>(null);
@@ -171,7 +172,9 @@ export function AppShell({
                   </Button>
                 )
               )}
-              <h1 className="truncate text-xl font-semibold text-text">{title}</h1>
+              <h1 className="truncate text-xl font-semibold text-text">
+                {title ?? t("shell.loading")}
+              </h1>
             </div>
             <div className="flex shrink-0 items-center gap-(--size-topbar-control-gap)">
               <GlobalSearch key={`${orgSlug}:${user.id}`} orgSlug={orgSlug} userId={user.id} />

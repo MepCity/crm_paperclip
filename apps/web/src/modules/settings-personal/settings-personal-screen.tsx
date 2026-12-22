@@ -44,6 +44,7 @@ function Section({
 
 function Rows({ rows }: { rows: { label: string; value: string }[] }) {
   const copy = useSettingsLabel();
+  const t = useUiTranslations();
   return (
     <dl className="grid grid-cols-[200px_1fr] gap-x-6 gap-y-4 text-sm">
       {rows.map((r) => (
@@ -53,7 +54,7 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
             <button
               type="button"
               disabled
-              aria-label={`${r.label} value`}
+              aria-label={t("common.fieldValue", { field: copy(r.label) })}
               className="min-h-5 text-left text-foreground disabled:cursor-default"
             >
               {r.value}

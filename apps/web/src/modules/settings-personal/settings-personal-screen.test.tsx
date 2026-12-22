@@ -17,6 +17,17 @@ const zones = {
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 describe("SettingsPersonalScreen", () => {
+  it("names the read-only value buttons in Turkish", async () => {
+    const { LanguageProvider } = await import("@/i18n/client-provider");
+    render(
+      <LanguageProvider language="tr">
+        <SettingsPersonalScreen {...zones} user={user} />
+      </LanguageProvider>,
+    );
+    await screen.findByText("Lokalizasyon Bilgisi");
+    expect(screen.getByLabelText("E-posta değeri")).toHaveProperty("disabled", true);
+  });
+
   it("renders the seven locale rows from the port", async () => {
     const port = {
       async getPersonalSettings(u: typeof user) {
