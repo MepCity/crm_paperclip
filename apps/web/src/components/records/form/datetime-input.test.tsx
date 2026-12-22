@@ -9,10 +9,12 @@ import { DateTimeInput } from "./datetime-input";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 afterEach(cleanup);
 
+// Times read in the organization's zone, Europe/Istanbul (UTC+3) by default, on any machine.
 describe("DateTimeInput", () => {
   it("shows the date and time parts of the value", () => {
-    const local = new Date(2026, 4, 12, 9, 30);
-    render(<DateTimeInput id="from" label="From" value={local.toISOString()} onChange={vi.fn()} />);
+    render(
+      <DateTimeInput id="from" label="From" value="2026-05-12T06:30:00.000Z" onChange={vi.fn()} />,
+    );
     expect(screen.getByLabelText("From date")).toHaveProperty("value", "12.05.2026");
     expect(screen.getByLabelText("From time")).toHaveProperty("value", "09:30");
   });
@@ -29,7 +31,7 @@ describe("DateTimeInput", () => {
     fireEvent.change(screen.getByLabelText("From date"), { target: { value: "12.05.2026" } });
     expect(onChange).toHaveBeenLastCalledWith(null);
     fireEvent.change(screen.getByLabelText("From time"), { target: { value: "09:30" } });
-    expect(onChange).toHaveBeenLastCalledWith(new Date(2026, 4, 12, 9, 30).toISOString());
+    expect(onChange).toHaveBeenLastCalledWith("2026-05-12T06:30:00.000Z");
   });
 
   it("reports null for an invalid day", () => {
@@ -55,7 +57,7 @@ for (const dateOnly of [false, true]) {
     const onChange = vi.fn();
     function Controlled() {
       const [value, setValue] = useState(
-        dateOnly ? "2026-11-10T00:00:00.000Z" : new Date(2026, 10, 10, 9, 30).toISOString(),
+        dateOnly ? "2026-11-10T00:00:00.000Z" : "2026-11-10T06:30:00.000Z",
       );
       return (
         <DateTimeInput
@@ -75,7 +77,7 @@ for (const dateOnly of [false, true]) {
     await user.click(screen.getByRole("button", { name: /November 15, 2026/ }));
     expect(screen.getByLabelText("From date")).toHaveProperty("value", "15.11.2026");
     expect(onChange).toHaveBeenLastCalledWith(
-      dateOnly ? "2026-11-15T00:00:00.000Z" : new Date(2026, 10, 15, 9, 30).toISOString(),
+      dateOnly ? "2026-11-15T00:00:00.000Z" : "2026-11-15T06:30:00.000Z",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     if (!dateOnly) expect(screen.getByLabelText("From time")).toHaveProperty("value", "09:30");
@@ -89,7 +91,7 @@ it("shows and edits Turkish day periods without changing ISO storage", () => {
       <DateTimeInput
         id="tr-from"
         label="Başlangıç"
-        value={new Date(2026, 4, 12, 15, 30).toISOString()}
+        value={"2026-05-12T12:30:00.000Z"}
         onChange={onChange}
       />
     </LanguageProvider>,
@@ -97,7 +99,7 @@ it("shows and edits Turkish day periods without changing ISO storage", () => {
   const time = screen.getByLabelText("Başlangıç saat");
   expect(time).toHaveProperty("value", "03:30 ÖS");
   fireEvent.change(time, { target: { value: "12:15 ÖÖ" } });
-  expect(onChange).toHaveBeenLastCalledWith(new Date(2026, 4, 12, 0, 15).toISOString());
+  expect(onChange).toHaveBeenLastCalledWith("2026-05-11T21:15:00.000Z");
   fireEvent.change(time, { target: { value: "12:15 ÖS" } });
-  expect(onChange).toHaveBeenLastCalledWith(new Date(2026, 4, 12, 12, 15).toISOString());
+  expect(onChange).toHaveBeenLastCalledWith("2026-05-12T09:15:00.000Z");
 });
