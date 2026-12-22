@@ -12,10 +12,10 @@ const NAME_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Events: ["Event_Title", "Subject"],
 };
 
-export function recordName(module: string, record: RecordData): string {
+export function recordName(module: string, record: RecordData, fallback = record.id): string {
   for (const field of NAME_FIELDS[module] ?? ["Subject"]) {
     const value: FieldValue | undefined = record.fields[field];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
-  return record.id;
+  return fallback;
 }

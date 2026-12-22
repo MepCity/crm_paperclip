@@ -1,8 +1,11 @@
 import path from "node:path";
+import { setOrganizationTimeZone } from "@crm/core";
+import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import { mergeToken } from "@crm/core/mail/merge";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { addTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, expect, it } from "vitest";
+import { getRecordService } from "@/lib/records";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 const routes = path.resolve(__dirname, "../../app/crm/v2.2");
@@ -129,6 +132,96 @@ it("previews unsaved text with the newest record", async () => {
     "?module=Leads",
   );
   expect(fields.body.data).toContainEqual({ module: "Leads", name: "Company", label: "Company" });
+});
+
+it("writes values as the organization shows them and never the name of a hidden record", async () => {
+  await setOrganizationTimeZone(org.ctx, { timeZone: "Asia/Tokyo" });
+  // May write templates, but opens only their own records.
+  const standard = (await listProfiles(org.ctx)).find((row) => row.kind === "standard");
+  const profile = await cloneProfile(org.ctx, {
+    sourceProfileId: standard?.id as string,
+    name: "Template writer",
+  });
+  await updateProfile(org.ctx, {
+    profileId: profile.id,
+    permissions: {
+      ...profile.permissions,
+      admin: { ...profile.permissions.admin, manageTemplates: true },
+    },
+  });
+  const writer = await addAccessTestMember(org.ctx, { profile: profile.id });
+  const records = getRecordService(org.ctx);
+  const account = await records.create("Accounts", {
+    Account_Name: "Gizli Holding",
+    Owner: org.ctx.userId,
+  });
+  const deal = await records.create("Deals", {
+    Deal_Name: "Teklif",
+    Stage: "Qualification",
+    Amount: 1234567.5,
+    Closing_Date: "2026-11-30",
+    Account_Name: { module: "Accounts", id: account.id, name: "Gizli Holding" },
+    Owner: writer.ctx.userId,
+  });
+  const event = await records.create("Events", {
+    Event_Title: "Fuar",
+    Meeting_Venue__s: "In-office",
+    Start_DateTime: "2026-12-01T20:30:00Z",
+    End_DateTime: "2026-12-01T21:30:00Z",
+    Owner: writer.ctx.userId,
+  });
+  const allDay = await records.create("Events", {
+    Event_Title: "Tatil",
+    Meeting_Venue__s: "In-office",
+    All_day: true,
+    Start_DateTime: "2026-12-01T00:00:00Z",
+    End_DateTime: "2026-12-01T00:00:00Z",
+    Owner: writer.ctx.userId,
+  });
+  const text = (module: string, names: string[]) => ({
+    module,
+    name: `${module} values`,
+    subject: "x",
+    bodyHtml: `<p>${names.map((name) => mergeToken(module, name)).join("|")}</p>`,
+  });
+  const show = async (headers: Headers, input: ReturnType<typeof text>, recordId: string) => {
+    const seen = await call(headers, "POST", `${TEMPLATES}/preview`, {}, { ...input, recordId });
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200);
+    return seen.body.data.bodyHtml.replace(/<\/?p>/g, "").split("|") as string[];
+  };
+
+  const dealText = text("Deals", ["Amount", "Closing_Date", "Owner", "Account_Name"]);
+  const [amount, closing, owner, linked] = await show(org.admin.headers, dealText, deal.id);
+  expect(amount).toMatch(/1.234.567[.,]50?/);
+  expect(closing).toMatch(/2026/);
+  expect(closing).not.toBe("2026-11-30");
+  expect(owner).toBe(writer.user.name);
+  expect(linked).toBe("Gizli Holding");
+
+  // The deal's owner may open the deal, not the account of someone else.
+  const hidden = await show(writer.headers, dealText, deal.id);
+  expect(hidden).toEqual([amount, closing, owner, ""]);
+  const created = await call(org.admin.headers, "POST", TEMPLATES, {}, dealText);
+  const params = { templateId: created.body.data.id as string };
+  await call(org.admin.headers, "PUT", `${TEMPLATES}/[templateId]/sharing`, params, {
+    visibility: "public",
+  });
+  const rendered = await call(writer.headers, "POST", `${TEMPLATES}/[templateId]/render`, params, {
+    record: { module: "Deals", recordId: deal.id },
+  });
+  expect(rendered.status, JSON.stringify(rendered.body)).toBe(200);
+  expect(rendered.body.data.bodyHtml).toContain(writer.user.name);
+  expect(rendered.body.data.bodyHtml).not.toContain("Gizli");
+  expect(rendered.body.data.bodyHtml).not.toContain(account.id);
+
+  // 20:30 UTC is 05:30 on the next day in the organization's zone.
+  const eventText = text("Events", ["Start_DateTime"]);
+  const [start] = await show(org.admin.headers, eventText, event.id);
+  expect(start).toMatch(/5:30/);
+  expect(start).toMatch(/\b0?2\b/);
+  const [day] = await show(org.admin.headers, eventText, allDay.id);
+  expect(day).toMatch(/\b0?1\b/);
+  expect(day).not.toContain(":");
 });
 
 it("keeps a draft and refuses to send without a connected account", async () => {

@@ -1,8 +1,9 @@
 import { listMembers, type OrgContext, userNameMap } from "@crm/core";
-import { NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
+import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
 import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
-import { type MergeValues, mergeHtml, mergeLine } from "@crm/core/mail/merge";
-import type { FieldDefinition } from "@crm/core/records";
+import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
+import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import { isAllDayValue } from "@crm/core/records/activities";
 import { sanitizeNoteHtml } from "@crm/core/records/note-html";
 import { z } from "zod";
 import { loadOrganizationFormat } from "@/lib/format-settings";
@@ -31,6 +32,26 @@ export async function listMergeFields(ctx: OrgContext, module: string) {
 }
 
 /**
+ * The current name of a linked record. A lookup keeps the name of its record also for people who
+ * may not open that record, so a message must not take it from there.
+ */
+async function linkedName(
+  service: ReturnType<typeof getRecordService>,
+  field: FieldDefinition,
+  value: FieldValue,
+): Promise<string> {
+  if (typeof value !== "object" || value === null || !("id" in value)) return "";
+  const module = ("module" in value && value.module) || field.lookup?.module;
+  if (typeof value.id !== "string" || typeof module !== "string") return "";
+  try {
+    return recordName(module, await service.get(module, value.id), "");
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ForbiddenError) return "";
+    throw error;
+  }
+}
+
+/**
  * Values the reader may see. The record service already leaves out hidden records and fields;
  * those merge fields become empty. Without a record, the record's fields stay as written.
  */
@@ -38,6 +59,8 @@ async function mergeValues(
   ctx: OrgContext,
   module: string,
   recordId: string | null,
+  /** The subject and body: only the fields they use are read. */
+  text: string,
 ): Promise<{ values: MergeValues; name: string | null }> {
   const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
   const sender: Record<string, string> = { Name: me?.name ?? "", Email: me?.email ?? "" };
@@ -49,18 +72,25 @@ async function mergeValues(
     const [metadata, names, format] = await Promise.all([
       service.getModule(module),
       userNameMap(ctx),
-      loadOrganizationFormat(),
+      loadOrganizationFormat(ctx.timeZone),
     ]);
     const people = Object.fromEntries(names);
+    const used = usedMergeFields(text);
     for (const field of metadata.fields.filter(isMergeField)) {
       const value = record.fields[field.apiName];
-      if (value === undefined) continue;
+      if (value === undefined || !used.has(`${module}.${field.apiName}`)) continue;
+      if (field.dataType === "lookup" || (typeof value === "object" && !Array.isArray(value))) {
+        texts.set(field.apiName, await linkedName(service, field, value));
+        continue;
+      }
       const audit = field.apiName === "Created_By" || field.apiName === "Modified_By";
-      const text =
-        audit && typeof value === "string"
+      const shown =
+        (audit || field.dataType === "ownerlookup") && typeof value === "string"
           ? (people[value] ?? "")
-          : valueText(field, value, people, format);
-      texts.set(field.apiName, text ?? "");
+          : valueText(field, value, people, format, {
+              dateOnly: isAllDayValue(record, field.apiName),
+            });
+      texts.set(field.apiName, shown ?? "");
     }
     name = recordName(module, record);
   }
@@ -85,7 +115,12 @@ export async function renderTemplate(
   if (target && target.module !== template.module) {
     throw new ValidationError({ module: ["This template belongs to another module."] });
   }
-  const { values } = await mergeValues(ctx, template.module, target?.recordId ?? null);
+  const { values } = await mergeValues(
+    ctx,
+    template.module,
+    target?.recordId ?? null,
+    `${template.subject}\n${template.bodyHtml}`,
+  );
   await store.markUsed(id);
   return {
     subject: mergeLine(template.subject, values),
@@ -119,7 +154,7 @@ export async function previewTemplate(ctx: OrgContext, input: unknown) {
     name: recordName(module, record),
   }));
   const chosen = recordId ?? records[0]?.id ?? null;
-  const { values, name } = await mergeValues(ctx, module, chosen);
+  const { values, name } = await mergeValues(ctx, module, chosen, `${subject}\n${bodyHtml}`);
   if (chosen && name && !records.some((record) => record.id === chosen)) {
     records.unshift({ id: chosen, name });
   }

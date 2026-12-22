@@ -105,6 +105,9 @@ restart. Draft attachments are in the shared blob storage.
   rendering is limited to templates the member can see.
 - Merge fields are written `${Module.Field}`. Values come from the record as the
   reader may see it, are HTML-escaped in the body, and are empty when the field is
-  missing or hidden.
+  missing or hidden. Amounts and dates follow the organization's format and time
+  zone. A linked record is named only when the reader may open it.
+- `isAssociated` marks a template that a cadence email step uses. The step stores
+  the choice; the worker does not fill the template into a message yet.
 - `mail/drafts` and below: the author's own drafts only. The client chooses the id,
   so saving again changes the same draft.

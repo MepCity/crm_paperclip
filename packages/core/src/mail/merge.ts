@@ -6,6 +6,10 @@ export const mergeToken = (module: string, field: string) => `\${${module}.${fie
 /** `undefined` leaves the field as written; an empty string removes it. */
 export type MergeValues = (module: string, field: string) => string | undefined;
 
+/** The merge fields a text uses, as `Module.Field`. */
+export const usedMergeFields = (text: string): ReadonlySet<string> =>
+  new Set([...text.matchAll(MERGE_FIELD)].map(([, module, field]) => `${module}.${field}`));
+
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
