@@ -3,6 +3,7 @@ import { zonedDay } from "@crm/core/format";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { parseCalendarLocation } from "@/modules/calendar/calendar-model";
 import { CalendarScreen } from "@/modules/calendar/calendar-screen";
@@ -11,7 +12,7 @@ import {
   validCalendarPreferences,
 } from "@/modules/calendar/preferences";
 
-export const metadata = { title: "Calendar" };
+export const generateMetadata = titleMetadata("shell.calendar");
 
 export default async function CalendarPage({
   params,

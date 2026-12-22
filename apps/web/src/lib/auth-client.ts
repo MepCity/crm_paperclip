@@ -1,3 +1,6 @@
+import type { Translate } from "@/components/auth/validation";
+import { type MessageKey, translator } from "@/i18n/catalogs";
+
 export type AuthResult =
   | { ok: true }
   | { ok: false; message: string; fieldErrors?: Record<string, string[]> };
@@ -5,20 +8,22 @@ export type AuthResult =
 type SignUpInput = { name: string; email: string; password: string };
 type SignInInput = { email: string; password: string };
 
-const INVALID_CREDENTIALS = "Invalid email or password.";
-const GENERAL_ERROR = "The request failed. Please try again.";
-
-const FIELD_ERRORS: Record<string, { field: string; message: string }> = {
-  PASSWORD_TOO_SHORT: { field: "password", message: "Password must be at least 10 characters." },
-  PASSWORD_TOO_LONG: { field: "password", message: "Password must be at most 128 characters." },
-  INVALID_EMAIL: { field: "email", message: "Enter a valid email address." },
+const FIELD_ERRORS: Record<string, { field: string; messageKey: MessageKey }> = {
+  PASSWORD_TOO_SHORT: { field: "password", messageKey: "app.auth.validation.passwordTooShort" },
+  PASSWORD_TOO_LONG: { field: "password", messageKey: "app.auth.validation.passwordTooLong" },
+  INVALID_EMAIL: { field: "email", messageKey: "app.auth.validation.invalidEmail" },
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: {
     field: "email",
-    message: "An account with this email already exists.",
+    messageKey: "app.auth.errors.emailTaken",
   },
 };
 
-async function post(path: string, input?: SignUpInput | SignInInput): Promise<AuthResult> {
+/** Messages are English unless the form passes its interface translator. */
+async function post(
+  path: string,
+  input: SignUpInput | SignInInput | undefined,
+  t: Translate,
+): Promise<AuthResult> {
   try {
     const response = await fetch(`/api/auth/${path}`, {
       method: "POST",
@@ -34,7 +39,7 @@ async function post(path: string, input?: SignUpInput | SignInInput): Promise<Au
       path === "sign-in/email" &&
       (code === "INVALID_EMAIL_OR_PASSWORD" || code === "USER_NOT_FOUND")
     ) {
-      return { ok: false, message: INVALID_CREDENTIALS };
+      return { ok: false, message: t("app.auth.errors.invalidCredentials") };
     }
     const fieldError =
       code === "VALIDATION_ERROR" &&
@@ -43,18 +48,20 @@ async function post(path: string, input?: SignUpInput | SignInInput): Promise<Au
         ? FIELD_ERRORS.INVALID_EMAIL
         : FIELD_ERRORS[code];
     if (fieldError) {
-      return {
-        ok: false,
-        message: fieldError.message,
-        fieldErrors: { [fieldError.field]: [fieldError.message] },
-      };
+      const message = t(fieldError.messageKey);
+      return { ok: false, message, fieldErrors: { [fieldError.field]: [message] } };
     }
-    return { ok: false, message: GENERAL_ERROR };
+    return { ok: false, message: t("app.auth.errors.requestFailed") };
   } catch {
-    return { ok: false, message: "Network error. Please try again." };
+    return { ok: false, message: t("app.auth.errors.network") };
   }
 }
 
-export const signUp = (input: SignUpInput): Promise<AuthResult> => post("sign-up/email", input);
-export const signIn = (input: SignInInput): Promise<AuthResult> => post("sign-in/email", input);
-export const signOut = (): Promise<AuthResult> => post("sign-out");
+const english: Translate = translator("en");
+
+export const signUp = (input: SignUpInput, t: Translate = english): Promise<AuthResult> =>
+  post("sign-up/email", input, t);
+export const signIn = (input: SignInInput, t: Translate = english): Promise<AuthResult> =>
+  post("sign-in/email", input, t);
+export const signOut = (t: Translate = english): Promise<AuthResult> =>
+  post("sign-out", undefined, t);

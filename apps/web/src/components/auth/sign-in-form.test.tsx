@@ -132,10 +132,10 @@ test("submits from the keyboard", async () => {
   await user.keyboard("{Enter}");
 
   await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/"));
-  expect(auth.signIn).toHaveBeenCalledWith({
-    email: "user@example.test",
-    password: "long-password",
-  });
+  expect(auth.signIn).toHaveBeenCalledWith(
+    { email: "user@example.test", password: "long-password" },
+    expect.any(Function),
+  );
 });
 
 test("accepts the local username only when the server enables development login", async () => {
@@ -146,7 +146,10 @@ test("accepts the local username only when the server enables development login"
   await user.type(screen.getByLabelText("Password"), "admin");
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   await waitFor(() =>
-    expect(auth.signIn).toHaveBeenCalledWith({ email: "admin", password: "admin" }),
+    expect(auth.signIn).toHaveBeenCalledWith(
+      { email: "admin", password: "admin" },
+      expect.any(Function),
+    ),
   );
 });
 

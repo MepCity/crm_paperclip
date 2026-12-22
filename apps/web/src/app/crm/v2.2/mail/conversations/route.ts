@@ -1,9 +1,14 @@
 import { ValidationError } from "@crm/core/errors";
+import { translator } from "@/i18n/catalogs";
+import { getUiTranslations } from "@/i18n/request";
 import { apiRoute } from "@/lib/api/server";
 import { emailFolders } from "@/modules/emails/inbox/view-model";
 import { listMailConversations, type MailRecordName } from "@/server/mail/service";
 
 export const dynamic = "force-dynamic";
+
+/** Error texts in the signed-in user's language; English when the language cannot be read. */
+const translations = () => getUiTranslations().catch(() => translator("en"));
 
 export const GET = apiRoute(
   async ({ ctx, query }) => {
@@ -13,27 +18,31 @@ export const GET = apiRoute(
         !["Leads", "Contacts", "Accounts", "Deals"].includes(query.module ?? "") ||
         !query.recordId?.trim() ||
         query.recordId.length > 256
-      )
+      ) {
+        const t = await translations();
         throw new ValidationError({
-          module: ["Supply a valid module and recordId without folder."],
-          recordId: ["Supply a valid module and recordId without folder."],
+          module: [t("app.mail.invalidRecordQuery")],
+          recordId: [t("app.mail.invalidRecordQuery")],
         });
+      }
       return listMailConversations(ctx, {
         module: query.module as MailRecordName,
         recordId: query.recordId,
       });
     }
     const folder = emailFolders.find((item) => item.id === query.folder)?.id;
-    if (!folder)
+    if (!folder) {
+      const t = await translations();
       return Response.json(
         {
           code: "INVALID_FOLDER",
           status: "error",
-          message: "A valid mail folder is required.",
-          details: { fields: { folder: ["Invalid folder."] } },
+          message: t("app.mail.invalidFolder"),
+          details: { fields: { folder: [t("app.mail.invalidFolderField")] } },
         },
         { status: 400, headers: { "Cache-Control": "no-store" } },
       );
+    }
     return listMailConversations(ctx, folder);
   },
   { permission: { memberOnly: "Mailbox ownership rules apply in the mail service (ADR 0009)." } },

@@ -4,10 +4,11 @@ import { getUiTranslations } from "@/i18n/request";
 import { canViewFeature } from "@/lib/access/settings-gate";
 import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
 import { listReportItems, reportAccess } from "@/lib/definitions/reports";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { ReportsScreen } from "@/modules/reports/reports-screen";
 
-export const metadata = { title: "Reports" };
+export const generateMetadata = titleMetadata("shell.reports");
 
 export default async function ReportsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;

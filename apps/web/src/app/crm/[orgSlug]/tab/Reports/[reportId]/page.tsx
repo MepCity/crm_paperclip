@@ -6,11 +6,12 @@ import { getUiTranslations } from "@/i18n/request";
 import { canViewFeature } from "@/lib/access/settings-gate";
 import { reportItemActions } from "@/lib/definitions/bound-actions";
 import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { reportTitle } from "@/modules/reports/report-paths";
 import { ReportResultScreen } from "@/modules/reports/report-result-screen";
 
-export const metadata = { title: "Report" };
+export const generateMetadata = titleMetadata("app.titles.report");
 
 export default async function ReportPage({
   params,

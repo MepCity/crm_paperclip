@@ -1,18 +1,30 @@
 import { getInvitationPreview, type InvitationPreview, type Session } from "@crm/core";
 import { InvitationCard, type InvitationCardState } from "@/components/onboarding/invitation-card";
 import { OnboardingFrame } from "@/components/onboarding/onboarding-frame";
+import { translator } from "@/i18n/catalogs";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { pageLanguage } from "@/lib/page-language";
 import { hrefWithNext } from "@/lib/safe-next-path";
 import { getSession } from "@/lib/session";
 import { acceptInvitationAction } from "./actions";
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [preview, session] = await Promise.all([getInvitationPreview(token), getSession()]);
+  const [preview, session, language] = await Promise.all([
+    getInvitationPreview(token),
+    getSession(),
+    pageLanguage(),
+  ]);
 
+  // Signed out, the invitation follows the visitor's browser language.
   return (
-    <OnboardingFrame title="Invitation">
-      <InvitationCard state={invitationState(preview, session, token)} />
-    </OnboardingFrame>
+    <LanguageProvider language={language}>
+      <div lang={language}>
+        <OnboardingFrame title={translator(language)("app.invite.title")}>
+          <InvitationCard state={invitationState(preview, session, token)} />
+        </OnboardingFrame>
+      </div>
+    </LanguageProvider>
   );
 }
 

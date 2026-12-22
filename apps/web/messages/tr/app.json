@@ -1,1 +1,75 @@
-{}
+{
+  "auth": {
+    "signInTitle": "Oturum aç",
+    "signUpTitle": "Kaydol",
+    "devLoginHint": "Yerel geliştirme: admin / admin",
+    "noAccount": "Henüz hesabınız yok mu?",
+    "haveAccount": "Zaten hesabınız var mı?",
+    "signInLink": "Oturum aç",
+    "signUpLink": "Kaydol",
+    "signInForm": "Oturum aç",
+    "signUpForm": "Kaydol",
+    "signOutForm": "Oturumu kapat",
+    "emailOrUsername": "E-posta veya kullanıcı adı",
+    "email": "E-posta",
+    "password": "Parola",
+    "name": "Ad",
+    "passwordHint": "En az 10 karakter.",
+    "signIn": "Oturum aç",
+    "signUp": "Kaydol",
+    "signOut": "Oturumu kapat",
+    "validation": {
+      "enterName": "Adınızı girin.",
+      "enterEmail": "E-posta adresinizi girin.",
+      "invalidEmail": "Geçerli bir e-posta adresi girin.",
+      "enterPassword": "Parolanızı girin.",
+      "passwordTooShort": "Parola en az 10 karakter olmalıdır.",
+      "passwordTooLong": "Parola en fazla 128 karakter olabilir."
+    },
+    "errors": {
+      "invalidCredentials": "Geçersiz e-posta veya parola.",
+      "requestFailed": "İstek başarısız oldu. Lütfen yeniden deneyin.",
+      "emailTaken": "Bu e-posta adresiyle bir hesap zaten var.",
+      "network": "Ağ hatası. Lütfen yeniden deneyin."
+    }
+  },
+  "notFound": {
+    "heading": "404 - Bulunamadı",
+    "title": "Sayfa bulunamadı",
+    "message": "Aradığınız sayfa mevcut değil.",
+    "returnHome": "Ana Sayfaya Dön"
+  },
+  "invite": {
+    "title": "Davet",
+    "invalid": "Bu davet bağlantısı geçerli değil.",
+    "expired": "Bu davetin süresi doldu.",
+    "revoked": "Bu davet iptal edildi.",
+    "accepted": "Bu davet zaten kullanıldı.",
+    "signUp": "Kaydol",
+    "signIn": "Oturum aç",
+    "sentTo": "Bu davet {email} adresine gönderildi.",
+    "join": "{organization} kuruluşuna katıl"
+  },
+  "orgs": {
+    "title": "Kuruluş oluştur",
+    "form": "Kuruluş oluştur",
+    "name": "Ad",
+    "slug": "Kısa ad",
+    "slugHint": "Kuruluşun adresinde kullanılır.",
+    "submit": "Kuruluş oluştur"
+  },
+  "titles": {
+    "searchResults": "Arama Sonuçları",
+    "report": "Rapor",
+    "visit": "Ziyaret"
+  },
+  "roles": {
+    "administrator": "Yönetici",
+    "member": "Üye"
+  },
+  "mail": {
+    "invalidFolder": "Geçerli bir posta klasörü gereklidir.",
+    "invalidFolderField": "Geçersiz klasör.",
+    "invalidRecordQuery": "Klasör olmadan geçerli bir modül ve recordId girin."
+  }
+}
