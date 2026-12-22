@@ -104,6 +104,7 @@
     "viewSortUnknown": "Görünüm bu alana göre sıralanamaz.",
     "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
     "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
-    "requiredField": "Bu alan zorunludur."
+    "requiredField": "Bu alan zorunludur.",
+    "grandTotalNegative": "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın."
   }
 }

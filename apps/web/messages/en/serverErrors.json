@@ -104,6 +104,7 @@
     "viewSortUnknown": "The view cannot be sorted by this field.",
     "viewSharingMissing": "Choose at least one user or role.",
     "foreignLineTax": "{tax} is not a tax of this product.",
-    "requiredField": "This field is required."
+    "requiredField": "This field is required.",
+    "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment."
   }
 }
