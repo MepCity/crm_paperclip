@@ -437,24 +437,32 @@ function effectiveBundle(
 const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
 const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
 
+function offersTaxes(field: FieldDefinition): boolean {
+  return TAX_FIELDS.has(field.apiName) && field.dataType === "multiselectpicklist";
+}
+
+function offerTaxes(
+  fields: readonly FieldDefinition[],
+  taxes: readonly TaxDefinition[],
+): FieldDefinition[] {
+  const picklist = taxes.map((tax) => ({ displayValue: taxLabel(tax), storedValue: tax.name }));
+  return fields.map((field) => (offersTaxes(field) ? { ...field, picklist } : field));
+}
+
 /** The tax fields offer the taxes of the organisation; both definitions are replaced, not edited. */
 function withTaxChoices(
   bundle: EffectiveBundle,
   taxes: readonly TaxDefinition[] | undefined,
 ): EffectiveBundle {
-  const taxed = (field: FieldDefinition) =>
-    TAX_FIELDS.has(field.apiName) && field.dataType === "multiselectpicklist";
-  if (!taxes || !bundle.metadata.fields.some(taxed)) return bundle;
+  if (!taxes || !bundle.metadata.fields.some(offersTaxes)) return bundle;
   const known = taxedBundles.get(taxes) ?? new Map<ModuleMetadata, EffectiveBundle>();
   taxedBundles.set(taxes, known);
   const cached = known.get(bundle.metadata);
   if (cached) return cached;
-  const picklist = taxes.map((tax) => ({ displayValue: taxLabel(tax), storedValue: tax.name }));
-  const offer = (field: FieldDefinition) => (taxed(field) ? { ...field, picklist } : field);
   const result: EffectiveBundle = {
     ...bundle,
-    metadata: { ...bundle.metadata, fields: bundle.metadata.fields.map(offer) },
-    constrained: bundle.constrained.map(offer),
+    metadata: { ...bundle.metadata, fields: offerTaxes(bundle.metadata.fields, taxes) },
+    constrained: offerTaxes(bundle.constrained, taxes),
   };
   known.set(bundle.metadata, result);
   return result;
@@ -2726,7 +2734,9 @@ export function createFixtureRecordService(
     async getModuleProjection(module) {
       assertWebformCanRead();
       bundleFor(module);
-      const projection = await readFixtureModuleProjection(ctx.orgId, module, schema.metadata);
+      const stored = await readFixtureModuleProjection(ctx.orgId, module, schema.metadata);
+      const taxes = state.taxes.get("list");
+      const projection = taxes ? { ...stored, fields: offerTaxes(stored.fields, taxes) } : stored;
       const acc = await accessFor();
       const views = await service.listViews(module);
       if (!acc) return { ...projection, views };

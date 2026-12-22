@@ -30,6 +30,7 @@ async function pickFirst(page: Page, field: string): Promise<string> {
   const name = await dialog.getByRole("radio").first().getAttribute("aria-label");
   if (!name) throw new Error(`No record offered for ${field}`);
   await dialog.getByRole("row", { name }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   return name;
 }
@@ -64,7 +65,7 @@ test("a quote becomes a sales order and an invoice, each once and linked", async
   await expect(page).toHaveURL(saved(org.slug, "Invoices"), SAVED);
   await expect(grand(page)).toHaveText(money(200));
   // The invoice links back to its order, the order to its quote.
-  await page.locator('a[href*="/tab/SalesOrders/"]').first().click();
+  await page.getByRole("link", { name: "ZZ e2e Agreed", exact: true }).first().click();
   await expect(page).toHaveURL(saved(org.slug, "SalesOrders"), SAVED);
   await expect(page.getByRole("link", { name: "Edit", exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Convert" })).toHaveCount(0);

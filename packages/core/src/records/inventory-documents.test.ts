@@ -200,6 +200,15 @@ describe("taxes of an organisation", () => {
     const service = make();
     const before = await service.listTaxes();
     await service.saveTaxes([...before, { name: "Extra", percentage: 25 }]);
+    // Forms read the projection, the record rules the full definition: both offer the new tax.
+    for (const metadata of [
+      await service.getModuleProjection("Products"),
+      await service.getModule("Products"),
+    ])
+      expect(metadata.fields.find((field) => field.apiName === "Tax")?.picklist?.at(-1)).toEqual({
+        displayValue: "Extra - 25 %",
+        storedValue: "Extra",
+      });
     const { id, Product_Name } = await quote(service);
     await service.update("Products", Product_Name.id, { Tax: ["Extra"] });
     const taxed = await service.update("Quotes", id, {

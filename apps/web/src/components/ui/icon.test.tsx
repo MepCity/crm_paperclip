@@ -5,6 +5,9 @@ import { Icons } from "./icon";
 afterEach(cleanup);
 
 const expectedIcons = [
+  "bookOpen",
+  "clipboardList",
+  "shoppingCart",
   "activity",
   "messageSquare",
   "envelope",
