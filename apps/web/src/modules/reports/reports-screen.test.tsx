@@ -142,7 +142,7 @@ async function deal(name: string, Amount: number | null, Stage: string) {
 describe("report list", () => {
   it("lists the ready-made reports without invented people or dates, in the user's language", async () => {
     await openList();
-    expect(listed()).toHaveLength(13);
+    expect(listed()).toHaveLength(43);
     const row = screen.getByRole("row", { name: /Weekly outreach overview/ });
     expect(within(row).getAllByRole("cell").at(-1)?.textContent).toBe("-");
     await openList("tr");
@@ -155,7 +155,7 @@ describe("report list", () => {
     await saveReport({ name: "Theirs" });
     backend().signInAs("admin");
     const user = await openList();
-    await user.type(screen.getByRole("textbox", { name: "Search All Reports" }), "account");
+    await user.type(screen.getByRole("textbox", { name: "Search All Reports" }), "account meeting");
     expect(listed()).toEqual(["Account meeting summary"]);
     await user.clear(screen.getByRole("textbox", { name: "Search All Reports" }));
     await choose(user, "All Reports", "My Reports");
@@ -233,8 +233,9 @@ describe("report list", () => {
     backend().hiddenModules.add("Deals");
     await openList();
     expect(screen.queryByRole("button", { name: "Create Report" })).toBeNull();
-    // Reports on a module the profile cannot view are not even named.
-    expect(listed()).toHaveLength(13);
+    // Reports on a module the profile cannot view are not even named, also as a related module.
+    expect(listed()).toHaveLength(36);
+    expect(listed()).not.toContain("Campaign revenue");
     const [stored] = (await backend()
       .ports.reports.list(backend().context())
       .then((result) => (result.ok ? result.value : []))) as { id: string }[];
@@ -261,7 +262,7 @@ describe("report list", () => {
     );
     expect(screen.getByRole("alert").textContent).toBe("Reports could not be loaded.");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(listed()).toHaveLength(13));
+    await waitFor(() => expect(listed()).toHaveLength(43));
   });
 });
 
@@ -297,10 +298,20 @@ describe("report builder", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Deal_Name");
     await user.click(screen.getByRole("button", { name: "Run" }));
     const preview = await screen.findByRole("region", { name: "Report results" });
-    expect(
-      within(preview).getByRole("rowheader", { name: /Qualification \(2\).*42/ }),
-    ).toBeTruthy();
-    expect(within(preview).getByText(/Records: 3/).textContent).toContain("142");
+    expect(within(preview).getByRole("rowheader", { name: "Qualification (2)" })).toBeTruthy();
+    // The quarter's subtotal, the stage's below it, and the whole at the end.
+    const sums = within(preview)
+      .getAllByRole("row")
+      .map((row) => row.textContent ?? "")
+      .filter((text) => text.includes("Sum:"));
+    expect(sums.map((text) => /[\d,]+\.\d\d$/.exec(text)?.[0])).toEqual([
+      "42.00",
+      "42.00",
+      "100.00",
+      "100.00",
+      "142.00",
+    ]);
+    expect(sums.at(-1)).toContain("Grand Total (3)");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(assign).toHaveBeenCalled());
     const saved = await backend().ports.reports.list(backend().context());
@@ -443,7 +454,8 @@ describe("report result", () => {
     expect(screen.getByRole("cell", { name: "RT b" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Hide Details" }));
     expect(screen.queryByRole("cell", { name: "RT b" })).toBeNull();
-    expect(screen.getByRole("rowheader", { name: /Qualification \(1\).*10\.5/ })).toBeTruthy();
+    const group = screen.getByRole("rowheader", { name: "Qualification (1)" });
+    expect(group.closest("tr")?.textContent).toContain("10.50");
 
     await user.click(screen.getByRole("button", { name: /Export/ }));
     await user.click(await screen.findByRole("menuitem", { name: "CSV, as shown" }));
@@ -452,11 +464,11 @@ describe("report result", () => {
     const lines = ((await files[0]?.blob.text()) ?? "").replace("\ufeff", "").trim().split(/\r?\n/);
     expect(lines).toEqual([
       "Stage,Deal Name,Amount,Record Count,Sum of Amount (TRY)",
-      "Qualification,,,1,10.5",
-      ",RT =1+1,10.5",
-      "Closed Won,,,1,1000",
-      ",RT b,1000",
-      "Total,,,2,1010.5",
+      "Qualification,RT =1+1,10.5",
+      ",Subtotal,,1,10.5",
+      "Closed Won,RT b,1000",
+      ",Subtotal,,1,1000",
+      "Grand Total,,,2,1010.5",
     ]);
     await user.click(screen.getByRole("button", { name: /Export/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Excel, details only" }));

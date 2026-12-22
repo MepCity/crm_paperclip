@@ -1,15 +1,16 @@
 import type { ReportDefinition, ReportInput, ReportUserState } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
-import type {
-  Criteria,
-  FieldDefinition,
-  RecordData,
-  RecordReader,
-  RecordService,
-} from "@crm/core/records";
-import { isAllDayValue } from "@crm/core/records/activities";
+import {
+  criteriaFields,
+  linksTo,
+  relatedField,
+  reportModules,
+} from "@crm/core/definitions/report-relations";
+import { ForbiddenError } from "@crm/core/errors";
+import type { FieldDefinition, RecordReader, RecordService } from "@crm/core/records";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { computeReport } from "./engine";
+import { flatRows, joinPart, readJoinedRows, repeatsNumbers, withPlainDays } from "./join";
 import type { ReportColumn, ReportListItem, ReportNote, ReportResult } from "./port";
 import { isCloneable, READY_MADE_REPORTS, type ReadyMadeReport } from "./ready-made";
 
@@ -22,22 +23,15 @@ export interface ReportRunOptions {
   timeZone?: string;
   ownerNames?: ReadonlyMap<string, string>;
   limit?: number;
+  /** Who asks, for conditions on "the current user" of a related record. */
+  userId?: string;
+  /** Profile gate. A report over a module this person may not open does not run at all. */
+  canViewModule?: (module: string) => boolean;
 }
 
 /** What a report needs from the record service. */
 export type ReportSource = Pick<RecordService, "getModule" | "getHomeCurrency"> & RecordReader;
 
-const criteriaFields = (criteria: Criteria): string[] =>
-  "group" in criteria ? criteria.group.flatMap(criteriaFields) : [criteria.field];
-/** An all-day event has a day and no clock: its value travels as that day. */
-function withPlainDays(record: RecordData): RecordData {
-  const days = Object.entries(record.fields).filter(
-    ([name, value]) => typeof value === "string" && isAllDayValue(record, name),
-  );
-  if (!days.length) return record;
-  const plain = Object.fromEntries(days.map(([name, value]) => [name, String(value).slice(0, 10)]));
-  return { ...record, fields: { ...record.fields, ...plain } };
-}
 const present = <T>(value: T | null | undefined): value is T =>
   value !== null && value !== undefined;
 
@@ -51,8 +45,25 @@ export async function executeReport(
   options: ReportRunOptions = {},
   readyMade?: Pick<ReadyMadeReport, "untracked" | "keep">,
 ): Promise<ReportResult> {
-  const metadata = await service.getModule(input.module);
-  const visible = new Map(metadata.fields.map((field) => [field.apiName, field]));
+  if (reportModules(input).some((module) => options.canViewModule?.(module) === false))
+    throw new ForbiddenError(undefined, "permission_denied");
+  const [metadata, ...joined] = await Promise.all([
+    service.getModule(input.module),
+    ...(input.related ?? []).map((relation) => service.getModule(relation.module)),
+  ]);
+  const own = new Map(metadata.fields.map((field) => [field.apiName, field]));
+  const parts = (input.related ?? []).map((relation, index) =>
+    joinPart(relation, joined[index]?.fields ?? []),
+  );
+  const visible = new Map([
+    ...own,
+    ...parts.flatMap(({ key, fields }) =>
+      [...fields.values()].map((field) => {
+        const named = relatedField(key, field);
+        return [named.apiName, named] as const;
+      }),
+    ),
+  ]);
   const notes = new Set<ReportNote>();
   const see = (name: string): FieldDefinition | null => {
     const field = visible.get(name) ?? null;
@@ -73,39 +84,56 @@ export async function executeReport(
   });
   const sortField = input.sort ? see(input.sort.field) : null;
   // Filtering by a hidden field would reveal its values, so such a report shows nothing.
-  const hiddenFilter = input.criteria
-    ? criteriaFields(input.criteria).some((name) => !visible.has(name))
-    : false;
+  // So would joining by a hidden link.
+  const hiddenFilter =
+    criteriaFields(input.criteria).some((name) => !visible.has(name)) ||
+    parts.some(({ relation, fields }) =>
+      relation.type === "parent"
+        ? !linksTo(own.get(relation.link), relation.module)
+        : !linksTo(fields.get(relation.link), input.module),
+    );
   if (hiddenFilter) notes.add("hiddenFilter");
   if (readyMade?.untracked.length) notes.add("untracked");
 
   const now = options.now?.() ?? new Date();
-  const fields = readyMade?.keep
-    ? [...visible.keys()]
-    : [
-        ...new Set(
-          [
-            ...columns.map((column) => column.field),
-            ...grouping.map((group) => group.field),
-            ...aggregates.map((item) => item.field),
-            sortField,
-          ]
-            .filter(present)
-            .map((field) => field.apiName)
-            .concat(visible.has("All_day") ? ["All_day"] : []),
-        ),
-      ];
-  const all = hiddenFilter
-    ? []
-    : await service.readAll(input.module, {
-        fields,
-        ...(input.criteria ? { filters: input.criteria } : {}),
-      });
+  const paths = [
+    ...new Set(
+      [
+        ...columns.map((column) => column.field),
+        ...grouping.map((group) => group.field),
+        ...aggregates.map((item) => item.field),
+        sortField,
+      ]
+        .filter(present)
+        .map((field) => field.apiName),
+    ),
+  ];
   const keep = readyMade?.keep;
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;
+  const read = async () => {
+    if (hiddenFilter) return [];
+    if (!parts.length) {
+      const all = await service.readAll(input.module, {
+        fields: keep
+          ? [...own.keys()]
+          : [...new Set([...paths, ...(own.has("All_day") ? ["All_day"] : [])])],
+        ...(input.criteria ? { filters: input.criteria } : {}),
+      });
+      return (keep ? all.filter((record) => keep(record, now, timeZone)) : all).map(withPlainDays);
+    }
+    const runtime = { userId: options.userId ?? "", now, timeZone };
+    const { rows, tooMany } = await readJoinedRows(service, input, parts, own, paths, runtime);
+    if (tooMany) notes.add("tooManyRows");
+    // A lowest or highest value stays the same however often it stands there.
+    const numbers = aggregates
+      .filter((item) => item.function === "sum" || item.function === "average")
+      .map((item) => item.field.apiName);
+    if (repeatsNumbers(rows, parts, numbers)) notes.add("repeated");
+    return flatRows(rows, parts, paths);
+  };
   const { records, groups, totals } = computeReport({
-    records: (keep ? all.filter((record) => keep(record, now, timeZone)) : all).map(withPlainDays),
+    records: await read(),
     grouping,
     aggregates,
     sort: sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null,
@@ -121,6 +149,12 @@ export async function executeReport(
     name: input.name,
     description: input.description,
     module: input.module,
+    relations: parts.map(({ relation, key, fields }) => ({
+      key,
+      type: relation.type,
+      module: relation.module,
+      linkField: (relation.type === "parent" ? own : fields).get(relation.link) ?? null,
+    })),
     systemReport: Boolean(readyMade),
     columns: [...columns, ...(readyMade?.untracked ?? []).map((label) => ({ label, field: null }))],
     grouping: grouping.map(({ field, unit }) => ({ field, unit })),
@@ -160,6 +194,7 @@ export function listItems(
   viewer: ReportViewer,
   canViewModule: (module: string) => boolean,
 ): ReportListItem[] {
+  const open = (report: ReportInput) => reportModules(report).every(canViewModule);
   const stateOf = new Map(states.map((state) => [state.reportId, state]));
   const personal = (id: string) => ({
     favorite: stateOf.get(id)?.favorite ?? false,
@@ -182,9 +217,9 @@ export function listItems(
     canClone: viewer.canManage && !removed,
   });
   return [
-    ...saved.map((definition) => own(definition, false)),
-    ...deleted.map((definition) => own(definition, true)),
-    ...READY_MADE_REPORTS.map(
+    ...saved.filter(open).map((definition) => own(definition, false)),
+    ...deleted.filter(open).map((definition) => own(definition, true)),
+    ...READY_MADE_REPORTS.filter((report) => open(report.input)).map(
       (report): ReportListItem => ({
         id: report.id,
         name: report.input.name,
@@ -199,5 +234,5 @@ export function listItems(
         canClone: viewer.canManage && isCloneable(report),
       }),
     ),
-  ].filter((item) => canViewModule(item.module));
+  ];
 }

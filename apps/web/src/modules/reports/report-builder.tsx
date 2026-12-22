@@ -8,6 +8,7 @@ import type {
   ReportDirection,
   ReportGroup,
   ReportInput,
+  ReportRelation,
   ReportSort,
 } from "@crm/core/definitions";
 import {
@@ -15,8 +16,18 @@ import {
   isReportGroupable,
   isReportNumber,
 } from "@crm/core/definitions/report-fields";
+import {
+  criteriaFields,
+  MAX_CHILD_RELATIONS,
+  MAX_PARENT_RELATIONS,
+  type ReportRelationOption,
+  relatedField,
+  relationKey,
+  splitPath,
+} from "@crm/core/definitions/report-relations";
 import type { FieldDefinition } from "@crm/core/records";
-import { useEffect, useId, useState } from "react";
+import { compareText } from "@crm/core/text";
+import { useEffect, useId, useMemo, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import {
   type CriteriaDraft,
@@ -34,7 +45,8 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
-import type { ReportResult } from "./port";
+import type { ReportRelationInfo, ReportResult } from "./port";
+import { relationLabel } from "./present";
 import type { ReportBuilderActions } from "./report-actions";
 import { ReportTable } from "./report-table";
 
@@ -60,6 +72,7 @@ type Draft = {
   grouping: readonly ReportGroup[];
   aggregates: readonly ReportAggregate[];
   sort: ReportSort | null;
+  related: readonly ReportRelation[];
 };
 
 const groupOn = (
@@ -95,7 +108,10 @@ export function ReportBuilder({
   const display = useMetadataDisplayAdapter();
   const { timeZone } = useFormat();
   const folderList = useId();
-  const [fields, setFields] = useState<readonly FieldDefinition[]>([]);
+  const [ownFields, setOwnFields] = useState<readonly FieldDefinition[]>([]);
+  const [options, setOptions] = useState<readonly ReportRelationOption[]>([]);
+  /** Fields of the related modules, by module. */
+  const [moduleFields, setModuleFields] = useState<Record<string, readonly FieldDefinition[]>>({});
   const [users, setUsers] = useState<readonly ValueUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
@@ -108,6 +124,7 @@ export function ReportBuilder({
     grouping: initial?.grouping ?? [],
     aggregates: initial?.aggregates ?? [],
     sort: initial?.sort ?? null,
+    related: initial?.related ?? [],
   }));
   const [fieldQuery, setFieldQuery] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,15 +137,21 @@ export function ReportBuilder({
   useEffect(() => {
     let active = true;
     setLoading(true);
-    actions
-      .fields(module)
-      .then((result) => {
+    const joined = [...new Set((initial?.related ?? []).map((relation) => relation.module))];
+    Promise.all([module, ...joined].map((name) => actions.fields(name)))
+      .then((results) => {
         if (!active) return;
-        if (result.ok) {
-          setFields(result.value.fields);
-          setUsers(result.value.users);
-          setError(null);
-        } else setError(result.error.code);
+        const failed = results.find((result) => !result.ok);
+        if (failed && !failed.ok) return setError(failed.error.code);
+        const [own, ...others] = results.flatMap((result) => (result.ok ? [result.value] : []));
+        if (!own) return;
+        setOwnFields(own.fields);
+        setOptions(own.relations);
+        setUsers(own.users);
+        setModuleFields(
+          Object.fromEntries(joined.map((name, index) => [name, others[index]?.fields ?? []])),
+        );
+        setError(null);
       })
       .catch(() => active && setError(FAILED))
       .finally(() => active && setLoading(false));
@@ -143,6 +166,77 @@ export function ReportBuilder({
     setError(null);
     setDraft((current) => ({ ...current, ...patch }));
   }
+  const relationInfos = useMemo(
+    () =>
+      draft.related.map((relation): ReportRelationInfo => {
+        const key = relationKey(relation);
+        const { type, module: related } = relation;
+        const option = options.find((item) => relationKey(item) === key);
+        return { key, type, module: related, linkField: option?.linkField ?? null };
+      }),
+    [draft.related, options],
+  );
+  /** The report's own fields, then those of the related modules under their paths and full names. */
+  const fields = useMemo(
+    () => [
+      ...ownFields,
+      ...relationInfos.flatMap((relation) => {
+        const suffix = relationLabel(relation, relationInfos, module, display);
+        return (moduleFields[relation.module] ?? []).map((field) => ({
+          ...relatedField(relation.key, field),
+          label: `${display.getFieldLabel(relation.module, field)} (${suffix})`,
+          // Already in the person's language.
+          custom: true,
+        }));
+      }),
+    ],
+    [ownFields, relationInfos, moduleFields, module, display],
+  );
+  async function addRelation(option: ReportRelationOption) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (!moduleFields[option.module]) {
+        const result = await actions.fields(option.module);
+        if (!result.ok) return setError(result.error.code);
+        setModuleFields((known) => ({ ...known, [option.module]: result.value.fields }));
+      }
+      const { type, module: related, link } = option;
+      update({ related: [...draft.related, { type, module: related, link, include: "all" }] });
+    } catch {
+      setError(FAILED);
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** Everything that names a field of the module goes with it. */
+  function removeRelation(relation: ReportRelation) {
+    const key = relationKey(relation);
+    const stays = (path: string) => splitPath(path).relation !== key;
+    const kept = draft.criteria ?? null;
+    update({
+      related: draft.related.filter((item) => item !== relation),
+      columns: draft.columns.filter(stays),
+      grouping: draft.grouping.filter((group) => stays(group.field)),
+      aggregates: draft.aggregates.filter((item) => stays(item.field)),
+      sort: draft.sort && stays(draft.sort.field) ? draft.sort : null,
+      criteria: kept
+        ? { ...kept, rows: kept.rows.filter((row) => stays(row.field)) }
+        : criteriaFields(initial?.criteria ?? null).every(stays)
+          ? null
+          : EMPTY_CRITERIA,
+    });
+  }
+  const freeOptions = options.filter(
+    (option) =>
+      !draft.related.some((relation) => relationKey(relation) === relationKey(option)) &&
+      draft.related.filter((relation) => relation.type === option.type).length <
+        (option.type === "parent" ? MAX_PARENT_RELATIONS : MAX_CHILD_RELATIONS),
+  );
+  const optionLabel = (option: ReportRelationOption) => {
+    const owner = option.type === "parent" ? module : option.module;
+    return `${display.getModulePlural(option.module)} (${display.getFieldLabel(owner, option.linkField)})`;
+  };
   const find = (name: string) => fields.find((field) => field.apiName === name);
   const labelOf = (field: FieldDefinition) => display.getFieldLabel(module, field);
   const label = (name: string) => {
@@ -170,6 +264,7 @@ export function ReportBuilder({
     grouping: draft.grouping,
     aggregates: draft.aggregates,
     sort: draft.sort,
+    ...(draft.related.length ? { related: draft.related } : {}),
   });
   const runnable =
     !loading &&
@@ -343,6 +438,78 @@ export function ReportBuilder({
           </div>
         </aside>
         <div className="space-y-6 rounded border border-border bg-surface p-5">
+          {options.length > 0 && (
+            <>
+              <h2 className="font-semibold">{t("reports.builder.related")}</h2>
+              <p className="text-text-muted">{t("reports.builder.relatedHint")}</p>
+              {draft.related.map((relation, index) => {
+                const info = relationInfos[index] as ReportRelationInfo;
+                const name = relationLabel(info, relationInfos, module, display);
+                return (
+                  <div key={info.key} className="flex flex-wrap items-center gap-3">
+                    <span>{name}</span>
+                    <select
+                      className={controlClass}
+                      aria-label={t("reports.builder.include", { name })}
+                      value={relation.include}
+                      onChange={(event) => {
+                        const include = event.target.value === "matching" ? "matching" : "all";
+                        update({
+                          related: draft.related.map((item) =>
+                            item === relation ? { ...item, include } : item,
+                          ),
+                        });
+                      }}
+                    >
+                      {(["all", "matching"] as const).map((include) => (
+                        <option key={include} value={include}>
+                          {t(`reports.builder.${include}`, {
+                            primary: display.getModulePlural(module),
+                            related: name,
+                          })}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      variant="ghost"
+                      aria-label={t("reports.builder.removeRelated", { name })}
+                      onPress={() => removeRelation(relation)}
+                    >
+                      {t("modules.definitionWrites.remove")}
+                    </Button>
+                  </div>
+                );
+              })}
+              <select
+                className={controlClass}
+                aria-label={t("reports.builder.addRelated")}
+                disabled={!freeOptions.length}
+                value=""
+                onChange={(event) => {
+                  const option = options.find((item) => relationKey(item) === event.target.value);
+                  if (option) void addRelation(option);
+                }}
+              >
+                <option value="">{t("reports.builder.addRelated")}</option>
+                {(["parent", "child"] as const).map((type) => {
+                  const list = freeOptions
+                    .filter((option) => option.type === type)
+                    .map((option) => ({ option, label: optionLabel(option) }))
+                    .sort((a, b) => compareText(a.label, b.label));
+                  return list.length ? (
+                    <optgroup key={type} label={t(`reports.builder.${type}`)}>
+                      {list.map(({ option, label: text }) => (
+                        <option key={relationKey(option)} value={relationKey(option)}>
+                          {text}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
+              </select>
+            </>
+          )}
+
           <h2 className="font-semibold">{t("modules.definitionWrites.selectedColumns")}</h2>
           <ol className="space-y-2">
             {draft.columns.map((column, index) => (
@@ -562,7 +729,9 @@ export function ReportBuilder({
       {preview && (
         <section className="m-5" aria-label={t("modules.definitionWrites.results")}>
           <p className="mb-4 font-semibold">
-            {t("modules.definitionWrites.total", { count: preview.rowCount })}
+            {t(preview.relations.length ? "reports.rows" : "modules.definitionWrites.total", {
+              count: preview.rowCount,
+            })}
           </p>
           <ReportTable result={preview} />
         </section>

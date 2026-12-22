@@ -1,13 +1,26 @@
 import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import type { DefinitionResult, ReportInput } from "@crm/core/definitions";
-import { ForbiddenError } from "@crm/core/errors";
+import {
+  isRelatedReportModule,
+  REPORT_JOIN_LINKS,
+  REPORT_MODULES,
+  type ReportRelationOption,
+  relationOptions,
+  reportFieldNames,
+  reportModules,
+} from "@crm/core/definitions/report-relations";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
-import { executeReport, listItems, type ReportViewer } from "@/modules/reports/record-port";
+import {
+  executeReport,
+  listItems,
+  type ReportRunOptions,
+  type ReportViewer,
+} from "@/modules/reports/record-port";
 import { definitionPorts } from "./ports";
 
 export interface ReportAccess extends ReportViewer {
@@ -45,20 +58,65 @@ export async function listReportItems(ctx: OrgContext): Promise<ReportListItem[]
   return listItems(saved, deleted, states, names, access, access.canViewModule);
 }
 
+/** Modules a report over `module` can add, as far as this person may open them. */
+export async function reportRelations(
+  ctx: OrgContext,
+  module: string,
+): Promise<ReportRelationOption[]> {
+  const { canViewModule } = await reportAccess(ctx);
+  const service = getRecordService(ctx);
+  const names = [...REPORT_MODULES, ...Object.keys(REPORT_JOIN_LINKS)].filter(canViewModule);
+  return relationOptions(module, await Promise.all(names.map((name) => service.getModule(name))));
+}
+
+/**
+ * Whether this person may store the report. It may not name a module or field they cannot see;
+ * what the stored copy already named stays, so that a colleague's restriction does not lock it.
+ */
+export async function mayStoreReport(
+  ctx: OrgContext,
+  input: ReportInput,
+  storedId?: string,
+): Promise<boolean> {
+  const { canViewModule } = await reportAccess(ctx);
+  const modules = reportModules(input);
+  if (!modules.every((module) => isRelatedReportModule(module) && canViewModule(module)))
+    return false;
+  const service = getRecordService(ctx);
+  const seen = new Set<string>();
+  for (const module of modules)
+    for (const { apiName } of (await service.getModule(module)).fields)
+      seen.add(`${module} ${apiName}`);
+  const hidden = reportFieldNames(input).filter(
+    ({ module, field }) => !seen.has(`${module} ${field}`),
+  );
+  if (!hidden.length) return true;
+  const before = storedId ? await (await definitionPorts()).reports.get(ctx, storedId) : null;
+  if (!before?.ok) return false;
+  const known = new Set(
+    reportFieldNames(before.value).map(({ module, field }) => `${module} ${field}`),
+  );
+  return hidden.every(({ module, field }) => known.has(`${module} ${field}`));
+}
+
+const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOptions> => ({
+  ownerNames: await userNameMap(ctx),
+  timeZone: (await loadOrganizationFormat(ctx.timeZone)).timeZone,
+  userId: ctx.userId,
+  canViewModule: (await reportAccess(ctx)).canViewModule,
+  ...(limit ? { limit } : {}),
+});
+
 /** Runs a draft or a stored definition with the names and time zone of this organization. */
 export async function runReportInput(
   ctx: OrgContext,
   input: ReportInput & { id?: string },
   limit?: number,
 ): Promise<ReportResult> {
-  return executeReport(getRecordService(ctx), input, {
-    ownerNames: await userNameMap(ctx),
-    timeZone: (await loadOrganizationFormat(ctx.timeZone)).timeZone,
-    ...(limit ? { limit } : {}),
-  });
+  return executeReport(getRecordService(ctx), input, await runOptions(ctx, limit));
 }
 
-/** Null when there is no such report; ForbiddenError when its module is closed to this person. */
+/** Null when there is no such report; ForbiddenError when one of its modules is closed to this person. */
 export async function runStoredReport(
   ctx: OrgContext,
   id: string,
@@ -72,16 +130,11 @@ export async function runStoredReport(
   }
   const input = readyMade?.input ?? definition?.value;
   if (!input) return null;
-  if (!(await reportAccess(ctx)).canViewModule(input.module)) throw new ForbiddenError();
   if (!readyMade) return runReportInput(ctx, { ...input, id }, limit);
   return executeReport(
     getRecordService(ctx),
     { ...readyMade.input, id },
-    {
-      ownerNames: await userNameMap(ctx),
-      timeZone: (await loadOrganizationFormat(ctx.timeZone)).timeZone,
-      ...(limit ? { limit } : {}),
-    },
+    await runOptions(ctx, limit),
     readyMade,
   );
 }

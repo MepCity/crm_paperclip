@@ -266,6 +266,60 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
       );
       expect(unwrap(await p.reports.get(context, created.id))).toMatchObject(changed);
     });
+    it("stores the related modules and lets their fields be used everywhere", async () => {
+      const p = createDefinitionPorts(await setup());
+      const input: ReportInput = {
+        ...reportInput,
+        name: "Related",
+        module: "Deals",
+        columns: ["Deal_Name", "Account_Name>Accounts.Industry", "Contacts<Account_Name.Email"],
+        related: [
+          { type: "parent", module: "Accounts", link: "Account_Name", include: "all" },
+          { type: "child", module: "Quotes", link: "Deal_Name", include: "matching" },
+        ],
+        criteria: {
+          field: "Quotes<Deal_Name.Quote_Stage",
+          comparator: "equal",
+          value: "Delivered",
+        },
+        grouping: [
+          { field: "Quotes<Deal_Name.Valid_Till", direction: "asc", unit: "month" },
+          { field: "Account_Name>Accounts.Industry", direction: "asc" },
+        ],
+        aggregates: [{ field: "Quotes<Deal_Name.Grand_Total", function: "sum" }],
+        sort: { field: "Account_Name>Accounts.Account_Name", direction: "desc" },
+      };
+      const save = (value: ReportInput, idempotencyKey: string) =>
+        p.reports.create(context, value, { idempotencyKey });
+      // Contacts are not joined, so their field is unknown.
+      expect(await save(input, "r0")).toEqual({ ok: false, error: { code: "validation" } });
+      const valid = { ...input, columns: input.columns.slice(0, 2) };
+      const created = unwrap(await save(valid, "r1"));
+      expect(unwrap(await p.reports.get(context, created.id))).toMatchObject(valid);
+      const { related, ...rest } = valid;
+      const plain = { ...rest, criteria: null, grouping: [], aggregates: [], sort: null };
+      const single = { ...plain, columns: ["Deal_Name"], id: created.id };
+      unwrap(await p.reports.update(context, single, { expectedRevision: 1 }));
+      expect(unwrap(await p.reports.get(context, created.id))).not.toHaveProperty("related");
+      const [parent, child] = related ?? [];
+      const wrong = [
+        [{ ...parent, link: "Contact_Name" }],
+        [{ ...parent, type: "child" }],
+        [{ ...child, module: "Attachments" }],
+        [{ ...child, include: "none" }],
+        [parent, parent],
+        ["Deal_Name", "Deal_Name__s", "Deal_Name"].map((link, index) => ({
+          ...child,
+          link,
+          module: ["Quotes", "Invoices", "Cases"][index],
+        })),
+      ];
+      for (const list of wrong)
+        expect(await save({ ...single, name: "Wrong", related: list as never }, "r2")).toEqual({
+          ok: false,
+          error: { code: "validation" },
+        });
+    });
     it("deletes and restores a report without losing its name to it", async () => {
       const p = createDefinitionPorts(await setup());
       const input = { ...reportInput, name: "Removable" };

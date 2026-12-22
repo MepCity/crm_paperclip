@@ -2,7 +2,9 @@ import type { AssignmentRule, AutomationPort } from "../automation/types";
 import type { CustomizationPort } from "../customization/types";
 import type { Criteria } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
+import type { ReportRelation } from "./report-relations";
 
+export type { ReportRelation } from "./report-relations";
 export type DefinitionCode = "validation" | "forbidden" | "not_found" | "conflict" | "unavailable";
 export type DefinitionResult<T> =
   | { ok: true; value: T }
@@ -40,6 +42,8 @@ export interface ReportInput {
   sort: ReportSort | null;
   /** Free text; an empty string means no folder. */
   folder: string;
+  /** Modules joined to `module`. Absent in reports over a single module. */
+  related?: readonly ReportRelation[];
 }
 export interface ReportDefinition extends ReportInput {
   id: string;

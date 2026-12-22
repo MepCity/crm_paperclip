@@ -8,6 +8,13 @@ import {
 } from "@crm/core/dashboards";
 import type { ReportGroup, ReportInput } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
+import {
+  REPORT_JOIN_LINKS,
+  relatedPath,
+  relationKey,
+  reportModules,
+} from "@crm/core/definitions/report-relations";
+import { ForbiddenError } from "@crm/core/errors";
 import { zonedDay } from "@crm/core/format";
 import type { Criteria, RecordData } from "@crm/core/records";
 import { nextPeriodStart } from "@/modules/reports/engine";
@@ -29,8 +36,12 @@ export interface ComputeOptions {
   period: DashboardPeriod | null;
   canViewModule(module: string): boolean;
   /** Null when the report is gone. */
-  report(id: string): Promise<Pick<ReportInput, "module" | "criteria"> | null>;
+  report(id: string): Promise<Pick<ReportInput, "module" | "criteria" | "related"> | null>;
+  userId?: string;
 }
+
+/** A component over a report also takes its related modules, so it counts the rows of the report. */
+type Related = Pick<ReportInput, "related">;
 
 const allOf = (...parts: (Criteria | null)[]): Criteria | null => {
   const present = parts.filter((part) => part !== null);
@@ -41,7 +52,7 @@ const within = (field: string, range: DayRange | null): Criteria | null =>
 
 /** The report behind one number: the dashboard has no arithmetic or query of its own. */
 function reportOf(
-  query: DashboardQuery,
+  query: DashboardQuery & Related,
   range: DayRange | null,
   grouping: ReportGroup | null,
   columns: readonly string[] = [],
@@ -56,6 +67,7 @@ function reportOf(
     grouping: grouping ? [grouping] : [],
     aggregates: query.measure.function === "count" ? [] : [query.measure],
     sort: null,
+    ...(query.related ? { related: query.related } : {}),
   };
 }
 
@@ -90,7 +102,9 @@ export function sharedSource(
     getModule,
     getHomeCurrency: () => service.getHomeCurrency(),
     readAll(module, query) {
-      const key = JSON.stringify([module, query.filters ?? null]);
+      // Fields no component is known to need, such as the links of a report's related modules.
+      const extra = query.fields.filter((name) => !fields.get(module)?.has(name)).sort();
+      const key = JSON.stringify([module, query.filters ?? null, extra]);
       const read =
         reads.get(key) ??
         getModule(module).then((metadata) => {
@@ -162,12 +176,16 @@ function ordered(points: readonly DashboardPoint[], order: DashboardComponent["o
 async function withReport(
   component: DashboardComponent,
   options: ComputeOptions,
-): Promise<DashboardComponent | null> {
+): Promise<(DashboardComponent & Related) | null> {
   if (!component.reportId) return component;
   const report = await options.report(component.reportId);
   // A report moved to another module no longer fits the measure and grouping.
   if (!report || report.module !== component.module) return null;
-  return { ...component, criteria: allOf(report.criteria, component.criteria) };
+  return {
+    ...component,
+    criteria: allOf(report.criteria, component.criteria),
+    ...(report.related ? { related: report.related } : {}),
+  };
 }
 
 export async function computeComponent(
@@ -185,12 +203,18 @@ export async function computeComponent(
     if (component.type !== "monitor" && !options.canViewModule(component.module))
       return unavailable("forbidden");
     const { current, previous } = rangesOf(component, options);
-    const run = (query: DashboardQuery, range: DayRange | null, grouping: ReportGroup | null) =>
+    const run = (
+      query: DashboardQuery & Related,
+      range: DayRange | null,
+      grouping: ReportGroup | null,
+    ) =>
       executeReport(service, reportOf(query, range, grouping), {
         now: () => options.now,
         timeZone: options.timeZone,
         ownerNames: options.ownerNames,
         limit: 0,
+        canViewModule: options.canViewModule,
+        ...(options.userId ? { userId: options.userId } : {}),
       });
 
     if (component.type === "monitor") {
@@ -252,6 +276,7 @@ export async function computeComponent(
       component.compare && previous ? run(component, previous, null) : null,
     ]);
     if (isRestricted(result)) return unavailable("restricted");
+    if (result.notes.includes("tooManyRows")) return unavailable("failed");
     const all = ordered(
       fillGaps(
         result.groups.map((group) => ({
@@ -303,6 +328,7 @@ export async function computeComponent(
       ),
     };
   } catch (error) {
+    if (error instanceof ForbiddenError) return unavailable("forbidden");
     console.error("Dashboard component failed", error instanceof Error ? error.message : "");
     return unavailable("failed");
   }
@@ -323,6 +349,13 @@ const NAME_FIELDS = [
   "Solution_Title",
   "Note_Title",
 ];
+/** Account_Name and Product_Name are also references of other modules: the own name comes first. */
+function nameField(module: string, visible: ReadonlySet<string>): string | undefined {
+  const own = { Deals: "Deal_Name", Cases: "Subject", Quotes: "Subject", Invoices: "Subject" }[
+    module
+  ];
+  return [own, ...NAME_FIELDS].find((field) => field && visible.has(field));
+}
 export const LISTED_RECORDS = 2000;
 
 /**
@@ -338,8 +371,10 @@ export async function componentRecords(
   const component = await withReport(stored, options);
   if (!component) return null;
   const monitor = component.type === "monitor";
-  const query = monitor ? component.rows[request.row ?? 0] : component;
-  if (!query || !options.canViewModule(query.module)) return null;
+  const query: (DashboardQuery & Related) | undefined = monitor
+    ? component.rows[request.row ?? 0]
+    : component;
+  if (!query || !reportModules(query).every(options.canViewModule)) return null;
   const ranges = rangesOf(component, options);
   const range = request.previous ? ranges.previous : ranges.current;
   const grouping: ReportGroup | null = monitor
@@ -347,12 +382,21 @@ export async function componentRecords(
     : request.group === undefined
       ? null
       : component.grouping;
-  const visible = new Set((await service.getModule(query.module)).fields.map((f) => f.apiName));
-  // Account_Name and Product_Name are also references of other modules, so the own name comes first.
-  const own = { Deals: "Deal_Name", Cases: "Subject", Quotes: "Subject", Invoices: "Subject" }[
-    query.module
-  ];
-  const name = [own, ...NAME_FIELDS].find((field) => field && visible.has(field));
+  const namesIn = async (module: string) =>
+    new Set((await service.getModule(module)).fields.map((f) => f.apiName));
+  const visible = await namesIn(query.module);
+  const name = nameField(query.module, visible);
+  // Rows of one record differ in their related record, so that one is named too.
+  const related = await Promise.all(
+    (query.related ?? []).map(async (relation) => {
+      const there = await namesIn(relation.module);
+      const links = REPORT_JOIN_LINKS[relation.module]?.filter((link) => link !== relation.link);
+      const shown = links ?? [nameField(relation.module, there) ?? ""];
+      return shown
+        .filter((field) => there.has(field))
+        .map((field) => relatedPath(relationKey(relation), field));
+    }),
+  );
   const columns = [
     ...new Set(
       [
@@ -361,7 +405,9 @@ export async function componentRecords(
         query.measure.function === "count" ? undefined : query.measure.field,
         query.dateField,
         "Owner",
-      ].filter((field): field is string => field !== undefined && visible.has(field)),
+      ]
+        .filter((field): field is string => field !== undefined && visible.has(field))
+        .concat(related.flat()),
     ),
   ];
   const result = await executeReport(service, reportOf(query, range, grouping, columns), {
@@ -369,6 +415,8 @@ export async function componentRecords(
     timeZone: options.timeZone,
     ownerNames: options.ownerNames,
     limit: Number.MAX_SAFE_INTEGER,
+    canViewModule: options.canViewModule,
+    ...(options.userId ? { userId: options.userId } : {}),
   });
   if (isRestricted(result)) return null;
   const group =

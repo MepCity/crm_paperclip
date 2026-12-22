@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
-import type { ReportInput } from "@crm/core/definitions";
+import { type ReportInput, validateReportDefinition } from "@crm/core/definitions";
+import { reportFieldNames } from "@crm/core/definitions/report-relations";
 import type { RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it } from "vitest";
+import english from "../../../messages/en/reports.json";
+import turkish from "../../../messages/tr/reports.json";
 import type { ReportResult } from "./port";
 import { READY_MADE_REPORTS } from "./ready-made";
 import { executeReport, type ReportRunOptions, type ReportSource } from "./record-port";
+import { createReportBackend } from "./test-backend";
 
 const TAG = "Report test";
 const base: ReportInput = {
@@ -363,17 +367,28 @@ describe("ready-made reports", () => {
     expect(await names(13)).toEqual(["Next"]);
   });
 
+  it("answers the stored ones without a gap in both languages", async () => {
+    const { scoped } = setup();
+    const backend = createReportBackend();
+    for (const { id, input, untracked, keep } of READY_MADE_REPORTS.slice(13)) {
+      expect(keep, id).toBeUndefined();
+      expect(untracked, id).toEqual([]);
+      // The same rules as for a report someone saves, so that a copy can be stored.
+      await validateReportDefinition(backend.customization, backend.context(), input);
+      expect((await executeReport(scoped, input)).notes, input.name).toEqual([]);
+      for (const catalog of [english, turkish])
+        expect((catalog.readyMade as Record<string, string>)[id], id).toBeTruthy();
+      expect((english.readyMade as Record<string, string>)[id]).toBe(input.name);
+    }
+  });
+
   it("names only fields that exist", async () => {
     const { scoped } = setup();
     for (const { input } of READY_MADE_REPORTS) {
-      const known = (await scoped.getModule(input.module)).fields.map((field) => field.apiName);
-      expect(known, input.name).toEqual(
-        expect.arrayContaining([
-          ...input.columns,
-          ...input.grouping.map((group) => group.field),
-          ...(input.sort ? [input.sort.field] : []),
-        ]),
-      );
+      for (const { module, field } of reportFieldNames(input)) {
+        const known = (await scoped.getModule(module)).fields.map((item) => item.apiName);
+        expect(known, input.name).toContain(field);
+      }
     }
   });
 });

@@ -7,6 +7,7 @@ import type {
   DashboardUserState,
 } from "@crm/core/dashboards";
 import type { DefinitionResult } from "@crm/core/definitions";
+import { reportModules } from "@crm/core/definitions/report-relations";
 import { getPersistentDashboardPort } from "@crm/core/definitions/runtime";
 import { compareText } from "@crm/core/text";
 import { permissionAllows } from "@/lib/access/route-permission";
@@ -114,6 +115,7 @@ async function computeOptions(
     timeZone: format.timeZone,
     ownerNames,
     period,
+    userId: ctx.userId,
     canViewModule: access.canViewModule,
     async report(id) {
       const found = await (await definitionPorts()).reports.get(ctx, id);
@@ -160,7 +162,7 @@ export async function reportSources(ctx: OrgContext): Promise<ReportSourceOption
   const access = await dashboardAccess(ctx);
   if (!access.canUseReports) return [];
   return unwrap(await (await definitionPorts()).reports.list(ctx))
-    .filter((report) => access.canViewModule(report.module))
+    .filter((report) => reportModules(report).every(access.canViewModule))
     .map(({ id, name, module }) => ({ id, name, module }))
     .sort((a, b) => compareText(a.name, b.name));
 }

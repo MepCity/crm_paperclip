@@ -89,7 +89,11 @@ export function ReportResultScreen({
           setMessage({ error: true, text: t("reports.exportTooLarge", { count }) });
           return;
         }
-        const words = { recordCount: t("reports.recordCount"), total: t("reports.total") };
+        const words = {
+          recordCount: t(value.relations.length ? "reports.rowCount" : "reports.recordCount"),
+          subtotal: t("reports.subtotal"),
+          total: t("reports.grandTotal"),
+        };
         download(exportFile(name, fileFormat, exportRows(value, presenter, layout, words), format));
         if (value.rows.length < value.rowCount) {
           const count = formatNumber(value.rows.length, format);
@@ -191,7 +195,11 @@ export function ReportResultScreen({
         </p>
       )}
       <div className="flex items-center justify-between gap-3 px-3 py-3">
-        <p>{t("reports.records", { count: formatNumber(result.rowCount, format) })}</p>
+        <p>
+          {t(result.relations.length ? "reports.rows" : "reports.records", {
+            count: formatNumber(result.rowCount, format),
+          })}
+        </p>
         {result.groups.length > 0 && (
           <button
             type="button"

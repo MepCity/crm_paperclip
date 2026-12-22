@@ -26,6 +26,15 @@ async function passes(check: Promise<void>): Promise<boolean> {
   }
 }
 
+const definitionError = (error: unknown) =>
+  error instanceof ForbiddenError
+    ? "forbidden"
+    : error && typeof error === "object" && "definitionCode" in error
+      ? error.definitionCode === "validation"
+        ? "validation"
+        : "unavailable"
+      : "unavailable";
+
 export async function saveReport(
   orgSlug: string,
   input: ReportInput,
@@ -36,6 +45,12 @@ export async function saveReport(
     return forbidden;
   try {
     const { reports } = await definitionPorts();
+    const { mayStoreReport } = await import("./reports");
+    const { validateReportDefinition } = await import("@crm/core/definitions");
+    // The rules below read the input, so its shape comes first.
+    const valid = await validateReportDefinition(definitionMetadata(), ctx, input);
+    if (!(await mayStoreReport(ctx, valid, "id" in options ? options.id : undefined)))
+      return forbidden;
     return "id" in options
       ? await reports.update(
           ctx,
@@ -43,8 +58,8 @@ export async function saveReport(
           { expectedRevision: options.expectedRevision },
         )
       : await reports.create(ctx, input, options);
-  } catch {
-    return { ok: false, error: { code: "unavailable" } };
+  } catch (error) {
+    return { ok: false, error: { code: definitionError(error) } };
   }
 }
 
@@ -81,14 +96,17 @@ export async function reportFields(orgSlug: string, module: string) {
   try {
     const { getRecordService } = await import("@/lib/records");
     const { listMembers } = await import("@crm/core");
-    const [metadata, members] = await Promise.all([
+    const { reportRelations } = await import("./reports");
+    const [metadata, members, relations] = await Promise.all([
       getRecordService(ctx).getModule(module),
       listMembers(ctx),
+      reportRelations(ctx, module),
     ]);
     return {
       ok: true as const,
       value: {
         fields: metadata.fields,
+        relations,
         users: members.map((member) => ({ id: member.userId, name: member.name })),
       },
     };
@@ -121,9 +139,7 @@ export async function runReport(
     const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
     return { ok: true as const, value: await runReportInput(ctx, validated) };
   } catch (error) {
-    const code =
-      error && typeof error === "object" && "definitionCode" in error ? error.definitionCode : null;
-    return { ok: false, error: { code: code === "validation" ? "validation" : "unavailable" } };
+    return { ok: false, error: { code: definitionError(error) } };
   }
 }
 
@@ -247,7 +263,7 @@ export async function cloneReport(
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
     async (ctx, reports) => {
       const { isCloneable, READY_MADE_REPORTS } = await import("@/modules/reports/ready-made");
-      const { reportAccess } = await import("./reports");
+      const { mayStoreReport } = await import("./reports");
       const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
       if (readyMade && !isCloneable(readyMade)) return { ok: false, error: { code: "validation" } };
       let source: ReportInput;
@@ -257,9 +273,13 @@ export async function cloneReport(
         if (!found.ok) return found;
         source = found.value;
       }
-      if (!(await reportAccess(ctx)).canViewModule(source.module)) return forbidden;
       const { description, module, columns, criteria, grouping, aggregates, sort, folder } = source;
-      const copy = { description, module, columns, criteria, grouping, aggregates, sort, folder };
+      const { related } = source;
+      const copy = {
+        ...{ description, module, columns, criteria, grouping, aggregates, sort, folder },
+        ...(related ? { related } : {}),
+      };
+      if (!(await mayStoreReport(ctx, { ...copy, name }, id))) return forbidden;
       // "Name (copy)", then "Name (copy) 2", … until one is free.
       for (let count = 1; ; count++) {
         const suffix = count === 1 ? "" : ` ${count}`;
