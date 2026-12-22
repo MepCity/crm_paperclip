@@ -7,14 +7,39 @@ export type DefinitionCode = "validation" | "forbidden" | "not_found" | "conflic
 export type DefinitionResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: { code: DefinitionCode } };
+export type ReportDirection = "asc" | "desc";
+export const REPORT_DATE_UNITS = ["day", "week", "month", "quarter", "year"] as const;
+export type ReportDateUnit = (typeof REPORT_DATE_UNITS)[number];
+export interface ReportGroup {
+  field: string;
+  direction: ReportDirection;
+  /** Set exactly for date and date-time fields. */
+  unit?: ReportDateUnit;
+}
+export const REPORT_AGGREGATES = ["sum", "average", "min", "max"] as const;
+export type ReportAggregateFunction = (typeof REPORT_AGGREGATES)[number];
+export interface ReportAggregate {
+  field: string;
+  function: ReportAggregateFunction;
+}
+export interface ReportSort {
+  field: string;
+  direction: ReportDirection;
+}
+export const MAX_REPORT_GROUPS = 3;
 export interface ReportInput {
   name: string;
   description: string;
   module: string;
   columns: readonly string[];
   criteria: Criteria | null;
-  /** Grouping and aggregates are deliberately unsupported by this adapter. */
-  grouping: null;
+  /** Outermost level first; empty for a plain list. */
+  grouping: readonly ReportGroup[];
+  /** Summaries of number columns, per group and for the whole report. */
+  aggregates: readonly ReportAggregate[];
+  sort: ReportSort | null;
+  /** Free text; an empty string means no folder. */
+  folder: string;
 }
 export interface ReportDefinition extends ReportInput {
   id: string;
@@ -23,6 +48,12 @@ export interface ReportDefinition extends ReportInput {
   updatedBy: string;
   createdAt: string;
   updatedAt: string;
+}
+/** What one user did with a report, ready-made ones included. */
+export interface ReportUserState {
+  reportId: string;
+  favorite: boolean;
+  viewedAt: string | null;
 }
 export interface OrganizationAddress {
   id: string;
@@ -48,6 +79,18 @@ export interface ReportDefinitionPort {
     input: ReportInput & { id: string },
     options: { expectedRevision: number },
   ): Promise<DefinitionResult<ReportDefinition>>;
+  /** Deleted reports the actor may restore. */
+  listDeleted(ctx: OrgContext): Promise<DefinitionResult<readonly ReportDefinition[]>>;
+  remove(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
+  restore(ctx: OrgContext, id: string): Promise<DefinitionResult<ReportDefinition>>;
+  /** The actor's own favourites and last views. */
+  states(ctx: OrgContext): Promise<DefinitionResult<readonly ReportUserState[]>>;
+  setFavorite(
+    ctx: OrgContext,
+    reportId: string,
+    favorite: boolean,
+  ): Promise<DefinitionResult<null>>;
+  markViewed(ctx: OrgContext, reportId: string): Promise<DefinitionResult<null>>;
 }
 /** Writable extension; the existing workflow read projection remains read-only. */
 export interface AssignmentDefinitionPort extends AutomationPort {
@@ -93,6 +136,14 @@ export interface DefinitionRepository {
     input: ReportInput & { id: string },
     revision: number,
   ): Promise<ReportDefinition>;
+  listDeletedReports(ctx: OrgContext): Promise<readonly ReportDefinition[]>;
+  setReportDeleted(ctx: OrgContext, id: string, deleted: boolean): Promise<ReportDefinition>;
+  reportStates(ctx: OrgContext): Promise<readonly ReportUserState[]>;
+  setReportState(
+    ctx: OrgContext,
+    reportId: string,
+    change: { favorite: boolean } | { viewed: true },
+  ): Promise<void>;
 }
 export interface DefinitionDependencies {
   repository: DefinitionRepository;

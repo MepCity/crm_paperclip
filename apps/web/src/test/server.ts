@@ -20,7 +20,7 @@ export function stubServer(routes: Record<string, ServerHandler> = {}) {
     userId: "user-1",
     role: "admin",
   };
-  const records = createFixtureRecordService(context);
+  const records = createFixtureRecordService(context, { system: true });
   const deps = { records } as unknown as OperationDeps;
   const calls: ServerCall[] = [];
   const answer = async (call: ServerCall) => {

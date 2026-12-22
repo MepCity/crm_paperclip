@@ -1,0 +1,208 @@
+import type { ReportAggregateFunction, ReportDateUnit } from "@crm/core/definitions";
+import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
+import type { ReportGrouping, ReportGroupNode } from "./port";
+
+export interface EngineInput {
+  records: readonly RecordData[];
+  grouping: readonly (ReportGrouping & { direction: "asc" | "desc" })[];
+  aggregates: readonly { field: FieldDefinition; function: ReportAggregateFunction }[];
+  sort: { field: FieldDefinition; direction: "asc" | "desc" } | null;
+  ownerNames: Readonly<Record<string, string>>;
+  timeZone: string;
+}
+
+const isEmpty = (value: FieldValue | undefined) =>
+  value === null ||
+  value === undefined ||
+  value === "" ||
+  (Array.isArray(value) && value.length === 0);
+
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+/** The calendar day of a stored date or date-time in the report's time zone. */
+export function localDay(value: string, timeZone: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return null;
+  let format = dayFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    dayFormats.set(timeZone, format);
+  }
+  return format.format(time);
+}
+
+/** First day of the period, so that keys also sort by time. */
+export function periodStart(day: string, unit: ReportDateUnit): string {
+  const [year = "", month = ""] = day.split("-");
+  if (unit === "year") return `${year}-01-01`;
+  if (unit === "month") return `${year}-${month}-01`;
+  if (unit === "quarter")
+    return `${year}-${String(Math.floor((Number(month) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
+  if (unit === "week") {
+    const date = new Date(`${day}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+    return date.toISOString().slice(0, 10);
+  }
+  return day;
+}
+
+type Reference = { id?: unknown; name?: unknown; module?: unknown };
+const reference = (value: FieldValue): Reference | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Reference)
+    : null;
+
+/** Identity of a group: two accounts with the same name stay two groups. */
+function groupKey(
+  group: ReportGrouping,
+  value: FieldValue | undefined,
+  timeZone: string,
+): { key: string | null; value: FieldValue } {
+  if (isEmpty(value)) return { key: null, value: null };
+  const present = value as FieldValue;
+  if (group.unit) {
+    const day = localDay(String(present), timeZone);
+    if (!day) return { key: null, value: null };
+    const start = periodStart(day, group.unit);
+    return { key: start, value: start };
+  }
+  const target = reference(present);
+  if (target) {
+    if (typeof target.id !== "string") return { key: null, value: null };
+    return { key: `${String(target.module ?? "")}:${target.id}`, value: present };
+  }
+  return {
+    key: Array.isArray(present) ? JSON.stringify(present) : String(present),
+    value: present,
+  };
+}
+
+const collator = new Intl.Collator("tr", { numeric: true, sensitivity: "variant" });
+/** Order of two present values as people read them: picklists keep their configured order. */
+function compare(
+  field: FieldDefinition,
+  a: FieldValue,
+  b: FieldValue,
+  ownerNames: Readonly<Record<string, string>>,
+): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
+  if (field.dataType === "datetime") return Date.parse(String(a)) - Date.parse(String(b));
+  if (field.dataType === "picklist" && field.picklist) {
+    const place = (value: FieldValue) => {
+      const index = field.picklist?.findIndex((option) => option.storedValue === value) ?? -1;
+      return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    const order = place(a) - place(b);
+    if (order) return order;
+  }
+  const text = (value: FieldValue) => {
+    if (field.dataType === "ownerlookup") return ownerNames[String(value)] ?? String(value);
+    const target = reference(value);
+    if (target) return String(target.name ?? target.id ?? "");
+    return Array.isArray(value) ? value.map(String).join(", ") : String(value);
+  };
+  return collator.compare(text(a), text(b));
+}
+
+function numberOf(value: FieldValue | undefined): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && /^-?\d{1,15}$/.test(value)) return Number(value);
+  return null;
+}
+const decimals = (value: number) => {
+  const text = String(value);
+  return text.includes("e") ? 10 : (text.split(".")[1]?.length ?? 0);
+};
+
+/** Null when no record has a value: "nothing entered" is not zero. */
+export function aggregate(
+  values: readonly (FieldValue | undefined)[],
+  method: ReportAggregateFunction,
+): number | null {
+  const numbers = values.map(numberOf).filter((value): value is number => value !== null);
+  if (numbers.length === 0) return null;
+  if (method === "min") return numbers.reduce((a, b) => Math.min(a, b));
+  if (method === "max") return numbers.reduce((a, b) => Math.max(a, b));
+  // Rounded to the finest value entered, so 0.1 + 0.2 stays 0.3.
+  const places = numbers.reduce((most, value) => Math.max(most, decimals(value)), 0);
+  const sum = Number(numbers.reduce((a, b) => a + b, 0).toFixed(Math.min(places, 10)));
+  return method === "sum" ? sum : sum / numbers.length;
+}
+
+/** Orders the records, forms the groups and adds up. Every record lands in exactly one group. */
+export function computeReport(input: EngineInput): {
+  records: readonly RecordData[];
+  groups: readonly ReportGroupNode[];
+  totals: readonly (number | null)[];
+} {
+  const { grouping, aggregates, sort, ownerNames, timeZone } = input;
+  const entries = input.records.map((record, index) => ({
+    record,
+    index,
+    keys: grouping.map((group) => groupKey(group, record.fields[group.field.apiName], timeZone)),
+  }));
+  entries.sort((a, b) => {
+    for (const [level, group] of grouping.entries()) {
+      const left = a.keys[level] as (typeof a.keys)[number];
+      const right = b.keys[level] as (typeof b.keys)[number];
+      if (left.key === right.key) continue;
+      // Records without a value come last in either direction.
+      if (left.key === null) return 1;
+      if (right.key === null) return -1;
+      const order = group.unit
+        ? left.key < right.key
+          ? -1
+          : 1
+        : compare(group.field, left.value, right.value, ownerNames) ||
+          (left.key < right.key ? -1 : 1);
+      return group.direction === "asc" ? order : -order;
+    }
+    if (sort) {
+      const left = a.record.fields[sort.field.apiName];
+      const right = b.record.fields[sort.field.apiName];
+      if (isEmpty(left) !== isEmpty(right)) return isEmpty(left) ? 1 : -1;
+      if (!isEmpty(left)) {
+        const order = compare(sort.field, left as FieldValue, right as FieldValue, ownerNames);
+        if (order) return sort.direction === "asc" ? order : -order;
+      }
+    }
+    return a.index - b.index;
+  });
+  const summarize = (start: number, end: number) =>
+    aggregates.map((item) =>
+      aggregate(
+        entries.slice(start, end).map((entry) => entry.record.fields[item.field.apiName]),
+        item.function,
+      ),
+    );
+  const build = (level: number, from: number, to: number): ReportGroupNode[] => {
+    if (level >= grouping.length) return [];
+    const nodes: ReportGroupNode[] = [];
+    for (let start = from; start < to; ) {
+      const head = (entries[start] as (typeof entries)[number]).keys[level];
+      let end = start + 1;
+      while (end < to && entries[end]?.keys[level]?.key === head?.key) end += 1;
+      nodes.push({
+        key: head?.key ?? null,
+        value: head?.value ?? null,
+        start,
+        count: end - start,
+        aggregates: summarize(start, end),
+        groups: build(level + 1, start, end),
+      });
+      start = end;
+    }
+    return nodes;
+  };
+  return {
+    records: entries.map((entry) => entry.record),
+    groups: build(0, 0, entries.length),
+    totals: summarize(0, entries.length),
+  };
+}

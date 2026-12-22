@@ -1,0 +1,226 @@
+"use client";
+
+import { formatNumber } from "@crm/core/format";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Icons } from "@/components/ui/icon";
+import { Link } from "@/components/ui/link";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
+import type { ReportListItem, ReportResult } from "./port";
+import {
+  download,
+  type ExportFormat,
+  type ExportLayout,
+  exportFile,
+  exportRows,
+  SHOWN_EXPORT_ROWS,
+} from "./present";
+import { type ReportItemActions, reportErrorKey } from "./report-actions";
+import { reportPath, reportTitle } from "./report-paths";
+import { ReportTable, useReportPresenter } from "./report-table";
+import { relativeUpdate } from "./updated";
+
+export function ReportResultScreen({
+  orgSlug,
+  initialResult,
+  item,
+  canExport,
+  actions,
+}: {
+  orgSlug: string;
+  initialResult: ReportResult;
+  item: ReportListItem;
+  canExport: boolean;
+  actions: ReportItemActions;
+}) {
+  const t = useUiTranslations();
+  const format = useFormat();
+  const [result, setResult] = useState(initialResult);
+  const [now, setNow] = useState(() => Date.parse(initialResult.updatedAt));
+  const [details, setDetails] = useState(true);
+  const [favorite, setFavorite] = useState(item.favorite);
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const presenter = useReportPresenter(result);
+  const name = reportTitle(item, t);
+  const edit = `${reportPath(orgSlug, item.id)}/edit`;
+
+  useEffect(() => {
+    // "Recently viewed" is a convenience: a failure must not disturb the report.
+    actions.viewed(item.id).catch(() => undefined);
+  }, [actions, item.id]);
+
+  /** Runs one action at a time and shows why it failed. */
+  async function perform<T>(
+    work: () => Promise<{ ok: true; value: T } | { ok: false; error: { code: string } }>,
+    done: (value: T) => void,
+  ) {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const outcome = await work();
+      if (outcome.ok) done(outcome.value);
+      else setMessage({ error: true, text: t(reportErrorKey(outcome.error.code)) });
+    } catch {
+      setMessage({ error: true, text: t("reports.actionError") });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const refresh = () =>
+    perform(
+      () => actions.refresh(item.id),
+      (value) => {
+        setResult(value);
+        setNow(Date.now());
+      },
+    );
+  const save = (fileFormat: ExportFormat, layout: ExportLayout) =>
+    perform(
+      () => actions.export(item.id),
+      (value) => {
+        if (layout === "shown" && value.rowCount > SHOWN_EXPORT_ROWS) {
+          const count = formatNumber(SHOWN_EXPORT_ROWS, format);
+          setMessage({ error: true, text: t("reports.exportTooLarge", { count }) });
+          return;
+        }
+        const words = { recordCount: t("reports.recordCount"), total: t("reports.total") };
+        download(exportFile(name, fileFormat, exportRows(value, presenter, layout, words)));
+        if (value.rows.length < value.rowCount) {
+          const count = formatNumber(value.rows.length, format);
+          setMessage({ error: false, text: t("reports.exportCut", { count }) });
+        }
+      },
+    );
+  const exports = [
+    ["xlsx", "shown", "reports.exportXlsx"],
+    ["csv", "shown", "reports.exportCsv"],
+    ["xlsx", "details", "reports.exportXlsxDetails"],
+    ["csv", "details", "reports.exportCsvDetails"],
+  ] as const;
+
+  return (
+    <section
+      aria-label={t("modules.reports.reportDetail")}
+      className="min-h-full bg-bg text-md text-text"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-surface px-3 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href={reportPath(orgSlug)} aria-label={t("modules.reports.backToReports")}>
+            <Icons.arrowLeft className="size-4" aria-hidden />
+          </Link>
+          <Button
+            variant="icon"
+            aria-pressed={favorite}
+            aria-label={t(favorite ? "reports.removeFavorite" : "reports.addFavorite", { name })}
+            onPress={() =>
+              void perform(
+                () => actions.favorite(item.id, !favorite),
+                () => setFavorite(!favorite),
+              )
+            }
+          >
+            <span aria-hidden>{favorite ? "★" : "☆"}</span>
+          </Button>
+          <h1 className="truncate text-xl font-semibold">{name}</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button
+            variant="icon"
+            aria-label={t("modules.reports.refreshReport")}
+            isDisabled={busy}
+            onPress={() => void refresh()}
+          >
+            <Icons.refresh className="size-4" aria-hidden />
+          </Button>
+          <span className="text-text-muted">{relativeUpdate(result.updatedAt, now, t)}</span>
+          {canExport && (
+            <MenuTrigger>
+              <Button variant="secondary" isDisabled={busy}>
+                {t("reports.export")} <Icons.chevronDown className="size-4" aria-hidden />
+              </Button>
+              <Menu>
+                {exports.map(([fileFormat, layout, label]) => (
+                  <MenuItem key={label} onAction={() => void save(fileFormat, layout)}>
+                    {t(label)}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </MenuTrigger>
+          )}
+          {item.canClone && (
+            <Button
+              variant="secondary"
+              isDisabled={busy}
+              onPress={() =>
+                void perform(
+                  () => actions.clone(item.id, t("reports.cloneName", { name })),
+                  (copy) => window.location.assign(reportPath(orgSlug, copy.id)),
+                )
+              }
+            >
+              {t("reports.clone")}
+            </Button>
+          )}
+          {item.canManage && (
+            <>
+              <Button variant="secondary" isDisabled={busy} onPress={() => setDeleting(true)}>
+                {t("reports.delete")}
+              </Button>
+              <Link
+                href={edit}
+                className="inline-flex h-8 items-center rounded border border-border bg-surface px-3 text-text"
+              >
+                {t("reports.edit")}
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
+      {message && (
+        <p
+          role={message.error ? "alert" : "status"}
+          className={`px-3 pt-3 ${message.error ? "text-danger" : ""}`}
+        >
+          {message.text}
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-3 px-3 py-3">
+        <p>{t("reports.records", { count: formatNumber(result.rowCount, format) })}</p>
+        {result.groups.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={details}
+            onClick={() => setDetails((shown) => !shown)}
+            className="cursor-pointer px-1 text-text underline decoration-dashed underline-offset-4"
+          >
+            {t(details ? "reports.hideDetails" : "reports.showDetails")}
+          </button>
+        )}
+      </div>
+      <ReportTable result={result} details={details} />
+      <ConfirmDialog
+        isOpen={deleting}
+        onOpenChange={setDeleting}
+        title={t("reports.deleteTitle")}
+        message={t("reports.deleteText", { name })}
+        confirmLabel={t("reports.delete")}
+        cancelLabel={t("common.actions.cancel")}
+        tone="danger"
+        busy={busy}
+        onConfirm={() => {
+          setDeleting(false);
+          void perform(
+            () => actions.remove(item.id),
+            () => window.location.assign(reportPath(orgSlug)),
+          );
+        }}
+      />
+    </section>
+  );
+}

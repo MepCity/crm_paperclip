@@ -1,11 +1,14 @@
+import { ForbiddenError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { PageTitle } from "@/components/shell/page-title";
-import { requireActionPermission } from "@/lib/access/action-guard";
+import { getUiTranslations } from "@/i18n/request";
 import { canViewFeature } from "@/lib/access/settings-gate";
-import { persistentReportsPort } from "@/lib/definitions/reports";
+import { reportItemActions } from "@/lib/definitions/bound-actions";
+import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
 import { requireOrgContext } from "@/lib/session";
-import { ReportDetailScreen } from "@/modules/reports/report-detail-screen";
+import { reportTitle } from "@/modules/reports/report-paths";
+import { ReportResultScreen } from "@/modules/reports/report-result-screen";
 
 export const metadata = { title: "Report" };
 
@@ -17,33 +20,25 @@ export default async function ReportPage({
   const { orgSlug, reportId } = await params;
   const ctx = await requireOrgContext(orgSlug);
   if (!(await canViewFeature(ctx, "reports"))) return <AccessDenied />;
-  const port = await persistentReportsPort(ctx);
-  const report = await port.getReport(reportId);
-  if (!report) notFound();
-
-  async function getReport(id: string) {
-    "use server";
-    const innerCtx = await requireOrgContext(orgSlug);
-    await requireActionPermission(innerCtx, { feature: "reports", action: "view" });
-    return (await persistentReportsPort(innerCtx)).getReport(id);
+  let result: Awaited<ReturnType<typeof runStoredReport>>;
+  try {
+    result = await runStoredReport(ctx, reportId);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return <AccessDenied />;
+    throw error;
   }
-
-  async function listReports() {
-    "use server";
-    const innerCtx = await requireOrgContext(orgSlug);
-    await requireActionPermission(innerCtx, { feature: "reports", action: "view" });
-    return (await persistentReportsPort(innerCtx)).listReports();
-  }
-
+  const item = (await listReportItems(ctx)).find((row) => row.id === reportId && !row.deleted);
+  if (!result || !item) notFound();
+  const [access, t] = await Promise.all([reportAccess(ctx), getUiTranslations()]);
   return (
     <>
-      <PageTitle title={report.name} />
-      <ReportDetailScreen
+      <PageTitle title={reportTitle(item, t)} />
+      <ReportResultScreen
         orgSlug={orgSlug}
-        reportId={reportId}
-        initialReport={report}
-        editable={!reportId.startsWith("sample-report-")}
-        port={{ getReport, listReports }}
+        initialResult={result}
+        item={item}
+        canExport={access.canExport}
+        actions={reportItemActions(orgSlug)}
       />
     </>
   );

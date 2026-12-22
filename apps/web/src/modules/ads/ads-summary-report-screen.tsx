@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import type { ReportDetail, ReportsPort } from "@/modules/reports/port";
+import type { TextReport, TextReportPort } from "@/modules/reports/port";
 import { ReportDetailScreen } from "@/modules/reports/report-detail-screen";
 import { fetchAdsSummary } from "./api";
 
@@ -24,7 +24,7 @@ const amountFormat = new Intl.NumberFormat("en-US", {
 });
 
 /** Turns the aggregated summary into the generic report table (one row per keyword bucket + total). */
-export function summaryToReport(summary: AdsSummary, t: Translate, now = new Date()): ReportDetail {
+export function summaryToReport(summary: AdsSummary, t: Translate, now = new Date()): TextReport {
   const rows = summary.rows.map((row) => [
     [
       row.campaignName ?? t("modules.adsSummary.noCampaign"),
@@ -47,10 +47,6 @@ export function summaryToReport(summary: AdsSummary, t: Translate, now = new Dat
   return {
     id: ADS_SUMMARY_REPORT_ID,
     name: t("modules.adsSummary.title"),
-    description: null,
-    folder: t("modules.adsSummary.folder"),
-    lastAccessedDate: null,
-    createdBy: null,
     headings: [
       t("modules.adsSummary.columns.path"),
       t("modules.adsSummary.columns.leads"),
@@ -80,7 +76,7 @@ export function AdsSummaryReportScreen({
   deps.current = { orgSlug, load, t };
 
   // A new port only per applied range: that is what makes the report screen reload.
-  const port = useMemo<ReportsPort>(
+  const port = useMemo<TextReportPort>(
     () => ({
       async getReport() {
         const current = deps.current;
@@ -89,9 +85,6 @@ export function AdsSummaryReportScreen({
           : fetchAdsSummary(current.orgSlug, applied));
         setEmpty(summary.rows.length === 0);
         return summaryToReport(summary, current.t);
-      },
-      async listReports() {
-        return [];
       },
     }),
     [applied],
