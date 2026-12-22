@@ -7,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Tab, TabList, Tabs } from "@/components/ui/tabs";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 
@@ -59,9 +60,9 @@ export interface ActivityRelationPanelProps {
 }
 
 const ACTIVITY_ROWS: { kind: ActivityRelationKind; label: string }[] = [
-  { kind: "tasks", label: "Tasks" },
-  { kind: "meetings", label: "Meetings" },
-  { kind: "calls", label: "Calls" },
+  { kind: "tasks", label: english.metadata.modules.Tasks.plural },
+  { kind: "meetings", label: english.metadata.modules.Meetings.plural },
+  { kind: "calls", label: english.metadata.modules.Calls.plural },
 ];
 
 function SectionHeader({
@@ -140,12 +141,12 @@ export function ActivityRelationPanel({
 
   return (
     <aside
-      aria-label="Related information"
+      aria-label={t("recordUi.detail.relatedInformation")}
       data-activity-relation-panel
       className="flex flex-col gap-4 bg-surface px-2.5 pb-4 pt-[15px]"
     >
       <Select
-        label="Related person"
+        label={t("recordUi.detail.relatedPerson")}
         hideLabel
         items={persons}
         selectedKey={selectedPersonId}
@@ -161,7 +162,7 @@ export function ActivityRelationPanel({
       </Select>
 
       <Tabs selectedKey="info">
-        <TabList aria-label="Panel tabs">
+        <TabList aria-label={t("recordUi.detail.panelTabs")}>
           <Tab id="info">{t("records.chrome.info")}</Tab>
           <Tab id="conversations" laterModule="M10">
             {t("records.chrome.conversations")}
@@ -171,7 +172,10 @@ export function ActivityRelationPanel({
 
       {person ? (
         <>
-          <section aria-label="Person summary" className="flex flex-col gap-2 text-md">
+          <section
+            aria-label={t("recordUi.detail.personSummary")}
+            className="flex flex-col gap-2 text-md"
+          >
             <div className="flex gap-3">
               <div
                 data-contact-portrait
@@ -229,14 +233,22 @@ export function ActivityRelationPanel({
               <p className="flex items-center gap-2 text-text">
                 <Icons.phone className="size-3.5 text-text-muted" aria-hidden />
                 <span>{person.phone}</span>
-                <CallButton phone={person.phone} label="Call phone" onCall={onCall} />
+                <CallButton
+                  phone={person.phone}
+                  label={t("recordUi.detail.callPhone")}
+                  onCall={onCall}
+                />
               </p>
             ) : null}
             {person.mobile ? (
               <p className="flex items-center gap-2 text-text">
                 <Icons.phone className="size-3.5 text-text-muted" aria-hidden />
                 <span>{person.mobile}</span>
-                <CallButton phone={person.mobile} label="Call mobile" onCall={onCall} />
+                <CallButton
+                  phone={person.mobile}
+                  label={t("recordUi.detail.callMobile")}
+                  onCall={onCall}
+                />
               </p>
             ) : null}
             <div className="flex justify-end">
@@ -250,7 +262,7 @@ export function ActivityRelationPanel({
             </div>
           </section>
 
-          <section aria-label="Deal Summary" className="flex flex-col gap-2">
+          <section aria-label={t("records.chrome.dealSummary")} className="flex flex-col gap-2">
             <SectionHeader
               title={t("records.chrome.dealSummary")}
               actionLabel={t("records.chrome.new")}
@@ -278,7 +290,10 @@ export function ActivityRelationPanel({
         </>
       ) : null}
 
-      <section aria-label="Open Activities" className="flex flex-col gap-2">
+      <section
+        aria-label={t("metadata.relatedLists.openActivities")}
+        className="flex flex-col gap-2"
+      >
         <SectionHeader
           title={t("metadata.relatedLists.openActivities")}
           actionLabel={t("records.chrome.new")}

@@ -3,6 +3,7 @@
 import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import "./detail-cards.css";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { DetailFieldRow } from "./detail-field-row";
 
 export type BusinessCardField = {
@@ -20,8 +21,12 @@ export interface BusinessCardProps {
 }
 
 export function BusinessCard({ fields, ownerNames, format }: BusinessCardProps) {
+  const t = useUiTranslations();
   return (
-    <section className="detail-card detail-business-card" aria-label="Business card">
+    <section
+      className="detail-card detail-business-card"
+      aria-label={t("recordUi.detail.businessCard")}
+    >
       {fields.map(({ field, value, callAction, suffix, valueSuffix }) => (
         <DetailFieldRow
           key={field.apiName}

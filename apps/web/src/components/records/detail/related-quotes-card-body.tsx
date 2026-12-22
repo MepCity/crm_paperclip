@@ -8,6 +8,7 @@ import { Link } from "@/components/ui/link";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useModule, useRecordList, useUserNames, useUsers, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
 
@@ -68,7 +69,7 @@ export function RelatedQuotesCardBody({
   if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading || usersQuery.isLoading) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        Loading...
+        <UiText k="records.utilities.loading" />
       </div>
     );
   }
@@ -143,7 +144,7 @@ export function RelatedQuotesCardBody({
             disabled={page === 1}
             onClick={() => setPage(page - 1)}
           >
-            Previous
+            <UiText k="records.list.previous" />
           </button>
           <button
             type="button"
@@ -151,7 +152,7 @@ export function RelatedQuotesCardBody({
             disabled={!list.data?.moreRecords}
             onClick={() => setPage(page + 1)}
           >
-            Next
+            <UiText k="records.list.next" />
           </button>
         </div>
       ) : null}

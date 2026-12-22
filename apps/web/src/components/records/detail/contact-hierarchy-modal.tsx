@@ -22,6 +22,7 @@ import {
   type HierarchyTree,
 } from "./contact-hierarchy-tree";
 import "./contact-hierarchy-modal.css";
+import { UiText } from "@/lib/records/ui-text";
 
 const MAX_PAGES = 5;
 const PAGE_SIZE = 100;
@@ -261,7 +262,7 @@ export function ContactHierarchyModal({
               ref={closeButtonRef}
               variant="icon"
               size="compact"
-              aria-label="Close Modal"
+              aria-label={t("common.customViews.closeModal")}
               onPress={onClose}
               className="text-text-muted hover:text-text"
             >
@@ -271,7 +272,7 @@ export function ContactHierarchyModal({
 
           {isLoading ? (
             <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-              Loading...
+              <UiText k="records.utilities.loading" />
             </div>
           ) : isError ? (
             <RelatedRecordsListError />

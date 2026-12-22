@@ -13,8 +13,10 @@ import { RelatedRecordsListError } from "@/components/records/detail/related-rec
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useRecordList, useViews } from "@/lib/api/client/hooks";
+import { UiText } from "@/lib/records/ui-text";
 import { openActivityCreate } from "@/modules/activity-add-new";
 
 const LIST_PAGE_SIZE = 100;
@@ -42,6 +44,7 @@ export function CampaignMembersCardBody({
   recordPath,
   orgSlug = "",
 }: CampaignMembersCardBodyProps) {
+  const t = useUiTranslations();
   const recordLabel = useRecordLabel();
   const router = useRouter();
   const filter = useMemo<Criteria>(
@@ -114,7 +117,7 @@ export function CampaignMembersCardBody({
   if (membersQuery.isLoading || (hasTargets && (targetViews.isLoading || targetsQuery.isLoading))) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        Loading...
+        <UiText k="records.utilities.loading" />
       </div>
     );
   }
@@ -139,9 +142,9 @@ export function CampaignMembersCardBody({
         <thead>
           <tr className="border-b border-panel-border text-left text-text-muted">
             <th className="px-2 py-2 font-semibold">{nameColumnHeader}</th>
-            <th className="px-2 py-2 font-semibold">Member Status</th>
-            <th className="px-2 py-2 font-semibold">Email</th>
-            <th className="px-2 py-2 font-semibold">Phone</th>
+            <th className="px-2 py-2 font-semibold">{t("records.utilities.memberStatus")}</th>
+            <th className="px-2 py-2 font-semibold">{t("recordUi.common.email")}</th>
+            <th className="px-2 py-2 font-semibold">{t("recordUi.common.phone")}</th>
           </tr>
         </thead>
         <tbody>
@@ -195,7 +198,7 @@ export function CampaignMembersCardBody({
                       <Button
                         variant="icon"
                         size="compact"
-                        aria-label="Call"
+                        aria-label={t("recordUi.common.call")}
                         onPress={() =>
                           targetRecord &&
                           openActivityCreate(

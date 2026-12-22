@@ -10,6 +10,7 @@ import { validateRecordForm } from "../form/form-validation";
 import { useDayOnly } from "./all-day-context";
 import { useInlineEdit } from "./inline-edit-context";
 import "./inline-field-editor.css";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface InlineFieldEditorProps {
   field: FieldDefinition;
@@ -36,6 +37,7 @@ export function InlineFieldEditor({
   autoFocus = true,
   lookupOwnerNames,
 }: InlineFieldEditorProps) {
+  const t = useUiTranslations();
   const inline = useInlineEdit();
   const effectiveOwnerNames =
     lookupOwnerNames ??
@@ -163,7 +165,7 @@ export function InlineFieldEditor({
         <button
           type="button"
           className="detail-inline-save"
-          aria-label="Save"
+          aria-label={t("common.actions.save")}
           disabled={busy}
           onClick={() => void save()}
         >
@@ -172,7 +174,7 @@ export function InlineFieldEditor({
         <button
           type="button"
           className="detail-inline-cancel"
-          aria-label="Cancel"
+          aria-label={t("common.actions.cancel")}
           disabled={busy}
           onClick={onCancel}
         >

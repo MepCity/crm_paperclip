@@ -255,7 +255,8 @@
   },
   "common": {
     "call": "Call",
-    "phone": "Phone"
+    "phone": "Phone",
+    "email": "Email"
   },
   "form": {
     "coordinates": "Coordinates",
@@ -308,5 +309,26 @@
     "nextPage": "Next {module} page",
     "recordsTable": "{module} records table",
     "manageColumns": "Manage {module} columns"
+  },
+  "detail": {
+    "detailsCard": "Details card",
+    "businessCard": "Business card",
+    "footer": "Record Management Section",
+    "loadRecordsFailed": "Unable to load records.",
+    "contactsSummary": "Contacts summary",
+    "relatedInformation": "Related information",
+    "relatedPerson": "Related person",
+    "panelTabs": "Panel tabs",
+    "personSummary": "Person summary",
+    "callPhone": "Call phone",
+    "callMobile": "Call mobile",
+    "verifyDetails": "Verify Details"
+  },
+  "timeline": {
+    "byline": "by {name} {date}",
+    "sections": "Timeline sections"
+  },
+  "campaigns": {
+    "serviceUnavailable": "Record service is unavailable."
   }
 }

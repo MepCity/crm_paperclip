@@ -255,7 +255,8 @@
   },
   "common": {
     "call": "Ara",
-    "phone": "Telefon"
+    "phone": "Telefon",
+    "email": "E-posta"
   },
   "form": {
     "coordinates": "Koordinatlar",
@@ -308,5 +309,26 @@
     "nextPage": "Sonraki {module} sayfası",
     "recordsTable": "{module} kayıtları tablosu",
     "manageColumns": "{module} sütunlarını yönet"
+  },
+  "detail": {
+    "detailsCard": "Ayrıntılar kartı",
+    "businessCard": "Kartvizit",
+    "footer": "Kayıt Yönetimi Bölümü",
+    "loadRecordsFailed": "Kayıtlar yüklenemedi.",
+    "contactsSummary": "Kişiler özeti",
+    "relatedInformation": "İlgili bilgiler",
+    "relatedPerson": "İlgili kişi",
+    "panelTabs": "Panel sekmeleri",
+    "personSummary": "Kişi özeti",
+    "callPhone": "Telefonu ara",
+    "callMobile": "Cep telefonunu ara",
+    "verifyDetails": "Ayrıntıları Doğrula"
+  },
+  "timeline": {
+    "byline": "{name} tarafından {date}",
+    "sections": "Zaman çizelgesi bölümleri"
+  },
+  "campaigns": {
+    "serviceUnavailable": "Kayıt hizmeti kullanılamıyor."
   }
 }

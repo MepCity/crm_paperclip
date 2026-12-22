@@ -8,6 +8,7 @@ import { Link } from "@/components/ui/link";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useModule, useRecordList, useUserNames, useUsers, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
 const CHILD_CAMPAIGN_COLUMNS = [
@@ -57,7 +58,7 @@ export function CampaignChildCampaignsCardBody({
   if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading || usersQuery.isLoading) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        Loading...
+        <UiText k="records.utilities.loading" />
       </div>
     );
   }

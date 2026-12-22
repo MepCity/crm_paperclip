@@ -1,16 +1,17 @@
 import type { FieldValue } from "@crm/core/records";
+import { english } from "@/i18n/catalogs";
 
-/** Offsets before the start of a meeting. The background worker delivers what is stored. */
+/** Offsets before the start of a meeting; labels are English, display `records.reminders.<id>`. The background worker delivers what is stored. */
 export const REMINDER_OFFSETS = [
-  { id: "PT0M", label: "At start" },
-  { id: "PT5M", label: "5 minutes before" },
-  { id: "PT10M", label: "10 minutes before" },
-  { id: "PT15M", label: "15 minutes before" },
-  { id: "PT30M", label: "30 minutes before" },
-  { id: "PT1H", label: "1 hour before" },
-  { id: "PT2H", label: "2 hours before" },
-  { id: "P1D", label: "1 day before" },
-  { id: "P2D", label: "2 days before" },
+  { id: "PT0M", label: english.records.reminders.PT0M },
+  { id: "PT5M", label: english.records.reminders.PT5M },
+  { id: "PT10M", label: english.records.reminders.PT10M },
+  { id: "PT15M", label: english.records.reminders.PT15M },
+  { id: "PT30M", label: english.records.reminders.PT30M },
+  { id: "PT1H", label: english.records.reminders.PT1H },
+  { id: "PT2H", label: english.records.reminders.PT2H },
+  { id: "P1D", label: english.records.reminders.P1D },
+  { id: "P2D", label: english.records.reminders.P2D },
 ] as const;
 
 export const REMINDER_CHANNELS = ["EMAIL", "POPUP", "EMAILANDPOPUP"] as const;

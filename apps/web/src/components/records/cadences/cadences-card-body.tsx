@@ -203,7 +203,7 @@ export function CadencesCardBody({ module, recordId }: CadencesCardBodyProps) {
               {t("modules.cadences.recordRelated.columnStatus")}
             </th>
             <th className="pb-2 font-semibold text-right">
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t("records.links.actions")}</span>
             </th>
           </tr>
         </thead>

@@ -5,6 +5,7 @@ import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { isFieldValueEmpty } from "../field-format";
 import { FieldPencil } from "./field-pencil";
@@ -39,6 +40,7 @@ export function DetailFieldRow({
   valueSuffix,
   onEdit,
 }: DetailFieldRowProps) {
+  const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
   const inline = useInlineEdit();
   const openCall = useRecordCall();
@@ -167,7 +169,7 @@ export function DetailFieldRow({
               <Button
                 variant="icon"
                 size="compact"
-                aria-label="Call"
+                aria-label={t("recordUi.common.call")}
                 onPress={openCall ?? undefined}
                 laterModule={openCall ? undefined : "M5"}
                 className="ms-1.5 inline-flex shrink-0 size-4 text-text-muted hover:text-text items-center justify-center self-center"

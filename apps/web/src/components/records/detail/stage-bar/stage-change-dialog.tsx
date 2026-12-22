@@ -14,6 +14,7 @@ import {
   StageChangeSubmitError,
 } from "./types";
 import "./stage-change-dialog.css";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface StageChangeDialogProps {
   isOpen: boolean;
@@ -66,6 +67,7 @@ export function StageChangeDialog({
   isPending = false,
   currencyPrefix = "$",
 }: StageChangeDialogProps) {
+  const t = useUiTranslations();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [values, setValues] = useState(initialValues);
@@ -178,7 +180,7 @@ export function StageChangeDialog({
     >
       <div data-stage-change-dialog>
         <h2 id={titleId} className="stage-change-title">
-          Verify Details
+          {t("recordUi.detail.verifyDetails")}
         </h2>
         <div className="stage-change-fields">
           <FieldInput
@@ -231,7 +233,7 @@ export function StageChangeDialog({
             isDisabled={busy}
             onPress={close}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -241,7 +243,7 @@ export function StageChangeDialog({
             isPending={busy}
             onPress={() => void submit()}
           >
-            Save
+            {t("common.actions.save")}
           </Button>
         </div>
       </div>
