@@ -283,7 +283,12 @@ describe("Solutions and Cases import", () => {
   it("round-trips Turkish and English exports and accepts reference-style headers", async () => {
     for (const language of ["tr", "en"] as const) {
       const s = setup(language);
-      await s.records.create("Solutions", { Solution_Title: "Örnek çözüm", Status: "Draft" });
+      await s.records.create("Solutions", {
+        Solution_Title: "Örnek çözüm",
+        Question: "Soru",
+        Answer: "Yanıt",
+        Status: "Draft",
+      });
       await s.records.create("Cases", {
         Subject: "Örnek servis dosyası",
         Status: "New",

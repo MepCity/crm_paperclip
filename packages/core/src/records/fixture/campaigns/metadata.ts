@@ -27,7 +27,7 @@ export const campaignsMetadataSource = {
       apiName: "Type",
       label: "Type",
       dataType: "picklist",
-      required: false,
+      required: true,
       readOnly: false,
       unique: false,
       massUpdate: true,

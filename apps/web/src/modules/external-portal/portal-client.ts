@@ -23,9 +23,13 @@ async function handleResponse<T>(res: Response): Promise<T> {
   }
   if (!res.ok) {
     const errorBody = json as { message?: string; errors?: Record<string, readonly string[]> };
+    // Field errors name the field, so the user knows what to correct.
+    const named = Object.entries(errorBody.errors ?? {}).map(
+      ([field, messages]) => `${field.replaceAll("_", " ")}: ${messages.join(" ")}`,
+    );
     throw new PortalApiError(
       res.status,
-      errorBody.message || `Request failed with status ${res.status}`,
+      named.join(" ") || errorBody.message || `Request failed with status ${res.status}`,
       errorBody.errors,
     );
   }

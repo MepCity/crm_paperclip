@@ -1,5 +1,6 @@
 "use client";
 
+import type { KeyboardEvent } from "react";
 import { Form as AriaForm, type FormProps as AriaFormProps } from "react-aria-components";
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/action";
@@ -8,6 +9,7 @@ import { Button, type ButtonProps } from "./button";
 
 export interface FormProps extends AriaFormProps {
   actionState?: ActionState;
+  onKeyDown?: (event: KeyboardEvent<HTMLFormElement>) => void;
 }
 
 export function Form({ actionState, children, className = "", ...props }: FormProps) {

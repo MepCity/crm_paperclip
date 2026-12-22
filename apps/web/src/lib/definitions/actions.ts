@@ -1,5 +1,6 @@
 "use server";
 
+import { userNameMap } from "@crm/core";
 import type { AssignmentRule } from "@crm/core/automation";
 import type {
   DefinitionResult,
@@ -115,7 +116,12 @@ export async function runReport(
     const { getRecordService } = await import("@/lib/records");
     const { executeReport } = await import("@/modules/reports/record-port");
     const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
-    return { ok: true as const, value: await executeReport(getRecordService(ctx), validated) };
+    return {
+      ok: true as const,
+      value: await executeReport(getRecordService(ctx), validated, {
+        ownerNames: await userNameMap(ctx),
+      }),
+    };
   } catch (error) {
     const code =
       error && typeof error === "object" && "definitionCode" in error ? error.definitionCode : null;

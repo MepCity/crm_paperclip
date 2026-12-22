@@ -1,5 +1,6 @@
 "use client";
 
+import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import type { RecordHistoryEvent, RecordHistoryQuery } from "@crm/core/records";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -30,14 +31,37 @@ const RECORD_LABELS: Record<string, string> = {
   Campaigns: "Campaign",
 };
 
-export function historyEventToTimeline(event: RecordHistoryEvent): TimelineEvent {
+const NUMBER_TYPES = new Set(["currency", "double", "integer", "bigint"]);
+
+/** Dates and numbers are stored raw in history; show them the way the record page does. */
+function changeValue(
+  change: RecordHistoryEvent["changes"][number],
+  value: unknown,
+  display: string | null,
+  format: FormatOptions,
+): string {
+  if (typeof value === "string" && value !== "") {
+    if (change.dataType === "date") return formatDate(value, format);
+    if (change.dataType === "datetime") return formatDateTime(value, format);
+  }
+  if (NUMBER_TYPES.has(change.dataType) && value !== null && value !== "") {
+    const number = Number(value);
+    if (Number.isFinite(number)) return formatNumber(number, format);
+  }
+  return display ?? "—";
+}
+
+export function historyEventToTimeline(
+  event: RecordHistoryEvent,
+  format: FormatOptions,
+): TimelineEvent {
   const label = RECORD_LABELS[event.subject.module] ?? event.subject.module;
   const detail = (key: string) =>
     typeof event.payload?.[key] === "string" ? (event.payload[key] as string) : "";
   const name = event.subject.name ?? "";
   const changeLines = event.changes.map((change) => ({
     key: change.apiName,
-    text: `${change.label} changed from ${change.oldDisplay ?? "—"} to ${change.newDisplay ?? "—"}`,
+    text: `${change.label} changed from ${changeValue(change, change.old, change.oldDisplay, format)} to ${changeValue(change, change.new, change.newDisplay, format)}`,
   }));
   const titles: Record<RecordHistoryEvent["kind"], string> = {
     record_created: `${label} created`,
@@ -119,7 +143,7 @@ export function RecordTimelineHistory({
   return (
     <TimelineHistory
       {...props}
-      events={emptySource ? [] : server.map(historyEventToTimeline)}
+      events={emptySource ? [] : server.map((event) => historyEventToTimeline(event, props.format))}
       serverFiltered
       onApply={apply}
       loading={!emptySource && history.isPending}

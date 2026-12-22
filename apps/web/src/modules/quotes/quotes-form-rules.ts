@@ -56,7 +56,6 @@ export function buildQuotesFormDefaults(): Record<string, FieldValue> {
 export const quotesFormRules: FormRules = {
   owner: "Owner",
   initialFocus: "Owner",
-  requiredFields: ["Subject", "Account_Name"],
   fallbackColumns: {
     "Quote Information": QUOTES_FORM_INFORMATION_COLUMNS,
   },

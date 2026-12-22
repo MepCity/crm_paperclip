@@ -16,6 +16,7 @@ export interface DeletionManifest {
   graph: readonly { module: string; id: string }[];
 }
 interface Dependencies {
+  userNames?: () => Promise<ReadonlyMap<string, string>>;
   context: OrgContext;
   now: () => Date;
   modules: () => Map<string, FixtureModuleStore>;
@@ -177,6 +178,8 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         throw new ValidationError({ query: ["Choose valid search values."] });
       const range = deletedOnRange(query.deletedOn);
       const actorContains = query.deletedByContains?.toLowerCase();
+      const names = (await deps.userNames?.()) ?? new Map<string, string>();
+      const nameOf = (userId: string) => names.get(userId);
       const entries = [...manifests().values()]
         .filter(visible)
         .map((item) => item.entry)
@@ -186,13 +189,16 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             (!query.name || entry.name.toLowerCase().includes(query.name.toLowerCase())) &&
             (!query.deletedBy || entry.deletedBy === query.deletedBy) &&
             (actorContains === undefined ||
-              entry.deletedBy.toLowerCase().includes(actorContains)) &&
+              (nameOf(entry.deletedBy) ?? entry.deletedBy).toLowerCase().includes(actorContains)) &&
             (!range ||
               (Date.parse(entry.deletedAt) >= range[0] && Date.parse(entry.deletedAt) < range[1])),
         )
         .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt) || a.id.localeCompare(b.id));
       return structuredClone({
-        entries: entries.slice((page - 1) * perPage, page * perPage),
+        entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => {
+          const deletedByName = nameOf(entry.deletedBy);
+          return deletedByName === undefined ? entry : { ...entry, deletedByName };
+        }),
         total: entries.length,
       });
     },

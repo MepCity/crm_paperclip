@@ -40,6 +40,8 @@ import type { WireMember } from "./types";
 export type OperationDeps = {
   records: RecordService & ModuleMetadataReader;
   members: () => Promise<readonly WireMember[]>;
+  /** People who left; their names still label the records they own or wrote. */
+  formerMembers?: () => Promise<readonly WireMember[]>;
   /** User ids the actor may pick as owner (`onlyListSubordinates`); undefined/null = everyone. */
   pickableUserIds?: () => Promise<ReadonlySet<string> | null>;
   customization?: () => CustomizationService;
@@ -386,7 +388,7 @@ export const operations = {
   bulk: {
     method: "POST",
     path: "/crm/v2.2/{module}/bulk",
-    async run({ records, members }, input) {
+    async run({ records, members, formerMembers }, input) {
       const module = moduleOf(input);
       const view = await records.getView(module, viewIdOf(input));
       const metadata = await records.getModule(module);
@@ -401,7 +403,7 @@ export const operations = {
       };
       const result = await records.list(module, query);
       if (!result.records.length && result.activitySummaries === undefined) return empty();
-      const recordMembers = await members();
+      const recordMembers = [...(await members()), ...((await formerMembers?.()) ?? [])];
       return ok({
         data: result.records.map((row) => encodeRecord(row, metadata, recordMembers)),
         info: encodeInfo(result, result.records.length),
@@ -441,29 +443,41 @@ export const operations = {
   record: {
     method: "GET",
     path: "/crm/v2.2/{module}/{recordId}",
-    async run({ records, members }, input) {
+    async run({ records, members, formerMembers }, input) {
       const module = moduleOf(input);
       const metadata = await records.getModule(module);
+      // Read first: a missing or refused record must not load the member directory.
+      const record = await records.get(module, recordIdOf(input));
+      const known = [...(await members()), ...((await formerMembers?.()) ?? [])];
       return ok({
-        data: [
-          encodeRecord(await records.get(module, recordIdOf(input)), metadata, await members()),
-        ],
+        data: [encodeRecord(record, metadata, known)],
       });
     },
   },
   users: {
     method: "GET",
     path: "/crm/v9/users",
-    async run({ members, pickableUserIds }, input) {
+    async run({ members, formerMembers, pickableUserIds }, input) {
       const pickable = (await pickableUserIds?.()) ?? null;
+      const current = (await members()).map((member) => ({
+        member,
+        active: !pickable || pickable.has(member.userId),
+      }));
+      // `AllUsers` is for showing names: it adds the people who cannot be picked any more.
+      const listed =
+        input.query.type === "AllUsers"
+          ? [
+              ...current,
+              ...((await formerMembers?.()) ?? []).map((member) => ({ member, active: false })),
+            ]
+          : current.filter((row) => row.active);
       return collection(
-        (await members())
-          .filter((member) => !pickable || pickable.has(member.userId))
-          .map((member) => ({
-            id: member.userId,
-            full_name: member.name,
-            email: member.email,
-          })),
+        listed.map(({ member, active }) => ({
+          id: member.userId,
+          full_name: member.name,
+          email: member.email,
+          ...(active ? {} : { status: "inactive" as const }),
+        })),
         "users",
         input,
         200,

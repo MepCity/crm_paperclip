@@ -1,4 +1,4 @@
-import { listMembers } from "@crm/core";
+import { listFormerMembers, listMembers } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { getAttribution } from "@/lib/ads";
@@ -18,6 +18,7 @@ export function operationRoute(operation: Operation) {
           {
             records: getRecordService(input.ctx),
             members: () => listMembers(input.ctx),
+            formerMembers: () => listFormerMembers(input.ctx),
             pickableUserIds: async () => {
               const snapshot = await getAccessSnapshot(input.ctx);
               if (

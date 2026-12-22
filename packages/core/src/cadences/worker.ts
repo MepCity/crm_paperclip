@@ -17,7 +17,7 @@ import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { computeDueAt } from "./delays";
+import { computeDueAt, dueDateAfter } from "./delays";
 import { evaluateExitRules } from "./exit-rules";
 import type {
   CadenceCallStep,
@@ -333,6 +333,7 @@ export async function executeCadenceStep(
                 Subject: taskStep.subject,
                 Priority: taskStep.priority,
                 Status: "Not Started",
+                Due_Date: dueDateAfter(new Date(), taskStep.dueOffsetDays),
                 Owner: enrollment.enrolledBy,
                 ...((taskStep as { description?: string }).description
                   ? { Description: (taskStep as { description?: string }).description }

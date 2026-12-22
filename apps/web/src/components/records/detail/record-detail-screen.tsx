@@ -40,6 +40,7 @@ import {
   useRecord,
   useRecordList,
   useUpdateRecord,
+  useUserNames,
   useUsers,
   useViews,
 } from "@/lib/api/client/hooks";
@@ -202,11 +203,7 @@ export function RecordDetailScreen({
     { enabled: fallbackListQuery !== null },
   );
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of usersQuery.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [usersQuery.data]);
+  const ownerNames = useUserNames();
 
   const timelineUserOptions = useMemo(
     () =>

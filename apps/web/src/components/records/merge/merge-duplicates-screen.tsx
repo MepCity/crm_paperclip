@@ -16,7 +16,7 @@ import {
   useModule,
   useRecord,
   useRecordList,
-  useUsers,
+  useUserNames,
   useViews,
 } from "@/lib/api/client/hooks";
 import { useClientRecordService } from "@/lib/api/client/provider";
@@ -76,7 +76,6 @@ export function MergeDuplicatesScreen({
   const moduleQuery = useModule(module);
   const sourceQuery = useRecord(module, recordId);
   const viewsQuery = useViews(module);
-  const usersQuery = useUsers();
   const mergeMutation = useMergeRecords(module);
 
   const [step, setStep] = useState<Step>("search");
@@ -144,11 +143,7 @@ export function MergeDuplicatesScreen({
     [mergeDefinition, moduleQuery.data],
   );
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const user of usersQuery.data ?? []) map[user.userId] = user.name;
-    return map;
-  }, [usersQuery.data]);
+  const ownerNames = useUserNames();
 
   const displayRecords = useMemo(() => {
     const source = sourceQuery.data;

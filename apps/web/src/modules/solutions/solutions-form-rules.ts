@@ -59,7 +59,6 @@ export function buildSolutionsFormDefaults(): Record<string, FieldValue> {
 export const solutionsFormRules: FormRules = {
   owner: "Owner",
   initialFocus: "Owner",
-  requiredFields: ["Solution_Title", "Question", "Answer"],
   readOnlyFields: ["Solution_Number"],
   fallbackColumns: {
     "Solution Information": SOLUTIONS_FORM_INFORMATION_COLUMNS,

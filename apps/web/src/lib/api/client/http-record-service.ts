@@ -63,7 +63,13 @@ import type {
 import type { ApiFetchFn } from "./fetch";
 import { apiFetch } from "./fetch";
 
-export type OrgMember = { userId: string; name: string; email: string };
+export type OrgMember = {
+  userId: string;
+  name: string;
+  email: string;
+  /** Left the organisation or not pickable by this user: show the name, never offer it. */
+  inactive?: boolean;
+};
 
 export type ViewSummary = Pick<ListView, "id" | "name" | "systemDefined" | "isDefault">;
 
@@ -590,7 +596,7 @@ export function createHttpRecordService({
       const members: OrgMember[] = [];
       for (let page = 1; ; page++) {
         const body = (await request(
-          `${path}${queryString({ type: "ActiveUsers", page: String(page), per_page: VIEW_PAGE_SIZE })}`,
+          `${path}${queryString({ type: "AllUsers", page: String(page), per_page: VIEW_PAGE_SIZE })}`,
         )) as WireUsersResponse | null;
         if (!body) break;
         members.push(
@@ -598,6 +604,7 @@ export function createHttpRecordService({
             userId: user.id,
             name: user.full_name,
             email: user.email,
+            ...(user.status === "inactive" ? { inactive: true } : {}),
           })),
         );
         if (!body.info.more_records) break;

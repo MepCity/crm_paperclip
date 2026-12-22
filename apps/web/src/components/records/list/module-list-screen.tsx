@@ -64,6 +64,7 @@ import {
   useRecordCount,
   useRecordList,
   useRefreshModuleListData,
+  useUserNames,
   useUsers,
   useView,
   useViews,
@@ -473,11 +474,7 @@ function ModuleListScreenLoaded({
     if (serverFilterMessage) setFilterApplyError(serverFilterMessage);
   }, [serverFilterMessage]);
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of users.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [users.data]);
+  const ownerNames = useUserNames();
 
   const adaptedFields = useMemo(() => {
     return (moduleQuery.data?.fields ?? []).map((field) =>

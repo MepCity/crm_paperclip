@@ -2,10 +2,9 @@
 
 import { NotFoundError } from "@crm/core/errors";
 import type { RecordId } from "@crm/core/records";
-import { useMemo } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
-import { useModule, useRecord, useUsers } from "@/lib/api/client/hooks";
+import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint } from "./inventory-record-print";
@@ -28,11 +27,7 @@ export function RecordPrintScreen({
   const moduleQuery = useModule(definition.apiName);
   const recordQuery = useRecord(definition.apiName, recordId);
   const usersQuery = useUsers();
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of usersQuery.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [usersQuery.data]);
+  const ownerNames = useUserNames();
 
   if (recordQuery.isError) {
     if (recordQuery.error instanceof NotFoundError) {

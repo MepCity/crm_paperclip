@@ -18,7 +18,7 @@ async function setup(module: "Leads" | "Contacts" = "Leads", single = false) {
   });
   const campaigns = await Promise.all(
     ["Membership Alpha", "Membership Beta"].map((Campaign_Name) =>
-      service.create("Campaigns", { Campaign_Name }),
+      service.create("Campaigns", { Campaign_Name, Type: "Conference" }),
     ),
   );
   const members = await Promise.all(

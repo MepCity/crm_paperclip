@@ -64,7 +64,6 @@ export function buildInvoicesFormDefaults(): Record<string, FieldValue> {
 export const invoicesFormRules: FormRules = {
   owner: "Owner",
   initialFocus: "Owner",
-  requiredFields: ["Subject", "Account_Name"],
   currencies: ["Sales_Commission"],
   fallbackColumns: {
     "Invoice Information": INVOICES_FORM_INFORMATION_COLUMNS,

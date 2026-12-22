@@ -80,7 +80,10 @@ export function binRow(entry: RecycleBinEntry) {
     record_id: entry.recordId,
     Name: entry.name,
     Type: entry.module,
-    Deleted_By: { id: entry.deletedBy },
+    Deleted_By: {
+      id: entry.deletedBy,
+      ...(entry.deletedByName === undefined ? {} : { name: entry.deletedByName }),
+    },
     Deleted_Time: entry.deletedAt,
     expires_at: entry.expiresAt,
   };

@@ -4,6 +4,7 @@ import { apiRoute } from "@/lib/api/server";
 import { parseBody } from "@/lib/api/wire/chat";
 import { getCadences } from "@/lib/cadences";
 import { getRecordService } from "@/lib/records";
+import { requireRecordRead } from "@/server/access/record-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,12 @@ const enrollmentActionSchema = z.object({
   reason: z.string().optional(),
 });
 
+const NOT_FOUND = "Enrollment not found";
+
 export const GET = apiRoute<{ enrollmentId: string }>(
   async ({ ctx, params }) => {
     const enrollment = await getCadences().getEnrollment(ctx, params.enrollmentId);
+    await requireRecordRead(ctx, enrollment.recordModule, enrollment.recordId, NOT_FOUND);
     const stepRuns = await getCadences().listStepRuns(ctx, params.enrollmentId);
     return { enrollment, stepRuns };
   },
@@ -24,6 +28,8 @@ export const GET = apiRoute<{ enrollmentId: string }>(
 export const POST = apiRoute<{ enrollmentId: string }>(
   async ({ ctx, params, request }) => {
     const input = await parseBody(request, enrollmentActionSchema);
+    const target = await getCadences().getEnrollment(ctx, params.enrollmentId);
+    await requireRecordRead(ctx, target.recordModule, target.recordId, NOT_FOUND);
     // Acting on an enrollment needs edit access to the enrolled record (audit lead 10).
     const access = {
       accessSnapshot: await getAccessSnapshot(ctx),

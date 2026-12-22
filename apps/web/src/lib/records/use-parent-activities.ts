@@ -4,7 +4,7 @@ import { formatDate, formatDateTime } from "@crm/core/format";
 import type { FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
 import { activityState } from "@crm/core/records/activities";
 import { useEffect, useMemo, useState } from "react";
-import { useAllRecordPages, useUsers, useViews } from "@/lib/api/client/hooks";
+import { useAllRecordPages, useUserNames, useUsers, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import {
   type ActivityKind,
@@ -63,6 +63,7 @@ export function useParentActivities(
   const meetings = useActivityList("Events", parentModule, parentId);
   const calls = useActivityList("Calls", parentModule, parentId);
   const users = useUsers();
+  const userNames = useUserNames();
   const parts = [tasks, meetings, calls];
   const isLoading = parts.some((part) => part.isLoading) || users.isLoading;
   const isError = parts.some((part) => part.isError);
@@ -86,7 +87,6 @@ export function useParentActivities(
 
   const orgFormat = useFormat();
   return useMemo(() => {
-    const ownerById = new Map((users.data ?? []).map((member) => [member.userId, member.name]));
     const records = { task: tasks.records, meeting: meetings.records, call: calls.records };
     const build = (variant: ActivityVariant) =>
       buildParentActivityCategories({
@@ -102,9 +102,9 @@ export function useParentActivities(
             return typeof owner.name === "string" && owner.name !== "" ? owner.name : null;
           }
           if (owner && typeof owner === "object" && "id" in owner) {
-            return ownerById.get(String(owner.id)) ?? null;
+            return userNames[String(owner.id)] ?? null;
           }
-          return typeof owner === "string" ? (ownerById.get(owner) ?? owner) : null;
+          return typeof owner === "string" ? (userNames[owner] ?? owner) : null;
         },
       });
     const open = build("open");
@@ -122,7 +122,7 @@ export function useParentActivities(
     tasks.records,
     meetings.records,
     calls.records,
-    users.data,
+    userNames,
     isLoading,
     isError,
     recordPath,

@@ -246,8 +246,64 @@ export async function updateCampaign(
   return mapCampaign(assertRow(updated));
 }
 
+/**
+ * Unlinks attributions from a campaign tree before it is deleted. The foreign keys say
+ * "set null" but include `organization_id`, so letting the database do it fails. Each child
+ * level is matched as well, because deleting a parent cascades to it.
+ */
+async function detachAttributions(
+  tx: Transaction,
+  orgId: string,
+  level: "campaign" | "adGroup" | "keyword" | "adItem",
+  id: string,
+): Promise<void> {
+  const links = dbSchema.recordAttributions;
+  const inOrg = eq(links.organizationId, orgId);
+  const groups = sql`(select ${dbSchema.adGroups.id} from ${dbSchema.adGroups} where ${dbSchema.adGroups.organizationId} = ${orgId} and ${dbSchema.adGroups.campaignId} = ${id})`;
+  if (level === "campaign" || level === "adGroup") {
+    const under = (column: typeof links.adGroupId) =>
+      level === "adGroup" ? eq(column, id) : sql`${column} in ${groups}`;
+    const inGroups = level === "adGroup" ? sql`= ${id}` : sql`in ${groups}`;
+    await tx
+      .update(links)
+      .set({ keywordId: null })
+      .where(
+        and(
+          inOrg,
+          sql`${links.keywordId} in (select ${dbSchema.adKeywords.id} from ${dbSchema.adKeywords} where ${dbSchema.adKeywords.organizationId} = ${orgId} and ${dbSchema.adKeywords.adGroupId} ${inGroups})`,
+        ),
+      );
+    await tx
+      .update(links)
+      .set({ adItemId: null })
+      .where(
+        and(
+          inOrg,
+          sql`${links.adItemId} in (select ${dbSchema.adItems.id} from ${dbSchema.adItems} where ${dbSchema.adItems.organizationId} = ${orgId} and ${dbSchema.adItems.adGroupId} ${inGroups})`,
+        ),
+      );
+    await tx
+      .update(links)
+      .set({ adGroupId: null })
+      .where(and(inOrg, under(links.adGroupId)));
+    if (level === "campaign") {
+      await tx
+        .update(links)
+        .set({ campaignId: null })
+        .where(and(inOrg, eq(links.campaignId, id)));
+    }
+    return;
+  }
+  const column = level === "keyword" ? links.keywordId : links.adItemId;
+  await tx
+    .update(links)
+    .set(level === "keyword" ? { keywordId: null } : { adItemId: null })
+    .where(and(inOrg, eq(column, id)));
+}
+
 export async function deleteCampaign(tx: Transaction, orgId: string, id: string): Promise<void> {
   await getCampaign(tx, orgId, id);
+  await detachAttributions(tx, orgId, "campaign", id);
   await tx
     .delete(dbSchema.adCampaigns)
     .where(and(eq(dbSchema.adCampaigns.organizationId, orgId), eq(dbSchema.adCampaigns.id, id)));
@@ -367,6 +423,7 @@ export async function updateAdGroup(
 
 export async function deleteAdGroup(tx: Transaction, orgId: string, id: string): Promise<void> {
   await getAdGroup(tx, orgId, id);
+  await detachAttributions(tx, orgId, "adGroup", id);
   await tx
     .delete(dbSchema.adGroups)
     .where(and(eq(dbSchema.adGroups.organizationId, orgId), eq(dbSchema.adGroups.id, id)));
@@ -486,6 +543,7 @@ export async function updateAdKeyword(
 
 export async function deleteAdKeyword(tx: Transaction, orgId: string, id: string): Promise<void> {
   await getAdKeyword(tx, orgId, id);
+  await detachAttributions(tx, orgId, "keyword", id);
   await tx
     .delete(dbSchema.adKeywords)
     .where(and(eq(dbSchema.adKeywords.organizationId, orgId), eq(dbSchema.adKeywords.id, id)));
@@ -599,6 +657,7 @@ export async function updateAdItem(
 
 export async function deleteAdItem(tx: Transaction, orgId: string, id: string): Promise<void> {
   await getAdItem(tx, orgId, id);
+  await detachAttributions(tx, orgId, "adItem", id);
   await tx
     .delete(dbSchema.adItems)
     .where(and(eq(dbSchema.adItems.organizationId, orgId), eq(dbSchema.adItems.id, id)));

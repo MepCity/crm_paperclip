@@ -66,7 +66,7 @@ export type WireInfo = {
   sort_order: "asc" | "desc";
   more_records: boolean;
 };
-export type WireUser = { id: string; full_name: string; email: string };
+export type WireUser = { id: string; full_name: string; email: string; status?: "inactive" };
 export type WireWriteBody = { data: readonly Record<string, WireValue>[] };
 export type WireWriteResult = {
   data: readonly {

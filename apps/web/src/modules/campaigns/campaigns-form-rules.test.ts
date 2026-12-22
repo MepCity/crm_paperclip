@@ -15,7 +15,6 @@ test("form rules carry owner, currencies, defaults, searchable picklists and omi
     "Actual_Cost",
   ]);
   expect(campaignsFormRules.searchablePicklists).toEqual(["Type"]);
-  expect(campaignsFormRules.requiredFields).toEqual(["Type"]);
   expect(campaignsFormRules.omitted).toContain("Parent_Campaign");
 
   expect(campaignsFormRules.omitted).toContain("Connected_To__s");

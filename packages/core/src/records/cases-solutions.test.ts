@@ -41,6 +41,8 @@ for (const [module, title, size, build, table] of [
         table.fields.map((field) => ({
           ...field,
           ...(field.apiName === "Tag" ? { acceptsJsonArray: true } : {}),
+          // Mandatory in the create layout, not flagged in the field export.
+          ...(["Question", "Answer"].includes(field.apiName) ? { required: true } : {}),
           ...(field.dataType === "picklist"
             ? { picklist: table.picklists[field.apiName as keyof typeof table.picklists] }
             : {}),
