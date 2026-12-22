@@ -43,10 +43,10 @@ export const quotesListPageConfig: ModuleListScreenConfig = {
   badgeColumn: false,
   inventory: {
     actions: [
-      { id: "mass-transfer", label: english.records.chrome.massTransfer },
-      { id: "mass-delete", label: english.records.actions.massDelete },
-      { id: "mass-update", label: english.records.actions.massUpdate },
+      // DAVRANISLAR §8: the reference Quotes menu has no mass transfer, delete or update.
       { id: "tags", label: english.records.actions.manageTags },
+      { id: "drafts", label: english.records.chrome.drafts },
+      { id: "client-script", label: english.records.chrome.clientScript, laterModule: "M11" },
       { id: "export", label: english.commerce.labels.exportQuotes },
       { id: "print", label: english.records.chrome.printView, submenuIndicator: true },
     ],
