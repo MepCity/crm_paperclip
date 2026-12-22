@@ -90,6 +90,14 @@ test("bigint accepts digit text and reports an entry that is not digits", () => 
   });
 });
 
+test("a number field an organization added can be negative", () => {
+  const added = [{ ...field("Delta", "Delta", "bigint", false), custom: true }];
+  expect(validateRecordForm(added, { Delta: "-5" }, (f) => f.label)).toEqual({});
+  expect(validateRecordForm(added, { Delta: "5-" }, (f) => f.label)).toEqual({
+    Delta: "Please enter a valid Delta.",
+  });
+});
+
 test("isEmailFormatValid accepts common addresses", () => {
   expect(isEmailFormatValid("user@example.test")).toBe(true);
   expect(isEmailFormatValid("bad")).toBe(false);
