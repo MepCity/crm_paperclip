@@ -312,8 +312,8 @@ test("names owners in the lookup picker and picks a record by its name", async (
       singularLabel: "Account",
       pluralLabel: "Accounts",
       fields: [
-        { apiName: "Account_Name", label: "Account Name", dataType: "text" },
-        { apiName: "Owner", label: "Account Owner", dataType: "ownerlookup" },
+        { ...lookupField, dataType: "text", lookup: undefined },
+        { ...lookupField, apiName: "Owner", label: "Account Owner", dataType: "ownerlookup" },
       ],
       layout: [],
     }),
