@@ -21,7 +21,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/records", () => ({
   getRecordService: () => ({ get: async () => ({}), getView: async () => ({}) }),
 }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
+  getSession: async () => null,
   requireOrgContext: vi.fn(async () => ({ userId: "route-author" })),
 }));
 vi.mock("@/components/shell/page-title", () => ({

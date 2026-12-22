@@ -60,3 +60,44 @@ describe("Campaigns source and seed", () => {
     expect(supportedModules).not.toContain("Campaign_Members");
   });
 });
+
+describe("Campaign dates", () => {
+  it("refuses an end date before the start date, on create and on edit (A5-26)", async () => {
+    const service = createFixtureRecordService({
+      orgId: "00000000-0000-4000-8000-0000000000a5",
+      orgSlug: "campaign-dates",
+      orgName: "Campaign dates",
+      userId: "campaign-user",
+      role: "admin",
+    });
+    await expect(
+      service.create("Campaigns", {
+        Campaign_Name: "Backwards",
+        Type: "Webinar",
+        Start_Date: "2027-01-10",
+        End_Date: "2027-01-05",
+      }),
+    ).rejects.toMatchObject({
+      code: "validation",
+      fieldErrors: { End_Date: ["The end date cannot be before the start date."] },
+    });
+    const same = await service.create("Campaigns", {
+      Campaign_Name: "One day",
+      Type: "Webinar",
+      Start_Date: "2027-01-10",
+      End_Date: "2027-01-10",
+    });
+    await expect(
+      service.update("Campaigns", same.id, { Start_Date: "2027-01-11" }),
+    ).rejects.toMatchObject({ code: "validation" });
+    const open = await service.create("Campaigns", {
+      Campaign_Name: "Open",
+      Type: "Webinar",
+      Start_Date: "2027-01-10",
+    });
+    expect(open.fields.End_Date ?? null).toBeNull();
+    // A write that leaves the dates alone is not refused.
+    const renamed = await service.update("Campaigns", same.id, { Campaign_Name: "Renamed" });
+    expect(renamed.fields.Campaign_Name).toBe("Renamed");
+  });
+});
