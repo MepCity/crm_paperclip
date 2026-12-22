@@ -47,6 +47,7 @@ import {
 } from "@/modules/registry";
 import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
+import { LookupField } from "./lookup-field";
 import { ParticipantsInput } from "./participants-input";
 import { SelectRecordDialog } from "./select-record-dialog";
 
@@ -87,8 +88,6 @@ export interface FieldInputProps {
   hideLabel?: boolean;
   inline?: boolean;
   recordService?: RecordService | ClientRecordService;
-  /** Record address for the name-cell links of an observed record picker. */
-  lookupRecordHref?: (id: string, module?: string) => string;
   /** Owner id to display name, forwarded to the record picker's owner columns. */
   lookupOwnerNames?: Readonly<Record<string, string>>;
   /** All day: a `datetime` entry shows the day only. */
@@ -217,7 +216,6 @@ export function FieldInput({
   hideLabel,
   inline,
   recordService,
-  lookupRecordHref,
   lookupOwnerNames,
   dateOnly,
   participantModules,
@@ -508,14 +506,17 @@ export function FieldInput({
           />
         </div>
       );
-    case "lookup": {
-      const displayText = reference?.name ?? (typeof value === "string" ? value : "");
+    case "lookup":
       return (
         <>
-          <TextField
+          <LookupField
             {...common}
+            key={targetModule}
+            module={targetModule}
+            recordService={recordService}
             placeholder={placeholder}
-            value={displayText}
+            value={value}
+            onValueChange={onChange}
             laterModule={targetLaterModule}
             prefix={
               isPolymorphic && lookupModule === undefined && !suppressPolymorphicPrefix ? (
@@ -541,11 +542,6 @@ export function FieldInput({
                 </div>
               ) : undefined
             }
-            onChange={(next) => {
-              if (next === "") {
-                onChange(null);
-              }
-            }}
             endAction={
               <button
                 ref={lookupButtonRef}
@@ -578,10 +574,10 @@ export function FieldInput({
             <SelectRecordDialog
               module={targetModule}
               selectedId={reference?.id}
+              initialSearch={typeof value === "string" ? value : undefined}
               recordService={recordService}
               chrome={lookupPicker?.chrome ?? lookupChrome ?? "interim"}
               searchLabel={lookupPicker?.searchLabel}
-              recordHref={lookupRecordHref ? (id) => lookupRecordHref(id, targetModule) : undefined}
               ownerNames={
                 lookupOwnerNames ??
                 (users ? Object.fromEntries(users.map((u) => [u.id, u.name])) : undefined)
@@ -595,7 +591,6 @@ export function FieldInput({
           )}
         </>
       );
-    }
     case "ALARM":
     case "RRULE": {
       const toggle = (

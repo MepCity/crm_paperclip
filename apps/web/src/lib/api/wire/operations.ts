@@ -291,6 +291,7 @@ export const operations = {
         ...(account ? { account } : {}),
         ...(contact ? { contact } : {}),
         ...(deal ? { deal } : {}),
+        ...(typeof body.contactRole === "string" ? { contactRole: body.contactRole } : {}),
       };
       const leadId = recordIdOf(input);
       const result = await records.convertLead(leadId, request, ...writeOptions(body));

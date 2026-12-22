@@ -236,16 +236,13 @@ describe("child module integration", () => {
     expect((await service.get("Contacts", master.id)).fields.Email).toBe("master@example.test");
     expect((await service.get("Contacts", duplicate.id)).id).toBe(duplicate.id);
   });
-  it("keeps a converted Lead's notes on that Lead when it is updated", async () => {
+  it("refuses new notes on a converted Lead", async () => {
     const service = make();
     const lead = (await service.list("Leads", { viewId: "converted-leads", page: 1, perPage: 10 }))
       .records[0];
     if (!lead) throw new Error("Missing converted Lead");
-    const note = await service.create("Notes", { Parent_Id: { module: "Leads", id: lead.id } });
-    await service.update("Leads", lead.id, { Phone: "5550100" });
-    expect((await service.get("Notes", note.id)).fields.Parent_Id).toMatchObject({
-      module: "Leads",
-      id: lead.id,
-    });
+    await expect(
+      service.create("Notes", { Parent_Id: { module: "Leads", id: lead.id } }),
+    ).rejects.toThrow("converted");
   });
 });

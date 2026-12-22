@@ -105,6 +105,7 @@
   font: inherit;
 }
 .line-items__menu-item:hover,
+.line-items__menu-item[data-active],
 .line-items__menu-item:focus-visible {
   background: var(--color-surface-hover);
 }

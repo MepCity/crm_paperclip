@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { leadsScreenDefinition } from "./leads/definition";
 import type { ModuleScreenDefinition } from "./types";
@@ -14,6 +15,10 @@ vi.mock("./registry", async (importOriginal) => {
 });
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+}));
+// Reads the lead; covered with real records in leads/lead-convert-choices.test.tsx.
+vi.mock("./leads/converted-lead-gate", () => ({
+  ConvertedLeadGate: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("./module-list-client", () => ({
   ModuleListClient: () => <p>list</p>,

@@ -363,6 +363,8 @@ export interface ConvertLeadInput {
   account?: ConvertTarget;
   contact?: ConvertTarget;
   deal?: ConvertTarget;
+  /** Role of the contact on the new deal; ignored without a deal. */
+  contactRole?: string | null;
 }
 export interface ConvertLeadResult {
   accountId: string | null;
