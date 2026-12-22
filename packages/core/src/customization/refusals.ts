@@ -26,6 +26,7 @@ export const REFUSAL_TEXTS = {
   viewCriteriaLimit: "A view can have at most {max} conditions.",
   viewSortUnknown: "The view cannot be sorted by this field.",
   viewSharingMissing: "Choose at least one user or role.",
+  viewSharingUnknown: "Share the view only with users and roles of this organization.",
 } as const;
 export type RefusalKey = keyof typeof REFUSAL_TEXTS;
 

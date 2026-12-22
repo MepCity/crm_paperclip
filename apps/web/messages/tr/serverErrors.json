@@ -106,6 +106,7 @@
     "requiredField": "Bu alan zorunludur.",
     "campaignEndBeforeStart": "Bitiş tarihi başlangıç tarihinden önce olamaz.",
     "portalSenderNotVerified": "Bu kuruluş için doğrulanmış bir gönderen adresi yok. E-posta ayarlarında eklenen adres ancak bir e-posta sağlayıcısı bağlandığında doğrulanabilir.",
-    "portalSenderMissing": "Portal e-postaları için doğrulanmış gönderen adresi yok."
+    "portalSenderMissing": "Portal e-postaları için doğrulanmış gönderen adresi yok.",
+    "viewSharingUnknown": "Görünümü yalnız bu kuruluşun kullanıcıları ve rolleriyle paylaşın."
   }
 }

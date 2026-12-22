@@ -106,6 +106,7 @@
     "requiredField": "This field is required.",
     "campaignEndBeforeStart": "The end date cannot be before the start date.",
     "portalSenderNotVerified": "No verified sender address is configured for this organization. An address added in email settings can be verified only once a mail provider is connected.",
-    "portalSenderMissing": "No verified sender address is configured for portal mails."
+    "portalSenderMissing": "No verified sender address is configured for portal mails.",
+    "viewSharingUnknown": "Share the view only with users and roles of this organization."
   }
 }
