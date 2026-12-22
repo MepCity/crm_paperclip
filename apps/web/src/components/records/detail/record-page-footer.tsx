@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 
-export function RecordPageFooter() {
+export function RecordPageFooter({ onAddRelatedList }: { onAddRelatedList?: () => void } = {}) {
   const t = useUiTranslations();
   return (
     <footer
@@ -19,7 +19,12 @@ export function RecordPageFooter() {
       className="detail-card flex flex-wrap items-center justify-between gap-3 min-h-(--size-record-page-strip-height) py-3 border-t border-panel-border"
     >
       <div className="flex items-center">
-        <Button variant="secondary" size="compact" laterModule="M11">
+        <Button
+          variant="secondary"
+          size="compact"
+          onPress={onAddRelatedList}
+          laterModule={onAddRelatedList ? undefined : "M11"}
+        >
           {t("records.chrome.addRelatedList")}
         </Button>
       </div>

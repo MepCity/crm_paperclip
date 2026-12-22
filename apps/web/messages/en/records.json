@@ -83,7 +83,12 @@
     "deleteTitle": "Delete {module}",
     "deleteMessage": "Are you sure you want to delete this {module}?",
     "deleteFailed": "Delete failed.",
-    "addRelatedList": "Add Related List"
+    "addRelatedList": "Add Related List",
+    "organizeTitle": "Organize Related Lists",
+    "organizeHint": "Choose which related lists you see on this module's records and their order. Only you see this change.",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "restoreDefault": "Restore default"
   },
   "form": {
     "createTitle": "Create {module}",

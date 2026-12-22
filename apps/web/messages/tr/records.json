@@ -83,7 +83,12 @@
     "deleteTitle": "{module} Sil",
     "deleteMessage": "Bu {module} kaydını silmek istediğinizden emin misiniz?",
     "deleteFailed": "Silme işlemi başarısız oldu.",
-    "addRelatedList": "İlgili Liste Ekle"
+    "addRelatedList": "İlgili Liste Ekle",
+    "organizeTitle": "İlgili Listeleri Düzenle",
+    "organizeHint": "Bu modülün kayıtlarında hangi ilgili listeleri hangi sırada göreceğinizi seçin. Bu değişikliği yalnız siz görürsünüz.",
+    "moveUp": "{name} yukarı taşı",
+    "moveDown": "{name} aşağı taşı",
+    "restoreDefault": "Varsayılana dön"
   },
   "form": {
     "createTitle": "{module} Oluştur",
