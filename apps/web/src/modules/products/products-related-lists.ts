@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-card-body";
 import { RelatedInvoicesCardBody } from "@/components/records/detail/related-invoices-card-body";
 import { RelatedQuotesCardBody } from "@/components/records/detail/related-quotes-card-body";
 import { Icons } from "@/components/ui/icon";
@@ -122,6 +123,41 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     activityColumns: activityColumns("closed"),
   },
   {
+    id: "cases",
+    renderBody: ({ record, recordPath }) =>
+      record
+        ? createElement(RelatedCasesCardBody, {
+            managerRecord: record,
+            filterField: "Product_Name",
+            caseRecordPath: (id) => recordPath("Cases", id),
+          })
+        : undefined,
+    title: "Cases",
+    moduleKey: "M2",
+    order: 12,
+    targetId: "related-list-cases",
+    emptyStateText: "No records found",
+  },
+  {
+    id: "solutions",
+    renderBody: ({ record, recordPath }) =>
+      record
+        ? createElement(RelatedCasesCardBody, {
+            module: "Solutions",
+            columns: ["Solution_Title", "Solution_Number", "Status", "Owner"],
+            titleField: "Solution_Title",
+            managerRecord: record,
+            filterField: "Product_Name",
+            caseRecordPath: (id) => recordPath("Solutions", id),
+          })
+        : undefined,
+    title: "Solutions",
+    moduleKey: "M2",
+    order: 13,
+    targetId: "related-list-solutions",
+    emptyStateText: "No records found",
+  },
+  {
     id: "quotes",
     renderBody: ({ record, recordPath }) =>
       record
@@ -151,4 +187,13 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     targetId: "related-list-invoices",
     emptyStateText: "No records found",
   },
+  // Many-to-many product links are not stored yet, so these lists stay empty.
+  ...["Contacts", "Leads", "Deals", "Accounts"].map((title, index) => ({
+    id: title.toLowerCase(),
+    title,
+    moduleKey: "P2" as const,
+    order: 16 + index,
+    targetId: `related-list-${title.toLowerCase()}`,
+    emptyStateText: "No records found",
+  })),
 ];

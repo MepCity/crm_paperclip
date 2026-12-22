@@ -24,6 +24,15 @@ export type PersonalSettings = {
   sortOrder: string;
 };
 
+export type PersonalSettingsUser = {
+  name: string;
+  email: string;
+  /** Access role, profile and organisation of the signed-in member. */
+  role?: string;
+  profile?: string;
+  organization?: string;
+};
+
 export type PersonalSettingsPort = {
-  getPersonalSettings(user: { name: string; email: string }): Promise<PersonalSettings>;
+  getPersonalSettings(user: PersonalSettingsUser): Promise<PersonalSettings>;
 };

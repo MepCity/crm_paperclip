@@ -230,3 +230,17 @@ test("disables Send and rejects submission when no mailboxes are available", asy
   expect(await screen.findByText("Select a connected mailbox.")).toBeTruthy();
   expect(port.send).not.toHaveBeenCalled();
 });
+
+test("Enter in an address or subject box does not submit the message", () => {
+  const { port } = setup();
+  fill("To", "first@example.com");
+  for (const name of ["To", "Subject"]) {
+    // A prevented keydown is what stops the browser's implicit form submission.
+    expect(fireEvent.keyDown(screen.getByRole("textbox", { name }), { key: "Enter" })).toBe(false);
+  }
+  // The message body still takes new lines.
+  expect(
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Enter" }),
+  ).toBe(true);
+  expect(port.send).not.toHaveBeenCalled();
+});

@@ -25,17 +25,17 @@ test("integer and boolean match list cell string rendering", () => {
   const integer = formatFieldValue(textField("n", "integer"), 12_345, {}, format);
   expect(integer).toEqual({ kind: "text", text: "12345" });
   const booleanTrue = formatFieldValue(textField("b", "boolean"), true, {}, format);
-  expect(booleanTrue).toEqual({ kind: "text", text: "true" });
+  expect(booleanTrue).toEqual({ kind: "text", text: "Yes" });
   const booleanFalse = formatFieldValue(textField("b2", "boolean"), false, {}, format);
-  expect(booleanFalse).toEqual({ kind: "text", text: "false" });
+  expect(booleanFalse).toEqual({ kind: "text", text: "No" });
 });
 
-test("currency uses a supplied code and plain numbers otherwise", () => {
+test("currency always carries a code: the supplied one, else the home currency", () => {
   const field = textField("amount", "currency");
   const plain = formatFieldValue(field, 1200.5, {}, format);
   expect(plain.kind).toBe("text");
   if (plain.kind === "text") {
-    expect(plain.text).toBe("1,200.5");
+    expect(plain.text).toBe("TRY\u00a01,200.50");
   }
 
   const usd = formatFieldValue(field, 1200.5, {}, format, { currencyCode: "USD" });

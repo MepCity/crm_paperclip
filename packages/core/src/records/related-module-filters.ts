@@ -13,8 +13,20 @@ export const relatedFilterModules: Readonly<
   Notes: { module: "Notes", kind: "note" },
   Tasks: { module: "Tasks", kind: "activity" },
 };
-/** Parent modules that expose related-module rows; Cases first. */
-export const relatedFilterParentModules: ReadonlySet<string> = new Set(["Cases"]);
+/** Parent modules that expose related-module rows. */
+export const relatedFilterParentModules: ReadonlySet<string> = new Set([
+  "Accounts",
+  "Calls",
+  "Campaigns",
+  "Cases",
+  "Contacts",
+  "Deals",
+  "Events",
+  "Leads",
+  "Products",
+  "Solutions",
+  "Tasks",
+]);
 
 export function validateRelatedModules(
   value: unknown,

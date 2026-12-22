@@ -46,7 +46,7 @@ function show(
   );
 }
 
-test("empty text, picklist and boolean values render an em dash", () => {
+test("empty text and picklist values render an em dash, booleans a checkbox", () => {
   show(field("text", "text"), null);
   expect(screen.getByText(EMPTY_FIELD_DISPLAY)).toBeTruthy();
 
@@ -61,7 +61,7 @@ test("empty text, picklist and boolean values render an em dash", () => {
 
   cleanup();
   show(field("flag", "boolean"), false);
-  expect(screen.getByText(EMPTY_FIELD_DISPLAY)).toBeTruthy();
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
 });
 
 test("email and website values use links", () => {
@@ -122,11 +122,12 @@ test("renders common field types for detail rows", () => {
 
   cleanup();
   show(field("Revenue", "currency"), 99.5);
-  expect(screen.getByText("99.5")).toBeTruthy();
+  expect(screen.getByText("TRY 99.50")).toBeTruthy();
 
   cleanup();
   show(field("Active", "boolean"), true);
-  expect(screen.getByText("true")).toBeTruthy();
+  expect((screen.getByRole("checkbox", { name: "Active" }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryByText("true")).toBeNull();
 });
 
 test("full-width address row uses the multiline layout class", () => {

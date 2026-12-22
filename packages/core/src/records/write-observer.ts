@@ -1,7 +1,12 @@
 import type { RecordData } from "./contract";
 
-/** A committed user write on one record. */
+/** A user write on one record. */
 export interface RecordWriteEvent {
+  /**
+   * Identifies this write across deliveries (ADR 0020 §7). After a crash the same event arrives
+   * again, so whatever an observer stores for it must be derived from or checked by this id.
+   */
+  eventId?: string;
   module: string;
   kind: "create" | "edit";
   record: RecordData;
@@ -22,9 +27,14 @@ export interface RecordWriteObserver {
     operation: "update" | "delete";
   }): Promise<void>;
   /**
-   * Runs after the write committed. The fixture service logs and ignores what it throws,
-   * except a {@link WriteObserverFailure}: then it undoes the write and rethrows (fail closed).
+   * Work that is a condition of the write (the approval request). Receives all writes of one
+   * commit, stores all of its work or none, and must not use the record service: the
+   * organization's other writes wait for it and readers do not see the records yet. When it
+   * throws, the writes are undone and the caller gets the error (fail closed). At most one of
+   * the combined observers may have it.
    */
+  submit?(events: readonly RecordWriteEvent[]): Promise<void>;
+  /** Runs after the write is visible. A failure is logged and never refuses the write. */
   afterWrite(event: RecordWriteEvent): Promise<void>;
   /**
    * Runs after records are deleted.
@@ -36,7 +46,10 @@ export function combineWriteObservers(
   ...observers: readonly (RecordWriteObserver | undefined)[]
 ): RecordWriteObserver {
   const active = observers.filter((o): o is RecordWriteObserver => Boolean(o));
+  const [submitter, ...others] = active.filter((o) => o.submit);
+  if (others.length) throw new Error("Only one write observer can be a condition of the write.");
   return {
+    ...(submitter ? { submit: async (events) => submitter.submit?.(events) } : {}),
     async assertEditable(input) {
       for (const o of active) {
         await o.assertEditable(input);
@@ -57,22 +70,14 @@ export function combineWriteObservers(
   };
 }
 
-// A registered symbol, so the check also holds when a bundler loads this module twice.
-const FAIL_CLOSED = Symbol.for("crm.WriteObserverFailure");
-
 /**
- * Thrown by an observer whose work is a condition of the write (the approval request): the
- * record service rolls the write back instead of keeping a record the observer never saw.
+ * The error of an observer whose work is a condition of the write: the record service does not
+ * keep a record the observer never saw.
  */
 export class WriteObserverFailure extends Error {
   override name = "WriteObserverFailure";
-  readonly [FAIL_CLOSED] = true;
 
   constructor(message: string, cause?: unknown) {
     super(message, { cause });
   }
-}
-
-export function isWriteObserverFailure(error: unknown): error is WriteObserverFailure {
-  return typeof error === "object" && error !== null && FAIL_CLOSED in error;
 }

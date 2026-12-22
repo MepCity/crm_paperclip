@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { closeDb, createDb } from "@crm/db";
+import { localAppUrl } from "@crm/db/local-login";
 import { ensureDatabase, type LocalPostgres, startLocalPostgres } from "@crm/db/local-postgres";
 import { runMigrations, runOwnerMigrations } from "@crm/db/migrate";
 import { isPortFree, pickFreePort } from "@crm/db/ports";
@@ -96,6 +97,13 @@ async function main(): Promise<number> {
       : await runMigrations(databaseUrl);
     console.log(`dev: migrations applied: ${applied.length}, already applied: ${skipped.length}`);
 
+    const crmUrl = await localAppUrl({
+      explicit: process.env.CRM_DATABASE_URL,
+      cluster: postgres,
+      database: DATABASE_NAME,
+      passwordFile: `${root}.data/crm-app-password`,
+    });
+
     const port = await pickAppPort();
     const appUrl = `http://127.0.0.1:${port}`;
     const db = createDb(databaseUrl);
@@ -114,6 +122,7 @@ async function main(): Promise<number> {
       env: {
         ...process.env,
         DATABASE_URL: databaseUrl,
+        CRM_DATABASE_URL: crmUrl,
         APP_URL: appUrl,
         PATH: `${webDir}/node_modules/.bin:${root}node_modules/.bin:${process.env.PATH}`,
       },

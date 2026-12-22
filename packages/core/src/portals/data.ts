@@ -9,7 +9,7 @@ import {
   ValidationError,
 } from "../errors";
 import type { Criteria, PortalActorRef, RecordInput, SortSpec } from "../records/contract";
-import { createFixtureRecordService } from "../records/fixture";
+import { createFixtureRecordService, openRecordStore } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
 import {
   PORTAL_MAX_PER_PAGE,
@@ -176,6 +176,8 @@ interface UserTypeView {
   modules: PortalModules;
   settings: PortalUserTypeSettings;
   portalCreator: string;
+  /** The organization's zone; portal users have none of their own. */
+  timeZone: string;
 }
 
 /** Query builder: list parameters → a proof-carrying `PortalSelectQuery` (§4.2). */
@@ -272,6 +274,7 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
           modules: schema.portalUserTypes.modules,
           settings: schema.portalUserTypes.settings,
           creator: schema.portals.createdBy,
+          timeZone: schema.organizations.timeZone,
         })
         .from(schema.portalUserTypes)
         .innerJoin(
@@ -280,6 +283,10 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
             eq(schema.portals.organizationId, schema.portalUserTypes.organizationId),
             eq(schema.portals.id, schema.portalUserTypes.portalId),
           ),
+        )
+        .innerJoin(
+          schema.organizations,
+          eq(schema.organizations.id, schema.portalUserTypes.organizationId),
         )
         .where(
           and(
@@ -295,6 +302,7 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
         modules: modules.success ? (modules.data as PortalModules) : {},
         settings: settings.success ? settings.data : { caseOwner: null },
         portalCreator: row.creator,
+        timeZone: row.timeZone,
       };
     });
 
@@ -331,6 +339,7 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       orgSlug: "",
       orgName: "",
       role: "member",
+      timeZone: view.timeZone,
     };
     return createFixtureRecordService(ctx, {
       actor,
@@ -357,6 +366,8 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
     const config = view?.modules[module];
     if (!view || !config?.enabled || !config.actions.view) return NOT_FOUND;
     try {
+      // Portal reads answer synchronously from an opened store.
+      await openRecordStore(systemOrgContext(principal.orgId));
       const { status, data } = await work(view, config, module);
       return { ok: true, status, data };
     } catch (error) {

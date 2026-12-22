@@ -179,7 +179,7 @@ it("renders overdue task dates in red and hides default lookup columns", () => {
 });
 
 it("formats overdue dates as calendar-day lateness", () => {
-  const today = new Date(2026, 9, 24, 12);
+  const today = "2026-10-24";
   expect(overdueLabel("2026-10-23", today)).toBe("Late by 1 day");
   expect(overdueLabel("2026-10-21", today)).toBe("Late by 3 days");
   expect(overdueLabel("2026-10-24", today)).toBeNull();

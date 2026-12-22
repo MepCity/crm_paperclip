@@ -89,8 +89,20 @@ export function textValue(value: FieldValue | undefined): string {
   return typeof value === "string" ? value : "";
 }
 
+/** What a computed default needs to know about "now". */
+export interface FormDefaultsContext {
+  /** The zone the user works in; "today" and whole hours are read there. */
+  timeZone: string;
+  now?: Date;
+}
+
 export function numberValue(value: FieldValue | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** A numeric input's value: a number, or the typed text while it is not a valid number. */
+export function numberEntry(value: FieldValue | undefined): number | string | null {
+  return typeof value === "string" && value !== "" ? value : numberValue(value);
 }
 
 export function normalizeFormValue(
@@ -285,8 +297,6 @@ export interface FormRules {
   suppressLookupPrefix?: readonly string[];
   /** Subdued off-state appearance; selection and editability are unchanged. */
   subduedToggles?: readonly string[];
-  /** Fields marked required by layout rules even when not system-mandatory in metadata. */
-  requiredFields?: readonly string[];
   /** Fields rendered read-only in the form even in edit mode when metadata marks edit: false. */
   readOnlyFields?: readonly string[];
   /** Field column order overrides when service layout columns do not match the reference form. */
@@ -295,7 +305,10 @@ export interface FormRules {
   initialFocus?: string | false;
   defaultValues?:
     | Readonly<Record<string, FieldValue>>
-    | ((metadata?: ModuleMetadata) => Readonly<Record<string, FieldValue>>);
+    | ((
+        metadata: ModuleMetadata | undefined,
+        context: FormDefaultsContext,
+      ) => Readonly<Record<string, FieldValue>>);
 }
 
 function stageCategoryMatches(

@@ -64,6 +64,8 @@ export function describeRelatedModuleFiltersContract(
       records = await makeRecords({
         orgId: randomUUID(),
         orgSlug: "related-contract",
+        // The boundaries asserted here are UTC ones; other zones have their own tests.
+        timeZone: "UTC",
         orgName: "Synthetic",
         userId: "related-user",
         role: "admin",

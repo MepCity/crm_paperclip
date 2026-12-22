@@ -22,6 +22,7 @@ export type WireField = {
   unique: { enforced?: boolean };
   view_type: { view: boolean; create: boolean; edit: boolean; quick_create: boolean };
   length?: number;
+  decimal_place?: number;
   pick_list_values?: readonly {
     display_value: string;
     actual_value: string;
@@ -66,7 +67,7 @@ export type WireInfo = {
   sort_order: "asc" | "desc";
   more_records: boolean;
 };
-export type WireUser = { id: string; full_name: string; email: string };
+export type WireUser = { id: string; full_name: string; email: string; status?: "inactive" };
 export type WireWriteBody = { data: readonly Record<string, WireValue>[] };
 export type WireWriteResult = {
   data: readonly {

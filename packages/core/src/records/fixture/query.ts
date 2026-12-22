@@ -1,5 +1,7 @@
 import { ValidationError } from "../../errors";
+import { wallClockAsUtc, zonedDay } from "../../format";
 import { compareText, containsText, foldCase, sameText } from "../../text";
+import { isAllDayValue, storedInstant } from "../activities";
 import type {
   Comparator,
   Criteria,
@@ -168,6 +170,8 @@ function validAgeDueToken(record: Record<string, unknown>): boolean {
 export interface CriteriaRuntime {
   userId: string;
   now: Date;
+  /** Zone in which days, weeks and months begin; UTC when omitted. */
+  timeZone?: string;
 }
 
 export const DEFAULT_LIST_SORT: SortSpec = { field: "id", order: "desc" };
@@ -247,6 +251,7 @@ function comparatorFits(
         (isAgeOrDueToken(value) || value.token === "NEXT7DAYS" || value.token === "TODAYANDOVERDUE")
       );
     }
+    if (comparator === "not_equal") return typeof value === "string" && isValidDateOnly(value);
     if (comparator === "equal") {
       if (isCriteriaToken(value)) {
         return value.token === "TODAY" || value.token === "PERIOD" || value.token === "RELATIVE";
@@ -530,7 +535,10 @@ export function matches(
     return criteria.comparator === "equal" ? any : criteria.comparator === "not_equal" && !any;
   }
   if (isCriteriaToken(criteria.value) && criteria.value.token === "CURRENTTIME") {
-    const parsed = typeof raw === "string" ? Date.parse(raw) : NaN;
+    const parsed =
+      typeof raw === "string"
+        ? storedInstant(record, criteria.field, raw, runtime.timeZone ?? "UTC")
+        : NaN;
     if (!Number.isFinite(parsed)) return false;
     const instant = runtime.now.getTime();
     switch (criteria.comparator) {
@@ -567,7 +575,7 @@ export function matches(
     const equal = equalValues(raw, criteria.value as FieldValue);
     return criteria.comparator === "equal" ? equal : !equal;
   }
-  const value =
+  const plain =
     fields.get(criteria.field)?.dataType === "lookup" &&
     typeof raw === "object" &&
     raw !== null &&
@@ -581,19 +589,27 @@ export function matches(
           /^-?\d+$/.test(raw)
         ? bigintDigitsToNumber(raw)
         : raw;
-  const dayRuntime =
-    fields.get(criteria.field)?.dataType === "date"
-      ? {
-          ...runtime,
-          now: new Date(
-            Date.UTC(
-              runtime.now.getUTCFullYear(),
-              runtime.now.getUTCMonth(),
-              runtime.now.getUTCDate(),
-            ),
-          ),
-        }
-      : runtime;
+  // Days, weeks and months are compared as clock readings of the zone, encoded as UTC, so every
+  // boundary below is a plain UTC one. "Within the last / next n days" counts elapsed time instead.
+  const timeZone = runtime.timeZone ?? "UTC";
+  const dataType = fields.get(criteria.field)?.dataType;
+  const elapsed = isCriteriaToken(criteria.value) && isAgeOrDueToken(criteria.value);
+  let value = plain;
+  let dayRuntime = runtime;
+  if (dataType === "date")
+    dayRuntime = {
+      ...runtime,
+      now: new Date(dateOnlyStart(zonedDay(runtime.now, timeZone))),
+    };
+  else if (dataType === "datetime" && !elapsed) {
+    dayRuntime = {
+      ...runtime,
+      now: new Date(wallClockAsUtc(runtime.now.getTime(), timeZone)),
+    };
+    const at = typeof plain === "string" ? Date.parse(plain) : Number.NaN;
+    if (Number.isFinite(at) && !isAllDayValue(record, criteria.field))
+      value = new Date(wallClockAsUtc(at, timeZone)).toISOString();
+  }
   switch (criteria.comparator) {
     case "equal":
       return matchesEqual(criteria.field, value, criteria.value, dayRuntime, fields);

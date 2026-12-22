@@ -8,7 +8,7 @@ import { ApiProvider } from "@/lib/api/client/provider";
 import { decodeTimelineQuery, encodeTimelineEvent } from "@/lib/api/wire/timelines";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
-import { RecordTimelineHistory } from "./record-timeline-history";
+import { historyEventToTimeline, RecordTimelineHistory } from "./record-timeline-history";
 
 const event = (id: string, extra: Partial<RecordHistoryEvent> = {}): RecordHistoryEvent => ({
   id,
@@ -246,4 +246,23 @@ describe("record Timeline History", () => {
     });
     expect(encodeTimelineEvent(event("wire")).field_history).toHaveLength(1);
   });
+});
+
+it("formats stored numbers and dates in change lines the way the record page does", () => {
+  const change = (dataType: "currency" | "date", value: string) => ({
+    apiName: dataType,
+    label: dataType,
+    dataType,
+    old: null,
+    new: value,
+    oldDisplay: null,
+    newDisplay: value,
+  });
+  const line = historyEventToTimeline(
+    event("formatted", { changes: [change("currency", "1234567"), change("date", "2026-10-30")] }),
+    DEFAULT_FORMAT,
+  );
+  const text = JSON.stringify(line);
+  expect(text).toContain("currency changed from — to TRY\u00a01,234,567.00");
+  expect(text).not.toContain("2026-10-30");
 });

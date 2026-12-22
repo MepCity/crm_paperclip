@@ -35,16 +35,12 @@ test("Company Details opens from settings with read-only controls and menu desti
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/company-details$`));
   await expect(main.getByRole("heading", { name: "Example Company" })).toBeVisible();
   await expect(main.getByText("Time Zone", { exact: true })).toBeVisible();
-  await expect(main.getByText(/Coordinated Universal Time/)).toBeVisible();
+  await expect(main.getByText("(GMT +3:00) Europe/Istanbul")).toBeVisible();
   await expect(main.getByRole("heading", { name: "Team Licenses" })).toBeVisible();
-  for (const name of [
-    "Edit organization details",
-    "Edit access URL",
-    "Edit time zone",
-    "Get Team User License",
-  ]) {
+  for (const name of ["Edit organization details", "Edit access URL", "Get Team User License"]) {
     await expect(main.getByRole("button", { name })).toBeDisabled();
   }
+  await expect(main.getByRole("button", { name: "Edit time zone" })).toBeEnabled();
   await expect(main.getByRole("textbox")).toHaveCount(0);
   await expect(
     main

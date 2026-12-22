@@ -63,7 +63,7 @@ export const invoicesScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isInvoiceInlineEditable,
     lastUpdate: formatInvoicesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildAccountsRecordMoreMenuGroups,
+    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Invoice"),
     deleteTitle: INVOICES_DELETE_CONFIRM_TITLE,
     deleteMessage: INVOICES_DELETE_CONFIRM_MESSAGE,
     relatedLists: invoicesRelatedLists,

@@ -1,0 +1,558 @@
+import { randomUUID } from "node:crypto";
+import { closeDb, createDb, type Database } from "@crm/db";
+import { createRecordStoreRepository, type RecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OrgContext } from "../../tenancy/types";
+import { createTransferService } from "../../transfer/service";
+import type { RecordData, RecordInput } from "../contract";
+import { describeRecordHistoryContract, describeRecordServiceContract } from "../contract-suite";
+import { leadsRecordServiceContractModule } from "../contract-suite-module";
+import {
+  createFixtureAttachmentLifecycle,
+  createFixtureRecordHistoryService,
+  createFixtureRecordService,
+  type FixtureRecordServiceOptions,
+  openRecordStore,
+} from "../fixture";
+import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
+import { describeKanbanViewContract } from "../kanban-contract-suite";
+import { describeNotesContract } from "../notes-contract-suite";
+import { WriteObserverFailure } from "../write-observer";
+import { createRecordPersistence, installRecordPersistence } from "./index";
+
+let admin: pg.Client;
+let db: Database;
+let repository: RecordStoreRepository;
+const initialize = vi.fn();
+
+beforeAll(async () => {
+  admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await admin.connect();
+  // Refuses any row holding the marker, like a failing disk would refuse a commit.
+  await admin.query(`create function refuse_marker() returns trigger language plpgsql as $$
+    begin
+      if new.data::text like '%REFUSE_ME%' then raise exception 'refused'; end if;
+      return new;
+    end $$;
+    grant execute on function refuse_marker() to crm_app;
+    create trigger refuse_marker before insert or update on record_store_entries
+      for each row execute function refuse_marker();`);
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.username = "crm_app";
+  url.password = "test-runtime";
+  db = createDb(url.toString());
+  const real = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
+  repository = {
+    ...real,
+    initialize: (...args) => {
+      initialize(...args);
+      return real.initialize(...args);
+    },
+  };
+});
+beforeEach(() => {
+  initialize.mockClear();
+  install();
+});
+afterAll(async () => {
+  installRecordPersistence(undefined);
+  forgetRecordStoresForTests();
+  if (db) await closeDb(db);
+  await admin?.end();
+});
+
+function install(demoRecords = true) {
+  installRecordPersistence(
+    createRecordPersistence({
+      repository: async () => repository,
+      demoRecords,
+      firstUser: async (ctx) => ctx.userId,
+    }),
+  );
+}
+const restart = () => forgetRecordStoresForTests();
+const context = (): OrgContext => ({
+  orgId: randomUUID(),
+  orgSlug: "durable",
+  orgName: "Durable Organization",
+  userId: "durable-user",
+  role: "admin",
+});
+const service = (ctx: OrgContext, options?: FixtureRecordServiceOptions) =>
+  createFixtureRecordService(ctx, options);
+const lead = (Last_Name: string, extra: RecordInput = {}): RecordInput => ({
+  Last_Name,
+  Company: "Example",
+  ...extra,
+});
+/** Collections as entry lists, so the comparison covers their order as well. */
+function snapshot(ctx: OrgContext) {
+  const store = readyStore(ctx, () => new Date());
+  if (!store) throw new Error("The store is not open.");
+  const list = (value: unknown): unknown =>
+    value instanceof Map
+      ? [...value].map(([key, item]) => [key, list(item)])
+      : value instanceof Set
+        ? [...value]
+        : value;
+  return {
+    modules: [...store.modules].map(([name, state]) => [
+      name,
+      Object.entries(state)
+        .filter(([, value]) => !(value instanceof Map && !value.size) && value !== undefined)
+        .filter(([, value]) => !(Array.isArray(value) && !value.length))
+        .map(([key, value]) => [key, list(value)])
+        .sort(([a], [b]) => String(a).localeCompare(String(b))),
+    ]),
+    history: list(store.history),
+    deletions: list(store.deletions),
+    kanban: list(store.kanban),
+    events: list(store.events),
+    sequence: store.sequence,
+  };
+}
+async function reopened(ctx: OrgContext) {
+  restart();
+  await openRecordStore(ctx);
+  return snapshot(ctx);
+}
+
+describe("stored record contracts", () => {
+  describeRecordServiceContract(
+    "stored",
+    createFixtureRecordService,
+    leadsRecordServiceContractModule,
+  );
+  describeRecordHistoryContract(
+    "stored",
+    createFixtureRecordService,
+    createFixtureRecordHistoryService,
+    leadsRecordServiceContractModule,
+  );
+  describeNotesContract("stored", createFixtureRecordService);
+  describeKanbanViewContract("stored", createFixtureRecordService);
+});
+
+describe("restart", () => {
+  it("restores everything the engine owns, in the same order", async () => {
+    const ctx = context();
+    const records = service(ctx);
+    const created = await records.create("Leads", lead("İlk Kayıt 🎯"), {
+      idempotencyKey: "submit-1",
+    });
+    await records.update("Leads", created.id, {
+      Company: "Changed",
+      Description: "half \ud83d pair",
+    });
+    const note = await records.create("Notes", {
+      Parent_Id: { module: "Leads", id: created.id },
+      Note_Content: "Kept",
+    });
+    const tag = await records.tags.createTag("Leads", { name: "Hot", color: null });
+    await records.tags.addTags("Leads", created.id, [tag.id]);
+    const file = await records.create("Attachments", {
+      File_Name: "a.pdf",
+      Size: "3",
+      Parent_Id: { module: "Notes", id: note.id },
+      $type: "file",
+    });
+    await createFixtureAttachmentLifecycle(ctx).publish(file.id, {
+      storageKey: "key",
+      checksum: "sum",
+      mediaType: "application/pdf",
+    });
+    const converted = await records.create("Leads", lead("Converted"));
+    const target = await records.convertLead(converted.id, {
+      account: { create: { Account_Name: "Converted Account" } },
+      contact: { create: { Last_Name: "Converted" } },
+    });
+    const removed = await records.create("Leads", lead("Removed"));
+    await records.tags.addTags("Leads", removed.id, [tag.id]);
+    await records.delete("Leads", [removed.id]);
+    await records.createKanbanView("Deals", {
+      name: "Mine",
+      categorizeBy: "Stage",
+      aggregateBy: null,
+      headerStyle: "mono_color",
+      fields: ["Deal_Name"],
+    });
+    const before = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(before);
+
+    const again = service(ctx);
+    expect((await again.get("Leads", created.id)).fields).toMatchObject({
+      Last_Name: "İlk Kayıt 🎯",
+      Company: "Changed",
+      Description: "half \ud83d pair",
+      Tag: [{ id: tag.id, name: "Hot" }],
+    });
+    expect((await again.get("Contacts", String(target.contactId))).fields.Account_Name).toEqual(
+      expect.objectContaining({ module: "Accounts", id: target.accountId }),
+    );
+    expect(createFixtureAttachmentLifecycle(ctx).isReady(file.id)).toBe(true);
+    // Counters continue and a repeated submission still finds its record.
+    const next = await again.create("Leads", lead("Next"));
+    expect(BigInt(next.id)).toBeGreaterThan(BigInt(removed.id));
+    const replay = await again.create("Leads", lead("Other"), { idempotencyKey: "submit-1" });
+    expect(replay.id).toBe(created.id);
+    const [entry] = (await again.recycleBin.list({ module: "Leads" })).entries;
+    await again.recycleBin.restore([String(entry?.id)]);
+    expect((await again.get("Leads", removed.id)).fields.Tag).toEqual([
+      { id: tag.id, name: "Hot" },
+    ]);
+    const restored = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(restored);
+  });
+
+  it("creates the synthetic records once and keeps deleted ones deleted", async () => {
+    const ctx = context();
+    await openRecordStore(ctx);
+    const store = readyStore(ctx, () => new Date());
+    const ids = [...(store?.modules.get("Leads")?.records.keys() ?? [])];
+    expect(ids).toHaveLength(250);
+    const target = ids.at(-1) as string;
+    await service(ctx).delete("Leads", [target]);
+    restart();
+    await expect(service(ctx).get("Leads", target)).rejects.toThrow("not found");
+    expect(initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not take jsonb's key order for a change", async () => {
+    const ctx = context();
+    const account = await service(ctx).create("Accounts", { Account_Name: "Parent" });
+    const reference = { module: "Accounts", id: account.id };
+    const contact = await service(ctx).create("Contacts", {
+      Last_Name: "Child",
+      Account_Name: reference,
+    });
+    restart();
+    await service(ctx).update("Contacts", contact.id, { Account_Name: reference });
+    const page = await createFixtureRecordHistoryService(ctx).list("Contacts", contact.id, {
+      perPage: 25,
+    });
+    expect(
+      JSON.stringify(page.events.filter((event) => event.kind !== "record_created")),
+    ).not.toContain("Account_Name");
+  });
+
+  it("starts empty without the synthetic records", async () => {
+    install(false);
+    const ctx = context();
+    await openRecordStore(ctx);
+    const store = readyStore(ctx, () => new Date());
+    for (const [, module] of store?.modules ?? []) expect(module.records.size).toBe(0);
+    const created = await service(ctx).create("Leads", lead("First"));
+    restart();
+    expect((await service(ctx).get("Leads", created.id)).fields.Last_Name).toBe("First");
+  });
+
+  it("loads an organization once for concurrent first requests", async () => {
+    const ctx = context();
+    const load = vi.spyOn(repository, "load");
+    try {
+      const names = Array.from({ length: 12 }, (_, index) => `Parallel ${index}`);
+      const created = await Promise.all(
+        names.map((name) => service(ctx).create("Leads", lead(name))),
+      );
+      expect(new Set(created.map((record) => record.id)).size).toBe(12);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(initialize).toHaveBeenCalledTimes(1);
+    } finally {
+      load.mockRestore();
+    }
+  });
+});
+
+describe("commit", () => {
+  it("keeps every one of many concurrent edits to one record", async () => {
+    const ctx = context();
+    const { id } = await service(ctx).create("Leads", lead("Shared"));
+    const edits = { City: "İzmir", State: "Ege", Phone: "1", Mobile: "2", Website: "x.test" };
+    await Promise.all(
+      Object.entries(edits).map(([name, value]) =>
+        service(ctx).update("Leads", id, { [name]: value }),
+      ),
+    );
+    restart();
+    expect((await service(ctx).get("Leads", id)).fields).toMatchObject(edits);
+  });
+
+  it("changes nothing in memory when the database refuses", async () => {
+    const ctx = context();
+    const records = service(ctx);
+    const kept = await records.create("Leads", lead("Kept"));
+    const before = snapshot(ctx);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(records.create("Leads", lead("REFUSE_ME"))).rejects.toThrow("refused");
+      await expect(records.update("Leads", kept.id, { City: "REFUSE_ME" })).rejects.toThrow();
+      await expect(
+        records.tags.createTag("Leads", { name: "REFUSE_ME", color: null }),
+      ).rejects.toThrow();
+      await expect(
+        records.convertLead(kept.id, {
+          account: { create: { Account_Name: "Good" } },
+          contact: { create: { Last_Name: "REFUSE_ME" } },
+        }),
+      ).rejects.toThrow();
+      await expect(
+        records.massUpdate(
+          "Leads",
+          [kept.id, ...(before.modules.length ? await someLeads(ctx, 5) : [])],
+          { City: "REFUSE_ME" },
+        ),
+      ).rejects.toThrow();
+    } finally {
+      log.mockRestore();
+    }
+    expect(snapshot(ctx)).toEqual(before);
+    expect(await reopened(ctx)).toEqual(before);
+    await expect(records.update("Leads", kept.id, { City: "Works" })).resolves.toBeDefined();
+  });
+
+  it("stores a conversion with everything it moves, or nothing of it", async () => {
+    const ctx = context();
+    const records = service(ctx);
+    const open = await records.create("Leads", lead("Moving"));
+    const who = { module: "Leads", id: open.id };
+    const note = await records.create("Notes", { Note_Content: "kept", Parent_Id: who });
+    const task = await records.create("Tasks", { Subject: "Open", Who_Id: who });
+    const tag = await records.tags.createTag("Leads", { name: "Warm", color: null });
+    await records.tags.addTags("Leads", open.id, [tag.id]);
+    const before = snapshot(ctx);
+    // The deal is written last, after the account, the contact and the moved note.
+    const convert = (Deal_Name: string) =>
+      service(ctx).convertLead(open.id, {
+        account: { create: {} },
+        contact: { create: {} },
+        deal: { create: { Deal_Name, Stage: "Qualification", Closing_Date: "2027-01-01" } },
+      });
+    await expect(convert("REFUSE_ME")).rejects.toThrow("refused");
+    expect(snapshot(ctx)).toEqual(before);
+    expect(await reopened(ctx)).toEqual(before);
+
+    const outcomes = await Promise.allSettled([convert("One"), convert("Two")]);
+    const done = outcomes.flatMap((outcome) =>
+      outcome.status === "fulfilled" ? [outcome.value] : [],
+    );
+    expect(done).toHaveLength(1);
+    const converted = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(converted);
+    const after = service(ctx);
+    const contact = { module: "Contacts", id: done[0]?.contactId };
+    expect((await after.get("Notes", note.id)).fields.Parent_Id).toMatchObject(contact);
+    expect((await after.get("Tasks", task.id)).fields).toMatchObject({
+      Who_Id: contact,
+      What_Id: { module: "Deals", id: done[0]?.dealId },
+    });
+    expect((await after.get("Leads", open.id)).fields.Converted__s).toBe(true);
+  });
+
+  it("shows a write to other requests only once it is stored", async () => {
+    const ctx = context();
+    const { id } = await service(ctx).create("Leads", lead("Before"));
+    const seen: unknown[] = [];
+    const commit = repository.commit;
+    const spy = vi.spyOn(repository, "commit").mockImplementation(async (...args) => {
+      seen.push((await service(ctx).get("Leads", id)).fields.Last_Name);
+      return commit(...args);
+    });
+    try {
+      await service(ctx).update("Leads", id, { Last_Name: "After" });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(seen).toEqual(["Before"]);
+    expect((await service(ctx).get("Leads", id)).fields.Last_Name).toBe("After");
+  });
+
+  it("reloads instead of overwriting a commit of another process", async () => {
+    const ctx = context();
+    const { id } = await service(ctx).create("Leads", lead("Mine"));
+    const stored = await repository.load(ctx.orgId);
+    await repository.commit(ctx.orgId, stored?.revision ?? 0, {
+      upserts: [
+        {
+          kind: "record",
+          module: "Leads",
+          key: "777",
+          json: JSON.stringify({ id: "777", fields: { Last_Name: "Theirs" } }),
+        },
+      ],
+      deletes: [],
+    });
+    // The write runs again on top of the other process's data.
+    await service(ctx).update("Leads", id, { City: "A" });
+    restart();
+    expect((await service(ctx).get("Leads", id)).fields.City).toBe("A");
+    expect((await service(ctx).get("Leads", "777")).fields.Last_Name).toBe("Theirs");
+  });
+
+  it("learns the outcome when the answer to a commit is lost", async () => {
+    const ctx = context();
+    const { id } = await service(ctx).create("Leads", lead("Old"));
+    const { RecordStoreUnknownOutcomeError } = await import("@crm/db/record-store");
+    const commit = repository.commit;
+    const spy = vi.spyOn(repository, "commit").mockImplementationOnce(async (...args) => {
+      await commit(...args);
+      throw new RecordStoreUnknownOutcomeError("lost");
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(service(ctx).update("Leads", id, { City: "Stored" })).rejects.toThrow("lost");
+    } finally {
+      spy.mockRestore();
+      log.mockRestore();
+    }
+    expect((await service(ctx).get("Leads", id)).fields.City).toBe("Stored");
+    await service(ctx).update("Leads", id, { State: "Next" });
+  });
+
+  it("removes a refused write from the database as well", async () => {
+    const ctx = context();
+    const events: string[] = [];
+    const records = service(ctx, {
+      writeObserver: {
+        assertEditable: async () => {},
+        submit: async ([event]) => {
+          if (event?.label === "Refused") throw new WriteObserverFailure("no request");
+        },
+        afterWrite: async ({ record }) => {
+          // The observer runs on a stored record and may write through the service itself.
+          events.push(String((await service(ctx).get("Leads", record.id)).fields.Last_Name));
+          await service(ctx).update("Leads", record.id, { City: "Observed" });
+        },
+      },
+    });
+    const accepted = await records.create("Leads", lead("Accepted"));
+    await expect(records.create("Leads", lead("Refused"))).rejects.toThrow("no request");
+    expect(events).toEqual(["Accepted"]);
+    restart();
+    expect((await service(ctx).get("Leads", accepted.id)).fields.City).toBe("Observed");
+    const refused = await service(ctx).search({ text: "Refused", modules: ["Leads"] });
+    expect(refused.flatMap((group) => group.records)).toEqual([]);
+  });
+
+  it("separates organizations", async () => {
+    const [a, b] = [context(), context()];
+    const { id } = await service(a).create("Leads", lead("Only A"));
+    await openRecordStore(b);
+    restart();
+    await expect(service(b).get("Leads", id)).rejects.toThrow("not found");
+  });
+});
+
+describe("several writes as one", () => {
+  const member = { id: "durable-user", name: "Member" };
+  const csv = (rows: string[]) =>
+    new TextEncoder().encode(["Last Name,Company", ...rows].join("\n"));
+  const mapping = [
+    { column: 0, field: "Last_Name" },
+    { column: 1, field: "Company" },
+  ];
+  const transfer = () =>
+    createTransferService({
+      records: (ctx) => service(ctx),
+      authorize: async () => {},
+      listActors: async () => [member],
+    });
+  const runImport = async (ctx: OrgContext, rows: string[]) => {
+    const transfers = transfer();
+    const { uploadId } = await transfers.previewImport(ctx, "Leads", {
+      name: "leads.csv",
+      charset: "UTF-8",
+      bytes: csv(rows),
+    });
+    return transfers.runImport(ctx, "Leads", uploadId, {
+      mode: "add",
+      mapping,
+      defaults: [],
+      ignoreEmptyOnUpdate: false,
+    } as never);
+  };
+
+  it("stores an import in one commit and keeps no row when storing fails", async () => {
+    const ctx = context();
+    await openRecordStore(ctx);
+    const commit = vi.spyOn(repository, "commit");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const before = snapshot(ctx);
+      await expect(runImport(ctx, ["One,A", "REFUSE_ME,B", "Three,C"])).rejects.toThrow("refused");
+      expect(snapshot(ctx)).toEqual(before);
+      commit.mockClear();
+      const job = await runImport(ctx, ["One,A", "Two,B", "Three,C"]);
+      expect(job.counts.created).toBe(3);
+      expect(commit).toHaveBeenCalledTimes(1);
+    } finally {
+      commit.mockRestore();
+      log.mockRestore();
+    }
+    const imported = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(imported);
+  });
+
+  it("does not lose a save made while an import runs", async () => {
+    const ctx = context();
+    const { id } = await service(ctx).create("Leads", lead("Neighbour"));
+    const [, saved] = await Promise.all([
+      runImport(
+        ctx,
+        Array.from({ length: 20 }, (_, index) => `Row ${index},X`),
+      ),
+      service(ctx).update("Leads", id, { City: "Saved" }),
+    ]);
+    expect(saved.fields.City).toBe("Saved");
+    restart();
+    expect((await service(ctx).get("Leads", id)).fields.City).toBe("Saved");
+    const found = await service(ctx).search({ text: "Row ", modules: ["Leads"] });
+    expect(found[0]?.total).toBe(20);
+  });
+
+  it("undoes the whole unit when an observer refuses one of its writes", async () => {
+    const ctx = context();
+    await openRecordStore(ctx);
+    const before = snapshot(ctx);
+    const seen: RecordData[] = [];
+    const records = service(ctx, {
+      writeObserver: {
+        assertEditable: async () => {},
+        submit: async (events) => {
+          seen.push(...events.map((event) => event.record));
+          throw new WriteObserverFailure("refused");
+        },
+        afterWrite: async () => {},
+      },
+    });
+    await expect(
+      records.atomically(async () => {
+        await records.create("Leads", lead("First"));
+        expect(seen).toHaveLength(0);
+        await records.create("Leads", lead("Second"));
+      }),
+    ).rejects.toThrow("refused");
+    expect(seen).toHaveLength(2);
+    // Everything is as before except the counters: a refused id is never given out again.
+    const counters = /^(nextId|nextAutoNumber)$/;
+    const data = (state: ReturnType<typeof snapshot>) => ({
+      ...state,
+      sequence: 0,
+      modules: state.modules.map(([name, entries]) => [
+        name,
+        (entries as [string, unknown][]).filter(([key]) => !counters.test(key)),
+      ]),
+    });
+    const after = snapshot(ctx);
+    expect(data(after)).toEqual(data(before));
+    expect(await reopened(ctx)).toEqual(after);
+    const next = await service(ctx).create("Leads", lead("Next"));
+    expect(BigInt(next.id)).toBe(BigInt(String(seen[1]?.id)) + 1n);
+  });
+});
+
+async function someLeads(ctx: OrgContext, count: number): Promise<string[]> {
+  const store = readyStore(ctx, () => new Date());
+  return [...(store?.modules.get("Leads")?.records.keys() ?? [])].slice(0, count);
+}

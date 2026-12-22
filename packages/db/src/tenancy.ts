@@ -93,6 +93,12 @@ export const portalTableContracts: readonly TableContract[] = [
   { name: "portal_auth_events", privileges: ["SELECT", "INSERT"] },
 ];
 
+/** Durable state of the in-memory record engine (ADR 0020). */
+export const recordStoreTableContracts: readonly TableContract[] = [
+  { name: "record_store_heads", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "record_store_entries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 const identityTables = new Set([
   "users",
   "accounts",
@@ -163,6 +169,7 @@ export async function assertRuntimeCatalog(
     ...journeyTableContracts,
     ...adsTableContracts,
     ...portalTableContracts,
+    ...recordStoreTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];
   const contracts = new Map(tables.map((table) => [table.name, table]));

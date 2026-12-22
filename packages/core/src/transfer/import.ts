@@ -1,4 +1,13 @@
 import { AppError, isAppError, NotFoundError, ValidationError } from "../errors";
+import {
+  DEFAULT_ORGANIZATION_TIME_ZONE,
+  type FormatOptions,
+  isRecordDay,
+  isValidTimeZone,
+  parseNumberInput,
+  wallClockToInstant,
+  zonedDay,
+} from "../format";
 import type {
   FieldDefinition,
   FieldValue,
@@ -78,60 +87,6 @@ export function importMetadata(metadata: ModuleMetadata, module: TransferModule)
 }
 export const normalizeHeader = normalizeKey;
 
-/** Zone applied to source timestamps that carry no offset until organization/user settings exist. */
-export const DEFAULT_IMPORT_TIME_ZONE = "Europe/Istanbul";
-
-const offsetFormats = new Map<string, Intl.DateTimeFormat>();
-/** Offset of `timeZone` from UTC, in minutes, at the given instant. */
-function zoneOffsetMinutes(instant: number, timeZone: string): number {
-  let format = offsetFormats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric",
-    });
-    offsetFormats.set(timeZone, format);
-  }
-  const parts = format.formatToParts(new Date(instant));
-  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value);
-  const local = Date.UTC(
-    part("year"),
-    part("month") - 1,
-    part("day"),
-    part("hour"),
-    part("minute"),
-    part("second"),
-  );
-  return Math.round((local - Math.floor(instant / 1000) * 1000) / 60_000);
-}
-
-/** True when the runtime knows the IANA zone. */
-export function isValidTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The instant at which a zone's wall clock shows the given fields. The offset is solved from the
- * zone rules, so the result is right on both sides of a daylight-saving change; a wall time that
- * does not exist (clock moved forward) resolves to the instant just after the change.
- */
-function wallClockToInstant(wall: number, timeZone: string): number {
-  let instant = wall - zoneOffsetMinutes(wall, timeZone) * 60_000;
-  instant = wall - zoneOffsetMinutes(instant, timeZone) * 60_000;
-  return wall - zoneOffsetMinutes(instant, timeZone) * 60_000;
-}
-
 /**
  * Reads a source timestamp as a UTC instant. Accepts ISO 8601 (space or T, optional fraction,
  * zone `Z` or `+03:00`) and day.month.year / day/month/year with an optional time. A value with
@@ -139,7 +94,7 @@ function wallClockToInstant(wall: number, timeZone: string): number {
  */
 export function parseSourceTime(
   raw: string,
-  timeZone: string = DEFAULT_IMPORT_TIME_ZONE,
+  timeZone: string = DEFAULT_ORGANIZATION_TIME_ZONE,
 ): string | null {
   const text = raw.trim();
   const iso =
@@ -173,11 +128,12 @@ export function parseSourceTime(
     date.getUTCDate() !== d ||
     h > 23 ||
     mi > 59 ||
-    sec > 59
+    sec > 59 ||
+    !isRecordDay(date.toISOString().slice(0, 10))
   )
     return null;
   if (!parts.zone) {
-    const zone = isValidTimeZone(timeZone) ? timeZone : DEFAULT_IMPORT_TIME_ZONE;
+    const zone = isValidTimeZone(timeZone) ? timeZone : DEFAULT_ORGANIZATION_TIME_ZONE;
     return new Date(wallClockToInstant(date.getTime(), zone)).toISOString();
   }
   const offset = /^([+-])(\d{2}):?(\d{2})?$/.exec(parts.zone);
@@ -186,6 +142,17 @@ export function parseSourceTime(
     date.setTime(date.getTime() - (offset[1] === "-" ? -minutes : minutes) * 60_000);
   }
   return date.toISOString();
+}
+
+/** Reads a source day; a full timestamp gives the day it falls on in `timeZone`. */
+export function parseSourceDay(
+  raw: string,
+  timeZone: string = DEFAULT_ORGANIZATION_TIME_ZONE,
+): string | null {
+  const zoned = /\d:\d{2}.*(Z|[+-]\d{2}(:?\d{2})?)$/i.test(raw.trim());
+  const instant = parseSourceTime(raw, zoned ? timeZone : "UTC");
+  if (!instant) return null;
+  return zoned ? zonedDay(new Date(instant), timeZone) : instant.slice(0, 10);
 }
 
 /**
@@ -335,6 +302,9 @@ export function validateMapping(
     throw new AppError("match_field_required", "Map the matching field.");
   return matchField;
 }
+/** Numbers as a program writes them: a decimal point and no grouping. */
+const PLAIN_NUMBERS: FormatOptions = { locale: "en-US", timeZone: "UTC" };
+
 async function convert(
   field: FieldDefinition,
   raw: string,
@@ -343,7 +313,8 @@ async function convert(
   activityReference = false,
   moduleHint?: string,
   optionLabels: (option: PicklistOption) => readonly string[] = () => [],
-  timeZone: string = DEFAULT_IMPORT_TIME_ZONE,
+  timeZone: string = DEFAULT_ORGANIZATION_TIME_ZONE,
+  numberFormat: FormatOptions = PLAIN_NUMBERS,
   /** Picks among several name matches (for example by the related account); empty keeps all. */
   narrow?: (
     candidates: { module: string; id: string }[],
@@ -355,10 +326,15 @@ async function convert(
     if (!instant) throw new RowError("invalid_value", field.apiName);
     return instant;
   }
+  if (field.dataType === "date") {
+    const day = parseSourceDay(raw, timeZone);
+    if (!day) throw new RowError("invalid_value", field.apiName);
+    return day;
+  }
   if (["integer", "double", "currency"].includes(field.dataType)) {
-    const value = Number(raw);
-    if (!raw.trim() || !Number.isFinite(value)) throw new RowError("invalid_value", field.apiName);
-    return value;
+    const parsed = parseNumberInput(raw, numberFormat);
+    if (parsed.kind !== "number") throw new RowError("invalid_value", field.apiName);
+    return parsed.value;
   }
   if (field.dataType === "boolean") {
     const word = normalizeKey(raw);
@@ -488,7 +464,8 @@ export async function importRows(
   locale: TransferLocale = englishLocale,
 ): Promise<string[]> {
   const actors = await deps.listActors(ctx);
-  const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_IMPORT_TIME_ZONE;
+  const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+  const numberFormat = (await deps.numberFormat?.(ctx)) ?? PLAIN_NUMBERS;
   const byName = new Map(metadata.fields.map((field) => [field.apiName, field]));
   /** A value that does not fit may be dropped when its field is optional and not the match key. */
   const droppable = (name: string) => {
@@ -544,6 +521,10 @@ export async function importRows(
       const fieldOrder = [...metadata.fields].sort(
         (a, b) => Number(b.apiName === "What_Id") - Number(a.apiName === "What_Id"),
       );
+      // An all-day event is stored on its day, whatever zone the file was written in.
+      const allDay =
+        upload.module === "Events" &&
+        ["true", "yes", "evet", "1"].includes(normalizeKey(raw.All_day ?? ""));
       for (const field of fieldOrder) {
         // The identifier is a matching key, never a writable record field.
         if (field.apiName === "id" || field.apiName === "$se_module") continue;
@@ -610,7 +591,10 @@ export async function importRows(
               activityModule(upload.module) && ["What_Id", "Who_Id"].includes(field.apiName),
               hint,
               (option) => locale.optionLabels(upload.module, field, option),
-              timeZone,
+              allDay && ["Start_DateTime", "End_DateTime"].includes(field.apiName)
+                ? "UTC"
+                : timeZone,
+              numberFormat,
               narrow,
             );
           if (isReference(field) && field.dataType !== "ownerlookup") {

@@ -9,6 +9,7 @@
   "dateFormat": "Tarih Biçimi",
   "timeFormat": "Saat Biçimi",
   "timeZone": "Zaman Dilimi",
+  "organizationTimeZone": "Kuruluşun saat dilimi: {zone}",
   "distanceUnit": "Mesafe için Tercih Edilen Birim",
   "numberFormat": "Sayı Biçimi",
   "labels": {

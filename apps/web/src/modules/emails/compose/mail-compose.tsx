@@ -149,6 +149,12 @@ export function MailCompose({
           <p className="mb-3 text-sm text-text-muted">{t("modules.emails.fixtureMode")}</p>
           <Form
             validationBehavior="aria"
+            onKeyDown={(event) => {
+              // Enter in To, Cc, Bcc or Subject must not send: only the Send button does.
+              if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+                event.preventDefault();
+              }
+            }}
             onSubmit={(event) => {
               event.preventDefault();
               void send();

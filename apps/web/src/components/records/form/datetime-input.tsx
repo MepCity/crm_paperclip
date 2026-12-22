@@ -4,6 +4,7 @@ import { useState } from "react";
 import { TextCalendarField } from "@/components/ui/text-calendar-field";
 import { TextField } from "@/components/ui/text-field";
 import { useUiLanguage } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import {
   calendarShapeToDisplayDate,
   DATE_MASK_PLACEHOLDER,
@@ -39,19 +40,21 @@ export function DateTimeInput({
   errorMessage,
 }: DateTimeInputProps) {
   const language = useUiLanguage();
+  const { timeZone } = useFormat();
   const [timeDraft, setTimeDraft] = useState<string | null>(null);
   const [written, setWritten] = useState(value);
-  const [parts, setParts] = useState(() => isoToDateTimeParts(value, dateOnly));
-  const [writtenDateOnly, setWrittenDateOnly] = useState(dateOnly);
-  if (written !== value || writtenDateOnly !== dateOnly) {
+  const [parts, setParts] = useState(() => isoToDateTimeParts(value, timeZone, dateOnly));
+  const reading = `${timeZone}|${dateOnly}`;
+  const [writtenReading, setWrittenReading] = useState(reading);
+  if (written !== value || writtenReading !== reading) {
     setTimeDraft(null);
     setWritten(value);
-    setWrittenDateOnly(dateOnly);
-    setParts(isoToDateTimeParts(value, dateOnly));
+    setWrittenReading(reading);
+    setParts(isoToDateTimeParts(value, timeZone, dateOnly));
   }
   function update(next: { date: string; time: string }) {
     setParts(next);
-    const iso = dateTimePartsToIso(next, dateOnly);
+    const iso = dateTimePartsToIso(next, timeZone, dateOnly);
     setWritten(iso);
     onChange(iso);
   }

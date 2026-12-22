@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@crm/core/format";
+import { addDays, formatDate, formatNumber, zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Icons } from "@/components/ui/icon";
@@ -21,6 +21,7 @@ type DateRangeOption = "7d" | "30d" | "90d" | "all";
 export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScreenProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
+  const timeZone = orgFormat.timeZone;
   const [form, setForm] = useState<WebformDetail | null>(null);
   const [analytics, setAnalytics] = useState<WebformAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,17 +41,15 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
       let endDate: string | undefined;
 
       const now = new Date();
-      endDate = now.toISOString().split("T")[0];
+      const today = zonedDay(now, timeZone);
+      endDate = today;
 
       if (dateRange === "7d") {
-        const d = new Date(now.getTime() - 7 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -7);
       } else if (dateRange === "30d") {
-        const d = new Date(now.getTime() - 30 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -30);
       } else if (dateRange === "90d") {
-        const d = new Date(now.getTime() - 90 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -90);
       } else {
         startDate = undefined;
         endDate = undefined;
@@ -70,7 +69,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, formId, dateRange, selectedLocation]);
+  }, [orgSlug, formId, dateRange, selectedLocation, timeZone]);
 
   useEffect(() => {
     loadData();
@@ -218,7 +217,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
                   {t("modules.webforms.analytics.visits")}
                 </span>
                 <span className="text-2xl font-bold text-foreground" data-testid="kpi-visits">
-                  {analytics.totalVisits.toLocaleString()}
+                  {formatNumber(analytics.totalVisits, orgFormat)}
                 </span>
               </div>
 
@@ -227,7 +226,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
                   {t("modules.webforms.analytics.submissions")}
                 </span>
                 <span className="text-2xl font-bold text-foreground" data-testid="kpi-submissions">
-                  {analytics.totalSubmissions.toLocaleString()}
+                  {formatNumber(analytics.totalSubmissions, orgFormat)}
                 </span>
               </div>
 
@@ -236,7 +235,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
                   {t("modules.webforms.analytics.accepted")}
                 </span>
                 <span className="text-2xl font-bold text-success" data-testid="kpi-accepted">
-                  {analytics.totalAccepted.toLocaleString()}
+                  {formatNumber(analytics.totalAccepted, orgFormat)}
                 </span>
               </div>
 

@@ -5,6 +5,8 @@ import { findTax, type TaxDefinition } from "./tax";
 /** Limits from ADR 0016 §2. */
 export const MIN_LINE_ITEMS = 1;
 export const MAX_LINE_ITEMS = 200;
+/** Decimals a quantity and a list price keep, as in the reference metadata. */
+export const LINE_ITEM_DECIMALS = 9;
 
 export interface LineItemInput {
   id?: string;
@@ -64,8 +66,8 @@ const round = roundMoneyTwoDecimals;
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-function hasAtMostTwoDecimals(value: number): boolean {
-  return Math.abs(value * 100 - Math.round(value * 100)) < 1e-7;
+function fitsDecimals(value: number): boolean {
+  return Number(value.toFixed(LINE_ITEM_DECIMALS)) === value;
 }
 
 /**
@@ -91,10 +93,12 @@ export function computeLineItemTotals(
   const lines = items.map((item, index): LineItemTotals => {
     const key = (field: string) => `${itemsField}[${index}].${field}`;
     if (!item.Product_Name) fail(key("Product_Name"), "This field is required.");
-    if (!finite(item.Quantity) || item.Quantity <= 0 || !hasAtMostTwoDecimals(item.Quantity))
-      fail(key("Quantity"), "Quantity must be greater than 0 with at most 2 decimals.");
+    if (!finite(item.Quantity) || item.Quantity <= 0 || !fitsDecimals(item.Quantity))
+      fail(key("Quantity"), "Quantity must be greater than 0 with at most 9 decimals.");
     if (!finite(item.List_Price) || item.List_Price < 0)
       fail(key("List_Price"), "List price cannot be negative.");
+    else if (!fitsDecimals(item.List_Price))
+      fail(key("List_Price"), "List price can have at most 9 decimals.");
     const quantity = finite(item.Quantity) ? item.Quantity : 0;
     const listPrice = finite(item.List_Price) ? item.List_Price : 0;
     const total = round(quantity * listPrice);

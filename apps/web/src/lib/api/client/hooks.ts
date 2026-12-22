@@ -12,6 +12,7 @@ import type {
   ModuleApiName,
   ModuleMetadata,
   ModuleReadProjection,
+  ModuleRecordReference,
   RecordData,
   RecordId,
   RecordInput,
@@ -123,6 +124,42 @@ export function useAllRecordPages(
   });
 }
 
+/** The contract caps a criteria value list at this many entries. */
+const ACCOUNT_CHILD_LIMIT = 499;
+
+/** References of an account's contacts or deals; empty until loaded and without an account. */
+export function useAccountChildren(
+  module: "Contacts" | "Deals",
+  accountId: string | null,
+): readonly ModuleRecordReference[] {
+  const orgSlug = useOrgSlug();
+  const service = useClientRecordService();
+  const filters = { field: "Account_Name", comparator: "equal", value: accountId ?? "" } as const;
+  const children = useQuery({
+    queryKey: [
+      ...apiKeys.list(orgSlug, module, { viewId: "default", page: 1, perPage: 100, filters }),
+      "account-children",
+    ],
+    queryFn: async () => {
+      const views = await service.listViews(module);
+      const viewId = (views.find((view) => view.isDefault) ?? views[0])?.id ?? "";
+      const found: ModuleRecordReference[] = [];
+      for (let page = 1; found.length < ACCOUNT_CHILD_LIMIT; page += 1) {
+        const result = await service.list(module, { viewId, page, perPage: 100, filters });
+        for (const { id, fields } of result.records) {
+          const name = fields[module === "Deals" ? "Deal_Name" : "Full_Name"];
+          found.push({ module, id, ...(typeof name === "string" ? { name } : {}) });
+        }
+        if (!result.moreRecords || !result.records.length) break;
+      }
+      return found.slice(0, ACCOUNT_CHILD_LIMIT);
+    },
+    enabled: accountId !== null,
+  });
+  return children.data ?? NO_REFERENCES;
+}
+const NO_REFERENCES: readonly ModuleRecordReference[] = [];
+
 export function useRecordCount(
   module: ModuleApiName,
   query: Pick<
@@ -168,13 +205,29 @@ export function useRecord(module: ModuleApiName, id: RecordId) {
   });
 }
 
-export function useUsers() {
+function useAllUsers<T>(select: (users: readonly OrgMember[]) => T) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
-  return useQuery<readonly OrgMember[]>({
+  return useQuery<readonly OrgMember[], Error, T>({
     queryKey: apiKeys.users(orgSlug),
     queryFn: () => service.listUsers(),
+    select,
   });
+}
+
+const pickableUsers = (users: readonly OrgMember[]) => users.filter((user) => !user.inactive);
+const userNamesById = (users: readonly OrgMember[]): Readonly<Record<string, string>> =>
+  Object.fromEntries(users.map((user) => [user.userId, user.name]));
+const NO_NAMES: Readonly<Record<string, string>> = {};
+
+/** Members a picker may offer. To show a stored user id, use `useUserNames`. */
+export function useUsers() {
+  return useAllUsers(pickableUsers);
+}
+
+/** User id → name, including people who have left: the one resolver for showing people. */
+export function useUserNames(): Readonly<Record<string, string>> {
+  return useAllUsers(userNamesById).data ?? NO_NAMES;
 }
 
 export function invalidateModuleLists(
@@ -297,7 +350,18 @@ export function useConvertLead() {
       service.convertLead(leadId, input),
     onSuccess: (_result, { leadId }) => {
       invalidateModuleLists(queryClient, orgSlug, "Leads", leadId);
-      for (const module of ["Accounts", "Contacts", "Deals"])
+      // The lead's activities, notes and files move along with it.
+      for (const module of [
+        "Accounts",
+        "Contacts",
+        "Deals",
+        "Tasks",
+        "Events",
+        "Calls",
+        "Notes",
+        "Attachments",
+        "Campaigns",
+      ] as const)
         invalidateModuleLists(queryClient, orgSlug, module);
     },
   });

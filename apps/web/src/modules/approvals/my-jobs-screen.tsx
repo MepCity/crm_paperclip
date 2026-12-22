@@ -1,8 +1,10 @@
 "use client";
 
+import { formatDate } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { useFormat } from "@/lib/format-context";
 import { fetchApprovalCounts, fetchQueue } from "./api";
 import { FilterCaret, FilterMenu } from "./filter-menu";
 import { ItemDetailPanel } from "./item-detail-panel";
@@ -38,6 +40,7 @@ const REVIEW_STATUS_OPTIONS = [
 ];
 
 export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
+  const orgFormat = useFormat();
   // Tabs: blueprint, approval, review, image_validation. Default is "review"
   const [activeTab, setActiveTab] = useState<MyJobsTabKey>("review");
   const [counts, setCounts] = useState<ApprovalCounts>({
@@ -265,7 +268,7 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
                             </td>
                             <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
                             <td className={`${tdCls} text-text-muted`}>
-                              {new Date(item.submittedAt).toLocaleDateString("tr-TR")}
+                              {formatDate(item.submittedAt, orgFormat)}
                             </td>
                             <td className={`${tdCls} text-text`}>{item.processName}</td>
                             <td className={`${tdCls} text-text-muted`}>{item.module}</td>
@@ -315,7 +318,7 @@ export function MyJobsScreen({ orgSlug }: MyJobsScreenProps) {
                             </td>
                             <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
                             <td className={`${tdCls} text-text-muted`}>
-                              {new Date(item.submittedAt).toLocaleDateString("tr-TR")}
+                              {formatDate(item.submittedAt, orgFormat)}
                             </td>
                             <td className={tdCls}>
                               <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">

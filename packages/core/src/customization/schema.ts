@@ -64,6 +64,7 @@ export const fieldSchema = propertiesSchema.extend({
   unique: z.boolean(),
   massUpdate: z.boolean(),
   acceptsJsonArray: z.boolean().optional(),
+  decimalPlaces: z.int().min(0).max(9).optional(),
   lookup: z.strictObject({ module: id, modules: z.array(id).optional() }).optional(),
 });
 export const layoutSchema = z.strictObject({

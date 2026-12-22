@@ -99,6 +99,7 @@
     "requiredField": "Bu alan zorunludur.",
     "field": "Alan",
     "fieldRequired": "{field} boş bırakılamaz.",
+    "fieldInvalid": "Lütfen geçerli bir {field} girin.",
     "invalidField": "{field} için geçersiz değer.",
     "multiselectNone": "-Yok-"
   },
@@ -163,7 +164,22 @@
     "convertButton": "Dönüştür",
     "cancelButton": "İptal",
     "quickLinks": "Hızlı Bağlantılar",
-    "conversionMapping": "Müşteri Adayı Dönüştürme Eşlemesi"
+    "conversionMapping": "Müşteri Adayı Dönüştürme Eşlemesi",
+    "useExisting": "Mevcut olanı kullan: {name}",
+    "accountExists": "{name} adında bir firma zaten var. Bu müşteri adayını ona eklemek ister misiniz?",
+    "contactEmailExists": "{email} e-postasına sahip bir kişi zaten var. Müşteri adayı bu kişiye eklenecek.",
+    "contactNameExists": "{name} adında bir kişi zaten var. Bu müşteri adayını ona eklemek ister misiniz?",
+    "accountRequired": "Dönüştürülecek firmayı seçin.",
+    "contactRequired": "Dönüştürülecek kişiyi seçin.",
+    "campaignSource": "Kampanya Kaynağı",
+    "contactRole": "Kişi Rolü",
+    "noRole": "Hiçbiri",
+    "deal": "Satış Fırsatı",
+    "alreadyConverted": "Bu müşteri adayı zaten dönüştürüldü.",
+    "convertedOn": "Dönüştürülme: {date}",
+    "convertedInto": "Müşteri adayının bilgileri artık şu kayıtlarda:",
+    "recordUnavailable": "Silinmiş veya erişiminiz yok",
+    "backToLeads": "Müşteri Adaylarına Dön"
   },
   "dialogs": {
     "convertLead": "Müşteri Adayını Dönüştür",
@@ -478,7 +494,8 @@
     "editMemberStatus": "Üye Durumunu Düzenle",
     "memberStatus": "Üye Durumu",
     "removeCampaign": "Kampanyayı Kaldır",
-    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?"
+    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?",
+    "showAllNotes": "Tüm Notları göster"
   },
   "transfer": {
     "recordId": "Kayıt Id",
@@ -679,5 +696,9 @@
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",
     "undoFailed": "İçe aktarma geri alınamadı.",
     "detailsCounts": "Sayılar"
+  },
+  "lookup": {
+    "unmatched": "\"{text}\" ile eşleşen kayıt yok. {field} için listeden bir kayıt seçin.",
+    "noResults": "Kayıt bulunamadı."
   }
 }

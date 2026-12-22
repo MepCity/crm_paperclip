@@ -30,3 +30,8 @@ export function computeDueAt(baseDate: Date, delay: CadenceStepDelay, _timeZone 
 
   return result;
 }
+
+/** `Due_Date` of an automated task: the calendar day (UTC) `offsetDays` after `from`. */
+export function dueDateAfter(from: Date, offsetDays: number): string {
+  return new Date(from.getTime() + offsetDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
+}

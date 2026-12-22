@@ -7,6 +7,7 @@ import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-c
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DecimalInput, type DecimalValue } from "@/components/ui/decimal-field";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
@@ -36,6 +37,14 @@ interface WebformBuilderScreenProps {
   orgSlug: string;
   formId: string;
   initialEmbedOpen?: boolean;
+}
+
+const NUMERIC_TYPES = ["integer", "number", "currency", "double"];
+
+/** A numeric default is kept as plain number text; anything else is what was typed and is invalid. */
+function storedNumber(text: string): DecimalValue {
+  if (!text.trim()) return null;
+  return Number.isFinite(Number(text)) ? Number(text) : text;
 }
 
 export function WebformBuilderScreen({
@@ -207,6 +216,10 @@ export function WebformBuilderScreen({
       if (f.hidden && f.required && !defVal.trim()) {
         return t("modules.webforms.builder.hiddenRequiredNotice");
       }
+      const type = eligibleFields.find((e) => e.apiName === f.fieldApiName)?.dataType ?? "";
+      if (NUMERIC_TYPES.includes(type) && typeof storedNumber(defVal) === "string") {
+        return t("records.form.fieldInvalid", { field: f.label });
+      }
     }
     return null;
   };
@@ -337,12 +350,17 @@ export function WebformBuilderScreen({
       eligible?.dataType === "double"
     ) {
       return (
-        <input
+        <DecimalInput
           id={id}
-          type="number"
-          value={value}
+          label={field.label}
+          value={storedNumber(value)}
+          maximumFractionDigits={eligible.dataType === "integer" ? 0 : undefined}
           disabled={disabled}
-          onChange={(e) => handleUpdateField(field.fieldApiName, { defaultValue: e.target.value })}
+          onChange={(next) =>
+            handleUpdateField(field.fieldApiName, {
+              defaultValue: next === null ? "" : String(next),
+            })
+          }
           className="h-8 rounded border border-border bg-background px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
           data-testid={`field-default-input-${field.fieldApiName}`}
         />

@@ -18,6 +18,7 @@ import {
   moduleRecordMergePath,
   moduleRecordPath,
 } from "@/lib/crm-paths";
+import { ConvertedLeadGate } from "./leads/converted-lead-gate";
 import { LeadConvertScreen } from "./leads/lead-convert-screen";
 import { ModuleFormClient } from "./module-form-client";
 import { ModuleListClient } from "./module-list-client";
@@ -55,16 +56,7 @@ const routePermission: Record<
   "print-list": "print",
 };
 
-export function ModuleRouteClient({
-  moduleTab,
-  kind,
-  orgSlug,
-  viewId,
-  recordId,
-  currentUserId,
-  userRole,
-  createPrefill,
-}: {
+interface ModuleRouteProps {
   moduleTab: string;
   kind: ModuleRouteKind;
   orgSlug: string;
@@ -72,8 +64,37 @@ export function ModuleRouteClient({
   recordId?: string;
   currentUserId: string;
   userRole?: "admin" | "member";
+  orgName?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
-}) {
+}
+
+export function ModuleRouteClient(props: ModuleRouteProps) {
+  const leadId =
+    ["detail", "edit", "clone"].includes(props.kind) &&
+    resolveModuleScreen(props.moduleTab)?.apiName === "Leads"
+      ? props.recordId
+      : undefined;
+  const screen = <ModuleRoute {...props} />;
+  return leadId ? (
+    <ConvertedLeadGate orgSlug={props.orgSlug} leadId={leadId}>
+      {screen}
+    </ConvertedLeadGate>
+  ) : (
+    screen
+  );
+}
+
+function ModuleRoute({
+  moduleTab,
+  kind,
+  orgSlug,
+  viewId,
+  recordId,
+  currentUserId,
+  userRole,
+  orgName = "",
+  createPrefill,
+}: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
   if (!definition) throw new Error("Unknown module screen.");
   const router = useRouter();
@@ -116,7 +137,14 @@ export function ModuleRouteClient({
   if (kind === "print-list")
     return <ListPrintScreen orgSlug={orgSlug} viewId={viewId} definition={definition} />;
   if (kind === "print" && recordId)
-    return <RecordPrintScreen orgSlug={orgSlug} recordId={recordId} definition={definition} />;
+    return (
+      <RecordPrintScreen
+        orgSlug={orgSlug}
+        orgName={orgName}
+        recordId={recordId}
+        definition={definition}
+      />
+    );
   if (kind === "deduplicate")
     return <DedupConflictRoute orgSlug={orgSlug} definition={definition} />;
   if (kind === "convert" && recordId)

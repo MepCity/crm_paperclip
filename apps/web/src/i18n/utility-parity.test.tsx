@@ -88,7 +88,11 @@ test("fields aggregate the built-in address, preserve custom rows, and sort/sear
 
 test("personal and currency panels translate headings and complete confirmation prose", async () => {
   const result = tr(
-    <SettingsPersonalScreen user={{ name: "Test User", email: "test@example.invalid" }} />,
+    <SettingsPersonalScreen
+      user={{ name: "Test User", email: "test@example.invalid" }}
+      timeZone={{ organization: "Europe/Istanbul", personal: null }}
+      onSaveTimeZone={async () => ({ status: "success" })}
+    />,
   );
   expect(await screen.findByRole("region", { name: "Kullanıcı Bilgisi" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Erişilebilirlik" })).toBeTruthy();
@@ -183,7 +187,13 @@ test("module dates and company identity labels use the selected language", async
   expect((await screen.findAllByText("14 Eki 2026")).length).toBeGreaterThan(0);
   expect(screen.queryByText(/Oct 14/)).toBeNull();
   result.unmount();
-  tr(<CompanyDetailsScreen orgSlug="test-org" />);
+  tr(
+    <CompanyDetailsScreen
+      orgSlug="test-org"
+      timeZone="Europe/Istanbul"
+      onSaveTimeZone={async () => ({ status: "success" })}
+    />,
+  );
   expect(await screen.findByText(/Kuruluş Kimliği:/)).toBeTruthy();
 });
 

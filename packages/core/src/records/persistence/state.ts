@@ -1,0 +1,200 @@
+import { isDeepStrictEqual } from "node:util";
+import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@crm/db/record-store";
+import type { RecordData } from "../contract";
+import type { FixtureModuleStore } from "../fixture/hooks";
+import { fixtureModules } from "../fixture/registry";
+import type { RecordState } from "../fixture/store";
+import { decodeValue, encodeValue } from "./codec";
+
+type Collection = { kind: string; module: string; values: ReadonlyMap<string, unknown> };
+
+/** The keyed collections of a module; the counters travel together as one entry. */
+const MODULE_MAPS = {
+  record: "records",
+  deleted_record: "deletedRecords",
+  tag: "tags",
+  tag_link: "tagLinks",
+  deleted_tag_link: "deletedTagLinks",
+  idempotency: "idempotencyMap",
+} as const satisfies Record<string, keyof FixtureModuleStore>;
+type ModuleKind = keyof typeof MODULE_MAPS;
+const NONE: ReadonlyMap<string, unknown> = new Map();
+
+function moduleCollections(module: string, store: FixtureModuleStore | undefined): Collection[] {
+  // Naming every property here makes a newly added one a compile error instead of data loss.
+  const {
+    records: _records,
+    deletedRecords: _deletedRecords,
+    tags: _tags,
+    tagLinks: _tagLinks,
+    deletedTagLinks: _deletedTagLinks,
+    idempotencyMap: _idempotencyMap,
+    nextId,
+    nextAutoNumber,
+    attachmentCleanupIntents,
+    ...unknown
+  } = store ?? ({} as FixtureModuleStore);
+  unknown satisfies Record<string, never>;
+  return [
+    ...Object.entries(MODULE_MAPS).map(([kind, name]) => ({
+      kind,
+      module,
+      values: store?.[name] ?? NONE,
+    })),
+    {
+      kind: "counters",
+      module,
+      values: store
+        ? new Map([
+            [
+              "state",
+              {
+                nextId,
+                ...(nextAutoNumber === undefined ? {} : { nextAutoNumber }),
+                ...(attachmentCleanupIntents?.length ? { attachmentCleanupIntents } : {}),
+              },
+            ],
+          ])
+        : NONE,
+    },
+  ];
+}
+
+/** Only collections whose identity changed; every write replaces what it touches. */
+function changedCollections(
+  before: RecordState | undefined,
+  after: RecordState,
+): [Collection, Collection][] {
+  const pairs: [Collection, Collection][] = [];
+  const add = (kind: string, module: string, old: Collection["values"], next: typeof old) => {
+    if (old !== next)
+      pairs.push([
+        { kind, module, values: old },
+        { kind, module, values: next },
+      ]);
+  };
+  const { modules, history, sequence, deletions, kanban, events, ...unknown } = after;
+  unknown satisfies Record<string, never>;
+  for (const [module, store] of modules) {
+    const old = before?.modules.get(module);
+    if (old === store) continue;
+    const previous = moduleCollections(module, old);
+    moduleCollections(module, store).forEach((next, index) => {
+      add(next.kind, module, previous[index]?.values ?? NONE, next.values);
+    });
+  }
+  add("history", "", before?.history ?? NONE, history);
+  add("deletion", "", before?.deletions ?? NONE, deletions);
+  add("kanban", "", before?.kanban ?? NONE, kanban);
+  add("event", "", before?.events ?? NONE, events);
+  if (before?.sequence !== sequence)
+    add(
+      "sequence",
+      "",
+      new Map(before ? [["state", before.sequence]] : []),
+      new Map([["state", sequence]]),
+    );
+  return pairs;
+}
+
+/**
+ * What one commit has to store. Rows that were only copied keep their previous object, so the
+ * next comparison is an identity check again.
+ */
+export function stateChanges(
+  before: RecordState | undefined,
+  after: RecordState,
+): RecordStoreChanges {
+  const upserts: RecordStoreEntry[] = [];
+  const deletes: { kind: string; module: string; key: string }[] = [];
+  for (const [old, next] of changedCollections(before, after)) {
+    const { kind, module } = next;
+    for (const [key, value] of next.values) {
+      const previous = old.values.get(key);
+      if (previous === value) continue;
+      if (previous !== undefined && isDeepStrictEqual(previous, value)) {
+        if (kind === "record") (next.values as Map<string, unknown>).set(key, previous);
+        continue;
+      }
+      upserts.push({ kind, module, key, json: encodeValue(value) });
+    }
+    for (const key of old.values.keys())
+      if (!next.values.has(key)) deletes.push({ kind, module, key });
+  }
+  return { upserts, deletes };
+}
+
+/** jsonb reorders object keys; references return to the engine's `{ module, id, name }` order. */
+function referenceOrder(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(referenceOrder);
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  )
+    return value;
+  const entries = Object.entries(value).map(([key, item]) => [key, referenceOrder(item)] as const);
+  const { module, id, name, ...rest } = Object.fromEntries(entries);
+  if (module === undefined || id === undefined) return Object.fromEntries(entries);
+  return { module, id, ...("name" in value ? { name } : {}), ...rest };
+}
+function storedRecord(module: string, value: unknown): RecordData {
+  const { id, fields } = value as RecordData;
+  const known = (fixtureModules[module]?.metadata.fields ?? [])
+    .map((field) => field.apiName)
+    .filter((name) => Object.hasOwn(fields, name));
+  return {
+    id,
+    fields: Object.fromEntries(
+      [...new Set([...known, ...Object.keys(fields)])].map((name) => [
+        name,
+        referenceOrder(fields[name]),
+      ]),
+    ) as RecordData["fields"],
+  };
+}
+
+/** Rebuilds the state from its stored entries, given in insertion order. */
+export function restoreState(entries: readonly StoredRecordEntry[]): RecordState {
+  const state: RecordState = {
+    // Modules added to the application after the organization was stored start empty.
+    modules: new Map(
+      Object.entries(fixtureModules).map(([name, bundle]) => [
+        name,
+        { records: new Map(), nextId: bundle.initialNextId } satisfies FixtureModuleStore,
+      ]),
+    ),
+    history: new Map(),
+    sequence: 0,
+    deletions: new Map(),
+    kanban: new Map(),
+    events: new Map(),
+  };
+  for (const { kind, module, key, data } of entries) {
+    const value = decodeValue(data);
+    if (kind === "history") state.history.set(key, value as never);
+    else if (kind === "deletion") state.deletions.set(key, value as never);
+    else if (kind === "kanban") state.kanban.set(key, value as never);
+    else if (kind === "event") state.events.set(key, value as never);
+    else if (kind === "sequence") state.sequence = value as number;
+    else {
+      let store = state.modules.get(module);
+      if (!store) {
+        // Kept so that a later write does not drop rows of a module this version lacks.
+        store = { records: new Map(), nextId: 1n };
+        state.modules.set(module, store);
+      }
+      if (kind === "counters") Object.assign(store, value);
+      else {
+        const name = MODULE_MAPS[kind as ModuleKind];
+        if (!name) throw new Error("Stored record state has an unknown entry kind.");
+        store[name] ??= new Map() as never;
+        (store[name] as Map<string, unknown>).set(
+          key,
+          kind === "record" || kind === "deleted_record" ? storedRecord(module, value) : value,
+        );
+      }
+    }
+  }
+  return state;
+}

@@ -91,6 +91,8 @@ describe("isCalendarDate", () => {
       "2026-02-00",
       "2026-2-15",
       "0000-01-01",
+      "0006-12-31",
+      "2206-13-01",
       "15.02.2026",
     ]) {
       expect(isCalendarDate(value)).toBe(false);

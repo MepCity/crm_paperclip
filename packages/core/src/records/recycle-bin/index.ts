@@ -7,6 +7,8 @@ export interface RecycleBinEntry {
   recordId: RecordId;
   name: string;
   deletedBy: string;
+  /** Display name of `deletedBy`; absent when the service has no user directory. */
+  deletedByName?: string;
   deletedAt: string;
   expiresAt: string;
 }
@@ -16,7 +18,7 @@ export interface RecycleBinQuery {
   deletedBy?: string;
   /** Case-insensitive substring of the deletion actor; combines with exact deletedBy. */
   deletedByContains?: string;
-  /** UTC calendar day or minute until OrgContext provides a timezone. */
+  /** Calendar day or minute in the reader's time zone. */
   deletedOn?: { date: string; time?: string };
   page?: number;
   perPage?: number;

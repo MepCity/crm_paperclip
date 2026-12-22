@@ -10,10 +10,9 @@ export interface CompanyDetails {
   website: string | null;
   address: string | null;
   accessUrl: string;
-  timeZone: { offset: string; name: string; identifier: string };
 }
 
-/** Read-only screen boundary; editing and licensing contracts remain unresearched. */
+/** Read-only screen boundary (the time zone is stored and passed separately); editing and licensing contracts remain unresearched. */
 export interface CompanyDetailsPort {
   readCompanyDetails(): Promise<CompanyDetails>;
   /** Organization number/date format; `null` when unset (callers fall back to the default). */

@@ -1,6 +1,7 @@
 import { apiRoute } from "@/lib/api/server";
 import { getJourneys } from "@/lib/journeys";
 import { getRecordService } from "@/lib/records";
+import { readableRecordRows } from "@/server/access/record-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +31,10 @@ export const GET = apiRoute<{ id: string }>(
       limit: Number.isNaN(limit) ? undefined : limit,
     });
 
+    const visible = await readableRecordRows(ctx, result.instances);
     const recordService = getRecordService(ctx);
     const enrichedInstances = await Promise.all(
-      result.instances.map(async (inst) => {
+      visible.map(async (inst) => {
         let recordName: string | undefined;
         try {
           const rec = await recordService.get(inst.recordModule, inst.recordId);
@@ -45,7 +47,7 @@ export const GET = apiRoute<{ id: string }>(
               undefined;
           }
         } catch {
-          // Record may have been deleted or inaccessible
+          // The record may have been deleted since the access check
         }
         return {
           ...inst,
@@ -54,7 +56,8 @@ export const GET = apiRoute<{ id: string }>(
       }),
     );
 
-    return { ...result, instances: enrichedInstances };
+    const total = result.total - (result.instances.length - visible.length);
+    return { ...result, total, instances: enrichedInstances };
   },
   {
     permission: {

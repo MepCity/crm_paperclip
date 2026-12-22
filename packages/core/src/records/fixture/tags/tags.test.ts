@@ -77,7 +77,10 @@ describe("organization-bound fixture tags", () => {
 
   it("composes Campaigns registration, tag projection and campaign-member cleanup", async () => {
     const { records, tags } = setup();
-    const campaign = await records.create("Campaigns", { Campaign_Name: "Synthetic campaign" });
+    const campaign = await records.create("Campaigns", {
+      Type: "Conference",
+      Campaign_Name: "Synthetic campaign",
+    });
     const lead = await records.create("Leads", {
       Last_Name: "Synthetic lead",
       Company: "Synthetic company",

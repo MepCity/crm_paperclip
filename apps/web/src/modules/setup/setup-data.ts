@@ -83,8 +83,16 @@ export const setupCategories: readonly SetupCategory[] = [
     title: "Security Control",
     icon: Shield,
     items: [
-      { id: "profiles", label: "Profiles", disabled: true },
-      { id: "roles-sharing", label: "Roles and Sharing", disabled: true },
+      {
+        id: "profiles",
+        label: "Profiles",
+        href: (slug) => `/crm/${slug}/settings/profiles`,
+      },
+      {
+        id: "roles-sharing",
+        label: "Roles and Sharing",
+        href: (slug) => `/crm/${slug}/settings/roles`,
+      },
       { id: "mail-addon-users", label: "Mail Add-on Users", disabled: true },
       { id: "compliance-settings", label: "Compliance Settings", disabled: true },
       { id: "territory-management", label: "Territory Management", disabled: true },
@@ -110,10 +118,18 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "telephony", label: "Telephony", disabled: true },
       { id: "business-messaging", label: "Business Messaging", disabled: true },
       { id: "notification-sms", label: "Notification SMS", disabled: true },
-      { id: "webforms", label: "Webforms", disabled: true },
+      {
+        id: "webforms",
+        label: "Webforms",
+        href: (slug) => `/crm/${slug}/settings/webforms`,
+      },
       { id: "social", label: "Social", disabled: true },
       { id: "chat", label: "Chat", disabled: true },
-      { id: "portals", label: "Portals", disabled: true },
+      {
+        id: "portals",
+        label: "Portals",
+        href: (slug) => `/crm/${slug}/settings/portals`,
+      },
     ],
   },
   {
@@ -159,7 +175,11 @@ export const setupCategories: readonly SetupCategory[] = [
         aliases: ["Assignment"],
       },
       { id: "scoring-rules", label: "Scoring Rules", disabled: true },
-      { id: "cadences", label: "Cadences", disabled: true },
+      {
+        id: "cadences",
+        label: "Cadences",
+        href: (slug) => `/crm/${slug}/settings/cadences`,
+      },
     ],
   },
   {
@@ -187,7 +207,11 @@ export const setupCategories: readonly SetupCategory[] = [
     icon: LayoutGrid,
     items: [
       { id: "signals", label: "Signals", disabled: true },
-      { id: "commandcenter", label: "CommandCenter", disabled: true },
+      {
+        id: "commandcenter",
+        label: "CommandCenter",
+        href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
+      },
       { id: "segmentation", label: "Segmentation", disabled: true },
     ],
   },

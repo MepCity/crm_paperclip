@@ -27,6 +27,8 @@ function context(): OrgContext {
   return {
     orgId: id,
     orgSlug: `contract-${id}`,
+    // The boundaries asserted here are UTC ones; other zones have their own tests.
+    timeZone: "UTC",
     orgName: "Contract Organization",
     userId: "contract-user",
     role: "admin",

@@ -23,6 +23,8 @@ describe("Campaigns source and seed", () => {
     expect(campaignsMetadata.fields).toEqual(
       source.fields.map((field) => ({
         ...field,
+        // Mandatory in the create layout, not flagged in the field export.
+        ...(field.apiName === "Type" ? { required: true } : {}),
         ...(field.dataType === "picklist" ? { picklist: campaignsPicklists[field.apiName] } : {}),
       })),
     );

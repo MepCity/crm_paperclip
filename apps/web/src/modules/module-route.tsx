@@ -112,6 +112,7 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
       kind={kind}
       currentUserId={context.userId}
       userRole={context.role}
+      orgName={context.orgName}
       createPrefill={createPrefill}
     />
   );

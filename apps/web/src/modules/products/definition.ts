@@ -49,7 +49,7 @@ export const productsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isProductInlineEditable,
     lastUpdate: formatProductsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildAccountsRecordMoreMenuGroups,
+    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Product"),
     deleteTitle: PRODUCTS_DELETE_CONFIRM_TITLE,
     deleteMessage: PRODUCTS_DELETE_CONFIRM_MESSAGE,
     relatedLists: productsRelatedLists,

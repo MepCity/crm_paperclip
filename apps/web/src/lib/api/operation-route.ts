@@ -1,9 +1,10 @@
-import { listMembers } from "@crm/core";
+import { listFormerMembers, listMembers } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { getAttribution } from "@/lib/ads";
 import { getCustomizationService } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
+import { moveLeadMailToContact } from "@/server/mail/service";
 import { operationPermission } from "./route-permissions";
 import { apiRoute } from "./server";
 import type { Operation } from "./wire/operations";
@@ -18,6 +19,7 @@ export function operationRoute(operation: Operation) {
           {
             records: getRecordService(input.ctx),
             members: () => listMembers(input.ctx),
+            formerMembers: () => listFormerMembers(input.ctx),
             pickableUserIds: async () => {
               const snapshot = await getAccessSnapshot(input.ctx);
               if (
@@ -35,6 +37,12 @@ export function operationRoute(operation: Operation) {
                 await getAttribution().copyOnConversion(input.ctx, leadId, result);
               } catch (error) {
                 console.error("Ad attribution copy on lead conversion failed", error);
+              }
+              try {
+                if (result.contactId)
+                  await moveLeadMailToContact(input.ctx, leadId, result.contactId);
+              } catch (error) {
+                console.error("Moving emails on lead conversion failed", error);
               }
             },
           },

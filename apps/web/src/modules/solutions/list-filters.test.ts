@@ -58,9 +58,9 @@ test("Solutions field rows follow SL-23 - SL-31 then alphabetical remaining", ()
   expect(productItem?.disabled).toBe(true);
 });
 
-test("Solutions has no Filter By Related Modules group", () => {
-  expect(solutionsFilterGroups).toHaveLength(2);
-  expect(solutionsFilterGroups.map((g) => g.id)).toEqual(["system", "fields"]);
+test("Solutions lists Notes alone under Filter By Related Modules, ready for conditions", () => {
+  expect(solutionsFilterGroups.map((g) => g.id)).toEqual(["system", "fields", "related"]);
+  expect(solutionsFilterGroups[2]?.items.map((i) => i.relatedModule?.module)).toEqual(["Notes"]);
 });
 
 test("Solutions enables all five system editors with only its registered related modules", () => {

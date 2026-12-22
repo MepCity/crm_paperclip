@@ -1,5 +1,6 @@
 "use client";
 
+import { zonedDay } from "@crm/core/format";
 import { foldCase } from "@crm/core/text";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,6 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { isoToDateTimeParts } from "@/lib/records/datetime-parts";
 import { type CalendarView, loadCalendarEvents, shiftDate, visibleRange } from "./calendar-model";
 import "./calendar.css";
 
@@ -33,7 +33,7 @@ export function CalendarScreen({
   const t = useUiTranslations();
   const language = useUiLanguage();
   const orgFormat = useFormat();
-  const today = () => isoToDateTimeParts(new Date().toISOString()).date;
+  const today = () => zonedDay(new Date(), orgFormat.timeZone);
   const [date, setDate] = useState(initialDate ?? today);
   const [view, setView] = useState<CalendarView>("day");
   const [mine, setMine] = useState(true);
@@ -41,8 +41,9 @@ export function CalendarScreen({
   const [search, setSearch] = useState("");
   const range = visibleRange(date, view);
   const events = useQuery({
-    queryKey: ["calendar", orgSlug, userId, mine, range.start, range.end],
-    queryFn: () => loadCalendarEvents(service, range, mine ? userId : undefined),
+    queryKey: ["calendar", orgSlug, userId, mine, range.start, range.end, orgFormat.timeZone],
+    queryFn: () =>
+      loadCalendarEvents(service, range, orgFormat.timeZone, mine ? userId : undefined),
   });
   const selectDate = (value: string) => {
     setDate(value);

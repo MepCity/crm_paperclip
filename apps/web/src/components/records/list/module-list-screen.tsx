@@ -7,6 +7,7 @@ import type {
   CampaignFilterValue,
   Criteria,
   FieldDefinition,
+  ListQuery,
   ListResult,
   ModuleApiName,
   ModuleMetadata,
@@ -66,6 +67,7 @@ import {
   useRecordCount,
   useRecordList,
   useRefreshModuleListData,
+  useUserNames,
   useUsers,
   useView,
   useViews,
@@ -120,6 +122,11 @@ export interface ModuleListBoardProps {
   search?: string;
   sort?: SortSpec;
   perPage: number;
+  /** The filter panel's other applied conditions; the board's queries carry them like the table's. */
+  conditions?: Pick<
+    ListQuery,
+    "activityFilter" | "campaignFilter" | "systemFilters" | "relatedModules"
+  >;
 }
 
 export interface ModuleZeroStateConfig {
@@ -491,11 +498,7 @@ function ModuleListScreenLoaded({
     if (serverFilterMessage) setFilterApplyError(serverFilterMessage);
   }, [serverFilterMessage]);
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of users.data ?? []) map[member.userId] = member.name;
-    return map;
-  }, [users.data]);
+  const ownerNames = useUserNames();
 
   const adaptedFields = useMemo(() => {
     return (moduleQuery.data?.fields ?? []).map((field) =>
@@ -1181,6 +1184,7 @@ function ModuleListScreenLoaded({
         {filterOpen ? (
           <FilterPanel
             key={`${viewId}:${panelSeed}`}
+            timeZone={orgFormat.timeZone}
             title={filterTitle}
             searchLabel={t("records.filter.searchChoices")}
             searchPlaceholder={t("common.actions.search")}
@@ -1209,6 +1213,12 @@ function ModuleListScreenLoaded({
               search={searchParams.get("search") ?? undefined}
               sort={appliedSort ?? undefined}
               perPage={searchState.perPage}
+              conditions={{
+                ...(applied.activity ? { activityFilter: applied.activity } : {}),
+                ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
+                ...(applied.system ? { systemFilters: applied.system } : {}),
+                ...(applied.related ? { relatedModules: applied.related } : {}),
+              }}
             />
           ) : boardProps ? (
             <RecordBoard {...boardProps} toolbar={undefined} />

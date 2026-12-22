@@ -144,9 +144,9 @@ describe("Attachments HTTP handlers", () => {
               End_DateTime: "2030-01-01T11:00:00Z",
             }
           : module === "Campaigns"
-            ? { Campaign_Name: "Synthetic" }
+            ? { Type: "Conference", Campaign_Name: "Synthetic" }
             : module === "Solutions"
-              ? { Solution_Title: "Synthetic" }
+              ? { Solution_Title: "Synthetic", Question: "Q", Answer: "A" }
               : module === "Cases"
                 ? { Subject: "Synthetic", Status: "New", Case_Origin: "Phone" }
                 : { Subject: "Synthetic" },

@@ -191,7 +191,10 @@ describe("Deals export and fixture", () => {
   });
   it("resolves registered campaign references and applies changed-stage probability", async () => {
     const service = make();
-    const target = await service.create("Campaigns", { Campaign_Name: "Synthetic campaign" });
+    const target = await service.create("Campaigns", {
+      Type: "Conference",
+      Campaign_Name: "Synthetic campaign",
+    });
     const campaign = { module: "Campaigns", id: target.id, name: "Synthetic campaign" };
     await expect(
       service.create("Deals", input({ Campaign_Source: { module: "Campaigns", id: "missing" } })),

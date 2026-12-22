@@ -7,4 +7,5 @@ export const OPEN_PICKLIST_FIELDS: ReadonlySet<string> = new Set([
   "Shipping_State",
   "Mailing_State",
   "Other_State",
+  "State",
 ]);

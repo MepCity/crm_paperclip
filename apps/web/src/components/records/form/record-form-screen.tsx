@@ -16,9 +16,11 @@ import {
   useModule,
   useRecord,
   useUpdateRecord,
+  useUserNames,
   useUsers,
 } from "@/lib/api/client/hooks";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
+import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
 import {
   allDayClearedTime,
@@ -26,6 +28,7 @@ import {
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
 import {
+  cloneLineItems,
   headerFromValues,
   LINE_ITEM_HEADER_FIELDS,
   LineItemsField,
@@ -57,7 +60,7 @@ import {
   formValuesEqual,
   initialFormValues,
   normalizeFormValue,
-  numberValue,
+  numberEntry,
   resolveFormRules,
   stageProbabilityWrite,
   textValue,
@@ -212,6 +215,7 @@ function LoadedRecordForm({
   users: OwnerOption[];
 }) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const metadata = useMemo(
     () => ({ ...adapter.adaptModule(rawMetadata), layout: rawMetadata.layout }),
@@ -232,7 +236,7 @@ function LoadedRecordForm({
       ),
     };
   }, [metadata, mode, rules.editShownFields]);
-  const baseSections = useMemo(
+  const sections = useMemo(
     () =>
       applySectionColumnOverrides(
         buildFormModel(formMetadata, mode, rules, rules.readOnlyFields),
@@ -244,28 +248,16 @@ function LoadedRecordForm({
       ),
     [formMetadata, mode, config.sectionColumnOverrides, rules],
   );
-  const sections = useMemo(() => {
-    if (!rules.requiredFields?.length) return baseSections;
-    const requiredSet = new Set(rules.requiredFields);
-    return baseSections.map((section) => ({
-      ...section,
-      columns: section.columns.map((col) =>
-        col.map((field) => (requiredSet.has(field.apiName) ? { ...field, required: true } : field)),
-      ),
-    }));
-  }, [baseSections, rules.requiredFields]);
-  const fields = useMemo(() => {
-    const list = formFields(formMetadata, sections, mode, rules);
-    if (!rules.requiredFields?.length) return list;
-    const requiredSet = new Set(rules.requiredFields);
-    return list.map((field) =>
-      requiredSet.has(field.apiName) ? { ...field, required: true } : field,
-    );
-  }, [formMetadata, sections, mode, rules]);
+  const fields = useMemo(
+    () => formFields(formMetadata, sections, mode, rules),
+    [formMetadata, sections, mode, rules],
+  );
 
   const byName = new Map(fields.map((field) => [field.apiName, field]));
   const ruleDefaults =
-    typeof rules.defaultValues === "function" ? rules.defaultValues(metadata) : rules.defaultValues;
+    typeof rules.defaultValues === "function"
+      ? rules.defaultValues(metadata, { timeZone: orgFormat.timeZone })
+      : rules.defaultValues;
   const emptyValues = () => {
     const started = initialFormValues(fields, {
       [rules.owner]: currentUserId,
@@ -281,6 +273,7 @@ function LoadedRecordForm({
   };
   const cloneSeed =
     intent === "clone" && sourceRecord ? buildCloneInput(metadata, sourceRecord.fields) : undefined;
+  const itemsField = fields.find((field) => field.dataType === "subform")?.apiName;
   const [baseline] = useState(() =>
     intent === "edit"
       ? {
@@ -289,7 +282,9 @@ function LoadedRecordForm({
         }
       : {
           ...initialFormValues(fields, cloneSeed ?? config.createPrefill),
-          ...pickLineItemExtras(cloneSeed),
+          ...(cloneSeed && sourceRecord && itemsField
+            ? cloneLineItems(sourceRecord.fields, itemsField)
+            : {}),
         },
   );
   const [values, setValues] = useState(() =>
@@ -325,9 +320,10 @@ function LoadedRecordForm({
       : intent === "edit"
         ? t("records.form.editTitle", { module: metadata.singularLabel })
         : t("records.form.createTitle", { module: metadata.singularLabel });
+  const userNames = useUserNames();
   const ownerNames = useMemo(
-    () => Object.fromEntries(users.map((user) => [user.id, user.name])),
-    [users],
+    () => ({ ...userNames, ...Object.fromEntries(users.map((user) => [user.id, user.name])) }),
+    [userNames, users],
   );
   const labelsByField = useMemo(() => {
     const labels = new Map<string, string>();
@@ -449,9 +445,13 @@ function LoadedRecordForm({
       allDay.fields.forEach((apiName, index) => {
         const current = values[apiName];
         if (typeof current !== "string") return;
-        const parts = isoToDateTimeParts(current, !dayOnly);
-        const time = dayOnly ? "" : allDayClearedTime(index === 0 ? 0 : 1);
-        writes[apiName] = dateTimePartsToIso({ date: parts.date, time }, dayOnly);
+        const parts = isoToDateTimeParts(current, orgFormat.timeZone, !dayOnly);
+        const time = dayOnly ? "" : allDayClearedTime(index === 0 ? 0 : 1, orgFormat.timeZone);
+        writes[apiName] = dateTimePartsToIso(
+          { date: parts.date, time },
+          orgFormat.timeZone,
+          dayOnly,
+        );
       });
     }
     setValues((previous) => ({ ...previous, ...writes }));
@@ -496,11 +496,14 @@ function LoadedRecordForm({
     );
     if (subformField) {
       const lineErrors = validateLineItems(
-        rowsFromValue(values[subformField.apiName]),
-        headerFromValues(values),
+        rowsFromValue(values[subformField.apiName], orgFormat),
+        headerFromValues(values, orgFormat),
+        orgFormat,
       );
+      // `[0].Quantity` belongs to a row; `Adjustment` and `Discount` are the document's own.
       for (const [key, message] of Object.entries(lineErrors))
-        checked[`${subformField.apiName}${key}`] = message;
+        checked[key === "" || key.startsWith("[") ? `${subformField.apiName}${key}` : key] =
+          message;
     }
     if (Object.keys(checked).length === 0) return true;
     errorFocusPending.current = true;
@@ -674,8 +677,8 @@ function LoadedRecordForm({
               ? addressLabel(longitude, parent)
               : RECORD_FORM_COPY.longitudeFallback
           }
-          latitude={numberValue(values[field.apiName])}
-          longitude={numberValue(values[address.longitude])}
+          latitude={numberEntry(values[field.apiName])}
+          longitude={numberEntry(values[address.longitude])}
           disabled={saving || field.readOnly || longitude?.readOnly}
           longitudeId={`record-form-${address.longitude}`}
           longitudeErrorMessage={errors[address.longitude]}
@@ -777,17 +780,6 @@ function LoadedRecordForm({
           suggestions={rules.textSuggestions?.[field.apiName]}
           numberLimits={rules.numberLimits?.[field.apiName]}
           lookupPicker={rules.lookupPickers?.[field.apiName]}
-          lookupRecordHref={
-            field.dataType === "lookup"
-              ? (id: string, targetMod?: string) => {
-                  const targetModule = targetMod ?? field.lookup?.module ?? config.module;
-                  if (config.paths.record) {
-                    return config.paths.record(targetModule, id);
-                  }
-                  return config.paths.detail(id, targetModule);
-                }
-              : undefined
-          }
           lookupOwnerNames={ownerNames}
           dateOnly={Boolean(
             rules.allDay?.fields.includes(field.apiName) && values[rules.allDay.flag] === true,

@@ -7,7 +7,7 @@ import type { FilterDraft } from "@/components/records/list/filter-editor";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
-import { useModule, useUsers, useView, useViews } from "@/lib/api/client/hooks";
+import { useModule, useUserNames, useUsers, useView, useViews } from "@/lib/api/client/hooks";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { moduleScreens, resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
@@ -182,13 +182,7 @@ export function AdvancedSearchScreen({
 
   const users = useUsers();
 
-  const ownerNames = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const member of users.data ?? []) {
-      map[member.userId] = member.name;
-    }
-    return map;
-  }, [users.data]);
+  const ownerNames = useUserNames();
 
   // Selected columns per module card (temporary, per page session)
   const [moduleColumns, setModuleColumns] = useState<Record<string, string[]>>({});

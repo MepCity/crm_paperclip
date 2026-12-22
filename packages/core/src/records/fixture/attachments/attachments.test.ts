@@ -178,9 +178,9 @@ describe("Attachments record contract", () => {
               End_DateTime: "2030-01-01T11:00:00Z",
             }
           : module === "Campaigns"
-            ? { Campaign_Name: "Synthetic" }
+            ? { Type: "Conference", Campaign_Name: "Synthetic" }
             : module === "Solutions"
-              ? { Solution_Title: "Synthetic" }
+              ? { Solution_Title: "Synthetic", Question: "Q", Answer: "A" }
               : module === "Cases"
                 ? { Subject: "Synthetic", Status: "New", Case_Origin: "Phone" }
                 : { Subject: "Synthetic" },
@@ -474,7 +474,10 @@ describe("Attachments record contract", () => {
         Last_Name: "Synthetic Member",
         ...(module === "Leads" ? { Company: "Synthetic Company" } : {}),
       });
-      const campaign = await service.create("Campaigns", { Campaign_Name: "Synthetic Campaign" });
+      const campaign = await service.create("Campaigns", {
+        Type: "Conference",
+        Campaign_Name: "Synthetic Campaign",
+      });
       const membership = await service.create("Campaign_Members", {
         Campaign: { module: "Campaigns", id: campaign.id },
         [module === "Leads" ? "Lead" : "Contact"]: { module, id: parent.id },
@@ -517,7 +520,11 @@ describe("Attachments record contract", () => {
       const [view] = await service.listViews(module);
       const parent =
         module === "Solutions"
-          ? await service.create(module, { Solution_Title: "Synthetic" })
+          ? await service.create(module, {
+              Solution_Title: "Synthetic",
+              Question: "Q",
+              Answer: "A",
+            })
           : requireValue(
               (
                 await service.list(module, { ...listQuery, viewId: requireValue(view).id })

@@ -6,7 +6,7 @@ import { buildAccessSnapshot } from "../access/evaluate";
 import { bumpAccessVersion, rootRoleId, systemProfileId } from "../access/seed";
 import { loadAccessData } from "../access/store";
 import { requireUser, type SessionUser } from "../auth";
-import { getDb } from "../database";
+import { getDb, getReservedDb } from "../database";
 import {
   ConflictError,
   ForbiddenError,
@@ -14,6 +14,7 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { isValidTimeZone } from "../format";
 import { insertOrganization } from "./create-organization";
 import type {
   Invitation,
@@ -115,9 +116,11 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
       org: schema.organizations,
       role: schema.memberships.role,
       accessVersion: schema.accessVersions.version,
+      userTimeZone: schema.users.timeZone,
     })
     .from(schema.organizations)
     .innerJoin(schema.memberships, eq(schema.memberships.organizationId, schema.organizations.id))
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .leftJoin(
       schema.accessVersions,
       eq(schema.accessVersions.organizationId, schema.organizations.id),
@@ -131,7 +134,54 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     userId: user.id,
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
+    timeZone: row.userTimeZone ?? row.org.timeZone,
   };
+}
+
+const timeZoneInput = z.object({
+  timeZone: z.string().refine(isValidTimeZone, "Choose a valid time zone."),
+});
+
+/** The organization's own zone, without any personal override. */
+export async function getOrganizationTimeZone(orgId: string): Promise<string> {
+  const [row] = await getDb()
+    .select({ timeZone: schema.organizations.timeZone })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  if (!row) throw missingOrg();
+  return row.timeZone;
+}
+
+/** Changes the zone every member without a personal one works in. */
+export async function setOrganizationTimeZone(
+  ctx: OrgContext,
+  input: { timeZone: string },
+): Promise<void> {
+  const { timeZone } = parseInput(timeZoneInput, input);
+  await withOrg(ctx, async (tx) => {
+    await requireCurrentAdmin(tx, ctx);
+    await tx
+      .update(schema.organizations)
+      .set({ timeZone, updatedAt: new Date() })
+      .where(eq(schema.organizations.id, ctx.orgId));
+  });
+}
+
+export async function getUserTimeZone(userId: string): Promise<string | null> {
+  const [row] = await getDb()
+    .select({ timeZone: schema.users.timeZone })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  return row?.timeZone ?? null;
+}
+
+/** Null removes the personal zone, so the organization's applies again. */
+export async function setUserTimeZone(userId: string, timeZone: string | null): Promise<void> {
+  const value = timeZone === null ? null : parseInput(timeZoneInput, { timeZone }).timeZone;
+  await getDb()
+    .update(schema.users)
+    .set({ timeZone: value, updatedAt: new Date() })
+    .where(eq(schema.users.id, userId));
 }
 
 type OrgFrame = {
@@ -185,7 +235,26 @@ export async function withOrg<T>(
     return turn;
   }
   // A different organisation never shares a connection: `app.org_id` scopes row security.
-  return getDb().transaction(async (tx) => {
+  return topLevel(getDb(), ctx, work);
+}
+
+/**
+ * `withOrg` in a transaction of its own on a reserved connection, for work that record writes
+ * wait for (ADR 0020). `work` must not wait for a record write.
+ */
+export function withReservedOrg<T>(
+  ctx: OrgContext,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return orgFrames.exit(() => topLevel(getReservedDb(), ctx, work));
+}
+
+function topLevel<T>(
+  db: ReturnType<typeof getDb>,
+  ctx: OrgContext,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.org_id', ${ctx.orgId}, true)`);
     return runInFrame(tx, ctx.orgId, work);
   });
@@ -249,6 +318,61 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
       .orderBy(schema.users.name, schema.users.id);
     return rows.map((row) => ({ ...row, role: row.role as OrgRole }));
   });
+}
+
+/** Every organization's id, for start-up work of the server process itself. */
+export async function listOrganizationIds(): Promise<string[]> {
+  const rows = await getDb().select({ id: schema.organizations.id }).from(schema.organizations);
+  return rows.map((row) => row.id);
+}
+
+/** The member an organization was created by; null for organizations stored without one. */
+export async function organizationOwner(orgId: string): Promise<string | null> {
+  const [org] = await getDb()
+    .select({ ownerUserId: schema.organizations.ownerUserId })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  return org?.ownerUserId ?? null;
+}
+
+/**
+ * People who were members and have left: they accepted an invitation and hold no membership.
+ * Their records, history and deletions still name them, so names must stay resolvable.
+ */
+export async function listFormerMembers(
+  ctx: OrgContext,
+): Promise<{ userId: string; name: string; email: string }[]> {
+  return withOrg(ctx, async (tx) => {
+    await requireCurrentMember(tx, ctx);
+    return tx
+      .selectDistinct({
+        userId: schema.users.id,
+        name: schema.users.name,
+        email: schema.users.email,
+      })
+      .from(schema.invitations)
+      .innerJoin(schema.users, eq(schema.users.email, schema.invitations.email))
+      .leftJoin(
+        schema.memberships,
+        and(
+          eq(schema.memberships.organizationId, schema.invitations.organizationId),
+          eq(schema.memberships.userId, schema.users.id),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.invitations.organizationId, ctx.orgId),
+          sql`${schema.invitations.acceptedAt} is not null`,
+          isNull(schema.memberships.userId),
+        ),
+      );
+  });
+}
+
+/** User id → display name for current and former members: the one resolver for showing people. */
+export async function userNameMap(ctx: OrgContext): Promise<Map<string, string>> {
+  const [former, current] = await Promise.all([listFormerMembers(ctx), listMembers(ctx)]);
+  return new Map([...former, ...current].map((user) => [user.userId, user.name]));
 }
 
 const memberChangeInput = z.object({ userId: uuidInput, role: roleInput });

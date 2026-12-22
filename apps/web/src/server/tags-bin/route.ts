@@ -1,4 +1,4 @@
-import { listMembers } from "@crm/core";
+import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { foldCase } from "@crm/core/text";
@@ -37,6 +37,7 @@ export function tagsBinRoute(operation: TagsBinOperation) {
     async ({ ctx, request, params, query }) => {
       const { tags, recycleBin } = createFixtureRecordService(ctx, {
         access: () => getAccessSnapshot(ctx),
+        userNames: () => userNameMap(ctx),
         listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
       });
       if (operation === "bin") {
