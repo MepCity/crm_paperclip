@@ -14,7 +14,7 @@ Route: `/crm/[orgSlug]/settings/company-details`.
 | 11–26 | Existing settings shell owns these controls; no new unrelated settings destinations invented. |
 | 27–47 | Existing global shell owns these controls, including the unverified utility bin; untouched. |
 | 48 | Current Company Details navigation item, marked as current page. |
-| 49–52 | Fiscal Year, Domain Mapping, Business hours and Holidays remain visible and disabled; their screens are outside this slice. |
+| 49–52 | Fiscal Year and Domain Mapping remain visible and disabled. Business hours and Holidays open their own pages; calendars and the business days of workflow rules follow them. |
 | 53 | Currencies link points to the agreed settings/currencies route; also added to the rail and landing page. Destination belongs to MEP-1190 and is not opened by this issue's e2e. |
 | 54 | Hierarchy Preference remains visible and disabled; destination unresearched. |
 | 55 | Identity pencil beside the name; disabled, no write port. |
