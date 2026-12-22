@@ -13,6 +13,13 @@ import { GET as bin } from "@/app/crm/v2.2/settings/recycle_bin/route";
 import { DELETE as deleteTag, PUT as updateTag } from "@/app/crm/v2.2/settings/tags/[tagId]/route";
 import { POST as createTag, GET as listTags } from "@/app/crm/v2.2/settings/tags/route";
 
+const observer = vi.hoisted(() => ({ beforeWrite: vi.fn(), afterRestore: vi.fn() }));
+vi.mock("@/lib/records", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/records")>()),
+  // The real observers write to PostgreSQL; here only the wiring matters.
+  recordWriteObserver: () => observer,
+}));
+
 const auth = vi.hoisted(() => ({ contexts: new Map<string, OrgContext>() }));
 vi.mock("@crm/core/access", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@crm/core/access")>();
@@ -284,6 +291,11 @@ it("restores ordinary reads and prevents resurrection after purge or empty", asy
   await expect(records.get("Leads", entry.recordId)).rejects.toBeInstanceOf(NotFoundError);
   await error(await call(getRecord, "GET", { params: { recordId: entry.recordId } }), 404);
   await call(restore, "POST", { body: { ids: [entryId] } });
+  // Approvals and journeys follow a restore through this observer.
+  expect(observer.afterRestore).toHaveBeenCalledWith({
+    module: "Leads",
+    ids: [expect.any(String)],
+  });
   expect((await records.get("Leads", entry.recordId)).id).toBe(entry.recordId);
   expect(
     await (await call(getRecord, "GET", { params: { recordId: entry.recordId } })).json(),

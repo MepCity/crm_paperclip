@@ -148,6 +148,13 @@ export type ApprovalProcess = {
 
 export type UserRef = { id: string; name: string };
 
+/** Everyone and everything a step may name, for the setup form. */
+export type ApproverOptions = {
+  users: (UserRef & { email: string })[];
+  roles: UserRef[];
+  groups: UserRef[];
+};
+
 export type ApprovalListItem = {
   id: string;
   kind: ProcessKind;
@@ -161,6 +168,8 @@ export type ApprovalListItem = {
   status: RequestStatus;
   submitter: UserRef;
   submittedAt: string;
+  /** How many fields a reviewer checks; zero for approvals. */
+  reviewFieldCount: number;
 };
 
 export type ApprovalDetail = {

@@ -15,6 +15,7 @@ import { iso, isUuid, nameConflict, pgCode, type Row, requireProcessAdmin, rowsO
 import {
   APPROVAL_OPEN_STATUSES,
   type ApprovalProcess,
+  type ApproverOptions,
   type CreateProcessInput,
   createProcessSchema,
   type ProcessKind,
@@ -121,6 +122,41 @@ export class ProcessService {
     return withOrg(ctx, async (tx) => {
       await requireProcessAdmin(tx, ctx);
       return this.load(tx, ctx, kind, id);
+    });
+  }
+
+  /**
+   * Approver choices for the form. The access settings lists need other administrator rights,
+   * and whoever may set up a process must be able to name its approvers.
+   */
+  async approverOptions(ctx: OrgContext): Promise<ApproverOptions> {
+    return withOrg(ctx, async (tx) => {
+      await requireProcessAdmin(tx, ctx);
+      const refs = (rows: Row[]) =>
+        rows.map((row) => ({ id: String(row.id), name: String(row.name ?? "") }));
+      const users = rowsOf(
+        await tx.execute(
+          sql`SELECT u.id, u.name, u.email FROM memberships m JOIN users u ON u.id = m.user_id
+              WHERE m.organization_id = ${ctx.orgId} ORDER BY lower(u.name), u.id`,
+        ),
+      );
+      const roles = await tx.execute(
+        sql`SELECT id, name FROM access_roles WHERE organization_id = ${ctx.orgId}
+            ORDER BY lower(name), id`,
+      );
+      const groups = await tx.execute(
+        sql`SELECT id, name FROM access_groups WHERE organization_id = ${ctx.orgId}
+            ORDER BY lower(name), id`,
+      );
+      return {
+        users: users.map((row) => ({
+          id: String(row.id),
+          name: String(row.name ?? ""),
+          email: String(row.email ?? ""),
+        })),
+        roles: refs(rowsOf(roles)),
+        groups: refs(rowsOf(groups)),
+      };
     });
   }
 

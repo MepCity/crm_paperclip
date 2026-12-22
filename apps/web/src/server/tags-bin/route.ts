@@ -1,6 +1,3 @@
-import { listMembers } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
-import { createFixtureRecordService } from "@crm/core/records/fixture";
 import type { PermissionSpec } from "@/lib/access/route-permission";
 import { TAGS_BIN_PERMISSIONS } from "@/lib/api/route-permissions";
 import { apiRoute } from "@/lib/api/server";
@@ -17,6 +14,8 @@ import {
   success,
   tagRow,
 } from "@/lib/api/wire/tags-bin";
+import { getTagService } from "@/lib/records";
+import { getRecycleBinService } from "@/lib/recycle-bin";
 
 export type TagsBinOperation =
   | "tags"
@@ -34,10 +33,9 @@ export type TagsBinOperation =
 export function tagsBinRoute(operation: TagsBinOperation) {
   return apiRoute<Record<string, string>>(
     async ({ ctx, request, params, query }) => {
-      const { tags, recycleBin } = createFixtureRecordService(ctx, {
-        access: () => getAccessSnapshot(ctx),
-        listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
-      });
+      // The application's own adapters: a restore must reach the same write observer as a delete.
+      const tags = getTagService(ctx);
+      const recycleBin = getRecycleBinService(ctx);
       if (operation === "bin") {
         const input = binQuery(query);
         const { entries, total } = await recycleBin.list(input);

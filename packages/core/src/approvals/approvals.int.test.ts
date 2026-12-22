@@ -255,6 +255,38 @@ describe("approval setup validation", () => {
   });
 });
 
+describe("setup choices and queue filters", () => {
+  it("lists users, roles and groups to whoever may set up processes", async () => {
+    const s = await setup();
+    const group = await access.createGroup(s.admin, { name: `Grp ${randomUUID()}` });
+    const options = await s.service.processes.approverOptions(s.admin);
+    expect(options.users.map((user) => user.id)).toEqual(
+      expect.arrayContaining([s.admin.userId, s.b.userId]),
+    );
+    expect(options.roles.length).toBeGreaterThan(0);
+    expect(options.groups).toEqual([{ id: group.id, name: group.name }]);
+    await expect(s.service.processes.approverOptions(s.b)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("filters reviews by their exact state and counts the fields to review", async () => {
+    const s = await setup();
+    await makeProcess(s, { reviewFields: ["Deal_Name", "Amount"] }, "review");
+    await s.write(s.b, s.deal("1", { Owner: s.b.userId }));
+    const ids = async (status: string) =>
+      (await s.service.listQueue(s.c, { type: "review", status })).items.map((i) => i.recordId);
+    expect((await onlyRequest(s, s.c, "review")).reviewFieldCount).toBe(2);
+    expect(await ids("waiting_review")).toEqual(["1"]);
+    expect(await ids("waiting_rereview")).toEqual([]);
+    const item = await onlyRequest(s, s.c, "review");
+    await s.service.decide(s.c, item.id, "reject", { comment: "fix" });
+    expect(await ids("waiting_review")).toEqual([]);
+    expect(await ids("waiting_rereview")).toEqual(["1"]);
+    await expect(
+      s.service.listQueue(s.c, { type: "approval", status: "waiting_review" }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
 describe("requests of deleted, restored and converted records", () => {
   const event = (id: string) => ({ module: "Deals", ids: [id] });
 

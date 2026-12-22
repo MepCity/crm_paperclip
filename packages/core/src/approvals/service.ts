@@ -53,6 +53,11 @@ export const APPROVAL_PAGE_SIZE = 20;
 const OPEN = APPROVAL_OPEN_STATUSES as readonly string[];
 const OPEN_SQL = sql.raw(`('${APPROVAL_OPEN_STATUSES.join("','")}')`);
 
+const EXACT_STATUSES: Record<ProcessKind, readonly string[]> = {
+  approval: ["approved", "rejected", "recalled"],
+  review: ["waiting_review", "in_review", "waiting_rereview", "approved", "rejected", "recalled"],
+};
+
 export type SystemRecords = Pick<RecordService, "get" | "update"> &
   Partial<ModuleMetadataReader> &
   Partial<FieldUpdateValidator>;
@@ -118,12 +123,13 @@ function listItem(row: Row): ApprovalListItem {
     status: row.status as RequestStatus,
     submitter: { id: String(row.submitter_user_id), name: String(row.submitter_name ?? "") },
     submittedAt: iso(row.submitted_at),
+    reviewFieldCount: Array.isArray(row.review_fields) ? row.review_fields.length : 0,
   };
 }
 
 const LIST_COLUMNS = sql`r.id, r.kind, r.process_id, p.name AS process_name, p.steps, r.record_module,
   r.record_id, r.record_label, r.current_step, r.status, r.submitter_user_id, su.name AS submitter_name,
-  r.submitted_at`;
+  r.submitted_at, p.review_fields`;
 const LIST_JOINS = sql`FROM approval_requests r
   JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
   JOIN users su ON su.id = r.submitter_user_id`;
@@ -586,8 +592,10 @@ export class ApprovalService {
         type: ["Choose approval, review, blueprint or image_validation."],
       });
     const status = params.status ?? "pending";
-    if (status !== "pending" && status !== "decided")
-      throw new ValidationError({ status: ["Choose pending or decided."] });
+    // Besides the two queues a caller may ask for one exact state, such as "waiting_rereview".
+    const exact = EXACT_STATUSES[params.type].includes(status);
+    if (status !== "pending" && status !== "decided" && !exact)
+      throw new ValidationError({ status: ["Choose a status of this request type."] });
     const scope = params.scope ?? "mine";
     if (scope !== "mine" && scope !== "all")
       throw new ValidationError({ scope: ["Choose mine or all."] });
@@ -597,12 +605,12 @@ export class ApprovalService {
       if (scope === "all" && !(await isAdmin(tx, ctx))) throw new ForbiddenError();
       const mine = sql`EXISTS (SELECT 1 FROM approval_request_approvers a
           WHERE a.organization_id = r.organization_id AND a.request_id = r.id AND a.user_id = ${ctx.userId}
-            AND ${status === "pending" ? sql`a.state = 'pending' AND a.step = r.current_step AND r.status <> 'waiting_rereview'` : sql`a.state IN ('approved', 'rejected', 'delegated')`})`;
+            AND ${exact ? sql`true` : status === "pending" ? sql`a.state = 'pending' AND a.step = r.current_step AND r.status <> 'waiting_rereview'` : sql`a.state IN ('approved', 'rejected', 'delegated')`})`;
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT ${LIST_COLUMNS} ${LIST_JOINS}
               WHERE r.organization_id = ${ctx.orgId} AND r.kind = ${params.type}
-                AND ${status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
+                AND ${exact ? sql`r.status = ${status}` : status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
                 AND ${scope === "mine" ? mine : sql`true`}
                 ${params.module ? sql`AND r.record_module = ${params.module}` : sql``}
                 ${after ? sql`AND (r.submitted_at, r.id) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
@@ -680,7 +688,7 @@ export class ApprovalService {
       if (!relation) throw new NotFoundError();
       const header = rowsOf(
         await tx.execute(
-          sql`SELECT ${LIST_COLUMNS}, p.review_fields, p.steps AS process_steps ${LIST_JOINS}
+          sql`SELECT ${LIST_COLUMNS}, p.steps AS process_steps ${LIST_JOINS}
               WHERE r.organization_id = ${ctx.orgId} AND r.id = ${id}`,
         ),
       )[0];

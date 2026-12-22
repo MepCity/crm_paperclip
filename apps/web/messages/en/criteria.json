@@ -1,0 +1,39 @@
+{
+  "match": "Match conditions",
+  "all": "All conditions",
+  "any": "Any condition",
+  "condition": "Condition {count}",
+  "field": "Field {count}",
+  "operator": "Operator {count}",
+  "value": "Value {count}",
+  "from": "From {count}",
+  "to": "To {count}",
+  "selectField": "Select a field",
+  "selectValue": "Select a value",
+  "remove": "Remove",
+  "removeRow": "Remove condition {count}",
+  "add": "+ Add condition",
+  "yes": "Yes",
+  "no": "No",
+  "operators": {
+    "equal": "is",
+    "not_equal": "is not",
+    "contains": "contains",
+    "not_contains": "does not contain",
+    "starts_with": "starts with",
+    "ends_with": "ends with",
+    "less_than": "is less than",
+    "less_equal": "is less than or equal to",
+    "greater_than": "is greater than",
+    "greater_equal": "is greater than or equal to",
+    "between": "is between",
+    "not_between": "is not between",
+    "is_empty": "is empty",
+    "is_not_empty": "is not empty"
+  },
+  "dayOperators": {
+    "equal": "is on",
+    "less_than": "is before",
+    "greater_than": "is after"
+  }
+}
