@@ -765,3 +765,17 @@ test("Email Opt Out checkbox, form ink baselines and portrait ink match the meas
   if (shot) await page.screenshot({ path: join(shot, "lead-create-parity.png") });
   expect(failures, failures.join("\n")).toEqual([]);
 });
+
+test("at 1440 px no form control reaches past the card's right edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openCreate(page);
+  await expect(page.locator("[data-form-field=Company] input")).toBeVisible();
+  const overflow = await page.evaluate(() => {
+    const card = document.querySelector(".record-form-card")?.getBoundingClientRect();
+    if (!card) return ["no card"];
+    return [...document.querySelectorAll(".record-form-card [data-form-field] .record-control")]
+      .filter((control) => control.getBoundingClientRect().right > card.right + 0.5)
+      .map((control) => control.closest("[data-form-field]")?.getAttribute("data-form-field"));
+  });
+  expect(overflow).toEqual([]);
+});
