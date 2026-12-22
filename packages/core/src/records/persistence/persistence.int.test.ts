@@ -109,6 +109,7 @@ function snapshot(ctx: OrgContext) {
     history: list(store.history),
     deletions: list(store.deletions),
     kanban: list(store.kanban),
+    links: list(store.links),
     events: list(store.events),
     sequence: store.sequence,
   };

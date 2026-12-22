@@ -185,9 +185,11 @@ describe("RelatedCardsContainer with Contacts card set", () => {
     expect(openExpand).toBeDefined();
     expect(openExpand?.getAttribute("data-later-module")).toBe("M5");
 
-    // D-69 Add Products (P2)
-    const addProductsBtn = screen.getByRole("button", { name: "Add Products" });
-    expect(addProductsBtn.getAttribute("data-later-module")).toBe("P2");
+    // D-69: the Products card is live and draws its own Add Products action.
+    expect(contactsRelatedLists.find((card) => card.id === "products")).toMatchObject({
+      linkedModule: "Products",
+      renderCard: expect.any(Function),
+    });
 
     // MEP-900: the Cases card is live (no later-module marker on Assign / New)
     const casesSection = screen.getByRole("region", { name: "Cases" });

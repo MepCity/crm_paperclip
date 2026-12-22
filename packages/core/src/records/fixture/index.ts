@@ -22,7 +22,6 @@ import {
 import { projectMetadataForViewer, projectViewForViewer } from "../access-projection";
 import {
   activityDate,
-  activityLinkIds,
   activityParentIds,
   activityParentModules,
   activityRules,
@@ -39,6 +38,7 @@ import type {
   DuplicateGroup,
   FieldDefinition,
   FieldValue,
+  JsonObject,
   ListQuery,
   MergeInput,
   ModuleMetadataReader,
@@ -57,10 +57,12 @@ import {
   type PortalSelectQuery,
   type PortalSelectResult,
 } from "../portal-select";
+import type { RecordLinkService } from "../record-links";
 import type { RecycleBinService } from "../recycle-bin";
 import {
-  relatedFilterModules,
-  relatedFilterParentModules,
+  relatedFilterRelations,
+  relatedFilterRows,
+  relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
 import { roundMoneyTwoDecimals } from "../rounding";
@@ -96,6 +98,8 @@ import { fixtureHistoryStore } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
+import { fixtureLinkService } from "./link-service";
+import { convertLinks, linkHistory, mergeLinks, revertLinks } from "./links";
 import { readFixtureModuleProjection } from "./metadata-projection";
 import { notesParentModules } from "./notes/metadata";
 import { openRecordStore, readyStore } from "./open-store";
@@ -227,6 +231,7 @@ export type FixtureRecordService = RecordService &
     /** The checks of an update that need no record, without writing (approval process setup). */
     readonly validateUpdate: (module: string, input: RecordInput) => Promise<void>;
     readonly tags: TagService;
+    readonly links: RecordLinkService;
     readonly recycleBin: RecycleBinService;
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
     readonly portalSelect: (query: PortalSelectQuery) => PortalSelectResult;
@@ -282,6 +287,7 @@ const FIXTURE_SERVICE_SHAPE = {
     "removeTags",
     "listRecordTags",
   ],
+  links: ["list", "add", "remove"],
   recycleBin: ["list", "restore", "purge", "empty"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
@@ -688,6 +694,7 @@ export function createFixtureRecordService(
     sequence: state.sequence,
     deletions: state.deletions,
     kanban: state.kanban,
+    links: state.links,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -771,7 +778,8 @@ export function createFixtureRecordService(
    */
   const rollback = ({ before, after: committed }: ObservedCommit) => {
     if (state.modules === committed.modules) {
-      const { modules, deletions, history, sequence } = undone(before, committed);
+      const { modules, deletions, links, history, sequence } = undone(before, committed);
+      state.links = links;
       state.modules = modules;
       state.deletions = deletions;
       state.history = history;
@@ -799,6 +807,7 @@ export function createFixtureRecordService(
           }
         }
       }
+      state.links = revertLinks(state.links, before.links, committed.links);
       // Only this commit's manifests: a delete that committed meanwhile keeps its bin entry.
       for (const id of committed.deletions.keys())
         if (!before.deletions.has(id)) state.deletions.delete(id);
@@ -900,34 +909,50 @@ export function createFixtureRecordService(
     }
     return result;
   };
-  /** Builds a per-parent predicate for `relatedModules` conditions (EXISTS / NOT EXISTS). */
+  /**
+   * Builds a per-parent predicate for `relatedModules` conditions (EXISTS / NOT EXISTS). Only
+   * children the viewer can read count, on fields the viewer can see: a hidden record must look
+   * the same as no record.
+   */
   const relatedModuleMatcher = async (module: string, rows: readonly RelatedModuleFilter[]) => {
     validateRelatedModules(rows);
-    if (!relatedFilterParentModules.has(module))
-      throw new ValidationError({ relatedModules: ["Choose a parent record module."] });
+    const offered = new Set(
+      relatedFilterRows[module]?.flatMap(({ relation }) => (relation ? [relation] : [])),
+    );
+    const acc = await accessFor();
     const now = clock();
     const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const readable = (childModule: string, record: RecordData | undefined) =>
+      record !== undefined &&
+      options?.canReadRecord?.(childModule, record.id) !== false &&
+      (!acc || acc.visible(childModule, record.fields));
     const linked = rows.map((row) => {
-      const target = relatedFilterModules[row.module];
-      if (!Object.hasOwn(fixtureModules, target.module))
+      const relation = relatedFilterRelations[row.module];
+      if (!offered.has(row.module) || !Object.hasOwn(fixtureModules, relation.module))
         throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
       const childFields = new Map(
-        bundleFor(target.module).metadata.fields.map((field) => [field.apiName, field]),
+        bundleFor(relation.module).metadata.fields.map((field) => [field.apiName, field]),
       );
-      for (const criterion of row.criteria) validateCriteria(criterion, childFields);
+      for (const criterion of row.criteria) {
+        validateCriteria(criterion, childFields);
+        acc?.assertCriteria(relation.module, criterion);
+      }
+      const hidden = acc?.hiddenFields(relation.module);
+      const links = relation.links.filter((field) => !hidden?.has(field));
       const parents = new Set<string>();
-      for (const child of moduleStore(target.module).records.values()) {
-        if (options?.canReadRecord?.(target.module, child.id) === false) continue;
-        const parentIds =
-          target.kind === "note"
-            ? noteParentVisible(child.fields) &&
-              isJsonObject(child.fields.Parent_Id) &&
-              child.fields.Parent_Id.module === module
-              ? [String(child.fields.Parent_Id.id)]
-              : []
-            : activityLinkIds(module, child);
-        if (!parentIds.length) continue;
-        const resolved = resolveRead(target.module, child, now);
+      for (const child of moduleStore(relation.module).records.values()) {
+        const parentIds = links.flatMap((field) => relatedParentIds(module, child.fields[field]));
+        if (!parentIds.length || !readable(relation.module, child)) continue;
+        if (relation.module === "Notes" && !noteParentVisible(child.fields)) continue;
+        if (
+          relation.joins &&
+          !relation.links.every((field) => {
+            const ref = attachmentParent(child.fields[field]);
+            return ref && readable(ref.module, moduleStore(ref.module).records.get(ref.id));
+          })
+        )
+          continue;
+        const resolved = resolveRead(relation.module, child, now);
         if (!row.criteria.every((c) => matches(resolved, c, runtimeCtx, childFields))) continue;
         for (const id of parentIds) parents.add(id);
       }
@@ -1062,6 +1087,7 @@ export function createFixtureRecordService(
   const atomicWrite = <T>(operation: FixtureHistoryOperation, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
+    const previousLinks = state.links;
     state.deletions = new Map(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
@@ -1137,6 +1163,8 @@ export function createFixtureRecordService(
           (event) => event.kind !== "note_added" || !noteIds.has(event.subject.recordId),
         ),
       );
+      if (operation.mechanism === "link")
+        events.push(...linkHistory(previousLinks, state.links, commit, operationId, events.length));
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -1156,6 +1184,7 @@ export function createFixtureRecordService(
     } catch (error) {
       state.modules = previous;
       state.deletions = previousDeletions;
+      state.links = previousLinks;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -1177,11 +1206,30 @@ export function createFixtureRecordService(
     },
     atomic: (module, write) => atomic({ module, mechanism: "tags" }, write),
   });
+  const linkStore = {
+    get: () => state.links,
+    set: (links: typeof state.links) => {
+      state.links = links;
+    },
+  };
+  const links = fixtureLinkService({
+    userId: ctx.userId,
+    now: clock,
+    links: linkStore,
+    record: recordFor,
+    access: accessFor,
+    assertModuleView,
+    rows: (module, search) => matching(module, { viewId: "", search }, false),
+    assertWritable,
+    assertUnlocked: (module, ids) => assertUnlocked(module, ids, "update"),
+    atomic,
+  });
   const recycleDependencies = {
     context: ctx,
     now: clock,
     modules: () => state.modules,
     manifests: () => state.deletions,
+    links: linkStore,
     moduleStore,
     bundle: bundleFor,
   };
@@ -1468,6 +1516,7 @@ export function createFixtureRecordService(
           projected.set(name, next);
         }
         for (const [name, records] of projected) moduleStore(name).records = records;
+        state.links = mergeLinks(state.links, module, ids, master.id);
         // Merged-away duplicates go to the recycle bin like a delete (MEP-1518).
         for (const duplicate of group.slice(1)) {
           moduleStore(module).records.set(duplicate.id, duplicate);
@@ -1728,6 +1777,11 @@ export function createFixtureRecordService(
           },
           hookContext,
         );
+        state.links = convertLinks(state.links, leadId, [
+          { module: "Accounts", id: ids.accountId ?? null },
+          { module: "Contacts", id: ids.contactId ?? null },
+          { module: "Deals", id: ids.dealId ?? null },
+        ]);
         const convertedLead = {
           id: leadId,
           fields: {
@@ -1805,6 +1859,8 @@ export function createFixtureRecordService(
     );
     return invoice.id;
   };
+  const submissionPayload = (options?: RecordWriteOptions) =>
+    options?.webformSubmission ? { payload: { webform: options.webformSubmission.formName } } : {};
   const portalDenied = () =>
     new ForbiddenError("Portal actor cannot perform this operation", "permission_denied");
   /** `A`: the linked Contact's current Account, read from the live row. */
@@ -1914,6 +1970,20 @@ export function createFixtureRecordService(
         return tags.listRecordTags(module, recordId);
       },
     },
+    links: {
+      async list(...input) {
+        assertWebformCanRead();
+        return links.list(...input);
+      },
+      async add(...input) {
+        assertWebformCanMutate();
+        return links.add(...input);
+      },
+      async remove(...input) {
+        assertWebformCanMutate();
+        return links.remove(...input);
+      },
+    },
     recycleBin: {
       list(query) {
         assertWebformCanRead();
@@ -1987,7 +2057,16 @@ export function createFixtureRecordService(
             options?.canReadField?.("Attachments", "File_Name") !== false
           )
             return { name: event.subject.name ?? undefined, payload: null };
-          return { payload: null };
+          if (event.mechanism === "link") {
+            const { module, recordId } = event.subject;
+            const { displayNameField } = bundleFor(module);
+            const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
+            const readable = !historyAccess?.hiddenFields(module).has(displayNameField);
+            return { ...(readable && typeof name === "string" ? { name } : {}), payload: null };
+          }
+          // Only the reviewed submission's form name; other payloads may hold hidden values.
+          const webform = event.payload?.webform;
+          return { payload: typeof webform === "string" ? ({ webform } as JsonObject) : null };
         },
       ),
     ),
@@ -2383,7 +2462,7 @@ export function createFixtureRecordService(
       writer?.assertWrite(module, normalized);
       let replayed = false;
       const created = await observedAtomic(
-        { module, mechanism: "create" },
+        { module, mechanism: "create", ...submissionPayload(createOpts) },
         () => {
           replayed = false;
           const key = createOpts?.idempotencyKey;
@@ -2434,7 +2513,15 @@ export function createFixtureRecordService(
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(
-        { module, mechanism: "update" },
+        options?.webformSubmission
+          ? {
+              module,
+              recordId: id,
+              kind: "records_merged",
+              mechanism: "webform_merge",
+              ...submissionPayload(options),
+            }
+          : { module, mechanism: "update" },
         () => {
           // Membership resolution may yield; preserve intervening partial writes/deletes.
           const record = recordFor(module, id);

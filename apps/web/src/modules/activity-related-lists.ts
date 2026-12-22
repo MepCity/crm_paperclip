@@ -1,3 +1,4 @@
+import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "./attachments-card";
 import { notesCardBody } from "./notes-card";
 import type { RelatedListDefinition } from "./types";
@@ -9,11 +10,11 @@ export function activityRelatedLists(
   const notes: RelatedListDefinition = {
     id: "notes",
     renderBody: notesCardBody(module),
-    title: "Notes",
+    title: english.metadata.relatedLists.notes,
     moduleKey: "M2",
     order: 1,
     targetId: "related-list-notes",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   };
   if (module === "Calls") return [notes];
   return [
@@ -21,12 +22,14 @@ export function activityRelatedLists(
     {
       id: "attachments",
       renderCard: attachmentsCard(module),
-      title: "Attachments",
+      title: english.metadata.relatedLists.attachments,
       moduleKey: "M8",
       order: 3,
       targetId: "related-list-attachments",
-      upperControls: [{ id: "attach", label: "Attach", type: "split-button" }],
-      emptyStateText: "No Attachment",
+      upperControls: [
+        { id: "attach", label: english.records.attachments.attach, type: "split-button" },
+      ],
+      emptyStateText: english.records.chrome.noAttachment,
     },
   ];
 }

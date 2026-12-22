@@ -32,4 +32,8 @@ test("keeps the Contacts Actions inventory in reference order and assigns later 
   expect(
     contactsListPageConfig.inventory?.actions.find((item) => item.id === "sheet")?.laterModule,
   ).toBe("P3");
+  // Opens the web form submissions waiting for approval.
+  expect(
+    contactsListPageConfig.inventory?.actions.find((item) => item.id === "approve")?.laterModule,
+  ).toBeUndefined();
 });

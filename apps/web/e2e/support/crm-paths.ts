@@ -8,6 +8,7 @@ export {
   moduleRecordEditPath,
   moduleRecordMergePath,
   moduleRecordPath,
+  moduleSubmissionsPath,
   moduleTagsPath,
 } from "../../src/lib/crm-paths";
 

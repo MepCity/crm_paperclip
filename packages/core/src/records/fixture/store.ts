@@ -13,6 +13,7 @@ import type {
 import type { fixtureHistoryReader } from "./history-read";
 import type { FixtureModuleStore } from "./hooks";
 import type { ModuleKanbanState } from "./kanban-views";
+import type { RecordLinks } from "./links";
 import type { DeletionManifest } from "./recycle-bin";
 
 /**
@@ -41,6 +42,8 @@ export interface RecordState {
   sequence: number;
   deletions: Map<string, DeletionManifest>;
   kanban: Map<string, ModuleKanbanState>;
+  /** Many-to-many relations between records of two modules. */
+  links: RecordLinks;
   events: Map<string, PendingWrites>;
 }
 
@@ -159,6 +162,12 @@ export class FixtureStore {
     this.current.kanban = value;
   }
 
+  get links() {
+    return this.current.links;
+  }
+  set links(value) {
+    this.current.links = value;
+  }
   get events() {
     return this.current.events;
   }

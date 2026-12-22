@@ -2,6 +2,7 @@ import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireFound } from "@/lib/access/require-found";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
 import { getWebforms } from "@/lib/webforms";
 import { WebformAnalyticsScreen } from "@/modules/webforms/webform-analytics-screen";
@@ -20,7 +21,9 @@ export default async function WebformAnalyticsPage({
   return (
     <>
       <PageTitle title={t("shell.settings")} />
-      <WebformAnalyticsScreen orgSlug={orgSlug} formId={id} />
+      <ApiProvider orgSlug={orgSlug}>
+        <WebformAnalyticsScreen orgSlug={orgSlug} formId={id} />
+      </ApiProvider>
     </>
   );
 }

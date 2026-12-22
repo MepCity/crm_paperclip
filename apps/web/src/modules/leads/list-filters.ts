@@ -23,11 +23,6 @@ export const leadsFieldFilterLabels =
     ";",
   );
 
-const relatedModuleLabels =
-  `Accounts (Connected Records);Calls;Campaigns (Connected Records);Cases (Connected Records);Contacts (Connected Records);Deals (Connected Records);Emails;Invitees (Invited Meetings);Invoices (Connected Records);Lead Product Relation (Products);Meetings;Notes;Products (Connected Records);Purchase Orders (Connected Records);Quotes (Connected Records);Sales Orders (Connected Records);Solutions (Connected Records);Tasks;Vendors (Connected Records)`.split(
-    ";",
-  );
-
 const disabledDataTypes = new Set<FieldDataType>([
   "textarea",
   "lookup",
@@ -154,7 +149,7 @@ export function buildLeadsFilterGroups(input: BuildLeadsFilterGroupsInput): read
       label: "Filter By Fields",
       items: fieldItems,
     },
-    relatedModuleGroup("Leads", relatedModuleLabels),
+    relatedModuleGroup("Leads"),
   ];
 }
 
@@ -170,5 +165,5 @@ export const leadsFilterGroups: readonly FilterGroup[] = [
     label: "Filter By Fields",
     items: disabledFieldItems(leadsFieldFilterLabels),
   },
-  relatedModuleGroup("Leads", relatedModuleLabels),
+  relatedModuleGroup("Leads"),
 ];

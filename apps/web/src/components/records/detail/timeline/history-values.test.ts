@@ -1,6 +1,7 @@
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import type { RecordHistoryEvent } from "@crm/core/records";
 import { expect, it } from "vitest";
+import { getModuleScreens } from "@/modules/registry";
 import { historyEventToTimeline } from "./record-timeline-history";
 
 const format = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
@@ -27,4 +28,23 @@ it("shows changed numbers and dates in the organization format", () => {
     "X changed from — to 23.12.2026 12:30 AM",
   );
   expect(title("text", "1234.55", "2026-12-31")).toBe("X changed from 1234.55 to 2026-12-31");
+});
+
+it("names a deleted or restored record by its singular label in every module", () => {
+  const event = (module: string, kind: string) =>
+    historyEventToTimeline(
+      {
+        id: "1",
+        kind,
+        occurredAt: "2026-10-14T12:00:00Z",
+        subject: { module, recordId: "1" },
+        actor: { id: "u", name: "User" },
+        changes: [],
+      } as unknown as RecordHistoryEvent,
+      format,
+    ).title;
+  for (const { apiName, singularLabel } of getModuleScreens()) {
+    expect(event(apiName, "record_deleted")).toBe(`${singularLabel} deleted`);
+    expect(event(apiName, "record_restored")).toBe(`${singularLabel} restored`);
+  }
 });

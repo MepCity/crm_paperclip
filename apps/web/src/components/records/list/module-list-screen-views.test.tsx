@@ -259,11 +259,13 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
     });
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ revision: "r2", custom_views: [{ id: "new-shared-view" }] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+    // The page also asks for the waiting submissions, so answer by address.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      Response.json(
+        String(input instanceof Request ? input.url : input).includes("webform_submissions")
+          ? { submissions: [], total: 0, page: 1, perPage: 20 }
+          : { revision: "r2", custom_views: [{ id: "new-shared-view" }] },
+      ),
     );
 
     render(<ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} isAdmin />, {

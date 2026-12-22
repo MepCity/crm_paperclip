@@ -1,0 +1,84 @@
+"use client";
+
+import type { ModuleApiName, RecordId, RecordLinkPage } from "@crm/core/records";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api/client/fetch";
+import { useOrgSlug } from "@/lib/api/client/provider";
+import { apiKeys } from "@/lib/api/client/query-keys";
+
+export const LINKS_PAGE_SIZE = 10;
+
+const linksKey = (orgSlug: string) => [...apiKeys.root(orgSlug), "links"] as const;
+
+function linksPath(module: string, recordId: string, related: string) {
+  return `/crm/v2.2/${[module, recordId, "links", related].map(encodeURIComponent).join("/")}`;
+}
+
+function linksQuery(
+  orgSlug: string,
+  module: string,
+  recordId: string,
+  related: string,
+  page: number,
+  search: string,
+) {
+  const params = new URLSearchParams({ page: String(page), per_page: String(LINKS_PAGE_SIZE) });
+  if (search) params.set("search", search);
+  return {
+    queryKey: [...linksKey(orgSlug), module, recordId, related, page, search],
+    queryFn: async () =>
+      (await apiFetch(
+        orgSlug,
+        `${linksPath(module, recordId, related)}?${params}`,
+      )) as RecordLinkPage,
+  };
+}
+
+export function useRecordLinks(
+  module: ModuleApiName,
+  recordId: RecordId,
+  related: ModuleApiName,
+  page: number,
+  search: string,
+) {
+  const orgSlug = useOrgSlug();
+  return useQuery({
+    ...linksQuery(orgSlug, module, recordId, related, page, search),
+    // Same list: keep its rows while another page or search loads.
+    placeholderData: (previous, query) =>
+      query?.queryKey[4] === recordId && query.queryKey[5] === related ? previous : undefined,
+  });
+}
+
+/** How many records of each module are linked; shares its request with the open card. */
+export function useLinkCounts(
+  module: ModuleApiName,
+  recordId: RecordId,
+  related: readonly ModuleApiName[],
+): Readonly<Record<string, number>> {
+  const orgSlug = useOrgSlug();
+  return useQueries({
+    queries: related.map((name) => linksQuery(orgSlug, module, recordId, name, 1, "")),
+    combine: (results) =>
+      Object.fromEntries(results.map((result, index) => [related[index], result.data?.total ?? 0])),
+  });
+}
+
+export function useChangeRecordLinks(
+  module: ModuleApiName,
+  recordId: RecordId,
+  related: ModuleApiName,
+) {
+  const orgSlug = useOrgSlug();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ method, ids }: { method: "POST" | "DELETE"; ids: readonly RecordId[] }) =>
+      apiFetch(orgSlug, linksPath(module, recordId, related), { method, body: { ids } }),
+    // Also after a failure: the other record may have been deleted meanwhile.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: linksKey(orgSlug) }),
+        queryClient.invalidateQueries({ queryKey: apiKeys.timelines(orgSlug) }),
+      ]),
+  });
+}

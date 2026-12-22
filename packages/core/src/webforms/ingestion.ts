@@ -1,9 +1,6 @@
 import { createHash } from "node:crypto";
 import { schema as dbSchema } from "@crm/db";
-import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
-import { writeRecordAttribution } from "../ads/service";
-import { matchesCondition } from "../approvals/criteria";
-import type { ProcessCondition } from "../approvals/types";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../database";
 import { ConflictError, ValidationError } from "../errors";
 import {
@@ -16,15 +13,22 @@ import {
   zonedDay,
 } from "../format";
 import type { JobQueue } from "../jobs/types";
-import { createJourneysService } from "../journeys";
 import type { ActorRef, RecordData } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { RecordWriteObserver } from "../records/write-observer";
-import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
-import type { OrgContext, Transaction } from "../tenancy/types";
+import { getOrganizationTimeZone, withOrg } from "../tenancy";
+import type { OrgContext } from "../tenancy/types";
+import {
+  ATTRIBUTION_KEYS,
+  assignSubmissionOwner,
+  finishAcceptedSubmission,
+  submittedAttribution,
+  withDeferredAutomation,
+} from "./accept-submission";
+import { defaultModuleView, duplicateCriteria } from "./duplicate-match";
 import { checkRateLimit, consumeRenderToken, type RateLimitCheckResult } from "./rate-limit";
 import { computeClientHash, verifyChallenge, verifyRenderToken } from "./tokens";
 import type {
@@ -36,9 +40,6 @@ import type {
   WebformVersion,
 } from "./types";
 import { isSameOrigin, normalizeOrigin, webformSettingsSchema } from "./validation";
-
-export const WEBFORM_AUTO_RESPONSE_JOB_KIND = "webform.auto_response";
-export const WEBFORM_AUTO_RESPONSE_JOB_VERSION = 1;
 
 const STOCK_FIELD_TR_LABELS: Record<string, string> = {
   Last_Name: "Soyadı",
@@ -62,7 +63,7 @@ export function hashPublicKey(publicKey: string): string {
   return createHash("sha256").update(publicKey).digest("base64url");
 }
 
-function mapVersion(row: typeof dbSchema.webformVersions.$inferSelect): WebformVersion {
+export function mapVersion(row: typeof dbSchema.webformVersions.$inferSelect): WebformVersion {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -77,7 +78,7 @@ function mapVersion(row: typeof dbSchema.webformVersions.$inferSelect): WebformV
   };
 }
 
-function mapForm(row: typeof dbSchema.webforms.$inferSelect): Webform {
+export function mapForm(row: typeof dbSchema.webforms.$inferSelect): Webform {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -375,12 +376,7 @@ function submittedInstant(value: string, timeZone: string): string | null {
 }
 
 export async function submitWebform(input: SubmissionInput): Promise<SubmissionResult> {
-  const later: (() => Promise<void>)[] = [];
-  const result = await ingest(input, (work) => later.push(work));
-  // After the commit: a rule must not wait for the submission's locks, nor undo it.
-  for (const work of later)
-    await work().catch((error) => console.error("Webform automation failed", error));
-  return result;
+  return withDeferredAutomation((defer) => ingest(input, defer));
 }
 
 async function ingest(
@@ -597,15 +593,6 @@ async function ingest(
 
     const fieldErrors: Record<string, string[]> = {};
 
-    const ATTRIBUTION_KEYS = [
-      "gclid",
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_term",
-      "utm_content",
-    ] as const;
-
     for (const k of ATTRIBUTION_KEYS) {
       allowedKeys.add(k);
     }
@@ -783,52 +770,18 @@ async function ingest(
       return { outcome: "spam", acknowledgement: activeVersion.settings.acknowledgement };
     }
 
+    // Kept with a pending submission, so approving it later loses nothing.
+    const attribution = submittedAttribution(activeVersion.settings, input.data);
+
     // 6. Duplicate check (§3.7)
     // Run unique-field check before create
-    let isDuplicate = false;
-
-    if (bundle) {
-      const uniqueFieldNames = new Set<string>(
-        bundle.metadata.fields
-          .filter((f: { unique?: boolean }) => Boolean(f.unique))
-          .map((f: { apiName: string }) => f.apiName),
-      );
-      if (form.module === "Leads" || form.module === "Contacts") {
-        uniqueFieldNames.add("Email");
-      }
-
-      if (uniqueFieldNames.size > 0) {
-        // Query existing records in module for matching unique field
-        const recordsService = createFixtureRecordService(ctx);
-        const defaultViewId =
-          bundle.views.find((v) => v.isDefault)?.id ??
-          bundle.views[0]?.id ??
-          `all-${form.module.toLowerCase()}`;
-
-        for (const fieldName of uniqueFieldNames) {
-          const submittedVal = sanitizedRecordInput[fieldName];
-          if (submittedVal !== undefined && submittedVal !== null && submittedVal !== "") {
-            const count = await recordsService.count(form.module, {
-              viewId: defaultViewId,
-              filters: {
-                groupOperator: "and",
-                group: [
-                  {
-                    field: fieldName,
-                    comparator: "equal",
-                    value: submittedVal as string,
-                  },
-                ],
-              },
-            });
-            if (count > 0) {
-              isDuplicate = true;
-              break;
-            }
-          }
-        }
-      }
-    }
+    const duplicates = duplicateCriteria(form.module, sanitizedRecordInput);
+    const isDuplicate =
+      duplicates !== null &&
+      (await createFixtureRecordService(ctx).count(form.module, {
+        viewId: defaultModuleView(form.module),
+        filters: duplicates,
+      })) > 0;
 
     if (isDuplicate) {
       await incrementStats("duplicatePendingApproval", submissionLocation);
@@ -840,6 +793,7 @@ async function ingest(
         outcome: "duplicate_pending_approval",
         clientHash,
         payload: sanitizedRecordInput,
+        attribution,
       });
       // Duplicate receives the same acknowledgement
       return {
@@ -859,6 +813,7 @@ async function ingest(
         outcome: "pending_approval",
         clientHash,
         payload: sanitizedRecordInput,
+        attribution,
       });
       return {
         outcome: "pending_approval",
@@ -876,6 +831,7 @@ async function ingest(
         outcome: "pending_double_opt_in",
         clientHash,
         payload: sanitizedRecordInput,
+        attribution,
       });
       return {
         outcome: "pending_double_opt_in",
@@ -884,32 +840,13 @@ async function ingest(
     }
 
     // 8. Create record via Bounded Principal ActorRef (§3.1, §3.8)
-    // Resolve owner
-    let ownerId = form.createdBy;
-    let assigned: Awaited<ReturnType<WebformAutomation["assignOwner"]>> = null;
-    if (activeVersion.settings.ownerKind === "user" && activeVersion.settings.ownerRef?.trim()) {
-      const [memberRow] = await tx
-        .select({ userId: dbSchema.memberships.userId })
-        .from(dbSchema.memberships)
-        .where(
-          and(
-            eq(dbSchema.memberships.organizationId, orgId),
-            eq(dbSchema.memberships.userId, activeVersion.settings.ownerRef),
-          ),
-        );
-      if (memberRow) ownerId = memberRow.userId;
-    } else if (activeVersion.settings.ownerKind === "assignment_rule") {
-      // The form's creator stays the owner when the rule chooses nobody.
-      if (activeVersion.settings.ownerRef)
-        assigned =
-          (await input.automation?.assignOwner(
-            orgId,
-            form.module,
-            activeVersion.settings.ownerRef,
-            sanitizedRecordInput as RecordData["fields"],
-          )) ?? null;
-      if (assigned) ownerId = assigned.userId;
-    }
+    const { ownerId, release } = await assignSubmissionOwner(
+      tx,
+      form,
+      activeVersion.settings,
+      sanitizedRecordInput as RecordData["fields"],
+      input.automation,
+    );
 
     const allVersionFields = new Set<string>([
       ...activeVersion.fields.map((f) => f.fieldApiName),
@@ -944,7 +881,7 @@ async function ingest(
     try {
       createdRecord = await recordService.create(form.module, createPayload);
     } catch (err) {
-      await assigned?.release();
+      await release();
       if (err instanceof ConflictError) {
         await incrementStats("duplicatePendingApproval", submissionLocation);
         await tx.insert(dbSchema.webformSubmissions).values({
@@ -955,6 +892,7 @@ async function ingest(
           outcome: "duplicate_pending_approval",
           clientHash,
           payload: sanitizedRecordInput,
+          attribution,
         });
         return {
           outcome: "duplicate_pending_approval",
@@ -1027,168 +965,17 @@ async function ingest(
       throw new Error("Failed to insert submission record");
     }
 
-    // Write record_attributions if captureAttribution is enabled and attribution params are present
-    if (activeVersion.settings.captureAttribution) {
-      const gclid = typeof input.data.gclid === "string" ? input.data.gclid.trim() : null;
-      const utmSource =
-        typeof input.data.utm_source === "string" ? input.data.utm_source.trim() : null;
-      const utmMedium =
-        typeof input.data.utm_medium === "string" ? input.data.utm_medium.trim() : null;
-      const utmCampaign =
-        typeof input.data.utm_campaign === "string" ? input.data.utm_campaign.trim() : null;
-      const utmTerm = typeof input.data.utm_term === "string" ? input.data.utm_term.trim() : null;
-      const utmContent =
-        typeof input.data.utm_content === "string" ? input.data.utm_content.trim() : null;
-
-      const hasAttribution = Boolean(
-        gclid || utmSource || utmMedium || utmCampaign || utmTerm || utmContent,
-      );
-
-      if (hasAttribution) {
-        await writeRecordAttribution(tx, orgId, {
-          recordModule: form.module,
-          recordId: createdRecord.id,
-          gclid: gclid || null,
-          utmSource: utmSource || null,
-          utmMedium: utmMedium || null,
-          utmCampaign: utmCampaign || null,
-          utmTerm: utmTerm || null,
-          utmContent: utmContent || null,
-          source: "webform",
-        });
-      }
-    }
-
-    // 9. After create (§3.8)
-    let notificationState: "none" | "queued" | "sent" | "failed" = "none";
-    try {
-      // Owner notification
-      if (activeVersion.settings.notifyOwner) {
-        await tx.insert(dbSchema.notifications).values({
-          organizationId: orgId,
-          recipientUserId: ownerId,
-          kind: "webform_submission",
-          subject: {
-            formId: form.id,
-            formName: form.name,
-            recordModule: form.module,
-            recordId: createdRecord.id,
-            submissionId: submissionRow.id,
-          },
-        });
-        notificationState = "queued";
-      }
-
-      // Auto-response rules
-      const autoRules = await tx
-        .select()
-        .from(dbSchema.webformAutoResponseRules)
-        .where(
-          and(
-            eq(dbSchema.webformAutoResponseRules.organizationId, orgId),
-            eq(dbSchema.webformAutoResponseRules.module, form.module),
-            eq(dbSchema.webformAutoResponseRules.active, true),
-          ),
-        )
-        .orderBy(asc(dbSchema.webformAutoResponseRules.position));
-
-      // Extract submitted email address
-      const submittedEmail =
-        typeof sanitizedRecordInput.Email === "string" ? sanitizedRecordInput.Email.trim() : null;
-
-      if (autoRules.length > 0 && submittedEmail) {
-        // Frequency check: at most 1 per recipient per form per 24 h
-        const limitBucket = `auto_resp:${form.id}:${submittedEmail.toLowerCase()}`;
-        const dayMs = 24 * 60 * 60 * 1000;
-        const windowStartDay = new Date(Math.floor(now.getTime() / dayMs) * dayMs);
-
-        const [existingLimit] = await tx
-          .select({ count: dbSchema.publicRateLimits.count })
-          .from(dbSchema.publicRateLimits)
-          .where(
-            and(
-              eq(dbSchema.publicRateLimits.organizationId, orgId),
-              eq(dbSchema.publicRateLimits.bucket, limitBucket),
-              eq(dbSchema.publicRateLimits.windowStart, windowStartDay),
-            ),
-          );
-
-        if (!existingLimit) {
-          // Find first matching active rule
-          for (const rule of autoRules) {
-            const matches = matchesCondition(
-              createdRecord.fields,
-              rule.criteria as ProcessCondition,
-            );
-            if (matches) {
-              // Record frequency limit mark
-              await tx.insert(dbSchema.publicRateLimits).values({
-                organizationId: orgId,
-                bucket: limitBucket,
-                windowStart: windowStartDay,
-                count: 1,
-              });
-
-              // Enqueue auto-response job
-              if (input.queue) {
-                await input.queue.enqueue(
-                  { organizationId: orgId },
-                  {
-                    kind: WEBFORM_AUTO_RESPONSE_JOB_KIND,
-                    payloadVersion: WEBFORM_AUTO_RESPONSE_JOB_VERSION,
-                    payload: {
-                      submissionId: submissionRow.id,
-                      ruleId: rule.id,
-                    },
-                    idempotencyKey: submissionRow.id,
-                  },
-                );
-              }
-              notificationState = "queued";
-              break;
-            }
-          }
-        }
-      }
-
-      if (notificationState !== "none") {
-        await tx
-          .update(dbSchema.webformSubmissions)
-          .set({ notificationState })
-          .where(
-            and(
-              eq(dbSchema.webformSubmissions.organizationId, orgId),
-              eq(dbSchema.webformSubmissions.id, submissionRow.id),
-            ),
-          );
-      }
-
-      // Journey trigger: webform_submitted
-      try {
-        const journeyService = createJourneysService();
-        await journeyService.handleWebformSubmitted(systemOrgContext(orgId, ownerId), {
-          formId: form.id,
-          recordModule: form.module,
-          recordId: createdRecord.id,
-          record: createdRecord,
-        });
-      } catch (err) {
-        console.error("Webform journey trigger failed", err);
-      }
-    } catch (err) {
-      console.error("Webform after-create notification failed", err);
-      // Failures set notification_state = failed; the record stays
-      await tx
-        .update(dbSchema.webformSubmissions)
-        .set({ notificationState: "failed" })
-        .where(
-          and(
-            eq(dbSchema.webformSubmissions.organizationId, orgId),
-            eq(dbSchema.webformSubmissions.id, submissionRow.id),
-          ),
-        );
-      notificationState = "failed";
-    }
+    await finishAcceptedSubmission(tx, {
+      form,
+      settings: activeVersion.settings,
+      submissionId: submissionRow.id,
+      ownerId,
+      record: createdRecord,
+      submitted: sanitizedRecordInput,
+      attribution,
+      now,
+      queue: input.queue,
+    });
 
     return {
       outcome: "accepted",
@@ -1196,21 +983,4 @@ async function ingest(
       acknowledgement: activeVersion.settings.acknowledgement,
     };
   });
-}
-
-export async function purgeOldPendingWebformSubmissions(
-  tx: Transaction,
-  olderThanMs = 30 * 24 * 60 * 60 * 1000,
-): Promise<number> {
-  const cutoff = new Date(Date.now() - olderThanMs);
-  const result = await tx
-    .update(dbSchema.webformSubmissions)
-    .set({ payload: null })
-    .where(
-      and(
-        lt(dbSchema.webformSubmissions.createdAt, cutoff),
-        sql`${dbSchema.webformSubmissions.payload} IS NOT NULL`,
-      ),
-    );
-  return result.rowCount ?? 0;
 }

@@ -130,7 +130,7 @@ export function buildSolutionsFilterGroups(input: Input): readonly FilterGroup[]
         };
       }),
     },
-    relatedModuleGroup("Solutions", ["Notes"]),
+    relatedModuleGroup("Solutions"),
   ];
 }
 

@@ -162,7 +162,7 @@ export function buildProductsFilterGroups(input: Input): readonly FilterGroup[] 
         };
       }),
     },
-    relatedModuleGroup("Products", ["Calls", "Emails", "Meetings", "Notes", "Tasks"]),
+    relatedModuleGroup("Products"),
   ];
 }
 

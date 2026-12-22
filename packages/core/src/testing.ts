@@ -122,3 +122,5 @@ export async function createStandardManagerUser(orgSlug: string, role = "Manager
   await assignAccess(orgSlug, user.id, { profile: "standard", role });
   return { email: user.email, password, userId: user.id };
 }
+
+export { runDueJobs } from "./jobs/testing";

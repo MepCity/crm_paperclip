@@ -357,3 +357,93 @@ it("sends assignment entries in the order shown", async () => {
     ],
   });
 });
+
+/** Every control and region has a name of its own to be announced by. */
+function expectNames() {
+  for (const role of ["button", "combobox", "textbox", "radio", "switch", "link", "region"])
+    expect(screen.queryAllByRole(role, { name: /\S/ })).toEqual(screen.queryAllByRole(role));
+}
+const focused = () => document.activeElement;
+
+it("lists rules in a table that the keyboard reaches in reading order", async () => {
+  const user = userEvent.setup();
+  render(
+    <RuleList
+      orgSlug="acme"
+      kind="workflow"
+      rules={[rule("a"), rule("b")]}
+      users={choices.users}
+    />,
+  );
+  expectNames();
+  const list = within(screen.getByRole("region", { name: "Workflow Rules" }));
+  expect(list.getByRole("heading", { level: 2, name: "Workflow Rules" })).toBeTruthy();
+  const table = within(list.getByRole("table"));
+  expect(table.getAllByRole("row")).toHaveLength(3);
+  expect(
+    table
+      .getAllByRole("columnheader")
+      .slice(0, 3)
+      .map((head) => head.textContent),
+  ).toEqual(["Rule Name", "Module", "Execute On"]);
+  await user.tab();
+  expect(focused()).toBe(list.getByRole("tab", { name: "Rules" }));
+  await user.keyboard("{ArrowRight}");
+  expect(focused()).toBe(list.getByRole("tab", { name: "Usage" }));
+  expect(list.getByRole("tabpanel", { name: "Usage" })).toBeTruthy();
+  await user.keyboard("{Home}");
+  await user.tab();
+  expect(focused()).toBe(list.getByRole("combobox", { name: "Filter by module" }));
+  await user.tab();
+  expect(focused()).toBe(list.getByRole("button", { name: "Create Rule" }));
+  await user.tab();
+  expect(focused()).toBe(list.getByRole("link", { name: "Rule a" }));
+  await user.tab();
+  expect(focused()).toBe(list.getByRole("switch", { name: "Rule a is active" }));
+});
+
+it("names every control of the assignment list and of both editors", async () => {
+  const user = userEvent.setup();
+  const list = render(
+    <RuleList
+      orgSlug="acme"
+      kind="assignment"
+      rules={[
+        {
+          ...rule("a"),
+          defaultOwnerId: null,
+          entries: [{ criteria: null, recipients: [{ kind: "user", id: "ada" }] }],
+        } as never,
+      ]}
+      users={choices.users}
+    />,
+  );
+  expect(screen.getByRole("region", { name: "Assignment Rules" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Rule a" })).toBeTruthy();
+  expectNames();
+  await user.click(screen.getByRole("button", { name: "Create Assignment Rule" }));
+  expect(screen.getByRole("dialog", { name: "Create Assignment Rule" })).toBeTruthy();
+  expectNames();
+  list.unmount();
+
+  const workflow = render(
+    <WorkflowEditor orgSlug="acme" choices={choices} rule={rule("a")} runs={[]} />,
+  );
+  expect(screen.getByRole("heading", { level: 2, name: /^Rule a/ })).toBeTruthy();
+  expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
+    "Rule a",
+    "When",
+    "Condition 1",
+    "Instant actions",
+    "Execution log",
+  ]);
+  expectNames();
+  workflow.unmount();
+
+  render(
+    <AssignmentEditor orgSlug="acme" choices={choices} start={{ name: "Web", description: "" }} />,
+  );
+  expect(screen.getByRole("region", { name: "New Assignment Rule" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "+ Add rule entry" }));
+  expectNames();
+});
