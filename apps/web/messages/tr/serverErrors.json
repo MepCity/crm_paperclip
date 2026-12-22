@@ -102,6 +102,7 @@
     "viewCriteriaLimit": "Bir görünümde en çok {max} koşul olabilir.",
     "viewSortUnknown": "Görünüm bu alana göre sıralanamaz.",
     "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
-    "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil."
+    "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
+    "requiredField": "Bu alan zorunludur."
   }
 }

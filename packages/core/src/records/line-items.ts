@@ -1,4 +1,4 @@
-import { ValidationError } from "../errors";
+import { type ErrorText, errorText, type FieldErrorInput, ValidationError } from "../errors";
 import { roundMoneyTwoDecimals } from "./rounding";
 import { findTax, type TaxDefinition } from "./tax";
 
@@ -81,8 +81,8 @@ export function computeLineItemTotals(
   itemsField = "Quoted_Items",
   options: { allowEmpty?: boolean } = {},
 ): DocumentTotals {
-  const errors: Record<string, string[]> = {};
-  const fail = (key: string, message: string) => {
+  const errors: FieldErrorInput = {};
+  const fail = (key: string, message: string | ErrorText) => {
     errors[key] = [message];
   };
   const allowEmpty = options.allowEmpty === true;
@@ -92,7 +92,8 @@ export function computeLineItemTotals(
     fail(itemsField, `Add between 0 and ${MAX_LINE_ITEMS} line items.`);
   const lines = items.map((item, index): LineItemTotals => {
     const key = (field: string) => `${itemsField}[${index}].${field}`;
-    if (!item.Product_Name) fail(key("Product_Name"), "This field is required.");
+    if (!item.Product_Name)
+      fail(key("Product_Name"), errorText("requiredField", "This field is required."));
     if (!finite(item.Quantity) || item.Quantity <= 0 || !fitsDecimals(item.Quantity))
       fail(key("Quantity"), "Quantity must be greater than 0 with at most 9 decimals.");
     if (!finite(item.List_Price) || item.List_Price < 0)

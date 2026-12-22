@@ -1,4 +1,4 @@
-import { type FieldErrors, ValidationError } from "../../errors";
+import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
 import { isRecordDay, isRecordInstant, MAX_RECORD_YEAR, MIN_RECORD_YEAR } from "../../format";
 import {
   type FieldDefinition,
@@ -94,7 +94,7 @@ export function validateInput(
   fields: readonly FieldDefinition[],
   managed: ReadonlySet<string>,
 ): void {
-  const errors: FieldErrors = Object.create(null);
+  const errors: FieldErrorInput = Object.create(null);
   let mandatory = false;
   for (const name of Object.keys(input)) {
     if (!fields.some((field) => field.apiName === name)) errors[name] = ["Unknown field."];
@@ -116,7 +116,7 @@ export function validateInput(
           value.length === 0))
     ) {
       mandatory = true;
-      errors[field.apiName] = ["This field is required."];
+      errors[field.apiName] = [errorText("requiredField", "This field is required.")];
     } else if (present) {
       if (value === undefined || !acceptsFieldValue(field, value))
         errors[field.apiName] = [typeMessage(field)];

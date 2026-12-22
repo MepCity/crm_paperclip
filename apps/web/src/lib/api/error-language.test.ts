@@ -7,6 +7,7 @@ import {
   RecordLockedForApprovalError,
   ValidationError,
 } from "@crm/core/errors";
+import { computeLineItemTotals } from "@crm/core/records/line-items";
 import { describe, expect, it } from "vitest";
 import { english, turkish } from "@/i18n/catalogs";
 import { errorLocalizer } from "./error-language";
@@ -27,6 +28,21 @@ describe("server errors in the user's language", () => {
       "Onay beklenirken bu kayıt kilitlidir.",
     );
     expect(encodeError(new ForbiddenError(), tr).body.message).toBe("Bu işlem için yetkiniz yok.");
+  });
+
+  it("names a missing required field in Turkish, from record and line item checks alike", () => {
+    let refused: unknown;
+    try {
+      computeLineItemTotals([{ Quantity: 1, List_Price: 1 }]);
+    } catch (error) {
+      refused = error;
+    }
+    const { body } = encodeError(refused, errorLocalizer("tr"));
+    const details = body.details as { fields: Record<string, string[]> };
+    expect(details.fields["Quoted_Items[0].Product_Name"]).toEqual(["Bu alan zorunludur."]);
+    expect(encodeError(refused, errorLocalizer("en")).body.details).toMatchObject({
+      fields: { "Quoted_Items[0].Product_Name": ["This field is required."] },
+    });
   });
 
   it("falls back to the Turkish text of the code, never to an English sentence", () => {

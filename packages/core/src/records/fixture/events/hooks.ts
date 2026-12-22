@@ -1,4 +1,4 @@
-import { ValidationError } from "../../../errors";
+import { errorText, ValidationError } from "../../../errors";
 import { addDays, startOfZonedDay, zonedDay } from "../../../format";
 import type { FixtureModuleHooks } from "../hooks";
 
@@ -6,7 +6,11 @@ export const eventsHooks: FixtureModuleHooks = {
   applyRules(fields, input, previous, ctx) {
     for (const field of ["Start_DateTime", "End_DateTime"]) {
       if (typeof fields[field] !== "string" || !fields[field])
-        throw new ValidationError({ [field]: ["This field is required."] }, undefined, "mandatory");
+        throw new ValidationError(
+          { [field]: [errorText("requiredField", "This field is required.")] },
+          undefined,
+          "mandatory",
+        );
     }
     if (Date.parse(String(fields.End_DateTime)) < Date.parse(String(fields.Start_DateTime)))
       throw new ValidationError({ End_DateTime: ["End must not precede start."] });
