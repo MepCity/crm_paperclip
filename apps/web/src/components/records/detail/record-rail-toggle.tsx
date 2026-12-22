@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface RecordRailToggleProps {
   railVisible: boolean;
@@ -9,6 +10,7 @@ export interface RecordRailToggleProps {
 }
 
 export function RecordRailToggle({ railVisible, onRailVisibleChange }: RecordRailToggleProps) {
+  const t = useUiTranslations();
   return (
     <Button
       variant="icon"
@@ -16,7 +18,7 @@ export function RecordRailToggle({ railVisible, onRailVisibleChange }: RecordRai
       aria-pressed={railVisible}
       aria-controls="record-related-rail"
       aria-expanded={railVisible}
-      aria-label={railVisible ? "Hide Related List" : "Show Related List"}
+      aria-label={t(railVisible ? "recordUi.detail.hideRail" : "recordUi.detail.showRail")}
       onPress={() => onRailVisibleChange(!railVisible)}
       className={`size-(--size-record-toggle-slot) rounded-full! ${
         railVisible

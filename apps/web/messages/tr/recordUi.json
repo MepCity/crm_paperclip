@@ -340,11 +340,20 @@
     "callMobile": "Cep telefonunu ara",
     "verifyDetails": "Ayrıntıları Doğrula",
     "editValue": "{label} değerini düzenle",
-    "editField": "{label} düzenle"
+    "editField": "{label} düzenle",
+    "hideRail": "İlgili Listeyi Gizle",
+    "showRail": "İlgili Listeyi Göster",
+    "leadName": "Müşteri Adayı Adı",
+    "roleName": "Rol Adı"
   },
   "timeline": {
     "byline": "{name} tarafından {date}",
-    "sections": "Zaman çizelgesi bölümleri"
+    "sections": "Zaman çizelgesi bölümleri",
+    "historyFilter": "Geçmiş filtresi",
+    "users": "Kullanıcılar",
+    "allUsers": "Tüm Kullanıcılar",
+    "sources": "Kaynaklar",
+    "allSources": "Tüm Kaynaklar"
   },
   "campaigns": {
     "serviceUnavailable": "Kayıt hizmeti kullanılamıyor.",

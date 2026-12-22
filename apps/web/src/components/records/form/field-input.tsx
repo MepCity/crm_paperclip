@@ -474,7 +474,7 @@ export function FieldInput({
           options={ownerOptions}
           searchable
           owner
-          searchLabel={searchLabel ?? "Search Users"}
+          searchLabel={searchLabel ?? t("records.list.searchUsers")}
           disabled={common.isDisabled}
           required={field.required}
           errorMessage={errorMessage}

@@ -340,11 +340,20 @@
     "callMobile": "Call mobile",
     "verifyDetails": "Verify Details",
     "editValue": "Edit {label} value",
-    "editField": "Edit {label}"
+    "editField": "Edit {label}",
+    "hideRail": "Hide Related List",
+    "showRail": "Show Related List",
+    "leadName": "Lead Name",
+    "roleName": "Role Name"
   },
   "timeline": {
     "byline": "by {name} {date}",
-    "sections": "Timeline sections"
+    "sections": "Timeline sections",
+    "historyFilter": "History filter",
+    "users": "Users",
+    "allUsers": "All Users",
+    "sources": "Sources",
+    "allSources": "All Sources"
   },
   "campaigns": {
     "serviceUnavailable": "Record service is unavailable.",

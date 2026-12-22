@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useModule, useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -31,6 +32,7 @@ export function AccountContactsCardBody({
   accountRecord,
   contactRecordPath,
 }: AccountContactsCardBodyProps) {
+  const adapter = useMetadataDisplayAdapter();
   const t = useUiTranslations();
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
@@ -87,7 +89,9 @@ export function AccountContactsCardBody({
           <tr className="border-b border-panel-border text-left text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold">
-                {field.apiName === "Full_Name" ? "Contact Name" : field.label}
+                {field.apiName === "Full_Name"
+                  ? t("records.print.contactName")
+                  : adapter.getFieldLabel("Contacts", field)}
               </th>
             ))}
           </tr>

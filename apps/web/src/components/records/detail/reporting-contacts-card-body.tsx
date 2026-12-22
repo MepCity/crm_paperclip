@@ -4,6 +4,8 @@ import type { Criteria, RecordData, RecordId } from "@crm/core/records";
 import { useMemo } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useModule, useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -26,6 +28,8 @@ export function ReportingContactsCardBody({
   managerRecord,
   recordPath,
 }: ReportingContactsCardBodyProps) {
+  const adapter = useMetadataDisplayAdapter();
+  const t = useUiTranslations();
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
   const ownerNames = useUserNames();
@@ -90,7 +94,11 @@ export function ReportingContactsCardBody({
         <thead>
           <tr className="border-b border-panel-border text-left text-text-muted">
             <th className="px-4 py-2 font-semibold">
-              {nameField?.apiName === "Full_Name" ? "Contact Name" : (nameField?.label ?? "Name")}
+              {nameField?.apiName === "Full_Name"
+                ? t("records.print.contactName")
+                : nameField
+                  ? adapter.getFieldLabel("Contacts", nameField)
+                  : t("records.utilities.name")}
             </th>
             {extraFields.map((field) => (
               <th key={field.apiName} className="px-4 py-2 font-semibold">

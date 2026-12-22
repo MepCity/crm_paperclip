@@ -4,6 +4,7 @@ import type { Criteria, FieldValue, ModuleRecordReference, RecordId } from "@crm
 import { type ReactNode, useMemo } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useViews } from "@/lib/api/client/hooks";
 import { UiText } from "@/lib/records/ui-text";
 
@@ -42,6 +43,7 @@ export function ContactRolesCardBody({
   contactPath,
   accountPath,
 }: ContactRolesCardBodyProps) {
+  const t = useUiTranslations();
   const filter = useMemo(() => contactRolesOfDeal(dealId), [dealId]);
   const roles = useRecordList(
     "Contact_Roles",
@@ -107,9 +109,17 @@ export function ContactRolesCardBody({
       <table className="w-full text-left text-md">
         <thead>
           <tr className="border-b border-panel-border text-text-muted">
-            {["Contact Name", "Account Name", "Phone", "Email", "Role Name"].map((label) => (
-              <th key={label} className="px-2 py-2 font-semibold text-text-strong">
-                {label}
+            {(
+              [
+                "records.print.contactName",
+                "records.print.accountName",
+                "recordUi.common.phone",
+                "recordUi.common.email",
+                "recordUi.detail.roleName",
+              ] as const
+            ).map((key) => (
+              <th key={key} className="px-2 py-2 font-semibold text-text-strong">
+                {t(key)}
               </th>
             ))}
           </tr>

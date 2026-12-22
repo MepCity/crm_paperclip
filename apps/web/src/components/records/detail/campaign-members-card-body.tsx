@@ -134,7 +134,8 @@ export function CampaignMembersCardBody({
     );
   }
 
-  const nameColumnHeader = memberKind === "Lead" ? "Lead Name" : "Contact Name";
+  const nameColumnHeader =
+    memberKind === "Lead" ? t("recordUi.detail.leadName") : t("records.print.contactName");
 
   return (
     <div className="overflow-x-auto">
