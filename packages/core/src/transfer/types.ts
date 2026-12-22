@@ -1,5 +1,10 @@
 import type { FormatOptions } from "../format";
-import type { FieldDefinition, PicklistOption, RecordServiceFactory } from "../records/contract";
+import type {
+  FieldDefinition,
+  PicklistOption,
+  RecordInput,
+  RecordServiceFactory,
+} from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 
 export const IMPORT_MODULES = [
@@ -44,6 +49,7 @@ export interface ImportPreview {
     aliases?: string[];
   }[];
   matchFields: { field: string; label: string }[];
+  assignmentRules?: readonly { id: string; name: string }[];
 }
 export interface ImportSettings {
   /** Mapping revision forwarded unchanged at every record commit boundary. */
@@ -53,6 +59,8 @@ export interface ImportSettings {
   ignoreEmptyOnUpdate: boolean;
   mapping: FieldMapping[];
   defaults: { field: string; value: string }[];
+  /** Assignment rule that chooses the owner of created records. */
+  assignmentRuleId?: string;
 }
 /** "warning" rows belong to an imported record: a value was cleared or defaulted. */
 export type RowOutcome = "created" | "updated" | "skipped" | "error" | "warning";
@@ -172,6 +180,21 @@ export interface TransferDependencies {
    * written (the caller's zone). Omitted means Europe/Istanbul.
    */
   timeZone?: (ctx: OrgContext) => string | Promise<string>;
+  /**
+   * The owner an assignment rule gives a new record, or null when it gives none. `release` gives
+   * the turn back when the row could not be imported.
+   */
+  assignOwner?: (
+    ctx: OrgContext,
+    module: TransferModule,
+    ruleId: string,
+    fields: RecordInput,
+  ) => Promise<{ userId: string; release(): Promise<void> } | null>;
+  /** Active assignment rules the importing user may choose from. */
+  assignmentRules?: (
+    ctx: OrgContext,
+    module: TransferModule,
+  ) => Promise<readonly { id: string; name: string }[]>;
   /** Notation in which numbers are read and written; omitted means a decimal point. */
   numberFormat?: (ctx: OrgContext) => FormatOptions | Promise<FormatOptions>;
   now?: () => Date;

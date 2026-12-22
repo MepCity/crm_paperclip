@@ -1,0 +1,108 @@
+import {
+  DOTTED_DAY_FIRST_FORMAT,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatOptionsFromOrganization,
+  isRecordDay,
+  isRecordInstant,
+} from "../format";
+import type {
+  FieldDefinition,
+  FieldValue,
+  ListQuery,
+  ListView,
+  ModuleMetadata,
+  RecordData,
+  RecordInput,
+  RecordWriteOptions,
+} from "../records/contract";
+import type { TagService } from "../records/tags";
+import type { RecordWriteObserver } from "../records/write-observer";
+import type { OrgContext } from "../tenancy/types";
+
+/** The part of the record service rules use, as the system and under the approval lock. */
+export interface RuleRecords {
+  getModule(module: string): Promise<ModuleMetadata>;
+  get(module: string, id: string): Promise<RecordData>;
+  create(module: string, input: RecordInput, options?: RecordWriteOptions): Promise<RecordData>;
+  update(module: string, id: string, input: RecordInput): Promise<RecordData>;
+  listViews(module: string): Promise<readonly ListView[]>;
+  list(
+    module: string,
+    query: ListQuery,
+  ): Promise<{ records: readonly RecordData[]; moreRecords: boolean }>;
+  readonly tags: Pick<TagService, "listTags" | "createTag" | "addTags">;
+}
+
+/**
+ * Record access for one rule: its writes name the rule in the record's timeline and report to
+ * `observer`, which continues the chain of rules.
+ */
+export type RuleRecordsFactory = (
+  ctx: OrgContext,
+  rule: {
+    name: string;
+    observer: RecordWriteObserver;
+    /** Approval processes whose decision led to this rule; they must not start again. */
+    decided: readonly string[];
+  } | null,
+) => RuleRecords & {
+  /** Throws while an open approval locks the record, whoever triggered the rule. */
+  assertUnlocked(module: string, id: string): Promise<void>;
+};
+
+/** Changes nobody made on purpose; they never count as an edit. */
+const BOOKKEEPING = new Set(["Modified_Time", "Modified_By", "Last_Activity_Time", "Tag"]);
+
+const comparable = (value: unknown): unknown => {
+  if (value === undefined || value === null || value === "") return null;
+  // A stored reference and the same reference read back differ only in the name.
+  if (typeof value === "object" && !Array.isArray(value) && "id" in value)
+    return String((value as { id: unknown }).id);
+  return value;
+};
+
+export const sameFieldValue = (a: unknown, b: unknown): boolean => {
+  const [left, right] = [comparable(a), comparable(b)];
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
+};
+
+/** The fields a write changed; empty when somebody saved without changing anything. */
+export function changedFields(
+  definitions: readonly FieldDefinition[],
+  before: Readonly<Record<string, FieldValue>>,
+  after: Readonly<Record<string, FieldValue>>,
+): Set<string> {
+  return new Set(
+    definitions
+      .filter(
+        ({ apiName, readOnly, dataType }) =>
+          !BOOKKEEPING.has(apiName) &&
+          dataType !== "subform" &&
+          // Values worked out while reading are not part of the stored record before the write.
+          (apiName in before || !readOnly) &&
+          !sameFieldValue(before[apiName], after[apiName]),
+      )
+      .map((field) => field.apiName),
+  );
+}
+
+/** Puts field values into a text as the organization writes them: `Call ${Last_Name}`. */
+export function mergeFields(
+  text: string,
+  fields: Readonly<Record<string, FieldValue>>,
+  timeZone: string,
+): string {
+  const format = { ...formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT), timeZone };
+  return text.replace(/\$\{([\w.]+)\}/g, (_whole, name: string) => {
+    const value = fields[name];
+    if (value === null || value === undefined) return "";
+    if (typeof value === "object")
+      return "name" in value ? String((value as { name?: unknown }).name ?? "") : "";
+    if (typeof value === "number") return formatNumber(value, format);
+    if (typeof value === "string" && isRecordDay(value)) return formatDate(value, format);
+    if (typeof value === "string" && isRecordInstant(value)) return formatDateTime(value, format);
+    return String(value);
+  });
+}

@@ -13,7 +13,7 @@ import type { OrgContext } from "../../tenancy/types";
 import { openRecordStore, type RecordPersistence } from "../fixture/open-store";
 import { createSeedState } from "../fixture/seed-state";
 import type { RecordState, RecordUnit, StorePersistence } from "../fixture/store";
-import type { RecordWriteObserver } from "../write-observer";
+import type { RecordWriteObserver, WriteOrigin } from "../write-observer";
 import { restoreState, stateChanges } from "./state";
 
 export { installRecordPersistence } from "../fixture/open-store";
@@ -25,7 +25,7 @@ export interface RecordPersistenceOptions {
   /** Member who owns the first state; the first caller may be a system actor. */
   firstUser: (ctx: OrgContext) => Promise<string>;
   /** The observer of ordinary writes, for deliveries that outlived their request. */
-  writeObserver?: (actor: OrgContext) => RecordWriteObserver;
+  writeObserver?: (actor: OrgContext, origin?: WriteOrigin) => RecordWriteObserver;
 }
 
 /** Write-through storage of the in-memory record engine (ADR 0020). */
@@ -86,7 +86,7 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
         },
         outdated: (error) =>
           error instanceof RecordsChangedError || error instanceof RecordStoreUnknownOutcomeError,
-        observer: (actor) => options.writeObserver?.(actor),
+        observer: (actor, origin) => options.writeObserver?.(actor, origin),
         detached: (work) => detached(work),
         async reload() {
           const stored = await load(ctx.orgId);

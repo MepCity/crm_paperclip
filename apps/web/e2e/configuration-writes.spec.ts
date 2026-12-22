@@ -64,7 +64,7 @@ test("tabular report create, run, reopen and revision update persist", async ({
   ).toHaveCount(0);
 });
 
-test("inactive assignment shell and unverified organization address survive reload", async ({
+test("assignment rule and unverified organization address survive reload", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 2048, height: 1163 });
@@ -76,15 +76,16 @@ test("inactive assignment shell and unverified organization address survive relo
   await page.getByRole("textbox", { name: "Rule Name", exact: true }).fill("Review routing");
   await page.screenshot({ path: testInfo.outputPath("assignment-create.png"), fullPage: true });
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("inactive");
-  await page.screenshot({ path: testInfo.outputPath("assignment-saved.png"), fullPage: true });
-  await page.getByRole("link", { name: "Open rule", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Default owner when no entry matches" })
+    .selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Remove entry 1", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/assignment-rules\/[0-9a-f-]+$/);
   await page.reload();
-  await expect(page.getByTestId("assignment-detail-status")).toHaveText("Inactive");
-  await expect(page.getByTestId("assignment-detail-no-entries")).toContainText("no entries");
-  await page.getByRole("link", { name: "Back to Assignment Rules" }).click();
-  await expect(page.getByRole("link", { name: "Review routing" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Rule Name" })).toHaveValue("Review routing");
+  await page.getByRole("link", { name: "Back to rules" }).click();
+  await expect(page.getByRole("link", { name: "Review routing", exact: true })).toBeVisible();
   await page.goto(`/crm/${org.slug}/settings/email-configuration/organization-emails`);
   await page.getByRole("button", { name: "Add Email Address", exact: true }).click();
   await page.getByRole("textbox", { name: "Display Name", exact: true }).fill("Support");
@@ -153,7 +154,7 @@ test("Turkish definition write screens preserve translated labels and pending st
   await page.getByRole("textbox", { name: "Kural Adı", exact: true }).fill("Review routing TR");
   await page.screenshot({ path: testInfo.outputPath("assignment-create-tr.png"), fullPage: true });
   await page.getByRole("button", { name: "Sonraki", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("status")).toContainText("pasif");
+  await expect(page.getByRole("heading", { name: /Yeni Atama Kuralı/ })).toBeVisible();
   await page.goto(`/crm/${org.slug}/settings/email-configuration/organization-emails`);
   await page.getByRole("button", { name: "E-posta Adresi Ekle", exact: true }).click();
   await page.getByRole("textbox", { name: "Görünen Ad", exact: true }).fill("Support");

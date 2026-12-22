@@ -1667,6 +1667,8 @@ Research: `research/specs/automation-rules.md` (R1 approved; R2 evidence retaine
 MEP-1253 R3 documentation-based inventory pending UI Lead review). MEP-1234 accepted
 the documentation-based continuation; R3 certifies no unseen visual parity or
 implementation completion. Earlier R1/R2 gap rows below remain historical evidence.
+Workflow and assignment rules can now be built, act on records and keep an execution log;
+ADR 0013 › Implementation says how, and what is not built.
 
 | # | Capability | Research evidence / disposition |
 | --- | --- | --- |

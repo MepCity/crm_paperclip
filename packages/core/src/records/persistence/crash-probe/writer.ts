@@ -11,12 +11,22 @@ import { createFixtureRecordService, openRecordStore } from "../../fixture";
 import { createRecordPersistence, installRecordPersistence } from "../index";
 import { realObserver } from "./observers";
 
-export type CrashPoint = "record-stored" | "journey-task-stored" | "observers-done";
+export type CrashPoint =
+  | "record-stored"
+  | "journey-task-stored"
+  | "observers-done"
+  /** A rule's run is stored, its first change of the record is not. */
+  | "rule-started"
+  /** A rule changed the record; neither its log nor the rules it starts know. */
+  | "rule-change-stored"
+  | "record-deleted";
 export interface WriterInput {
   ctx: OrgContext;
   url: string;
   names: string[];
   crash?: CrashPoint;
+  /** Deletes this lead instead of creating any. */
+  remove?: string;
 }
 
 const input = JSON.parse(process.argv[2] ?? "") as WriterInput;
@@ -32,11 +42,17 @@ installRecordPersistence(
       async commit(orgId, revision, changes, locked) {
         if (crash === "observers-done" && changes.deletes.some((row) => row.kind === "event"))
           die();
+        // Only a rule edits the lead again after it was created.
+        const lead = changes.upserts.find((row) => row.kind === "record" && row.module === "Leads");
+        const byRule = lead?.json.includes("by rule") === true;
+        if (crash === "rule-started" && byRule) die();
         const next = await real.commit(orgId, revision, changes, locked);
         const stored = (kind: string, module: string) =>
           changes.upserts.some((row) => row.kind === kind && row.module === module);
         if (crash === "record-stored" && stored("event", "")) die();
         if (crash === "journey-task-stored" && stored("record", "Tasks")) die();
+        if (crash === "rule-change-stored" && byRule) die();
+        if (crash === "record-deleted" && stored("event", "")) die();
         return next;
       },
     }),
@@ -50,6 +66,10 @@ console.log("ready");
 const lines = createInterface({ input: process.stdin });
 await new Promise((resolve) => lines.once("line", resolve));
 const ids: string[] = [];
+if (input.remove)
+  await createFixtureRecordService(ctx, { writeObserver: realObserver(ctx) }).delete("Leads", [
+    input.remove,
+  ]);
 for (const name of names) {
   const record = await createFixtureRecordService(ctx, { writeObserver: realObserver(ctx) }).create(
     "Leads",

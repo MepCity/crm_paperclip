@@ -352,3 +352,24 @@ test("steps run in the documented order: upload, record handling, field mapping"
   const steps = screen.getAllByRole("listitem").map((item) => item.textContent);
   expect(steps).toEqual(["1. Upload File", "2. Record Handling", "3. Field Mapping"]);
 });
+
+test("the chosen assignment rule goes with new records, not with an update-only import", async () => {
+  const user = userEvent.setup();
+  const { full } = setup({
+    preview: vi
+      .fn()
+      .mockResolvedValue({ ...preview, assignmentRules: [{ id: "rule-1", name: "Web leads" }] }),
+  });
+  await toStep2(user);
+  await user.click(screen.getByRole("button", { name: /Assign owners with a rule/ }));
+  await user.click(await screen.findByRole("option", { name: "Web leads" }));
+  await user.click(screen.getByRole("radio", { name: /^Update/ }));
+  expect(screen.queryByRole("button", { name: /Assign owners with a rule/ })).toBeNull();
+  await user.click(screen.getByRole("radio", { name: "Both" }));
+  await user.click(next());
+  await user.click(screen.getByRole("button", { name: "Import" }));
+  expect(full.run).toHaveBeenCalledWith(
+    preview.uploadId,
+    expect.objectContaining({ assignmentRuleId: "rule-1" }),
+  );
+});
