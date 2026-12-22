@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { Button } from "./button";
 import { Icons } from "./icon";
 import type { ModuleKey } from "./later-module";
@@ -60,6 +61,7 @@ export function SplitButton({
   primaryLaterModule,
   moreLaterModule,
 }: SplitButtonProps) {
+  const t = useUiTranslations();
   const primaryLater = primaryLaterModule ?? laterModule;
   const [menuOpen, setMenuOpen] = useState(false);
   const arrowRef = useRef<HTMLButtonElement>(null);
@@ -101,7 +103,7 @@ export function SplitButton({
             <MenuTrigger isOpen={menuOpen} onOpenChange={setMenuOpen}>
               <Button
                 ref={arrowRef}
-                aria-label="More"
+                aria-label={t("records.chrome.more")}
                 size="splitArrow"
                 className="rounded-l-none"
                 laterModule={moreLaterModule}
@@ -128,7 +130,7 @@ export function SplitButton({
             </MenuTrigger>
           ) : (
             <Button
-              aria-label="More"
+              aria-label={t("records.chrome.more")}
               size="splitArrow"
               className="rounded-l-none"
               laterModule={moreLaterModule}

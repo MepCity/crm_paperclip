@@ -30,5 +30,13 @@
     "email": "E-posta",
     "profile": "Profil",
     "done": "Bitti"
+  },
+  "ui": {
+    "loadError": "Sonuçlar yüklenemedi. Lütfen yeniden deneyin.",
+    "noResults": "Sonuç yok",
+    "pagination": "Sayfalama",
+    "page": "Sayfa {page} / {count}",
+    "breadcrumb": "İçerik haritası",
+    "userType": "{label} kullanıcı türü"
   }
 }

@@ -1,3 +1,5 @@
+"use client";
+
 import { Pagination } from "./pagination";
 
 function href(page: number) {

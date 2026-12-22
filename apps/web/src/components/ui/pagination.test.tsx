@@ -1,6 +1,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { Pagination } from "./pagination";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -44,4 +47,14 @@ test("Pagination renders nothing when there is a single page", () => {
 
   expect(screen.queryByRole("navigation")).toBeNull();
   expect(href).not.toHaveBeenCalled();
+});
+
+test("Pagination speaks Turkish for Turkish users", () => {
+  render(
+    <LanguageProvider language="tr">
+      <Pagination page={2} pageCount={4} href={(page) => `/leads?page=${page}`} />
+    </LanguageProvider>,
+  );
+  expect(screen.getByRole("navigation", { name: "Sayfalama" })).toBeTruthy();
+  expect(screen.getByText("Sayfa 2 / 4")).toBeTruthy();
 });

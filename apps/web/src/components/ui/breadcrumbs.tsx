@@ -1,3 +1,6 @@
+"use client";
+
+import { useUiTranslations } from "@/i18n/client-provider";
 import { Link } from "./link";
 
 export interface BreadcrumbItem {
@@ -6,8 +9,9 @@ export interface BreadcrumbItem {
 }
 
 export function Breadcrumbs({ items }: { items: readonly BreadcrumbItem[] }) {
+  const t = useUiTranslations();
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={t("work.ui.breadcrumb")}>
       <ol className="flex flex-wrap items-center gap-2 text-sm">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;

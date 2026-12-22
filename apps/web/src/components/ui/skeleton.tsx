@@ -1,13 +1,18 @@
+"use client";
+
+import { useUiTranslations } from "@/i18n/client-provider";
+
 const skeletonStyles = {
   row: "h-4 w-full",
   block: "h-24 w-full",
 } as const;
 
 export function Skeleton({ variant = "block" }: { variant?: keyof typeof skeletonStyles }) {
+  const t = useUiTranslations();
   return (
     <div>
       <span role="status" className="sr-only">
-        Loading
+        {t("common.loading")}
       </span>
       <div
         aria-hidden="true"

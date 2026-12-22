@@ -30,5 +30,13 @@
     "email": "Email",
     "profile": "Profile",
     "done": "Done"
+  },
+  "ui": {
+    "loadError": "Unable to load results. Please try again.",
+    "noResults": "No results",
+    "pagination": "Pagination",
+    "page": "Page {page} / {count}",
+    "breadcrumb": "Breadcrumb",
+    "userType": "{label} user type"
   }
 }
