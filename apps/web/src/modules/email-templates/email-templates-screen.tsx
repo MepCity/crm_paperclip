@@ -52,8 +52,7 @@ type StandardFolder = keyof typeof folderLabels;
 const inStandardFolder: Record<StandardFolder, (item: EmailTemplateItem) => boolean> = {
   all: () => true,
   favorites: (item) => item.isFavorite,
-  // Templates used by an automation; automations cannot choose a stored template yet.
-  associated: () => false,
+  associated: (item) => item.isAssociated,
   "created-by-me": (item) => item.isMine,
   "shared-with-me": (item) => !item.isMine && item.visibility === "shared",
   public: (item) => item.visibility === "public",
@@ -585,7 +584,11 @@ function TemplateDialog({
             template ? "modules.templates.deleteTitle" : "modules.templates.deleteFolderTitle",
           )}
           message={t(
-            template ? "modules.templates.deleteMessage" : "modules.templates.deleteFolderMessage",
+            "folder" in dialog
+              ? "modules.templates.deleteFolderMessage"
+              : dialog.item.isAssociated
+                ? "modules.templates.deleteUsedMessage"
+                : "modules.templates.deleteMessage",
             { name },
           )}
           confirmLabel={t("modules.templates.delete")}

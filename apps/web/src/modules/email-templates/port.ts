@@ -23,6 +23,8 @@ export interface EmailTemplateItem {
   lastUsedAt: string | null;
   isFavorite: boolean;
   isMine: boolean;
+  /** A cadence has an email step that uses it. */
+  isAssociated: boolean;
 }
 
 export interface EmailTemplateContent extends EmailTemplateItem {

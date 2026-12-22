@@ -1098,7 +1098,8 @@
     "leave": "Çık",
     "plainTitle": "Biçimlendirme kaldırılsın mı?",
     "plainMessage": "Düz metin yalnızca yazıyı korur; renkler, bağlantılar ve listeler kaldırılır.",
-    "removeFormatting": "Biçimlendirmeyi kaldır"
+    "removeFormatting": "Biçimlendirmeyi kaldır",
+    "deleteUsedMessage": "{name} bir cadence tarafından kullanılıyor. Kalıcı olarak silinecek ve cadence'in e-posta adımı şablonsuz kalacak."
   },
   "assignment": {
     "title": "Atama Kuralları",
@@ -1517,7 +1518,9 @@
       "fieldConditionHint": "Kayıt belirtilen kriteri karşıladığında cadence otomatik sonlandırılır.",
       "deleteCadence": "Cadence'i Sil",
       "deleteConfirmTitle": "Cadence'i Sil",
-      "deleteConfirmMessage": "\"{name}\" adlı cadence silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?"
+      "deleteConfirmMessage": "\"{name}\" adlı cadence silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?",
+      "noTemplate": "Şablon yok",
+      "templateGone": "Şablon kullanılamıyor"
     },
     "recordRelated": {
       "title": "Cadences",

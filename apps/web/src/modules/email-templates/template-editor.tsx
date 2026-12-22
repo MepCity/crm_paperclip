@@ -29,6 +29,7 @@ import { MergeFieldPicker } from "./merge-field-picker";
 import type { EmailTemplateContent, EmailTemplatesPort, MergeField, TemplatePreview } from "./port";
 
 const PICKER_KEY = "#";
+const NAME_REQUIRED: MessageKey = "modules.templates.nameRequired";
 
 /** One line per block, without any formatting. */
 function plainHtml(html: string): string {
@@ -112,7 +113,7 @@ export function TemplateEditor({
   async function save(status: "active" | "draft") {
     if (saving) return;
     if (!name.trim()) {
-      setError("modules.templates.nameRequired");
+      setError(NAME_REQUIRED);
       return;
     }
     setSaving(true);

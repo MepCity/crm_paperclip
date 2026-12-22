@@ -22,6 +22,7 @@ export function createFixtureTemplatesPort(
     lastUsedAt: null,
     isFavorite: false,
     isMine: true,
+    isAssociated: false,
     ...input,
   });
   const templates = new Map(seed.map(make).map((row) => [row.id, row]));
@@ -49,7 +50,9 @@ export function createFixtureTemplatesPort(
     update: async (id, input) => change(id, input),
     clone: async (id, name) => {
       const { id: _id, ...source } = find(id);
-      return add(make({ ...source, name, visibility: "private", isFavorite: false }));
+      return add(
+        make({ ...source, name, visibility: "private", isFavorite: false, isAssociated: false }),
+      );
     },
     remove: async (id) => void templates.delete(id),
     setFavorite: async (id, isFavorite) => void change(id, { isFavorite }),

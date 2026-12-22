@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listRoles } from "../access";
 import { LocalDiskBlobStore } from "../attachments/local-disk-blob-store";
+import { createCadenceService } from "../cadences";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
@@ -48,6 +49,36 @@ describe("email templates", () => {
     await expect(later.get(created.id)).rejects.toThrow(NotFoundError);
     await expect(store.create({ ...template, name: "  " })).rejects.toThrow(ValidationError);
     await expect(store.create({ ...template, module: "Secrets" })).rejects.toThrow(ValidationError);
+  });
+
+  it("marks a template that a cadence uses, also after publishing, until the step is removed", async () => {
+    const { ctx } = await createTestOrganization();
+    const foreign = await createTestOrganization();
+    const store = new EmailTemplateStore(ctx);
+    const used = await store.create(template);
+    await store.create({ ...template, name: "Diğer" });
+    const cadences = createCadenceService();
+    const associated = async () =>
+      (await store.list()).filter((row) => row.isAssociated).map((row) => row.id);
+    const step = {
+      id: "s1",
+      kind: "email" as const,
+      delay: { amount: 0, unit: "days" as const },
+      templateId: used.id,
+    };
+    const other = await cadences.createCadence(foreign.ctx, { name: "A", module: "Leads" });
+    await cadences.updateCadenceDraft(foreign.ctx, other.id, { steps: [step] });
+    const cadence = await cadences.createCadence(ctx, { name: "A", module: "Leads" });
+    expect(await associated()).toEqual([]);
+    await cadences.updateCadenceDraft(ctx, cadence.id, { steps: [step] });
+    expect(await associated()).toEqual([used.id]);
+    await cadences.publish(ctx, cadence.id);
+    expect((await store.get(used.id)).isAssociated).toBe(true);
+    await cadences.updateCadenceDraft(ctx, cadence.id, {
+      steps: [{ id: "s2", kind: "call", delay: step.delay, subject: "Ara", callType: "Outbound" }],
+    });
+    await cadences.publish(ctx, cadence.id);
+    expect(await associated()).toEqual([]);
   });
 
   it("shows a template to its creator, the people and roles it is shared with, or everyone", async () => {

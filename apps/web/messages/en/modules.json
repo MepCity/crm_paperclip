@@ -1098,7 +1098,8 @@
     "leave": "Leave",
     "plainTitle": "Remove formatting?",
     "plainMessage": "Plain text keeps the words and removes colors, links and lists.",
-    "removeFormatting": "Remove formatting"
+    "removeFormatting": "Remove formatting",
+    "deleteUsedMessage": "A cadence uses {name}. It will be permanently deleted, and the cadence's email step will have no template."
   },
   "assignment": {
     "title": "Assignment Rules",
@@ -1517,7 +1518,9 @@
       "fieldConditionHint": "When record matches the specified condition, cadence terminates.",
       "deleteCadence": "Delete Cadence",
       "deleteConfirmTitle": "Delete Cadence",
-      "deleteConfirmMessage": "Cadence \"{name}\" will be deleted. This action cannot be undone. Are you sure you want to continue?"
+      "deleteConfirmMessage": "Cadence \"{name}\" will be deleted. This action cannot be undone. Are you sure you want to continue?",
+      "noTemplate": "No template",
+      "templateGone": "Template not available"
     },
     "recordRelated": {
       "title": "Cadences",

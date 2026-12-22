@@ -26,6 +26,11 @@ vi.mock("./api", () => ({
   deleteCadence: (...args: unknown[]) => mockDeleteCadence(...args),
 }));
 
+const listTemplates = vi.fn();
+vi.mock("@/modules/email-templates/http-port", () => ({
+  createHttpTemplatesPort: () => ({ list: listTemplates }),
+}));
+
 const baseVersion: CadenceVersion = {
   id: "ver-1",
   organizationId: "org-1",
@@ -62,6 +67,7 @@ const baseCadence: CadenceDetail = {
 describe("CadenceEditorScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    listTemplates.mockResolvedValue({ templates: [], folders: [] });
   });
 
   afterEach(() => {
@@ -83,6 +89,52 @@ describe("CadenceEditorScreen", () => {
 
     expect(screen.getByTestId("cadence-step-modal")).toBeDefined();
     expect(screen.getByTestId("step-task-subject-input")).toBeDefined();
+  });
+
+  it("offers the active templates of the cadence's module for an email step", async () => {
+    const row = (id: string, name: string, module = "Leads", status = "active") => ({
+      id,
+      name,
+      module,
+      status,
+    });
+    listTemplates.mockResolvedValue({
+      templates: [
+        row("t1", "Welcome"),
+        row("t2", "Deal news", "Deals"),
+        row("t3", "Unfinished", "Leads", "draft"),
+      ],
+      folders: [],
+    });
+    const version: CadenceVersion = {
+      ...baseVersion,
+      steps: [
+        {
+          id: "s1",
+          kind: "email",
+          name: "Old step",
+          templateId: "gone",
+          delay: { amount: 0, unit: "days" },
+        },
+      ],
+    };
+    mockFetchCadence.mockResolvedValue({
+      ...baseCadence,
+      draftVersion: version,
+      currentVersion: version,
+    });
+    render(<CadenceEditorScreen orgSlug="test-org" cadenceId="cad-123" />);
+
+    // A template that no longer exists is named as such, never by its id.
+    expect(await screen.findByText(/Template not available/)).toBeDefined();
+    expect(screen.queryByText(/gone/)).toBeNull();
+
+    fireEvent.click(screen.getByTestId("add-email-step-button"));
+    const select = screen.getByTestId<HTMLSelectElement>("step-email-template-input");
+    expect([...select.options].map((option) => option.text)).toEqual(["No template", "Welcome"]);
+    fireEvent.change(select, { target: { value: "t1" } });
+    fireEvent.click(screen.getByTestId("step-save-button"));
+    expect(screen.getByText("Email Template: Welcome")).toBeDefined();
   });
 
   it("adds a new step and saves draft", async () => {

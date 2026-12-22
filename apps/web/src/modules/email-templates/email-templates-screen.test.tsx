@@ -19,7 +19,13 @@ function seeded() {
   return createFixtureTemplatesPort(
     [
       { name: "Lead Welcome", isFavorite: true, folderId: "folder-9" },
-      { name: "Deal Alert", module: "Deals", isMine: false, visibility: "public" },
+      {
+        name: "Deal Alert",
+        module: "Deals",
+        isMine: false,
+        visibility: "public",
+        isAssociated: true,
+      },
       { name: "Contact Follow-up", module: "Contacts", isMine: false, visibility: "shared" },
       { name: "Unfinished", status: "draft" },
     ],
@@ -54,7 +60,7 @@ describe("EmailTemplatesScreen", () => {
     const pick = (name: string) => user.click(screen.getByRole("button", { name }));
     for (const [folder, expected] of [
       ["Favorites", ["Lead Welcome"]],
-      ["Associated Templates", []],
+      ["Associated Templates", ["Deal Alert"]],
       ["Created by me", ["Lead Welcome", "Unfinished"]],
       ["Shared with me", ["Contact Follow-up"]],
       ["Public Email Templates", ["Deal Alert"]],

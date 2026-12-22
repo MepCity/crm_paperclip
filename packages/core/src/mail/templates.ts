@@ -33,6 +33,8 @@ export interface EmailTemplate {
   lastUsedAt: string | null;
   isFavorite: boolean;
   isMine: boolean;
+  /** A cadence has an email step that uses it. */
+  isAssociated: boolean;
 }
 
 export interface EmailTemplateContent extends EmailTemplate {
@@ -99,6 +101,7 @@ interface Row {
   modified_at: string;
   last_used_at: string | null;
   favorite: boolean;
+  associated: boolean;
 }
 
 /**
@@ -126,7 +129,12 @@ export class EmailTemplateStore {
     const result = await tx.execute(sql`
       select t.*, exists (select 1 from email_template_favorites f
         where f.organization_id = ${orgId} and f.template_id = t.id and f.user_id = ${userId}
-      ) as favorite
+      ) as favorite,
+      exists (select 1 from cadences c join cadence_versions v
+        on v.organization_id = c.organization_id and v.id in (c.draft_version_id, c.published_version_id)
+        where c.organization_id = ${orgId} and v.steps @> jsonb_build_array(
+          jsonb_build_object('kind', 'email', 'templateId', t.id::text))
+      ) as associated
       from email_templates t
       where t.organization_id = ${orgId} and ${this.visible()} and ${where}
       order by t.modified_at desc, t.id`);
@@ -154,6 +162,7 @@ export class EmailTemplateStore {
       modifiedAt: new Date(row.modified_at).toISOString(),
       lastUsedAt: row.last_used_at === null ? null : new Date(row.last_used_at).toISOString(),
       isFavorite: row.favorite,
+      isAssociated: row.associated,
       isMine: row.created_by === this.ctx.userId,
     };
   }
