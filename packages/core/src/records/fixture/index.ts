@@ -1225,6 +1225,12 @@ export function createFixtureRecordService(
       transactionOriginal = undefined;
     }
   };
+  /** Adding or removing a tag writes the Tag field. */
+  const assertTagsWritable = async (module: string) => {
+    const writer = await accessFor();
+    if (writer?.hiddenFields(module).has("Tag") || writer?.readOnlyFields(module).has("Tag"))
+      throw new ForbiddenError(undefined, "field_forbidden");
+  };
   const tags = fixtureTagService({
     ctx,
     now: clock,
@@ -1466,14 +1472,22 @@ export function createFixtureRecordService(
       const value = recordFor(module, sourceId).fields[name];
       if (value !== undefined) sourced[name] = copy(value);
     }
+    const values = restoreRefs(
+      module,
+      concealUnreadable(module, input.values ?? {}),
+      input.masterId,
+      "update",
+    ).input;
     const normalized = normalizeInput(
-      { ...concealUnreadable(module, input.values ?? {}), ...sourced },
+      { ...values, ...sourced },
       stringFieldNames(bundle),
       bundle.metadata.fields,
     );
     validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
     validateReferences(module, normalized);
     await validateOwner(normalized);
+    // The same field-level check as an update of the master: unwritable fields keep its value.
+    mergeAccess?.assertWrite(module, normalized, recordFor(module, input.masterId).fields);
     // The approval lock covers the master (edited) and the duplicates (deleted) (MEP-1518).
     await assertUnlocked(module, [input.masterId], "update");
     await assertUnlocked(module, ids, "delete");
@@ -1579,9 +1593,11 @@ export function createFixtureRecordService(
       undefined,
       () => ({ deleted: [duplicates], restored: [] }),
     );
-    return mask(module, merged);
+    const shown = mask(module, merged);
+    return mergeAccess ? mergeAccess.project(module, shown) : shown;
   };
-  const findDuplicateGroups = async (
+  /** Groups with their links unmasked, for the server's own use; answers go through `shownGroups`. */
+  const storedDuplicateGroups = async (
     module: string,
     fields: readonly string[],
   ): Promise<readonly DuplicateGroup[]> => {
@@ -1605,6 +1621,15 @@ export function createFixtureRecordService(
       ),
     );
   };
+
+  /** Links the caller cannot see look restricted; `matching` already dropped hidden fields. */
+  const shownGroups = (module: string, groups: readonly DuplicateGroup[]) =>
+    groups.map((group) => ({ ...group, records: group.records.map((row) => mask(module, row)) }));
+  const findDuplicateGroups = async (
+    module: string,
+    fields: readonly string[],
+  ): Promise<readonly DuplicateGroup[]> =>
+    shownGroups(module, await storedDuplicateGroups(module, fields));
 
   const ownerIdOf = (owner: unknown): string | null =>
     typeof owner === "string"
@@ -1658,8 +1683,12 @@ export function createFixtureRecordService(
           if (target.update) {
             convertAccess.assertWrite(targetModule, target.update, stored?.fields);
           }
-        } else if (!convertAccess.can(targetModule, "create"))
-          throw new ForbiddenError(undefined, "permission_denied");
+        } else {
+          if (!convertAccess.can(targetModule, "create"))
+            throw new ForbiddenError(undefined, "permission_denied");
+          // The typed values only; the lead's mapped values are the server's own.
+          convertAccess.assertWrite(targetModule, target.create);
+        }
       }
     }
     assertNotConverted(sourceLead);
@@ -1744,6 +1773,10 @@ export function createFixtureRecordService(
     // The approval lock covers the converted lead and every reused record (MEP-1518). Converting
     // ends the lead, so it needs the delete lock: an approver may edit it, not convert it.
     await assertUnlocked("Leads", [leadId], "delete");
+    const linkWriter = await accessFor();
+    /** A reused record's link field the caller may not write is left as it is. */
+    const mayLink = (module: string, name: string) =>
+      !linkWriter?.hiddenFields(module).has(name) && !linkWriter?.readOnlyFields(module).has(name);
     for (const [module, target] of targets)
       if (target && "reuseId" in target) await assertUnlocked(module, [target.reuseId], "update");
     let observed: ObservedWrite[] = [];
@@ -1772,7 +1805,9 @@ export function createFixtureRecordService(
             assertWritable(existing);
             // A reused contact keeps an account it already has.
             const newLinks = Object.fromEntries(
-              Object.entries(links).filter(([name]) => existing.fields[name] == null),
+              Object.entries(links).filter(
+                ([name]) => existing.fields[name] == null && mayLink(module, name),
+              ),
             );
             const normalized = normalizeInput(
               { ...newLinks, ...explicitInput(module, lead, target) },
@@ -2010,18 +2045,21 @@ export function createFixtureRecordService(
         assertWebformCanMutate();
         recordFor(module, recordId);
         await assertRecordLevel(module, [recordId], "edit");
+        await assertTagsWritable(module);
         return tags.addTags(module, recordId, ids);
       },
       async removeTags(module, recordId, ids) {
         assertWebformCanMutate();
         recordFor(module, recordId);
         await assertRecordLevel(module, [recordId], "edit");
+        await assertTagsWritable(module);
         return tags.removeTags(module, recordId, ids);
       },
       async listRecordTags(module, recordId) {
         assertWebformCanRead();
         recordFor(module, recordId);
         await assertRecordLevel(module, [recordId], "read");
+        if ((await accessFor())?.hiddenFields(module).has("Tag")) return [];
         return tags.listRecordTags(module, recordId);
       },
     },
@@ -2139,7 +2177,10 @@ export function createFixtureRecordService(
         throw new ConflictError("Deduplication is already running for this module.");
       state.deduplicating.add(module);
       try {
-        const groups = await findDuplicateGroups(module, [...fields]);
+        const groups = await storedDuplicateGroups(module, [...fields]);
+        // A field the caller may not write keeps the master's value (hidden ones are not in
+        // the groups at all).
+        const readOnly = dedupAccess?.readOnlyFields(module);
         const conflicts: DuplicateGroup[] = [];
         let mergedGroups = 0;
         let removedRecords = 0;
@@ -2153,6 +2194,7 @@ export function createFixtureRecordService(
           const sources: Record<string, RecordId> = {};
           for (const field of bundleFor(module).metadata.fields) {
             if (field.readOnly || bundleFor(module).managedFields.has(field.apiName)) continue;
+            if (readOnly?.has(field.apiName)) continue;
             if (fieldValueKey(master.fields[field.apiName], field) !== null) continue;
             const from = group.records.find((record) => {
               const candidate = record.fields[field.apiName];
@@ -2180,7 +2222,7 @@ export function createFixtureRecordService(
           mergedGroups++;
           removedRecords += group.records.length - 1;
         }
-        return { mergedGroups, removedRecords, conflicts };
+        return { mergedGroups, removedRecords, conflicts: shownGroups(module, conflicts) };
       } finally {
         state.deduplicating.delete(module);
       }
