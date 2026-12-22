@@ -1,4 +1,5 @@
 import type { PicklistOption } from "../contract";
+import { countryOptions, stateOptions } from "./contacts/address-picklists";
 
 function options(values: readonly (string | readonly [string, string])[]): PicklistOption[] {
   return values.map((value) =>
@@ -86,6 +87,8 @@ export const leadsPicklists: Readonly<Record<string, readonly PicklistOption[]>>
     "Project Cancelled",
     ["Shut Down", "ShutDown"],
   ]),
+  Country: countryOptions,
+  State: stateOptions,
   Salutation: options(["-None-", "Mr.", "Mrs.", "Ms.", "Dr.", "Prof."]),
   Unsubscribed_Mode: options(["Consent form", "Manual", "Unsubscribe link"]),
   Enrich_Status__s: options(["Available", "Enriched", "Data not found"]),

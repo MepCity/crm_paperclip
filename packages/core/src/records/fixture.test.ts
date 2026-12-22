@@ -221,7 +221,7 @@ describe("interim fixture policies (not reference parity)", () => {
         Phone: "000-001",
         Description: "Synthetic description",
         Lead_Source: "OnlineStore",
-        Country: "Synthetic Option",
+        Country: "Türkiye",
       }),
     );
     for (const field of fields) {
@@ -401,8 +401,9 @@ describe("interim fixture policies (not reference parity)", () => {
       ["Converted_Deal", "Deals"],
     ]);
   });
-  it("publishes exact ordered picklists and deferred Country/State metadata", async () => {
+  it("publishes exact ordered picklists and the shared Country/State lists", async () => {
     const module = await make().getModule("Leads");
+    const contacts = await make().getModule("Contacts");
     const values: Record<string, readonly (string | readonly [string, string])[]> = {
       Lead_Source: [
         "-None-",
@@ -478,7 +479,10 @@ describe("interim fixture policies (not reference parity)", () => {
     for (const name of ["Country", "State"]) {
       const field = module.fields.find((field) => field.apiName === name);
       expect(field).toMatchObject({ dataType: "picklist", maxLength: 120 });
-      expect(field).not.toHaveProperty("picklist");
+      expect(field?.picklist).toEqual(
+        contacts.fields.find((field) => field.apiName === `Mailing_${name}`)?.picklist,
+      );
+      expect(field?.picklist?.length).toBeGreaterThan(200);
     }
   });
   it("publishes all 14 views with the saved criteria trees, columns and flags", async () => {
@@ -645,14 +649,15 @@ describe("interim fixture policies (not reference parity)", () => {
     ]);
     expect(views.map((view) => view.criteria)).not.toContain(null);
   });
-  it("validates deferred picklist type and length but permits arbitrary text and null", async () => {
+  it("accepts listed Country and State values and null, and rejects anything else", async () => {
     const service = make();
-    for (const name of ["Country", "State"]) {
-      expect(
-        (await service.create("Leads", input({ [name]: "Synthetic Option" }))).fields[name],
-      ).toBe("Synthetic Option");
+    for (const [name, listed] of [
+      ["Country", "Türkiye"],
+      ["State", "İzmir"],
+    ] as const) {
+      expect((await service.create("Leads", input({ [name]: listed }))).fields[name]).toBe(listed);
       expect((await service.create("Leads", input({ [name]: null }))).fields[name]).toBeNull();
-      for (const value of [3, "x".repeat(121)])
+      for (const value of [3, "x".repeat(121), "Synthetic Option"])
         await expect(service.create("Leads", input({ [name]: value }))).rejects.toMatchObject({
           fieldErrors: { [name]: expect.any(Array) },
         });
