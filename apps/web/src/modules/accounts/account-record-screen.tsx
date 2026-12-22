@@ -11,7 +11,9 @@ import {
 import { useRecordCount, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
+import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
 import { AccountDealsAssignDialog } from "./account-deals-assign-dialog";
+import { accountsDetailTexts } from "./accounts-detail-texts";
 import {
   openAccountCreateWithParentAccount,
   openCaseCreateWithAccountName,
@@ -54,6 +56,8 @@ function useAccountRelatedBadges(accountId: string) {
 
 export function AccountRecordScreen({ definition, ...props }: AccountRecordScreenProps) {
   const router = useRouter();
+  const t = useCrmTranslate();
+  const localized = useLocalizedDefinition(definition, accountsDetailTexts);
   const relatedBadges = useAccountRelatedBadges(props.recordId);
   const activityBadges = useParentActivityBadges("Accounts", props.recordId);
   const badges = useMemo(
@@ -68,6 +72,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
   const buildRelatedLists = useCallback(
     (record: RecordData) =>
       createAccountsRelatedLists({
+        t,
         badges,
         handlers: {
           onHierarchyView: () => {
@@ -93,7 +98,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
             openInvoiceCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
         },
       }),
-    [badges, props.orgSlug, router],
+    [badges, props.orgSlug, router, t],
   );
 
   const contactRecordPath = useCallback(
@@ -107,7 +112,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
     <>
       <RecordDetailScreen
         {...props}
-        definition={definition}
+        definition={localized}
         buildRelatedLists={buildRelatedLists}
         linkedContactSummaryPath={contactRecordPath}
       />

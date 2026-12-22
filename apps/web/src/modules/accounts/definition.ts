@@ -1,10 +1,12 @@
 import { Icons } from "@/components/ui/icon";
+import { englishCrm } from "../leads/crm-i18n";
 import type { ModuleScreenDefinition } from "../types";
 import { AccountRecordScreen } from "./account-record-screen";
 import {
   buildAccountsBusinessCardFields,
   buildAccountsDetailSections,
 } from "./accounts-detail-sections";
+import { accountsDetailTexts } from "./accounts-detail-texts";
 import { ACCOUNTS_FORM_INFORMATION_COLUMNS, accountsFormRules } from "./accounts-form-rules";
 import { isAccountInlineEditable } from "./accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "./accounts-last-update";
@@ -12,15 +14,7 @@ import { AccountBuildingPlaceholder, accountsRecordHeaderIdentity } from "./acco
 import {
   ACCOUNTS_DELETE_CONFIRM_MESSAGE,
   ACCOUNTS_DELETE_CONFIRM_TITLE,
-  buildAccountsRecordMoreMenuGroups,
 } from "./accounts-record-more-options";
-import { accountsRelatedListRail } from "./accounts-related-lists";
-import {
-  ACCOUNTS_TIMELINE_MODULE_OPTIONS,
-  ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
-  ACCOUNTS_TIMELINE_SUBTABS,
-  normalizeAccountsEventKind,
-} from "./accounts-timeline";
 import { ACCOUNTS_LIST_CURRENCY_CODE, accountsListPageConfig } from "./list-config";
 import { buildAccountsFilterGroups } from "./list-filters";
 
@@ -59,30 +53,18 @@ export const accountsScreenDefinition: ModuleScreenDefinition = {
     recordPickerChrome: "observed",
   },
   detail: {
+    ...accountsDetailTexts(englishCrm),
     Screen: AccountRecordScreen,
     header: accountsRecordHeaderIdentity,
     portraitIcon: AccountBuildingPlaceholder,
-    headerCommands: [{ id: "send-email", label: "Send Email", variant: "primary" }],
     businessCard: buildAccountsBusinessCardFields,
     sections: buildAccountsDetailSections,
     inlineEditable: isAccountInlineEditable,
     lastUpdate: formatAccountsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildAccountsRecordMoreMenuGroups,
     deleteTitle: ACCOUNTS_DELETE_CONFIRM_TITLE,
     deleteMessage: ACCOUNTS_DELETE_CONFIRM_MESSAGE,
     loadingAttributes: { "data-account-record-loading": true },
     linkedContactSummary: true,
-    relatedListRail: accountsRelatedListRail,
-    timeline: {
-      subtabs: ACCOUNTS_TIMELINE_SUBTABS,
-      modules: ACCOUNTS_TIMELINE_MODULE_OPTIONS,
-      sources: ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
-      normalizeEventKind: normalizeAccountsEventKind,
-      upcomingAutomatedActions: {
-        label: "Show Upcoming Automated Actions",
-        laterModule: "M12",
-      },
-    },
   },
 };
