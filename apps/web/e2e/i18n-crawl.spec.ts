@@ -51,6 +51,95 @@ const PAGES = [
   "settings/approval-processes",
   "settings/recycle-bin",
   "settings/import-history",
+  "settings/modules",
+  "settings/modules/Leads/fields",
+  "settings/modules/Leads/layouts",
+  "settings/modules/Leads/conversion-mapping",
+  "settings/modules/Deals/fields",
+  "settings/assignment-rules",
+  "settings/automation-jobs",
+  "settings/calendar-booking",
+  "settings/email-configuration",
+  "settings/export-history",
+  "settings/review-processes",
+  "settings/review-processes/new",
+  "settings/approval-processes/new",
+  "settings/templates",
+  "tab/Leads/submissions",
+  "tab/Leads/drafts",
+  "tab/Leads/tags",
+  "tab/Leads/import",
+  "tab/Leads/deduplicate",
+  "tab/Accounts/create",
+  "tab/Accounts/deduplicate",
+  "tab/Tasks/create",
+  "tab/Calls/create",
+  "tab/Approvals",
+  "tab/Dashboards",
+  "tab/Emails",
+  "tab/Feeds",
+  "tab/Social",
+  "tab/Visits",
+];
+
+const main = (page: Page) => page.locator("#main-content");
+const viewMenuItem = async (page: Page, item: RegExp) => {
+  await page.getByRole("button", { name: /^(Custom views|Özel görünümler)$/ }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+};
+const openTimeline = async (page: Page) => {
+  const name = /^(Timeline|Zaman Çizelgesi)$/;
+  await page.getByRole("tab", { name }).or(page.getByRole("button", { name })).first().click();
+  await expect(page.locator("[data-timeline-history]").first()).toBeVisible();
+};
+
+/** Menus, dialogs and tabs that a page only shows after a click. */
+const STEPS: readonly { path: string; name: string; open: (page: Page) => Promise<void> }[] = [
+  {
+    path: "settings/modules/Leads/fields",
+    name: "field dialog",
+    open: async (page) => {
+      await main(page)
+        .getByRole("button", { name: /^(Create and Edit Fields|Alanları Oluştur ve Düzenle)$/ })
+        .click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  {
+    path: "settings/modules/Leads/layouts",
+    name: "layout editor",
+    open: async (page) => {
+      await main(page).locator("table button").first().click();
+      await expect(main(page).locator("table")).toHaveCount(0);
+    },
+  },
+  {
+    path: "tab/Leads/list",
+    name: "view menu",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^(Custom views|Özel görünümler)$/ }).click();
+      await expect(page.getByRole("menuitem").first()).toBeVisible();
+    },
+  },
+  {
+    path: "tab/Leads/list",
+    name: "custom view editor",
+    open: (page) => viewMenuItem(page, /^(New Custom View|Yeni Özel Görünüm)$/),
+  },
+  {
+    path: "tab/Leads/list",
+    name: "manage custom views",
+    open: (page) => viewMenuItem(page, /^(Manage Custom View|Özel Görünüm Yönet)$/),
+  },
+  {
+    path: "tab/Deals/list",
+    name: "board settings",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^(Board settings|Pano ayarları)$/ }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
 ];
 
 /**
@@ -64,6 +153,10 @@ const ALLOWED_IN_TURKISH = [
   /\bCadence\b/g,
   /\b(Audit Information|Invited By|Confirmed Time)\b/g,
   /\b(Administrator|Standard|CEO|Manager)\b/g,
+  // Stored picklist values shown outside a form: the record rail, chart legends, the board's stages.
+  /\b(Attempted to Contact|Sales Email Alias|Trade Show|Proposal\/Price Quote|Closed Won|Closed Lost( to Competition)?)\b/g,
+  // Seeded custom views, not system ones: their names belong to the organization.
+  /\b(Junk|Not Qualified|Open) Leads\b/g,
   /\b(Sample \d+ )?(Account|Contact|Deal|Lead|Product|Quote|Invoice|Case|Solution|Campaign|Task|Meeting|Call) \d+\b/g,
 ];
 const ALLOWED_IN_ENGLISH = [/\bMepCity\b/g];
@@ -88,7 +181,7 @@ const TURKISH = /[ğĞıİşŞ]|\b(Kaydet|İptal|Tümü|Oluştur|Düzenle|Sil|Ye
 async function visibleTexts(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const data =
-      "tbody td, [role=gridcell], input, textarea, select, [contenteditable=true], code, pre, script, style, [role=option]";
+      "tbody td, [role=gridcell], input, textarea, select, [contenteditable=true], code, pre, script, style, [role=option], svg[aria-hidden=true]";
     // Links to a record show its name: data, not interface text.
     // The value shown inside a picklist trigger is a stored option value: data.
     const choiceValue = (element: Element) => {
@@ -154,7 +247,7 @@ for (const language of ["en", "tr"] as const) {
     page,
     pageErrors,
   }) => {
-    test.setTimeout(PAGES.length * 20_000);
+    test.setTimeout((PAGES.length + STEPS.length) * 20_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpNewUser(page);
     const org = await createOrganization(page);
@@ -165,14 +258,37 @@ for (const language of ["en", "tr"] as const) {
     });
     expect(saved.status()).toBe(200);
 
+    // Two records with values that are words of neither language, for the record screens.
+    const ids: string[] = [];
+    for (const Company of ["Zorlu", "Karaca"]) {
+      const created = await page.request.post("/crm/v2.2/Leads", {
+        headers: { Origin: origin, "X-CRM-ORG": org.slug },
+        data: { data: [{ Last_Name: "Demir", Company, Email: "demir@example.com" }] },
+      });
+      expect(created.status()).toBeLessThan(300);
+      ids.push((await created.json()).data[0].details.id);
+    }
+    const record = `tab/Leads/${ids[0]}`;
+    const steps = [
+      ...[...PAGES, record, `${record}/convert`, `${record}/merge`].map((path) => ({
+        path,
+        name: "",
+        open: undefined,
+      })),
+      ...STEPS,
+      { path: record, name: "timeline", open: openTimeline },
+    ];
+
     const report: string[] = [];
-    for (const path of PAGES) {
+    for (const { path, name, open } of steps) {
       await page.goto(`/crm/${org.slug}/${path}`);
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       await page.waitForLoadState("networkidle").catch(() => undefined);
       await expect(page.locator("main").first()).toBeVisible();
+      await open?.(page);
       const words = foreignWords(await visibleTexts(page), language);
-      if (words.length) report.push(`/${path}: ${words.map((w) => JSON.stringify(w)).join(", ")}`);
+      if (words.length)
+        report.push(`/${path} ${name}: ${words.map((w) => JSON.stringify(w)).join(", ")}`);
     }
     ignoreFailedResponses(pageErrors, [403, 404]);
     expect(report, report.join("\n")).toEqual([]);
