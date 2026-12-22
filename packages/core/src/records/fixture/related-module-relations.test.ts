@@ -42,6 +42,17 @@ async function filtered(
   return ids.filter((id) => found.includes(id));
 }
 
+/** A deal needs an account. */
+const dealInput = async (service: RecordService, Deal_Name: string): Promise<RecordInput> => ({
+  Deal_Name,
+  Stage: "Qualification",
+  Closing_Date: "2026-12-31",
+  Account_Name: {
+    module: "Accounts",
+    id: (await service.create("Accounts", { Account_Name: "Of the deal" })).id,
+  },
+});
+
 describe("the related-module definition", () => {
   it("names link fields that exist and reach every module that offers the relation", () => {
     for (const [parent, rows] of Object.entries(relatedFilterRows)) {
@@ -130,14 +141,7 @@ describe("relations between records", () => {
       "Contact_Roles",
       async (id) => ({
         Contact: ref("Contacts", id),
-        Deal: ref(
-          "Deals",
-          await create("Deals", {
-            Deal_Name: "Role",
-            Stage: "Qualification",
-            Closing_Date: "2026-12-31",
-          }),
-        ),
+        Deal: ref("Deals", await create("Deals", await dealInput(service, "Role"))),
       }),
     ],
     [
@@ -163,12 +167,7 @@ describe("relations between records", () => {
       "Campaigns",
       "Deals",
       "Deals",
-      (id) => ({
-        Deal_Name: "S",
-        Stage: "Qualification",
-        Closing_Date: "2026-12-31",
-        Campaign_Source: ref("Campaigns", id),
-      }),
+      async (id) => ({ ...(await dealInput(service, "S")), Campaign_Source: ref("Campaigns", id) }),
     ],
   ];
   const parentInput: Record<string, (name: string) => RecordInput> = {
@@ -309,13 +308,7 @@ describe("record access", () => {
 
   it("a contact role counts only while its deal and contact are both readable", async () => {
     const { contact } = await seed();
-    const deal = (
-      await owner.create("Deals", {
-        Deal_Name: "Role",
-        Stage: "Qualification",
-        Closing_Date: "2026-12-31",
-      })
-    ).id;
+    const deal = (await owner.create("Deals", await dealInput(owner, "Role"))).id;
     await owner.create("Contact_Roles", {
       Deal: { module: "Deals", id: deal },
       Contact: { module: "Contacts", id: contact },
