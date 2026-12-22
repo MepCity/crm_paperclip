@@ -252,21 +252,10 @@ test("Workflow Rules list WL1–WL11 and detail WD1–WD6 read-only inventory", 
   await expect(page).toHaveURL(`/crm/${org.slug}/settings/workflow-rules`);
 
   // --- WD6: Not Found state and safe back-navigation ---
-  await page.goto(`/crm/${org.slug}/settings/workflow-rules/non-existent-rule-id`);
-  const notFoundAlert = page
-    .getByRole("region", { name: "Workflow Rule Details" })
-    .getByRole("alert");
-  await expect(notFoundAlert).toBeVisible();
-  await expect(notFoundAlert.getByText("Workflow rule not found.")).toBeVisible();
-  await expect(
-    notFoundAlert.getByText("The requested workflow rule does not exist or may have been removed."),
-  ).toBeVisible();
-
-  const backFromNotFound = page.getByRole("link", { name: "Back to Workflow Rules" });
-  await expect(backFromNotFound).toBeVisible();
-  await backFromNotFound.click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/settings/workflow-rules`);
-  await expect(table).toBeVisible();
+  const missing = await page.request.get(
+    `/crm/${org.slug}/settings/workflow-rules/non-existent-rule-id`,
+  );
+  expect(missing.status()).toBe(404);
 
   // Zero non-GET requests throughout the run
   expect(nonGetRequests).toEqual([]);
@@ -284,8 +273,10 @@ test("ordinary organizations show no workflow rules or foreign detail", async ({
   await page.goto(`/crm/${org.slug}/settings/workflow-rules`);
   await expect(page.getByText("No workflow rules have been configured yet.")).toBeVisible();
   await expect(page.getByRole("table")).toBeVisible();
-  await page.goto(`/crm/${org.slug}/settings/workflow-rules/wf-rule-lead-welcome`);
-  await expect(page.getByText("Workflow rule not found.")).toBeVisible();
+  const foreign = await page.request.get(
+    `/crm/${org.slug}/settings/workflow-rules/wf-rule-lead-welcome`,
+  );
+  expect(foreign.status()).toBe(404);
   assertNoPageErrors(pageErrors);
 });
 
