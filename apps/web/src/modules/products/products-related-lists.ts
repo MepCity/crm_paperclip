@@ -3,6 +3,7 @@ import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-
 import { RelatedInvoicesCardBody } from "@/components/records/detail/related-invoices-card-body";
 import { RelatedQuotesCardBody } from "@/components/records/detail/related-quotes-card-body";
 import { Icons } from "@/components/ui/icon";
+import { linkedRecordsList } from "../linked-records-list";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
   RelatedListActivityColumnDefinition,
@@ -181,13 +182,7 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     targetId: "related-list-invoices",
     emptyStateText: "No records found",
   },
-  // Many-to-many product links are not stored yet, so these lists stay empty.
-  ...["Contacts", "Leads", "Deals", "Accounts"].map((title, index) => ({
-    id: title.toLowerCase(),
-    title,
-    moduleKey: "P2" as const,
-    order: 16 + index,
-    targetId: `related-list-${title.toLowerCase()}`,
-    emptyStateText: "No records found",
-  })),
+  ...(["Contacts", "Leads", "Deals", "Accounts"] as const).map((module, index) =>
+    linkedRecordsList("Products", module, 16 + index),
+  ),
 ];

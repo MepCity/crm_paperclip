@@ -2,10 +2,12 @@ import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
+  HistorySource,
   ModuleMetadataReader,
   OrgContext,
   RecordHistoryEvent,
   RecordHistoryService,
+  RecordLinkService,
   RecordService,
   TagService,
 } from "@crm/core/records";
@@ -30,13 +32,27 @@ export function recordWriteObserver(ctx: OrgContext): RecordWriteObserver {
 }
 
 /** The single application adapter selection point for record data. */
-export function getRecordService(ctx: OrgContext): RecordService & ModuleMetadataReader {
+export function getRecordService(
+  ctx: OrgContext,
+  source?: HistorySource,
+): RecordService & ModuleMetadataReader {
   return createFixtureRecordService(ctx, {
+    ...(source ? { source } : {}),
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     writeObserver: recordWriteObserver(ctx),
   });
+}
+
+/** Many-to-many related lists, with the same access rules as the records they join. */
+export function getRecordLinks(ctx: OrgContext): RecordLinkService {
+  return createFixtureRecordService(ctx, {
+    schema: getCustomizationCoordinator(),
+    access: () => getAccessSnapshot(ctx),
+    listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
+    writeObserver: recordWriteObserver(ctx),
+  }).links;
 }
 
 const USER_FIELD_TYPES = new Set(["ownerlookup"]);

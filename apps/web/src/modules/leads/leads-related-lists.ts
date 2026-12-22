@@ -20,6 +20,7 @@ import {
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
 import { emailsCard } from "../emails/record-card";
+import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import { SocialRecordCardBody } from "../social/social-record-card";
@@ -160,12 +161,13 @@ export function createLeadsRelatedLists(
       ],
       emptyStateText: "No records found",
     },
+    linkedRecordsList("Leads", "Products", 6),
     {
       id: "social",
       renderBody: () => createElement(SocialRecordCardBody),
       title: "Social",
       moduleKey: "M2",
-      order: 6,
+      order: 7,
       targetId: "related-list-social",
     },
     {
@@ -176,7 +178,7 @@ export function createLeadsRelatedLists(
           : undefined,
       title: WEBFORM_USAGE_TITLE,
       moduleKey: "M2",
-      order: 7,
+      order: 8,
       targetId: "related-list-webform-usage",
       emptyStateText: "No records found",
     },
@@ -188,7 +190,7 @@ export function createLeadsRelatedLists(
           : undefined,
       title: CADENCES_RELATED_TITLE,
       moduleKey: "M2",
-      order: 8,
+      order: 9,
       targetId: "related-list-cadences",
       railAction: {
         id: "cadences-enroll",
@@ -212,7 +214,7 @@ export function createLeadsRelatedLists(
           : undefined,
       title: JOURNEYS_RELATED_TITLE,
       moduleKey: "M2",
-      order: 9,
+      order: 10,
       targetId: "related-list-journeys",
       emptyStateText: "No records found",
     },
@@ -224,7 +226,7 @@ export function createLeadsRelatedLists(
           : undefined,
       title: AD_ATTRIBUTION_TITLE,
       moduleKey: "M2",
-      order: 10,
+      order: 11,
       targetId: "related-list-ad-attribution",
       emptyStateText: "No records found",
     },
