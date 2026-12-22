@@ -976,3 +976,10 @@ test.each(["1.23.4", "abc", "1,2,3", "12x", "1,234"])(
     expect(screen.getByText("Please enter a valid Example.")).toBeTruthy();
   },
 );
+
+test("a read-only number is announced as read-only", () => {
+  render(<Controlled type="currency" field={{ ...field("currency"), readOnly: true }} />);
+  expect(screen.getByRole("textbox", { name: "Example" }).getAttribute("aria-readonly")).toBe(
+    "true",
+  );
+});
