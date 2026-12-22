@@ -14,12 +14,34 @@ export interface AccountDealsAssignDialogProps {
   onClose: () => void;
   account: { id: string; name: string };
   /** Deals (default) or Contacts of the account. */
-  module?: "Deals" | "Contacts";
+  module?: AccountChildModule;
   /** `assign` links records to the account; `unlink` removes the account's own records from it. */
   mode?: "assign" | "unlink";
 }
 
-const NAME_FIELD = { Deals: "Deal_Name", Contacts: "Full_Name" } as const;
+export type AccountChildModule = "Deals" | "Contacts" | "Cases" | "Quotes" | "Invoices";
+
+const NAME_FIELD = {
+  Deals: "Deal_Name",
+  Contacts: "Full_Name",
+  Cases: "Subject",
+  Quotes: "Subject",
+  Invoices: "Subject",
+} as const;
+
+function assignTexts<M extends "Cases" | "Quotes" | "Invoices">(module: M) {
+  const base = `crm.accounts.assign${module}` as const;
+  return {
+    assign: {
+      title: `${base}.title`,
+      loading: `${base}.loading`,
+      loadError: `${base}.loadError`,
+      empty: `${base}.empty`,
+      error: `${base}.assignError`,
+      action: "records.chrome.assign",
+    },
+  } as const;
+}
 const TEXTS = {
   Deals: {
     assign: {
@@ -31,6 +53,9 @@ const TEXTS = {
       action: "records.chrome.assign",
     },
   },
+  Cases: assignTexts("Cases"),
+  Quotes: assignTexts("Quotes"),
+  Invoices: assignTexts("Invoices"),
   Contacts: {
     assign: {
       title: "crm.accounts.assignContacts.title",

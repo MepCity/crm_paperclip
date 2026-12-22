@@ -12,7 +12,7 @@ import { useRecordCount, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
-import { AccountDealsAssignDialog } from "./account-deals-assign-dialog";
+import { type AccountChildModule, AccountDealsAssignDialog } from "./account-deals-assign-dialog";
 import { accountsDetailTexts } from "./accounts-detail-texts";
 import {
   openAccountCreateWithParentAccount,
@@ -66,7 +66,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
   );
   const [hierarchyOpen, setHierarchyOpen] = useState(false);
   const [assignDialog, setAssignDialog] = useState<{
-    module: "Deals" | "Contacts";
+    module: AccountChildModule;
     mode: "assign" | "unlink";
   } | null>(null);
   const [activeRecord, setActiveRecord] = useState<RecordData | null>(null);
@@ -96,6 +96,18 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
           onContactsAssign: () => {
             setActiveRecord(record);
             setAssignDialog({ module: "Contacts", mode: "assign" });
+          },
+          onCasesAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Cases", mode: "assign" });
+          },
+          onQuotesAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Quotes", mode: "assign" });
+          },
+          onInvoicesAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Invoices", mode: "assign" });
           },
           onContactsEdit: () => {
             setActiveRecord(record);

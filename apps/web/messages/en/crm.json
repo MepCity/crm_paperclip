@@ -22,6 +22,27 @@
       "loading": "Loading...",
       "remove": "Remove from Account",
       "removeError": "Could not remove the selected contacts."
+    },
+    "assignCases": {
+      "assignError": "Could not assign the selected cases.",
+      "empty": "No cases available.",
+      "loadError": "Unable to load cases.",
+      "loading": "Loading...",
+      "title": "Assign Cases"
+    },
+    "assignQuotes": {
+      "assignError": "Could not assign the selected quotes.",
+      "empty": "No quotes available.",
+      "loadError": "Unable to load quotes.",
+      "loading": "Loading...",
+      "title": "Assign Quotes"
+    },
+    "assignInvoices": {
+      "assignError": "Could not assign the selected invoices.",
+      "empty": "No invoices available.",
+      "loadError": "Unable to load invoices.",
+      "loading": "Loading...",
+      "title": "Assign Invoices"
     }
   },
   "convert": {

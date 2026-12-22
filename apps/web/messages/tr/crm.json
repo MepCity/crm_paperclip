@@ -22,6 +22,27 @@
       "loading": "Yükleniyor...",
       "remove": "Firmadan Çıkar",
       "removeError": "Seçilen kişiler çıkarılamadı."
+    },
+    "assignCases": {
+      "assignError": "Seçilen vakalar atanamadı.",
+      "empty": "Uygun kayıt yok.",
+      "loadError": "Vakalar yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Vakalar Ata"
+    },
+    "assignQuotes": {
+      "assignError": "Seçilen teklifler atanamadı.",
+      "empty": "Uygun kayıt yok.",
+      "loadError": "Teklifler yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Teklifler Ata"
+    },
+    "assignInvoices": {
+      "assignError": "Seçilen faturalar atanamadı.",
+      "empty": "Uygun kayıt yok.",
+      "loadError": "Faturalar yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Faturalar Ata"
     }
   },
   "convert": {
