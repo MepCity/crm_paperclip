@@ -348,5 +348,17 @@
     "choose": "{field} için {target} alanı",
     "saved": "Eşleme kaydedildi.",
     "back": "Müşteri Adayı Alanlarına Dön"
+  },
+  "taxes": {
+    "heading": "Vergiler",
+    "intro": "Ürünlerin, tekliflerin, siparişlerin ve faturaların kullanabileceği vergileri tanımlayın. Bir belge kaydedildiği orandan hesaplanır; buradaki değişiklik yalnızca yeni belgeleri etkiler.",
+    "name": "Vergi adı {n}",
+    "rate": "Oran {n} (%)",
+    "remove": "{n}. vergiyi kaldır",
+    "add": "Vergi ekle",
+    "saved": "Vergiler kaydedildi",
+    "failed": "Vergiler kaydedilemedi",
+    "loadFailed": "Vergiler yüklenemedi.",
+    "loading": "Vergiler yükleniyor…"
   }
 }

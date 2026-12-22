@@ -124,5 +124,6 @@
   "vendor": "Vendor",
   "priceBook": "Price Book",
   "salesOrder": "Sales Order",
-  "purchaseOrder": "Purchase Order"
+  "purchaseOrder": "Purchase Order",
+  "taxes": "Taxes"
 }

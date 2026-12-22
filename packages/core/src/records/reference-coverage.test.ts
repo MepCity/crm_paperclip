@@ -70,6 +70,7 @@ const COVERED: Record<string, string> = {
   "Invoices.Contact_Name": "Contacts",
   "Invoices.Deal_Name__s": "Deals",
   "Invoices.Invoiced_Items": "Products",
+  "Invoices.Sales_Order": "Sales_Orders",
   "Invoices.Connected_To__s": "Leads",
   "Leads.Connected_To__s": "Leads",
   "Notes.Parent_Id": "Leads",
@@ -106,13 +107,16 @@ const NAMES: Record<string, RecordInput> = {
   Products: { Product_Name: "P" },
   Vendors: { Vendor_Name: "V" },
   Quotes: { Subject: "Q" },
+  Sales_Orders: { Subject: "S" },
 };
 
-/** A deal needs an account of its own, a quote also a product. */
+/** A deal needs an account of its own, a quote and an order also a product. */
 const linked = (module: string, input: RecordInput, ids: Record<string, string>): RecordInput => {
-  if (module !== "Deals" && module !== "Quotes") return input;
+  if (!["Deals", "Quotes", "Sales_Orders"].includes(module)) return input;
   const owned = { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") };
-  return module === "Deals" ? owned : { ...owned, Quoted_Items: lines(ids.Products ?? "") };
+  if (module === "Deals") return owned;
+  const items = module === "Quotes" ? "Quoted_Items" : "Ordered_Items";
+  return { ...owned, [items]: lines(ids.Products ?? "") };
 };
 
 async function scene() {

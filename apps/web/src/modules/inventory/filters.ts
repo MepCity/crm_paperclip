@@ -69,7 +69,7 @@ export function buildInventoryFilterGroups(module: string, input: Input): readon
       id: "fields",
       label: english.records.filter.byFields,
       items: input.fields
-        .filter((field) => field.dataType !== "subform")
+        .filter((field) => field.dataType !== "subform" && field.views.view)
         .sort((a, b) => a.label.localeCompare(b.label))
         .map((field) => {
           const definition = editor(field, input);

@@ -147,12 +147,16 @@ describe("shellNav", () => {
       "campaigns",
     ]);
     expect(teamspace?.links?.map((link) => link.id)).toEqual([
+      "price-books",
       "products",
       "quotes",
       "invoices",
+      "sales-orders",
       "solutions",
       "social",
       "feeds",
+      "purchase-orders",
+      "vendors",
       "cases",
       "my-jobs",
     ]);
@@ -232,6 +236,7 @@ describe("settingsNav", () => {
       "personal-settings",
       "company-details",
       "currencies",
+      "taxes",
       "calendar-booking",
       "email",
       "webforms",
@@ -289,6 +294,7 @@ describe("settingsNav", () => {
       "Personal Settings",
       "Company Details",
       "Currencies",
+      "Taxes",
       "Calendar Booking",
     ]);
 

@@ -402,7 +402,8 @@
     "Category": "Kategori",
     "GL_Account": "DK Hesabı",
     "Vendor_Owner": "Tedarikçi Kayıt Sahibi",
-    "Vendor_Image": "Tedarikçi Resim"
+    "Vendor_Image": "Tedarikçi Resim",
+    "Header_Tax_Rates": "Genel Vergi Oranları"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",

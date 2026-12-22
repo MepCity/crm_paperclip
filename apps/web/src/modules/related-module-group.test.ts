@@ -6,6 +6,7 @@ import { campaignsFilterGroups } from "./campaigns/list-filters";
 import { casesFilterGroups } from "./cases/list-filters";
 import { contactsFilterGroups } from "./contacts/list-filters";
 import { dealsFilterGroups } from "./deals/list-filters";
+import { buildInventoryFilterGroups } from "./inventory/filters";
 import { invoicesFilterGroups } from "./invoices/list-filters";
 import { leadsFilterGroups } from "./leads/list-filters";
 import { meetingsFilterGroups } from "./meetings/list-filters";
@@ -13,6 +14,14 @@ import { productsFilterGroups } from "./products/list-filters";
 import { quotesFilterGroups } from "./quotes/list-filters";
 import { solutionsFilterGroups } from "./solutions/list-filters";
 import { tasksFilterGroups } from "./tasks/list-filters";
+
+const inventory = (module: string) =>
+  buildInventoryFilterGroups(module, {
+    fields: [],
+    users: [],
+    linkField: "id",
+    currencyCode: "TRY",
+  });
 
 const groups = {
   Accounts: accountsFilterGroups,
@@ -24,10 +33,14 @@ const groups = {
   Events: meetingsFilterGroups,
   Invoices: invoicesFilterGroups,
   Leads: leadsFilterGroups,
+  Price_Books: inventory("Price_Books"),
   Products: productsFilterGroups,
+  Purchase_Orders: inventory("Purchase_Orders"),
   Quotes: quotesFilterGroups,
+  Sales_Orders: inventory("Sales_Orders"),
   Solutions: solutionsFilterGroups,
   Tasks: tasksFilterGroups,
+  Vendors: inventory("Vendors"),
 };
 
 test("every module with related rows shows them, usable wherever the relation exists", () => {
@@ -54,6 +67,7 @@ test("Accounts can be filtered by the records that name an account", () => {
     "Invoices",
     "Leads (Converted Leads)",
     "Quotes",
+    "Sales Orders",
   ]);
   expect(items.find((item) => item.label === "Contacts")?.relatedModule).toEqual({
     module: "Contacts",

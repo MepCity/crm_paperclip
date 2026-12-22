@@ -45,7 +45,7 @@ export function PriceBookPicker({
   return (
     <PopoverTrigger isOpen={open} onOpenChange={change}>
       <AriaButton className="line-items__price-book" isDisabled={disabled} aria-label={label}>
-        <Icons.wallet aria-hidden className="line-items__add-icon" />
+        <Icons.bookOpen aria-hidden className="line-items__add-icon" />
       </AriaButton>
       <Popover
         title={t("commerce.priceBooks.choose")}

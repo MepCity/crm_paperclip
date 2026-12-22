@@ -52,6 +52,10 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/currencies`,
       },
       {
+        id: "taxes",
+        href: (slug) => `/crm/${slug}/settings/taxes`,
+      },
+      {
         id: "calendar-booking",
         href: (slug) => `/crm/${slug}/settings/calendar-booking`,
       },

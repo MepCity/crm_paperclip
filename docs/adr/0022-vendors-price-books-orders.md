@@ -1,0 +1,66 @@
+# ADR 0022 — Vendors, price books, sales orders and purchase orders
+
+- Status: Proposed (stays on its own branch until the owner decides)
+- Supersedes: ADR 0016 section 8 for Sales Orders, Purchase Orders, Vendors and price books; the
+  single target of section 7; the fixed tax list of section 4.
+- Depends on: ADR 0016 (line items, totals), ADR 0017 (access), ADR 0020 (record store).
+
+## Context
+
+ADR 0016 left these modules out because quoting and invoicing worked without them. The reference
+has them, products point to vendors, and an invoice points to a sales order. What was seen in the
+reference is in `research/specs/{vendors,price-books,sales-orders,purchase-orders}.md`; everything
+marked *assumption* below was not seen.
+
+## Decision
+
+1. **Modules.** The four modules are ordinary fixture modules with an export table, like Quotes.
+   List, form, record page, print, import, export, permissions, reports and workflow rules are the
+   shared ones. The web side adds one factory (`modules/inventory`) for what the four have in common.
+2. **Existing organisations.** Migration 0060 adds the modules to stored profiles and copies the
+   access that a profile already has: orders and vendors follow Invoices, price books
+   follow Products. Nothing a profile already says is changed. Field-level settings are not copied.
+3. **Conversions.** `convertDocument(source, id, target)` replaces the quote-only method, which
+   stays as an alias. A quote becomes a sales order or an invoice, a sales order becomes an invoice.
+   - The check, the new document and the stock effect are one atomic write. "Once" means that no
+     live document points back (`Sales_Orders.Quote_Name`, `Invoices.Sales_Order`); two requests at
+     the same time make one document, the other gets a conflict. Deleting the new document allows
+     the conversion again.
+   - A quote that became an order offers no conversion any more, as observed. An invoice has no
+     link to a quote, so quote to invoice stays repeatable until an order exists.
+   - The user needs to read the source and create the target. Amounts, discounts, tax rates and
+     prices are taken over as they were agreed.
+4. **Price books.** A book is Flat or Differential and has ranges of whole quantities that follow
+   each other without gap or overlap. Flat prices the whole quantity with one range; Differential
+   prices every slice with its own range and the line shows the average. Outside the ranges the list
+   price holds. A book that names no products fits every product; one that names some fits only
+   those. The meaning of both models and of the links is an *assumption*.
+   - A line stores the book. The service computes its price from the product's current list price
+     and ignores the client's; a line whose product, book and quantity did not change keeps the
+     price it had. Typing a price removes the book from the line.
+5. **Taxes.** Names and rates belong to the organisation and are edited in Settings > Taxes with
+   the permission for currencies. A name is the key and cannot be changed; a tax used by a product
+   cannot be removed. New organisations start with Sales Tax and Vat at 0 %, as in the reference;
+   organisations without a stored list keep the rates they had (0 % and 20 %).
+   - Rows store their rates in `Line_Tax`, documents in the internal field `Header_Tax_Rates`. An
+     edit or a conversion keeps them, a new document or a clone takes today's.
+   - Order of calculation: line discount, line tax, subtotal, document discount, document tax,
+     adjustment. That tax follows the discount is an *assumption*, because both rates of the
+     reference are 0 %; the totals block lists them in that order on orders.
+6. **Stock.** Only one effect was seen: a new sales order with status Created raises *Quantity in
+   Demand* of its products. Nothing else changes a stock field.
+
+## Deliberate differences
+
+- Choosing a quote, an account or a contact never blanks a field that is filled. In the reference
+  the quote cleared the deal and a contact without a city cleared the city.
+- The State label of a vendor is "State"; the reference shows a shipping label there by mistake.
+- Taxes have a settings page. Where the reference edits rates was not found.
+
+## Open
+
+- Stock when an order is edited, deleted, delivered or cancelled, and for purchase orders.
+- The vendor list action that makes purchase orders for products below the reorder level.
+- A purchase order opens with a billing address in the reference, probably the company's. The
+  company settings hold no address yet, so the form starts empty.
+- Recent orders of a product ("last activities" of a line), e-mail to vendors, layout editing.

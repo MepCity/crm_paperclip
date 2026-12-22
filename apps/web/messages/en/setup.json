@@ -119,7 +119,8 @@
     "usage-data": "Usage Data",
     "product-configurator": "Product Configurator",
     "price-rules": "Price Rules",
-    "guided-selling": "Guided Selling"
+    "guided-selling": "Guided Selling",
+    "taxes": "Taxes"
   },
   "journeys": {
     "editor": {

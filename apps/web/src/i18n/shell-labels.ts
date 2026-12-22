@@ -41,6 +41,7 @@ const keys: Record<string, keyof typeof english.shell> = {
   "personal-settings": "personal-settings",
   "company-details": "company-details",
   currencies: "currencies",
+  taxes: "taxes",
   "calendar-booking": "calendar-booking",
   email: "email",
   webforms: "webforms",

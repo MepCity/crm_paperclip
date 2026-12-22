@@ -361,8 +361,7 @@ ignoring caller names. On get, list and count, a registered-module reference who
 exists is returned as `null` instead of raising an error. Each fixture module bundle declares `displayNameField` (Leads and Contacts:
 `Full_Name`); public `ModuleMetadata` does not change.
 Accounts is registered with `Account_Name` as its display name. Contacts Account Name and
-Accounts Parent Account validate targets within the bound organization. Vendors remains
-unregistered: references are stored and returned as supplied, without target validation.
+Accounts Parent Account validate targets within the bound organization.
 Lookup equality accepts an opaque target ID for related Contacts and Member Accounts queries;
 existing name filters remain available.
 Open question: Parent Account self-reference and cycle validation are unobserved and not enforced.
@@ -871,9 +870,9 @@ Interim/open questions:
 ADR 0016. `Products` (32 exported fields), `Quotes` (50) and `Invoices` (53) are
 fixture modules like Cases, built from sanitized export tables
 (`fixture/<module>/export-table.json`). Our two internal extensions
-(`Discount_Percentage`, `Header_Tax`) are published but hidden from every surface.
-`Sales_Order`, `Vendor_Name` and `Price_Book_Name` stay in metadata as unregistered
-Phase-2 references with all view flags off. Seeds: 30 products (IDs from
+(`Discount_Percentage`, `Header_Tax`) and the stored `Header_Tax_Rates` are published but
+hidden from every surface. `Vendors`, `Price_Books`, `Sales_Orders` and `Purchase_Orders`
+(ADR 0022) are built the same way. Seeds: 30 products (IDs from
 310000000000000000; create range 320…), 40 quotes (330…/340…), 30 invoices
 (350…/360…), linked to seeded Accounts, Contacts and Deals, covering every picklist
 value; `Quote_Number` / `Invoice_Number` use the interim auto-number helper.
@@ -901,12 +900,14 @@ formula values) instead of rejecting them.
 
 ### Taxes, products, conversion
 
-`listOrganisationTaxes()` / `organisationTaxes` return the read-only organisation
-taxes (`Sales Tax 0 %`, `Vat 20 %`); `taxLabel` renders `Name - P %`.
+`service.listTaxes()` returns the taxes of the organisation and `saveTaxes()` replaces them
+(ADR 0022 §5); `organisationTaxes` is the list of organisations that never changed theirs.
+`taxLabel` renders `Name - P %`.
 `productLineDefaults(product, currentRow)` fills a line from a product (§6). The
 lookup shows only active products: filter `Product_Active equal true` (the
-"Active Products" view). `service.convertQuoteToInvoice(quoteId)` creates the
-invoice in one atomic write and returns its id (§7); the quote is untouched.
+"Active Products" view). `service.convertDocument(source, id, target)` creates the target in
+one atomic write and returns its id (ADR 0022 §3); the source is untouched.
+`conversionTargets` names what is still possible, `priceBooksOf` the price books of a product.
 
 ### Related lists
 

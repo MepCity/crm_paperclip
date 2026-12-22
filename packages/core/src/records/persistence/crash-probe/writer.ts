@@ -19,7 +19,10 @@ export type CrashPoint =
   | "rule-started"
   /** A rule changed the record; neither its log nor the rules it starts know. */
   | "rule-change-stored"
-  | "record-deleted";
+  | "record-deleted"
+  /** A quote is converted; the order and its stock change are not stored yet. */
+  | "order-not-stored"
+  | "order-stored";
 export interface WriterInput {
   ctx: OrgContext;
   url: string;
@@ -27,6 +30,8 @@ export interface WriterInput {
   crash?: CrashPoint;
   /** Deletes this lead instead of creating any. */
   remove?: string;
+  /** Converts this quote to a sales order instead. */
+  convert?: string;
 }
 
 const input = JSON.parse(process.argv[2] ?? "") as WriterInput;
@@ -46,9 +51,14 @@ installRecordPersistence(
         const lead = changes.upserts.find((row) => row.kind === "record" && row.module === "Leads");
         const byRule = lead?.json.includes("by rule") === true;
         if (crash === "rule-started" && byRule) die();
+        const order = changes.upserts.some(
+          (row) => row.kind === "record" && row.module === "Sales_Orders",
+        );
+        if (crash === "order-not-stored" && order) die();
         const next = await real.commit(orgId, revision, changes, locked);
         const stored = (kind: string, module: string) =>
           changes.upserts.some((row) => row.kind === kind && row.module === module);
+        if (crash === "order-stored" && order) die();
         if (crash === "record-stored" && stored("event", "")) die();
         if (crash === "journey-task-stored" && stored("record", "Tasks")) die();
         if (crash === "rule-change-stored" && byRule) die();
@@ -70,6 +80,14 @@ if (input.remove)
   await createFixtureRecordService(ctx, { writeObserver: realObserver(ctx) }).delete("Leads", [
     input.remove,
   ]);
+if (input.convert)
+  ids.push(
+    await createFixtureRecordService(ctx, { writeObserver: realObserver(ctx) }).convertDocument(
+      "Quotes",
+      input.convert,
+      "Sales_Orders",
+    ),
+  );
 for (const name of names) {
   const record = await createFixtureRecordService(ctx, { writeObserver: realObserver(ctx) }).create(
     "Leads",

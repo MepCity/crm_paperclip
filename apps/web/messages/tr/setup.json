@@ -119,7 +119,8 @@
     "usage-data": "Kullanım Verileri",
     "product-configurator": "Ürün Yapılandırıcısı",
     "price-rules": "Fiyat Kuralları",
-    "guided-selling": "Yönlendirmeli Satış"
+    "guided-selling": "Yönlendirmeli Satış",
+    "taxes": "Vergiler"
   },
   "journeys": {
     "editor": {

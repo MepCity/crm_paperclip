@@ -479,3 +479,65 @@ it("finishes a failed delivery with the next write", async () => {
   expect((await loaded(ctx, id)).City).toBe("Open");
   failing.mockRestore();
 });
+
+describe("a server that stops while a quote becomes a sales order", () => {
+  async function quote(ctx: OrgContext) {
+    const records = service(ctx);
+    const product = await records.create("Products", { Product_Name: "Part", Unit_Price: 10 });
+    const account = await records.create("Accounts", { Account_Name: "Buyer" });
+    const { id } = await records.create("Quotes", {
+      Subject: "Q",
+      Account_Name: { module: "Accounts", id: account.id },
+      Quoted_Items: [
+        { Product_Name: { module: "Products", id: product.id }, Quantity: 4, List_Price: 10 },
+      ],
+    });
+    return { id, product: product.id };
+  }
+  const state = async (ctx: OrgContext, product: string) => {
+    forgetRecordStoresForTests();
+    const records = service(ctx);
+    const orders = await records.list("Sales_Orders", {
+      viewId: "all-sales-orders",
+      page: 1,
+      perPage: 10,
+    });
+    const demand = (await records.get("Products", product)).fields.Qty_in_Demand ?? 0;
+    return [orders.records.length, demand];
+  };
+
+  it.each([
+    ["order-not-stored", [0, 0]],
+    ["order-stored", [1, 4]],
+  ] as const)(
+    "%s: the order and its demand are both there or both missing",
+    async (crash, both) => {
+      const { ctx } = await createTestOrganization();
+      const made = await quote(ctx);
+      const probe = await writer({ ctx, names: [], convert: made.id, crash });
+      expect(await probe.finish()).toBeUndefined();
+      expect(await state(ctx, made.product)).toEqual(both);
+      // Trying again completes the first case and is refused in the second.
+      const again = service(ctx).convertDocument("Quotes", made.id, "Sales_Orders");
+      if (crash === "order-not-stored") await again;
+      else await expect(again).rejects.toMatchObject({ code: "conflict" });
+      expect(await state(ctx, made.product)).toEqual([1, 4]);
+    },
+    60_000,
+  );
+
+  it("two servers that convert the same quote make one order", async () => {
+    const { ctx } = await createTestOrganization();
+    const made = await quote(ctx);
+    const probe = await writer({ ctx, names: [], convert: made.id });
+    const own = service(ctx)
+      .convertDocument("Quotes", made.id, "Sales_Orders")
+      .then(
+        () => 1,
+        () => 0,
+      );
+    const other = await probe.finish().catch(() => undefined);
+    expect((await own) + (other ? 1 : 0)).toBe(1);
+    expect(await state(ctx, made.product)).toEqual([1, 4]);
+  }, 60_000);
+});

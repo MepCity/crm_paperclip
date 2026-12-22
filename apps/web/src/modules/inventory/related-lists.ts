@@ -61,12 +61,18 @@ export function relatedRecordsList(
   const id = related.toLowerCase().replace("_", "-");
   return {
     id,
-    title: TITLES[related],
+    // Read on use: the card imports the module registry, and with it definitions that call this
+    // function before the constants of this file exist.
+    get title() {
+      return TITLES[related];
+    },
     moduleKey: "P2",
     order,
     targetId: `related-list-${id}`,
     renderBody: relatedRecordsBody(related, link),
-    emptyStateText: noRecords,
+    get emptyStateText() {
+      return noRecords;
+    },
   };
 }
 

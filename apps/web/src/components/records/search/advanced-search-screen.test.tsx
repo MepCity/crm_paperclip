@@ -265,6 +265,10 @@ describe("AdvancedSearchScreen", () => {
     await user.click(within(filterPanel).getByRole("checkbox", { name: "Products" }));
     await user.click(within(filterPanel).getByRole("checkbox", { name: "Quotes" }));
     await user.click(within(filterPanel).getByRole("checkbox", { name: "Invoices" }));
+    await user.click(within(filterPanel).getByRole("checkbox", { name: "Vendors" }));
+    await user.click(within(filterPanel).getByRole("checkbox", { name: "Price Books" }));
+    await user.click(within(filterPanel).getByRole("checkbox", { name: "Sales Orders" }));
+    await user.click(within(filterPanel).getByRole("checkbox", { name: "Purchase Orders" }));
 
     searchSpy.mockClear();
     await user.click(within(filterPanel).getByRole("button", { name: "Apply Filter" }));

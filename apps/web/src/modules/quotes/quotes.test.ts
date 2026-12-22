@@ -104,6 +104,7 @@ test("record header uses the subject", () => {
 test("related lists are limited to features with a backing implementation", () => {
   expect(quotesRelatedLists.map((l) => l.title)).toEqual([
     "Notes",
+    "Sales Orders",
     "Attachments",
     "Open Activities",
     "Closed Activities",

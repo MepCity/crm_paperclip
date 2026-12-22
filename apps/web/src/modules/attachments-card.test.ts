@@ -8,10 +8,14 @@ import { contactsRelatedLists } from "./contacts/contacts-related-lists";
 import { dealsRelatedLists } from "./deals/deals-related-lists";
 import { invoicesRelatedLists } from "./invoices/invoices-related-lists";
 import { createLeadsRelatedLists } from "./leads/leads-related-lists";
+import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsRelatedLists } from "./products/products-related-lists";
+import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
 import { quotesRelatedLists } from "./quotes/quotes-related-lists";
+import { salesOrdersScreenDefinition } from "./sales-orders/definition";
 import { solutionsRelatedLists } from "./solutions/solutions-related-lists";
 import type { RelatedListDefinition } from "./types";
+import { vendorsScreenDefinition } from "./vendors/definition";
 
 describe("attachments card contract", () => {
   it("calls carry notes only, as in the reference", () => {
@@ -30,6 +34,10 @@ describe("attachments card contract", () => {
       Quotes: quotesRelatedLists,
       Invoices: invoicesRelatedLists,
       Products: productsRelatedLists,
+      Vendors: vendorsScreenDefinition().detail.relatedLists ?? [],
+      Price_Books: priceBooksScreenDefinition().detail.relatedLists ?? [],
+      Sales_Orders: salesOrdersScreenDefinition().detail.relatedLists ?? [],
+      Purchase_Orders: purchaseOrdersScreenDefinition().detail.relatedLists ?? [],
       Tasks: activityRelatedLists("Tasks"),
       Events: activityRelatedLists("Events"),
     };

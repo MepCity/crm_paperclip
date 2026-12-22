@@ -63,11 +63,11 @@ export function getModuleScreens(): readonly ModuleScreenDefinition[] {
       solutionsScreenDefinition,
       productsScreenDefinition,
       quotesScreenDefinition,
-      salesOrdersScreenDefinition,
-      purchaseOrdersScreenDefinition,
+      salesOrdersScreenDefinition(),
+      purchaseOrdersScreenDefinition(),
       invoicesScreenDefinition,
-      vendorsScreenDefinition,
-      priceBooksScreenDefinition,
+      vendorsScreenDefinition(),
+      priceBooksScreenDefinition(),
     ];
   }
   return cachedModuleScreens;

@@ -207,6 +207,10 @@ describe("Turkish names of the built-in modules", () => {
     "Products",
     "Quotes",
     "Invoices",
+    "Sales_Orders",
+    "Purchase_Orders",
+    "Vendors",
+    "Price_Books",
   ];
   const service = createFixtureRecordService({
     orgId: "labels-org",

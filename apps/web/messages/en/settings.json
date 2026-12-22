@@ -348,5 +348,17 @@
     "choose": "{target} field for {field}",
     "saved": "The mapping was saved.",
     "back": "Back to Lead Fields"
+  },
+  "taxes": {
+    "heading": "Taxes",
+    "intro": "Define the taxes that products, quotes, orders and invoices can use. A document keeps the rate it was saved with, so changing a rate here affects new documents only.",
+    "name": "Tax name {n}",
+    "rate": "Rate {n} (%)",
+    "remove": "Remove tax {n}",
+    "add": "Add tax",
+    "saved": "Taxes saved",
+    "failed": "Taxes could not be saved",
+    "loadFailed": "Taxes could not be loaded.",
+    "loading": "Loading taxes…"
   }
 }

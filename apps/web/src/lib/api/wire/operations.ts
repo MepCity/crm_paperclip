@@ -343,7 +343,8 @@ export const operations = {
     path: "/crm/v2.2/{module}/{recordId}/actions/convert",
     async run({ records }, input) {
       const module = moduleOf(input);
-      if (!isConvertible(module)) return ok({ targets: [] });
+      if (!isConvertible(module))
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
       return ok({
         targets: (await records.conversionTargets?.(module, recordIdOf(input))) ?? [],
       });
@@ -353,7 +354,8 @@ export const operations = {
     method: "GET",
     path: "/crm/v2.2/{module}/{recordId}/price_books",
     async run({ records }, input) {
-      if (moduleOf(input) !== "Products" || !records.priceBooksOf) invalid("module");
+      if (moduleOf(input) !== "Products" || !records.priceBooksOf)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
       return ok(await records.priceBooksOf(recordIdOf(input)));
     },
   },

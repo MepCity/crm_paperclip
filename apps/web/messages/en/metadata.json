@@ -402,7 +402,8 @@
     "Category": "Category",
     "GL_Account": "GL Account",
     "Vendor_Owner": "Vendor Owner",
-    "Vendor_Image": "Vendor Image"
+    "Vendor_Image": "Vendor Image",
+    "Header_Tax_Rates": "Header Tax Rates"
   },
   "sections": {
     "Lead Information": "Lead Information",

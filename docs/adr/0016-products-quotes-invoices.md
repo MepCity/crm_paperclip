@@ -40,7 +40,7 @@ The board asked for it; the metadata only shows Quote → Sales Order and Sales 
 
 ### 8. Out of scope (with reason)
 - **Price Books**: optional line lookup; list price comes from the product. Field not published.
-- **Sales Orders, Purchase Orders, Vendors**: not needed for quoting or invoicing. `Invoices.Sales_Order` and `Products.Vendor_Name` are kept in metadata as unregistered references (existing Phase-2 reference policy) and hidden from forms and detail; the Quotes "Sales Orders" related list is not shown.
+- **Sales Orders, Purchase Orders, Vendors** (superseded by ADR 0022): not needed for quoting or invoicing. `Invoices.Sales_Order` and `Products.Vendor_Name` are kept in metadata as unregistered references (existing Phase-2 reference policy) and hidden from forms and detail; the Quotes "Sales Orders" related list is not shown.
 - Review processes, locking, email drafts related lists: not shown (no backing feature).
 
 ### 9. Detail, print, CSV, related lists

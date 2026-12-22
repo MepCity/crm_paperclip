@@ -38,7 +38,15 @@ describe("print-modules", () => {
     const shared = PRINT_LIST_MODULES.filter((m) => PRINT_PREVIEW_MODULES.includes(m));
     const previewOnly = PRINT_PREVIEW_MODULES.filter((m) => !PRINT_LIST_MODULES.includes(m));
     const listOnly = PRINT_LIST_MODULES.filter((m) => !PRINT_PREVIEW_MODULES.includes(m));
-    expect(shared).toEqual(["Leads", "Contacts", "Accounts"]);
+    expect(shared).toEqual([
+      "Leads",
+      "Contacts",
+      "Accounts",
+      "Sales_Orders",
+      "Purchase_Orders",
+      "Vendors",
+      "Price_Books",
+    ]);
     expect(previewOnly).toEqual(["Deals", "Quotes", "Invoices"]);
     expect(listOnly).toEqual(["Cases"]);
     // Deals, Quotes, Invoices: record print only.

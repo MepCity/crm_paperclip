@@ -124,5 +124,6 @@
   "vendor": "Tedarikçi",
   "priceBook": "Fiyat Listesi",
   "salesOrder": "Sipariş",
-  "purchaseOrder": "Satın Alma Emri"
+  "purchaseOrder": "Satın Alma Emri",
+  "taxes": "Vergiler"
 }

@@ -35,7 +35,7 @@ for (const definition of [
   );
 
 const product = { module: "Products", id: "310000000000000001" };
-const vat = { name: "Vat" };
+const vat = { name: "Vat", percentage: 20 };
 
 describe("computeLineItemTotals", () => {
   it("computes amount and percent discounts, line taxes and header totals", () => {
@@ -68,7 +68,7 @@ describe("computeLineItemTotals", () => {
         Product_Name: product,
         Quantity: 1.5,
         List_Price: 0.99,
-        Line_Tax: [vat, { name: "Sales Tax" }],
+        Line_Tax: [vat, { name: "Sales Tax", percentage: 0 }],
       },
     ]);
     expect(totals.lines[0]?.Total).toBe(1.49); // 1.485 rounds up

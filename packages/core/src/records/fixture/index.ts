@@ -460,6 +460,26 @@ function withTaxChoices(
   return result;
 }
 
+/** A document keeps a tax that the organisation removed since; the line rules know its rate. */
+function withStoredTaxes(
+  fields: readonly FieldDefinition[],
+  stored: Readonly<Record<string, FieldValue>>,
+): readonly FieldDefinition[] {
+  const names = headerTaxRates(stored).map((tax) => tax.name);
+  if (!names.length) return fields;
+  return fields.map((field) =>
+    field.apiName === "Header_Tax" && field.picklist
+      ? {
+          ...field,
+          picklist: [
+            ...field.picklist,
+            ...names.map((name) => ({ displayValue: name, storedValue: name })),
+          ],
+        }
+      : field,
+  );
+}
+
 function moduleBundle(module: string): FixtureModuleBundle {
   const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
   if (!bundle) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
@@ -3017,7 +3037,10 @@ export function createFixtureRecordService(
       validateInput(
         normalized,
         true,
-        relaxRequired(bundle, { ...recordFor(module, id).fields, ...normalized }, options),
+        withStoredTaxes(
+          relaxRequired(bundle, { ...recordFor(module, id).fields, ...normalized }, options),
+          recordFor(module, id).fields,
+        ),
         bundle.managedFields,
       );
       validateReferences(module, normalized);

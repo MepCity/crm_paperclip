@@ -576,7 +576,7 @@ export const quotesRecordServiceContractModule: RecordServiceContractModuleDefin
   apiName: "Quotes",
   singularLabel: "Quote",
   pluralLabel: "Quotes",
-  expectedFieldCount: 50,
+  expectedFieldCount: 51,
   buildMinimalValidInput: (extra = {}) => ({
     Account_Name: { module: "Accounts", id: "500000000000000000" },
     Subject: "Example quote",
@@ -604,7 +604,7 @@ export const invoicesRecordServiceContractModule: RecordServiceContractModuleDef
   apiName: "Invoices",
   singularLabel: "Invoice",
   pluralLabel: "Invoices",
-  expectedFieldCount: 53,
+  expectedFieldCount: 54,
   buildMinimalValidInput: (extra = {}) => ({
     Account_Name: { module: "Accounts", id: "500000000000000000" },
     Subject: "Example invoice",
@@ -632,7 +632,7 @@ export const salesOrdersRecordServiceContractModule: RecordServiceContractModule
   apiName: "Sales_Orders",
   singularLabel: "Sales Order",
   pluralLabel: "Sales Orders",
-  expectedFieldCount: 55,
+  expectedFieldCount: 56,
   buildMinimalValidInput: (extra = {}) => ({
     Account_Name: { module: "Accounts", id: "500000000000000000" },
     Subject: "Example sales order",
@@ -660,7 +660,7 @@ export const purchaseOrdersRecordServiceContractModule: RecordServiceContractMod
   apiName: "Purchase_Orders",
   singularLabel: "Purchase Order",
   pluralLabel: "Purchase Orders",
-  expectedFieldCount: 53,
+  expectedFieldCount: 54,
   buildMinimalValidInput: (extra = {}) => ({
     Vendor_Name: { module: "Vendors", id: "370000000000000000" },
     Subject: "Example purchase order",

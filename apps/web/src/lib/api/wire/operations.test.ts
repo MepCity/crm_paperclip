@@ -353,6 +353,8 @@ describe("wire operations", () => {
       (op) =>
         op !== operations.users &&
         op !== operations.currencies &&
+        op !== operations.taxes &&
+        op !== operations.saveTaxes &&
         op !== operations.search &&
         op !== operations.viewShareSubjects &&
         !Object.values(customizationOperations).includes(op),

@@ -61,6 +61,7 @@ export interface NavLink {
 const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]>> = {
   members: "userManagement",
   currencies: "manageCurrencies",
+  taxes: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
@@ -308,6 +309,14 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell.currencies,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/currencies`,
+    match: "exact",
+    group: "General",
+  },
+  {
+    id: "taxes",
+    label: english.shell.taxes,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/taxes`,
     match: "exact",
     group: "General",
   },

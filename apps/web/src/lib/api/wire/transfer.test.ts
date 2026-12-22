@@ -84,7 +84,11 @@ describe("constants and paths", () => {
       "Cases",
       "Products",
       "Quotes",
+      "Sales_Orders",
+      "Purchase_Orders",
       "Invoices",
+      "Vendors",
+      "Price_Books",
     ]);
     expect(TRANSFER_FILE_BYTES).toBe(25_000_000);
   });
