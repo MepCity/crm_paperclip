@@ -327,7 +327,7 @@ test("laterModule controls do not navigate or open dialogs", async ({ page }) =>
   await page.getByRole("button", { name: "Open Parent Account lookup", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
-  const handset = dialog.getByRole("button", { name: "Phone" }).first();
+  const handset = dialog.getByRole("button", { name: "Phone", exact: true }).first();
   await expect(handset).toBeVisible();
   await handset.click({ force: true });
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
