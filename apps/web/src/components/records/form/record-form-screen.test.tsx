@@ -807,3 +807,37 @@ test("updates initial values when createPrefill arrives after initial mount", as
     expect(updatedInput.value).toBe("Account 001");
   });
 });
+
+test("quote: picking a deal fills its account and the empty address, never typed text", async () => {
+  const { quotesFormRules } = await import("@/modules/quotes/quotes-form-rules");
+  const { fixture } = harness(undefined, { module: "Quotes", rules: quotesFormRules });
+  const account = await fixture.create("Accounts", {
+    Account_Name: "Fill Source Account",
+    Billing_Street: "Kordon 1",
+    Billing_City: "İzmir",
+    Shipping_City: "Manisa",
+  });
+  await fixture.create("Deals", {
+    Deal_Name: "Fill Source Deal",
+    Account_Name: { module: "Accounts", id: account.id },
+    Stage: "Qualification",
+    Closing_Date: "2027-01-05",
+  });
+  await screen.findByRole("heading", { name: "Create Quote" });
+  const user = userEvent.setup();
+  // Billing comes first, Shipping second; both groups label their inputs the same.
+  const part = (name: string, index: number) =>
+    screen.getAllByRole<HTMLInputElement>("textbox", { name })[index];
+  const billingCity = () => part("City", 0);
+  await user.type(billingCity() as HTMLInputElement, "Typed City");
+  await user.type(screen.getByRole("textbox", { name: "Deal Name" }), "Fill Source Deal");
+  await user.click(await screen.findByRole("option", { name: "Fill Source Deal" }));
+  await waitFor(() =>
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Account Name" }).value).toBe(
+      "Fill Source Account",
+    ),
+  );
+  await waitFor(() => expect(part("Street Address", 0)?.value).toBe("Kordon 1"));
+  expect(billingCity()?.value).toBe("Typed City");
+  expect(part("City", 1)?.value).toBe("Manisa");
+}, 30_000);

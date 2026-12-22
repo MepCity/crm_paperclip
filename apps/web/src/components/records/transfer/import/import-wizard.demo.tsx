@@ -9,6 +9,7 @@ const client: ImportWizardClient = {
       uploadId: "demo-upload",
       fileName: file.name,
       charset,
+      delimiter: ",",
       headers: ["Last Name", "Email"],
       sampleRows: [["Doe", "doe@example.test"]],
       rowCount: 1,

@@ -22,7 +22,7 @@ import {
   useUserNames,
   useUsers,
 } from "@/lib/api/client/hooks";
-import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { useOptionalClientRecordService, useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
 import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
@@ -69,6 +69,7 @@ import {
   normalizeFormValue,
   numberEntry,
   resolveFormRules,
+  shiftedRangeEnds,
   stageProbabilityWrite,
   textValue,
 } from "./form-model";
@@ -84,6 +85,7 @@ import {
 } from "./record-form-inventory-chrome";
 import { RecordFormShell } from "./record-form-shell";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
+import { type LeaveRequest, useLeaveGuard } from "./use-leave-guard";
 
 type FormIntent = "create" | "edit" | "clone";
 
@@ -312,6 +314,8 @@ function LoadedRecordForm({
         ? { ...baseline, ...config.editIntent.set }
         : baseline,
   );
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const dynamic = rules.dynamic?.(values);
   const isHidden = (apiName: string) => dynamic?.hidden?.includes(apiName) ?? false;
   const isRequired = (field: FieldDefinition) =>
@@ -325,12 +329,14 @@ function LoadedRecordForm({
   const [schemaChanged, setSchemaChanged] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [unsavedOpen, setUnsavedOpen] = useState(false);
+  const [leaveRequest, setLeaveRequest] = useState<LeaveRequest | null>(null);
+  const leaving = useRef(false);
   const [dirtyBaseline, setDirtyBaseline] = useState(() => ({ ...values }));
   const rootRef = useRef<HTMLDivElement>(null);
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const writeInFlight = useRef(false);
   const errorFocusPending = useRef(false);
+  const recordService = useOptionalClientRecordService();
   const create = useCreateRecord(config.module, intent === "clone" ? sourceRecord?.id : undefined);
   const update = useUpdateRecord(config.module);
   const saving = create.isPending || update.isPending;
@@ -458,6 +464,7 @@ function LoadedRecordForm({
       field && normalizeFormValue(field, value) === null ? (dependentClears[name] ?? []) : [];
     const writes: Record<string, FieldValue> = { [name]: value };
     for (const dependent of clears) writes[dependent] = null;
+    Object.assign(writes, shiftedRangeEnds(rules.ranges, name, value, values));
     const probability = stageProbabilityWrite(rules, metadata, name, value);
     if (probability) writes[probability.field] = probability.value;
     const allDay = rules.allDay;
@@ -481,6 +488,43 @@ function LoadedRecordForm({
       for (const key of Object.keys(writes)) delete next[key];
       return next;
     });
+    fillFromLookup(name, value);
+  }
+
+  /** Fills the still-empty fields a `lookupFills` rule names from the record just picked. */
+  function fillFromLookup(name: string, value: FieldValue, depth = 0) {
+    const fill = rules.lookupFills?.[name];
+    if (!fill || !recordService || depth > 2) return;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+    const ref = value as { id?: unknown; module?: unknown };
+    if (typeof ref.id !== "string" || typeof ref.module !== "string") return;
+    recordService
+      .get(ref.module, ref.id)
+      .then((picked) => {
+        const offered = fill(picked);
+        const latest = valuesRef.current;
+        // The pick may have changed while the record loaded; a stale answer fills nothing.
+        // A chained fill (Deal → Account → address) may run before the first fill has rendered.
+        const currentId = (latest[name] as { id?: unknown } | null | undefined)?.id;
+        if (currentId !== ref.id && !(depth > 0 && currentId === undefined)) return;
+        const isEmpty = (key: string, current: FieldValue | undefined) => {
+          const field = byName.get(key);
+          return field !== undefined && normalizeFormValue(field, current) === null;
+        };
+        const filled: Record<string, FieldValue> = {};
+        for (const [key, next] of Object.entries(offered))
+          if (next !== undefined && next !== null && next !== "" && isEmpty(key, latest[key]))
+            filled[key] = next;
+        if (!Object.keys(filled).length) return;
+        setValues((previous) => {
+          const writes = Object.fromEntries(
+            Object.entries(filled).filter(([key]) => isEmpty(key, previous[key])),
+          );
+          return { ...previous, ...writes };
+        });
+        for (const [key, next] of Object.entries(filled)) fillFromLookup(key, next, depth + 1);
+      })
+      .catch(() => {});
   }
 
   const focusField = config.editIntent?.focus;
@@ -538,12 +582,32 @@ function LoadedRecordForm({
     return !formValuesEqual(fields, values, dirtyBaseline);
   }
 
+  const leaveGuard = useLeaveGuard({
+    isDirty: () => !saving && !writeInFlight.current && isDirty(),
+    ask: (request) => {
+      leaving.current = false;
+      setLeaveRequest(request);
+    },
+    navigate: config.navigate,
+  });
+  const dirtyNow = isDirty();
+  const armLeaveGuard = leaveGuard.arm;
+  useEffect(() => {
+    if (dirtyNow) armLeaveGuard();
+  }, [dirtyNow, armLeaveGuard]);
+
+  /** Navigates away on the form's own behalf, after dropping the Back-button guard entry. */
+  function leaveTo(path: string) {
+    void leaveGuard.release().then(() => config.navigate(path));
+  }
+
   function requestCancel() {
     if (!isDirty()) {
-      config.navigate(config.paths.cancel);
+      leaveTo(config.paths.cancel);
       return;
     }
-    setUnsavedOpen(true);
+    leaving.current = false;
+    setLeaveRequest({ leave: () => leaveTo(config.paths.cancel), stay: () => {} });
   }
 
   async function refreshFields() {
@@ -612,16 +676,14 @@ function LoadedRecordForm({
         }
       }
       if (andNew && rules.followUp && config.paths.createIn) {
-        config.navigate(
-          config.paths.createIn(rules.followUp.module, rules.followUp.params(values)),
-        );
+        leaveTo(config.paths.createIn(rules.followUp.module, rules.followUp.params(values)));
       } else if (andNew) {
         const next = emptyValues();
         setValues(next);
         setLookupModules({});
         setDirtyBaseline({ ...next });
-        config.navigate(config.paths.create);
-      } else config.navigate(config.paths.detail(saved.id));
+        leaveTo(config.paths.create);
+      } else leaveTo(config.paths.detail(saved.id));
     } catch (error) {
       if (isAppError(error) && error.code === "unauthenticated") return;
       const fieldMessages = formSaveFieldErrors(error);
@@ -1082,11 +1144,18 @@ function LoadedRecordForm({
         ) : null}
       </RecordFormShell>
       <UnsavedChangesDialog
-        isOpen={unsavedOpen}
-        onOpenChange={setUnsavedOpen}
+        isOpen={leaveRequest !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          const request = leaveRequest;
+          setLeaveRequest(null);
+          if (request && !leaving.current) request.stay();
+        }}
         onLeave={() => {
-          setUnsavedOpen(false);
-          config.navigate(config.paths.cancel);
+          const request = leaveRequest;
+          leaving.current = true;
+          setLeaveRequest(null);
+          request?.leave();
         }}
       />
       {seriesQuestion ? (

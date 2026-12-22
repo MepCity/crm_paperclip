@@ -42,10 +42,8 @@ export const quotesListPageConfig: ModuleListScreenConfig = {
   emptyState: { heading: QUOTES_EMPTY_HEADING, text: QUOTES_EMPTY_DESCRIPTION },
   badgeColumn: false,
   inventory: {
+    // The reference Quotes menu offers no mass transfer, delete or update (live check, list menu).
     actions: [
-      { id: "mass-transfer", label: english.records.chrome.massTransfer },
-      { id: "mass-delete", label: english.records.actions.massDelete },
-      { id: "mass-update", label: english.records.actions.massUpdate },
       { id: "tags", label: english.records.actions.manageTags },
       { id: "export", label: english.commerce.labels.exportQuotes },
       { id: "print", label: english.records.chrome.printView, submenuIndicator: true },

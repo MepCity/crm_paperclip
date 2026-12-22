@@ -345,3 +345,33 @@ describe("system filter related history", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 });
+
+describe("account timeline", () => {
+  it("shows a contact and a deal linked to the account, and a contact moved away", async () => {
+    const service = createFixtureRecordService(context());
+    const account = await service.create("Accounts", { Account_Name: `Timeline ${randomUUID()}` });
+    const other = await service.create("Accounts", { Account_Name: `Other ${randomUUID()}` });
+    const ref = { module: "Accounts", id: account.id };
+    const contact = await service.create("Contacts", { Last_Name: "Linked", Account_Name: ref });
+    await service.create("Deals", {
+      Deal_Name: "Linked Deal",
+      Account_Name: ref,
+      Stage: "Qualification",
+      Closing_Date: "2027-01-05",
+    });
+    await service.update("Contacts", contact.id, {
+      Account_Name: { module: "Accounts", id: other.id },
+    });
+    const history = await service.history.list("Accounts", account.id, { perPage: 10 });
+    expect(history.events.slice(0, 3)).toMatchObject([
+      { kind: "related_record_removed", subject: { module: "Contacts", name: "Linked" } },
+      { kind: "related_record_added", subject: { module: "Deals", name: "Linked Deal" } },
+      { kind: "related_record_added", subject: { module: "Contacts", name: "Linked" } },
+    ]);
+    const moved = await service.history.list("Accounts", other.id, { perPage: 10 });
+    expect(moved.events[0]).toMatchObject({
+      kind: "related_record_added",
+      subject: { module: "Contacts" },
+    });
+  });
+});

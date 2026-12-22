@@ -535,6 +535,47 @@ test("dirty cancel opens unsaved dialog; Stay Here and Leave Page behave correct
   await expect(page).toHaveURL(`${list}?page=2&per_page=10`);
 });
 
+test("a changed form asks before an in-app link, Back or a reload; a clean or saved one does not", async ({
+  page,
+}) => {
+  const { list } = await openCreate(page);
+  const dialog = page.getByRole("alertdialog", { name: "You have not saved your changes." });
+  const sidebarAccounts = page.getByRole("link", { name: "Accounts", exact: true }).first();
+  await page.getByRole("textbox", { name: "Company", exact: true }).fill("Dirty Company");
+  await sidebarAccounts.click();
+  await expect(dialog).toBeVisible();
+  await page.getByRole("button", { name: "Stay Here", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Company", exact: true })).toHaveValue(
+    "Dirty Company",
+  );
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await page.getByRole("button", { name: "Stay Here", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create Lead" })).toBeVisible();
+  let reloadQuestion = "";
+  page.once("dialog", (question) => {
+    reloadQuestion = question.type();
+    void question.dismiss();
+  });
+  await page.reload({ timeout: 3000 }).catch(() => {});
+  expect(reloadQuestion).toBe("beforeunload");
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await page.getByRole("button", { name: "Yes, Leave Page", exact: true }).click();
+  await expect(page).toHaveURL(`${list}?page=2&per_page=10`);
+
+  await page.getByRole("link", { name: "Create Lead", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create Lead" })).toBeVisible();
+  await fillRequired(page, "Guard");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("[data-record-header]")).toContainText("Form Lead Guard");
+  await sidebarAccounts.click();
+  await expect(page).toHaveURL(/\/tab\/Accounts\//);
+  await expect(dialog).toBeHidden();
+  await page.goBack();
+  await expect(page.locator("[data-record-header]")).toContainText("Form Lead Guard");
+});
+
 test("Cancel on Edit returns to detail; the actual owner dialog opens", async ({ page }) => {
   const { list } = await openCreate(page);
   await page.getByRole("button", { name: "Open owner picker", exact: true }).click();
@@ -723,4 +764,18 @@ test("Email Opt Out checkbox, form ink baselines and portrait ink match the meas
   const shot = process.env.PAPERCLIP_RUN_SCRATCH_DIR;
   if (shot) await page.screenshot({ path: join(shot, "lead-create-parity.png") });
   expect(failures, failures.join("\n")).toEqual([]);
+});
+
+test("at 1440 px no form control reaches past the card's right edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openCreate(page);
+  await expect(page.locator("[data-form-field=Company] input")).toBeVisible();
+  const overflow = await page.evaluate(() => {
+    const card = document.querySelector(".record-form-card")?.getBoundingClientRect();
+    if (!card) return ["no card"];
+    return [...document.querySelectorAll(".record-form-card [data-form-field] .record-control")]
+      .filter((control) => control.getBoundingClientRect().right > card.right + 0.5)
+      .map((control) => control.closest("[data-form-field]")?.getAttribute("data-form-field"));
+  });
+  expect(overflow).toEqual([]);
 });

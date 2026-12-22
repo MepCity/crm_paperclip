@@ -5,13 +5,26 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { type Charset, codeMessage, MAX_FILE_BYTES } from "./types";
+import { type Charset, type CsvDelimiter, codeMessage, MAX_FILE_BYTES } from "./types";
 
-const CHARSETS = [{ id: "UTF-8" }, { id: "ISO-8859-1" }];
+const CHARSETS: readonly { id: Charset; name: string }[] = [
+  { id: "UTF-8", name: "UTF-8" },
+  { id: "WINDOWS-1254", name: "Windows-1254" },
+  { id: "ISO-8859-9", name: "ISO-8859-9" },
+  { id: "ISO-8859-1", name: "ISO-8859-1" },
+];
+const DELIMITER_KEYS = {
+  auto: "records.transfer.delimiterAuto",
+  ",": "records.transfer.delimiterComma",
+  ";": "records.transfer.delimiterSemicolon",
+  "\t": "records.transfer.delimiterTab",
+} as const;
 
 export interface UploadStepProps {
   file: File | null;
   charset: Charset;
+  delimiter?: CsvDelimiter | "auto";
+  onDelimiterChange?(delimiter: CsvDelimiter | "auto"): void;
   error: string | null;
   sampleCsvUrl: string;
   disabled?: boolean;
@@ -121,7 +134,19 @@ export function UploadStep(props: UploadStepProps) {
         isDisabled={disabled}
         onSelectionChange={(key) => onCharsetChange(String(key) as Charset)}
       >
-        {(item) => <SelectItem id={item.id}>{item.id}</SelectItem>}
+        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+      </Select>
+      <Select
+        label={t("records.transfer.delimiter")}
+        items={(Object.keys(DELIMITER_KEYS) as (keyof typeof DELIMITER_KEYS)[]).map((id) => ({
+          id,
+          name: t(DELIMITER_KEYS[id]),
+        }))}
+        selectedKey={props.delimiter ?? "auto"}
+        isDisabled={disabled}
+        onSelectionChange={(key) => props.onDelimiterChange?.(String(key) as CsvDelimiter | "auto")}
+      >
+        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
       </Select>
       <Checkbox label={t("records.transfer.notifyEmail")} laterModule="M10" isSelected={false} />
     </div>

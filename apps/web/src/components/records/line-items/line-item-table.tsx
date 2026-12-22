@@ -1,7 +1,6 @@
 "use client";
 
 import { formatNumberInput } from "@crm/core/format";
-import { LINE_ITEM_DECIMALS } from "@crm/core/records/line-items";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -64,9 +63,8 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
                 {(item.Product_Name as { name?: string } | null)?.name ?? ""}
               </td>
               <td className="line-items__num">{formatNumberInput(num(item.Quantity), format)}</td>
-              <td className="line-items__num">
-                {formatMoney(num(item.List_Price), format, LINE_ITEM_DECIMALS)}
-              </td>
+              {/* Money shows the currency's two decimals, as in lists and print; the stored price keeps its precision. */}
+              <td className="line-items__num">{formatMoney(num(item.List_Price), format)}</td>
               <td className="line-items__num">{formatMoney(num(item.Total), format)}</td>
               <td className="line-items__num">{formatMoney(num(item.Discount), format)}</td>
               <td className="line-items__num">{formatMoney(num(item.Tax), format)}</td>
@@ -84,15 +82,15 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
         </div>
         <div>
           <dt>
-            {t("records.print.discount")} {UNIT}
-          </dt>
-          <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
-        </div>
-        <div>
-          <dt>
             {t("records.print.tax")} {UNIT}
           </dt>
           <dd data-total="tax">{formatMoney(num(totals.Tax) ?? 0, format)}</dd>
+        </div>
+        <div>
+          <dt>
+            {t("records.print.discount")} {UNIT}
+          </dt>
+          <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
         </div>
         <div>
           <dt>

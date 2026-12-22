@@ -8,6 +8,7 @@ import { ImportMappingStep } from "./mapping-step";
 import { RecordHandlingStep } from "./record-handling-step";
 import {
   type Charset,
+  type CsvDelimiter,
   errorMessage,
   type FieldMapping,
   type ImportJob,
@@ -35,6 +36,8 @@ export function ImportWizard({
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [charset, setCharset] = useState<Charset>("UTF-8");
+  // "auto" until a preview reports what it found; the user may then pick another separator.
+  const [delimiter, setDelimiter] = useState<CsvDelimiter | "auto">("auto");
   const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [mode, setMode] = useState<ImportMode>("add");
@@ -55,8 +58,12 @@ export function ImportWizard({
       setBusy(true);
       setFileError(null);
       try {
-        const result = await client.preview(file, charset);
+        const result =
+          delimiter === "auto"
+            ? await client.preview(file, charset)
+            : await client.preview(file, charset, delimiter);
         setPreview(result);
+        setDelimiter(result.delimiter);
         setMapping(result.suggestedMapping);
         setMatchField(
           (result.matchFields.find((m) => m.field !== "id") ?? result.matchFields[0])?.field ?? "",
@@ -142,10 +149,15 @@ export function ImportWizard({
           <UploadStep
             file={file}
             charset={charset}
+            delimiter={delimiter}
+            onDelimiterChange={setDelimiter}
             error={fileError}
             sampleCsvUrl={client.sampleCsvUrl}
             disabled={busy}
-            onFileChange={setFile}
+            onFileChange={(next) => {
+              setFile(next);
+              setDelimiter("auto");
+            }}
             onCharsetChange={setCharset}
             onError={setFileError}
           />

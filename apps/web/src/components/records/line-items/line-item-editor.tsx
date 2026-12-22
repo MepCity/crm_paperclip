@@ -261,6 +261,20 @@ export function LineItemEditor({
         </div>
         <div>
           <dt>
+            {t("records.print.tax")} {UNIT}
+          </dt>
+          <dd data-total="tax">
+            <TaxPopup
+              label={t("records.print.tax")}
+              selected={header.taxes}
+              amount={totals?.Tax ?? null}
+              disabled={disabled}
+              onChange={(taxes) => onHeaderChange({ ...header, taxes })}
+            />
+          </dd>
+        </div>
+        <div>
+          <dt>
             {t("records.print.discount")} {UNIT}
           </dt>
           <dd data-total="discount">
@@ -279,20 +293,6 @@ export function LineItemEditor({
                 {headerDiscountError}
               </p>
             )}
-          </dd>
-        </div>
-        <div>
-          <dt>
-            {t("records.print.tax")} {UNIT}
-          </dt>
-          <dd data-total="tax">
-            <TaxPopup
-              label={t("records.print.tax")}
-              selected={header.taxes}
-              amount={totals?.Tax ?? null}
-              disabled={disabled}
-              onChange={(taxes) => onHeaderChange({ ...header, taxes })}
-            />
           </dd>
         </div>
         <div>

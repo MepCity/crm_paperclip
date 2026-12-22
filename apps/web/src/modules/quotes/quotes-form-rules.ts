@@ -1,4 +1,4 @@
-import type { FieldValue } from "@crm/core/records";
+import type { FieldValue, RecordData } from "@crm/core/records";
 import type { FormRules } from "@/components/records/form/form-model";
 import { BILLING_SHIPPING_FORM_RULES } from "@/modules/accounts/accounts-form-rules";
 
@@ -53,8 +53,40 @@ export function buildQuotesFormDefaults(): Record<string, FieldValue> {
  * signed-in user; Quote Stage defaults to Draft; Carrier to FedEX. No "Edit page layout" link (no inventory chrome);
  * Save / Save and New / Cancel come from the shared shell.
  */
+const ADDRESS_PARTS = [
+  "Flat_House_No_Building_Apartment_Name",
+  "Street",
+  "City",
+  "State",
+  "Code",
+  "Country",
+  "Latitude",
+  "Longitude",
+] as const;
+
+/** An account's billing and shipping address, under the same names on the quote. */
+export function quoteAddressFromAccount(account: RecordData): Record<string, FieldValue> {
+  const fill: Record<string, FieldValue> = {};
+  for (const side of ["Billing", "Shipping"] as const)
+    for (const part of ADDRESS_PARTS) {
+      const value = account.fields[`${side}_${part}`];
+      if (value !== undefined && value !== null) fill[`${side}_${part}`] = value;
+    }
+  return fill;
+}
+
+/** A deal's account; picking a deal then fills the account and, through it, the address. */
+export function quoteAccountFromDeal(deal: RecordData): Record<string, FieldValue> {
+  const account = deal.fields.Account_Name;
+  return account ? { Account_Name: account } : {};
+}
+
 export const quotesFormRules: FormRules = {
   owner: "Owner",
+  lookupFills: {
+    Deal_Name: quoteAccountFromDeal,
+    Account_Name: quoteAddressFromAccount,
+  },
   initialFocus: "Owner",
   fallbackColumns: {
     "Quote Information": QUOTES_FORM_INFORMATION_COLUMNS,

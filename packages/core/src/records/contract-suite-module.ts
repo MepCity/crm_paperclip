@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FieldValue, RecordInput } from "./contract";
 
 export type RecordServiceContractSystemFields = {
@@ -23,6 +24,8 @@ export type RecordServiceContractPanelFiltersScenario = {
   emptyCheckFields: readonly string[];
   booleanField: string;
   seedTextFields: readonly string[];
+  /** Text fields that only store e-mail addresses; seeded and filtered with address values. */
+  emailFields?: readonly string[];
   seedNumberFields: readonly string[];
   picklistField: string;
   picklistRowStatuses: readonly (string | null)[];
@@ -175,6 +178,7 @@ export const leadsRecordServiceContractModule: RecordServiceContractModuleDefini
       emptyCheckFields: ["First_Name", "Lead_Status", "Annual_Revenue", "Email_Opt_Out"],
       booleanField: "Email_Opt_Out",
       seedTextFields: ["First_Name", "Email", "Phone", "Website", "Description"],
+      emailFields: ["Email"],
       seedNumberFields: ["Annual_Revenue", "No_of_Employees", "Latitude"],
       picklistField: "Lead_Status",
       picklistRowStatuses: ["Contacted", "Junk Lead", null, "Contacted"],
@@ -553,10 +557,15 @@ export const productsRecordServiceContractModule: RecordServiceContractModuleDef
   singularLabel: "Product",
   pluralLabel: "Products",
   expectedFieldCount: 32,
-  buildMinimalValidInput: (extra = {}) => ({ Product_Name: "Example product", ...extra }),
+  // Product Name is unique (reference metadata), so every contract product gets its own name and
+  // the filter marker lives in Product Code, which several products may share.
+  buildMinimalValidInput: (extra = {}) => ({
+    Product_Name: `Example product ${randomUUID()}`,
+    ...extra,
+  }),
   systemFields: leadsSystemFields,
   filterMarker: {
-    field: "Product_Name",
+    field: "Product_Code",
     sample: "Contract sample",
     updated: "Contract updated",
     tenantOther: "Other tenant",

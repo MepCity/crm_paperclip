@@ -49,6 +49,9 @@ test("the Meeting Information window shows its fields in order with the defaults
     "End_DateTime",
     "Owner",
     "Participants",
+    // The reference window also asks Related To and the contact beside it (DAVRANISLAR §3, D5).
+    "What_Id",
+    "Who_Id",
   ]);
   await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(
     "New Meeting",

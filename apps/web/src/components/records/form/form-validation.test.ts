@@ -63,6 +63,22 @@ test("email and integer format failures use format message", () => {
   expect(errors.No_of_Employees).toBe("Please enter a valid No. of Employees.");
 });
 
+test("a coordinate off the globe uses the format message; the edges pass", () => {
+  const fields = [
+    field("Latitude", "Latitude", "double"),
+    field("Billing_Longitude", "Billing Longitude", "double"),
+  ];
+  expect(
+    validateRecordForm(fields, { Latitude: 999, Billing_Longitude: -180.5 }, (f) => f.label),
+  ).toEqual({
+    Latitude: "Please enter a valid Latitude.",
+    Billing_Longitude: "Please enter a valid Billing Longitude.",
+  });
+  expect(
+    validateRecordForm(fields, { Latitude: -90, Billing_Longitude: 180 }, (f) => f.label),
+  ).toEqual({});
+});
+
 test("whole numbers and empty optional integers pass", () => {
   const fields = [field("No_of_Employees", "No. of Employees", "integer", false)];
   for (const value of [12, 0, null]) {

@@ -1,6 +1,6 @@
 import { isUnfinishedAlarm, parseAlarm, repeatRule } from "@crm/core/activity-automation/values";
 import { isRecordInstant } from "@crm/core/format";
-import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import { coordinateRange, type FieldDefinition, type FieldValue } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { normalizeFormValue, textValue } from "./form-model";
 
@@ -107,6 +107,9 @@ function validateField(
 
   if (field.dataType === "double" || field.dataType === "currency") {
     if (!Number.isFinite(normalized)) return texts.format(label);
+    // A coordinate off the globe is refused by the server as well (latitude 90, longitude 180).
+    const range = coordinateRange(field.apiName);
+    if (range !== undefined && Math.abs(normalized as number) > range) return texts.format(label);
   }
 
   return undefined;

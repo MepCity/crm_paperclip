@@ -18,7 +18,11 @@ const sales = { name: "Sales Tax" };
 const vat = { name: "Vat" };
 
 async function product(service: Service, Tax: string[], Taxable = true) {
-  const { id } = await service.create("Products", { Product_Name: "P", Tax, Taxable });
+  const { id } = await service.create("Products", {
+    Product_Name: `P ${randomUUID()}`,
+    Tax,
+    Taxable,
+  });
   return { module: "Products", id };
 }
 const line = (Product_Name: unknown, Line_Tax: unknown[] = [], more = {}) =>

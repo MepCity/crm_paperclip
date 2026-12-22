@@ -284,6 +284,17 @@ describe("ModuleListScreen", () => {
     });
   });
 
+  it("opens Leads with 30 records per page, like every other module", async () => {
+    navigation.params = new URLSearchParams();
+    const records = createFixtureRecordService(ctx);
+    const listSpy = vi.spyOn(records, "list");
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
+      wrapper: wrapper(service),
+    });
+    await waitFor(() => expect(listSpy.mock.calls.at(-1)?.[1]?.perPage).toBe(30));
+  });
+
   it("applies a filter to list and count and resets to page 1", async () => {
     navigation.params = new URLSearchParams("page=2");
     const records = createFixtureRecordService(ctx);
@@ -1547,7 +1558,7 @@ describe("ModuleListScreen", () => {
     const { perPageSizesRequested } = screenWithFixture();
     await waitFor(() => expect(screen.getByRole("table", { name: "Records" })).toBeTruthy());
 
-    await openViewSubmenu(user, "Records Per Page 10");
+    await openViewSubmenu(user, "Records Per Page 30");
     await user.click(screen.getByRole("menuitemradio", { name: "20" }));
 
     const href = navigation.push.mock.calls.at(-1)?.[0] ?? "";
@@ -1563,7 +1574,7 @@ describe("ModuleListScreen", () => {
     const user = userEvent.setup();
     screenWithFixture();
     await waitFor(() => expect(screen.getByRole("table", { name: "Records" })).toBeTruthy());
-    await openViewSubmenu(user, "Records Per Page 10");
+    await openViewSubmenu(user, "Records Per Page 30");
     await user.click(screen.getByRole("menuitemradio", { name: "20" }));
 
     cleanup();

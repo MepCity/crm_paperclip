@@ -1,5 +1,9 @@
 {
   "accounts": {
+    "assignContacts": {
+      "assignError": "Seçilen kişiler atanamadı.",
+      "title": "Kişileri Ata"
+    },
     "assignDeals": {
       "assignError": "Seçilen satış fırsatları atanamadı.",
       "empty": "Kullanılabilir satış fırsatı yok.",

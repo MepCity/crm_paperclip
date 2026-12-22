@@ -92,6 +92,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       try {
         parsed = parseCsv(file.bytes, {
           charset: file.charset,
+          ...(file.delimiter ? { delimiter: file.delimiter } : {}),
           maxColumns: limits.columns,
           maxRows: limits.importRows,
         });
@@ -142,6 +143,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         uploadId,
         fileName: file.name,
         charset: file.charset,
+        delimiter: parsed.delimiter,
         headers: parsed.headers,
         sampleRows: parsed.rows.slice(0, 5),
         rowCount: parsed.rows.length,

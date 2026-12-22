@@ -309,7 +309,8 @@ function ModuleListScreenLoaded({
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
-  const [storedPerPage, setStoredPerPage] = usePreference("list.per-page", config.module === "Leads" ? 10 : LIST_PER_PAGE_DEFAULT);
+  // Leads too: the reference's Records Per Page shows 30 (research/specs/list-views.md, A4-13).
+  const [storedPerPage, setStoredPerPage] = usePreference("list.per-page", LIST_PER_PAGE_DEFAULT);
   const [wrapText, setWrapText] = usePreference(`list.wrap-text.${viewId}`, true);
   const searchState = useMemo(
     () => parseListSearchParams(searchParams, storedPerPage),

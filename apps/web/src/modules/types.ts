@@ -170,6 +170,8 @@ export interface HeaderConfirmRequest {
   message: string;
   confirmLabel: string;
   onConfirm: () => Promise<void>;
+  /** Records the question is about, listed under the message as links. */
+  links?: readonly { label: string; href: string }[];
 }
 
 export interface ModuleScreenDefinition {
@@ -255,6 +257,8 @@ export interface ModuleScreenDefinition {
         navigate: (href: string) => void;
         confirm: (request: HeaderConfirmRequest) => void;
         convertQuoteToInvoice?: () => Promise<string>;
+        /** Lists records of another module through the screen's record service. */
+        findRecords?: import("./quotes/quote-invoices").FindRecords;
       },
     ) => readonly RecordCommand[];
     /** Extra card rendered between the business card and the details card. */

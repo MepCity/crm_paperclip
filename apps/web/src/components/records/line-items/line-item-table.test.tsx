@@ -38,6 +38,57 @@ describe("line item views", () => {
     expect(document.querySelector('[data-total="grand"]')?.textContent).toBe("216,00");
   });
 
+  it("shows a line price with the currency's two decimals", () => {
+    render(
+      <FormatProvider format={DOTTED}>
+        <LineItemTable
+          title="Quoted Items"
+          items={[
+            {
+              id: "1",
+              Product_Name: { name: "Precise" },
+              Quantity: 1,
+              List_Price: 1234.565,
+              Total: 1234.57,
+              Net_Total: 1234.57,
+            },
+          ]}
+          totals={{ Sub_Total: 1234.57, Grand_Total: 1234.57 }}
+        />
+      </FormatProvider>,
+    );
+    const cells = [...document.querySelectorAll("tbody td")].map((cell) => cell.textContent);
+    expect(cells).toContain("1.234,57");
+    expect(cells).not.toContain("1.234,565");
+  });
+
+  it("lists the totals as Sub Total, Tax, Discount, Adjustment, Grand Total", () => {
+    const order = () =>
+      [...document.querySelectorAll(".line-items__totals dt")].map((term) =>
+        term.textContent?.replace(/\s*\(TL\)$/, ""),
+      );
+    const expected = ["Sub Total", "Tax", "Discount", "Adjustment", "Grand Total"];
+    render(
+      <FormatProvider format={DOTTED}>
+        <LineItemTable title="Quoted Items" items={[]} totals={{}} />
+      </FormatProvider>,
+    );
+    expect(order()).toEqual(expected);
+    cleanup();
+    render(
+      <FormatProvider format={DOTTED}>
+        <LineItemEditor
+          title="Quoted Items"
+          rows={[emptyRow()]}
+          header={EMPTY_HEADER}
+          onRowsChange={() => {}}
+          onHeaderChange={() => {}}
+        />
+      </FormatProvider>,
+    );
+    expect(order()).toEqual(expected);
+  });
+
   it("editor adds and removes rows and shows live grand total", () => {
     const calls: unknown[] = [];
     const row = {

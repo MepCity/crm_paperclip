@@ -1,5 +1,6 @@
 import type {
   Charset,
+  CsvDelimiter,
   ExportJob,
   ExportRequest,
   ImportJob,
@@ -8,7 +9,7 @@ import type {
   TransferModule,
 } from "@crm/core";
 import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
-import { transferOperations, transferPath } from "@/lib/api/wire/transfer";
+import { csvDelimiterName, transferOperations, transferPath } from "@/lib/api/wire/transfer";
 import type { ApiFetchFn } from "./fetch";
 import { apiFetch, CRM_ORG_HEADER } from "./fetch";
 
@@ -18,7 +19,7 @@ export type CsvFile = { fileName: string; blob: Blob };
 export interface TransferClient {
   previewImport(
     module: TransferModule,
-    file: { file: File | Blob; name?: string; charset: Charset },
+    file: { file: File | Blob; name?: string; charset: Charset; delimiter?: CsvDelimiter },
   ): Promise<ImportPreview>;
   runImport(module: TransferModule, uploadId: string, settings: ImportSettings): Promise<ImportJob>;
   listImports(): Promise<ImportJob[]>;
@@ -82,9 +83,10 @@ export function createHttpTransferClient(
     return { fileName: fileNameOf(response, fallback), blob };
   }
   return {
-    async previewImport(module, { file, name, charset }) {
+    async previewImport(module, { file, name, charset, delimiter }) {
       const form = new FormData();
       form.set("charset", charset);
+      if (delimiter) form.set("delimiter", csvDelimiterName(delimiter));
       form.set("file", file, name ?? (file instanceof File ? file.name : "import.csv"));
       return (await call(path("previewImport", { module }), {
         method: "POST",

@@ -14,18 +14,45 @@ const code = (fn: () => unknown) => {
 
 describe("parseCsv", () => {
   it("parses with and without BOM", () => {
-    const want = { headers: ["a", "b"], rows: [["1", "2"]] };
+    const want = { headers: ["a", "b"], rows: [["1", "2"]], delimiter: "," };
     expect(parseCsv(enc("a,b\n1,2"), opts)).toEqual(want);
     expect(parseCsv(enc("﻿a,b\r\n1,2\r\n"), opts)).toEqual(want);
   });
   it("supports CR line endings and leading blank lines", () => {
-    const want = { headers: ["a", "b"], rows: [["1", "2"]] };
+    const want = { headers: ["a", "b"], rows: [["1", "2"]], delimiter: "," };
     expect(parseCsv(enc("a,b\r1,2\r"), opts)).toEqual(want);
     expect(parseCsv(enc("\n  \r\na,b\r1,2"), opts)).toEqual(want);
   });
   it("decodes ISO-8859-1", () => {
     const r = parseCsv(new Uint8Array([0x61, 0x0a, 0xe9]), { ...opts, charset: "ISO-8859-1" });
     expect(r.rows).toEqual([["é"]]);
+  });
+  it("detects semicolon and tab separators and keeps quoted ones", () => {
+    expect(parseCsv(enc('Last Name;Company\nŞahin;"A;B"\n'), opts)).toEqual({
+      headers: ["Last Name", "Company"],
+      rows: [["Şahin", "A;B"]],
+      delimiter: ";",
+    });
+    expect(parseCsv(enc("a\tb\n1,5\t2"), opts)).toMatchObject({
+      rows: [["1,5", "2"]],
+      delimiter: "\t",
+    });
+    // "125000,75" in a semicolon file is a decimal comma, not a column.
+    expect(parseCsv(enc("Name;Revenue\nX;125000,75"), opts).rows).toEqual([["X", "125000,75"]]);
+  });
+  it("lets the caller override the detected separator", () => {
+    expect(parseCsv(enc("a;b,c\n1;2,3"), { ...opts, delimiter: "," })).toMatchObject({
+      headers: ["a;b", "c"],
+      delimiter: ",",
+    });
+  });
+  it("decodes the Turkish single-byte charsets", () => {
+    // "Şahin;Ilgaz Ğ" in Windows-1254 / ISO-8859-9 (same Turkish letters).
+    const bytes = new Uint8Array([
+      0x61, 0x3b, 0x62, 0x0a, 0xde, 0x61, 0x68, 0x69, 0x6e, 0x3b, 0xdd, 0xfd, 0xd0, 0xf0, 0xfe,
+    ]);
+    for (const charset of ["WINDOWS-1254", "ISO-8859-9"] as const)
+      expect(parseCsv(bytes, { ...opts, charset }).rows).toEqual([["Şahin", "İıĞğş"]]);
   });
   it("rejects invalid UTF-8", () => {
     expect(code(() => parseCsv(new Uint8Array([0x61, 0x0a, 0xe9]), opts))?.valueOf()).toMatchObject(

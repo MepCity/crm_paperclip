@@ -40,6 +40,8 @@ export interface CustomViewDialogProps {
   /** The view being changed or copied; absent for a new one. */
   view?: ListView;
   fields: readonly FieldDefinition[];
+  /** Columns a new view starts with: those of the view the list shows now. */
+  initialColumns?: readonly string[];
   users: readonly ValueUser[];
   onSaved: (view: ListView) => void;
   onDelete?: () => void;
@@ -56,6 +58,7 @@ export function CustomViewDialog({
   module,
   view,
   fields,
+  initialColumns,
   users,
   onSaved,
   onDelete,
@@ -86,7 +89,9 @@ export function CustomViewDialog({
   const [columns, setColumns] = useState<readonly string[]>(() =>
     view
       ? view.columns.filter((column) => known.has(column))
-      : columnFields.slice(0, DEFAULT_COLUMNS).map((field) => field.apiName),
+      : initialColumns?.some((column) => known.has(column))
+        ? initialColumns.filter((column) => known.has(column))
+        : columnFields.slice(0, DEFAULT_COLUMNS).map((field) => field.apiName),
   );
   const [sort, setSort] = useState(view?.sort ?? null);
   const [sharing, setSharing] = useState<ViewSharing>(

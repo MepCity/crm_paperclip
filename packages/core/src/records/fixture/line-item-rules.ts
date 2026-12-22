@@ -20,7 +20,8 @@ function toItem(
   index: number,
   itemsField: string,
   known: (id: string) => boolean,
-  previousProducts: ReadonlySet<string>,
+  previousProducts: ReadonlyMap<string, string | undefined>,
+  productName: (id: string) => string | undefined,
 ): LineItemInput {
   const key = (field: string) => `${itemsField}[${index}].${field}`;
   if (!isObject(raw)) throw new ValidationError({ [itemsField]: ["Invalid line item."] });
@@ -34,11 +35,12 @@ function toItem(
       throw new ValidationError({
         [key("Product_Name")]: ["Referenced record does not exist in this organization."],
       });
-    product = {
-      module: "Products",
-      id: ref.id,
-      ...(typeof ref.name === "string" ? { name: ref.name } : {}),
-    };
+    // The row shows its product's own name; a caller that sends only the id gets it too (N7).
+    const name =
+      productName(ref.id) ??
+      (typeof ref.name === "string" ? ref.name : undefined) ??
+      previousProducts.get(ref.id);
+    product = { module: "Products", id: ref.id, ...(name !== undefined ? { name } : {}) };
   }
   const num = (field: string): number | null | undefined => {
     const value = raw[field];
@@ -126,15 +128,24 @@ export function lineItemRules(
     const previousRows = Array.isArray(previous?.[itemsField])
       ? (previous?.[itemsField] as unknown as readonly JsonObject[])
       : [];
-    const previousProducts = new Set(
+    const previousProducts = new Map(
       previousRows.flatMap((row) =>
         isObject(row.Product_Name) && typeof row.Product_Name.id === "string"
-          ? [row.Product_Name.id]
+          ? [
+              [
+                row.Product_Name.id,
+                typeof row.Product_Name.name === "string" ? row.Product_Name.name : undefined,
+              ] as const,
+            ]
           : [],
       ),
     );
+    const productName = (id: string) => {
+      const name = products.get(id)?.fields.Product_Name;
+      return typeof name === "string" ? name : undefined;
+    };
     const items = rows.map((row, index) =>
-      toItem(row, index, itemsField, (id) => products.has(id), previousProducts),
+      toItem(row, index, itemsField, (id) => products.has(id), previousProducts, productName),
     );
     // A clone or a conversion repeats another record's rows, which arrive without ids.
     const source = options?.cloneFrom

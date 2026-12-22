@@ -58,6 +58,7 @@ import {
   useUsers,
   useViews,
 } from "@/lib/api/client/hooks";
+import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
@@ -195,6 +196,7 @@ export function RecordDetailScreen({
   const [series, setSeries] = useState<SeriesInfo | null>(null);
   const [seriesBusy, setSeriesBusy] = useState(false);
   const convertQuoteToInvoiceMutation = useConvertQuoteToInvoice();
+  const recordService = useOptionalClientRecordService();
   const listContext = useModuleListContext(orgSlug, moduleApiName);
   const viewsQueryEnabled = listContext === null;
   const moduleQuery = useModule(moduleApiName);
@@ -645,6 +647,17 @@ export function RecordDetailScreen({
           title={headerConfirm.title}
           message={headerConfirm.message}
           confirmLabel={headerConfirm.confirmLabel}
+          details={
+            headerConfirm.links?.length ? (
+              <ul className="mb-(--size-confirm-dialog-message-actions-gap) text-md">
+                {headerConfirm.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : undefined
+          }
           cancelLabel={t("common.actions.close")}
           busy={headerConfirmBusy}
           errorMessage={headerConfirmError}
@@ -750,6 +763,9 @@ export function RecordDetailScreen({
                   },
                   convertQuoteToInvoice: () =>
                     convertQuoteToInvoiceMutation.mutateAsync({ quoteId: recordId }),
+                  findRecords: recordService
+                    ? async (module, query) => (await recordService.list(module, query)).records
+                    : undefined,
                 })
               : [
                   ...(rules.headerCommands ?? []),

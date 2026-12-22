@@ -41,6 +41,12 @@ test("list config", () => {
     createLabel: "Create Quote",
     pinnedViews: ["All Quotes"],
   });
+  // The reference Quotes list menu has no mass transfer, delete or update.
+  expect(quotesListPageConfig.inventory?.actions.map((action) => action.id)).toEqual([
+    "tags",
+    "export",
+    "print",
+  ]);
 });
 
 test("filters list system rows and field rows", () => {
@@ -145,6 +151,36 @@ test("header commands include convert with invoice menu, print preview, and edit
   await request.onConfirm();
   expect(convertQuoteToInvoice).toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith("/crm/test/tab/Invoices/inv-99");
+});
+
+test("converting a quote again names the invoice made before and still converts", async () => {
+  const account = { module: "Accounts", id: "a1", name: "Acme" };
+  const record: RecordData = { id: "q1", fields: { Subject: "Quote 1", Account_Name: account } };
+  const earlier: RecordData = {
+    id: "inv-1",
+    fields: { Subject: "Quote 1", Account_Name: account, Invoice_Number: "31" },
+  };
+  let request: HeaderConfirmRequest | null = null;
+  const convertQuoteToInvoice = vi.fn().mockResolvedValue("inv-2");
+  const commands = quotesScreenDefinition.detail.buildHeaderCommands?.(record, {
+    editHref: "/crm/test/tab/Quotes/q1/edit",
+    orgSlug: "test",
+    navigate: vi.fn(),
+    confirm: (req) => {
+      request = req;
+    },
+    save: vi.fn(),
+    convertQuoteToInvoice,
+    findRecords: vi.fn().mockResolvedValue([earlier]),
+  });
+  await commands?.find((c) => c.id === "convert")?.menu?.[0]?.onAction();
+  const asked = request as unknown as HeaderConfirmRequest;
+  expect(asked.message).toBe(
+    "An invoice was already created from this quote. Do you want to convert it again?",
+  );
+  expect(asked.links).toEqual([{ label: "31 · Quote 1", href: "/crm/test/tab/Invoices/inv-1" }]);
+  await asked.onConfirm();
+  expect(convertQuoteToInvoice).toHaveBeenCalledTimes(1);
 });
 
 test("the More menu names this module, not Accounts", () => {

@@ -1,4 +1,7 @@
-export type Charset = "UTF-8" | "ISO-8859-1";
+export type Charset = "UTF-8" | "ISO-8859-1" | "ISO-8859-9" | "WINDOWS-1254";
+/** Column separators a spreadsheet writes: comma, or semicolon and tab where comma is decimal. */
+export type CsvDelimiter = "," | ";" | "\t";
+export const CSV_DELIMITERS: readonly CsvDelimiter[] = [",", ";", "\t"];
 
 export type CsvErrorCode =
   | "malformed_csv"
@@ -21,9 +24,18 @@ export class CsvError extends Error {
 
 const MAX_CONSECUTIVE_BLANK_ROWS = 10;
 
+/** Turkish single-byte files (Excel "CSV" on a Turkish system) decode through the WHATWG labels. */
+const SINGLE_BYTE_LABELS: Partial<Record<Charset, string>> = {
+  "ISO-8859-9": "iso-8859-9",
+  "WINDOWS-1254": "windows-1254",
+};
+
 function decode(bytes: Uint8Array, charset: Charset): string {
   let text: string;
-  if (charset === "ISO-8859-1") {
+  const label = SINGLE_BYTE_LABELS[charset];
+  if (label) {
+    text = new TextDecoder(label).decode(bytes);
+  } else if (charset === "ISO-8859-1") {
     const parts: string[] = [];
     for (let i = 0; i < bytes.length; i += 8192) {
       parts.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
@@ -41,12 +53,33 @@ function decode(bytes: Uint8Array, charset: Charset): string {
 
 const isBlankRow = (row: string[]) => row.every((c) => c.trim() === "");
 
+/**
+ * The separator of the header line: the candidate that occurs most often outside quotes. A tie
+ * or a single-column file keeps the comma.
+ */
+export function detectDelimiter(text: string): CsvDelimiter {
+  const counts = new Map<CsvDelimiter, number>(CSV_DELIMITERS.map((d) => [d, 0]));
+  let quoted = false;
+  for (const ch of text) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && (ch === "\n" || ch === "\r")) {
+      if ([...counts.values()].some((count) => count > 0)) break;
+    } else if (!quoted && counts.has(ch as CsvDelimiter))
+      counts.set(ch as CsvDelimiter, (counts.get(ch as CsvDelimiter) ?? 0) + 1);
+  }
+  let best: CsvDelimiter = ",";
+  for (const delimiter of CSV_DELIMITERS)
+    if ((counts.get(delimiter) ?? 0) > (counts.get(best) ?? 0)) best = delimiter;
+  return best;
+}
+
 export function parseCsv(
   bytes: Uint8Array,
-  opts: { charset: Charset; maxColumns: number; maxRows: number },
-): { headers: string[]; rows: string[][] } {
+  opts: { charset: Charset; maxColumns: number; maxRows: number; delimiter?: CsvDelimiter },
+): { headers: string[]; rows: string[][]; delimiter: CsvDelimiter } {
   const text = decode(bytes, opts.charset);
   if (text.trim() === "") throw new CsvError("empty_file");
+  const sep = opts.delimiter ?? detectDelimiter(text);
 
   let headers: string[] | null = null;
   const rows: string[][] = [];
@@ -122,14 +155,14 @@ export function parseCsv(
         }
         if (!closed) throw new CsvError("malformed_csv", openLine);
         const next = text[i];
-        if (next !== undefined && next !== "," && next !== "\r" && next !== "\n") {
+        if (next !== undefined && next !== sep && next !== "\r" && next !== "\n") {
           throw new CsvError("malformed_csv", line);
         }
       }
       // unquoted remainder (or nothing after a quoted field)
       while (i < n) {
         const ch = text[i] as string;
-        if (ch === "," || ch === "\r" || ch === "\n") break;
+        if (ch === sep || ch === "\r" || ch === "\n") break;
         field += ch;
         i += 1;
       }
@@ -137,7 +170,7 @@ export function parseCsv(
       field = "";
       if (i >= n) {
         rowEnded = true;
-      } else if (text[i] === ",") {
+      } else if (text[i] === sep) {
         i += 1;
         if (i >= n) {
           row.push("");
@@ -154,7 +187,7 @@ export function parseCsv(
   }
 
   if (!headers) throw new CsvError("empty_file");
-  return { headers, rows };
+  return { headers, rows, delimiter: sep };
 }
 
 const NUMERIC = /^[+-]?\d+(\.\d+)?$/;

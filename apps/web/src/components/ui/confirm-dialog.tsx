@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Button, type buttonStyles } from "./button";
@@ -20,6 +20,8 @@ export interface ConfirmDialogProps {
   confirmClassName?: string;
   cancelVariant?: keyof typeof buttonStyles;
   confirmVariant?: keyof typeof buttonStyles;
+  /** Extra content under the message, such as links to the records it names. */
+  details?: ReactNode;
 }
 
 function isPromise(value: void | Promise<void>): value is Promise<void> {
@@ -55,6 +57,7 @@ function ConfirmDialogBody({
   confirmClassName,
   cancelVariant,
   confirmVariant,
+  details,
 }: Omit<ConfirmDialogProps, "isOpen" | "onOpenChange"> & {
   message: string;
   tone: "danger" | "default";
@@ -98,6 +101,7 @@ function ConfirmDialogBody({
       >
         {message}
       </p>
+      {details}
       {errorMessage ? (
         <p className="mb-3 text-sm text-danger" role="alert">
           {errorMessage}
@@ -176,6 +180,7 @@ export function ConfirmDialog({
   confirmClassName,
   cancelVariant,
   confirmVariant,
+  details,
 }: ConfirmDialogProps) {
   const descriptionId = useId();
   const [pending, setPending] = useState(false);
@@ -215,6 +220,7 @@ export function ConfirmDialog({
               confirmClassName={confirmClassName}
               cancelVariant={cancelVariant}
               confirmVariant={confirmVariant}
+              details={details}
             />
           )}
         </AriaDialog>

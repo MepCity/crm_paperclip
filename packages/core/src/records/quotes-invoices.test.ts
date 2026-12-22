@@ -166,6 +166,20 @@ describe("Quotes and Invoices", () => {
     });
     expect((replaced.fields.Quoted_Items as unknown[]).length).toBe(1);
   });
+  it("gives a line sent with only the product id its product's name", async () => {
+    const service = make();
+    const stored = await service.get("Products", product.id);
+    const created = await service.create("Quotes", {
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
+      Subject: "Named line",
+      Quoted_Items: [
+        { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 5 },
+      ],
+    });
+    const rows = created.fields.Quoted_Items as unknown as { Product_Name: { name?: string } }[];
+    expect(rows[0]?.Product_Name.name).toBe(stored.fields.Product_Name);
+    expect(typeof rows[0]?.Product_Name.name).toBe("string");
+  });
   it("rejects missing lines, unknown products and unknown taxes", async () => {
     const service = make();
     await expect(

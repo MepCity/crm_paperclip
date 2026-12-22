@@ -15,6 +15,7 @@ import {
 } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
+import { foldCase } from "../../text";
 import {
   type ChildLevelResolver,
   createRecordAccessChecker,
@@ -136,10 +137,10 @@ import {
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { type RecordState, undone } from "./store";
-import { relatedFilterHistory } from "./system-filter-history";
+import { ACCOUNT_CHILD_MODULES, relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
 import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
-import { assertSourceTimes, validateInput } from "./validation";
+import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
 
 const copy = <T>(value: T): T => structuredClone(value);
 
@@ -1034,6 +1035,46 @@ export function createFixtureRecordService(
       );
   };
   /** New work belongs to the contact, account or deal, never to the closed lead. */
+  /**
+   * Product Name is unique in the reference metadata (A7-6): a new or renamed product may not take
+   * another product's name. Names already shared before this rule stay editable.
+   */
+  const assertUniqueProductName = (module: string, id: string | undefined, input: RecordInput) => {
+    if (module !== "Products" || typeof input.Product_Name !== "string") return;
+    const key = foldCase(input.Product_Name.trim());
+    const records = moduleStore("Products").records;
+    const current = id === undefined ? undefined : records.get(id)?.fields.Product_Name;
+    if (typeof current === "string" && foldCase(current.trim()) === key) return;
+    for (const [otherId, record] of records) {
+      const name = record.fields.Product_Name;
+      if (otherId !== id && typeof name === "string" && foldCase(name.trim()) === key)
+        throw new ValidationError({
+          Product_Name: [
+            errorText("duplicateProductName", "A product with this name already exists."),
+          ],
+        });
+    }
+  };
+  /** An account may not be its own parent, directly or through its own child accounts. */
+  const assertNoParentLoop = (module: string, id: string, input: RecordInput) => {
+    if (module !== "Accounts" || !Object.hasOwn(input, "Parent_Account")) return;
+    const records = moduleStore("Accounts").records;
+    const seen = new Set<string>();
+    let current = attachmentParent(input.Parent_Account)?.id;
+    while (current !== undefined && !seen.has(current)) {
+      if (current === id)
+        throw new ValidationError({
+          Parent_Account: [
+            errorText(
+              "parentAccountLoop",
+              "An account cannot be its own parent or the parent of its parent accounts.",
+            ),
+          ],
+        });
+      seen.add(current);
+      current = attachmentParent(records.get(current)?.fields.Parent_Account)?.id;
+    }
+  };
   const assertNoConvertedLead = (module: string, input: RecordInput) => {
     for (const field of bundleFor(module).metadata.fields) {
       if (field.dataType !== "lookup") continue;
@@ -2301,7 +2342,12 @@ export function createFixtureRecordService(
             options?.canReadField?.("Attachments", "File_Name") !== false
           )
             return { name: event.subject.name ?? undefined, payload: null };
-          if (event.mechanism === "link") {
+          if (
+            event.mechanism === "link" ||
+            (event.stream.module === "Accounts" &&
+              ACCOUNT_CHILD_MODULES.has(event.subject.module) &&
+              (event.kind === "related_record_added" || event.kind === "related_record_removed"))
+          ) {
             const { module, recordId } = event.subject;
             const { displayNameField } = bundleFor(module);
             const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
@@ -2738,6 +2784,8 @@ export function createFixtureRecordService(
         relaxRequired(bundle, normalized, createOpts),
         bundle.managedFields,
       );
+      validateValueRules(normalized, bundle.metadata.fields);
+      assertUniqueProductName(module, undefined, normalized);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
@@ -2792,6 +2840,9 @@ export function createFixtureRecordService(
         relaxRequired(bundle, { ...recordFor(module, id).fields, ...normalized }, options),
         bundle.managedFields,
       );
+      validateValueRules(normalized, bundle.metadata.fields, recordFor(module, id).fields);
+      assertNoParentLoop(module, id, normalized);
+      assertUniqueProductName(module, id, normalized);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
@@ -2846,6 +2897,7 @@ export function createFixtureRecordService(
       const bundle = bundleFor(module);
       const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
+      validateValueRules(normalized, bundle.metadata.fields);
       validateReferences(module, normalized);
       await validateUsers(module, normalized);
     },
@@ -2877,6 +2929,7 @@ export function createFixtureRecordService(
       if (!field?.massUpdate)
         throw new ValidationError({ [name]: ["This field cannot be mass updated."] });
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
+      validateValueRules(normalized, bundle.metadata.fields);
       validateReferences(module, normalized);
       await validateUsers(module, normalized);
       const writer = await accessFor();

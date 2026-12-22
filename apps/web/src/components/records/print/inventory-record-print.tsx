@@ -216,16 +216,16 @@ export function InventoryRecordPrint({
               <td className="text-text-muted">{t("records.print.subTotal")}</td>
               <td style={{ textAlign: "right" }}>{formatCurrency(subTotal, "TRY", orgFormat)}</td>
             </tr>
-            {discount > 0 && (
-              <tr>
-                <td className="text-text-muted">{t("records.print.discount")}</td>
-                <td style={{ textAlign: "right" }}>{formatCurrency(discount, "TRY", orgFormat)}</td>
-              </tr>
-            )}
             {tax > 0 && (
               <tr>
                 <td className="text-text-muted">{t("records.print.tax")}</td>
                 <td style={{ textAlign: "right" }}>{formatCurrency(tax, "TRY", orgFormat)}</td>
+              </tr>
+            )}
+            {discount > 0 && (
+              <tr>
+                <td className="text-text-muted">{t("records.print.discount")}</td>
+                <td style={{ textAlign: "right" }}>{formatCurrency(discount, "TRY", orgFormat)}</td>
               </tr>
             )}
             {adjustment !== 0 && (

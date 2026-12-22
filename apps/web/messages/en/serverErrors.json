@@ -104,6 +104,10 @@
     "viewSortUnknown": "The view cannot be sorted by this field.",
     "viewSharingMissing": "Choose at least one user or role.",
     "foreignLineTax": "{tax} is not a tax of this product.",
-    "requiredField": "This field is required."
+    "requiredField": "This field is required.",
+    "invalidEmail": "Enter a valid e-mail address.",
+    "coordinateRange": "Enter a value between -{limit} and {limit}.",
+    "parentAccountLoop": "An account cannot be its own parent or the parent of its parent accounts.",
+    "duplicateProductName": "A product with this name already exists."
   }
 }

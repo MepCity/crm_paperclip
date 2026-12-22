@@ -14,8 +14,10 @@ vi.mock("@/lib/api/client/hooks", () => ({
 }));
 
 vi.mock("@/components/records/form/record-form-screen", () => ({
-  RecordFormScreen: (props: { config: { createPrefill?: Record<string, unknown> } }) => (
-    <div data-testid="record-form-screen">
+  RecordFormScreen: (props: {
+    config: { createPrefill?: Record<string, unknown>; paths: { cancel: string } };
+  }) => (
+    <div data-testid="record-form-screen" data-cancel={props.config.paths.cancel}>
       <span data-testid="prefill-account">
         {(props.config.createPrefill?.Account_Name as { name?: string })?.name ?? "none"}
       </span>
@@ -45,4 +47,22 @@ test("consumes session prefill and passes it to RecordFormScreen", () => {
   );
 
   expect(screen.getByTestId("prefill-account").textContent).toBe("Account 001");
+});
+
+test("a create opened from a record's card cancels back to that record", () => {
+  writeRecordCreatePrefill("test-org", {
+    module: "Deals",
+    fields: {},
+    returnTo: "/crm/test-org/tab/Leads/200000000000000005",
+  });
+  render(
+    <ModuleFormClient
+      orgSlug="test-org"
+      definition={dealsScreenDefinition}
+      currentUserId="user-1"
+    />,
+  );
+  expect(screen.getByTestId("record-form-screen").dataset.cancel).toBe(
+    "/crm/test-org/tab/Leads/200000000000000005",
+  );
 });
