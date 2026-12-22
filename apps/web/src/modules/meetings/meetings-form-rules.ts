@@ -2,6 +2,7 @@ import type { FieldValue, ModuleMetadata } from "@crm/core/records";
 import type { FormDefaultsContext, FormRules } from "@/components/records/form/form-model";
 import { addHours, nextFullHour } from "@/lib/records/datetime-parts";
 import { MEETING_PARTICIPANT_MODULES } from "@/lib/records/meeting-participants";
+import { reminderValue } from "@/lib/records/reminder-options";
 
 export const MEETINGS_FORM_TITLE_DEFAULT = "New Meeting";
 export const MEETINGS_FORM_VENUE_DEFAULT = "Client location";
@@ -29,8 +30,9 @@ export const MEETINGS_FORM_OMITTED_FIELDS = [
 
 /**
  * Provisional create defaults: From is the next whole hour, To is one hour later, the venue is the
- * reference dialog's initial one and the title is its generic initial text. Host comes from the
- * session through `rules.owner`.
+ * reference dialog's initial one and the title is its generic initial text. The host is reminded
+ * 15 minutes before, by pop-up because no mail account can send. Host comes from the session
+ * through `rules.owner`.
  */
 export function buildMeetingsFormDefaults(
   _metadata: ModuleMetadata | undefined,
@@ -43,6 +45,7 @@ export function buildMeetingsFormDefaults(
     All_day: false,
     Start_DateTime: start.toISOString(),
     End_DateTime: addHours(start, 1).toISOString(),
+    Remind_At: reminderValue("PT15M", "POPUP"),
   };
 }
 

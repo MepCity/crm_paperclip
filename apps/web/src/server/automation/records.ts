@@ -32,6 +32,7 @@ export function automationRecords(
   });
 }
 
+/** No `sendMail`: no mail account can send, so a reminder by email is recorded and pops up instead. */
 export const activityAutomation: ActivityAutomationDeps = {
   jobQueue,
   recordServiceFor: (ctx) =>

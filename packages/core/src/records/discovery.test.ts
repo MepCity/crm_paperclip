@@ -6,8 +6,9 @@ import { createFixtureRecordService } from "./fixture";
 import {
   automaticMaster,
   duplicateGroups,
+  globalSearchFields,
+  globalSearchMatcher,
   isDeferredMergeRejection,
-  matchesGlobalSearch,
   searchableText,
 } from "./fixture/discovery";
 import { fixtureModules } from "./fixture/registry";
@@ -41,11 +42,25 @@ describe("discovery helpers", () => {
       "multiselectpicklist",
     ])
       expect(
-        matchesGlobalSearch({ id: "test", fields: { Value: "Marker" } }, [field(type)], "marker"),
+        globalSearchMatcher(
+          globalSearchFields([field(type)]),
+          "marker",
+          searchableText,
+        )({
+          id: "test",
+          fields: { Value: "Marker" },
+        }),
       ).toBe(true);
     for (const type of ["boolean", "datetime", "date", "profileimage"])
       expect(
-        matchesGlobalSearch({ id: "test", fields: { Value: "Marker" } }, [field(type)], "marker"),
+        globalSearchMatcher(
+          globalSearchFields([field(type)]),
+          "marker",
+          searchableText,
+        )({
+          id: "test",
+          fields: { Value: "Marker" },
+        }),
       ).toBe(false);
     expect(searchableText(12345)).toBe("12345");
     expect(searchableText({ module: "Contacts", id: "opaque", name: "Display" })).toBe("Display");

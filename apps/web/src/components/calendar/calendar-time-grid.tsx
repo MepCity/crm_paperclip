@@ -30,8 +30,11 @@ export interface CalendarGridEventProps {
   onEventClick?: (event: CalendarEvent, target: HTMLElement) => void;
   /** A drag released an item somewhere else. The caller saves it, or refuses. */
   onMove?: (event: CalendarEvent, move: CalendarMove) => void;
-  /** A click or a drag over free time or days. */
-  onSelect?: (selection: CalendarSelection) => void;
+  /**
+   * A click or a drag over free time or days. `slot` is the pressed element when a single slot was
+   * clicked, not dragged over; it anchors a menu.
+   */
+  onSelect?: (selection: CalendarSelection, slot?: HTMLElement) => void;
   onDayClick?: (day: string) => void;
 }
 
@@ -55,7 +58,14 @@ export interface CalendarTimeGridProps extends CalendarGridEventProps {
 }
 
 type Action =
-  | { type: "select"; day: number; minute: number; toDay: number; toMinute: number }
+  | {
+      type: "select";
+      target: HTMLElement;
+      day: number;
+      minute: number;
+      toDay: number;
+      toMinute: number;
+    }
   | { type: "select-days"; day: number; toDay: number }
   | {
       type: "drag";
@@ -72,6 +82,12 @@ type Gesture = Action & { x: number; y: number; moved: boolean };
 const DAY_MINUTES = 1440;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const HALF_HOURS = Array.from({ length: 48 }, (_, index) => index * 30);
+
+/** The full hour a click at `minute` after midnight of `day` falls in. */
+function hourOf(day: string, minute: number): CalendarSelection {
+  const start = Math.floor(minute / CLICK_MINUTES) * CLICK_MINUTES;
+  return { allDay: false, start: wallAt(day, start), end: wallAt(day, start + CLICK_MINUTES) };
+}
 
 export function CalendarTimeGrid({
   date,
@@ -119,12 +135,7 @@ export function CalendarTimeGrid({
     const to = action.toDay * DAY_MINUTES + action.toMinute;
     const origin = days[0] ?? date;
     if (!moved || Math.abs(to - from) < SNAP_MINUTES) {
-      const start = Math.floor(from / 30) * 30;
-      onSelect?.({
-        allDay: false,
-        start: wallAt(origin, start),
-        end: wallAt(origin, start + CLICK_MINUTES),
-      });
+      onSelect?.(hourOf(origin, from), action.target);
       return;
     }
     const low = Math.floor(Math.min(from, to) / SNAP_MINUTES) * SNAP_MINUTES;
@@ -425,6 +436,7 @@ export function CalendarTimeGrid({
                         const start = at && at.day === dayIndex ? at.minute : minute;
                         pointer.start({
                           type: "select",
+                          target: event.currentTarget,
                           day: dayIndex,
                           minute: start,
                           toDay: dayIndex,
@@ -436,11 +448,7 @@ export function CalendarTimeGrid({
                       }}
                       onClick={(event) => {
                         if (event.detail !== 0) return;
-                        onSelect?.({
-                          allDay: false,
-                          start: slotTime(day, minute),
-                          end: wallAt(day, minute + CLICK_MINUTES),
-                        });
+                        onSelect?.(hourOf(day, minute), event.currentTarget);
                       }}
                     />
                   );

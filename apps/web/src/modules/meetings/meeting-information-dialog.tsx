@@ -165,8 +165,12 @@ export function MeetingInformationDialog({
     if (create.isPending || !validate()) return;
     setBanner(null);
     try {
+      // The short window does not show the default reminder, but the meeting gets it.
+      const stored = expanded
+        ? fields
+        : [...fields, ...extraFields.filter((field) => field.apiName === "Remind_At")];
       const saved = await create.mutateAsync({
-        ...formPayload(fields, initialFormValues(fields, values)),
+        ...formPayload(stored, initialFormValues(stored, values)),
       });
       onClose();
       if (onCreated) onCreated(saved.id);

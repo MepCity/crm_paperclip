@@ -5,7 +5,6 @@ import type { Criteria, FieldValue, ModuleApiName, RecordData } from "@crm/core/
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import {
@@ -29,7 +28,7 @@ import { NoteComposer, type NoteDraft } from "./note-composer";
 import { NoteContent } from "./note-content";
 import { NoteFormatToolbar } from "./note-format-toolbar";
 import { NoteLinkPopover } from "./note-link-popover";
-import { NoteList, type NoteListItem } from "./note-list";
+import { NoteList, type NoteListItem, type NoteScope } from "./note-list";
 import type { NoteSortOrder } from "./note-sort";
 
 const PAGE_SIZE = 100;
@@ -136,9 +135,9 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     () => views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id ?? null,
     [views.data],
   );
-  // An account can also list the notes of its contacts and deals.
-  const [showAll, setShowAll] = useState(false);
-  const rollUpFrom = parentModule === "Accounts" && showAll ? parentRecord.id : null;
+  // An account also lists the notes of its contacts and deals until the reader narrows it.
+  const [scope, setScope] = useState<NoteScope>("all");
+  const rollUpFrom = parentModule === "Accounts" && scope === "all" ? parentRecord.id : null;
   const contacts = useAccountChildren("Contacts", rollUpFrom);
   const deals = useAccountChildren("Deals", rollUpFrom);
   const parents = useMemo(
@@ -342,13 +341,11 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
             onLoaded={handlePageLoaded}
           />
         ))}
-      {parentModule === "Accounts" ? (
-        <Checkbox isSelected={showAll} onChange={setShowAll} label={copy("Show all Notes")} />
-      ) : null}
       <NoteList
         items={items}
         sort={sort}
         onSortChange={setSort}
+        scope={parentModule === "Accounts" ? { value: scope, onChange: setScope } : undefined}
         onEdit={(id) => {
           setError(null);
           setEditingId(id);

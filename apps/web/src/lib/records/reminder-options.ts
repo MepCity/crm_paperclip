@@ -16,26 +16,36 @@ export const REMINDER_OFFSETS = [
 
 export const REMINDER_CHANNELS = ["EMAIL", "POPUP", "EMAILANDPOPUP"] as const;
 
-/** Preserve channels and offsets from older records, including unfamiliar values. */
-function firstAlarm(value: FieldValue | undefined): { index: number; alarm: string } | null {
-  if (!Array.isArray(value)) return null;
-  for (const [index, entry] of value.entries()) {
-    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) continue;
+/** The stored alarms and where each stands; other entries of older records are left alone. */
+function alarms(value: FieldValue | undefined): { index: number; alarm: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return [];
     const alarm = (entry as Record<string, unknown>).ALARM;
-    if (typeof alarm === "string") return { index, alarm };
-  }
-  return null;
+    return typeof alarm === "string" ? [{ index, alarm }] : [];
+  });
 }
 
+export const reminderCount = (value: FieldValue | undefined): number => alarms(value).length;
+
+/**
+ * `previous` with its reminder number `position` set, added or (without an offset) taken out.
+ * Channels, offsets and other parameters of older records stay as they are.
+ */
 export function reminderValue(
   offsetId: string | null,
   channel = "EMAIL",
   previous?: FieldValue,
+  position = 0,
 ): FieldValue {
-  if (!offsetId) return null;
+  const entries = Array.isArray(previous) ? (previous as FieldValue[]) : [];
+  const existing = alarms(previous)[position];
+  if (!offsetId) {
+    const rest = entries.filter((_, index) => index !== existing?.index) as FieldValue;
+    return reminderCount(rest) > 0 ? rest : null;
+  }
   const trigger = offsetId === "PT0M" ? offsetId : `-${offsetId}`;
-  const existing = firstAlarm(previous);
-  if (existing && Array.isArray(previous)) {
+  if (existing) {
     let alarm = existing.alarm;
     for (const [key, next] of [
       ["ACTION", channel],
@@ -46,19 +56,20 @@ export function reminderValue(
         ? alarm.replace(pattern, (_, separator) => `${separator}${key}=${next}`)
         : `${alarm};${key}=${next}`;
     }
-    return previous.map((entry, index) =>
+    return entries.map((entry, index) =>
       index === existing.index ? { ...(entry as Record<string, FieldValue>), ALARM: alarm } : entry,
     ) as FieldValue;
   }
-  return [{ ALARM: `FREQ=NONE;ACTION=${channel};TRIGGER=${trigger}` }];
+  const added = { ALARM: `FREQ=NONE;ACTION=${channel};TRIGGER=${trigger}` };
+  return (reminderCount(previous) > 0 ? [...entries, added] : [added]) as FieldValue;
 }
 
-export function reminderOffsetOf(value: FieldValue | undefined): string | null {
-  const alarm = firstAlarm(value)?.alarm;
+export function reminderOffsetOf(value: FieldValue | undefined, position = 0): string | null {
+  const alarm = alarms(value)[position]?.alarm;
   return alarm?.match(/(?:^|;)TRIGGER=-?([^;]+)(?:;|$)/)?.[1] ?? null;
 }
 
-export function reminderChannelOf(value: FieldValue | undefined): string {
-  const alarm = firstAlarm(value)?.alarm;
+export function reminderChannelOf(value: FieldValue | undefined, position = 0): string {
+  const alarm = alarms(value)[position]?.alarm;
   return alarm?.match(/(?:^|;)ACTION=([^;]+)(?:;|$)/)?.[1] ?? "EMAIL";
 }

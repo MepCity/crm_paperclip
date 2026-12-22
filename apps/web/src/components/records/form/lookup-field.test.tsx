@@ -140,3 +140,18 @@ test("does not guess between two records with the same name", async () => {
   expect(await screen.findByText(/No matching record/)).toBeTruthy();
   expect(current).toBe("Marmara Cam");
 });
+
+test("suggests records typed without accents but never picks one by itself", async () => {
+  const user = userEvent.setup();
+  const { id } = await service.create("Accounts", { Account_Name: "Şahinöz Çelik" });
+  render(<Harness />);
+  await user.type(entry(), "sahinoz celik");
+  await screen.findByRole("option", { name: "Şahinöz Çelik" });
+  await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+  // "Sahinoz" and "Şahinöz" are different names; only a choice links the record.
+  expect(current).toBe("sahinoz celik");
+  await user.click(entry());
+  await user.keyboard("{End} ");
+  await user.click(await screen.findByRole("option", { name: "Şahinöz Çelik" }));
+  expect(current).toEqual({ module: "Accounts", id, name: "Şahinöz Çelik" });
+});

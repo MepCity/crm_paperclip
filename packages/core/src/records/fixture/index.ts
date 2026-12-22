@@ -95,9 +95,11 @@ import {
   automaticMaster,
   duplicateGroups,
   fieldValueKey,
+  globalSearchFields,
+  globalSearchMatcher,
   isDeferredMergeRejection,
-  matchesGlobalSearch,
   pointsAtGroupMember,
+  searchableText,
 } from "./discovery";
 import { type FixtureHistoryPermissions, fixtureHistoryReader } from "./history-read";
 import { fixtureHistoryStore } from "./history-store";
@@ -115,8 +117,8 @@ import { notesParentModules } from "./notes/metadata";
 import { openRecordStore, readyStore } from "./open-store";
 import {
   DEFAULT_LIST_SORT,
+  listSearchMatcher,
   matches,
-  matchesSearch,
   sortRecords,
   validateCriteria,
   withLineItemFilterFields,
@@ -1131,6 +1133,7 @@ export function createFixtureRecordService(
     >,
     applyView = true,
     now = clock(),
+    found?: (record: RecordData) => boolean,
   ) => {
     const bundle = bundleFor(module);
     const acc = await accessFor();
@@ -1200,9 +1203,13 @@ export function createFixtureRecordService(
     const runtimeCtx = { userId: ctx.userId, now, timeZone };
     const hiddenFields = acc?.hiddenFields(module);
     // A search that found records by a hidden value would tell what the value is.
-    const searchFields = bundle.searchFields.filter((name) => !hiddenFields?.has(name));
+    const searched = listSearchMatcher(
+      query.search,
+      bundle.searchFields.filter((name) => !hiddenFields?.has(name)),
+    );
     const storedRows = [...moduleStore(module).records.values()];
     bundle.orderRows?.(storedRows);
+    // The search runs before the read projection, which costs far more than the prepared keys.
     return storedRows
       .filter((record) => !acc || acc.visible(module, record.fields))
       .filter((record) => module !== "Notes" || noteParentVisible(record.fields))
@@ -1211,6 +1218,7 @@ export function createFixtureRecordService(
         (record) =>
           !systemFilters || matchesSystemFilters(module, record, systemFilters, systemEvents),
       )
+      .filter((record) => (!searched || searched(record)) && (!found || found(record)))
       .map((record) => resolveRead(module, record, now))
       .filter(
         (record) =>
@@ -1218,7 +1226,6 @@ export function createFixtureRecordService(
             options?.canReadRecord?.(module, record.id) !== false) &&
           (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
           (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
-          matchesSearch(record, query.search, searchFields) &&
           (!relatedRows || relatedRows(record.id)) &&
           (!campaignMembers || campaignMembers.has(record.id)) &&
           (!query.activityFilter ||
@@ -2389,15 +2396,28 @@ export function createFixtureRecordService(
             fields: [errorText("knownFields", "Choose known field API names.")],
           });
         const fieldMap = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
-        const rows = sortRecords(
-          (await matching(module, { viewId: "", filters: query.filters }, false)).filter((record) =>
-            matchesGlobalSearch(
-              record,
-              bundle.metadata.fields,
-              query.text.trim(),
-              query.scope === "nameOrTags" ? bundle.displayNameField : undefined,
-            ),
+        const targets = referenceModules();
+        const now = clock();
+        const { readRecord } = bundle;
+        const found = globalSearchMatcher(
+          globalSearchFields(
+            bundle.metadata.fields,
+            query.scope === "nameOrTags" ? bundle.displayNameField : undefined,
+            acc?.hiddenFields(module),
           ),
+          query.text,
+          (value, field) => {
+            if (!isJsonObject(value) || typeof value.module !== "string") return "";
+            const id = String(value.id);
+            if (hiddenTarget(value.module, id, field.apiName)) return "";
+            const target = targets.get(value.module);
+            if (!target || field.dataType !== "lookup") return searchableText(value);
+            return searchableText(target.getRecord(id)?.fields[target.displayNameField]);
+          },
+          readRecord && ((record) => readRecord(record, now)),
+        );
+        const rows = sortRecords(
+          await matching(module, { viewId: "", filters: query.filters }, false, now, found),
           query.sort ?? DEFAULT_LIST_SORT,
           fieldMap,
         );

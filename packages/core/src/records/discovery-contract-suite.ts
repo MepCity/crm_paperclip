@@ -21,7 +21,7 @@ export function describeDiscoveryContract(label: string, factory: Factory) {
   });
   const make = () => factory(context());
   describe(`${label} search and duplicate contract`, () => {
-    it("rule 1: trims edges, requires three characters and preserves internal spaces", async () => {
+    it("rule 1: trims edges, requires three characters and ignores the spacing of the words", async () => {
       const service = make();
       const record = await service.create("Contacts", { Last_Name: "Space  Sample" });
       for (const text of ["", "  ab  "])
@@ -29,7 +29,49 @@ export function describeDiscoveryContract(label: string, factory: Factory) {
       expect(
         (await service.search({ text: "  space  sample  " }))[0]?.records.map((row) => row.id),
       ).toContain(record.id);
-      expect(await service.search({ text: "space sample" })).toEqual([]);
+      expect((await service.search({ text: "space sample" }))[0]?.records).toHaveLength(1);
+    });
+    it("rule 2: ignores accents both ways and finds every typed word at a word start", async () => {
+      const service = make();
+      const ids = async (text: string) =>
+        (await service.search({ text, modules: ["Contacts"] })).flatMap((group) =>
+          group.records.map((row) => row.id),
+        );
+      const accented = await service.create("Contacts", {
+        First_Name: "Işıl",
+        Last_Name: "Kırçıl Şahinöz",
+        Department: "Üretim",
+        Email: "satis@ornek.example",
+      });
+      const plain = await service.create("Contacts", { Last_Name: "Sahinoz" });
+      for (const text of ["şahinöz", "sahinoz", "ŞAHİN", "SAHIN"])
+        expect((await ids(text)).sort()).toEqual([accented.id, plain.id].sort());
+      // Words may stand apart, in any order and in different fields; each one has to be there.
+      for (const text of ["sahinoz isil", "uretim kircil", "Kırçıl, Işıl", "ornek", "satis@ornek"])
+        expect(await ids(text)).toEqual([accented.id]);
+      for (const text of ["ahinoz", "ircil", "sahinoz ankara", "kircilsahinoz"])
+        expect(await ids(text)).toEqual([]);
+    });
+    it("rule 2: follows changes of the record and of the records it points at", async () => {
+      const service = make();
+      const target = await service.create("Contacts", { Last_Name: "Öncekimüdür" });
+      const record = await service.create("Contacts", {
+        Last_Name: "Çalışan",
+        Reporting_To: { module: "Contacts", id: target.id },
+      });
+      const ids = async (text: string) =>
+        (await service.search({ text, modules: ["Contacts"] })).flatMap((group) =>
+          group.records.map((row) => row.id),
+        );
+      expect(await ids("calisan oncekimudur")).toEqual([record.id]);
+      await service.update("Contacts", target.id, { Last_Name: "Yenimüdür" });
+      expect(await ids("oncekimudur")).toEqual([]);
+      expect(await ids("calisan yenimudur")).toEqual([record.id]);
+      await service.update("Contacts", record.id, { Last_Name: "Ayrılan" });
+      expect(await ids("calisan")).toEqual([]);
+      expect(await ids("ayrilan")).toEqual([record.id]);
+      await service.delete("Contacts", [record.id]);
+      expect(await ids("ayrilan")).toEqual([]);
     });
     it("rules 2–3: searches supported values and lookup names; name scope excludes other fields", async () => {
       const service = make();

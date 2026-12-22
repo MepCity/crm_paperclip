@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { compareText, containsText, foldCase, sameText } from ".";
+import {
+  compareText,
+  containsText,
+  findsText,
+  foldCase,
+  hasWordStart,
+  sameText,
+  searchKey,
+  searchTerms,
+} from ".";
 
 describe("shared text comparison", () => {
   it.each([
@@ -39,5 +48,40 @@ describe("shared text comparison", () => {
       "Zebra",
     ]);
     expect(compareText("ALPHA", "alpha")).toBe(0);
+  });
+});
+
+describe("finding text", () => {
+  it.each([
+    ["Şahin", "sahin"],
+    ["ÇÖĞÜŞ", "cogus"],
+    ["Işıl İĞDE", "isil igde"],
+    ["S\u0327ahin", "sahin"],
+    ["Café", "cafe"],
+  ])("gives %s the key %s", (value, key) => {
+    expect(searchKey(value)).toBe(key);
+    expect(findsText(`x ${value} y`, key)).toBe(true);
+    expect(findsText(`x ${key} y`, value)).toBe(true);
+  });
+
+  it("leaves equality accent sensitive", () => {
+    expect(findsText("Şahin", "Sahin")).toBe(true);
+    expect(sameText("Şahin", "Sahin")).toBe(false);
+    expect(containsText("Şahin", "Sahin")).toBe(false);
+  });
+
+  it("matches at the beginning of a word only", () => {
+    const key = searchKey("Ahmet Yılmaz <info@mail.com> +90 555");
+    for (const term of ["ahm", "yil", "mail.com", "info@", "+90", "555"])
+      expect(hasWordStart(key, term)).toBe(true);
+    for (const term of ["hmet", "ilmaz", "nfo", "55 ", "lmaz"])
+      expect(hasWordStart(key, term)).toBe(false);
+    // A later word start counts even after a hit inside a word.
+    expect(hasWordStart("banana ana", "ana")).toBe(true);
+  });
+
+  it("splits typed text into words without the punctuation around them", () => {
+    expect(searchTerms("  Yılmaz,  (Ahmet) yilmaz ")).toEqual(["yilmaz", "ahmet"]);
+    expect(searchTerms(",,,")).toEqual([",,,"]);
   });
 });

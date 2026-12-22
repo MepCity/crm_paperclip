@@ -369,12 +369,18 @@
     "P1D": "1 gün önce",
     "P2D": "2 gün önce",
     "none": "Hiçbiri",
+    "numbered": "{label} {number}",
     "channel": "Bildirim kanalı",
     "channels": {
       "EMAIL": "E-posta",
       "POPUP": "Açılır bildirim",
       "EMAILANDPOPUP": "E-posta ve açılır bildirim"
     }
+  },
+  "noteScope": {
+    "label": "Gösterilecek notlar",
+    "all": "Tüm Modüller",
+    "accounts": "Yalnızca Firmalar"
   },
   "utilities": {
     "addANote": "Bir not ekleyin",
@@ -502,8 +508,7 @@
     "editMemberStatus": "Üye Durumunu Düzenle",
     "memberStatus": "Üye Durumu",
     "removeCampaign": "Kampanyayı Kaldır",
-    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?",
-    "showAllNotes": "Tüm Notları göster"
+    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?"
   },
   "transfer": {
     "recordId": "Kayıt Id",
@@ -706,6 +711,7 @@
     "detailsCounts": "Sayılar"
   },
   "reminder": {
+    "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",
     "when": "Hatırlat",
     "time": "Saat",
     "repeat": "Hatırlatmayı yinele",

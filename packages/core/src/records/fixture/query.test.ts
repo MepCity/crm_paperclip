@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "../../errors";
 import type { Comparator, Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
 import { dealsMetadata } from "./deals/metadata";
-import { duplicateGroups, matchesGlobalSearch } from "./discovery";
+import { duplicateGroups, globalSearchMatcher, searchableText } from "./discovery";
 import { leadsMetadata } from "./metadata";
-import { matches, matchesSearch, sortRecords, validateCriteria } from "./query";
+import { listSearchMatcher, matches, sortRecords, validateCriteria } from "./query";
 
 const runtime = { now: new Date("2026-01-05T12:00:00.000Z"), userId: "test-owner" };
 const record = (field: string, value: FieldValue): RecordData => ({
@@ -178,13 +178,29 @@ describe("Turkish and English text rules", () => {
       expect(
         matches(row, { field: "City", comparator: "not_contains", value: query }, runtime),
       ).toBe(false);
-      expect(matchesSearch(row, query, ["City"])).toBe(true);
-      expect(matchesGlobalSearch(row, city, query)).toBe(true);
+      expect(listSearchMatcher(query, ["City"])?.(row)).toBe(true);
+      expect(globalSearchMatcher(city, query, searchableText)(row)).toBe(true);
       const twin = { id: "2", fields: { City: query } };
       expect(duplicateGroups([row, twin], ["City"], city, new Set())).toHaveLength(1);
     }
     for (const other of cities.filter((name) => name !== stored))
-      expect(matchesSearch(row, other, ["City"])).toBe(false);
+      expect(listSearchMatcher(other, ["City"])?.(row)).toBe(false);
+  });
+
+  it("finds without accents but filters, compares and groups duplicates with them", () => {
+    const row = record("City", "Şahinbey");
+    const city = leadsMetadata.fields.filter((field) => field.apiName === "City");
+    for (const query of ["sahin", "ŞAHİN", "SAHIN"]) {
+      expect(listSearchMatcher(query, ["City"])?.(row)).toBe(true);
+      expect(globalSearchMatcher(city, query, searchableText)(row)).toBe(true);
+    }
+    for (const comparator of ["contains", "starts_with"] as const)
+      expect(matches(row, { field: "City", comparator, value: "sahin" }, runtime)).toBe(false);
+    expect(matches(row, { field: "City", comparator: "equal", value: "sahinbey" }, runtime)).toBe(
+      false,
+    );
+    const twin = { id: "2", fields: { City: "Sahinbey" } };
+    expect(duplicateGroups([row, twin], ["City"], city, new Set())).toEqual([]);
   });
 
   it("sorts by the Turkish alphabet and keeps empty values last", () => {

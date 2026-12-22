@@ -1,8 +1,10 @@
 import { schema } from "@crm/db";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
+import { InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
 import { runDueJobs } from "../jobs/testing";
+import { createMailJobCatalog } from "../mail/outbox";
+import { createInMemoryMailRepository } from "../mail/repository";
 import { NotificationService } from "../notifications";
 import type { FieldValue, RecordService } from "../records";
 import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
@@ -16,6 +18,7 @@ import {
   createReminderHandler,
   createSeriesHandler,
   deleteFromHere,
+  outboxReminderMail,
   reconcileActivities,
   seriesInfo,
 } from "./index";
@@ -152,6 +155,74 @@ describe("activity automation", () => {
           .where(eq(schema.activityReminders.organizationId, ctx.orgId)),
       );
       expect(row).toMatchObject({ emailOutcome: "not_sent", reason: "no_mail_account" });
+    });
+
+    it("puts an email reminder in the outbox of an owner with a mailbox, without a pop-up", async () => {
+      const repository = createInMemoryMailRepository();
+      await repository.createMailbox({
+        organizationId: ctx.orgId,
+        id: "box",
+        ownerUserId: ctx.userId,
+        provider: "google",
+        status: "connected",
+        credentialRef: "ref",
+        lastSyncAt: null,
+        lastError: null,
+      });
+      const mailing = {
+        ...deps,
+        sendMail: outboxReminderMail({
+          repository,
+          queue: new InMemoryJobQueue(createMailJobCatalog()),
+          sender: { send: async () => ({ status: "unknown" as const }) },
+          recordAddressLookup: { findByAddress: async () => [] },
+          canReadRecord: () => true,
+        }),
+      };
+      handlers = [createReminderHandler(mailing), createSeriesHandler(mailing)];
+      const other = await addTestMember(ctx, "member");
+      const byMail = { ALARM: "FREQ=NONE;ACTION=EMAIL;TRIGGER=-P1D;TIME=09:00" };
+      await task({ Remind_At: byMail });
+      await task({ Subject: "No mailbox", Owner: other.ctx.userId, Remind_At: byMail });
+      at("2026-12-09T06:00:00.000Z");
+      await run();
+      await run();
+      const { outbox, messages } = await repository.read(ctx.orgId);
+      expect(outbox).toMatchObject([{ mailboxId: "box", status: "queued" }]);
+      expect(messages).toMatchObject([{ subject: "Write offer" }]);
+      expect(messages[0]?.to).toEqual(messages[0]?.from);
+      expect(await inbox()).toEqual([]);
+      // Without a mailbox of their own the owner gets the pop-up, which says so.
+      expect(await inbox(other.ctx.userId)).toMatchObject([
+        { subject: { title: "No mailbox", emailNotSent: true } },
+      ]);
+    });
+
+    it("delivers both reminders of a meeting, each at its own time", async () => {
+      const own = async () =>
+        (await inbox()).filter((item) => item.subject.title === "Two reminders").length;
+      const meeting = await records.create("Events", {
+        Event_Title: "Two reminders",
+        Meeting_Venue__s: "Client location",
+        Owner: ctx.userId,
+        Start_DateTime: "2026-12-05T10:00:00.000Z",
+        End_DateTime: "2026-12-05T11:00:00.000Z",
+        Remind_At: [
+          { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" },
+          { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D" },
+        ],
+      });
+      at("2026-12-04T10:00:00.000Z");
+      await run();
+      expect(await own()).toBe(1);
+      // Taking the delivered one out moves nothing: the other still comes once.
+      await records.update("Events", meeting.id, {
+        Remind_At: [{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" }],
+      });
+      at("2026-12-05T09:45:00.000Z");
+      await run();
+      await run();
+      expect(await own()).toBe(2);
     });
 
     it("delivers a reminder missed during downtime once, and repeats go on from now", async () => {
