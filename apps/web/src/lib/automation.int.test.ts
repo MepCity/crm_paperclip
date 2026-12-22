@@ -125,6 +125,18 @@ describe("automation on every way in", () => {
     });
   });
 
+  // research/specs/automation-rules.md, from the reference's help articles D2 and D3.
+  it('leaves hand-made records alone: "Rules apply to imported, webform and API records rather than ordinary manual creation"', async () => {
+    const { ctx, workflow } = await setup();
+    await workflow();
+    const { fields } = await getRecordService(ctx).create("Leads", {
+      Last_Name: "Manual",
+      Company: "Mep",
+      Owner: ctx.userId,
+    });
+    expect(fields.Owner).toBe(ctx.userId);
+  });
+
   it("assigns and works on what a public web form brings in", async () => {
     const { ctx, people, workflow, assignment } = await setup();
     const rule = await workflow();

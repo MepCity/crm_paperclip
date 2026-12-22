@@ -1374,7 +1374,7 @@
     },
     "jobs": {
       "title": "Scheduled work",
-      "description": "Cadence steps, journey delays, reminders and repeating activities waiting for their time, and those that failed.",
+      "description": "Cadence steps, journey delays, rules, reminders and repeating activities waiting for their time, and those that failed.",
       "waiting": "Waiting",
       "running": "Running",
       "failed": "Failed",
@@ -1390,6 +1390,8 @@
         "journey_action": "Journey action",
         "activity_reminder": "Reminder",
         "activity_series": "Repeating activity",
+        "automation_run": "Scheduled actions of a rule",
+        "automation_date": "Date rule",
         "other": "Other"
       },
       "errors": {

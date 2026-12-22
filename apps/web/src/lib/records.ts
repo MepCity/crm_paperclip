@@ -45,7 +45,7 @@ export function recordWriteObserver(
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
     getApprovals().writeObserver(ctx, decided),
-    getJourneys().writeObserver(ctx),
+    getJourneys().writeObserver(ctx, origin),
     portalContactDeleteObserver(ctx),
     automation,
     getCadences().writeObserver(ctx),

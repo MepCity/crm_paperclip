@@ -1,4 +1,4 @@
-import { getDb, listMembers, systemOrgContext } from "@crm/core";
+import { listMembers, systemOrgContext } from "@crm/core";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import {
   AutomationEngine,
@@ -11,8 +11,8 @@ import type { OrgContext, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
 import type { WebformAutomation } from "@crm/core/webforms";
-import { schema } from "@crm/db";
 
+import { jobQueue } from "@/server/automation/queue";
 import { activityAutomation } from "@/server/automation/records";
 import { getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
@@ -37,7 +37,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
       ? {
           writeObserver: combineWriteObservers(
             { ...approvals.writeObserver(ctx, rule.decided), assertEditable: lock },
-            getJourneys().writeObserver(ctx),
+            getJourneys().writeObserver(ctx, rule.observer.origin),
             getCadences().writeObserver(ctx),
             activityWriteObserver(ctx, activityAutomation),
             rule.observer,
@@ -60,12 +60,11 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
 /** Route handlers and the start-up hook load separate module copies; they share one engine. */
 const shared = globalThis as {
   __crmAutomation?: { engine: AutomationEngine; rules: AutomationRules };
-  __crmAutomationClock?: ReturnType<typeof setInterval>;
 };
 
 function automation() {
   if (!shared.__crmAutomation) {
-    const engine = new AutomationEngine({ records: ruleRecords });
+    const engine = new AutomationEngine({ records: ruleRecords, jobQueue });
     shared.__crmAutomation = {
       engine,
       rules: new AutomationRules({
@@ -104,29 +103,3 @@ export const webformAutomation: WebformAutomation = {
   observer: (ctx, userId, defer) =>
     getAutomation().observer(ctx, { defer, origin: rulesOnlyOrigin({ userId }) }),
 };
-
-const TICK_MS = 10_000;
-
-/** Runs time-based rules and what a stopped server left unfinished, for every organization. */
-export function startAutomationClock(): void {
-  if (shared.__crmAutomationClock) return;
-  let busy = false;
-  const round = async () => {
-    if (busy) return;
-    busy = true;
-    try {
-      for (const { id } of await getDb()
-        .select({ id: schema.organizations.id })
-        .from(schema.organizations))
-        await getAutomation()
-          .tick(id)
-          .catch((error) => console.error("Automation clock failed", error));
-    } catch (error) {
-      console.error("Automation clock failed", error);
-    } finally {
-      busy = false;
-    }
-  };
-  shared.__crmAutomationClock = setInterval(() => void round(), TICK_MS);
-  shared.__crmAutomationClock.unref();
-}

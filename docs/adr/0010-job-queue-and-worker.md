@@ -275,8 +275,8 @@ separate and the ADR stays Proposed until an explicit architectural decision.
 ## Implementation
 
 The job table is live (migration `0022_jobs.sql`, adapter `packages/core/src/jobs/postgres.ts`).
-It carries cadence steps, journey delays and deadlines, activity reminders and repeating
-activities. Differences from the proposal above:
+It carries cadence steps, journey delays and deadlines, activity reminders, repeating
+activities, and scheduled actions and date rules of workflow rules (migration 0034). Differences from the proposal above:
 
 - **Placement.** The worker runs inside the web server process, started by
   `apps/web/src/instrumentation.ts` for `pnpm dev` and for the production start alike.

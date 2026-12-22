@@ -2,7 +2,7 @@ import { createDb, type Database, poolSettingsFromEnv } from "@crm/db";
 import { sql } from "drizzle-orm";
 import { parseEnv } from "../env";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
-import { outsideOrg } from "../tenancy";
+import { joinOrgTransaction, outsideOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 
 let shared: Database | undefined;
@@ -25,12 +25,15 @@ export function organizationZone(orgId: string): Promise<string> {
   });
 }
 
-/** A short transaction of its own in one organization. `work` must not wait for a record write. */
+/**
+ * A short transaction of its own in one organization, which jobs put on the queue inside `work`
+ * join. `work` must not wait for a record write.
+ */
 export function automationTx<T>(orgId: string, work: (tx: Transaction) => Promise<T>): Promise<T> {
   return outsideOrg(() =>
     automationDb().transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
-      return work(tx);
+      return joinOrgTransaction(tx, orgId, work);
     }),
   );
 }

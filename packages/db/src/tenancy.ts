@@ -109,7 +109,6 @@ export const automationTableContracts: readonly TableContract[] = [
   { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
-  { name: "automation_timers", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Durable job queue (ADR 0010); claims cross organizations only through its three functions. */
