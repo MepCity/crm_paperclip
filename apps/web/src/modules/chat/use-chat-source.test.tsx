@@ -106,6 +106,36 @@ describe("useChatSource sync loop", () => {
     expect(api.sync).toHaveBeenCalledTimes(4);
   });
 
+  test("an open mentions list receives a message that arrives later", async () => {
+    const rows: ChatMessageWire[] = [];
+    const incoming: ChatMessageWire[] = [];
+    const mentions = vi.fn(async () => [...rows]);
+    const api = fakeApi({
+      mentions,
+      sync: vi.fn(async () => emptySync({ messages: incoming.splice(0) })),
+    });
+    const { result } = setup(api);
+    await flush();
+    await act(async () => {
+      result.current.setPanelOpen(true);
+      await result.current.loadMentions();
+    });
+    expect(result.current.mentions).toHaveLength(0);
+    // Quiet syncs do not ask again.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_OPEN_MS);
+    });
+    expect(mentions).toHaveBeenCalledTimes(1);
+
+    const message = { ...wireMessage(1, "@Self look"), mentions: [SELF] };
+    rows.push(message);
+    incoming.push(message);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_OPEN_MS);
+    });
+    expect(result.current.mentions.map((m) => m.body)).toEqual(["@Self look"]);
+  });
+
   test("passes the cursor on and merges changes into the snapshot", async () => {
     const sync = vi
       .fn<ChatApi["sync"]>()
