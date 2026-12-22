@@ -1,12 +1,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { closeDb, createDb } from "@crm/db";
 import { ensureDatabase, type LocalPostgres, startLocalPostgres } from "@crm/db/local-postgres";
 import { runMigrations, runOwnerMigrations } from "@crm/db/migrate";
 import { isPortFree, pickFreePort } from "@crm/db/ports";
-import { provisionRuntimeRoles } from "@crm/db/runtime-roles";
+import { provisionRuntimeRoles, setLocalAppPassword } from "@crm/db/runtime-roles";
 import {
   registerSignalShutdown,
   startWithSignalShutdown,
@@ -18,6 +18,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const webDir = `${root}apps/web`;
 const envFile = `${root}.env.local`;
 const dataDir = `${root}.data/postgres`;
+const appPasswordFile = `${root}.data/crm-app-password`;
 const DATABASE_NAME = "crm";
 const DEFAULT_PORT = 3000;
 
@@ -33,6 +34,29 @@ function ensureEnvFile(): void {
     { mode: 0o600 },
   );
   console.log("dev: created .env.local");
+}
+
+/**
+ * The restricted connection of the CRM stores. An explicit value always wins. Only the embedded
+ * cluster gets a login of its own; its password is kept so parallel starts agree on it.
+ */
+async function crmDatabaseUrl(postgres: LocalPostgres | undefined): Promise<string> {
+  if (process.env.CRM_DATABASE_URL) return process.env.CRM_DATABASE_URL;
+  if (!postgres)
+    throw new Error(
+      "CRM_DATABASE_URL is required together with DATABASE_URL: CRM records are never kept in memory only (see .env.example)",
+    );
+  try {
+    writeFileSync(appPasswordFile, randomBytes(32).toString("hex"), { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  }
+  const password = readFileSync(appPasswordFile, "utf8").trim();
+  await setLocalAppPassword(postgres.urlFor("postgres"), password);
+  const url = new URL(postgres.urlFor(DATABASE_NAME));
+  url.username = "crm_app";
+  url.password = password;
+  return url.toString();
 }
 
 async function pickAppPort(): Promise<number> {
@@ -96,6 +120,8 @@ async function main(): Promise<number> {
       : await runMigrations(databaseUrl);
     console.log(`dev: migrations applied: ${applied.length}, already applied: ${skipped.length}`);
 
+    const crmUrl = await crmDatabaseUrl(postgres);
+
     const port = await pickAppPort();
     const appUrl = `http://127.0.0.1:${port}`;
     const db = createDb(databaseUrl);
@@ -114,6 +140,7 @@ async function main(): Promise<number> {
       env: {
         ...process.env,
         DATABASE_URL: databaseUrl,
+        CRM_DATABASE_URL: crmUrl,
         APP_URL: appUrl,
         PATH: `${webDir}/node_modules/.bin:${root}node_modules/.bin:${process.env.PATH}`,
       },

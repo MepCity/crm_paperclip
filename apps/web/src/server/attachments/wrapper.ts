@@ -7,7 +7,7 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
-import { createFixtureAttachmentLifecycle } from "@crm/core/records/fixture";
+import { createFixtureAttachmentLifecycle, openRecordStore } from "@crm/core/records/fixture";
 import { assertRoutePermission } from "@/lib/access/route-permission";
 import { encodeError } from "@/lib/api/wire/errors";
 import { getRecordService } from "@/lib/records";
@@ -48,6 +48,8 @@ export function attachmentRoute() {
         },
         { params: params as unknown as Record<string, string>, method },
       );
+      // The lifecycle answers synchronously, so the store must be open before it is built.
+      await openRecordStore(ctx);
       return await handleAttachmentRequest(
         {
           ctx,
