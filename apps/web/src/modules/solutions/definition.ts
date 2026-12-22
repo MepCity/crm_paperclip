@@ -1,4 +1,5 @@
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
@@ -63,7 +64,7 @@ export const solutionsScreenDefinition: ModuleScreenDefinition = {
       sources: ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeAccountsEventKind,
       upcomingAutomatedActions: {
-        label: "Show Upcoming Automated Actions",
+        label: english.records.chrome.upcomingActions,
         laterModule: "M12",
       },
     },

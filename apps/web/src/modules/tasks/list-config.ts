@@ -1,4 +1,5 @@
 import type { ModuleListScreenConfig } from "@/components/records/list/module-list-screen";
+import { english } from "@/i18n/catalogs";
 import {
   moduleCreatePath,
   moduleListCustomPath,
@@ -49,12 +50,17 @@ export const tasksListPageConfig: ModuleListScreenConfig = {
   badgeColumn: false,
   inventory: {
     actions: [
-      { id: "mass-transfer", label: "Mass Transfer" },
-      { id: "mass-delete", label: "Mass Delete" },
-      { id: "mass-update", label: "Mass Update" },
-      { id: "tags", label: "Manage Tags" },
-      { id: "export", label: "Export Tasks" },
-      { id: "print", label: "Print View", submenuIndicator: true, separatorBefore: true },
+      { id: "mass-transfer", label: english.records.chrome.massTransfer },
+      { id: "mass-delete", label: english.records.actions.massDelete },
+      { id: "mass-update", label: english.records.actions.massUpdate },
+      { id: "tags", label: english.records.actions.manageTags },
+      { id: "export", label: english.records.transfer.exportItem.Tasks },
+      {
+        id: "print",
+        label: english.records.chrome.printView,
+        submenuIndicator: true,
+        separatorBefore: true,
+      },
     ],
   },
   paths: {

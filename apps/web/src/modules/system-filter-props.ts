@@ -1,5 +1,6 @@
 import type { RecordActionKind } from "@crm/core/records";
 import type { FilterItem } from "@/components/records/list/filter-panel";
+import { english } from "@/i18n/catalogs";
 
 type SystemProps = Pick<FilterItem, "systemEditor" | "systemOptions">;
 
@@ -17,13 +18,15 @@ const attachmentParents = [...activityParents, "Campaigns", "Tasks", "Events"];
 /** Related lists the module registers, as offered by Related Records Action. */
 function relatedModules(module: string) {
   return [
-    { id: "Notes", label: "Notes" },
-    ...(attachmentParents.includes(module) ? [{ id: "Attachments", label: "Attachments" }] : []),
+    { id: "Notes", label: english.metadata.relatedLists.notes },
+    ...(attachmentParents.includes(module)
+      ? [{ id: "Attachments", label: english.metadata.relatedLists.attachments }]
+      : []),
     ...(activityParents.includes(module)
       ? [
-          { id: "Tasks", label: "Tasks" },
-          { id: "Events", label: "Meetings" },
-          { id: "Calls", label: "Calls" },
+          { id: "Tasks", label: english.metadata.modules.Tasks.plural },
+          { id: "Events", label: english.metadata.modules.Events.plural },
+          { id: "Calls", label: english.metadata.modules.Calls.plural },
         ]
       : []),
   ];

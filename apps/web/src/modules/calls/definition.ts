@@ -1,8 +1,10 @@
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { isAccountInlineEditable } from "../accounts/accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "../accounts/accounts-last-update";
 import { ActivitySidePanel } from "../activity-detail";
 import { activityRelatedLists } from "../activity-related-lists";
+import { documentLanguageText } from "../document-language-text";
 import type { ModuleScreenDefinition } from "../types";
 import { buildCallsBusinessCardFields, buildCallsDetailSections } from "./calls-detail-sections";
 import {
@@ -60,24 +62,24 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
         ? [
             {
               id: "reschedule-call",
-              label: "Reschedule Call",
+              label: documentLanguageText("work.calls.reschedule"),
               variant: "primary" as const,
               href: `${editHref}?intent=reschedule`,
-              splitLabel: "Reschedule options",
+              splitLabel: documentLanguageText("work.calls.rescheduleOptions"),
               splitMenu: [
                 {
                   id: "mark-as-completed",
-                  label: "Mark as Completed",
+                  label: documentLanguageText("work.calls.markCompleted"),
                   onAction: () => navigate(`${editHref}?intent=complete`),
                 },
                 {
                   id: "cancel-call",
-                  label: "Cancel Call",
+                  label: documentLanguageText("work.calls.cancel"),
                   onAction: () =>
                     confirm({
-                      title: CALLS_CANCEL_CONFIRM_TITLE,
-                      message: CALLS_CANCEL_CONFIRM_MESSAGE,
-                      confirmLabel: "Cancel Call",
+                      title: documentLanguageText("work.calls.cancel"),
+                      message: documentLanguageText("work.calls.cancelConfirmMessage"),
+                      confirmLabel: documentLanguageText("work.calls.cancel"),
                       onConfirm: () => save({ Outgoing_Call_Status: CALLS_FORM_CANCELLED_STATUS }),
                     }),
                 },
@@ -104,7 +106,7 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
       modules: CALLS_TIMELINE_MODULE_OPTIONS,
       sources: CALLS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeCallsEventKind,
-      upcomingAutomatedActions: { label: "Upcoming Automated Actions", laterModule: "M11" },
+      upcomingAutomatedActions: { label: english.work.labels.upcomingActions, laterModule: "M11" },
     },
   },
 };

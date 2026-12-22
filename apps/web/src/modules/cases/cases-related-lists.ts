@@ -4,6 +4,7 @@ import {
   WebformUsageCardBody,
 } from "@/components/records/webforms/webform-usage-card-body";
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
@@ -23,8 +24,8 @@ import type {
 export const casesRelatedListRail: RelatedListRailChromeDefinition = {
   organizeAriaLabel: "Organize Cases Details",
   linksGroup: {
-    title: "Links",
-    addLink: { id: "add-link", label: "Add Link", moduleKey: "M11" },
+    title: english.metadata.relatedLists.links,
+    addLink: { id: "add-link", label: english.metadata.relatedLists.addLink, moduleKey: "M11" },
   },
 };
 
@@ -37,14 +38,14 @@ function activityColumns(
       id: `${prefix}-tasks`,
       title: `${word} Tasks`,
       count: 0,
-      emptyText: "No records found",
+      emptyText: english.records.chrome.noRecords,
       icon: Icons.check,
     },
     {
       id: `${prefix}-meetings`,
       title: `${word} Meetings`,
       count: 0,
-      emptyText: "No records found",
+      emptyText: english.records.chrome.noRecords,
       icon: Icons.calendar,
     },
   ];
@@ -52,17 +53,22 @@ function activityColumns(
 
 function viewControls(suffix: "open" | "closed") {
   return [
-    { id: `column-view-${suffix}`, label: "Column View", type: "select", moduleKey: "M5" },
+    {
+      id: `column-view-${suffix}`,
+      label: english.records.chrome.columnView,
+      type: "select",
+      moduleKey: "M5",
+    },
     {
       id: `table-plus-${suffix}`,
-      label: "Customize",
+      label: english.work.labels.customize,
       type: "icon-button",
       moduleKey: "M11",
       icon: Icons.tablePlus,
     },
     {
       id: `expand-${suffix}`,
-      label: "Expand",
+      label: english.work.labels.expand,
       type: "icon-button",
       moduleKey: "M5",
       icon: Icons.diagonalExpand,
@@ -73,41 +79,48 @@ function viewControls(suffix: "open" | "closed") {
 export const casesRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "connected-records",
-    title: "Connected Records",
+    title: english.metadata.relatedLists.connectedRecords,
     moduleKey: "P3",
     order: 1,
     targetId: "related-list-connected-records",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "notes",
     renderBody: notesCardBody("Cases"),
-    title: "Notes",
+    title: english.metadata.relatedLists.notes,
     moduleKey: "M2",
     order: 2,
     targetId: "related-list-notes",
-    railAction: { id: "notes-add", label: "Add", onAction: openNotesComposer },
-    emptyStateText: "No records found",
+    railAction: { id: "notes-add", label: english.common.actions.add, onAction: openNotesComposer },
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "attachments",
     renderCard: attachmentsCard("Cases"),
-    title: "Attachments",
+    title: english.metadata.relatedLists.attachments,
     moduleKey: "M8",
     order: 4,
     targetId: "related-list-attachments",
-    upperControls: [{ id: "attach", label: "Attach", type: "split-button" }],
-    emptyStateText: "No Attachment",
+    upperControls: [
+      { id: "attach", label: english.records.attachments.attach, type: "split-button" },
+    ],
+    emptyStateText: english.records.chrome.noAttachment,
   },
   {
     id: "open-activities",
     renderBody: parentActivitiesBody("Cases", "open"),
-    title: "Open Activities",
+    title: english.metadata.relatedLists.openActivities,
     moduleKey: "M5",
     order: 6,
     targetId: "related-list-open-activities",
     upperControls: [
-      { id: "add-new", label: "Add New", type: "split-button", moduleKey: "M5" },
+      {
+        id: "add-new",
+        label: english.records.chrome.addNew,
+        type: "split-button",
+        moduleKey: "M5",
+      },
       ...viewControls("open"),
     ],
     activityColumns: activityColumns("open"),
@@ -115,7 +128,7 @@ export const casesRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "closed-activities",
     renderBody: parentActivitiesBody("Cases", "closed"),
-    title: "Closed Activities",
+    title: english.metadata.relatedLists.closedActivities,
     moduleKey: "M5",
     order: 11,
     targetId: "related-list-closed-activities",
@@ -124,30 +137,30 @@ export const casesRelatedLists: readonly RelatedListDefinition[] = [
   },
   {
     id: "emails",
-    title: "Emails",
+    title: english.metadata.relatedLists.emails,
     moduleKey: "M10",
     order: 16,
     targetId: "related-list-emails",
     upperControls: [
       {
         id: "compose-email",
-        label: "Compose Email",
+        label: english.modules.emails.composeEmail,
         type: "button",
         moduleKey: "M10",
       },
     ],
     subtabs: [
-      { id: "mails", label: "Mails" },
-      { id: "drafts", label: "Drafts" },
-      { id: "scheduled", label: "Scheduled" },
+      { id: "mails", label: english.modules.emails.mails },
+      { id: "drafts", label: english.records.chrome.drafts },
+      { id: "scheduled", label: english.modules.emails.folderScheduled },
     ],
     subtabRowEndControl: {
       id: "sent-mail-source",
-      label: "Sent",
+      label: english.modules.emails.folderSent,
       type: "select",
       moduleKey: "M10",
     },
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "webform-usage",
@@ -159,6 +172,6 @@ export const casesRelatedLists: readonly RelatedListDefinition[] = [
     moduleKey: "M2",
     order: 20,
     targetId: "related-list-webform-usage",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
 ];

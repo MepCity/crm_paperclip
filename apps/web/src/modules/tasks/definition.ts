@@ -1,4 +1,5 @@
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { ActivitySidePanel } from "../activity-detail";
 import { activityRelatedLists } from "../activity-related-lists";
 import { isDealInlineEditable } from "../deals/deals-inline-edit";
@@ -51,13 +52,18 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
         ? [
             {
               id: "close-task",
-              label: "Close Task",
+              label: english.records.chrome.closeTask,
               variant: "primary" as const,
               onPress: () => void save(closeTaskPatch()),
             },
           ]
         : []),
-      { id: "edit", label: "Edit", variant: "secondary" as const, href: editHref },
+      {
+        id: "edit",
+        label: english.common.actions.edit,
+        variant: "secondary" as const,
+        href: editHref,
+      },
     ],
     businessCard: buildTasksBusinessCardFields,
     sections: buildTasksDetailSections,
@@ -74,7 +80,7 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
       modules: TASKS_TIMELINE_MODULE_OPTIONS,
       sources: TASKS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeTasksEventKind,
-      upcomingAutomatedActions: { label: "Upcoming Automated Actions", laterModule: "M11" },
+      upcomingAutomatedActions: { label: english.work.labels.upcomingActions, laterModule: "M11" },
     },
   },
 };

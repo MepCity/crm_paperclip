@@ -267,7 +267,7 @@ export function MeetingInformationDialog({
                   </div>
                 ))
               ) : (
-                <p role="status">Loading...</p>
+                <p role="status">{t("records.utilities.loading")}</p>
               )}
             </div>
             <footer className="meeting-window__footer flex shrink-0 items-center justify-between">

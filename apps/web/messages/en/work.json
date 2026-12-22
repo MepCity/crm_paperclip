@@ -1,6 +1,23 @@
 {
   "labels": {
     "customize": "Customize",
-    "expand": "Expand"
+    "expand": "Expand",
+    "approveCases": "Approve Cases",
+    "exportMeeting": "Export Meeting",
+    "organizeTaskDetails": "Organize Task Details",
+    "upcomingActions": "Upcoming Automated Actions"
+  },
+  "calls": {
+    "reschedule": "Reschedule Call",
+    "rescheduleOptions": "Reschedule options",
+    "markCompleted": "Mark as Completed",
+    "cancel": "Cancel Call",
+    "followUp": "Save and Create Follow-up Task",
+    "cancelConfirmMessage": "Are you sure you want to cancel this Call?"
+  },
+  "meetings": {
+    "addParticipants": "Add Participants",
+    "participantType": "Participant type",
+    "participantsCard": "Participants card"
   }
 }

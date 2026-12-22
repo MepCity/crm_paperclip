@@ -1,4 +1,5 @@
 import type { ModuleListScreenConfig } from "@/components/records/list/module-list-screen";
+import { english } from "@/i18n/catalogs";
 import {
   moduleCreatePath,
   moduleListCustomPath,
@@ -45,15 +46,15 @@ export const solutionsListPageConfig: ModuleListScreenConfig = {
   badgeColumn: false,
   inventory: {
     actions: [
-      { id: "mass-transfer", label: "Mass Transfer" },
-      { id: "mass-delete", label: "Mass Delete" },
-      { id: "mass-update", label: "Mass Update" },
-      { id: "tags", label: "Manage Tags" },
-      { id: "drafts", label: "Drafts" },
-      { id: "client-script", label: "Create Client Script", laterModule: "M11" },
-      { id: "export", label: "Export Solutions" },
-      { id: "sheet", label: "Sheet view", laterModule: "P3" },
-      { id: "print", label: "Print View", submenuIndicator: true },
+      { id: "mass-transfer", label: english.records.chrome.massTransfer },
+      { id: "mass-delete", label: english.records.actions.massDelete },
+      { id: "mass-update", label: english.records.actions.massUpdate },
+      { id: "tags", label: english.records.actions.manageTags },
+      { id: "drafts", label: english.records.chrome.drafts },
+      { id: "client-script", label: english.records.chrome.clientScript, laterModule: "M11" },
+      { id: "export", label: english.records.transfer.exportItem.Solutions },
+      { id: "sheet", label: english.records.chrome.sheetView, laterModule: "P3" },
+      { id: "print", label: english.records.chrome.printView, submenuIndicator: true },
     ],
   },
   paths: {

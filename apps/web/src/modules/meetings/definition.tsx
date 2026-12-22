@@ -1,4 +1,5 @@
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { isAccountInlineEditable } from "../accounts/accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "../accounts/accounts-last-update";
 import { ActivitySidePanel } from "../activity-detail";
@@ -63,7 +64,7 @@ export const meetingsScreenDefinition: ModuleScreenDefinition = {
       modules: MEETINGS_TIMELINE_MODULE_OPTIONS,
       sources: MEETINGS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeMeetingsEventKind,
-      upcomingAutomatedActions: { label: "Upcoming Automated Actions", laterModule: "M11" },
+      upcomingAutomatedActions: { label: english.work.labels.upcomingActions, laterModule: "M11" },
     },
   },
 };

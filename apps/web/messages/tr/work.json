@@ -1,6 +1,23 @@
 {
   "labels": {
     "customize": "Özelleştir",
-    "expand": "Genişlet"
+    "expand": "Genişlet",
+    "approveCases": "Servis Dosyalarını Onayla",
+    "exportMeeting": "Toplantıyı Dışa Aktar",
+    "organizeTaskDetails": "Görev Detaylarını Düzenle",
+    "upcomingActions": "Yaklaşan Otomatik Eylemler"
+  },
+  "calls": {
+    "reschedule": "Arama yeniden planla",
+    "rescheduleOptions": "Yeniden planlama seçenekleri",
+    "markCompleted": "Tamamlandı Olarak İşaretle",
+    "cancel": "Aramayı İptal Et",
+    "followUp": "Kaydet ve Takip Görevi Oluştur",
+    "cancelConfirmMessage": "Bu Aramayı iptal etmek istediğinizden emin misiniz?"
+  },
+  "meetings": {
+    "addParticipants": "Katılımcı Ekle",
+    "participantType": "Katılımcı türü",
+    "participantsCard": "Katılımcılar kartı"
   }
 }

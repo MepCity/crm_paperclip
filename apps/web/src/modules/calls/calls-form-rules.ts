@@ -1,5 +1,6 @@
 import type { FieldValue, ModuleMetadata } from "@crm/core/records";
 import type { FormDynamicState, FormRules } from "@/components/records/form/form-model";
+import { english } from "@/i18n/catalogs";
 
 export const CALLS_FORM_CREATE_TITLE = "Create Call";
 export const CALLS_FORM_EDIT_TITLE = "Edit Call";
@@ -84,7 +85,7 @@ export const callsFormRules: FormRules = {
   owner: "Owner",
   // Provisional: the reference action was never invoked (`activities-form.md` CF-02).
   followUp: {
-    label: "Save and Create Follow-up Task",
+    label: english.work.calls.followUp,
     module: "Tasks",
     params: (values) => ({
       ...(typeof values.Subject === "string" && values.Subject

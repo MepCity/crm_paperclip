@@ -7,6 +7,8 @@ import { SelectRecordDialog } from "@/components/records/form/select-record-dial
 import { Button } from "@/components/ui/button";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUpdateRecord } from "@/lib/api/client/hooks";
 import {
   addParticipant,
@@ -23,6 +25,8 @@ import { MeetingsParticipantsCard } from "./meetings-participants-card";
  * opens the record picker, and writes the extended list to the record; no invitation is sent.
  */
 export function MeetingParticipantsSlot({ record }: { record: RecordData }) {
+  const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
   const update = useUpdateRecord("Events");
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<"closed" | "module" | "record">("closed");
@@ -42,19 +46,19 @@ export function MeetingParticipantsSlot({ record }: { record: RecordData }) {
       {step === "module" ? (
         <TopAlignedModal isOpen onOpenChange={(open) => !open && setStep("closed")}>
           <div className="p-6" data-participants-module-step>
-            <h2 className="mb-3 text-xl font-semibold">Add Participants</h2>
+            <h2 className="mb-3 text-xl font-semibold">{t("work.meetings.addParticipants")}</h2>
             <RecordChoice
-              label="Participant type"
+              label={t("work.meetings.participantType")}
               value={module}
               onChange={(next) => setModule(next ?? MEETING_PARTICIPANT_MODULES[0])}
               options={MEETING_PARTICIPANT_MODULES.map((m) => ({
                 value: m,
-                label: resolveModuleScreenByApiName(m)?.pluralLabel ?? m,
+                label: adapter.getModulePlural(m, resolveModuleScreenByApiName(m)?.pluralLabel),
               }))}
             />
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="secondary" size="md" onPress={() => setStep("closed")}>
-                Cancel
+                {t("common.actions.cancel")}
               </Button>
               <Button
                 variant="primary"
@@ -62,7 +66,7 @@ export function MeetingParticipantsSlot({ record }: { record: RecordData }) {
                 isDisabled={update.isPending}
                 onPress={() => setStep("record")}
               >
-                Next
+                {t("records.utilities.next")}
               </Button>
             </div>
           </div>
