@@ -102,11 +102,11 @@ export function SettingsNavigation({
   const groups = [...new Set(matching.map((link) => link.group ?? ""))];
 
   const renderLink = (link: NavLink, inFrequent = false) => {
-    const active = !inFrequent && isNavLinkActive(link, orgSlug, pathname);
+    const active = isNavLinkActive(link, orgSlug, pathname);
     return (
       <Link
         key={link.id}
-        ref={active ? activeLinkRef : undefined}
+        ref={active && !inFrequent ? activeLinkRef : undefined}
         href={link.href(orgSlug)}
         aria-current={active ? "page" : undefined}
         className={

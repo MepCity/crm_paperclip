@@ -1,5 +1,5 @@
 import type { OrgContext } from "@crm/core";
-import { can, getAccessSnapshot, isCatalogueModule, profileModuleOf } from "@crm/core/access";
+import { isCatalogueModule } from "@crm/core/access";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { recentItems } from "@crm/core/records/recent-items";
@@ -18,9 +18,8 @@ async function readable(
   module: string,
   recordId: string,
 ): Promise<RecordData | null> {
-  const snapshot = await getAccessSnapshot(ctx);
-  const profileModule = profileModuleOf(module);
-  if (!isCatalogueModule(profileModule) || !can(snapshot, profileModule, "view")) return null;
+  // The record store calls Meetings "Events". The service itself applies the access policy.
+  if (module !== "Events" && !isCatalogueModule(module)) return null;
   try {
     return await getRecordService(ctx).get(module as ModuleApiName, recordId);
   } catch (error) {

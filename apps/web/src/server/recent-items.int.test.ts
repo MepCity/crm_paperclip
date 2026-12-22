@@ -44,6 +44,24 @@ describe("recent items", () => {
     expect(await names(member.ctx)).toEqual([]);
   });
 
+  it("keeps an opened meeting and refuses a module that has no record page", async () => {
+    const { id } = await getRecordService(org.ctx).create("Events", {
+      Event_Title: "Opened meeting",
+      Meeting_Venue__s: "In-office",
+      Start_DateTime: "2026-12-24T07:00:00.000Z",
+      End_DateTime: "2026-12-24T08:00:00.000Z",
+    });
+    await rememberRecentItem(org.ctx, { module: "Events", id });
+    expect((await listRecentItems(org.ctx))[0]).toEqual({
+      module: "Events",
+      id,
+      name: "Opened meeting",
+    });
+    await expect(
+      rememberRecentItem(org.ctx, { module: "Campaign_Members", id }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it("keeps a bounded list", async () => {
     for (let index = 0; index <= RECENT_ITEMS_LIMIT; index += 1)
       await rememberRecentItem(org.ctx, { module: "Leads", id: await lead(`Bulk ${index}`) });

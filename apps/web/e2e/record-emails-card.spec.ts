@@ -18,6 +18,8 @@ const READ_ONLY_POSTS = [
   /^\/crm\/v2\.2\/[A-Za-z_]+\/bulk$/,
   /^\/crm\/v2\.2\/[A-Za-z_]+\/actions\/count$/,
   /^\/crm\/org-[^/]+\/tab\/[A-Za-z_]+\/\d+$/,
+  // The page puts itself on the user's "Recent Items"; the record is not touched.
+  /^\/crm\/v2\.2\/recent_items$/,
 ];
 
 function mutationOf(method: string, pathname: string): string | null {
