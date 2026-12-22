@@ -66,13 +66,6 @@
     "deleteView": "Görünümü Sil",
     "deleteTitle": "Özel görünümü sil",
     "deleteMessage": "\"{name}\" paylaşıldığı herkes için silinir. Kayıtlar kalır.",
-    "editCurrentView": "Geçerli Görünümü Düzenle",
-    "cloneCurrentView": "Geçerli Görünümü Kopyala",
-    "deleteCurrentView": "Geçerli Görünümü Sil",
-    "addFavorite": "Favorilere Ekle",
-    "removeFavorite": "Favorilerden Çıkar",
-    "setDefault": "Varsayılan Olarak Aç",
-    "unsetDefault": "Varsayılan Olarak Açma",
     "manage": {
       "title": "Özel Görünümleri Yönet",
       "name": "Görünüm Adı",
@@ -80,7 +73,7 @@
       "createdBy": "Oluşturan",
       "modifiedBy": "Son Değiştiren",
       "actions": "İşlemler",
-      "systemNote": "* Hazır görünüm: kopyalanabilir, değiştirilemez ve silinemez.",
+      "systemNote": "* Hazır görünüm: yalnızca sütunları değiştirilebilir.",
       "edit": "{name} görünümünü düzenle",
       "clone": "{name} görünümünü kopyala",
       "delete": "{name} görünümünü sil",
@@ -96,11 +89,44 @@
     },
     "errors": {
       "enterName": "Özel görünüm için bir ad girin.",
-      "nameTaken": "Bu adda bir görünüm zaten var.",
       "selectColumn": "En az bir sütun seçin.",
       "chooseSubjects": "En az bir kullanıcı ya da rol seçin.",
       "saveFailed": "Görünüm kaydedilemedi.",
       "deleteFailed": "Görünüm silinemedi."
+    },
+    "tab": {
+      "options": "{name} seçenekleri",
+      "edit": "Düzenle",
+      "pin": "Sabitle",
+      "unpin": "Sabitlemeyi Kaldır",
+      "clone": "Kopyala",
+      "close": "Görünümü Kapat"
     }
+  },
+  "refusals": {
+    "invalid_change": "Bu değişiklik yapılamaz.",
+    "field_name_taken": "Bu modülde bu adla bir alan var ya da daha önce vardı.",
+    "option_repeated": "Her seçeneğin kendi değeri olmalı.",
+    "options_missing": "En az bir seçenek ekleyin.",
+    "lookup_target": "Aramanın bağlanacağı modülü seçin.",
+    "unique_unsupported": "Bu türdeki alanlar benzersiz yapılamaz.",
+    "default_misfit": "Varsayılan değer alana uymuyor.",
+    "required_unplaced": "Zorunlu bir alan düzenin bir bölümünde yer almalı.",
+    "protected": "Hazır alanın bu ayarı değiştirilemez.",
+    "stored_too_long": "Kayıtlarda bu sınırdan uzun değerler var.",
+    "stored_repeated": "Birden çok kayıtta aynı değer olduğu için alan benzersiz yapılamaz.",
+    "option_in_use": "Kayıtlar hâlâ \"{option}\" seçeneğini kullanıyor.",
+    "used_by_views": "Şu görünümlerde kullanılıyor: {views}.",
+    "used_elsewhere": "Alan hâlâ başka bir yerde kullanılıyor.",
+    "mapping_misfit": "{field} için seçilen müşteri adayı alanı uymuyor.",
+    "view_name_missing": "Özel görünüm adını girin.",
+    "view_name_too_long": "Görünüm adı çok uzun.",
+    "view_name_taken": "Bu adda bir görünüm zaten var.",
+    "view_columns_missing": "En az bir sütun seçin.",
+    "view_columns_unknown": "Seçilen sütunlardan biri artık yok ya da size kapalı.",
+    "view_columns_repeated": "Her sütunu bir kez seçin.",
+    "view_criteria_limit": "Bir görünümde en çok {max} koşul olabilir.",
+    "view_sort_unknown": "Görünüm bu alana göre sıralanamaz.",
+    "view_sharing_missing": "En az bir kullanıcı ya da rol seçin."
   }
 }

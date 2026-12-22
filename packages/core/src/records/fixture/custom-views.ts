@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { type FieldErrors, ForbiddenError, NotFoundError, ValidationError } from "../../errors";
+import {
+  type FieldErrors,
+  ForbiddenError,
+  NotFoundError,
+  type Refusal,
+  type RefusalCode,
+  ValidationError,
+} from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import { projectViewForViewer } from "../access-projection";
@@ -55,16 +62,24 @@ function categoryOf(view: CustomView, viewer: ViewViewer): ViewCategory | undefi
   return viewer.administrator ? "other_users_views" : undefined;
 }
 
-function sharingOf(input: ViewSharing | undefined, errors: FieldErrors): ViewSharing {
+type Refuse = (
+  field: string,
+  message: string,
+  code: RefusalCode,
+  values?: Record<string, string>,
+) => void;
+
+function sharingOf(input: ViewSharing | undefined, refuse: Refuse): ViewSharing {
   const access = input?.access ?? "only_me";
   if (!(VIEW_ACCESS as readonly string[]).includes(access)) {
-    errors.sharing = ["Choose who can see this view."];
+    refuse("sharing", "Choose who can see this view.", "view_sharing_missing");
     return { access: "only_me", userIds: [], roleIds: [] };
   }
   if (access !== "selected") return { access, userIds: [], roleIds: [] };
   const userIds = [...new Set(input?.userIds ?? [])];
   const roleIds = [...new Set(input?.roleIds ?? [])];
-  if (!userIds.length && !roleIds.length) errors.sharing = ["Choose at least one user or role."];
+  if (!userIds.length && !roleIds.length)
+    refuse("sharing", "Choose at least one user or role.", "view_sharing_missing");
   return { access, userIds, roleIds };
 }
 
@@ -154,6 +169,11 @@ export function createFixtureCustomViews(
     current?: CustomView,
   ) => {
     const errors: FieldErrors = {};
+    const refusals: Refusal[] = [];
+    const refuse: Refuse = (field, message, code, values) => {
+      errors[field] = [message];
+      refusals.push(values ? { code, values } : { code });
+    };
     const { fields, systemViews } = moduleOf(module);
     const byName = new Map(fields.map((field) => [field.apiName, field]));
     const usable = (name: string) => byName.has(name) && !viewer.hidden.has(name);
@@ -162,16 +182,16 @@ export function createFixtureCustomViews(
       ...systemViews,
       ...inModule(module).filter((view) => view.id !== current?.id && view.createdBy === owner),
     ].some((view) => foldCase(view.name) === foldCase(name));
-    if (!name) errors.name = ["Enter a name."];
-    else if (name.length > MAX_NAME) errors.name = ["Value is too long."];
-    else if (taken) errors.name = ["A view with this name already exists."];
+    if (!name) refuse("name", "Enter a name.", "view_name_missing");
+    else if (name.length > MAX_NAME) refuse("name", "Value is too long.", "view_name_too_long");
+    else if (taken) refuse("name", "A view with this name already exists.", "view_name_taken");
 
     const columns = [...input.columns];
-    if (!columns.length) errors.columns = ["Choose at least one column."];
+    if (!columns.length) refuse("columns", "Choose at least one column.", "view_columns_missing");
     else if (columns.some((column) => !usable(column)))
-      errors.columns = ["Choose known field API names."];
+      refuse("columns", "Choose known field API names.", "view_columns_unknown");
     else if (new Set(columns).size !== columns.length)
-      errors.columns = ["Choose each column once."];
+      refuse("columns", "Choose each column once.", "view_columns_repeated");
     // Columns the editor cannot see stay in the view for everybody else.
     const unseen = (current?.columns ?? []).filter((column) => viewer.hidden.has(column));
 
@@ -182,7 +202,9 @@ export function createFixtureCustomViews(
       criteria = input.criteria;
       const rows = criteriaRows(criteria);
       if (rows.length > MAX_VIEW_CRITERIA)
-        errors.criteria = [`Send at most ${MAX_VIEW_CRITERIA} criteria.`];
+        refuse("criteria", `Send at most ${MAX_VIEW_CRITERIA} criteria.`, "view_criteria_limit", {
+          max: String(MAX_VIEW_CRITERIA),
+        });
       if (rows.some((row) => viewer.hidden.has(row.field)))
         throw new ForbiddenError(undefined, "field_forbidden");
       if (criteria && rows.length)
@@ -203,10 +225,11 @@ export function createFixtureCustomViews(
         input.sort.field !== "id" &&
         (!field || field.acceptsJsonArray || ["ALARM", "RRULE", "subform"].includes(field.dataType))
       )
-        errors.sort = ["Unknown sort field or order."];
+        refuse("sort", "Unknown sort field or order.", "view_sort_unknown");
     }
-    const sharing = sharingOf(input.sharing, errors);
-    if (Object.keys(errors).length) throw new ValidationError(errors);
+    const sharing = sharingOf(input.sharing, refuse);
+    if (Object.keys(errors).length)
+      throw new ValidationError(errors, undefined, "invalid", refusals);
     return copy({ name, columns: [...columns, ...unseen], criteria, sort, sharing });
   };
 

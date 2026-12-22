@@ -22,6 +22,7 @@ import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import type { ModuleListScreenConfig } from "./module-list-screen";
+import type { TabMenuActions } from "./view-tab-menu";
 
 type Open =
   | { kind: "manage" }
@@ -31,11 +32,7 @@ type Open =
 export interface ViewActions {
   onNew?: () => void;
   onManage?: () => void;
-  /** For the view on screen, when the user may change it. */
-  onEdit?: () => void;
-  onDelete?: () => void;
-  onClone?: () => void;
-  onState?: (change: { favorite?: boolean; isDefault?: boolean }) => void;
+  tabMenu: TabMenuActions;
 }
 
 /** Everything the view menu of a list does besides choosing a view. */
@@ -46,6 +43,10 @@ export function useViewActions({
   views,
   fields,
   manage,
+  pinned,
+  onPinnedChange,
+  onOpen,
+  onColumns,
   onSaved,
 }: {
   config: ModuleListScreenConfig;
@@ -56,6 +57,12 @@ export function useViewActions({
   fields: readonly FieldDefinition[] | undefined;
   /** The profile lets the user create views and change their own. */
   manage: boolean;
+  /** Ids of the views that keep a tab. */
+  pinned: readonly string[];
+  onPinnedChange: (ids: readonly string[]) => void;
+  onOpen: (id: string) => void;
+  /** Of a ready-made view only the columns can be changed. */
+  onColumns: () => void;
   onSaved: (viewId: string) => void;
 }): { actions: ViewActions; dialogs: React.ReactNode } {
   const t = useUiTranslations();
@@ -98,21 +105,34 @@ export function useViewActions({
     setOpen({ kind: "delete", id });
   };
   const canSave = manage && service.createView !== undefined;
+  const isPinned = pinned.includes(viewId);
+  // Closing an unpinned tab leads to the first tab that stays, or to the module's own view.
+  const next = isPinned
+    ? undefined
+    : (views.find((view) => pinned.includes(view.id)) ??
+      views.find((view) => view.isDefault && view.id !== viewId));
+  const own = canSave && current !== undefined && !current.systemDefined;
   const actions: ViewActions = {
     ...(canSave
       ? {
           onNew: () => setOpen({ kind: "dialog", mode: "create", id: "" }),
           onManage: () => setOpen({ kind: "manage" }),
-          onClone: () => setOpen({ kind: "dialog", mode: "clone", id: viewId }),
-          ...(current?.editable
-            ? {
-                onEdit: () => setOpen({ kind: "dialog", mode: "edit", id: viewId }),
-                onDelete: () => askDelete(viewId),
-              }
-            : {}),
         }
       : {}),
-    ...(changeState ? { onState: (change) => changeState(viewId, change) } : {}),
+    tabMenu: {
+      pinned: isPinned,
+      onPin: () =>
+        onPinnedChange(isPinned ? pinned.filter((id) => id !== viewId) : [...pinned, viewId]),
+      ...(current?.systemDefined ? { onEdit: onColumns } : {}),
+      ...(own ? { onClone: () => setOpen({ kind: "dialog", mode: "clone", id: viewId }) } : {}),
+      ...(own && current.editable
+        ? {
+            onEdit: () => setOpen({ kind: "dialog", mode: "edit", id: viewId }),
+            onDelete: () => askDelete(viewId),
+          }
+        : {}),
+      ...(next ? { onClose: () => onOpen(next.id) } : {}),
+    },
   };
 
   const ready = open?.kind === "dialog" && fields && (!open.id || targetView.data);
@@ -156,8 +176,7 @@ export function useViewActions({
             setOpen(null);
             onSaved(saved.id);
             refresh(saved.id);
-            if (open.mode !== "edit")
-              router.push(config.paths.customList(orgSlug, config.module, saved.id));
+            if (open.mode !== "edit") onOpen(saved.id);
           }}
         />
       ) : null}

@@ -3,6 +3,7 @@ import { signIn, signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
+import { expectTabMenu } from "./support/view-menu";
 
 const MODULE = "Contacts";
 
@@ -19,8 +20,14 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
     await page.getByRole("button", { name: "Custom views" }).click();
     await page.getByRole("menuitem", { name: item }).click();
   };
+  const command = async (view: string, item: string) => {
+    await page.getByRole("button", { name: `Options of ${view}` }).click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+  };
   await page.goto(list);
   await expect(page.getByRole("table", { name: "Records" })).toBeVisible({ timeout: 60_000 });
+
+  await expectTabMenu(page, "All Contacts", ["Clone", "Close View", "Delete View"]);
 
   await choose("New Custom View");
   const create = page.getByRole("dialog", { name: "New Custom View" });
@@ -44,21 +51,19 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
     await colleague.goto(shared);
     await expect(colleague.locator("[data-view-pill]")).toHaveText("Team contacts");
     // Somebody else's view can be used and copied, not changed.
-    await colleague.getByRole("button", { name: "Custom views" }).click();
-    await expect(colleague.getByRole("menuitem", { name: "Clone Current View" })).toBeVisible();
-    await expect(colleague.getByRole("menuitem", { name: "Edit Current View" })).toHaveCount(0);
+    await expectTabMenu(colleague, "Team contacts", ["Edit", "Delete View"]);
   } finally {
     await context.close();
   }
 
-  await choose("Edit Current View");
+  await command("Team contacts", "Edit");
   const edit = page.getByRole("dialog");
   await expect(edit.getByLabel("Value 1")).toHaveValue("a");
   await edit.getByLabel("Enter Custom View Name").fill("VIP contacts");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(pill).toHaveText("VIP contacts");
 
-  await choose("Edit Current View");
+  await command("VIP contacts", "Edit");
   await edit.getByRole("button", { name: "Delete View" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete View" }).click();
   await expect(page).not.toHaveURL(shared);

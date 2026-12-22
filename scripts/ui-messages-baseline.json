@@ -2395,19 +2395,19 @@
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 971,
+    "line": 985,
     "column": 16,
     "hash": "75c4d64dd295ea85"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 976,
+    "line": 990,
     "column": 14,
     "hash": "fee59ce0ce197df2"
   },
   {
     "file": "apps/web/src/components/records/list/module-list-screen.tsx",
-    "line": 985,
+    "line": 999,
     "column": 16,
     "hash": "86a94a959b984925"
   },

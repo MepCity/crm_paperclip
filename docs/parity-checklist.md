@@ -124,7 +124,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | Import Leads, Import Notes, Export Leads | M6 | `list-views.md` › Actions |
 | Campaigns card and Add to Campaigns | M7 | `record-detail.md` › Related-list structure and use |
 | Emails card, Send Email, Drafts, Mass Email, Mail Merge, unsubscribe handling; calendar shortcut in the top bar | M10 | `leads.md` › Actions; `app-shell.md` › Actions |
-| View authoring and sharing (Edit, Clone, Close and Delete View), Pin and favourites, Manage Columns, Reset Column Size, view types other than the table | M11 | `list-views.md` › Actions |
+| View authoring and sharing (Edit, Pin, Clone, Close and Delete View sit in the menu on the open view's tab; favourites in Manage Custom View), Manage Columns, Reset Column Size, view types other than the table | M11 | `list-views.md` › Actions |
 | Column header menu entries Pin Column, Hide Column and Filter by | M11 | `list-views.md` › Filters / views / sorting / search |
 | Customize Business Card, Organize Lead Details, Add Related List, Links and Add Link, custom record page, Create Button, layout and validation rules, dependent picklist authoring, layout editor and field permission administration; Settings entry | M11 | `leads.md` › Actions; `leads-fields-and-layout.md` › Layout |
 | Assignment Rules, Run Macro, blueprints | M12 | `leads.md` › Actions |

@@ -7,7 +7,7 @@ import {
   formatNumericDate,
   formatNumericDateTime,
 } from "@crm/core/format";
-import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import type { FieldDefinition, FieldValue, HistoryChange } from "@crm/core/records";
 
 /** The organization keeps a single currency (ADR 0016 §5). */
 const HOME_CURRENCY_CODE = "TRY";
@@ -82,4 +82,23 @@ export function valueText(
     return "name" in value && typeof value.name === "string" && value.name ? value.name : value.id;
   }
   return null;
+}
+
+const NUMERIC_TYPES = ["integer", "double", "currency", "bigint"];
+
+/** One side of a recorded change. Dates and numbers are stored raw; they read like the field. */
+export function changeText(
+  change: HistoryChange,
+  side: "old" | "new",
+  format: FormatOptions,
+): string | null {
+  const field = change as unknown as FieldDefinition;
+  const display = side === "old" ? change.oldDisplay : change.newDisplay;
+  const raw = change[side] ?? display;
+  if (raw === null || raw === "") return null;
+  if (NUMERIC_TYPES.includes(change.dataType) && Number.isFinite(Number(raw)))
+    return valueText(field, Number(raw), {}, format);
+  if (["date", "datetime"].includes(change.dataType) && typeof raw === "string")
+    return valueText(field, raw, {}, format);
+  return display;
 }

@@ -32,7 +32,8 @@ Errors use exactly `code`, `details`, `message`, `status`; body status is the st
 
 ValidationError's internal reason selects mandatory/limit/other validation codes;
 it is restored from the wire code without adding another wire key. `details.fields`
-preserves every field and message. No undocumented field-detail location is inferred.
+preserves every field and message. `details.refusals` (ours) names the reasons a definition or a
+view was refused as codes, which the client translates (`common.refusals`). No undocumented field-detail location is inferred.
 The strict decoder rejects unknown/malformed bodies, mismatched HTTP/code pairs,
 and internal failures as UnexpectedApiError with a fixed safe message. The server
 logs unexpected causes and emits only `Something went wrong.`.

@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { refusalText } from "@/i18n/refusals";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { FieldDialog } from "./field-dialog";
 import { changesOf, draftOf, type FieldDraft, fieldOf, newDraft } from "./field-draft";
@@ -42,6 +43,7 @@ export function useFieldDialog(
   data: FieldEditorData,
   draftLayout?: { onSaved: () => void },
 ) {
+  const t = useUiTranslations();
   const router = useRouter();
   const [draft, setDraft] = useState<FieldDraft | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -66,7 +68,9 @@ export function useFieldDialog(
       command,
     );
     setSending(false);
-    const failed = result.ok ? null : { message: result.message, stale: result.stale };
+    const failed = result.ok
+      ? null
+      : { message: refusalText(t, result.refusals), stale: result.stale };
     setFailure(failed);
     if (!failed) {
       draftLayout?.onSaved();

@@ -87,7 +87,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await screen.findByRole("table", { name: "Records" });
     await user.click(screen.getByRole("button", { name: "Custom views" }));
     expect(screen.getByRole("textbox", { name: "Search views" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Created By Me" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Created By Me" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "All Leads" })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "New Custom View" }));
     expect(await screen.findByRole("dialog", { name: "New Custom View" })).toBeTruthy();
@@ -200,6 +200,12 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await user.click(await screen.findByRole("menuitem", { name: item }));
   };
 
+  const openTab = async (user: ReturnType<typeof userEvent.setup>, item: string) => {
+    await screen.findByRole("table", { name: "Records" });
+    await user.click(screen.getByRole("button", { name: /^Options of/ }));
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+  };
+
   it("creates a view with a pattern, columns, order and sharing, then edits and deletes it", async () => {
     const user = userEvent.setup();
     const { records } = screenOf();
@@ -284,8 +290,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
 
     screenOf({ viewId: stored?.id });
     await screen.findAllByText("Istanbul leads");
-    await user.click(screen.getByRole("button", { name: "Custom views" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Edit Current View" }));
+    await openTab(user, "Edit");
     const edit = within(await screen.findByRole("dialog", { name: /^Edit Custom View/ }));
     // A renamed view keeps its conditions, whatever their nesting.
     await user.click(edit.getByRole("button", { name: "Remove condition 1" }));
@@ -305,27 +310,52 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
     navigation.push.mockClear();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(screen.getByRole("button", { name: "Custom views" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Delete Current View" }));
+    await openTab(user, "Delete View");
     const confirm = within(await screen.findByRole("alertdialog"));
     await user.click(confirm.getByRole("button", { name: "Delete View" }));
     await waitFor(() => expect(navigation.push).toHaveBeenCalledTimes(1));
     await expect(records.getView("Leads", stored?.id ?? "")).rejects.toThrow();
   });
 
-  it("clones a ready-made view with the conditions its editor cannot show", async () => {
+  it("clones a view with its conditions, and offers only the columns of a ready-made one", async () => {
     const user = userEvent.setup();
+    const criteria = { field: "Company", comparator: "contains", value: "a" } as const;
     const { records } = screenOf({ viewId: "recently-created-leads" });
-    await openMenu(user, "Clone Current View");
+    await openTab(user, "Edit");
+    expect(await screen.findByRole("dialog", { name: "Manage Columns Leads" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: /^Options of/ }));
+    for (const name of ["Clone", "Delete View"])
+      expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true");
+    cleanup();
+    const { id } = await records.createView("Leads", {
+      name: "Rich",
+      columns: ["Company"],
+      criteria,
+      sort: null,
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    screenOf({ viewId: id });
+    await openTab(user, "Clone");
     const dialog = within(await screen.findByRole("dialog", { name: "Clone Custom View" }));
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    expect(dialog.queryByRole("alert")?.textContent).toBeUndefined();
     await waitFor(() => expect(navigation.push).toHaveBeenCalled());
-    const views = await records.listViews("Leads");
-    const copy = views.find((view) => view.name.endsWith("(copy)"));
-    expect(copy?.criteria).toEqual(
-      views.find((view) => view.id === "recently-created-leads")?.criteria,
-    );
+    const copy = (await records.listViews("Leads")).find((view) => view.name === "Rich (copy)");
+    expect(copy?.criteria).toEqual(criteria);
+  });
+
+  it("keeps a tab for a pinned view and closes an unpinned one", async () => {
+    const user = userEvent.setup();
+    screenOf({ viewId: "my-leads" });
+    await openTab(user, "Pin");
+    cleanup();
+    screenOf();
+    await user.click(await screen.findByRole("button", { name: "My Leads" }));
+    expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("my-leads"));
+    cleanup();
+    screenOf({ viewId: "all-locked-leads" });
+    await openTab(user, "Close View");
+    expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("my-leads"));
   });
 
   it("lets the owner change a view that filters by a field they may no longer read", async () => {
@@ -343,7 +373,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       sharing: { access: "only_me", userIds: [], roleIds: [] },
     });
     screenOf({ userId: "rep", hidden: ["Annual_Revenue"], viewId: id });
-    await openMenu(user, "Edit Current View");
+    await openTab(user, "Edit");
     const dialog = within(await screen.findByRole("dialog", { name: /^Edit Custom View/ }));
     expect(dialog.getByText(/a field you are not allowed to see/)).toBeTruthy();
     expect(dialog.queryByText(/Annual Revenue/)).toBeNull();
@@ -354,11 +384,14 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
   });
 
-  it("opens the user's own default view and remembers which one was used", async () => {
+  it("remembers the view a person chose and their own default", async () => {
     const user = userEvent.setup();
     const { changeViewState } = screenOf();
     await screen.findByRole("table", { name: "Records" });
-    expect(changeViewState).toHaveBeenCalledWith("Leads", "all-leads", { used: true });
+    // Reading a page stores nothing; choosing a view does.
+    expect(changeViewState).not.toHaveBeenCalled();
+    await openMenu(user, "My Leads");
+    expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true });
     await openMenu(user, "Manage Custom View");
     const dialog = within(await screen.findByRole("dialog", { name: "Manage Custom Views" }));
     expect(dialog.queryByRole("button", { name: "Edit All Leads" })).toBeNull();

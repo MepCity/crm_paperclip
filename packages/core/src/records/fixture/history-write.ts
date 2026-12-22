@@ -59,6 +59,7 @@ export function historyChanges(
         apiName: field.apiName,
         label: field.label,
         dataType: field.dataType,
+        ...(field.percent ? { percent: true as const } : {}),
         old: snapshot(old, true),
         new: snapshot(next, false),
         oldDisplay: display(snapshot(old, true), field),

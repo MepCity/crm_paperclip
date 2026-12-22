@@ -363,7 +363,7 @@ describe("LayoutEditor Component", () => {
       status: 400,
       json: async () => ({
         code: "INVALID_DATA",
-        message: "Required field is unreachable without a server value.",
+        details: { refusals: [{ code: "required_unplaced" }] },
       }),
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -387,7 +387,7 @@ describe("LayoutEditor Component", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain(
-        "Required field is unreachable without a server value.",
+        "A required field has to be in a section of the layout.",
       );
     });
 

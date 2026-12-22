@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { ValidationError } from "../errors";
+import { type RefusalCode, ValidationError } from "../errors";
 import type { Criteria, ListView } from "../records/contract";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
@@ -14,15 +14,30 @@ import type {
   SavedViewDefinition,
 } from "./types";
 
-export function invalid(message: string): never {
-  throw new ValidationError({ customization: [message] });
+export function refusal(
+  field: string,
+  message: string,
+  code: RefusalCode,
+  values?: Record<string, string>,
+): ValidationError {
+  return new ValidationError({ [field]: [message] }, undefined, "invalid", [
+    values ? { code, values } : { code },
+  ]);
+}
+export function invalid(message: string, code: RefusalCode = "invalid_change"): never {
+  throw refusal("customization", message, code);
 }
 /** Reject a view and name the offending field so it is never silently dropped. */
 export function invalidView(message: string, field: string): never {
-  throw new ValidationError({ customization: [message], view_field: [field] });
+  throw new ValidationError(
+    { customization: [message], view_field: [field] },
+    undefined,
+    "invalid",
+    [{ code: "invalid_change" }],
+  );
 }
-export function unique(values: readonly string[], label: string): void {
-  if (new Set(values).size !== values.length) invalid(`Duplicate ${label}.`);
+export function unique(values: readonly string[], label: string, code?: RefusalCode): void {
+  if (new Set(values).size !== values.length) invalid(`Duplicate ${label}.`, code);
 }
 export function immutable<T>(value: T): T {
   if (typeof value === "object" && value !== null) {
@@ -75,7 +90,8 @@ export function viewWithApiNames(
 }
 
 function assertDefault(field: CustomizationField): void {
-  if (DEFAULTLESS_TYPES.has(field.dataType)) invalid("This field type has no default value.");
+  if (DEFAULTLESS_TYPES.has(field.dataType))
+    invalid("This field type has no default value.", "default_misfit");
   const value = field.defaultValue ?? null;
   if (value === TODAY_DEFAULT && field.dataType === "date") return;
   if (value === NOW_DEFAULT && field.dataType === "datetime") return;
@@ -87,7 +103,7 @@ function assertDefault(field: CustomizationField): void {
       new Set(),
     );
   } catch {
-    throw new ValidationError({ defaultValue: ["The default value does not fit the field."] });
+    throw refusal("defaultValue", "The default value does not fit the field.", "default_misfit");
   }
 }
 
@@ -108,7 +124,11 @@ export function resolveEffectiveModule(
     allFields.map((field) => field.id),
     "field identity",
   );
-  unique([...allFields.map((field) => field.apiName), ...baseline.reservedApiNames], "API name");
+  unique(
+    [...allFields.map((field) => field.apiName), ...baseline.reservedApiNames],
+    "API name",
+    "field_name_taken",
+  );
   unique(baseline.externalCriteriaFields, "external criterion field");
   const reservedReferences = new Set([
     ...allFields.flatMap((field) => [field.id, field.apiName]),
@@ -124,11 +144,11 @@ export function resolveEffectiveModule(
     )
       invalid("Unsupported custom field type.");
     if ((field.dataType === "lookup") !== (field.lookup !== undefined) || field.lookup?.modules)
-      invalid("A lookup field needs exactly one target module.");
+      invalid("A lookup field needs exactly one target module.", "lookup_target");
     if ((field.dataType === "multiselectpicklist") !== (field.acceptsJsonArray === true))
       invalid("Only multi-select fields hold lists.");
     if (["picklist", "multiselectpicklist"].includes(field.dataType) && !field.picklist?.length)
-      invalid("A pick list needs at least one option.");
+      invalid("A pick list needs at least one option.", "options_missing");
     if ((field.dataType === "autonumber") !== (field.autoNumber !== undefined))
       invalid("An auto number field needs its format.");
     if (field.dataType === "autonumber" && (!field.readOnly || field.required))
@@ -143,15 +163,15 @@ export function resolveEffectiveModule(
     const original = baselineById.get(fieldId);
     for (const property of Object.keys(patch)) {
       if (original && !original.customizable.includes(property as keyof typeof patch)) {
-        invalid("Field property is protected by the baseline.");
+        invalid("Field property is protected by the baseline.", "protected");
       }
     }
     if (original?.systemRequired && patch.required === false)
-      invalid("Cannot relax a system-required field.");
+      invalid("Cannot relax a system-required field.", "protected");
     if (original?.readOnly && patch.readOnly === false)
-      invalid("Cannot make a system-owned field writable.");
+      invalid("Cannot make a system-owned field writable.", "protected");
     if (original?.maxLength && patch.maxLength && patch.maxLength > original.maxLength) {
-      invalid("Cannot relax a baseline length invariant.");
+      invalid("Cannot relax a baseline length invariant.", "protected");
     }
     byId.set(fieldId, { ...field, ...patch });
   }
@@ -163,12 +183,13 @@ export function resolveEffectiveModule(
       unique(
         field.picklist.map((option) => option.storedValue),
         "picklist value",
+        "option_repeated",
       );
     }
     // Only what the organization changed: the baseline keeps its own exceptions.
     const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
     if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
-      invalid("This field type cannot be unique.");
+      invalid("This field type cannot be unique.", "unique_unsupported");
     if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
       invalid("Decimal places need a decimal or currency field.");
     if (field.lifecycle === "active" && changed.defaultValue != null) assertDefault(field);
@@ -256,7 +277,7 @@ export function resolveEffectiveModule(
         (!field.views.edit && baselineById.get(field.id)?.views.edit !== false) ||
         !placed.includes(field.id)
       ) {
-        invalid("Required field is unreachable without a server value.");
+        invalid("Required field is unreachable without a server value.", "required_unplaced");
       }
     }
   }

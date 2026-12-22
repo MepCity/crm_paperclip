@@ -33,8 +33,16 @@ test.describe("CRM modules Turkish localization", () => {
     await expect(page.locator("[data-view-pill]")).toHaveText("Tüm Müşteri Adayları");
     await page.getByRole("button", { name: "Özel görünümler", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Görünümleri ara" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Tarafımdan Oluşturuldu" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Ortak Görünümler" })).toBeVisible();
+    // A group without views is not listed, so the menu starts with the public ones.
+    const viewEntries = page.getByRole("menu", { name: "Özel görünümler" }).getByRole("menuitem");
+    await expect(viewEntries.first()).toHaveText("Ortak Görünümler");
+    for (const name of [
+      "Tüm Müşteri Adayları",
+      "Özel görünümleri Açılır Menü olarak göster",
+      "Yeni Özel Görünüm",
+      "Özel Görünüm Yönet",
+    ])
+      await expect(viewEntries.filter({ hasText: name })).toHaveCount(1);
     await page.screenshot({ path: testInfo.outputPath("leads-views-tr.png") });
     await page.keyboard.press("Escape");
 

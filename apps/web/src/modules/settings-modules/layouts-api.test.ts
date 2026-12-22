@@ -162,7 +162,7 @@ describe("saveLayout API caller", () => {
       status: 400,
       json: async () => ({
         code: "INVALID_DATA",
-        message: "Required field is unreachable without a server value.",
+        details: { refusals: [{ code: "required_unplaced" }] },
       }),
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -171,7 +171,7 @@ describe("saveLayout API caller", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.stale).toBe(false);
-      expect(result.message).toContain("Required field is unreachable without a server value.");
+      expect(result.refusals).toEqual([{ code: "required_unplaced" }]);
     }
   });
 });
