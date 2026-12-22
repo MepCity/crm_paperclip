@@ -249,3 +249,22 @@ test("uses the interface-language texts for empty, format and lookup errors", ()
     Account_Name: "Firma Adı için mevcut bir kayıt seçin.",
   });
 });
+
+test("phone and website values that break the rules are refused on their field", () => {
+  const phone = field("Phone", "Phone", "phone");
+  const website = field("Website", "Website", "website");
+  expect(
+    validateRecordForm(
+      [phone, website],
+      { Phone: "abc!!", Website: "not a url" },
+      (f) => f.apiName,
+    ),
+  ).toEqual({ Phone: "Please enter a valid Phone.", Website: "Please enter a valid Website." });
+  expect(
+    validateRecordForm(
+      [phone, website],
+      { Phone: "+90 212 555 01 23", Website: "www.example.com" },
+      (f) => f.apiName,
+    ),
+  ).toEqual({});
+});

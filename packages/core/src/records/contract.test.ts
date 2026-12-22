@@ -44,6 +44,8 @@ describe("record port type boundary", () => {
       "findTax",
       "isJsonArray",
       "isJsonObject",
+      "isValidPhone",
+      "isValidWebsite",
       "joinedPattern",
       "listOrganisationTaxes",
       "lookupTargetModules",
