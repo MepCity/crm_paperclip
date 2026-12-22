@@ -175,6 +175,14 @@ test("creates a task and edits it from the record route", async ({ page }) => {
   ).toContainText("Call back");
   const id = taskIdFromPath(new URL(page.url()).pathname);
 
+  // The server's own worker creates the next occurrences of a repeating task.
+  await expect(async () => {
+    await page.goto(`/crm/${org.slug}/tab/Tasks/list`);
+    await expect(page.getByRole("link", { name: "Call back", exact: true }).nth(1)).toBeVisible({
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 60_000 });
+
   await page.goto(moduleRecordEditPath(org.slug, TASKS_TAB, id));
   await expect(page.getByRole("heading", { name: "Edit Task" })).toBeVisible();
   await expectActivityLayout(page);
@@ -190,6 +198,11 @@ test("creates a task and edits it from the record route", async ({ page }) => {
   await expect(page.getByRole("switch", { name: "Repeat" })).toBeChecked();
   await page.getByRole("combobox", { name: "Subject", exact: true }).fill("Call back later");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  // The task repeats, so the form asks which occurrences change.
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Only this one", exact: true })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Tasks/${id}$`), {
     timeout: 60_000,
   });

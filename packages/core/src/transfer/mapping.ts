@@ -2,6 +2,7 @@
  * Pure helpers shared by the server preview and the browser "Auto Mapping" button.
  * No imports from the rest of the package: the web bundle loads this file directly.
  */
+import type { FieldDefinition } from "../records/contract";
 
 export interface MappableField {
   apiName: string;
@@ -30,6 +31,23 @@ export function normalizeKey(value: string): string {
 }
 
 export const isReferenceType = (type: string) => REFERENCE_TYPES.has(type);
+
+const NAME_PARTS = new Set(["Salutation", "First_Name", "Last_Name"]);
+
+/**
+ * Fields an export offers: the visible ones, plus the parts of a person's name. Lists and
+ * detail pages show the parts joined as Full Name, so metadata marks them form-only; an import
+ * cannot take a joined name apart and needs the last name, so the export writes them as well.
+ */
+export function exportableFields(fields: readonly FieldDefinition[]): FieldDefinition[] {
+  const joined = fields.some((field) => field.apiName === "Full_Name" && field.views.view);
+  return fields.filter(
+    (field) =>
+      field.apiName !== "id" &&
+      field.dataType !== "subform" &&
+      (field.views.view || (joined && NAME_PARTS.has(field.apiName) && field.views.edit)),
+  );
+}
 
 /**
  * Maps each column to at most one field. Matches the API name, the label and any alias.

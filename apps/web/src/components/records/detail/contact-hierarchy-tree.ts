@@ -1,4 +1,5 @@
 import type { FieldValue, RecordData } from "@crm/core/records";
+import { compareText } from "@crm/core/text";
 
 export interface HierarchyContactNode {
   id: string;
@@ -131,7 +132,7 @@ export function buildAccountContactTree(
       });
     }
     // Sibling order: Full_Name ascending (Rule 3)
-    nodes.sort((a, b) => a.name.localeCompare(b.name));
+    nodes.sort((a, b) => compareText(a.name, b.name));
     return nodes;
   }
 
@@ -159,7 +160,7 @@ export function buildNoAccountContactTree(
     name: getContactFullName(report),
     children: [],
   }));
-  directReportNodes.sort((a, b) => a.name.localeCompare(b.name));
+  directReportNodes.sort((a, b) => compareText(a.name, b.name));
 
   const contactNode: HierarchyContactNode = {
     id: currentContact.id,

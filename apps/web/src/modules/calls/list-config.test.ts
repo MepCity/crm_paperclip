@@ -42,7 +42,7 @@ test("keeps the Calls Actions inventory in reference order and assigns later mod
   ]);
   expect(
     callsListPageConfig.inventory?.actions.find((item) => item.id === "tags")?.laterModule,
-  ).toBe("M6");
+  ).toBeUndefined();
   expect(
     callsListPageConfig.inventory?.actions.find((item) => item.id === "export")?.laterModule,
   ).toBeUndefined();

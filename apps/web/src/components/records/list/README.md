@@ -571,7 +571,8 @@ and users are loaded. Labels keep the spec order; `Lead Name` maps to the page
 | tomorrow / yesterday / till_yesterday / starting_tomorrow / this_week / previous_week / this_month / previous_month / this_year / previous_year / next_year | `equal` + `{ token: "PERIOD", name: "<UTC period>" }` |
 
 Apply writes criteria to `useRecordList` and `useRecordCount`, resets row selection,
-and returns to page 1 when needed. Clear removes criteria. Changing the open view
+and returns to page 1 when needed. Clear removes criteria. The address key `filter=` owns
+the applied filter (`lib/records/list-filter-state.ts`). Changing the open view
 clears applied criteria and panel selection. `ValidationError` on `filters` shows the
 server message above the panel actions; the table keeps the previous page via
 `keepPreviousData`.
@@ -649,8 +650,9 @@ answer the same restriction.
   authorized interim choice (`leads-write-behaviour.md` › B1, open question 5).
 - The comparison is the service's text-family `starts_with`, case-insensitive
   (`packages/core/records/README.md`); no separate letter rule was observed.
-- The letter is not carried in the address, like applied panel filters: it clears on a full
-  page reload. Whether the reference keeps it in the URL was not observed.
+- The letter and the applied panel filters survive reload, the back button and opening a
+  record: the address carries a key (`filter=`) and `lib/records/list-filter-state.ts` keeps
+  the values in session storage. How the reference keeps them was not observed.
 - The letter combines with the panel filter in one `and` group; the reference's combination
   rule was never observed (only one control was opened, never applied).
 - The closed control's measure and its chosen-letter display use existing tokens only
@@ -706,3 +708,12 @@ so the gap under the card stays 13 px whatever the shell height.
 - Field order for mass update follows module layout order.
 - Optional mass-update values may be cleared by submitting an empty value.
 - No success toast or banner after either bulk action completes.
+
+**Selection menu rules (all modules)**
+
+- A row that needs a feature the app does not have yet is dimmed with "Not available yet"; no row
+  is clickable without an effect.
+- `Create Task` creates one task per selected record. `Mass Convert` (Leads only) converts each lead
+  and reuses an account that already has the lead's company name.
+- A mass action chosen from Actions without a selection shows a "Select records first" message.
+- Columns chosen in Manage Columns are kept per view in the user's browser storage.

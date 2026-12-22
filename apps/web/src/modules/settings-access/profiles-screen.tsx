@@ -1,6 +1,7 @@
 "use client";
 
 import type { ProfileSummary } from "@crm/core/access";
+import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -115,9 +116,7 @@ export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
   return (
     <Screen state={state} title="Profiles">
       {(profiles) => {
-        const shown = profiles.filter((p) =>
-          p.name.toLowerCase().includes(search.trim().toLowerCase()),
-        );
+        const shown = profiles.filter((p) => foldCase(p.name).includes(foldCase(search.trim())));
         return (
           <>
             <HelpText>

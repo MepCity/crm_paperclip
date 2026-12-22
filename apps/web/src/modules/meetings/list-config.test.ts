@@ -15,7 +15,7 @@ test("defines Meetings identity labels and routes using the Event_Title link col
   expect(meetingsListPageConfig.viewMenuSearch).toBe(true);
   expect(meetingsListPageConfig.badgeColumn).toBe(false);
   expect(meetingsListPageConfig.paths.create("sample-org", "Events")).toContain(
-    "/tab/Events/create",
+    "/tab/Meetings/create",
   );
   expect(MEETINGS_SORT_FIELD_LABELS).toContain("Title");
   expect(MEETINGS_SORT_FIELD_LABELS).toContain("From");
@@ -43,7 +43,7 @@ test("keeps the Meetings Actions inventory in reference order and assigns later 
     "Export Meetings",
     "Print View",
   ]);
-  expect(actions.find((item) => item.id === "tags")?.laterModule).toBe("M6");
+  expect(actions.find((item) => item.id === "tags")?.laterModule).toBeUndefined();
   expect(actions.find((item) => item.id === "export")?.laterModule).toBeUndefined();
   expect(actions.find((item) => item.id === "print")?.submenuIndicator).toBe(true);
   expect(meetingsListPageConfig.inventory?.createItems).toBeUndefined();

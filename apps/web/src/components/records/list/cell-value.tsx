@@ -5,7 +5,9 @@ import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { formatFieldValue } from "../field-format";
 
@@ -74,9 +76,12 @@ function CellContent({
   numericDates,
   dateOnly,
 }: CellValueProps) {
+  const t = useUiTranslations();
   const contextOrgSlug = useOptionalOrgSlug();
   const effectiveOrgSlug = orgSlug ?? contextOrgSlug ?? undefined;
   if (field.dataType === "boolean") return <BooleanValue label={field.label} value={value} />;
+  const automation = automationFieldText(field, value, t, format);
+  if (automation !== undefined) return automation;
   // List cells retain the id fallback for references without a display name.
   if (
     field.dataType === "lookup" &&

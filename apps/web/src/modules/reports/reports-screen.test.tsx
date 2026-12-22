@@ -1,298 +1,479 @@
-// @vitest-environment jsdom
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization, zonedDay } from "@crm/core/format";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
-import { fixtureReportsPort } from "./fixture-port";
-import { ReportsScreen, reportPath } from "./reports-screen";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
+import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
+import { FormatProvider } from "@/lib/format-context";
+import { ReportEditScreen } from "./report-edit-screen";
+import { ReportResultScreen } from "./report-result-screen";
+import { ReportsScreen } from "./reports-screen";
+import { createReportBackend, type ReportBackend } from "./test-backend";
 
-afterEach(cleanup);
+// Only storage and sign-in are replaced; see `test-backend.ts`.
+const holder = vi.hoisted(() => ({ backend: null as unknown }));
+const backend = () => holder.backend as ReportBackend;
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/session", () => ({ requireOrgContext: async () => backend().context() }));
+vi.mock("@/lib/records", () => ({ getRecordService: () => backend().records() }));
+vi.mock("@/lib/definitions/ports", () => ({
+  definitionPorts: async () => backend().ports,
+  definitionMetadata: () => backend().customization,
+}));
+vi.mock("@crm/core", async (original) => ({
+  ...(await original<object>()),
+  listMembers: async () => backend().members,
+  userNameMap: async () => new Map(backend().members.map((user) => [user.userId, user.name])),
+}));
+vi.mock("@crm/core/access", async (original) => ({
+  ...(await original<object>()),
+  getAccessSnapshot: async () => backend().snapshot(),
+}));
 
-describe("Reports landing", () => {
-  it("renders thirteen synthetic definitions with captured columns and missing-value dashes", async () => {
-    render(<ReportsScreen orgSlug="demo" />);
-    const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(14);
-    for (const name of [
-      "Report Name",
-      "Description",
-      "Folder",
-      "Last Accessed Date",
-      "Created By",
-    ]) {
-      expect(within(table).getByRole("columnheader", { name })).toBeTruthy();
-    }
-    const rows = within(table).getAllByRole("row");
-    expect(
-      within(rows[1] as HTMLElement)
-        .getAllByRole("cell")
-        .slice(-2)
-        .map((cell) => cell.textContent),
-    ).toEqual(["-", "-"]);
-    expect(within(rows[3] as HTMLElement).getByText("01.10.2026")).toBeTruthy();
-    expect(within(rows[13] as HTMLElement).getByText("Demo Analyst")).toBeTruthy();
-    expect(within(rows[13] as HTMLElement).getAllByText("-")).toHaveLength(2);
+const assign = vi.fn();
+let files: { name: string; blob: Blob }[] = [];
+beforeEach(() => {
+  holder.backend = createReportBackend();
+  assign.mockReset();
+  files = [];
+  vi.stubGlobal("location", { ...window.location, assign });
+  let blob: Blob | undefined;
+  URL.createObjectURL = (value) => {
+    blob = value as Blob;
+    return "blob:test";
+  };
+  URL.revokeObjectURL = () => undefined;
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    if (blob) files.push({ name: this.download, blob });
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const itemActions = reportItemActions("org");
+const builderActions = reportBuilderActions("org");
+async function openList(language: "en" | "tr" = "en") {
+  cleanup();
+  const ctx = backend().context();
+  const [reports, access] = await Promise.all([listReportItems(ctx), reportAccess(ctx)]);
+  render(
+    <LanguageProvider language={language}>
+      <ReportsScreen
+        orgSlug="org"
+        userId={ctx.userId}
+        canManage={access.canManage}
+        initialReports={reports}
+        actions={itemActions}
+        builderActions={builderActions}
+      />
+    </LanguageProvider>,
+  );
+  return userEvent.setup();
+}
+async function openReport(id: string, language: "en" | "tr" = "en") {
+  cleanup();
+  const ctx = backend().context();
+  const result = await runStoredReport(ctx, id);
+  const item = (await listReportItems(ctx)).find((row) => row.id === id);
+  if (!result || !item) throw new Error("Report missing");
+  render(
+    <LanguageProvider language={language}>
+      <ReportResultScreen
+        orgSlug="org"
+        initialResult={result}
+        item={item}
+        canExport={(await reportAccess(ctx)).canExport}
+        actions={itemActions}
+      />
+    </LanguageProvider>,
+  );
+  return userEvent.setup();
+}
+const listed = () =>
+  within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("cell")[1]?.textContent ?? "");
+async function choose(user: ReturnType<typeof userEvent.setup>, from: string, to: string) {
+  await user.click(screen.getByRole("button", { name: from }));
+  await user.click(await screen.findByRole("option", { name: to }));
+}
+async function rowAction(user: ReturnType<typeof userEvent.setup>, name: string, action: string) {
+  await user.click(screen.getByRole("button", { name: `Report actions: ${name}` }));
+  await user.click(await screen.findByRole("menuitem", { name: action }));
+}
+async function saveReport(input: Record<string, unknown> = {}) {
+  const result = await builderActions.save(
+    {
+      name: "Pipeline",
+      description: "",
+      module: "Deals",
+      columns: ["Deal_Name", "Amount"],
+      criteria: { field: "Deal_Name", comparator: "starts_with", value: "RT " },
+      grouping: [{ field: "Stage", direction: "asc" }],
+      aggregates: [{ field: "Amount", function: "sum" }],
+      sort: null,
+      folder: "",
+      ...input,
+    },
+    { idempotencyKey: crypto.randomUUID() },
+  );
+  if (!result.ok) throw new Error(result.error.code);
+  return result.value;
+}
+async function deal(name: string, Amount: number | null, Stage: string) {
+  const records = backend().records();
+  const account = await records.create("Accounts", { Account_Name: "RT account" });
+  await records.create("Deals", {
+    Deal_Name: `RT ${name}`,
+    Account_Name: { module: "Accounts", id: account.id },
+    Amount,
+    Stage,
+    Closing_Date: "2026-03-01",
+  });
+}
+
+describe("report list", () => {
+  it("lists the ready-made reports without invented people or dates, in the user's language", async () => {
+    await openList();
+    expect(listed()).toHaveLength(13);
+    const row = screen.getByRole("row", { name: /Weekly outreach overview/ });
+    expect(within(row).getAllByRole("cell").at(-1)?.textContent).toBe("-");
+    await openList("tr");
+    expect(screen.getByRole("link", { name: "Haftalık e-posta özeti" })).toBeTruthy();
   });
 
-  it("links every report to its own detail route and keeps folder values as text", async () => {
-    render(<ReportsScreen orgSlug="demo" />);
-    const reports = await fixtureReportsPort.listReports();
-    for (const report of reports) {
-      expect((await screen.findByRole("link", { name: report.name })).getAttribute("href")).toBe(
-        reportPath("demo", report.id),
-      );
-    }
-    expect(screen.queryByRole("link", { name: "Outreach Reports" })).toBeNull();
-    expect(reportPath("demo", "report/one")).toBe("/crm/demo/tab/Reports/report%2Fone");
+  it("searches, and filters by category and folder", async () => {
+    await saveReport({ name: "Mine", folder: "Team" });
+    backend().signInAs("member");
+    await saveReport({ name: "Theirs" });
+    backend().signInAs("admin");
+    const user = await openList();
+    await user.type(screen.getByRole("textbox", { name: "Search All Reports" }), "account");
+    expect(listed()).toEqual(["Account meeting summary"]);
+    await user.clear(screen.getByRole("textbox", { name: "Search All Reports" }));
+    await choose(user, "All Reports", "My Reports");
+    expect(listed()).toEqual(["Mine"]);
+    await choose(user, "My Reports", "Shared Reports");
+    expect(listed()).toEqual(["Theirs"]);
+    await choose(user, "Shared Reports", "Team");
+    expect(listed()).toEqual(["Mine"]);
+    await choose(user, "Team", "Meeting Reports");
+    expect(listed()).toHaveLength(6);
+    await choose(user, "Meeting Reports", "Scheduled Reports");
+    expect(listed()).toEqual([]);
   });
 
-  it("leaves search, selection, favorite, create and help unwired", async () => {
-    const user = userEvent.setup();
-    render(<ReportsScreen orgSlug="demo" />);
-    await screen.findByRole("table");
-    const search = screen.getByRole("textbox", { name: "Search All Reports" });
-    await user.type(search, "anything");
-    expect((search as HTMLInputElement).value).toBe("");
-    for (const name of [
-      "Reports help",
-      "Favorite Weekly outreach overview",
-      "Report actions: Weekly outreach overview",
-    ]) {
-      const button = screen.getByRole("button", { name });
-      expect(button.getAttribute("aria-disabled")).toBe("true");
-      await user.click(button);
-    }
-    const checkbox = screen.getByRole("checkbox", { name: "Select Weekly outreach overview" });
-    await user.click(checkbox);
-    expect(checkbox.getAttribute("aria-checked")).not.toBe("true");
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("listbox")).toBeNull();
-    expect(screen.getAllByRole("row")).toHaveLength(14);
+  it("keeps favourites and the last view per person", async () => {
+    const user = await openList();
+    await user.click(screen.getByRole("button", { name: "Add Follow-up coverage to favorites" }));
+    await screen.findByRole("button", { name: "Remove Follow-up coverage from favorites" });
+    await openReport("sample-report-8");
+    await waitFor(async () => {
+      const items = await listReportItems(backend().context());
+      expect(items.find((item) => item.id === "sample-report-8")?.lastViewedAt).toBeTruthy();
+    });
+    const again = await openList();
+    await choose(again, "All Reports", "Favorites");
+    expect(listed()).toEqual(["Follow-up coverage"]);
+    await choose(again, "Favorites", "Recently Viewed");
+    expect(listed()).toEqual(["Meeting attendance overview"]);
+    backend().signInAs("member");
+    const other = await openList();
+    await choose(other, "All Reports", "Favorites");
+    expect(listed()).toEqual([]);
   });
 
-  it("opens R01 category selector panel and displays all R09–R19 controls in order", async () => {
-    const user = userEvent.setup();
-    render(<ReportsScreen orgSlug="demo" />);
-    await screen.findByRole("table");
-
-    const trigger = screen.getByRole("button", { name: "All Reports" });
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    await user.click(trigger);
-    expect(trigger.getAttribute("aria-expanded")).toBe("true");
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toBeTruthy();
-
-    // R09: "Search Folder" textbox
-    const searchFolder = within(dialog).getByRole("textbox", { name: "Search Folder" });
-    expect(searchFolder).toBeTruthy();
-    expect((searchFolder as HTMLInputElement).value).toBe("");
-
-    // R09 accepts text but does not filter (R3 U3 open)
-    await user.type(searchFolder, "custom search");
-    expect((searchFolder as HTMLInputElement).value).toBe("custom search");
-
-    // Listbox with R10-R17
-    const listbox = within(dialog).getByRole("listbox", { name: "Report folders" });
-    const options = within(listbox).getAllByRole("option");
-    expect(options).toHaveLength(8);
-
-    const expectedOptions = [
-      "All Reports",
-      "My Reports",
-      "Favorites",
-      "Recently Viewed",
-      "Shared Reports",
-      "Scheduled Reports",
-      "Recently Deleted",
-      "Account and Contact Reports",
-    ];
-
-    expect(options.map((opt) => opt.textContent?.trim())).toEqual(expectedOptions);
-
-    // R10 is selected (aria-selected="true" + data-selected="true")
-    const firstOption = options[0];
-    expect(firstOption).toBeDefined();
-    expect(firstOption?.getAttribute("aria-selected")).toBe("true");
-    expect(firstOption?.getAttribute("data-selected")).toBe("true");
-    expect(firstOption?.className).toContain("bg-surface-selected");
-    // Other options are not selected
-    for (const opt of options.slice(1)) {
-      expect(opt.getAttribute("aria-selected")).toBe("false");
-      expect(opt.hasAttribute("data-selected")).toBe(false);
-    }
-
-    // Divider between R16 and R17
-    const separator = within(listbox).getByRole("separator");
-    expect(separator).toBeTruthy();
-
-    // R18: Manage Folders button with gear icon, disabled with tooltip
-    const manageFolders = within(dialog).getByRole("button", { name: "Manage Folders" });
-    expect(manageFolders).toBeTruthy();
-    expect(manageFolders.getAttribute("aria-disabled")).toBe("true");
-
-    // R19: Advanced analytics entry, disabled with tooltip
-    const advancedAnalytics = within(dialog).getByRole("button", { name: /Advanced analytics/i });
-    expect(advancedAnalytics).toBeTruthy();
-    expect(advancedAnalytics.getAttribute("aria-disabled")).toBe("true");
-    expect(within(advancedAnalytics).getByText("Advanced Analytics")).toBeTruthy();
+  it("clones, deletes and restores a report", async () => {
+    await saveReport();
+    const user = await openList();
+    await rowAction(user, "Pipeline", "Clone");
+    await screen.findByRole("link", { name: "Pipeline (copy)" });
+    await rowAction(user, "Pipeline", "Clone");
+    await screen.findByRole("link", { name: "Pipeline (copy) 2" });
+    await rowAction(user, "Pipeline", "Delete");
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Pipeline" })).toBeNull());
+    await choose(user, "All Reports", "Recently Deleted");
+    expect(listed()).toEqual(["Pipeline"]);
+    await rowAction(user, "Pipeline", "Restore");
+    await waitFor(() => expect(listed()).toEqual([]));
+    await choose(user, "Recently Deleted", "My Reports");
+    expect([...listed()].sort()).toEqual(["Pipeline", "Pipeline (copy)", "Pipeline (copy) 2"]);
   });
 
-  it("closes category panel with Escape and returns focus to R01 while selection stays All Reports", async () => {
-    const user = userEvent.setup();
-    render(<ReportsScreen orgSlug="demo" />);
-    await screen.findByRole("table");
-
-    const trigger = screen.getByRole("button", { name: "All Reports" });
-    await user.click(trigger);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
-    expect(trigger.textContent).toContain("All Reports");
+  it("offers a member only what the profile and ownership allow", async () => {
+    await saveReport();
+    backend().signInAs("member");
+    await saveReport({ name: "Own" });
+    await openList();
+    await userEvent.click(screen.getByRole("button", { name: "Report actions: Pipeline" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Clone",
+    ]);
+    backend().feature.manage = false;
+    backend().hiddenModules.add("Deals");
+    await openList();
+    expect(screen.queryByRole("button", { name: "Create Report" })).toBeNull();
+    // Reports on a module the profile cannot view are not even named.
+    expect(listed()).toHaveLength(13);
+    const [stored] = (await backend()
+      .ports.reports.list(backend().context())
+      .then((result) => (result.ok ? result.value : []))) as { id: string }[];
+    expect(await itemActions.refresh(stored?.id ?? "")).toEqual({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await itemActions.remove(stored?.id ?? "")).toEqual({
+      ok: false,
+      error: { code: "forbidden" },
+    });
   });
 
-  it("closes category panel with outside click and returns focus to R01", async () => {
-    const user = userEvent.setup();
-    render(<ReportsScreen orgSlug="demo" />);
-    const table = await screen.findByRole("table");
-
-    const trigger = screen.getByRole("button", { name: "All Reports" });
-    await user.click(trigger);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-
-    await user.click(within(table).getByText("Report Name"));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
-    expect(trigger.textContent).toContain("All Reports");
-  });
-
-  it("clicking any option R11–R17 closes panel and keeps All Reports (selection semantics unobserved)", async () => {
-    const user = userEvent.setup();
-    render(<ReportsScreen orgSlug="demo" />);
-    await screen.findByRole("table");
-
-    const trigger = screen.getByRole("button", { name: "All Reports" });
-
-    for (const name of [
-      "My Reports",
-      "Favorites",
-      "Scheduled Reports",
-      "Account and Contact Reports",
-    ]) {
-      await user.click(trigger);
-      const dialog = screen.getByRole("dialog");
-      const option = within(dialog).getByRole("option", { name });
-      await user.click(option);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      await waitFor(() => expect(document.activeElement).toBe(trigger));
-      expect(trigger.textContent).toContain("All Reports");
-    }
-  });
-
-  it("renders disabled R18 and R19 with 'Not available yet' tooltip triggers", async () => {
-    const user = userEvent.setup();
-    render(<ReportsScreen orgSlug="demo" />);
-    await screen.findByRole("table");
-
-    const trigger = screen.getByRole("button", { name: "All Reports" });
-    await user.click(trigger);
-    const dialog = screen.getByRole("dialog");
-
-    const manageBtn = within(dialog).getByRole("button", { name: "Manage Folders" });
-    expect(manageBtn.getAttribute("aria-disabled")).toBe("true");
-
-    const analyticsBtn = within(dialog).getByRole("button", { name: /Advanced analytics/i });
-    expect(analyticsBtn.getAttribute("aria-disabled")).toBe("true");
-
-    // Clicking either disabled button does not trigger any action, navigation, or close the dialog
-    await user.click(manageBtn);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    await user.click(analyticsBtn);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
-
-  it("renders an inert R08 row actions button for every report with hover and focus visibility styles", async () => {
-    const user = userEvent.setup();
-    render(<ReportsScreen orgSlug="demo" />);
-    const table = await screen.findByRole("table");
-    const reports = await fixtureReportsPort.listReports();
-
-    const dataRows = within(table).getAllByRole("row").slice(1);
-    expect(dataRows).toHaveLength(reports.length);
-
-    for (const [index, report] of reports.entries()) {
-      const row = dataRows[index] as HTMLElement;
-      expect(row.className).toContain("group");
-
-      const button = within(row).getByRole("button", {
-        name: `Report actions: ${report.name}`,
-      });
-      expect(button).toBeTruthy();
-      expect(button.getAttribute("aria-disabled")).toBe("true");
-      expect(button.className).toContain("opacity-0");
-      expect(button.className).toContain("group-hover:opacity-100");
-      expect(button.className).toContain("group-focus-within:opacity-100");
-
-      // Inertness: clicking the button performs no navigation, creates no dialog or menu
-      await user.click(button);
-      expect(screen.queryByRole("menu")).toBeNull();
-      expect(screen.queryByRole("dialog")).toBeNull();
-    }
-  });
-
-  it("shows a safe error if the read adapter fails", async () => {
+  it("shows a safe error when the list cannot be read and recovers on retry", async () => {
     render(
       <ReportsScreen
-        orgSlug="demo"
-        port={{
-          getReport: async () => null,
-          listReports: async () => {
-            throw new Error("unavailable");
-          },
-        }}
+        orgSlug="org"
+        userId="admin"
+        canManage
+        initialReports={null}
+        actions={itemActions}
+        builderActions={builderActions}
       />,
     );
-    expect((await screen.findByRole("alert")).textContent).toBe("Reports could not be loaded.");
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("Reports could not be loaded.");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(listed()).toHaveLength(13));
   });
 });
 
-describe("Reports a11y semantics", () => {
-  it("explains unavailable controls and leaves tables unlabeled", async () => {
-    render(<ReportsScreen orgSlug="demo" />);
-    const table = await screen.findByRole("table");
-    expect(table.getAttribute("aria-label")).toBeNull();
-    const help = screen.getByRole("button", { name: "Reports help" });
-    expect(help.getAttribute("aria-disabled")).toBe("true");
-    const note = document.getElementById(help.getAttribute("aria-describedby") ?? "");
-    expect(note?.textContent).toContain("Not available");
+describe("report builder", () => {
+  it("creates a grouped report with totals through the screen and keeps it editable", async () => {
+    await deal("a", 10, "Qualification");
+    await deal("b", 32, "Qualification");
+    await deal("c", 100, "Closed Won");
+    const user = await openList();
+    await user.click(screen.getByRole("button", { name: "Create Report" }));
+    await user.click(await screen.findByRole("button", { name: /Select Primary Module/ }));
+    await user.click(await screen.findByRole("option", { name: "Deals" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(await screen.findByRole("textbox", { name: "Report Name" }), "By stage");
+    await user.click(await screen.findByRole("checkbox", { name: "Deal Name" }));
+    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Field 1" }), "Deal_Name");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Operator 1" }), "starts_with");
+    await user.type(screen.getByRole("textbox", { name: "Value 1" }), "RT ");
+    await user.click(screen.getByRole("button", { name: "+ Add group level" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Group level 1" }), "Stage");
+    await user.click(screen.getByRole("button", { name: "+ Add group level" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Group level 2" }),
+      "Closing_Date",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Group level 2 period" }),
+      "quarter",
+    );
+    await user.click(screen.getByRole("button", { name: "+ Add summary" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Summary 1 field" }), "Amount");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Deal_Name");
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    const preview = await screen.findByRole("region", { name: "Report results" });
+    expect(
+      within(preview).getByRole("rowheader", { name: /Qualification \(2\).*42/ }),
+    ).toBeTruthy();
+    expect(within(preview).getByText(/Records: 3/).textContent).toContain("142");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    const saved = await backend().ports.reports.list(backend().context());
+    if (!saved.ok || !saved.value[0]) throw new Error("Not saved");
+    expect(saved.value[0]).toMatchObject({
+      name: "By stage",
+      columns: ["Deal_Name"],
+      grouping: [
+        { field: "Stage", direction: "asc" },
+        { field: "Closing_Date", direction: "asc", unit: "quarter" },
+      ],
+      aggregates: [{ field: "Amount", function: "sum" }],
+      sort: { field: "Deal_Name", direction: "asc" },
+    });
+    expect(assign).toHaveBeenCalledWith(`/crm/org/tab/Reports/${saved.value[0].id}`);
+
+    cleanup();
+    render(
+      <ReportEditScreen
+        orgSlug="org"
+        definition={saved.value[0]}
+        folders={[]}
+        actions={builderActions}
+      />,
+    );
+    const quarter = await screen.findByRole("combobox", { name: "Group level 2 period" });
+    expect(quarter).toHaveProperty("value", "quarter");
+    await user.click(screen.getByRole("button", { name: "Remove group level 2" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(async () => {
+      const now = await backend().ports.reports.get(backend().context(), saved.value[0]?.id ?? "");
+      expect(now.ok && now.value.grouping).toEqual([{ field: "Stage", direction: "asc" }]);
+    });
+  });
+
+  it("reads numbers and days in the organization format, comparing days in its zone", async () => {
+    await deal("yes", 2500.5, "Qualification");
+    await deal("no", 2500, "Qualification");
+    const { id } = await saveReport();
+    const definition = await backend().ports.reports.get(backend().context(), id);
+    if (!definition.ok) throw new Error("Report missing");
+    cleanup();
+    render(
+      <FormatProvider format={formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT)}>
+        <ReportEditScreen
+          orgSlug="org"
+          definition={{ ...definition.value, criteria: null }}
+          folders={[]}
+          actions={builderActions}
+        />
+      </FormatProvider>,
+    );
+    const user = userEvent.setup();
+    const run = await screen.findByRole("button", { name: "Run" });
+    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Field 1" }), "Amount");
+    const amount = () => screen.getByRole("textbox", { name: "Value 1" });
+    await user.type(amount(), "1.23.4");
+    expect(run).toHaveProperty("disabled", true);
+    await user.clear(amount());
+    await user.type(amount(), "2.500,50");
+    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Field 2" }), "Created_Time");
+    const day = () => screen.getByRole("textbox", { name: "Value 2" });
+    await user.type(day(), "31.02.2026");
+    expect(run).toHaveProperty("disabled", true);
+    await user.clear(day());
+    const today = zonedDay(new Date(), "Europe/Istanbul");
+    await user.type(day(), today.split("-").reverse().join("."));
+    await user.click(run);
+    const preview = await screen.findByRole("region", { name: "Report results" });
+    expect(within(preview).getByRole("cell", { name: "RT yes" })).toBeTruthy();
+    expect(within(preview).queryByRole("cell", { name: "RT no" })).toBeNull();
+  });
+
+  it("keeps nested stored conditions when something else is edited", async () => {
+    const criteria = {
+      groupOperator: "and" as const,
+      group: [
+        { field: "Deal_Name", comparator: "starts_with" as const, value: "RT " },
+        {
+          groupOperator: "or" as const,
+          group: [
+            { field: "Amount", comparator: "equal" as const, value: 1 },
+            { field: "Amount", comparator: "equal" as const, value: 2 },
+          ],
+        },
+      ],
+    };
+    const definition = await saveReport({ criteria });
+    render(
+      <ReportEditScreen
+        orgSlug="org"
+        definition={definition}
+        folders={[]}
+        actions={builderActions}
+      />,
+    );
+    await userEvent.type(await screen.findByRole("textbox", { name: "Report Name" }), " 2");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    const now = await backend().ports.reports.get(backend().context(), definition.id);
+    expect(now.ok && now.value).toMatchObject({ name: "Pipeline 2", criteria });
+  });
+
+  it("reports a save on an outdated copy instead of overwriting it", async () => {
+    const definition = await saveReport();
+    const { id, revision, createdAt, updatedAt, createdBy, updatedBy, ...input } = definition;
+    const other = await builderActions.save(
+      { ...input, name: "Changed" },
+      { id, expectedRevision: revision },
+    );
+    expect(other.ok).toBe(true);
+    render(
+      <ReportEditScreen
+        orgSlug="org"
+        definition={definition}
+        folders={[]}
+        actions={builderActions}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Reload");
+    expect(assign).not.toHaveBeenCalled();
   });
 });
 
-it("opens the observed primary-module entry and cancels without a report write", async () => {
-  const user = userEvent.setup();
-  render(
-    <ReportsScreen
-      orgSlug="demo"
-      builderActions={{
-        fields: async () => ({ ok: true, value: [] }),
-        run: async () => ({ ok: false, error: { code: "unavailable" } }),
-        save: async () => ({ ok: false, error: { code: "unavailable" } }),
-      }}
-    />,
-  );
-  await screen.findByRole("table");
-  await user.click(screen.getByRole("button", { name: "Create Report" }));
-  const dialog = screen.getByRole("dialog", { name: "Create Report" });
-  expect(
-    (within(dialog).getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled,
-  ).toBe(true);
-  await user.click(within(dialog).getByRole("button", { name: /Select Primary Module/ }));
-  await user.click(screen.getByRole("option", { name: "Leads" }));
-  expect(
-    (within(dialog).getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled,
-  ).toBe(false);
-  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
+describe("report result", () => {
+  it("hides the rows but not the sums, and exports what it shows", async () => {
+    await deal("=1+1", 10.5, "Qualification");
+    await deal("b", 1000, "Closed Won");
+    const { id } = await saveReport();
+    const user = await openReport(id);
+    expect(screen.getByRole("cell", { name: "RT b" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Hide Details" }));
+    expect(screen.queryByRole("cell", { name: "RT b" })).toBeNull();
+    expect(screen.getByRole("rowheader", { name: /Qualification \(1\).*10\.5/ })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "CSV, as shown" }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect(files[0]?.name).toBe("Pipeline.csv");
+    const lines = ((await files[0]?.blob.text()) ?? "").replace("\ufeff", "").trim().split(/\r?\n/);
+    expect(lines).toEqual([
+      "Stage,Deal Name,Amount,Record Count,Sum of Amount (TRY)",
+      "Qualification,,,1,10.5",
+      ",RT =1+1,10.5",
+      "Closed Won,,,1,1000",
+      ",RT b,1000",
+      "Total,,,2,1010.5",
+    ]);
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Excel, details only" }));
+    await waitFor(() => expect(files).toHaveLength(2));
+    expect(files[1]?.name).toBe("Pipeline.xlsx");
+    const sheet = (await files[1]?.blob.text()) ?? "";
+    expect(sheet).toContain("<v>1000</v>");
+    expect(sheet).toContain("Closed Won");
+  });
+
+  it("refreshes, and withholds the export from a profile without it", async () => {
+    await deal("a", 1, "Qualification");
+    const { id } = await saveReport();
+    const user = await openReport(id);
+    await deal("b", 2, "Qualification");
+    await user.click(screen.getByRole("button", { name: "Refresh report" }));
+    expect(await screen.findByRole("cell", { name: "RT b" })).toBeTruthy();
+    backend().signInAs("member");
+    backend().feature.export = false;
+    await openReport(id);
+    expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(await itemActions.export(id)).toEqual({ ok: false, error: { code: "forbidden" } });
+  });
+
+  it("explains columns without data in the user's language", async () => {
+    await openReport("sample-report-2", "tr");
+    expect(screen.getByText(/Bu uygulama şunları kaydetmiyor: Geri Dönen, İzlenen/)).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Açılan" })).toBeTruthy();
+  });
 });

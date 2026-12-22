@@ -39,6 +39,21 @@ describe("approval criteria", () => {
     expect(group("or")).toBe(true);
   });
 
+  it("compares date-times by the day in the organization's zone", () => {
+    const on = (values: Record<string, string | boolean>, value: string, timeZone?: string) =>
+      matchesCondition(
+        values,
+        { kind: "criteria", criteria: { field: "Start_DateTime", comparator: "equal", value } },
+        timeZone,
+      );
+    const late = { Start_DateTime: "2026-03-31T22:30:00Z" };
+    expect(on(late, "2026-04-01", "Europe/Istanbul")).toBe(true);
+    expect(on(late, "2026-03-31", "Europe/Istanbul")).toBe(false);
+    expect(on(late, "2026-03-31", "UTC")).toBe(true);
+    const allDay = { Start_DateTime: "2026-04-01T00:00:00Z", All_day: true };
+    expect(on(allDay, "2026-04-01", "America/New_York")).toBe(true);
+  });
+
   it("never matches date tokens, which the engine does not evaluate", () => {
     expect(
       matchesCondition(fields, {

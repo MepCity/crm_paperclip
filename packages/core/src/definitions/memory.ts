@@ -7,6 +7,7 @@ import type {
   OrganizationAddress,
   ReportDefinition,
   ReportInput,
+  ReportUserState,
 } from "./types";
 
 /** Unit-test twin only. Never compose this repository into a product store. */
@@ -14,6 +15,8 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
   const rows = new Map<string, DefinitionRow>();
   const keys = new Map<string, string>();
   const names = new Map<string, string>();
+  const deleted = new Set<string>();
+  const states = new Map<string, ReportUserState>();
   const scope = (org: string, family: DefinitionFamily, id: string) =>
     JSON.stringify([org, family, id]);
   const natural = (input: Parameters<DefinitionRepository["create"]>[2]) =>
@@ -27,14 +30,15 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
         [...rows.entries()]
           .filter(([k]) => {
             const [org, f] = JSON.parse(k);
-            return org === ctx.orgId && f === family;
+            return org === ctx.orgId && f === family && !deleted.has(k);
           })
           .map(([, r]) => r)
           .sort((a, b) => a.id.localeCompare(b.id)),
       );
     },
     async get(ctx, family, id) {
-      return structuredClone(rows.get(scope(ctx.orgId, family, id)) ?? null);
+      const k = scope(ctx.orgId, family, id);
+      return deleted.has(k) ? null : structuredClone(rows.get(k) ?? null);
     },
     async getByIdempotencyKey(ctx, family, key) {
       const k = keys.get(scope(ctx.orgId, family, key));
@@ -101,6 +105,48 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
       };
       rows.set(k, structuredClone(row));
       return structuredClone(row);
+    },
+    async listDeletedReports(ctx) {
+      return structuredClone(
+        [...deleted]
+          .filter((k) => JSON.parse(k)[0] === ctx.orgId)
+          .map((k) => rows.get(k) as ReportDefinition),
+      );
+    },
+    async setReportDeleted(ctx, id, remove) {
+      const k = scope(ctx.orgId, "report_definitions", id);
+      const row = rows.get(k) as ReportDefinition | undefined;
+      if (!row || deleted.has(k) === remove) return reject("not_found");
+      const n = scope(ctx.orgId, "report_definitions", natural(row));
+      if (remove) {
+        deleted.add(k);
+        names.delete(n);
+      } else {
+        if (names.has(n)) return reject("conflict");
+        deleted.delete(k);
+        names.set(n, k);
+      }
+      return structuredClone(row);
+    },
+    async reportStates(ctx) {
+      return structuredClone(
+        [...states.entries()]
+          .filter(([k]) => {
+            const [org, user] = JSON.parse(k);
+            return org === ctx.orgId && user === ctx.userId;
+          })
+          .map(([, state]) => state),
+      );
+    },
+    async setReportState(ctx, reportId, change) {
+      const k = JSON.stringify([ctx.orgId, ctx.userId, reportId]);
+      const old = states.get(k) ?? { reportId, favorite: false, viewedAt: null };
+      states.set(
+        k,
+        "viewed" in change
+          ? { ...old, viewedAt: new Date().toISOString() }
+          : { ...old, favorite: change.favorite },
+      );
     },
   };
 }

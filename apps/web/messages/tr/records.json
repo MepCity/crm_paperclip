@@ -129,6 +129,22 @@
     "deleteAttachment": "Eki Sil",
     "deleteAttachmentMessage": "Bu eki silmek istediğinizden emin misiniz?"
   },
+  "bulk": {
+    "notAvailable": "Henüz kullanılamıyor",
+    "selectFirst": "Önce kayıtları seçin",
+    "selectFirstHelp": "Listede kayıtları işaretleyin, ardından {action} seçeneğini kullanın.",
+    "createTask": "Görev Oluştur",
+    "taskHelp": "Seçilen {count} kaydın her biri için bir görev oluşturulur.",
+    "tasksCreated": "{count} görev oluşturuldu.",
+    "subject": "Konu",
+    "dueDate": "Bitiş Tarihi",
+    "priority": "Öncelik",
+    "convertHelp": "Seçilen {count} müşteri adayı kişiye ve firmaya dönüştürülür. Aynı adlı mevcut firma varsa o kullanılır.",
+    "convertDeal": "Her müşteri adayı için yeni bir Satış Fırsatı oluştur",
+    "converted": "{count} müşteri adayı dönüştürüldü.",
+    "progress": "{count} / {total} tamamlandı",
+    "failed": "{total} kayıttan {count} tanesi başarısız oldu. Diğerleri kaydedildi."
+  },
   "convert": {
     "title": "Müşteri Adayını Dönüştür",
     "account": "Firma",
@@ -349,7 +365,9 @@
     "none": "Hiçbiri",
     "channel": "Bildirim kanalı",
     "channels": {
-      "EMAIL": "E-posta"
+      "EMAIL": "E-posta",
+      "POPUP": "Açılır bildirim",
+      "EMAILANDPOPUP": "E-posta ve açılır bildirim"
     }
   },
   "utilities": {
@@ -681,8 +699,136 @@
     "undoFailed": "İçe aktarma geri alınamadı.",
     "detailsCounts": "Sayılar"
   },
+  "reminder": {
+    "when": "Hatırlat",
+    "time": "Saat",
+    "repeat": "Hatırlatmayı yinele",
+    "notify": "Bildirim yolu",
+    "onDue": "Bitiş tarihinde",
+    "daysBeforeDue": "{count, plural, other {# gün önce}}",
+    "onDate": "Seçilen tarihte",
+    "atStart": "Başlangıçta",
+    "daysText": "{count, plural, =0 {Bitiş tarihinde} other {# gün önce}}, {time}",
+    "minutesBefore": "{count, plural, other {# dakika önce}}",
+    "hoursBefore": "{count, plural, other {# saat önce}}",
+    "daysBefore": "{count, plural, other {# gün önce}}",
+    "repeats": {
+      "NONE": "Bir kez",
+      "DAILY": "Her gün",
+      "WEEKLY": "Her hafta",
+      "MONTHLY": "Her ay",
+      "YEARLY": "Her yıl"
+    },
+    "actions": {
+      "POPUP": "Açılır bildirim",
+      "EMAIL": "E-posta",
+      "EMAILANDPOPUP": "E-posta ve açılır bildirim"
+    }
+  },
+  "repeat": {
+    "frequency": "Yineleme",
+    "frequencies": {
+      "DAILY": "Günlük",
+      "WEEKLY": "Haftalık",
+      "MONTHLY": "Aylık",
+      "YEARLY": "Yıllık"
+    },
+    "interval": {
+      "DAILY": "Kaç günde bir",
+      "WEEKLY": "Kaç haftada bir",
+      "MONTHLY": "Kaç ayda bir",
+      "YEARLY": "Kaç yılda bir"
+    },
+    "every": {
+      "DAILY": "{count, plural, =1 {Her gün} other {# günde bir}}",
+      "WEEKLY": "{count, plural, =1 {Her hafta} other {# haftada bir}}",
+      "MONTHLY": "{count, plural, =1 {Her ay} other {# ayda bir}}",
+      "YEARLY": "{count, plural, =1 {Her yıl} other {# yılda bir}}"
+    },
+    "onDays": "Günler",
+    "days": {
+      "MO": "Pazartesi",
+      "TU": "Salı",
+      "WE": "Çarşamba",
+      "TH": "Perşembe",
+      "FR": "Cuma",
+      "SA": "Cumartesi",
+      "SU": "Pazar"
+    },
+    "monthly": {
+      "same": "Aktiviteyle aynı gün",
+      "day": "Ayın günü",
+      "last": "Ayın son günü",
+      "weekday": "Ayın bir hafta günü"
+    },
+    "nthLabel": "Hafta",
+    "weekday": "Hafta günü",
+    "nth": {
+      "1": "Birinci",
+      "2": "İkinci",
+      "3": "Üçüncü",
+      "4": "Dördüncü",
+      "-1": "Son"
+    },
+    "onDay": "ayın {day}. günü",
+    "onLastDay": "ayın son günü",
+    "onNth": "{nth} {day}",
+    "ends": "Bitiş",
+    "end": {
+      "never": "Hiçbir zaman",
+      "count": "Belirli sayıda yinelemeden sonra",
+      "until": "Belirli bir tarihte"
+    },
+    "countLabel": "Yineleme sayısı",
+    "untilLabel": "Son tarih",
+    "countText": "{count, plural, other {# kez}}",
+    "untilText": "{date} tarihine kadar"
+  },
+  "series": {
+    "editTitle": "Yinelenen aktiviteyi düzenle",
+    "editMessage": "Bu aktivite yineleniyor. Değişiklikler hangilerine uygulansın?",
+    "deleteTitle": "Yinelenen aktiviteyi sil",
+    "deleteMessage": "Bu aktivite yineleniyor. Hangilerini silmek istiyorsunuz?",
+    "onlyThis": "Yalnızca bu",
+    "thisAndLater": "Bu ve sonrakiler",
+    "partial": "Bu kayıt kaydedildi ancak sonrakilerin tümü değiştirilemedi."
+  },
   "lookup": {
     "unmatched": "\"{text}\" ile eşleşen kayıt yok. {field} için listeden bir kayıt seçin.",
     "noResults": "Kayıt bulunamadı."
+  },
+  "print": {
+    "quoteNumber": "Teklif #{number}",
+    "invoiceNumber": "Fatura #{number}",
+    "validTill": "Geçerlilik Tarihi",
+    "invoiceDate": "Fatura Tarihi",
+    "dueDate": "Vade Tarihi",
+    "accountName": "Firma Adı",
+    "contactName": "Kişi Adı",
+    "billingAddress": "Fatura Adresi",
+    "shippingAddress": "Teslimat Adresi",
+    "noBillingAddress": "Fatura adresi girilmemiş",
+    "noShippingAddress": "Teslimat adresi girilmemiş",
+    "lineItems": "Kalemler",
+    "productName": "Ürün Adı",
+    "quantity": "Miktar",
+    "listPrice": "Liste Fiyatı",
+    "discount": "İndirim",
+    "tax": "Vergi",
+    "total": "Toplam",
+    "subTotal": "Ara Toplam",
+    "adjustment": "Düzeltme",
+    "grandTotal": "Genel Toplam",
+    "terms": "Şartlar ve Koşullar"
+  },
+  "salesSummary": {
+    "leadConversionTime": "Müşteri Adayı Dönüştürme Süresi: {value}",
+    "salesCycleDuration": "Satış Döngüsü Süresi: {value}",
+    "overallSalesDuration": "Toplam Satış Süresi: {value}",
+    "days": "{count} gün",
+    "none": "Yok"
+  },
+  "lineItems": {
+    "noMatchingProduct": "\"{name}\" ile eşleşen ürün yok. Listeden bir ürün seçin."
   }
 }

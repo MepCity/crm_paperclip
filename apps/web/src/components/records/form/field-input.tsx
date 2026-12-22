@@ -3,7 +3,6 @@
 import type {
   FieldDefinition,
   FieldValue,
-  JsonObject,
   ModuleRecordReference,
   PicklistOption,
   RecordService,
@@ -19,7 +18,6 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { SuggestionField } from "@/components/ui/suggestion-field";
-import { Switch } from "@/components/ui/switch";
 import { TextArea } from "@/components/ui/text-area";
 import { TextCalendarField } from "@/components/ui/text-calendar-field";
 import { TextField, type TextFieldProps } from "@/components/ui/text-field";
@@ -47,6 +45,8 @@ import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
 import { LookupField } from "./lookup-field";
 import { ParticipantsInput } from "./participants-input";
+import { ReminderInput } from "./reminder-input";
+import { RepeatInput } from "./repeat-input";
 import { SelectRecordDialog } from "./select-record-dialog";
 
 export interface OwnerOption {
@@ -117,15 +117,6 @@ export function moduleSingularLabel(module: string): string {
   if (registered) return registered;
   return module.replace(/_/g, " ").replace(/ies$/, "y").replace(/s$/, "");
 }
-
-/**
- * Provisional: switching Reminder or Repeat on stores a minimal opaque object because the
- * reference's interior controls are write-only and were never observed (`activities-form.md`).
- */
-const TOGGLE_DEFAULTS: Partial<Record<FieldDefinition["dataType"], JsonObject>> = {
-  ALARM: { ALARM: "FREQ=NONE;ACTION=EMAIL;TRIGGER=-P1D" },
-  RRULE: { RRULE: "FREQ=DAILY;INTERVAL=1" },
-};
 
 export function picklistChoices(options: readonly PicklistOption[], value: string | null) {
   const choices: { value: string | null; label: string }[] = [
@@ -587,21 +578,23 @@ export function FieldInput({
       );
     case "ALARM":
     case "RRULE": {
-      const toggle = (
-        <Switch
+      const Input = field.dataType === "ALARM" ? ReminderInput : RepeatInput;
+      const input = (
+        <Input
+          id={controlId}
           label={field.label}
           hideLabel={variant === "activity"}
           variant={variant}
-          aria-label={field.label}
-          isSelected={typeof value === "object" && value !== null}
-          isDisabled={common.isDisabled}
-          onChange={(on) => onChange(on ? (TOGGLE_DEFAULTS[field.dataType] ?? null) : null)}
+          value={value}
+          onChange={onChange}
+          disabled={common.isDisabled}
+          errorMessage={errorMessage}
         />
       );
       return laterModule ? (
-        <InertToggleFrame laterModule={laterModule}>{toggle}</InertToggleFrame>
+        <InertToggleFrame laterModule={laterModule}>{input}</InertToggleFrame>
       ) : (
-        toggle
+        input
       );
     }
     case "datetime":

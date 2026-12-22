@@ -37,6 +37,8 @@ export interface NoteComposerProps {
   attachedCount?: number;
   /** Total bytes of those attachments; counts against the size budget. */
   attachedBytes?: number;
+  /** False where the server takes no files for the note (notes on a call). */
+  canAttach?: boolean;
 }
 
 export const NOTE_CONTENT_MAX_LENGTH = 65535;
@@ -55,6 +57,7 @@ export function NoteComposer({
   attachments,
   attachedCount = 0,
   attachedBytes = 0,
+  canAttach = true,
 }: NoteComposerProps) {
   const copy = useUtilityLabel();
   const t = useUiTranslations();
@@ -237,7 +240,7 @@ export function NoteComposer({
           >
             <Type className="size-4" strokeWidth={1.75} aria-hidden="true" />
           </Button>
-          {toolbarOpen ? null : (
+          {toolbarOpen || !canAttach ? null : (
             <Button
               variant="icon"
               aria-label={t("records.notes.attachFile")}

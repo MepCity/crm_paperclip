@@ -66,7 +66,12 @@ import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
-import type { RecordWriteEvent, RecordWriteObserver } from "../write-observer";
+import type {
+  RecordMoves,
+  RecordSet,
+  RecordWriteEvent,
+  RecordWriteObserver,
+} from "../write-observer";
 import {
   attachmentParent,
   attachmentUltimateParent,
@@ -218,6 +223,8 @@ export type FixtureRecordService = RecordService &
   ModuleMetadataReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
+    /** The checks of an update that need no record, without writing (approval process setup). */
+    readonly validateUpdate: (module: string, input: RecordInput) => Promise<void>;
     readonly tags: TagService;
     readonly recycleBin: RecycleBinService;
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
@@ -256,6 +263,7 @@ const FIXTURE_SERVICE_SHAPE = {
   get: "call",
   create: "call",
   update: "call",
+  validateUpdate: "call",
   massUpdate: "call",
   changeOwner: "call",
   delete: "call",
@@ -722,37 +730,48 @@ export function createFixtureRecordService(
   const observes = (writeOptions?: RecordWriteOptions) =>
     observer && !writeOptions?.sourceTimes && !writeOptions?.allowEmptyLines ? observer : undefined;
   /**
-   * Runs one atomic write and tells the observer about it. A stored write keeps the events in its
-   * commit (store.ts); in plain memory the observer hears of them here, after the write.
+   * Runs one atomic write and tells the observer about it and about the records it `moved`. A
+   * stored write keeps the events in its commit (store.ts); in plain memory the observer hears
+   * of them here, after the write.
    */
   const observedAtomic = async <T>(
     operation: FixtureHistoryOperation,
     write: () => T,
     observed: (result: T) => readonly ObservedWrite[],
     writeOptions?: RecordWriteOptions,
+    moved: () => RecordMoves = () => ({ deleted: [], restored: [] }),
   ): Promise<T> => {
     const listener = observes(writeOptions);
-    const { result, events, commit } = await state.transact(() => {
+    const { result, events, moves, commit } = await state.transact(() => {
       const before = snapshot();
       const result = atomicNow(operation, write);
       const events = listener ? observed(result).map(writeEvent) : [];
-      const stored = listener && events.length > 0 && state.announce(listener, ctx, events);
-      return { result, events: stored ? [] : events, commit: { before, after: snapshot() } };
+      const moves = moved();
+      const news = events.length + moves.deleted.length + moves.restored.length > 0;
+      const told = !listener || !news || state.announce(listener, ctx, events, moves);
+      return {
+        result,
+        events,
+        moves: told ? undefined : moves,
+        commit: { before, after: snapshot() },
+      };
     });
-    if (!listener || !events.length) return result;
+    if (!listener || !moves) return result;
     try {
-      await listener.submit?.(events);
+      await listener.submit?.(events, moves);
     } catch (error) {
       rollback(commit);
       throw error;
     }
-    for (const event of events) {
+    const attempt = async (work: () => Promise<void> | undefined) => {
       try {
-        await listener.afterWrite(event);
+        await work();
       } catch (error) {
         console.error("Record write observer failed", error);
       }
-    }
+    };
+    for (const event of events) await attempt(() => listener.afterWrite(event));
+    for (const deletion of moves.deleted) await attempt(() => listener.afterDelete?.(deletion));
     return result;
   };
   const writeEvent = ({ module, kind, record, previous }: ObservedWrite): RecordWriteEvent => ({
@@ -1106,7 +1125,9 @@ export function createFixtureRecordService(
                 }
               : portalActor
                 ? { id: portalActor.identityId, name: options?.actorName ?? "Portal user" }
-                : { id: ctx.userId, name: options?.actorName ?? ctx.userId },
+                : options?.source === "automation"
+                  ? { id: "system", name: "System" }
+                  : { id: ctx.userId, name: options?.actorName ?? ctx.userId },
         source:
           options?.actor?.kind === "webform"
             ? ("webform" as const)
@@ -1187,6 +1208,15 @@ export function createFixtureRecordService(
     userNames: options?.userNames,
     atomic,
     access: accessFor,
+    restoring: (operation, restored, write) =>
+      observedAtomic(
+        operation,
+        write,
+        () => [],
+        undefined,
+        () => ({ deleted: [], restored }),
+      ),
+    awaitsApproval: (id) => state.awaitsApproval(id),
     async validateOwners(records) {
       const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
       for (const record of records) {
@@ -1465,6 +1495,8 @@ export function createFixtureRecordService(
         return copy(resolveRead(module, recordFor(module, master.id), clock(), false));
       },
       (merged) => [{ module, kind: "edit", record: merged, previous }],
+      undefined,
+      () => ({ deleted: [{ module, ids }], restored: [] }),
     );
     return mask(module, merged);
   };
@@ -1626,8 +1658,9 @@ export function createFixtureRecordService(
       await validateOwner(normalized);
       await assertReferencesReadable(module, normalized);
     }
-    // The approval lock covers the converted lead and every reused record (MEP-1518).
-    await assertUnlocked("Leads", [leadId], "update");
+    // The approval lock covers the converted lead and every reused record (MEP-1518). Converting
+    // ends the lead, so it needs the delete lock: an approver may edit it, not convert it.
+    await assertUnlocked("Leads", [leadId], "delete");
     for (const [module, target] of targets)
       if (target && "reuseId" in target) await assertUnlocked(module, [target.reuseId], "update");
     let observed: ObservedWrite[] = [];
@@ -2069,7 +2102,7 @@ export function createFixtureRecordService(
             matchesGlobalSearch(
               record,
               bundle.metadata.fields,
-              query.text.trim().toLowerCase(),
+              query.text.trim(),
               query.scope === "nameOrTags" ? bundle.displayNameField : undefined,
             ),
           ),
@@ -2429,6 +2462,13 @@ export function createFixtureRecordService(
       const shown = mask(module, updatedRecord);
       return viewer ? viewer.project(module, shown) : shown;
     },
+    async validateUpdate(module: string, input: RecordInput) {
+      const bundle = bundleFor(module);
+      const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
+      validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
+      validateReferences(module, normalized);
+      await validateOwner(normalized);
+    },
     async massUpdate(module, ids, input) {
       assertWebformCanMutate();
       if (isCadenceActor || isJourneyActor)
@@ -2508,8 +2548,15 @@ export function createFixtureRecordService(
       await assertUnlocked(module, [...new Set(ids)], "delete");
       await assertCascadeDeletable(module, records);
       const operationId = randomUUID();
-      const removed = { module, ids: [...new Set(ids)] };
-      const stored = await atomic({ module, mechanism: "delete", operationId }, () => {
+      let deleted: RecordSet[] = [];
+      const write = () => {
+        deleted = [
+          { module, ids: [...new Set(ids)] },
+          ...[...cascadeChildren(module, records)].map(([childModule, children]) => ({
+            module: childModule,
+            ids: children.map((child) => child.id),
+          })),
+        ];
         // Re-check the children's write lock after the asynchronous checks, without yielding.
         for (const children of cascadeChildren(module, records).values())
           for (const child of children) assertWritable(child, "delete");
@@ -2525,9 +2572,14 @@ export function createFixtureRecordService(
             bundleFor(module).afterDelete?.([record.id], hookContext);
           });
         }
-        return observer?.afterDelete ? state.announce(observer, ctx, [], [removed]) : false;
-      });
-      if (!stored) await observer?.afterDelete?.(removed);
+      };
+      await observedAtomic(
+        { module, mechanism: "delete", operationId },
+        write,
+        () => [],
+        undefined,
+        () => ({ deleted, restored: [] }),
+      );
     },
   };
   const bound = schema ? schemaRecordService(ctx, service, schema) : service;

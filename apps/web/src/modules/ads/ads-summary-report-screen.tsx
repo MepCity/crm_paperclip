@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import type { ReportDetail, ReportsPort } from "@/modules/reports/port";
+import type { TextReport, TextReportPort } from "@/modules/reports/port";
 import { ReportDetailScreen } from "@/modules/reports/report-detail-screen";
 import { fetchAdsSummary } from "./api";
 
@@ -26,7 +26,7 @@ export function summaryToReport(
   t: Translate,
   format: FormatOptions,
   now = new Date(),
-): ReportDetail {
+): TextReport {
   const amount = (value: number) =>
     formatNumber(value, { ...format, minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rows = summary.rows.map((row) => [
@@ -51,10 +51,6 @@ export function summaryToReport(
   return {
     id: ADS_SUMMARY_REPORT_ID,
     name: t("modules.adsSummary.title"),
-    description: null,
-    folder: t("modules.adsSummary.folder"),
-    lastAccessedDate: null,
-    createdBy: null,
     headings: [
       t("modules.adsSummary.columns.path"),
       t("modules.adsSummary.columns.leads"),
@@ -85,7 +81,7 @@ export function AdsSummaryReportScreen({
   deps.current = { orgSlug, load, t, format };
 
   // A new port only per applied range: that is what makes the report screen reload.
-  const port = useMemo<ReportsPort>(
+  const port = useMemo<TextReportPort>(
     () => ({
       async getReport() {
         const current = deps.current;
@@ -94,9 +90,6 @@ export function AdsSummaryReportScreen({
           : fetchAdsSummary(current.orgSlug, applied));
         setEmpty(summary.rows.length === 0);
         return summaryToReport(summary, current.t, current.format);
-      },
-      async listReports() {
-        return [];
       },
     }),
     [applied],

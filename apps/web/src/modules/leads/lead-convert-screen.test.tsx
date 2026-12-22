@@ -1,3 +1,4 @@
+import { RecordLockedForApprovalError } from "@crm/core/errors";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -102,6 +103,28 @@ describe("LeadConvertScreen", () => {
     expect(deals.records.map((deal) => [deal.fields.Amount, deal.fields.Closing_Date])).toEqual([
       [25000.5, "2026-12-31"],
     ]);
+  });
+
+  it("refuses a lead that waits for approval and says why", async () => {
+    const user = userEvent.setup();
+    service = createClientRecordService(
+      createFixtureRecordService(ctx, {
+        writeObserver: {
+          assertEditable: async ({ ids }) => {
+            if (ids.includes(leadId)) throw new RecordLockedForApprovalError();
+          },
+          afterWrite: async () => undefined,
+        },
+      }),
+      { listUsers: async () => [] },
+    );
+    await renderScreen();
+    await user.click(screen.getByRole("button", { name: "Convert" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "This record is locked while an approval is pending.",
+    );
+    expect(navigation.push).not.toHaveBeenCalled();
+    expect((await service.get("Leads", leadId)).fields.Converted__s).not.toBe(true);
   });
 
   it("requires a chosen record in existing mode", async () => {

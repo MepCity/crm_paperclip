@@ -1,5 +1,6 @@
 import type { RelatedFilterModule } from "@crm/core/records";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
+import { english } from "@/i18n/catalogs";
 
 /** The related modules whose conditions the record service can evaluate, with their child fields. */
 const CHILD_FILTERS: Readonly<
@@ -106,7 +107,7 @@ const CHILD_FILTERS: Readonly<
 export function relatedModuleGroup(parentLabel: string, labels: readonly string[]): FilterGroup {
   return {
     id: "related",
-    label: "Filter By Related Modules",
+    label: english.records.filter.byRelated,
     items: labels.map((label, index) => {
       const child = CHILD_FILTERS[label];
       return {

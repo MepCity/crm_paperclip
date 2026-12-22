@@ -13,15 +13,13 @@ export const ATTACHMENT_CARD_MODULES = [
   "Solutions",
   "Quotes",
   "Invoices",
-] as const;
-
-/** API parents include additional record modules and Notes (composer), without mounting cards. */
-export const ATTACHMENT_PARENT_MODULES: readonly string[] = [
-  ...ATTACHMENT_CARD_MODULES,
-  "Notes",
+  "Products",
   "Tasks",
   "Events",
-];
+] as const;
+
+/** API parents also include Notes (composer), which has no card of its own. */
+export const ATTACHMENT_PARENT_MODULES: readonly string[] = [...ATTACHMENT_CARD_MODULES, "Notes"];
 
 export type AttachmentCardModule = (typeof ATTACHMENT_CARD_MODULES)[number];
 

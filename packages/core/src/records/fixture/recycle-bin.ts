@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
+import {
+  ForbiddenError,
+  NotFoundError,
+  RecordLockedForApprovalError,
+  ValidationError,
+} from "../../errors";
 import {
   addDays,
   DEFAULT_ORGANIZATION_TIME_ZONE,
@@ -7,9 +12,11 @@ import {
   zonedDateTimeToInstant,
 } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
+import { containsText } from "../../text";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
 import type { RecycleBinEntry, RecycleBinQuery, RecycleBinService } from "../recycle-bin";
+import type { RecordSet } from "../write-observer";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureHistoryOperation } from "./history-write";
 import type { FixtureModuleStore } from "./hooks";
@@ -34,6 +41,14 @@ interface Dependencies {
   validateOwners: (records: readonly RecordData[]) => Promise<void>;
   /** Access decisions of ADR 0017 §7.3; `undefined` = system actor (legacy admin rule). */
   access?: () => Promise<RecordAccessChecker | undefined>;
+  /** Runs a restore as one atomic write that the write observer hears about. */
+  restoring: (
+    operation: FixtureHistoryOperation,
+    restored: readonly RecordSet[],
+    write: () => void,
+  ) => Promise<void>;
+  /** Whether the record's delete or restore still waits for its approval request. */
+  awaitsApproval: (recordId: string) => boolean;
 }
 
 /** Move canonical rows into the deleted partition; the manifest contains references only. */
@@ -192,7 +207,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       )
         throw new ValidationError({ query: ["Choose valid search values."] });
       const range = deletedOnRange(query.deletedOn, ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
-      const actorContains = query.deletedByContains?.toLowerCase();
+      const actorContains = query.deletedByContains;
       const names = (await deps.userNames?.()) ?? new Map<string, string>();
       const nameOf = (userId: string) => names.get(userId);
       const entries = [...manifests().values()]
@@ -201,10 +216,10 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         .filter(
           (entry) =>
             (!query.module || entry.module === query.module) &&
-            (!query.name || entry.name.toLowerCase().includes(query.name.toLowerCase())) &&
+            (!query.name || containsText(entry.name, query.name)) &&
             (!query.deletedBy || entry.deletedBy === query.deletedBy) &&
             (actorContains === undefined ||
-              (nameOf(entry.deletedBy) ?? entry.deletedBy).toLowerCase().includes(actorContains)) &&
+              containsText(nameOf(entry.deletedBy) ?? entry.deletedBy, actorContains)) &&
             (!range ||
               (Date.parse(entry.deletedAt) >= range[0] && Date.parse(entry.deletedAt) < range[1])),
         )
@@ -237,10 +252,17 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       );
       // Membership resolution can yield. Re-resolve visibility, expiry and graph at commit.
       const current = selection(ids);
-      await atomic({ module: current[0]?.entry.module ?? "", mechanism: "restore" }, () => {
+      const restoredIds = new Map<string, string[]>();
+      for (const manifest of current)
+        for (const ref of manifest.graph)
+          restoredIds.set(ref.module, [...(restoredIds.get(ref.module) ?? []), ref.id]);
+      const operation = { module: current[0]?.entry.module ?? "", mechanism: "restore" };
+      const sets = [...restoredIds].map(([module, ids]) => ({ module, ids }));
+      await deps.restoring(operation, sets, () => {
         const restored: { module: string; record: RecordData }[] = [];
         for (const manifest of current) {
           for (const ref of manifest.graph) {
+            if (deps.awaitsApproval(ref.id)) throw new RecordLockedForApprovalError();
             const store = moduleStore(ref.module);
             const record = store.deletedRecords?.get(ref.id);
             if (!record || store.records.has(ref.id))

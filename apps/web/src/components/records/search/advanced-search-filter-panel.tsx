@@ -1,6 +1,7 @@
 "use client";
 
 import type { Criteria, ModuleApiName } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
 import { useMemo, useState } from "react";
 import {
   type FilterDraft,
@@ -81,9 +82,9 @@ export function AdvancedSearchFilterPanel({
   );
 
   const filteredModules = useMemo(() => {
-    const q = moduleSearch.trim().toLowerCase();
+    const q = foldCase(moduleSearch.trim());
     if (!q) return documentedItems;
-    return documentedItems.filter((item) => item.label.toLowerCase().includes(q));
+    return documentedItems.filter((item) => foldCase(item.label).includes(q));
   }, [moduleSearch, documentedItems]);
 
   const defaultModules = useMemo(

@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -352,7 +353,7 @@ function Sharing({ data }: { data: EmailSettingsSnapshot }) {
     value in systemLabels ? t(systemLabels[value as keyof typeof systemLabels]) : value;
   const [query, setQuery] = useState("");
   const users = data.sharingUsers.filter((user) =>
-    `${user.name} ${user.profile}`.toLowerCase().includes(query.trim().toLowerCase()),
+    foldCase(`${user.name} ${user.profile}`).includes(foldCase(query.trim())),
   );
   return (
     <>

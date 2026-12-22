@@ -1,5 +1,6 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { ComboBox, Input, ListBox, ListBoxItem, Popover } from "react-aria-components";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 
@@ -19,7 +20,7 @@ export function TagEntry({
 }) {
   const copy = useUtilityLabel();
   const matches = value.trim()
-    ? suggestions.filter((tag) => tag.name.toLowerCase().includes(value.toLowerCase()))
+    ? suggestions.filter((tag) => foldCase(tag.name).includes(foldCase(value)))
     : [];
   return (
     <ComboBox

@@ -3,7 +3,9 @@
 import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { Link } from "@/components/ui/link";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
 import { useDayOnly } from "./all-day-context";
@@ -27,6 +29,7 @@ export function FieldValueView({
   auditTimestamp,
   orgSlug,
 }: FieldValueViewProps) {
+  const t = useUiTranslations();
   const contextOrgSlug = useOptionalOrgSlug();
   const numericDates = useNumericDates();
   const dateOnly = useDayOnly(field);
@@ -39,6 +42,10 @@ export function FieldValueView({
       </span>
     );
   }
+
+  const automation = automationFieldText(field, value, t, format);
+  if (automation !== undefined)
+    return <span className="detail-field-value">{automation ?? EMPTY_FIELD_DISPLAY}</span>;
 
   if (isFieldValueEmpty(field, value)) {
     return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;

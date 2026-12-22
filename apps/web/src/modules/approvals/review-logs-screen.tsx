@@ -1,10 +1,15 @@
 "use client";
 
 import { addDays, formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { fetchHistory, fetchHistoryMeta } from "./api";
+import { errorText } from "./error-text";
 import { FilterCaret, FilterMenu } from "./filter-menu";
 import type { ApprovalHistoryItem, HistoryMeta } from "./types";
 
@@ -12,26 +17,16 @@ interface ReviewLogsScreenProps {
   orgSlug: string;
 }
 
-const ACTION_LABELS: Record<string, string> = {
-  submitted: "Onaya Gönderildi",
-  approved: "Onaylandı",
-  rejected: "Reddedildi",
-  delegated: "Yetki Devredildi",
-  recalled: "Geri Alındı",
-  auto_approved: "Otomatik Onaylandı",
-};
-
-const TIME_RANGES = [
-  { id: "", label: "Herhangi bir zaman" },
-  { id: "today", label: "Bugün" },
-  { id: "yesterday", label: "Dün" },
-  { id: "last7", label: "Son 7 Gün" },
-  { id: "last30", label: "Son 30 Gün" },
-];
+const TIME_RANGES = ["today", "yesterday", "last7", "last30"] as const;
 
 export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
-  const orgFormat = useFormat();
-  const { timeZone } = orgFormat;
+  const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
+  const format = useFormat();
+  const { timeZone } = format;
+  const actionLabel = (action: string) => t(`approvals.action.${action}` as MessageKey);
+  const latest = useRef(0);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [meta, setMeta] = useState<HistoryMeta>({
     types: ["approval", "review"],
     actions: [],
@@ -59,66 +54,71 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
       .catch(() => {});
   }, [orgSlug]);
 
-  const loadHistory = useCallback(async () => {
-    const calculateDates = (rangeId: string) => {
-      if (!rangeId) return { from: undefined, to: undefined };
-      const now = new Date();
-      const dayStart = (days: number) =>
-        new Date(startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone)).toISOString();
-      if (rangeId === "today") {
-        const from = dayStart(0);
-        return { from, to: now.toISOString() };
-      }
-      if (rangeId === "yesterday") {
-        const from = dayStart(-1);
-        const to = dayStart(0);
-        return { from, to };
-      }
-      if (rangeId === "last7") {
-        const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-        return { from, to: now.toISOString() };
-      }
-      if (rangeId === "last30") {
-        const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-        return { from, to: now.toISOString() };
-      }
-      return { from: undefined, to: undefined };
-    };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `t` only words the failure.
+  const loadHistory = useCallback(
+    async (after?: string) => {
+      // Only the newest request may write: a slow answer for an old filter is dropped.
+      const request = ++latest.current;
+      const calculateDates = (rangeId: string) => {
+        if (!rangeId) return { from: undefined, to: undefined };
+        const now = new Date();
+        const dayStart = (days: number) =>
+          new Date(startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone)).toISOString();
+        if (rangeId === "today") {
+          const from = dayStart(0);
+          return { from, to: now.toISOString() };
+        }
+        if (rangeId === "yesterday") {
+          const from = dayStart(-1);
+          const to = dayStart(0);
+          return { from, to };
+        }
+        if (rangeId === "last7") {
+          const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+          return { from, to: now.toISOString() };
+        }
+        if (rangeId === "last30") {
+          const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+          return { from, to: now.toISOString() };
+        }
+        return { from: undefined, to: undefined };
+      };
 
-    try {
-      setLoading(true);
-      setError(null);
-      const { from, to } = calculateDates(timeFilter);
-      const res = await fetchHistory(orgSlug, {
-        type: "review",
-        module: moduleFilter || undefined,
-        user: userFilter || undefined,
-        action: actionFilter || undefined,
-        from,
-        to,
-      });
-      setItems(res.items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Geçmiş kayıtları yüklenemedi.");
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [orgSlug, timeFilter, moduleFilter, userFilter, actionFilter, timeZone]);
+      try {
+        setLoading(true);
+        setError(null);
+        const { from, to } = calculateDates(timeFilter);
+        const res = await fetchHistory(orgSlug, {
+          type: "review",
+          module: moduleFilter || undefined,
+          user: userFilter || undefined,
+          action: actionFilter || undefined,
+          from,
+          to,
+          cursor: after,
+        });
+        if (request !== latest.current) return;
+        setItems((current) => (after ? [...current, ...res.items] : res.items));
+        setCursor(res.nextCursor);
+      } catch (err) {
+        if (request !== latest.current) return;
+        setError(errorText(err, t("approvals.loadError")));
+        if (!after) setItems([]);
+      } finally {
+        if (request === latest.current) setLoading(false);
+      }
+    },
+    [orgSlug, timeFilter, moduleFilter, userFilter, actionFilter, timeZone],
+  );
 
   useEffect(() => {
-    loadHistory();
+    void loadHistory();
   }, [loadHistory]);
 
-  const activeModuleLabel = moduleFilter ? moduleFilter : "Tüm Modüller";
-  const activeUserLabel = userFilter
-    ? (meta.users.find((u) => u.id === userFilter)?.name ?? "Tüm Kullanıcılar")
-    : "Tüm Kullanıcılar";
-  const activeActionLabel = actionFilter
-    ? (ACTION_LABELS[actionFilter] ?? actionFilter)
-    : "Tüm Eylemler";
-  const activeTimeLabel =
-    TIME_RANGES.find((r) => r.id === timeFilter)?.label ?? "Herhangi bir zaman";
+  const times = [
+    { id: "", label: t("approvals.logs.time.any") },
+    ...TIME_RANGES.map((id) => ({ id: id as string, label: t(`approvals.logs.time.${id}`) })),
+  ];
 
   const filters: {
     key: string;
@@ -131,23 +131,24 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
   }[] = [
     {
       key: "module",
-      label: activeModuleLabel,
+      label: moduleFilter ? display.getModulePlural(moduleFilter) : t("approvals.allModules"),
       open: moduleOpen,
       setOpen: setModuleOpen,
       options: [
-        { id: "", label: "Tüm Modüller" },
-        ...meta.modules.map((m) => ({ id: m, label: m })),
+        { id: "", label: t("approvals.allModules") },
+        ...meta.modules.map((m) => ({ id: m, label: display.getModulePlural(m) })),
       ],
       value: moduleFilter,
       onSelect: setModuleFilter,
     },
     {
       key: "user",
-      label: activeUserLabel,
+      label:
+        meta.users.find((user) => user.id === userFilter)?.name ?? t("approvals.logs.allUsers"),
       open: userOpen,
       setOpen: setUserOpen,
       options: [
-        { id: "", label: "Tüm Kullanıcılar" },
+        { id: "", label: t("approvals.logs.allUsers") },
         ...meta.users.map((u) => ({ id: u.id, label: u.name })),
       ],
       value: userFilter,
@@ -155,22 +156,22 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
     },
     {
       key: "action",
-      label: activeActionLabel,
+      label: actionFilter ? actionLabel(actionFilter) : t("approvals.logs.allActions"),
       open: actionOpen,
       setOpen: setActionOpen,
       options: [
-        { id: "", label: "Tüm Eylemler" },
-        ...meta.actions.map((a) => ({ id: a, label: ACTION_LABELS[a] ?? a })),
+        { id: "", label: t("approvals.logs.allActions") },
+        ...meta.actions.map((a) => ({ id: a, label: actionLabel(a) })),
       ],
       value: actionFilter,
       onSelect: setActionFilter,
     },
     {
       key: "time",
-      label: activeTimeLabel,
+      label: times.find((time) => time.id === timeFilter)?.label ?? t("approvals.logs.time.any"),
       open: timeOpen,
       setOpen: setTimeOpen,
-      options: TIME_RANGES,
+      options: times,
       value: timeFilter,
       onSelect: setTimeFilter,
     },
@@ -185,12 +186,14 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
   return (
     <div className="flex flex-col gap-5 px-8 py-6" data-testid="review-logs-screen">
       <div className="flex items-center justify-between">
-        <h1 className="text-[28px] font-bold leading-tight text-text">Gözden Geçirme Geçmişi</h1>
+        <h1 className="text-[28px] font-bold leading-tight text-text">
+          {t("approvals.logs.title")}
+        </h1>
         <Link
           href={`/crm/${orgSlug}/tab/Approvals`}
           className="text-base font-normal text-primary hover:underline"
         >
-          Gözden geçirilecek kayıtlara dön
+          {t("approvals.logs.back")}
         </Link>
       </div>
 
@@ -224,16 +227,19 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
       </div>
 
       {error && (
-        <div className="rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">
+        <div
+          role="alert"
+          className="rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800"
+        >
           {error}
         </div>
       )}
 
-      {loading ? (
-        <div className="py-8 text-center text-base text-text-muted">Yükleniyor...</div>
+      {loading && items.length === 0 ? (
+        <div className="py-8 text-center text-base text-text-muted">{t("approvals.loading")}</div>
       ) : items.length === 0 ? (
         <div className="py-6 text-center text-base font-normal text-[#7c8b9e]">
-          Görüntülenecek kayıt yok
+          {t("approvals.logs.empty")}
         </div>
       ) : (
         <div className="rounded-lg border border-border bg-surface overflow-hidden">
@@ -241,29 +247,35 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-surface-secondary/50 text-xs font-semibold text-text-muted">
                 <tr>
-                  <th className="px-4 py-3">Kayıt Adı</th>
-                  <th className="px-4 py-3">Modül</th>
-                  <th className="px-4 py-3">İşlem Adı</th>
-                  <th className="px-4 py-3">Adım</th>
-                  <th className="px-4 py-3">Eylem</th>
-                  <th className="px-4 py-3">Kullanıcı</th>
-                  <th className="px-4 py-3">Tarih</th>
-                  <th className="px-4 py-3">Yorum</th>
+                  <th className="px-4 py-3">{t("approvals.columns.record")}</th>
+                  <th className="px-4 py-3">{t("approvals.columns.module")}</th>
+                  <th className="px-4 py-3">{t("approvals.columns.process")}</th>
+                  <th className="px-4 py-3">{t("approvals.columns.step")}</th>
+                  <th className="px-4 py-3">{t("approvals.columns.action")}</th>
+                  <th className="px-4 py-3">{t("approvals.columns.user")}</th>
+                  <th className="px-4 py-3">{t("approvals.columns.date")}</th>
+                  <th className="px-4 py-3">{t("approvals.columns.comment")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {items.map((item) => (
                   <tr key={item.id} className="hover:bg-surface-secondary/30 transition-colors">
                     <td className="px-4 py-3 font-semibold text-text">{item.recordLabel}</td>
-                    <td className="px-4 py-3 text-text-muted">{item.module}</td>
-                    <td className="px-4 py-3 text-text">{item.processName}</td>
-                    <td className="px-4 py-3 text-text-muted">Adım {item.step}</td>
-                    <td className="px-4 py-3 font-semibold text-text">
-                      {ACTION_LABELS[item.action] ?? item.action}
-                    </td>
-                    <td className="px-4 py-3 text-text-muted">{item.actor?.name ?? "Sistem"}</td>
                     <td className="px-4 py-3 text-text-muted">
-                      {formatDateTime(item.actedAt, orgFormat)}
+                      {display.getModuleSingular(item.module)}
+                    </td>
+                    <td className="px-4 py-3 text-text">{item.processName}</td>
+                    <td className="px-4 py-3 text-text-muted">
+                      {t("approvals.logs.stepNumber", { step: item.step })}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-text">
+                      {actionLabel(item.action)}
+                    </td>
+                    <td className="px-4 py-3 text-text-muted">
+                      {item.actor?.name ?? t("approvals.system")}
+                    </td>
+                    <td className="px-4 py-3 text-text-muted">
+                      {formatDateTime(item.actedAt, format)}
                     </td>
                     <td className="px-4 py-3 text-text-muted italic">{item.comment || "-"}</td>
                   </tr>
@@ -271,6 +283,13 @@ export function ReviewLogsScreen({ orgSlug }: ReviewLogsScreenProps) {
               </tbody>
             </table>
           </div>
+          {cursor && (
+            <div className="border-t border-border p-3 text-center">
+              <Button variant="ghost" isDisabled={loading} onPress={() => void loadHistory(cursor)}>
+                {t("approvals.loadMore")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

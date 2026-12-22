@@ -1477,6 +1477,9 @@ Generated from view summaries and each matching detailed custom-view export. `nu
 | Today's Meetings | False | Start_DateTime equal ${TODAY} | Event_Title, Start_DateTime, End_DateTime, What_Id, Who_Id, Owner | null / null |
 | Upcoming Meetings | False | End_DateTime greater_equal ${CURRENTTIME} | Event_Title, Start_DateTime, End_DateTime, What_Id, Who_Id, Owner | null / null |
 
+The export lists no criteria for the two Cancelled views. The app has no way to cancel a meeting, so
+there both views are empty instead of repeating All Meetings / the user's own meetings.
+
 
 ### Calls
 

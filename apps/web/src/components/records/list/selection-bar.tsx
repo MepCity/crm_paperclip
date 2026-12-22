@@ -6,11 +6,10 @@ import { Menu, type MenuAction, MenuItem, MenuTrigger } from "@/components/ui/me
 import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface SelectionBarProps {
-  laterInventory?: boolean;
-  tagsEnabled?: boolean;
   selectedCount: number;
   onClear: () => void;
-  /** The Actions menu operations. Items without a wired handler stay visible but inert. */
+  /** Omitted: the profile or the module has no such action, and the button is not drawn. */
+  /** The Actions menu operations. */
   actions?: readonly MenuAction[];
   onSendEmail?: () => void;
   onTags?: () => void;
@@ -18,8 +17,6 @@ export interface SelectionBarProps {
 }
 
 export function SelectionBar({
-  laterInventory = false,
-  tagsEnabled = false,
   selectedCount,
   onClear,
   actions = [],
@@ -59,28 +56,31 @@ export function SelectionBar({
           variant="selection"
           size="listSelection"
           className="w-(--size-list-selection-send-email-width)"
-          laterModule={laterInventory ? "M10" : undefined}
+          laterModule={onSendEmail ? undefined : "M10"}
           onPress={onSendEmail}
         >
           {t("records.list.sendEmail")}
         </Button>
-        <Button
-          variant="selection"
-          size="listSelection"
-          className="w-(--size-list-selection-tags-width)"
-          laterModule={laterInventory && !tagsEnabled ? "M6" : undefined}
-          onPress={onTags}
-        >
-          {t("records.list.tags")}
-        </Button>
-        <Button
-          variant="selection"
-          size="listSelection"
-          className="w-(--size-list-mass-update-button-width)"
-          onPress={onMassUpdate}
-        >
-          {t("records.list.massUpdate")}
-        </Button>
+        {onTags ? (
+          <Button
+            variant="selection"
+            size="listSelection"
+            className="w-(--size-list-selection-tags-width)"
+            onPress={onTags}
+          >
+            {t("records.list.tags")}
+          </Button>
+        ) : null}
+        {onMassUpdate ? (
+          <Button
+            variant="selection"
+            size="listSelection"
+            className="w-(--size-list-mass-update-button-width)"
+            onPress={onMassUpdate}
+          >
+            {t("records.list.massUpdate")}
+          </Button>
+        ) : null}
         {actions.length > 0 ? (
           <MenuTrigger>
             <Button
@@ -103,10 +103,13 @@ export function SelectionBar({
                   id={item.id}
                   laterModule={item.laterModule}
                   appearance="measured"
-                  isDisabled={item.isDisabled}
+                  isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
+                  textValue={item.label}
                   className="h-(--size-list-selection-menu-row-height)"
                 >
-                  {item.label}
+                  <span className="min-w-0 flex-1" title={item.unavailableReason}>
+                    {item.label}
+                  </span>
                 </MenuItem>
               )}
             </Menu>

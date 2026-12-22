@@ -3,6 +3,9 @@ import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-
 import { RelatedInvoicesCardBody } from "@/components/records/detail/related-invoices-card-body";
 import { RelatedQuotesCardBody } from "@/components/records/detail/related-quotes-card-body";
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
+import { attachmentsCard } from "../attachments-card";
+import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
   RelatedListActivityColumnDefinition,
@@ -71,18 +74,22 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
   },
   {
     id: "notes",
+    renderBody: notesCardBody("Products"),
     title: "Notes",
     moduleKey: "M2",
     order: 2,
     targetId: "related-list-notes",
+    railAction: { id: "notes-add", label: "Add", onAction: openNotesComposer },
     emptyStateText: "No records found",
   },
   {
     id: "attachments",
+    renderCard: attachmentsCard("Products"),
     title: "Attachments",
     moduleKey: "M8",
     order: 3,
     targetId: "related-list-attachments",
+    upperControls: [{ id: "attach", label: "Attach", type: "split-button" }],
     emptyStateText: "No Attachment",
   },
   {
@@ -126,11 +133,11 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
             caseRecordPath: (id) => recordPath("Cases", id),
           })
         : undefined,
-    title: "Cases",
+    title: english.metadata.relatedLists.cases,
     moduleKey: "M2",
     order: 12,
     targetId: "related-list-cases",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "solutions",
@@ -145,11 +152,11 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
             caseRecordPath: (id) => recordPath("Solutions", id),
           })
         : undefined,
-    title: "Solutions",
+    title: english.metadata.relatedLists.solutions,
     moduleKey: "M2",
     order: 13,
     targetId: "related-list-solutions",
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   },
   {
     id: "quotes",
@@ -188,6 +195,6 @@ export const productsRelatedLists: readonly RelatedListDefinition[] = [
     moduleKey: "P2" as const,
     order: 16 + index,
     targetId: `related-list-${title.toLowerCase()}`,
-    emptyStateText: "No records found",
+    emptyStateText: english.records.chrome.noRecords,
   })),
 ];

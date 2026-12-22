@@ -1,0 +1,73 @@
+import type { RecordData } from "../records";
+import type { RecordWriteObserver } from "../records/write-observer";
+import { systemOrgContext } from "../tenancy";
+import type { OrgContext } from "../tenancy/types";
+import { type ActivityAutomationDeps, scheduleReminders } from "./reminders";
+import { isSeriesModule, knownOccurrences, syncSeries } from "./series";
+import { repeatRule, repeatSeries } from "./values";
+
+export { type ActivityAutomationDeps, createReminderHandler, deliverReminder } from "./reminders";
+export {
+  applyToUpcoming,
+  createSeriesHandler,
+  deleteFromHere,
+  seriesInfo,
+  topUpSeries,
+  UPCOMING_OCCURRENCES,
+} from "./series";
+export * from "./types";
+
+const ALL_VIEWS = { Tasks: "all-tasks", Events: "all-meetings", Calls: "all-calls" } as const;
+
+/** Follows every saved task, meeting and call: its reminders and its repeat rule. */
+export function activityWriteObserver(
+  ctx: OrgContext,
+  deps: ActivityAutomationDeps,
+): RecordWriteObserver {
+  return {
+    assertEditable: async () => {},
+    async afterWrite({ module, kind, record }) {
+      if (!Object.hasOwn(ALL_VIEWS, module)) return;
+      await scheduleReminders(deps, ctx.orgId, module, record, deps.now?.() ?? new Date());
+      if (isSeriesModule(module)) await syncSeries(deps, ctx.orgId, module, record, kind);
+    },
+  };
+}
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * Finds what no observer saw: imported or restored activities, demo data, a failed observer.
+ * Reminders missed in the last day are still delivered once; older ones are not.
+ */
+export async function reconcileActivities(
+  deps: ActivityAutomationDeps,
+  orgId: string,
+): Promise<void> {
+  const records = deps.recordServiceFor(systemOrgContext(orgId));
+  const now = deps.now?.() ?? new Date();
+  for (const [module, viewId] of Object.entries(ALL_VIEWS)) {
+    for (let page = 1; ; page++) {
+      const listed = await records.list(module, { viewId, page, perPage: 100 });
+      const repeating: RecordData[] = [];
+      for (const record of listed.records) {
+        const saved = Date.parse(String(record.fields.Modified_Time ?? ""));
+        const after = new Date(Math.max(saved || 0, now.getTime() - 24 * HOUR_MS));
+        await scheduleReminders(deps, orgId, module, record, after, new Date(+now + 2 * HOUR_MS));
+        const value = record.fields.Recurring_Activity;
+        // An occurrence names its series, so one that is not stored yet never starts its own.
+        if (repeatRule(value) && !repeatSeries(value)) repeating.push(record);
+      }
+      if (isSeriesModule(module) && repeating.length) {
+        const known = await knownOccurrences(
+          orgId,
+          module,
+          repeating.map((record) => record.id),
+        );
+        for (const record of repeating)
+          if (!known.has(record.id)) await syncSeries(deps, orgId, module, record, "create");
+      }
+      if (!listed.moreRecords) break;
+    }
+  }
+}

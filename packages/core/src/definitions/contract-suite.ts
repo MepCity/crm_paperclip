@@ -22,7 +22,10 @@ export const reportInput: ReportInput = {
   module: "Leads",
   columns: ["Last_Name"],
   criteria: null,
-  grouping: null,
+  grouping: [],
+  aggregates: [],
+  sort: null,
+  folder: "",
 };
 export function definitionContract(label: string, setup: () => Promise<DefinitionDependencies>) {
   describe(label, () => {
@@ -242,7 +245,77 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
         ),
       );
     });
-    it("rejects unknown fields, wrong criteria types, grouping and aggregate payloads", async () => {
+    it("stores grouping, summaries, order and folder", async () => {
+      const p = createDefinitionPorts(await setup());
+      const input: ReportInput = {
+        ...reportInput,
+        name: "Grouped",
+        folder: "Sales",
+        grouping: [
+          { field: "Lead_Source", direction: "asc" },
+          { field: "Created_Time", direction: "desc", unit: "month" },
+        ],
+        aggregates: [{ field: "Annual_Revenue", function: "average" }],
+        sort: { field: "Last_Name", direction: "desc" },
+      };
+      const created = unwrap(await p.reports.create(context, input, { idempotencyKey: "g" }));
+      expect(unwrap(await p.reports.get(context, created.id))).toMatchObject(input);
+      const changed = { ...input, folder: "", grouping: [], aggregates: [], sort: null };
+      unwrap(
+        await p.reports.update(context, { ...changed, id: created.id }, { expectedRevision: 1 }),
+      );
+      expect(unwrap(await p.reports.get(context, created.id))).toMatchObject(changed);
+    });
+    it("deletes and restores a report without losing its name to it", async () => {
+      const p = createDefinitionPorts(await setup());
+      const input = { ...reportInput, name: "Removable" };
+      const old = unwrap(await p.reports.create(context, input, { idempotencyKey: "d1" }));
+      unwrap(await p.reports.remove(context, old.id));
+      expect(await p.reports.get(context, old.id)).toMatchObject({ error: { code: "not_found" } });
+      expect(unwrap(await p.reports.list(context)).map((row) => row.id)).not.toContain(old.id);
+      expect(unwrap(await p.reports.listDeleted(context)).map((row) => row.id)).toEqual([old.id]);
+      expect(unwrap(await p.reports.listDeleted(otherContext))).toEqual([]);
+      const next = unwrap(await p.reports.create(context, input, { idempotencyKey: "d2" }));
+      expect(await p.reports.restore(context, old.id)).toMatchObject({
+        error: { code: "conflict" },
+      });
+      unwrap(await p.reports.remove(context, next.id));
+      expect(unwrap(await p.reports.restore(context, old.id)).id).toBe(old.id);
+      expect(unwrap(await p.reports.get(context, old.id)).name).toBe("Removable");
+    });
+    it("lets a report manager change only their own reports", async () => {
+      const p = createDefinitionPorts({ ...(await setup()), canManageReports: async () => true });
+      const member = { ...context, userId: "report-manager", role: "member" as const };
+      const foreign = unwrap(
+        await p.reports.create(
+          context,
+          { ...reportInput, name: "Admin's" },
+          { idempotencyKey: "o1" },
+        ),
+      );
+      const mine = unwrap(
+        await p.reports.create(member, { ...reportInput, name: "Mine" }, { idempotencyKey: "o2" }),
+      );
+      expect(await p.reports.remove(member, foreign.id)).toMatchObject({
+        error: { code: "forbidden" },
+      });
+      expect(
+        await p.reports.update(member, { ...reportInput, id: foreign.id }, { expectedRevision: 1 }),
+      ).toMatchObject({ error: { code: "forbidden" } });
+      unwrap(await p.reports.remove(member, mine.id));
+    });
+    it("keeps favourites and last views per user", async () => {
+      const p = createDefinitionPorts(await setup());
+      unwrap(await p.reports.setFavorite(context, "sample-report-1", true));
+      unwrap(await p.reports.markViewed(context, "sample-report-1"));
+      expect(unwrap(await p.reports.states(context))).toEqual([
+        { reportId: "sample-report-1", favorite: true, viewedAt: expect.any(String) },
+      ]);
+      expect(unwrap(await p.reports.states({ ...context, userId: "somebody" }))).toEqual([]);
+      unwrap(await p.reports.setFavorite(context, "sample-report-1", false));
+      expect(unwrap(await p.reports.states(context))).toMatchObject([{ favorite: false }]);
+    });
+    it("rejects unknown fields, wrong criteria types and impossible grouping or aggregates", async () => {
       const p = createDefinitionPorts(await setup());
       const inputs = [
         { ...reportInput, columns: ["Unknown_Field"] },
@@ -252,7 +325,19 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
         { ...reportInput, criteria: { field: "Last_Name", comparator: "arbitrary", value: "x" } },
         { ...reportInput, criteria: { groupOperator: "and", group: [null] } },
         { ...reportInput, grouping: ["Last_Name"] },
+        { ...reportInput, grouping: [{ field: "Unknown_Field", direction: "asc" }] },
+        { ...reportInput, grouping: [{ field: "Created_Time", direction: "asc" }] },
+        { ...reportInput, grouping: [{ field: "Last_Name", direction: "asc", unit: "month" }] },
+        {
+          ...reportInput,
+          grouping: [
+            { field: "Last_Name", direction: "asc" },
+            { field: "Last_Name", direction: "desc" },
+          ],
+        },
         { ...reportInput, aggregates: ["count"] },
+        { ...reportInput, aggregates: [{ field: "Last_Name", function: "sum" }] },
+        { ...reportInput, sort: { field: "Unknown_Field", direction: "asc" } },
       ];
       for (const input of inputs)
         expect(

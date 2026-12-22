@@ -1,7 +1,9 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { useMemo, useState } from "react";
 import { Icons } from "@/components/ui/icon";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface FilterMenuOption {
   id: string;
@@ -17,10 +19,11 @@ interface FilterMenuProps {
 
 /** Dropdown list with a search box (magnifier, no placeholder), left check mark and bold active option. */
 export function FilterMenu({ options, value, onSelect, align = "left" }: FilterMenuProps) {
+  const t = useUiTranslations();
   const [query, setQuery] = useState("");
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+    const q = foldCase(query.trim());
+    return q ? options.filter((o) => foldCase(o.label).includes(q)) : options;
   }, [options, query]);
 
   return (
@@ -33,7 +36,7 @@ export function FilterMenu({ options, value, onSelect, align = "left" }: FilterM
         <Icons.filterSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text" />
         <input
           type="text"
-          aria-label="Ara"
+          aria-label={t("approvals.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="h-9 w-full rounded border border-primary pl-8 pr-2 text-[15px] text-text outline-hidden"

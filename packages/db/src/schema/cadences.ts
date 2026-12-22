@@ -161,6 +161,8 @@ export const cadenceStepRuns = pgTable(
     generation: integer("generation").notNull().default(1),
     outcome: text("outcome").notNull(),
     outcomeReason: text("outcome_reason"),
+    createdModule: text("created_module"),
+    createdRecordId: text("created_record_id"),
     executedAt: timestamp("executed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

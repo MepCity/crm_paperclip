@@ -11,7 +11,7 @@ import {
 import { isAppError } from "@crm/core/errors";
 import { revalidatePath } from "next/cache";
 import type { InvitationActionState } from "@/components/members/invitation-state";
-import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
+import { requireActionPermission } from "@/lib/access/action-guard";
 import { type ActionState, toActionState } from "@/lib/action";
 import { requireOrgContext } from "@/lib/session";
 
