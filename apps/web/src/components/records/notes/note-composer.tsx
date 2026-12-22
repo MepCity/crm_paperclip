@@ -216,7 +216,7 @@ export function NoteComposer({
           e.currentTarget.value = "";
           if (picked.length === 0) return;
           const result = addPendingFiles(files, picked, attachedCount, attachedBytes);
-          if (result.overBudget) notifyOverBudget();
+          if (result.overBudget) notifyOverBudget(t);
           else setFiles(result.files);
         }}
       />

@@ -22,6 +22,8 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export type NoteFormatCommand =
   | "bold"
@@ -101,16 +103,16 @@ export const NOTE_EMOJIS = [
   "📅",
 ];
 
-const LIST_STYLES: Record<"ul" | "ol", { label: string; value: string }[]> = {
+const LIST_STYLES: Record<"ul" | "ol", { labelKey: MessageKey; value: string }[]> = {
   ul: [
-    { label: "Disc", value: "disc" },
-    { label: "Circle", value: "circle" },
-    { label: "Square", value: "square" },
+    { labelKey: "recordUi.notes.listDisc", value: "disc" },
+    { labelKey: "recordUi.notes.listCircle", value: "circle" },
+    { labelKey: "recordUi.notes.listSquare", value: "square" },
   ],
   ol: [
-    { label: "1, 2, 3", value: "decimal" },
-    { label: "a, b, c", value: "lower-alpha" },
-    { label: "i, ii, iii", value: "lower-roman" },
+    { labelKey: "recordUi.notes.listDecimal", value: "decimal" },
+    { labelKey: "recordUi.notes.listLowerAlpha", value: "lower-alpha" },
+    { labelKey: "recordUi.notes.listLowerRoman", value: "lower-roman" },
   ],
 };
 
@@ -156,9 +158,11 @@ function ListButton({
   kind: "ul" | "ol";
   onCommand: NoteFormatToolbarProps["onCommand"];
 }) {
+  const t = useUiTranslations();
   const ul = kind === "ul";
   const command = ul ? "insertUnorderedList" : "insertOrderedList";
-  const name = ul ? "Bulleted List" : "Numbered List";
+  const name = ul ? t("recordUi.notes.bulletedList") : t("recordUi.notes.numberedList");
+  const styleLabel = t("recordUi.notes.listStyle", { name });
   return (
     <span className="inline-flex items-center">
       <ToolButton label={name} onPress={() => onCommand(command)}>
@@ -166,16 +170,16 @@ function ListButton({
       </ToolButton>
       <MenuTrigger>
         <AriaButton
-          aria-label={`${name} style`}
+          aria-label={styleLabel}
           className={`${btnClass} w-4`}
           onMouseDown={keepSelection}
         >
           <ChevronDown className="size-3" />
         </AriaButton>
-        <Menu aria-label={`${name} style`} onAction={(key) => onCommand(command, String(key))}>
+        <Menu aria-label={styleLabel} onAction={(key) => onCommand(command, String(key))}>
           {LIST_STYLES[kind].map((s) => (
             <MenuItem key={s.value} id={s.value}>
-              {s.label}
+              {t(s.labelKey)}
             </MenuItem>
           ))}
         </Menu>
@@ -220,21 +224,30 @@ export function NoteFormatToolbar({
   linkPopover: LinkPopover,
   dimmed,
 }: NoteFormatToolbarProps) {
+  const t = useUiTranslations();
   const simple = (command: NoteFormatCommand, label: string, icon: ReactNode, dim?: boolean) => (
     <ToolButton label={label} onPress={() => onCommand(command)} dim={dim}>
       {icon}
     </ToolButton>
   );
   return (
-    <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5">
-      {simple("bold", "Bold (Cmd+B)", <Bold className={iconClass} />)}
-      {simple("italic", "Italics (Cmd+I)", <Italic className={iconClass} />)}
-      {simple("underline", "Underline (Cmd+U)", <Underline className={iconClass} />)}
-      {simple("strikeThrough", "Strikethrough", <Strikethrough className={iconClass} />)}
-      <PopoverTool label="Font Color" icon={<Type className={iconClass} />}>
+    <div
+      role="toolbar"
+      aria-label={t("records.notes.formatting")}
+      className="flex flex-wrap items-center gap-0.5"
+    >
+      {simple("bold", t("recordUi.notes.bold"), <Bold className={iconClass} />)}
+      {simple("italic", t("recordUi.notes.italic"), <Italic className={iconClass} />)}
+      {simple("underline", t("recordUi.notes.underline"), <Underline className={iconClass} />)}
+      {simple(
+        "strikeThrough",
+        t("recordUi.notes.strikethrough"),
+        <Strikethrough className={iconClass} />,
+      )}
+      <PopoverTool label={t("recordUi.notes.fontColor")} icon={<Type className={iconClass} />}>
         {(close) => (
           <ColorPicker
-            label="Font Color"
+            label={t("recordUi.notes.fontColor")}
             onPick={(c) => {
               onCommand("foreColor", c);
               close();
@@ -243,10 +256,13 @@ export function NoteFormatToolbar({
           />
         )}
       </PopoverTool>
-      <PopoverTool label="Font Background Color" icon={<Highlighter className={iconClass} />}>
+      <PopoverTool
+        label={t("recordUi.notes.fontBackground")}
+        icon={<Highlighter className={iconClass} />}
+      >
         {(close) => (
           <ColorPicker
-            label="Font Background Color"
+            label={t("recordUi.notes.fontBackground")}
             allowNone
             onPick={(c) => {
               onCommand("hiliteColor", c);
@@ -258,7 +274,7 @@ export function NoteFormatToolbar({
       </PopoverTool>
       <ListButton kind="ul" onCommand={onCommand} />
       <ListButton kind="ol" onCommand={onCommand} />
-      <PopoverTool label="Insert Link" icon={<Link2 className={iconClass} />}>
+      <PopoverTool label={t("recordUi.notes.insertLink")} icon={<Link2 className={iconClass} />}>
         {(close) => (
           <LinkPopover
             onInsert={(href, text) => {
@@ -269,16 +285,20 @@ export function NoteFormatToolbar({
           />
         )}
       </PopoverTool>
-      {simple("indent", "Increase Indent", <IndentIncrease className={iconClass} />)}
+      {simple(
+        "indent",
+        t("recordUi.notes.increaseIndent"),
+        <IndentIncrease className={iconClass} />,
+      )}
       {simple(
         "outdent",
-        "Decrease Indent",
+        t("recordUi.notes.decreaseIndent"),
         <IndentDecrease className={iconClass} />,
         dimmed?.outdent,
       )}
-      {simple("subscript", "Subscript", <AArrowDown className={iconClass} />)}
-      {simple("superscript", "Superscript", <AArrowUp className={iconClass} />)}
-      <PopoverTool label="Emojis" icon={<Smile className={iconClass} />}>
+      {simple("subscript", t("recordUi.notes.subscript"), <AArrowDown className={iconClass} />)}
+      {simple("superscript", t("recordUi.notes.superscript"), <AArrowUp className={iconClass} />)}
+      <PopoverTool label={t("recordUi.notes.emojis")} icon={<Smile className={iconClass} />}>
         {(close) => (
           <div className="grid grid-cols-10 gap-0.5">
             {NOTE_EMOJIS.map((emoji) => (
@@ -301,7 +321,7 @@ export function NoteFormatToolbar({
       </PopoverTool>
       {simple(
         "removeFormat",
-        "Clear Formatting",
+        t("recordUi.notes.clearFormatting"),
         <Eraser className={iconClass} />,
         dimmed?.removeFormat,
       )}
