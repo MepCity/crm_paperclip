@@ -21,7 +21,8 @@
     "termsOfUse": "Kullanım koşullarını",
     "privacyPolicy": "Gizlilik politikasını",
     "authenticate": "{provider} Kimliğini Doğrula",
-    "noFilesSelected": "Dosya seçilmedi"
+    "noFilesSelected": "Dosya seçilmedi",
+    "providerPagesUnavailable": "Bu CRM'de bulut sürücüler bağlanmadığından sağlayıcının sayfaları sunulmuyor."
   },
   "notes": {
     "listDisc": "Disk",

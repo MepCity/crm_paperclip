@@ -21,7 +21,8 @@
     "termsOfUse": "Terms of use",
     "privacyPolicy": "Privacy policy",
     "authenticate": "Authenticate {provider}",
-    "noFilesSelected": "No files selected"
+    "noFilesSelected": "No files selected",
+    "providerPagesUnavailable": "Cloud drives are not connected in this CRM, so the provider's pages are not offered."
   },
   "notes": {
     "listDisc": "Disc",
