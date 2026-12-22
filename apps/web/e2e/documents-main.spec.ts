@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
-import { expect, test } from "./support/test";
+import { expect, ignoreFailedResponses, test } from "./support/test";
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\n");
 const text = (name: string, content: string) => ({
@@ -35,6 +35,7 @@ async function rowAction(page: Page, name: string, action: string) {
 
 test("Documents: upload, preview, version, trash and restore survive a reload", async ({
   page,
+  pageErrors,
 }) => {
   await openDocuments(page);
   const input = page.getByTestId("document-input");
@@ -47,7 +48,9 @@ test("Documents: upload, preview, version, trash and restore survive a reload", 
   await expect(page.getByText(/This file type is not allowed/)).toBeVisible();
 
   await input.setInputFiles([text("notes.txt", "second")]);
+  const stored = page.waitForResponse((response) => response.url().includes("on_conflict=version"));
   await page.getByRole("button", { name: "Add as new version" }).click();
+  expect((await stored).ok()).toBe(true);
   await page.reload();
   await expect(rows(page)).toHaveCount(2);
   await page.getByRole("button", { name: "notes.txt", exact: true }).click();
@@ -74,6 +77,9 @@ test("Documents: upload, preview, version, trash and restore survive a reload", 
   const download = page.waitForEvent("download");
   await rowAction(page, "Plan.pdf", "Download");
   expect((await download).suggestedFilename()).toBe("Plan.pdf");
+  // The server's answer to page.html, the only refused request.
+  expect(pageErrors.filter((error) => error.includes("status of 400"))).toHaveLength(1);
+  ignoreFailedResponses(pageErrors, [400]);
 });
 
 test("Documents: a document attached to a record shows up in My Folders", async ({ page }) => {
