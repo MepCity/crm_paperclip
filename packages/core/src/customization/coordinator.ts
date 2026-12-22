@@ -1,4 +1,4 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import type { AsyncLocalStorage } from "node:async_hooks";
 import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
 import type { RecordData, RecordWriteOptions } from "../records/contract";
 import { assertUniqueFieldValues } from "../records/fixture/unique";
@@ -67,13 +67,22 @@ function assertStoredValuesFit(
   );
 }
 
+type WriteScope = { orgId: string; revisions: ReadonlyMap<string, string> };
+
+/**
+ * The component catalogue runs the fixture records in the browser, which has no async context;
+ * there is one writer, so the revision needs no second check at the commit. Looked up at run time
+ * because a static import would break the client bundle.
+ */
+function writeScopes(): AsyncLocalStorage<WriteScope> | undefined {
+  const hooks = globalThis.process?.getBuiltinModule?.("node:async_hooks");
+  return hooks && new hooks.AsyncLocalStorage<WriteScope>();
+}
+
 /** Single-process coordinator. Publication and record commit contain no await. */
 export class InMemorySchemaCoordinator {
   private readonly sources = new Map<string, Map<string, SchemaRecordSource>>();
-  private readonly writes = new AsyncLocalStorage<{
-    orgId: string;
-    revisions: ReadonlyMap<string, string>;
-  }>();
+  private readonly writes = writeScopes();
   private committing = false;
 
   constructor(
@@ -132,7 +141,7 @@ export class InMemorySchemaCoordinator {
       if (expected !== undefined && expected !== actual) throw new SchemaStaleError(actual);
       revisions.set(module, actual);
     }
-    return this.writes.run({ orgId: context.orgId, revisions }, write);
+    return this.writes ? this.writes.run({ orgId: context.orgId, revisions }, write) : write();
   }
 
   /** Repeats a read that a publication overlapped, so one answer never mixes two schemas. */
@@ -146,7 +155,7 @@ export class InMemorySchemaCoordinator {
   }
 
   commit<T>(orgId: string, write: () => T): T {
-    const active = this.writes.getStore();
+    const active = this.writes?.getStore();
     // Recovery resolves current metadata inside its synchronous transaction.
     if (active) {
       if (active.orgId !== orgId) throw new ForbiddenError();
