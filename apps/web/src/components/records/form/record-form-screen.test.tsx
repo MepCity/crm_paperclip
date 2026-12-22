@@ -1,4 +1,10 @@
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthenticatedError,
+  ValidationError,
+} from "@crm/core/errors";
 import type { RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -213,6 +219,25 @@ test("a second Save after the record was created but before the page changed wri
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(create).toHaveBeenCalledTimes(1);
   expect(navigate).toHaveBeenCalledTimes(1);
+});
+
+test("an ended session keeps the draft, says so, and a later Save writes once", async () => {
+  const { service, navigate } = harness();
+  const create = vi
+    .spyOn(service, "create")
+    .mockRejectedValueOnce(new UnauthenticatedError())
+    .mockResolvedValueOnce({ id: "saved-after-sign-in", fields: {} });
+  await ready();
+  const user = await required();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Your session has ended");
+  expect((screen.getByRole("textbox", { name: "Last Name" }) as HTMLInputElement).value).toBe(
+    "Synthetic Lead",
+  );
+  expect(navigate).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("detail:saved-after-sign-in"));
+  expect(create).toHaveBeenCalledTimes(2);
 });
 
 test("clears the banner at the start of a later save attempt", async () => {

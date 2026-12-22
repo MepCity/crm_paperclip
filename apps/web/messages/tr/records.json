@@ -90,6 +90,7 @@
     "editTitle": "{module} Düzenle",
     "cloneTitle": "{module} Kopyala",
     "refreshFields": "Alanları yenile",
+    "sessionExpired": "Oturumunuz sona erdi. Taslağınız korundu: başka bir sekmede yeniden oturum açın, sonra kaydedin.",
     "refreshError": "Alanlar yenilenemedi. Taslağınız korundu. Yeniden deneyin.",
     "currencyInfo": "Para birimi bilgisi",
     "unsavedTitle": "Değişikliklerinizi kaydetmediniz.",

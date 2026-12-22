@@ -80,7 +80,13 @@ export async function apiFetch(
     return parsed;
   }
   const error = decodeError(response.status, parsed === undefined ? null : parsed);
-  if (response.status === 401) redirectToSignIn();
+  // A read without a session moves to sign-in. A write does not: the page may hold what the user
+  // typed, and its caller says the session ended so they can sign in elsewhere and save again.
+  if (
+    response.status === 401 &&
+    (method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD")
+  )
+    redirectToSignIn();
   throw error;
 }
 

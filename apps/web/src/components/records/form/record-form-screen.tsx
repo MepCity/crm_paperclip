@@ -695,7 +695,10 @@ function LoadedRecordForm({
         leaveTo(config.paths.detail(saved.id));
       }
     } catch (error) {
-      if (isAppError(error) && error.code === "unauthenticated") return;
+      if (isAppError(error) && error.code === "unauthenticated") {
+        setBannerMessage(t("records.form.sessionExpired"));
+        return;
+      }
       const fieldMessages = formSaveFieldErrors(error);
       if (fieldMessages) {
         errorFocusPending.current = true;

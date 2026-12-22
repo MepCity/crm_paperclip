@@ -90,6 +90,7 @@
     "editTitle": "Edit {module}",
     "cloneTitle": "Clone {module}",
     "refreshFields": "Refresh fields",
+    "sessionExpired": "Your session has ended. Your draft has been kept: sign in again in another tab, then save.",
     "refreshError": "Unable to refresh the fields. Your draft has been kept. Try again.",
     "currencyInfo": "Currency information",
     "unsavedTitle": "You have not saved your changes.",
