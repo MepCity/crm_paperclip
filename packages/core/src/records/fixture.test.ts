@@ -801,7 +801,13 @@ describe("interim fixture policies (not reference parity)", () => {
       "Secondary_Email",
     ])
       records.push(
-        await service.create("Leads", input({ [field]: marker, Lead_Status: "Junk Lead" })),
+        await service.create(
+          "Leads",
+          input({
+            [field]: field.endsWith("Email") ? `${marker}@example.test` : marker,
+            Lead_Status: "Junk Lead",
+          }),
+        ),
       );
     const query = {
       viewId: "all-leads",

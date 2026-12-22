@@ -23,6 +23,8 @@ export type RecordServiceContractPanelFiltersScenario = {
   emptyCheckFields: readonly string[];
   booleanField: string;
   seedTextFields: readonly string[];
+  /** Text fields that only store e-mail addresses; seeded and filtered with address values. */
+  emailFields?: readonly string[];
   seedNumberFields: readonly string[];
   picklistField: string;
   picklistRowStatuses: readonly (string | null)[];
@@ -175,6 +177,7 @@ export const leadsRecordServiceContractModule: RecordServiceContractModuleDefini
       emptyCheckFields: ["First_Name", "Lead_Status", "Annual_Revenue", "Email_Opt_Out"],
       booleanField: "Email_Opt_Out",
       seedTextFields: ["First_Name", "Email", "Phone", "Website", "Description"],
+      emailFields: ["Email"],
       seedNumberFields: ["Annual_Revenue", "No_of_Employees", "Latitude"],
       picklistField: "Lead_Status",
       picklistRowStatuses: ["Contacted", "Junk Lead", null, "Contacted"],

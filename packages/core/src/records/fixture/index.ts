@@ -139,7 +139,7 @@ import { type RecordState, undone } from "./store";
 import { relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
 import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
-import { assertSourceTimes, validateInput } from "./validation";
+import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
 
 const copy = <T>(value: T): T => structuredClone(value);
 
@@ -1034,6 +1034,26 @@ export function createFixtureRecordService(
       );
   };
   /** New work belongs to the contact, account or deal, never to the closed lead. */
+  /** An account may not be its own parent, directly or through its own child accounts. */
+  const assertNoParentLoop = (module: string, id: string, input: RecordInput) => {
+    if (module !== "Accounts" || !Object.hasOwn(input, "Parent_Account")) return;
+    const records = moduleStore("Accounts").records;
+    const seen = new Set<string>();
+    let current = attachmentParent(input.Parent_Account)?.id;
+    while (current !== undefined && !seen.has(current)) {
+      if (current === id)
+        throw new ValidationError({
+          Parent_Account: [
+            errorText(
+              "parentAccountLoop",
+              "An account cannot be its own parent or the parent of its parent accounts.",
+            ),
+          ],
+        });
+      seen.add(current);
+      current = attachmentParent(records.get(current)?.fields.Parent_Account)?.id;
+    }
+  };
   const assertNoConvertedLead = (module: string, input: RecordInput) => {
     for (const field of bundleFor(module).metadata.fields) {
       if (field.dataType !== "lookup") continue;
@@ -2738,6 +2758,7 @@ export function createFixtureRecordService(
         relaxRequired(bundle, normalized, createOpts),
         bundle.managedFields,
       );
+      validateValueRules(normalized, bundle.metadata.fields);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
@@ -2792,6 +2813,8 @@ export function createFixtureRecordService(
         relaxRequired(bundle, { ...recordFor(module, id).fields, ...normalized }, options),
         bundle.managedFields,
       );
+      validateValueRules(normalized, bundle.metadata.fields, recordFor(module, id).fields);
+      assertNoParentLoop(module, id, normalized);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
@@ -2846,6 +2869,7 @@ export function createFixtureRecordService(
       const bundle = bundleFor(module);
       const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
+      validateValueRules(normalized, bundle.metadata.fields);
       validateReferences(module, normalized);
       await validateUsers(module, normalized);
     },
@@ -2877,6 +2901,7 @@ export function createFixtureRecordService(
       if (!field?.massUpdate)
         throw new ValidationError({ [name]: ["This field cannot be mass updated."] });
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
+      validateValueRules(normalized, bundle.metadata.fields);
       validateReferences(module, normalized);
       await validateUsers(module, normalized);
       const writer = await accessFor();

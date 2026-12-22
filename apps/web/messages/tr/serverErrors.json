@@ -103,6 +103,9 @@
     "viewSortUnknown": "Görünüm bu alana göre sıralanamaz.",
     "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
     "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
-    "requiredField": "Bu alan zorunludur."
+    "requiredField": "Bu alan zorunludur.",
+    "invalidEmail": "Geçerli bir e-posta adresi girin.",
+    "coordinateRange": "-{limit} ile {limit} arasında bir değer girin.",
+    "parentAccountLoop": "Bir firma kendisinin ya da kendi üst firmalarının üst firması olamaz."
   }
 }

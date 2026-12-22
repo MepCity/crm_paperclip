@@ -36,6 +36,7 @@ describe("record port type boundary", () => {
       "baselineLayoutId",
       "campaignMemberStatuses",
       "computeLineItemTotals",
+      "coordinateRange",
       "criteriaFromPattern",
       "criteriaPattern",
       "criteriaRows",
