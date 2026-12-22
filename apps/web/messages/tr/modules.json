@@ -437,7 +437,8 @@
       "nextWeek": "Gelecek Hafta",
       "thisMonth": "Bu Ay",
       "nextMonth": "Önümüzdeki Ay",
-      "specificDate": "Belirli Bir Tarihte"
+      "specificDate": "Belirli Bir Tarihte",
+      "apply": "Uygula"
     },
     "permissionTitle": "Bu kuyruğu görüntüleme izniniz yok. Lütfen Yöneticinize başvurun",
     "permissionDescription": "Erişmeye çalıştığınız kuyruk kullanım dışı ya da profiliniz için Modül izni devre dışı ya da organize modül bölümünde devre dışı bırakılmış.",

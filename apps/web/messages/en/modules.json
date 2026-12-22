@@ -437,7 +437,8 @@
       "nextWeek": "Next Week",
       "thisMonth": "This Month",
       "nextMonth": "Next Month",
-      "specificDate": "On a Specific Date"
+      "specificDate": "On a Specific Date",
+      "apply": "Apply"
     },
     "permissionTitle": "You do not have permission to view this queue. Please contact your administrator.",
     "permissionDescription": "The queue is unavailable or module access is disabled for your profile or organization.",

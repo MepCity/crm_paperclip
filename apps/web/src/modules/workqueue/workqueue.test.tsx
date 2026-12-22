@@ -10,7 +10,8 @@ import { overdueLabel, Workqueue } from "./workqueue";
 
 const refresh = vi.fn();
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, replace }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, replace, push }) }));
 const queues: QueueData[] = queueDefinitions.map((queue) => ({
   id: queue.id,
   count: queue.id === "tasks" ? 1 : 0,
@@ -258,8 +259,44 @@ it("translates all nine period choices into Turkish and keeps the observed defau
   ]);
   expect(options[0]?.getAttribute("aria-checked")).toBe("true");
   await user.click(screen.getByRole("menuitemradio", { name: "Yarın" }));
-  expect(screen.getByRole("button", { name: "Etkinlik dönemi: Bugün & Geciken" })).toBeDefined();
-  expect(replace).not.toHaveBeenCalled();
+  expect(push).toHaveBeenCalledWith("/crm/test/workqueue?queue=tasks&period=tomorrow", {
+    scroll: false,
+  });
+});
+
+it("names the chosen period, keeps it in queue and page links, and picks a specific date", async () => {
+  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
+  const user = userEvent.setup();
+  render(
+    <Workqueue
+      orgSlug="test"
+      user={{ id: "user", name: "Test User", role: "Member" }}
+      queues={queues}
+      page={2}
+      period="next-month"
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Activity period: Next Month" }));
+  expect(
+    screen.getByRole("menuitemradio", { name: "Next Month" }).getAttribute("aria-checked"),
+  ).toBe("true");
+  await user.click(screen.getByRole("menuitemradio", { name: "Overdue" }));
+  expect(push).toHaveBeenLastCalledWith("/crm/test/workqueue?queue=tasks&period=overdue", {
+    scroll: false,
+  });
+  await user.click(screen.getByRole("button", { name: "Meetings 0" }));
+  expect(replace).toHaveBeenLastCalledWith("/crm/test/workqueue?queue=meetings&period=next-month", {
+    scroll: false,
+  });
+  await user.click(screen.getByRole("button", { name: "Activity period: Next Month" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "On a Specific Date" }));
+  const field = screen.getByLabelText("On a Specific Date");
+  await user.clear(field);
+  await user.type(field, "2027-01-15");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(push).toHaveBeenLastCalledWith("/crm/test/workqueue?queue=meetings&period=2027-01-15", {
+    scroll: false,
+  });
 });
 
 it("shows the permission state without exposing queue rows or table actions", () => {
