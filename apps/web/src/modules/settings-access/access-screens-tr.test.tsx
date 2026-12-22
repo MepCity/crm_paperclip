@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
+import { GroupsScreen } from "./groups-screen";
 import { RolesScreen } from "./roles-screen";
 
 vi.mock("next/navigation", () => ({
@@ -24,6 +25,8 @@ const roles: RoleNode[] = [
 
 const api = {
   listRoles: vi.fn(async () => roles),
+  listGroups: vi.fn(async () => []),
+  listMembers: vi.fn(async () => []),
 };
 
 vi.mock("./api", async (importOriginal) => ({
@@ -42,4 +45,10 @@ test("roles page renders in Turkish", async () => {
   expect(await screen.findByRole("heading", { name: "Roller" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Tümünü Aç" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Yeni Rol" })).toBeTruthy();
+});
+
+test("groups page renders its empty state in Turkish", async () => {
+  tr(<GroupsScreen orgSlug="acme" />);
+  expect(await screen.findByText("Hiç Grup oluşturulmamış")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Grup Oluştur" })).toBeTruthy();
 });

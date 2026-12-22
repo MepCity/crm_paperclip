@@ -18,8 +18,10 @@ import {
 } from "@/components/ui/table";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
-import { errorText, HelpText, Screen, useLoad } from "./shared";
+import { errorText, HelpText, Screen, type Translate, useLoad } from "./shared";
 
 type Directory = {
   groups: GroupDetail[];
@@ -27,12 +29,12 @@ type Directory = {
   members: MemberAccessRow[];
 };
 
-const KINDS = [
-  { id: "user", label: "User" },
-  { id: "role", label: "Role" },
-  { id: "role_and_subordinates", label: "Role and subordinates" },
-  { id: "group", label: "Group" },
-] as const;
+const KINDS: readonly { id: GroupMemberRef["kind"]; labelKey: MessageKey }[] = [
+  { id: "user", labelKey: "access.kinds.user" },
+  { id: "role", labelKey: "access.kinds.role" },
+  { id: "role_and_subordinates", labelKey: "access.kinds.roleAndSubordinates" },
+  { id: "group", labelKey: "access.kinds.group" },
+];
 
 function optionsFor(kind: GroupMemberRef["kind"], dir: Directory, selfId?: string) {
   if (kind === "user") return dir.members.map((m) => ({ id: m.userId, name: m.name }));
@@ -40,10 +42,12 @@ function optionsFor(kind: GroupMemberRef["kind"], dir: Directory, selfId?: strin
   return dir.roles;
 }
 
-function memberLabel(ref: GroupMemberRef, dir: Directory): string {
-  const kind = KINDS.find((k) => k.id === ref.kind)?.label ?? ref.kind;
-  const name = optionsFor(ref.kind, dir).find((o) => o.id === ref.id)?.name ?? "Unknown";
-  return `${kind}: ${name}`;
+function memberLabel(ref: GroupMemberRef, dir: Directory, t: Translate): string {
+  const key = KINDS.find((k) => k.id === ref.kind)?.labelKey;
+  const kind = key ? t(key) : ref.kind;
+  const name =
+    optionsFor(ref.kind, dir).find((o) => o.id === ref.id)?.name ?? t("access.common.unknown");
+  return t("access.common.subject", { kind, name });
 }
 
 function GroupDialog({
@@ -59,6 +63,7 @@ function GroupDialog({
   label: string;
   onDone: () => void;
 }) {
+  const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const [name, setName] = useState(group?.name ?? "");
   const [description, setDescription] = useState(group?.description ?? "");
@@ -71,7 +76,9 @@ function GroupDialog({
   return (
     <DialogTrigger>
       <Button variant={group ? "secondary" : "primary"}>{label}</Button>
-      <Dialog title={group ? "Edit group" : "Create group"}>
+      <Dialog
+        title={group ? t("access.groups.editGroupTitle") : t("access.groups.createGroupTitle")}
+      >
         {({ close }) => (
           <form
             className="flex flex-col gap-4"
@@ -86,17 +93,26 @@ function GroupDialog({
                 close();
                 onDone();
               } catch (e) {
-                setError(errorText(e));
+                setError(errorText(e, t));
                 setBusy(false);
               }
             }}
           >
             {error ? <Alert variant="danger">{error}</Alert> : null}
-            <TextField label="Group name" value={name} onChange={setName} isRequired />
-            <TextArea label="Description" value={description} onChange={setDescription} />
+            <TextField
+              label={t("access.groups.groupNameField")}
+              value={name}
+              onChange={setName}
+              isRequired
+            />
+            <TextArea
+              label={t("access.common.description")}
+              value={description}
+              onChange={setDescription}
+            />
             <div className="flex items-end gap-2">
               <Select
-                label="Member type"
+                label={t("access.groups.memberType")}
                 items={KINDS}
                 selectedKey={kind}
                 onSelectionChange={(key) => {
@@ -104,10 +120,10 @@ function GroupDialog({
                   setMemberId("");
                 }}
               >
-                {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+                {(item) => <SelectItem id={item.id}>{t(item.labelKey)}</SelectItem>}
               </Select>
               <Select
-                label="Group member"
+                label={t("access.groups.groupMember")}
                 items={optionsFor(kind, dir, group?.id)}
                 selectedKey={memberId || null}
                 onSelectionChange={(key) => setMemberId(String(key))}
@@ -124,27 +140,32 @@ function GroupDialog({
                   setMemberId("");
                 }}
               >
-                Add member
+                {t("access.groups.addMember")}
               </Button>
             </div>
-            <ul className="flex flex-col gap-1 text-sm" aria-label="Group members">
-              {members.length === 0 ? <li className="text-text-muted">No members yet.</li> : null}
+            <ul
+              className="flex flex-col gap-1 text-sm"
+              aria-label={t("access.groups.groupMembers")}
+            >
+              {members.length === 0 ? (
+                <li className="text-text-muted">{t("access.groups.noMembers")}</li>
+              ) : null}
               {members.map((m) => (
                 <li key={`${m.kind}:${m.id}`} className="flex items-center justify-between">
-                  <span>{memberLabel(m, dir)}</span>
+                  <span>{memberLabel(m, dir, t)}</span>
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Remove ${memberLabel(m, dir)}`}
+                    aria-label={t("access.common.removeName", { name: memberLabel(m, dir, t) })}
                     onPress={() => setMembers(members.filter((x) => x !== m))}
                   >
-                    Remove
+                    {t("access.common.remove")}
                   </Button>
                 </li>
               ))}
             </ul>
             <Button type="submit" isPending={busy}>
-              Save group
+              {t("access.groups.saveGroup")}
             </Button>
           </form>
         )}
@@ -154,6 +175,7 @@ function GroupDialog({
 }
 
 export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
+  const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const load = useCallback(
     async (): Promise<Directory> => ({
@@ -169,24 +191,26 @@ export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
   return (
     <Screen
       state={state}
-      title="Groups"
+      title={t("access.groups.title")}
       actions={
         state.status === "ready" ? (
           <span className="inline-flex items-center gap-1.5 text-sm text-text-muted">
             <Icons.help aria-hidden className="size-4" />
-            Help
+            {t("access.common.help")}
           </span>
         ) : null
       }
     >
       {(dir) => (
         <>
-          <HelpText>
-            Groups combine users, roles and other groups. Use them as the source or target of a
-            sharing rule.
-          </HelpText>
+          <HelpText>{t("access.groups.help")}</HelpText>
           <div>
-            <GroupDialog orgSlug={orgSlug} dir={dir} label="Create Group" onDone={reload} />
+            <GroupDialog
+              orgSlug={orgSlug}
+              dir={dir}
+              label={t("access.groups.createGroup")}
+              onDone={reload}
+            />
           </div>
           {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
           {dir.groups.length === 0 ? (
@@ -204,7 +228,7 @@ export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
                 <circle cx="50" cy="48" r="2" fill="currentColor" className="text-border" />
                 <circle cx="70" cy="48" r="2" fill="currentColor" className="text-border" />
               </svg>
-              <p className="text-sm text-text-muted">No groups have been created</p>
+              <p className="text-sm text-text-muted">{t("access.groups.empty")}</p>
             </div>
           ) : null}
           {dir.groups.length === 0 ? null : (
@@ -213,10 +237,10 @@ export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Group Name</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead>Members</TableHead>
-                      <TableHead>Actions</TableHead>
+                      <TableHead>{t("access.groups.groupName")}</TableHead>
+                      <TableHead>{t("access.common.description")}</TableHead>
+                      <TableHead>{t("access.groups.members")}</TableHead>
+                      <TableHead>{t("access.common.actions")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody columnCount={4}>
@@ -231,23 +255,23 @@ export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
                               orgSlug={orgSlug}
                               dir={dir}
                               group={group}
-                              label="Edit"
+                              label={t("common.actions.edit")}
                               onDone={reload}
                             />
                             <Button
                               variant="danger"
-                              aria-label={`Delete ${group.name}`}
+                              aria-label={t("access.common.deleteName", { name: group.name })}
                               onPress={async () => {
                                 try {
                                   await api.deleteGroup(group.id);
                                   setDeleteError(null);
                                   reload();
                                 } catch (e) {
-                                  setDeleteError(errorText(e));
+                                  setDeleteError(errorText(e, t));
                                 }
                               }}
                             >
-                              Delete
+                              {t("common.actions.delete")}
                             </Button>
                           </span>
                         </TableCell>
