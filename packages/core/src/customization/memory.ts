@@ -22,10 +22,47 @@ export class CustomizationConflictError extends ConflictError {
   }
 }
 
+export interface StoredCustomization {
+  snapshot: CustomizationSnapshot;
+  audit: readonly CustomizationAuditEntry[];
+}
+
+/** Where the snapshots of an organization live. The record store keeps them in PostgreSQL. */
+export interface CustomizationStorage {
+  /** Loads the organization when its state is not in memory yet. */
+  open?(orgId: string): Promise<void>;
+  /** Replaced as a whole by every publication, so its identity tells whether anything changed. */
+  modules(orgId: string): ReadonlyMap<string, StoredCustomization>;
+  replace(orgId: string, next: ReadonlyMap<string, StoredCustomization>): void;
+  /** Runs one synchronous publication; the promise resolves once it is durable. */
+  transact<T>(orgId: string, work: () => T): T | Promise<T>;
+}
+
+/** Baselines resolved on first use; all share one version. */
+export interface BaselineSource {
+  version: string;
+  has(module: string): boolean;
+  load(module: string): ModuleBaseline;
+}
+const isList = (
+  value: readonly ModuleBaseline[] | BaselineSource,
+): value is readonly ModuleBaseline[] => Array.isArray(value);
+
+const NOTHING_STORED: ReadonlyMap<string, StoredCustomization> = new Map();
+function memoryStorage(): CustomizationStorage {
+  const organizations = new Map<string, ReadonlyMap<string, StoredCustomization>>();
+  return {
+    modules: (orgId) => organizations.get(orgId) ?? NOTHING_STORED,
+    replace: (orgId, next) => {
+      organizations.set(orgId, next);
+    },
+    transact: (_orgId, work) => work(),
+  };
+}
+
 /**
- * Ephemeral, single-process metadata adapter. Methods publish synchronously before
- * resolving their promises; no await separates the revision check and publication.
- * This is not the record-write coordinator or an authorization service.
+ * Metadata adapter over a pluggable storage. No await separates the revision check and the
+ * publication. This is not the record-write coordinator or an authorization service.
  */
 export class InMemoryCustomizationAdapter implements CustomizationPort {
   private publicationGuard?: (
@@ -45,26 +82,26 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return this.publicationGuard !== undefined;
   }
 
+  private readonly source?: BaselineSource;
   private readonly baselines = new Map<string, ModuleBaseline>();
   private readonly initialRevisions = new Map<string, number>();
-  private readonly resolved = new Map<string, Map<string, EffectiveModuleDefinition>>();
+  /** By stored snapshot, so a reloaded or rolled back state can never meet a stale entry. */
+  private resolved = new WeakMap<CustomizationSnapshot, EffectiveModuleDefinition>();
+  private readonly untouched = new Map<string, EffectiveModuleDefinition>();
   private readonly organizations = new Set<string>();
-  private readonly snapshots = new Map<
-    string,
-    Map<
-      string,
-      {
-        snapshot: CustomizationSnapshot;
-        audit: readonly CustomizationAuditEntry[];
-      }
-    >
-  >();
 
   auditEntries(orgId: string, module: string): readonly CustomizationAuditEntry[] {
-    return immutable(structuredClone(this.snapshots.get(orgId)?.get(module)?.audit ?? []));
+    return immutable(structuredClone(this.storage.modules(orgId).get(module)?.audit ?? []));
   }
 
-  constructor(baselines: readonly ModuleBaseline[]) {
+  constructor(
+    baselines: readonly ModuleBaseline[] | BaselineSource,
+    private readonly storage: CustomizationStorage = memoryStorage(),
+  ) {
+    if (!isList(baselines)) {
+      this.source = baselines;
+      return;
+    }
     for (const input of baselines) {
       const baseline = parse(baselineSchema, input);
       if (this.baselines.has(baseline.apiName)) invalid("Duplicate baseline module.");
@@ -75,11 +112,31 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
   }
 
   hasModule(module: string): boolean {
-    return this.baselines.has(module);
+    return this.baselines.has(module) || this.source?.has(module) === true;
+  }
+
+  /** Whether the organization has ever published a change to the module. */
+  customized(orgId: string, module: string): boolean {
+    return this.storage.modules(orgId).has(module);
+  }
+
+  /** The token of `schemaRevision`, without resolving a module nobody customized. */
+  revision(orgId: string, module: string): string {
+    if (this.source?.has(module) && !this.customized(orgId, module))
+      return `${this.source.version}:0`;
+    const { baselineVersion, revision } = this.readEffectiveSync(orgId, module);
+    return `${baselineVersion}:${revision}`;
+  }
+
+  private loadBaseline(module: string): ModuleBaseline | undefined {
+    if (!this.source?.has(module)) return undefined;
+    const baseline = immutable(parse(baselineSchema, this.source.load(module)));
+    this.baselines.set(module, baseline);
+    return baseline;
   }
 
   private baseline(module: string): ModuleBaseline {
-    const baseline = this.baselines.get(module);
+    const baseline = this.baselines.get(module) ?? this.loadBaseline(module);
     if (!baseline) throw new NotFoundError("Unknown customization module.");
     return baseline;
   }
@@ -87,14 +144,25 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
   private snapshot(orgId: string, module: string): CustomizationSnapshot {
     if (!orgId) invalid("Organization is required.");
     return (
-      this.snapshots.get(orgId)?.get(module)?.snapshot ?? {
+      this.storage.modules(orgId).get(module)?.snapshot ?? {
         ...emptySnapshot(this.baseline(module)),
         revision: this.initialRevisions.get(module) ?? 0,
       }
     );
   }
 
+  /** Resolves when the synchronous readers below answer from the stored state. */
+  async open(orgId: string): Promise<void> {
+    await this.storage.open?.(orgId);
+  }
+
+  /** Changes with every publication for the organization. */
+  version(orgId: string): unknown {
+    return this.storage.modules(orgId);
+  }
+
   async readEffective(orgId: string, module: string): Promise<EffectiveModuleDefinition> {
+    if (this.storage.open) await this.storage.open(orgId);
     return this.readEffectiveSync(orgId, module);
   }
 
@@ -116,15 +184,14 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
 
   readEffectiveSync(orgId: string, module: string): EffectiveModuleDefinition {
     const baseline = this.baseline(module);
-    const snapshot = this.snapshot(orgId, module);
-    const cached = this.resolved.get(orgId)?.get(module);
-    if (cached?.baselineVersion === baseline.version && cached.revision === snapshot.revision)
-      return cached;
-    const effective = resolveEffectiveModule(baseline, snapshot);
+    if (!orgId) invalid("Organization is required.");
     this.organizations.add(orgId);
-    const modules = this.resolved.get(orgId) ?? new Map();
-    modules.set(module, effective);
-    this.resolved.set(orgId, modules);
+    const stored = this.storage.modules(orgId).get(module)?.snapshot;
+    const cached = stored ? this.resolved.get(stored) : this.untouched.get(module);
+    if (cached) return cached;
+    const effective = resolveEffectiveModule(baseline, this.snapshot(orgId, module));
+    if (stored) this.resolved.set(stored, effective);
+    else this.untouched.set(module, effective);
     return effective;
   }
 
@@ -135,6 +202,19 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     input: CustomizationPatch,
     audit?: Omit<CustomizationAuditEntry, "revision">,
   ): Promise<EffectiveModuleDefinition> {
+    if (this.storage.open) await this.storage.open(orgId);
+    return this.storage.transact(orgId, () =>
+      this.publish(orgId, module, expectedRevision, input, audit),
+    );
+  }
+
+  private publish(
+    orgId: string,
+    module: string,
+    expectedRevision: CustomizationRevision,
+    input: CustomizationPatch,
+    audit?: Omit<CustomizationAuditEntry, "revision">,
+  ): EffectiveModuleDefinition {
     const baseline = this.baseline(module);
     const previous = this.snapshot(orgId, module);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
@@ -188,11 +268,14 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       fieldPatches: Object.fromEntries(patches),
       ...(patch.layouts !== undefined ? { layouts: patch.layouts } : {}),
       ...(patch.views !== undefined ? { views: patch.views } : {}),
+      ...(patch.conversionMapping !== undefined
+        ? { conversionMapping: patch.conversionMapping }
+        : {}),
     };
     const effective = resolveEffectiveModule(baseline, candidate);
     this.publicationGuard?.(orgId, module, this.readEffectiveSync(orgId, module), effective);
     // Only publish a detached, fully validated snapshot. Failure above changes nothing.
-    const next = new Map(this.snapshots.get(orgId));
+    const next = new Map(this.storage.modules(orgId));
     const entries = this.auditEntries(orgId, module);
     const entry =
       audit === undefined
@@ -216,7 +299,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         }),
       ),
     );
-    this.snapshots.set(orgId, next);
+    this.storage.replace(orgId, next);
     this.organizations.add(orgId);
     return effective;
   }
@@ -261,14 +344,16 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       candidates.set(orgId, immutable(structuredClone(candidate)));
     }
     for (const [orgId, candidate] of candidates) {
-      const modules = new Map(this.snapshots.get(orgId));
+      const modules = new Map(this.storage.modules(orgId));
       modules.set(baseline.apiName, {
         snapshot: candidate,
         audit: this.auditEntries(orgId, baseline.apiName),
       });
-      this.snapshots.set(orgId, modules);
+      this.storage.replace(orgId, modules);
     }
     this.baselines.set(baseline.apiName, immutable(baseline));
+    this.untouched.delete(baseline.apiName);
+    this.resolved = new WeakMap();
     this.initialRevisions.set(
       baseline.apiName,
       (this.initialRevisions.get(baseline.apiName) ?? 0) + 1,

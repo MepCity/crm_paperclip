@@ -32,13 +32,16 @@ function comparable(value: FieldValue): unknown {
 }
 function display(value: FieldValue, field: FieldDefinition): string | null {
   if (value === null) return null;
+  const option = (item: unknown) =>
+    field.picklist?.find((candidate) => candidate.storedValue === item)?.displayValue ??
+    String(item);
+  if (field.dataType === "multiselectpicklist" && Array.isArray(value))
+    return value.map(option).join(", ");
   if (typeof value === "object") {
     if ("module" in value && "id" in value) return String(value.name ?? value.id);
     return JSON.stringify(value);
   }
-  return (
-    field.picklist?.find((option) => option.storedValue === value)?.displayValue ?? String(value)
-  );
+  return option(value);
 }
 export function historyChanges(
   bundle: FixtureModuleBundle,

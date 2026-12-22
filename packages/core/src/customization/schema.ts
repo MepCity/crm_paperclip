@@ -55,7 +55,17 @@ export const propertiesSchema = z.strictObject({
     )
     .optional(),
   views: flags,
+  unique: z.boolean().optional(),
+  defaultValue: z
+    .union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.null()])
+    .optional(),
+  tooltip: z.string().max(255).optional(),
+  decimalPlaces: z.int().min(0).max(9).optional(),
 });
+export const conversionMappingSchema = z.partialRecord(
+  z.enum(["Accounts", "Contacts", "Deals"]),
+  z.record(id, id.nullable()),
+);
 export const fieldSchema = propertiesSchema.extend({
   id,
   apiName: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/),
@@ -64,7 +74,14 @@ export const fieldSchema = propertiesSchema.extend({
   unique: z.boolean(),
   massUpdate: z.boolean(),
   acceptsJsonArray: z.boolean().optional(),
-  decimalPlaces: z.int().min(0).max(9).optional(),
+  percent: z.literal(true).optional(),
+  autoNumber: z
+    .strictObject({
+      prefix: z.string().max(50),
+      start: z.int().min(0),
+      suffix: z.string().max(50),
+    })
+    .optional(),
   lookup: z.strictObject({ module: id, modules: z.array(id).optional() }).optional(),
 });
 export const layoutSchema = z.strictObject({
@@ -126,7 +143,18 @@ export const baselineSchema = z.strictObject({
     fieldSchema.extend({
       apiName: z.string().regex(/^\$?[A-Za-z][A-Za-z0-9_]*$/),
       customizable: z.array(
-        z.enum(["label", "required", "readOnly", "maxLength", "picklist", "views"]),
+        z.enum([
+          "label",
+          "required",
+          "readOnly",
+          "maxLength",
+          "picklist",
+          "views",
+          "unique",
+          "defaultValue",
+          "tooltip",
+          "decimalPlaces",
+        ]),
       ),
       serverValue: z.boolean(),
       systemRequired: z.boolean(),
@@ -158,6 +186,7 @@ export const patchSchema = z.strictObject({
     .optional(),
   layouts: z.array(layoutSchema).optional(),
   views: z.array(viewSchema).optional(),
+  conversionMapping: conversionMappingSchema.optional(),
 });
 export const snapshotSchema = z.strictObject({
   moduleProperties: z
@@ -174,6 +203,7 @@ export const snapshotSchema = z.strictObject({
   ),
   layouts: z.array(layoutSchema).optional(),
   views: z.array(viewSchema).optional(),
+  conversionMapping: conversionMappingSchema.optional(),
 });
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);

@@ -4,6 +4,8 @@ import { createRecordStoreRepository, type RecordStoreRepository } from "@crm/db
 import { createTenantDatabase } from "@crm/db/tenancy";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CustomizationCommand } from "../../customization/commands";
+import { CustomizationService } from "../../customization/service";
 import type { OrgContext } from "../../tenancy/types";
 import { createTransferService } from "../../transfer/service";
 import type { RecordData, RecordInput } from "../contract";
@@ -16,6 +18,7 @@ import {
   type FixtureRecordServiceOptions,
   openRecordStore,
 } from "../fixture";
+import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
 import { describeKanbanViewContract } from "../kanban-contract-suite";
 import { describeNotesContract } from "../notes-contract-suite";
@@ -109,6 +112,8 @@ function snapshot(ctx: OrgContext) {
     history: list(store.history),
     deletions: list(store.deletions),
     kanban: list(store.kanban),
+    customization: list(store.customization),
+    views: list(store.views),
     events: list(store.events),
     sequence: store.sequence,
   };
@@ -549,6 +554,59 @@ describe("several writes as one", () => {
     expect(await reopened(ctx)).toEqual(after);
     const next = await service(ctx).create("Leads", lead("Next"));
     expect(BigInt(next.id)).toBe(BigInt(String(seen[1]?.id)) + 1n);
+  });
+
+  it("keeps added fields, their values, layouts and saved views across a restart", async () => {
+    const ctx = context();
+    const customize = async (command: CustomizationCommand) =>
+      new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+        "Leads",
+        { expectedRevision: (await service(ctx).getModuleProjection("Leads")).revision, command },
+        [command.type],
+      );
+    const field = {
+      label: "Contract no",
+      required: false,
+      readOnly: true,
+      unique: false,
+      massUpdate: false,
+      views: { view: true, create: false, edit: false, quickCreate: false },
+      apiName: "Contract_No",
+      dataType: "autonumber" as const,
+      autoNumber: { prefix: "C", start: 5, suffix: "" },
+    };
+    await customize({ type: "field.create", field });
+    await customize({ type: "module.patch", properties: { pluralLabel: "Prospects" } });
+    const { id, fields } = await service(ctx).create("Leads", lead("Numbered"));
+    expect(fields.Contract_No).toBe("C5");
+    const view = await service(ctx).createView("Leads", {
+      name: "Contracts",
+      columns: ["Contract_No"],
+      criteria: { field: "Contract_No", comparator: "starts_with", value: "C" },
+      sort: { field: "Contract_No", order: "asc" },
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    const before = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(before);
+    restart();
+    const metadata = await service(ctx).getModuleProjection("Leads");
+    expect(metadata.pluralLabel).toBe("Prospects");
+    expect(metadata.fields).toContainEqual(expect.objectContaining({ ...field, custom: true }));
+    expect(await service(ctx).getView("Leads", view.id)).toEqual(view);
+    const query = { viewId: view.id, page: 1, perPage: 10 } as const;
+    expect((await service(ctx).list("Leads", query)).records.map((row) => row.id)).toEqual([id]);
+    expect((await service(ctx).create("Leads", lead("Next"))).fields.Contract_No).toBe("C6");
+  });
+
+  it("leaves no field behind when the change could not be stored", async () => {
+    const ctx = context();
+    await openRecordStore(ctx);
+    const port = fixtureCustomizationPort();
+    await expect(
+      port.applyPatch(ctx.orgId, "Leads", 0, { moduleProperties: { pluralLabel: "REFUSE_ME" } }),
+    ).rejects.toThrow();
+    expect((await service(ctx).getModuleProjection("Leads")).pluralLabel).toBe("Leads");
+    expect(port.revision(ctx.orgId, "Leads")).toBe("v1:0");
   });
 });
 

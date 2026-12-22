@@ -12,7 +12,7 @@ const searchableTypes = new Set([
   "textarea",
   "phone",
   "email",
-  "multipicklist",
+  "multiselectpicklist",
   "integer",
   "currency",
   "double",
@@ -38,7 +38,7 @@ export function matchesGlobalSearch(
 ): boolean {
   return fields.some(
     (field) =>
-      !field.acceptsJsonArray &&
+      (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
       (nameField ? field.apiName === nameField : searchableTypes.has(field.dataType)) &&
       containsText(searchableText(record.fields[field.apiName]), text),
   );

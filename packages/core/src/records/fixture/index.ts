@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { childRecordLevel } from "../../access/evaluate";
 import { ATTACHMENT_PARENT_MODULES } from "../../attachments/modules";
-import type { CustomizationPort } from "../../customization";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
+import { viewWithApiNames } from "../../customization/resolver";
+import type { EffectiveModuleDefinition } from "../../customization/types";
 import {
   ConflictError,
   ForbiddenError,
@@ -40,6 +41,7 @@ import type {
   FieldDefinition,
   FieldValue,
   ListQuery,
+  ListView,
   MergeInput,
   ModuleMetadataReader,
   RecordData,
@@ -49,6 +51,7 @@ import type {
   RecordWriteOptions,
   RelatedModuleFilter,
 } from "../contract";
+import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import {
@@ -79,9 +82,10 @@ import {
   fixtureAttachmentLifecycle,
   removeAttachmentIds,
 } from "./attachments/hooks";
-import { assignAutoNumber } from "./auto-number";
+import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
+import { createFixtureCustomViews, type ViewViewer } from "./custom-views";
 import { deferredService } from "./deferred-service";
 import {
   automaticMaster,
@@ -96,7 +100,11 @@ import { fixtureHistoryStore } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
-import { readFixtureModuleProjection } from "./metadata-projection";
+import {
+  fixtureSchemaCoordinator,
+  readFixtureModuleProjection,
+  recordSource,
+} from "./metadata-projection";
 import { notesParentModules } from "./notes/metadata";
 import { openRecordStore, readyStore } from "./open-store";
 import {
@@ -141,6 +149,8 @@ const stringFieldNames = (bundle: FixtureModuleBundle) =>
       .map((field) => field.apiName),
   );
 
+const isEmptyList = (value: unknown) => Array.isArray(value) && value.length === 0;
+
 const normalizeInput = (
   input: RecordInput,
   stringFields: Set<string>,
@@ -156,6 +166,9 @@ const normalizeInput = (
     )
       throw new ValidationError({ [field.apiName]: ["Invalid field type."] });
   }
+  const choices = new Set(
+    fields.filter((field) => field.dataType === "multiselectpicklist").map((f) => f.apiName),
+  );
   const instants = new Set(
     fields.filter((field) => field.dataType === "datetime").map((field) => field.apiName),
   );
@@ -163,7 +176,7 @@ const normalizeInput = (
     Object.fromEntries(
       Object.entries(input).map(([name, value]) => [
         name,
-        value === "" && stringFields.has(name)
+        (value === "" && stringFields.has(name)) || (choices.has(name) && isEmptyList(value))
           ? null
           : typeof value === "string" && instants.has(name)
             ? (toRecordInstant(value) ?? value)
@@ -171,6 +184,26 @@ const normalizeInput = (
       ]),
     ),
   );
+};
+
+/** Default values of fields the caller did not send; an explicit empty value stays empty. */
+const withDefaults = (
+  input: RecordInput,
+  fields: readonly FieldDefinition[],
+  now: Date,
+  timeZone: string,
+): RecordInput => {
+  const missing = fields.filter(
+    (field) => field.defaultValue !== undefined && !Object.hasOwn(input, field.apiName),
+  );
+  return missing.length
+    ? {
+        ...input,
+        ...Object.fromEntries(
+          missing.map((field) => [field.apiName, fieldDefaultValue(field, now, timeZone)]),
+        ),
+      }
+    : input;
 };
 
 const dropIgnored = (
@@ -194,7 +227,6 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   system?: boolean;
   /** Bounded principal (ADR 0019 §3.1). */
   actor?: ActorRef;
-  customization?: CustomizationPort;
   /** Internal ephemeral schema integration; shared by every service for this organization. */
   schema?: InMemorySchemaCoordinator;
   actorName?: string;
@@ -211,6 +243,82 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   writeObserver?: RecordWriteObserver;
 }
 
+/** A module as the organization customized it. */
+interface EffectiveBundle extends FixtureModuleBundle {
+  /** Fields the organization added; empty for an untouched module. */
+  added: readonly FieldDefinition[];
+  /** Added and re-constrained fields: values written by hooks are checked against these. */
+  constrained: readonly FieldDefinition[];
+  /** Deleted fields, whose values stay stored until the field is restored. */
+  retired: ReadonlySet<string>;
+  conversionMapping?: EffectiveModuleDefinition["conversionMapping"];
+}
+// By definition object: a publication replaces it, and nothing else does.
+const effectiveBundles = new WeakMap<EffectiveModuleDefinition, EffectiveBundle>();
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+function effectiveBundle(
+  bundle: FixtureModuleBundle,
+  schema: InMemorySchemaCoordinator,
+  orgId: string,
+  module: string,
+): EffectiveBundle {
+  // Until an organization changes something, the module is exactly what the code defines.
+  if (
+    !schema.metadata.hasModule(module) ||
+    (schema === fixtureSchemaCoordinator() && !schema.metadata.customized(orgId, module))
+  )
+    return { ...bundle, added: [], constrained: [], retired: NO_NAMES };
+  const effective = schema.read(orgId, module);
+  const cached = effectiveBundles.get(effective);
+  if (cached) return cached;
+  const byId = new Map(effective.fields.map((field) => [field.id, field.apiName]));
+  const name = (id: string) => {
+    const apiName = byId.get(id);
+    if (!apiName) throw new ValidationError({ fields: ["Inactive schema field reference."] });
+    return apiName;
+  };
+  const baseline = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
+  const result: EffectiveBundle = {
+    ...bundle,
+    metadata: {
+      ...bundle.metadata,
+      singularLabel: effective.singularLabel,
+      pluralLabel: effective.pluralLabel,
+      businessCardFields: bundle.metadata.businessCardFields.filter((field) =>
+        effective.fields.some((candidate) => candidate.apiName === field),
+      ),
+      fields: effective.fields,
+      layout: effective.inheritsBaselineLayouts
+        ? bundle.metadata.layout
+        : (effective.layouts[0]?.sections.map((section) => ({
+            label: section.label,
+            columnCount: section.columnCount,
+            columns: section.columns.map((column) => column.map(name)),
+            fields: section.fields.map(name),
+          })) ?? []),
+    },
+    views: effective.views.map((view) => viewWithApiNames(effective, view)),
+    searchFields: bundle.searchFields.filter((apiName) =>
+      effective.fields.some((field) => field.apiName === apiName),
+    ),
+    added: effective.fields.filter((field) => !baseline.has(field.apiName)),
+    constrained: effective.fields.filter((field) => {
+      const original = baseline.get(field.apiName);
+      return (
+        !original ||
+        (["maxLength", "picklist"] as const).some(
+          (key) => JSON.stringify(original[key]) !== JSON.stringify(field[key]),
+        )
+      );
+    }),
+    retired: new Set(schema.metadata.retiredFields(orgId, module).map((field) => field.apiName)),
+    ...(effective.conversionMapping ? { conversionMapping: effective.conversionMapping } : {}),
+  };
+  effectiveBundles.set(effective, result);
+  return result;
+}
+
 function moduleBundle(module: string): FixtureModuleBundle {
   const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
   if (!bundle) throw new NotFoundError("Module not found.");
@@ -219,7 +327,12 @@ function moduleBundle(module: string): FixtureModuleBundle {
 
 /** The adapter's full surface: the record port plus the facades sharing its state. */
 export type FixtureRecordService = RecordService &
-  Required<Pick<RecordService, "convertQuoteToInvoice" | "atomically">> &
+  Required<
+    Pick<
+      RecordService,
+      "convertQuoteToInvoice" | "atomically" | "createView" | "updateView" | "deleteView"
+    >
+  > &
   ModuleMetadataReader &
   RecordReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
@@ -249,6 +362,9 @@ const FIXTURE_SERVICE_SHAPE = {
   findDuplicateGroups: "call",
   deduplicate: "call",
   search: "call",
+  createView: "call",
+  updateView: "call",
+  deleteView: "call",
   listKanbanViews: "call",
   getKanbanView: "call",
   createKanbanView: "call",
@@ -356,34 +472,25 @@ export function createFixtureRecordService(
       return createFixtureRecordService(context, options);
     });
   const state = store;
-  if (!state.schema && options?.schema && state.memberIds.size)
-    throw new ConflictError(
-      "Schema coordination must be configured before opening organization records.",
-    );
   if (state.schema && options?.schema && state.schema !== options.schema)
     throw new ConflictError("Organization already has a schema coordinator.");
-  state.schema ??= options?.schema;
-  const schema = state.schema;
-  for (const [module, bundle] of Object.entries(fixtureModules)) {
-    if (!schema?.metadata.hasModule(module)) continue;
-    schema.register(ctx.orgId, module, {
-      records: () => {
-        const current = state.modules.get(module);
-        return [...(current?.records.values() ?? []), ...(current?.deletedRecords?.values() ?? [])];
-      },
-      // Built-in code can depend on any baseline field. Custom scalar fields have no
-      // executable hooks; layouts and views are checked by the metadata resolver.
-      dependencies: () => ({
-        complete: true,
-        fieldIds: bundle.metadata.fields.map((f) => {
-          return (
-            schema.read(ctx.orgId, module).fields.find((field) => field.apiName === f.apiName)
-              ?.id ?? f.apiName
-          );
-        }),
-      }),
-    });
-  }
+  // Every service of the organization reads the same fields, also one nobody configured.
+  const schema = state.schema ?? options?.schema ?? fixtureSchemaCoordinator();
+  state.schema = schema;
+  if (schema !== fixtureSchemaCoordinator())
+    for (const module of Object.keys(fixtureModules))
+      if (schema.metadata.hasModule(module))
+        schema.register(
+          ctx.orgId,
+          module,
+          recordSource(
+            state,
+            module,
+            (apiName) =>
+              schema.read(ctx.orgId, module).fields.find((field) => field.apiName === apiName)
+                ?.id ?? apiName,
+          ),
+        );
   state.memberIds.add(ctx.userId);
 
   const referenceModules = (): Map<string, FixtureReferenceModule> => {
@@ -403,54 +510,8 @@ export function createFixtureRecordService(
   const moduleExists = (module: string) => {
     moduleBundle(module);
   };
-  const bundleFor = (module: string): FixtureModuleBundle => {
-    const bundle = moduleBundle(module);
-    if (!schema?.metadata.hasModule(module)) return bundle;
-    const effective = schema.read(ctx.orgId, module);
-    const byId = new Map(effective.fields.map((field) => [field.id, field.apiName]));
-    const name = (id: string) => {
-      const apiName = byId.get(id);
-      if (!apiName) throw new ValidationError({ fields: ["Inactive schema field reference."] });
-      return apiName;
-    };
-    const criteria = (value: import("../contract").Criteria): import("../contract").Criteria =>
-      "group" in value
-        ? { ...value, group: value.group.map(criteria) }
-        : {
-            ...value,
-            field: effective.externalCriteriaFields.includes(value.field)
-              ? value.field
-              : name(value.field),
-          };
-    return {
-      ...bundle,
-      metadata: {
-        ...bundle.metadata,
-        singularLabel: effective.singularLabel,
-        pluralLabel: effective.pluralLabel,
-        businessCardFields: bundle.metadata.businessCardFields.filter((name) =>
-          effective.fields.some((field) => field.apiName === name),
-        ),
-        fields: effective.fields,
-        layout:
-          effective.layouts[0]?.sections.map((section) => ({
-            label: section.label,
-            columnCount: section.columnCount,
-            columns: section.columns.map((column) => column.map(name)),
-            fields: section.fields.map(name),
-          })) ?? [],
-      },
-      views: effective.views.map((view) => ({
-        ...view,
-        columns: view.columns.map(name),
-        criteria: view.criteria ? criteria(view.criteria) : null,
-        sort: view.sort ? { ...view.sort, field: name(view.sort.field) } : null,
-      })),
-      searchFields: bundle.searchFields.filter((apiName) =>
-        effective.fields.some((f) => f.apiName === apiName),
-      ),
-    };
-  };
+  const bundleFor = (module: string): EffectiveBundle =>
+    effectiveBundle(moduleBundle(module), schema, ctx.orgId, module);
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
   let transactionOriginal: Map<string, FixtureModuleStore> | undefined;
   let hookCopies = new Set<string>();
@@ -482,11 +543,37 @@ export function createFixtureRecordService(
     }
     return staged;
   };
-  const viewFor = (module: string, id: string) => {
-    const bundle = bundleFor(module);
-    const view = bundle.views.find((candidate) => candidate.id === id);
+  const customViews = createFixtureCustomViews(
+    ctx,
+    clock,
+    (module) => {
+      const { metadata, views } = bundleFor(module);
+      return { fields: metadata.fields, systemViews: views };
+    },
+    state,
+  );
+  const viewViewer = (module: string, acc: RecordAccessChecker | undefined): ViewViewer =>
+    acc
+      ? {
+          userId: acc.viewer.userId,
+          roleId: acc.viewer.roleId,
+          administrator: acc.viewer.administrator,
+          manages: acc.viewer.managesViews,
+          hidden: acc.hiddenFields(module),
+        }
+      : { userId: ctx.userId, administrator: true, manages: true, hidden: NO_NAMES };
+  /** The view as its viewer may see it: hidden fields never appear in it. */
+  const viewFor = (module: string, id: string, acc: RecordAccessChecker | undefined): ListView => {
+    const system = bundleFor(module).views.find((candidate) => candidate.id === id);
+    if (system) return acc ? projectViewForViewer(system, acc.hiddenFields(module)) : system;
+    const view = customViews.get(module, id, viewViewer(module, acc));
     if (!view) throw new NotFoundError("View not found.");
     return view;
+  };
+  /** What the view filters by, which includes criteria the viewer may not read. */
+  const viewCriteria = (module: string, id: string, acc: RecordAccessChecker | undefined) => {
+    const system = bundleFor(module).views.find((candidate) => candidate.id === id);
+    return system ? system.criteria : customViews.criteria(module, id, viewViewer(module, acc));
   };
   const noteParentVisible = (fields: RecordData["fields"]) => {
     const parent = fields.Parent_Id;
@@ -581,17 +668,18 @@ export function createFixtureRecordService(
             ),
           }
         : record;
-    const activeRecord = schema?.metadata.hasModule(module)
-      ? {
-          ...publicRecord,
-          fields: Object.fromEntries(
-            bundle.metadata.fields.map((field) => [
-              field.apiName,
-              publicRecord.fields[field.apiName] ?? null,
-            ]),
-          ),
-        }
-      : publicRecord;
+    const activeRecord =
+      bundle.added.length || bundle.retired.size
+        ? {
+            ...publicRecord,
+            fields: {
+              ...Object.fromEntries(bundle.added.map((field) => [field.apiName, null])),
+              ...Object.fromEntries(
+                Object.entries(publicRecord.fields).filter(([name]) => !bundle.retired.has(name)),
+              ),
+            },
+          }
+        : publicRecord;
     return resolveRecordReferences(
       bundle.metadata.fields.some((field) => field.apiName === "Tag")
         ? projectTags(moduleStore(module), bundle.readRecord?.(activeRecord, now) ?? activeRecord)
@@ -649,11 +737,21 @@ export function createFixtureRecordService(
         });
     }
   };
-  const validateOwner = async (input: RecordInput) => {
-    if (!Object.hasOwn(input, "Owner")) return;
+  const validateUsers = async (module: string, input: RecordInput) => {
+    const chosen = bundleFor(module).added.filter(
+      (field) => field.dataType === "ownerlookup" && input[field.apiName] != null,
+    );
+    if (!Object.hasOwn(input, "Owner") && !chosen.length) return;
     const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
-    if (typeof input.Owner !== "string" || !members.includes(input.Owner))
-      throw new ValidationError({ Owner: ["Choose a member of this organization."] });
+    const refuse = (name: string) =>
+      new ValidationError({ [name]: ["Choose a member of this organization."] });
+    if (
+      Object.hasOwn(input, "Owner") &&
+      (typeof input.Owner !== "string" || !members.includes(input.Owner))
+    )
+      throw refuse("Owner");
+    for (const { apiName } of chosen)
+      if (!members.includes(String(input[apiName]))) throw refuse(apiName);
   };
   const assertModuleWritable = (module: string) => {
     if (bundleFor(module).readOnly) throw new ForbiddenError("This module is read-only.");
@@ -688,6 +786,8 @@ export function createFixtureRecordService(
     sequence: state.sequence,
     deletions: state.deletions,
     kanban: state.kanban,
+    customization: state.customization,
+    views: state.views,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals. */
@@ -956,8 +1056,7 @@ export function createFixtureRecordService(
             options?.canReadRecord?.(event.subject.module, event.subject.recordId) !== false,
         )
       : [];
-    const rawView = applyView ? viewFor(module, query.viewId) : undefined;
-    const view = rawView && acc ? projectViewForViewer(rawView, acc.hiddenFields(module)) : rawView;
+    const viewFilter = applyView ? viewCriteria(module, query.viewId, acc) : null;
     const fieldMap = withLineItemFilterFields(
       new Map(bundle.metadata.fields.map((field) => [field.apiName, field])),
     );
@@ -1015,7 +1114,7 @@ export function createFixtureRecordService(
         (record) =>
           ((!systemFilters && !relatedRows) ||
             options?.canReadRecord?.(module, record.id) !== false) &&
-          (!view?.criteria || matches(record, view.criteria, runtimeCtx, fieldMap)) &&
+          (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
           (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
           matchesSearch(record, query.search, bundle.searchFields) &&
           (!relatedRows || relatedRows(record.id)) &&
@@ -1038,9 +1137,7 @@ export function createFixtureRecordService(
   const atomic = <T>(operation: FixtureHistoryOperation, write: () => T): T | Promise<T> =>
     state.transact(() => atomicNow(operation, write));
   const atomicNow = <T>(operation: FixtureHistoryOperation, write: () => T): T =>
-    schema
-      ? schema.commit(ctx.orgId, () => atomicWrite(operation, write))
-      : atomicWrite(operation, write);
+    schema.commit(ctx.orgId, () => atomicWrite(operation, write));
   const atomicWrite = <T>(operation: FixtureHistoryOperation, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
@@ -1051,26 +1148,22 @@ export function createFixtureRecordService(
     hookCopies = new Set();
     try {
       const result = write();
-      if (schema) {
-        for (const [module, current] of state.modules) {
-          if (!schema.metadata.hasModule(module)) continue;
-          const effective = schema.read(ctx.orgId, module);
-          const baselineFields = moduleBundle(module).metadata.fields;
-          const constraints = effective.fields.filter((field) => {
-            const original = baselineFields.find((f) => f.apiName === field.apiName);
-            return (
-              !original ||
-              ["required", "maxLength", "picklist"].some(
-                (key) =>
-                  JSON.stringify(original[key as keyof typeof original]) !==
-                  JSON.stringify(field[key as keyof typeof field]),
-              )
-            );
-          });
-          for (const record of current.records.values()) {
-            if (previous.get(module)?.records.get(record.id) !== record)
-              validateSchemaRecord({ ...effective, fields: constraints }, record);
-          }
+      for (const [module, current] of state.modules) {
+        const prior = previous.get(module);
+        if (prior === current || !Object.hasOwn(fixtureModules, module)) continue;
+        const { constrained } = bundleFor(module);
+        if (!constrained.length) continue;
+        for (const record of current.records.values()) {
+          const before = prior?.records.get(record.id);
+          if (before === record) continue;
+          // Only what this commit changed: a hook must not fail on an older value beside it.
+          validateSchemaRecord(
+            constrained.filter(
+              ({ apiName }) =>
+                !sameValue(before?.fields[apiName] ?? null, record.fields[apiName] ?? null),
+            ),
+            record,
+          );
         }
       }
       const commit = {
@@ -1105,7 +1198,7 @@ export function createFixtureRecordService(
       const events = historyBatch(
         previous,
         state.modules,
-        fixtureModules,
+        Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
         { ...operation, operationId },
         commit,
       );
@@ -1305,6 +1398,7 @@ export function createFixtureRecordService(
     if (sourceTimes?.modifiedTime && "Modified_Time" in fields)
       fields.Modified_Time = sourceTimes.modifiedTime;
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
+    assignAddedAutoNumbers(moduleState, bundle.added, fields);
     if (options !== undefined) {
       bundle.applyRules?.(fields, normalized, undefined, hookContext, options);
     } else {
@@ -1359,7 +1453,7 @@ export function createFixtureRecordService(
     );
     validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
     validateReferences(module, normalized);
-    await validateOwner(normalized);
+    await validateUsers(module, normalized);
     // The approval lock covers the master (edited) and the duplicates (deleted) (MEP-1518).
     await assertUnlocked(module, [input.masterId], "update");
     await assertUnlocked(module, ids, "delete");
@@ -1565,7 +1659,12 @@ export function createFixtureRecordService(
       if ("reuseId" in target) return target.update ?? {};
       const bundle = bundleFor(module);
       const defaults: Record<string, FieldValue> = {};
-      for (const [to, from] of Object.entries(leadConvertMapping[module])) {
+      const mapping = {
+        ...leadConvertMapping[module],
+        ...bundleFor("Leads").conversionMapping?.[module],
+      };
+      for (const [to, from] of Object.entries(mapping)) {
+        if (!from) continue;
         const value = lead.fields[from];
         if (value != null && bundle.metadata.fields.some((field) => field.apiName === to))
           defaults[to] = value;
@@ -1598,7 +1697,7 @@ export function createFixtureRecordService(
           bundle.managedFields,
         );
         validateReferences(module, normalized);
-        await validateOwner(normalized);
+        await validateUsers(module, normalized);
         await assertReferencesReadable(module, normalized);
         continue;
       }
@@ -1617,7 +1716,7 @@ export function createFixtureRecordService(
       };
       validateInput(linked, false, relaxRequired(bundle, linked), bundle.managedFields);
       validateReferences(module, normalized);
-      await validateOwner(normalized);
+      await validateUsers(module, normalized);
       await assertReferencesReadable(module, normalized);
     }
     // The approval lock covers the converted lead and every reused record (MEP-1518). Converting
@@ -2112,17 +2211,16 @@ export function createFixtureRecordService(
     async getModuleProjection(module) {
       assertWebformCanRead();
       bundleFor(module);
-      const projection = await readFixtureModuleProjection(
-        ctx.orgId,
-        module,
-        schema?.metadata ?? options?.customization,
-      );
+      const projection = await readFixtureModuleProjection(ctx.orgId, module, schema.metadata);
       const acc = await accessFor();
-      if (!acc) return projection;
-      const hidden = acc.hiddenFields(module);
+      const views = await service.listViews(module);
+      if (!acc) return { ...projection, views };
       return {
-        ...projectMetadataForViewer(projection, { hidden, readOnly: acc.readOnlyFields(module) }),
-        views: projection.views.map((view) => projectViewForViewer(view, hidden)),
+        ...projectMetadataForViewer(projection, {
+          hidden: acc.hiddenFields(module),
+          readOnly: acc.readOnlyFields(module),
+        }),
+        views,
       };
     },
     async getModule(module) {
@@ -2141,24 +2239,33 @@ export function createFixtureRecordService(
     async listViews(module) {
       assertWebformCanRead();
       const acc = await accessFor();
-      const views = bundleFor(module).views;
-      return copy(
-        acc ? views.map((v) => projectViewForViewer(v, acc.hiddenFields(module))) : views,
+      const system = bundleFor(module).views.map((view) =>
+        acc ? projectViewForViewer(view, acc.hiddenFields(module)) : view,
       );
+      return [...copy(system), ...customViews.list(module, viewViewer(module, acc))];
     },
     async getView(module, id) {
       assertWebformCanRead();
-      const acc = await accessFor();
-      const view = viewFor(module, id);
-      return copy(acc ? projectViewForViewer(view, acc.hiddenFields(module)) : view);
+      return copy(viewFor(module, id, await accessFor()));
+    },
+    async createView(module, input) {
+      assertWebformCanMutate();
+      return customViews.create(module, input, viewViewer(module, await accessFor()));
+    },
+    async updateView(module, id, input) {
+      assertWebformCanMutate();
+      return customViews.update(module, id, input, viewViewer(module, await accessFor()));
+    },
+    async deleteView(module, id) {
+      assertWebformCanMutate();
+      await customViews.remove(module, id, viewViewer(module, await accessFor()));
     },
     async list(module, query) {
       assertWebformCanRead();
       assertCadenceCanAccess(module);
       const bundle = bundleFor(module);
       const viewAcc = await accessFor();
-      const rawView = viewFor(module, query.viewId);
-      const view = viewAcc ? projectViewForViewer(rawView, viewAcc.hiddenFields(module)) : rawView;
+      const view = viewFor(module, query.viewId, viewAcc);
       const errors: Record<string, string[]> = {};
       if (!Number.isSafeInteger(query.page) || query.page < 1)
         errors.page = ["Choose a positive integer page."];
@@ -2343,7 +2450,11 @@ export function createFixtureRecordService(
       const stringFields = stringFieldNames(bundle);
       const normalized = dropIgnored(
         bundle,
-        normalizeInput(input, stringFields, bundle.metadata.fields),
+        normalizeInput(
+          withDefaults(input, bundle.metadata.fields, clock(), timeZone),
+          stringFields,
+          bundle.metadata.fields,
+        ),
       );
       validateInput(
         normalized,
@@ -2354,7 +2465,7 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await assertReferencesReadable(module, normalized);
-      await validateOwner(normalized);
+      await validateUsers(module, normalized);
       const writer = await accessFor();
       writer?.assertWrite(module, normalized);
       let replayed = false;
@@ -2405,7 +2516,7 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await assertReferencesReadable(module, normalized);
-      await validateOwner(normalized);
+      await validateUsers(module, normalized);
       (await accessFor())?.assertWrite(module, normalized, recordFor(module, id).fields);
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
@@ -2449,7 +2560,7 @@ export function createFixtureRecordService(
       const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
       validateReferences(module, normalized);
-      await validateOwner(normalized);
+      await validateUsers(module, normalized);
     },
     async massUpdate(module, ids, input) {
       assertWebformCanMutate();
@@ -2476,7 +2587,7 @@ export function createFixtureRecordService(
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
       validateReferences(module, normalized);
       await assertReferencesReadable(module, normalized);
-      await validateOwner(normalized);
+      await validateUsers(module, normalized);
       const writer = await accessFor();
       if (writer && !writer.tool("massUpdate", module))
         throw new ForbiddenError(undefined, "permission_denied");
@@ -2499,7 +2610,7 @@ export function createFixtureRecordService(
       await assertRecordLevel(module, targets, "edit");
       const input = { Owner: ownerId };
       validateInput(input, true, bundle.metadata.fields, bundle.managedFields);
-      await validateOwner(input);
+      await validateUsers(module, input);
       const writer = await accessFor();
       if (writer && !writer.tool("changeOwner", module))
         throw new ForbiddenError(undefined, "permission_denied");
@@ -2564,7 +2675,7 @@ export function createFixtureRecordService(
       );
     },
   };
-  const bound = schema ? schemaRecordService(ctx, service, schema) : service;
+  const bound = schemaRecordService(ctx, service, schema);
   return portalActor ? portalGuard(bound, portalActor.contactId) : bound;
 }
 

@@ -1,6 +1,9 @@
+import { isDeepStrictEqual } from "node:util";
 import { ValidationError } from "../errors";
-import type { Criteria, ListView } from "../records/contract";
+import type { Criteria, FieldDataType, ListView } from "../records/contract";
+import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
+import { validateInput } from "../records/fixture/validation";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
   CustomizationField,
@@ -9,6 +12,46 @@ import type {
   ModuleBaseline,
   SavedViewDefinition,
 } from "./types";
+
+/** Types an organization can add; percent is a decimal and a user field an owner lookup. */
+export const ADDABLE_FIELD_TYPES = [
+  "text",
+  "textarea",
+  "email",
+  "phone",
+  "website",
+  "picklist",
+  "multiselectpicklist",
+  "integer",
+  "currency",
+  "double",
+  "bigint",
+  "boolean",
+  "date",
+  "datetime",
+  "lookup",
+  "ownerlookup",
+  "autonumber",
+] as const satisfies readonly FieldDataType[];
+/** Fields whose values identify a record can be unique. */
+const UNIQUE_TYPES: ReadonlySet<string> = new Set([
+  "text",
+  "email",
+  "phone",
+  "website",
+  "integer",
+  "bigint",
+  "double",
+  "currency",
+]);
+const DECIMAL_TYPES: ReadonlySet<string> = new Set(["currency", "double"]);
+const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
+  "lookup",
+  "ownerlookup",
+  "autonumber",
+  "subform",
+  "profileimage",
+]);
 
 export function invalid(message: string): never {
   throw new ValidationError({ customization: [message] });
@@ -70,6 +113,23 @@ export function viewWithApiNames(
   };
 }
 
+function assertDefault(field: CustomizationField): void {
+  if (DEFAULTLESS_TYPES.has(field.dataType)) invalid("This field type has no default value.");
+  const value = field.defaultValue ?? null;
+  if (value === TODAY_DEFAULT && field.dataType === "date") return;
+  if (value === NOW_DEFAULT && field.dataType === "datetime") return;
+  try {
+    validateInput(
+      { [field.apiName]: value },
+      true,
+      [{ ...field, readOnly: false, required: false }],
+      new Set(),
+    );
+  } catch {
+    throw new ValidationError({ defaultValue: ["The default value does not fit the field."] });
+  }
+}
+
 /** Pure resolution; no cache, clock, tenant state or input mutation. */
 export function resolveEffectiveModule(
   baselineInput: ModuleBaseline,
@@ -98,26 +158,21 @@ export function resolveEffectiveModule(
       invalid("External criterion field collides with a reserved name.");
   for (const field of overlay.fields) {
     if (
-      ![
-        "text",
-        "textarea",
-        "email",
-        "phone",
-        "website",
-        "picklist",
-        "integer",
-        "currency",
-        "double",
-        "bigint",
-        "boolean",
-        "date",
-        "datetime",
-      ].includes(field.dataType) ||
+      !(ADDABLE_FIELD_TYPES as readonly string[]).includes(field.dataType) ||
       !baseline.customFieldTypes.includes(field.dataType)
     )
       invalid("Unsupported custom field type.");
-    if (field.lookup || field.acceptsJsonArray)
-      invalid("Custom lookup and opaque array semantics are not enabled.");
+    if ((field.dataType === "lookup") !== (field.lookup !== undefined) || field.lookup?.modules)
+      invalid("A lookup field needs exactly one target module.");
+    if ((field.dataType === "multiselectpicklist") !== (field.acceptsJsonArray === true))
+      invalid("Only multi-select fields hold lists.");
+    if (["picklist", "multiselectpicklist"].includes(field.dataType) && !field.picklist?.length)
+      invalid("A pick list needs at least one option.");
+    if ((field.dataType === "autonumber") !== (field.autoNumber !== undefined))
+      invalid("An auto number field needs its format.");
+    if (field.dataType === "autonumber" && (!field.readOnly || field.required))
+      invalid("Auto numbers are given by the system.");
+    if (field.percent && field.dataType !== "double") invalid("Percent applies to decimal fields.");
   }
   const byId = new Map(allFields.map((field) => [field.id, field]));
   const baselineById = new Map(baseline.fields.map((field) => [field.id, field]));
@@ -149,6 +204,13 @@ export function resolveEffectiveModule(
         "picklist value",
       );
     }
+    // Only what the organization changed: the baseline keeps its own exceptions.
+    const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
+    if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
+      invalid("This field type cannot be unique.");
+    if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
+      invalid("Decimal places need a decimal or currency field.");
+    if (field.lifecycle === "active" && changed.defaultValue != null) assertDefault(field);
     if (field.lifecycle === "active") {
       // Strip baseline policy from the effective serializable field definition.
       const {
@@ -167,6 +229,10 @@ export function resolveEffectiveModule(
         lookup,
         acceptsJsonArray,
         decimalPlaces,
+        percent,
+        defaultValue,
+        tooltip,
+        autoNumber,
       } = field;
       fields.push({
         id,
@@ -184,6 +250,10 @@ export function resolveEffectiveModule(
         ...(lookup ? { lookup } : {}),
         ...(acceptsJsonArray !== undefined ? { acceptsJsonArray } : {}),
         ...(decimalPlaces !== undefined ? { decimalPlaces } : {}),
+        ...(percent ? { percent } : {}),
+        ...(defaultValue != null ? { defaultValue } : {}),
+        ...(tooltip ? { tooltip } : {}),
+        ...(autoNumber ? { autoNumber } : {}),
       });
     }
   }
@@ -237,7 +307,7 @@ export function resolveEffectiveModule(
   if (views.filter((view) => view.isDefault).length > 1) invalid("Multiple default views.");
   for (const original of baseline.views.filter((view) => view.systemDefined)) {
     const next = views.find((view) => view.id === original.id);
-    if (JSON.stringify(next) !== JSON.stringify(original)) invalid("System view is protected.");
+    if (!isDeepStrictEqual(next, original)) invalid("System view is protected.");
   }
   for (const view of views) {
     if (
@@ -266,6 +336,7 @@ export function resolveEffectiveModule(
     layouts,
     views,
     externalCriteriaFields: baseline.externalCriteriaFields,
+    ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
     capabilities,
   });
 }

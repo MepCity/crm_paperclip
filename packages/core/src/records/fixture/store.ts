@@ -1,5 +1,6 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
+import type { StoredCustomization } from "../../customization/memory";
 import { RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordHistoryEvent } from "../history";
@@ -9,6 +10,7 @@ import type {
   RecordWriteEvent,
   RecordWriteObserver,
 } from "../write-observer";
+import type { CustomView } from "./custom-views";
 import type { fixtureHistoryReader } from "./history-read";
 import type { FixtureModuleStore } from "./hooks";
 import type { ModuleKanbanState } from "./kanban-views";
@@ -38,6 +40,9 @@ export interface RecordState {
   sequence: number;
   deletions: Map<string, DeletionManifest>;
   kanban: Map<string, ModuleKanbanState>;
+  /** Fields, layouts, labels and conversion mapping of the organization, by module. */
+  customization: ReadonlyMap<string, StoredCustomization>;
+  views: ReadonlyMap<string, CustomView>;
   events: Map<string, PendingWrites>;
 }
 
@@ -87,6 +92,7 @@ export function undone(before: RecordState, after: RecordState): RecordState {
       ...(prior ?? { records: new Map() }),
       nextId: store.nextId,
       ...(store.nextAutoNumber === undefined ? {} : { nextAutoNumber: store.nextAutoNumber }),
+      ...(store.addedAutoNumbers === undefined ? {} : { addedAutoNumbers: store.addedAutoNumbers }),
     });
   }
   return { ...before, modules, sequence: after.sequence };
@@ -156,6 +162,18 @@ export class FixtureStore {
     this.current.kanban = value;
   }
 
+  get customization() {
+    return this.current.customization;
+  }
+  set customization(value) {
+    this.current.customization = value;
+  }
+  get views() {
+    return this.current.views;
+  }
+  set views(value) {
+    this.current.views = value;
+  }
   get events() {
     return this.current.events;
   }

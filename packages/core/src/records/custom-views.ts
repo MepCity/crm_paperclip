@@ -1,0 +1,46 @@
+import type { Criteria, SortSpec } from "./contract";
+
+export const MAX_VIEW_CRITERIA = 25;
+export const VIEW_ACCESS = ["only_me", "everyone", "selected"] as const;
+export type ViewAccess = (typeof VIEW_ACCESS)[number];
+
+/** Who besides its owner and the administrators sees a view. */
+export interface ViewSharing {
+  access: ViewAccess;
+  /** Only with `selected`. */
+  userIds: readonly string[];
+  roleIds: readonly string[];
+}
+
+/** The section of the view menu a view of an organization belongs to, seen by one viewer. */
+export type ViewCategory =
+  | "created_by_me"
+  | "shared_with_me"
+  | "public_views"
+  | "other_users_views";
+
+/** Facts about a saved view that a system view does not have. */
+export interface ViewDetails {
+  sharing: ViewSharing;
+  createdBy: string;
+  createdTime: string;
+  modifiedBy: string;
+  modifiedTime: string;
+}
+
+export interface CustomViewInput {
+  name: string;
+  columns: readonly string[];
+  /** Omitted on an update: the stored criteria stay, as for a viewer who may not read them. */
+  criteria?: Criteria | null;
+  sort: SortSpec | null;
+  sharing: ViewSharing;
+}
+
+/** What one user chose for a view of a module. */
+export interface ViewUserState {
+  viewId: string;
+  favorite: boolean;
+  isDefault: boolean;
+  lastUsedAt: string | null;
+}

@@ -12,6 +12,8 @@ export interface FixtureModuleStore {
   records: Map<string, RecordData>;
   nextId: bigint;
   nextAutoNumber?: bigint;
+  /** Next number of each auto number field the organization added, by API name. */
+  addedAutoNumbers?: Readonly<Record<string, bigint>>;
   attachmentCleanupIntents?: { attachmentId: string; storageKey: string | null }[];
 }
 

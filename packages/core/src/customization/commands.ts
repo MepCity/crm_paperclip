@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { fieldSchema, layoutSchema, propertiesSchema, viewSchema } from "./schema";
+import { ADDABLE_FIELD_TYPES } from "./resolver";
+import { conversionMappingSchema, fieldSchema, layoutSchema, propertiesSchema } from "./schema";
 
 const id = z.string().min(1);
 const propertyPatch = propertiesSchema
@@ -9,24 +10,8 @@ const propertyPatch = propertiesSchema
       Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
   );
 const field = fieldSchema
-  .omit({ id: true, lifecycle: true, lookup: true, acceptsJsonArray: true, decimalPlaces: true })
-  .extend({
-    dataType: z.enum([
-      "text",
-      "textarea",
-      "email",
-      "phone",
-      "website",
-      "picklist",
-      "integer",
-      "currency",
-      "double",
-      "bigint",
-      "boolean",
-      "date",
-      "datetime",
-    ]),
-  });
+  .omit({ id: true, lifecycle: true })
+  .extend({ dataType: z.enum(ADDABLE_FIELD_TYPES) });
 const layout = { layout: layoutSchema.optional() };
 export const customizationCommandSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("field.create"), field, ...layout }),
@@ -53,15 +38,7 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
       ),
   }),
   z.strictObject({ type: z.literal("layout.patch"), layout: layoutSchema }),
-  z.strictObject({
-    type: z.literal("view.create"),
-    view: viewSchema.extend({ systemDefined: z.literal(false), isDefault: z.literal(false) }),
-  }),
-  z.strictObject({
-    type: z.literal("view.patch"),
-    view: viewSchema.extend({ systemDefined: z.literal(false), isDefault: z.literal(false) }),
-  }),
-  z.strictObject({ type: z.literal("view.delete") }),
+  z.strictObject({ type: z.literal("conversion.patch"), mapping: conversionMappingSchema }),
 ]);
 export const customizationRequestSchema = z.strictObject({
   expectedRevision: z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/),

@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
 import type { RecordData, RecordWriteOptions } from "../records/contract";
-import { validateSchemaRecord } from "../records/fixture/schema-validation";
 import { assertUniqueFieldValues } from "../records/fixture/unique";
 import type { OrgContext } from "../tenancy/types";
 import type { InMemoryCustomizationAdapter } from "./memory";
@@ -18,6 +17,54 @@ export interface SchemaRecordSource {
   records(): readonly RecordData[];
   /** Explicit inventory of non-layout/view dependencies. Unknown inventories fail closed. */
   dependencies(): { complete: boolean; fieldIds: readonly string[] };
+  /** Names of saved views that stop working without the field. */
+  usedBy?(apiName: string): readonly string[];
+}
+
+/**
+ * Stored values must stay valid under changed constraints. `required` is no such constraint: it
+ * binds later saves, so records without a value do not block it.
+ */
+function assertStoredValuesFit(
+  before: EffectiveModuleDefinition,
+  after: EffectiveModuleDefinition,
+  rows: readonly RecordData[],
+): void {
+  for (const field of after.fields) {
+    const previous = before.fields.find((candidate) => candidate.id === field.id);
+    const valuesOf = (record: RecordData) => {
+      const value = record.fields[field.apiName];
+      return Array.isArray(value) ? value : [value];
+    };
+    const refuse = (message: string): never => {
+      throw new ValidationError({ [field.apiName]: [message] });
+    };
+    if (field.maxLength !== undefined && field.maxLength !== previous?.maxLength) {
+      const limit = field.maxLength;
+      if (rows.some((row) => valuesOf(row).some((v) => typeof v === "string" && v.length > limit)))
+        refuse("Stored values are longer than this limit.");
+    }
+    if (field.picklist && previous?.picklist !== field.picklist) {
+      const offered = new Set(field.picklist.map((option) => option.storedValue));
+      // Values that never were options (imports, open lists) are not lost by this change.
+      const dropped = new Set(
+        previous
+          ? previous.picklist?.map((o) => o.storedValue).filter((value) => !offered.has(value))
+          : rows
+              .flatMap(valuesOf)
+              .filter((v): v is string => typeof v === "string" && !offered.has(v)),
+      );
+      const used = rows.flatMap(valuesOf).find((v) => typeof v === "string" && dropped.has(v));
+      if (used !== undefined) refuse(`Records still use the option "${used}".`);
+    }
+  }
+  assertUniqueFieldValues(
+    after.fields.filter(
+      (field) =>
+        field.unique && !before.fields.find((candidate) => candidate.id === field.id)?.unique,
+    ),
+    rows,
+  );
 }
 
 /** Single-process coordinator. Publication and record commit contain no await. */
@@ -29,32 +76,28 @@ export class InMemorySchemaCoordinator {
   }>();
   private committing = false;
 
-  constructor(readonly metadata: InMemoryCustomizationAdapter) {
+  constructor(
+    readonly metadata: InMemoryCustomizationAdapter,
+    private readonly sourceOf?: (orgId: string, module: string) => SchemaRecordSource | undefined,
+  ) {
     metadata.setPublicationGuard((orgId, module, before, after) => {
       if (this.committing) invalid("Cannot publish metadata during a record commit.");
-      const source = this.sources.get(orgId)?.get(module);
+      const source = this.sources.get(orgId)?.get(module) ?? this.sourceOf?.(orgId, module);
       if (!source) invalid("Record compatibility source is not registered.");
       const removed = before.fields.filter((field) => !after.fields.some((f) => f.id === field.id));
       if (removed.length) {
         const dependencies = source.dependencies();
         if (!dependencies.complete || removed.some((f) => dependencies.fieldIds.includes(f.id)))
           invalid("Field has active or unknown dependencies.");
+        for (const field of removed) {
+          const views = source.usedBy?.(field.apiName) ?? [];
+          if (views.length)
+            throw new ValidationError({
+              [field.apiName]: [`Used by these views: ${views.join(", ")}.`],
+            });
+        }
       }
-      // Only changed constraints need scanning; pre-existing baseline exceptions remain domain-owned.
-      const changed = after.fields.filter((field) => {
-        const previous = before.fields.find((f) => f.id === field.id);
-        return (
-          !previous ||
-          ["required", "maxLength", "picklist", "unique"].some(
-            (key) =>
-              JSON.stringify(previous[key as keyof typeof previous]) !==
-              JSON.stringify(field[key as keyof typeof field]),
-          )
-        );
-      });
-      const rows = source.records();
-      for (const record of rows) validateSchemaRecord({ ...after, fields: changed }, record);
-      assertUniqueFieldValues(changed, rows);
+      assertStoredValuesFit(before, after, source.records());
     });
   }
 
@@ -77,34 +120,29 @@ export class InMemorySchemaCoordinator {
   ): Promise<T> {
     const revisions = new Map<string, string>();
     for (const module of new Set(modules)) {
-      const actual = schemaRevision(this.read(context.orgId, module));
+      const actual = this.metadata.revision(context.orgId, module);
       const expected =
         typeof options?.expectedRevision === "string"
           ? modules.length === 1
             ? options.expectedRevision
             : undefined
           : options?.expectedRevision?.[module];
-      if (expected === undefined)
-        invalid("An expected schema revision is required for every written module.");
-      if (expected !== actual) throw new SchemaStaleError(actual);
+      // Callers without a form (automation, API clients) are validated against the current
+      // schema; the revision below still stops a publication between validation and commit.
+      if (expected !== undefined && expected !== actual) throw new SchemaStaleError(actual);
       revisions.set(module, actual);
     }
     return this.writes.run({ orgId: context.orgId, revisions }, write);
   }
 
+  /** Repeats a read that a publication overlapped, so one answer never mixes two schemas. */
   async readConsistently<T>(orgId: string, read: () => Promise<T>): Promise<T> {
-    const revisions = new Map(
-      [...(this.sources.get(orgId)?.keys() ?? [])].map((module) => [
-        module,
-        schemaRevision(this.read(orgId, module)),
-      ]),
-    );
-    const result = await read();
-    for (const [module, revision] of revisions) {
-      const actual = schemaRevision(this.read(orgId, module));
-      if (revision !== actual) throw new SchemaStaleError(actual);
+    for (let attempt = 1; ; attempt++) {
+      const version = this.metadata.version(orgId);
+      const result = await read();
+      if (version === this.metadata.version(orgId)) return result;
+      if (attempt === 3) throw new SchemaStaleError("changing");
     }
-    return result;
   }
 
   commit<T>(orgId: string, write: () => T): T {
@@ -113,7 +151,7 @@ export class InMemorySchemaCoordinator {
     if (active) {
       if (active.orgId !== orgId) throw new ForbiddenError();
       for (const [module, expected] of active.revisions) {
-        const actual = schemaRevision(this.read(orgId, module));
+        const actual = this.metadata.revision(orgId, module);
         if (actual !== expected) throw new SchemaStaleError(actual);
       }
     }

@@ -111,7 +111,9 @@ export function validateInput(
       (!partial || present) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
-        (field.dataType === "subform" && Array.isArray(value) && value.length === 0))
+        (["subform", "multiselectpicklist"].includes(field.dataType) &&
+          Array.isArray(value) &&
+          value.length === 0))
     ) {
       mandatory = true;
       errors[field.apiName] = ["This field is required."];

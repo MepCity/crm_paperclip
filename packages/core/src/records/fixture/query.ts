@@ -215,7 +215,7 @@ function comparatorFits(
   comparator: Comparator,
   value: CriteriaValue,
 ): boolean {
-  if (field.apiName === "Tag" && field.acceptsJsonArray) {
+  if (isChoiceList(field)) {
     if (comparator === "is_empty" || comparator === "is_not_empty") return value === null;
     return (
       (comparator === "equal" || comparator === "not_equal") &&
@@ -322,6 +322,11 @@ function comparatorFits(
     acceptsFieldValue(field, value as FieldValue)
   );
 }
+
+/** Fields holding several choices: a criterion matches when one of them is among its values. */
+const isChoiceList = (field: FieldDefinition | undefined) =>
+  field?.acceptsJsonArray === true &&
+  (field.apiName === "Tag" || field.dataType === "multiselectpicklist");
 
 const LINE_ITEM_PRODUCT = /^(Quoted_Items|Invoiced_Items)\.Product_Name$/;
 
@@ -532,13 +537,15 @@ export function matches(
     return criteria.comparator === "not_equal" ? !any : any;
   }
   const raw = record.fields[criteria.field] ?? null;
-  if (criteria.field === "Tag" && fields.get("Tag")?.acceptsJsonArray) {
-    const tags = Array.isArray(raw) ? raw : [];
-    if (criteria.comparator === "is_empty") return tags.length === 0;
-    if (criteria.comparator === "is_not_empty") return tags.length > 0;
-    const ids = Array.isArray(criteria.value) ? criteria.value : [criteria.value];
-    const any = tags.some(
-      (tag) => tag && typeof tag === "object" && "id" in tag && ids.includes(tag.id),
+  if (isChoiceList(fields.get(criteria.field))) {
+    const chosen = Array.isArray(raw) ? raw : [];
+    if (criteria.comparator === "is_empty") return chosen.length === 0;
+    if (criteria.comparator === "is_not_empty") return chosen.length > 0;
+    const wanted: readonly unknown[] = Array.isArray(criteria.value)
+      ? criteria.value
+      : [criteria.value];
+    const any = chosen.some((item) =>
+      wanted.includes(item && typeof item === "object" && "id" in item ? item.id : item),
     );
     return criteria.comparator === "equal" ? any : criteria.comparator === "not_equal" && !any;
   }

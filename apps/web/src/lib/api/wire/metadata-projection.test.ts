@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   type CustomizationSnapshot,
   InMemoryCustomizationAdapter,
+  InMemorySchemaCoordinator,
   resolveEffectiveModule,
 } from "@crm/core/customization";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
@@ -29,7 +30,10 @@ function present<T>(value: T | undefined): T {
 const baselines = fixtureMetadataBaselines();
 const service = (
   port = new InMemoryCustomizationAdapter(baselines.filter((entry) => entry.apiName === "Leads")),
-) => createFixtureRecordService(context(), { customization: port });
+) =>
+  createFixtureRecordService(context(), {
+    schema: new InMemorySchemaCoordinator(port),
+  });
 const deps = (records: ReturnType<typeof service>): OperationDeps => ({
   records,
   members: async () => [],
@@ -135,7 +139,9 @@ describe("effective metadata wire projection", () => {
       baselines.filter((entry) => entry.apiName === "Leads"),
     );
     const ctx = context();
-    const records = createFixtureRecordService(ctx, { customization: port });
+    const records = createFixtureRecordService(ctx, {
+      schema: new InMemorySchemaCoordinator(port),
+    });
     const d = deps(records);
     const read = async () =>
       Promise.all(
@@ -199,7 +205,9 @@ describe("effective metadata wire projection", () => {
       baselines.filter((entry) => entry.apiName === "Calls"),
     );
     const ctx = context();
-    const records = createFixtureRecordService(ctx, { customization: port });
+    const records = createFixtureRecordService(ctx, {
+      schema: new InMemorySchemaCoordinator(port),
+    });
     const before = await records.getModuleProjection("Calls");
     expect(
       before.layout.filter((section) => section.columns.flat().includes("Description")),
@@ -237,10 +245,14 @@ describe("effective metadata wire projection", () => {
       ],
       fieldPatches: {},
     };
-    const effective = resolveEffectiveModule(baseline, overlay);
-    const records = createFixtureRecordService(context(), {
-      customization: { readEffective: async () => effective, applyPatch: async () => effective },
-    });
+    const stored = new Map([["Leads", { snapshot: overlay, audit: [] }]]);
+    const records = service(
+      new InMemoryCustomizationAdapter([baseline], {
+        modules: () => stored,
+        replace: () => {},
+        transact: (_orgId, work) => work(),
+      }),
+    );
     const response = json(await operations.fields.run(deps(records), request("Leads"))).body;
     expect(response.fields.some((field: { id: string }) => field.id === "retired-id")).toBe(false);
     expect(

@@ -1,10 +1,12 @@
-import type { EffectiveModuleDefinition } from "../../customization/types";
-import type { RecordData, RecordInput } from "../contract";
+import type { FieldDefinition, RecordData, RecordInput } from "../contract";
 import { validateInput } from "./validation";
 
 /** Validate stored values without treating server-managed values as caller writes. */
-export function validateSchemaRecord(schema: EffectiveModuleDefinition, record: RecordData): void {
-  const fields = schema.fields.map((field) => ({ ...field, readOnly: false }));
+export function validateSchemaRecord(
+  definitions: readonly FieldDefinition[],
+  record: RecordData,
+): void {
+  const fields = definitions.map((field) => ({ ...field, readOnly: false, required: false }));
   const input: RecordInput = Object.fromEntries(
     fields.map((field) => [field.apiName, record.fields[field.apiName] ?? null]),
   );
