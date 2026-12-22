@@ -12,4 +12,4 @@ export {
   moduleTagsPath,
 } from "../../src/lib/crm-paths";
 
-export { LEADS_MODULE } from "../../src/modules/leads/list-config";
+export { LEADS_MODULE } from "../../src/modules/leads/leads-detail.constants";
