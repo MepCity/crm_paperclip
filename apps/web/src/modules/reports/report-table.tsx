@@ -2,7 +2,7 @@
 
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import { formatNumber } from "@crm/core/format";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -21,6 +21,30 @@ export function useReportPresenter(result: ReportResult) {
   );
 }
 
+/**
+ * Summaries stand below the column they add up. A summary of a field that is no column gets an
+ * empty column of its own.
+ */
+function tableColumns(result: ReportResult) {
+  const { columns } = result;
+  const shown = new Set(columns.map((column) => column.field?.apiName));
+  const missing = new Map(
+    result.aggregates
+      .filter((item) => !shown.has(item.field.apiName))
+      .map(({ field }) => [field.apiName, field]),
+  );
+  const extra = [...missing.values()].map((field) => ({ label: field.apiName, field }));
+  return {
+    columns,
+    extra,
+    summariesAt: [...columns, ...extra].map((column) =>
+      result.aggregates.flatMap((item, index) =>
+        item.field.apiName === column.field?.apiName ? [index] : [],
+      ),
+    ),
+  };
+}
+
 /** Notes, groups with their summaries, rows and the grand total of one result. */
 export function ReportTable({
   result,
@@ -35,19 +59,49 @@ export function ReportTable({
   const t = useUiTranslations();
   const format = useFormat();
   const presenter = useReportPresenter(result);
+  const { columns, extra, summariesAt } = useMemo(() => tableColumns(result), [result]);
+  const levels = result.groups.length ? result.grouping : [];
   const lines = useMemo(() => reportLines(result, details), [result, details]);
   const count = (value: number) => formatNumber(value, format);
   const untracked = result.columns
     .filter((column) => !column.field)
     .map(presenter.columnLabel)
     .join(", ");
-  const summaries = (values: readonly (number | null)[]) =>
-    result.aggregates.map((item, index) => (
-      <span key={`${item.function} ${item.field.apiName}`} className="ml-6 whitespace-nowrap">
-        <span className="text-text-muted">{presenter.aggregateLabel(item)}: </span>
-        {presenter.aggregateValue(item, values[index] ?? null) || EMPTY_FIELD_DISPLAY}
-      </span>
-    ));
+  const amounts = (indexes: readonly number[], values: readonly (number | null)[]) =>
+    indexes.map((index) => {
+      const item = result.aggregates[index] as (typeof result.aggregates)[number];
+      return (
+        <span key={item.function} className="block whitespace-nowrap">
+          <span className="font-normal text-text-muted">
+            {t(`reports.function.${item.function}`)}:{" "}
+          </span>
+          {presenter.aggregateValue(item, values[index] ?? null) || EMPTY_FIELD_DISPLAY}
+        </span>
+      );
+    });
+  /** The label goes where no amount stands, and to the first column when all hold one. */
+  const totalCells = (label: string, values: readonly (number | null)[], free: number) => [
+    ...(free ? [cellOf("label", label, "text-left", free)] : []),
+    ...summariesAt.map((indexes, index) =>
+      cellOf(
+        String(index),
+        <>
+          {!free && index === 0 && <span className="block text-left">{label}</span>}
+          {amounts(indexes, values)}
+        </>,
+        "text-right",
+      ),
+    ),
+  ];
+  const cellOf = (key: string, content: ReactNode, align: string, span = 1) => (
+    <td
+      key={key}
+      colSpan={span}
+      className={`border-r border-border px-3 py-2 last:border-r-0 ${align}`}
+    >
+      {content}
+    </td>
+  );
   return (
     <div>
       {(result.notes.length > 0 || result.currency) && (
@@ -58,11 +112,20 @@ export function ReportTable({
           {result.currency && <li>{t("reports.currency", { code: result.currency })}</li>}
         </ul>
       )}
-      <div className="overflow-x-auto border border-border bg-surface">
+      <div className="max-h-[calc(100dvh-14rem)] overflow-auto border border-border bg-surface">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-border bg-bg">
-              {result.columns.map((column) => (
+              {levels.map((grouping) => (
+                <th
+                  key={`group ${grouping.field.apiName}`}
+                  scope="col"
+                  className="border-r border-border px-3 py-2 font-semibold"
+                >
+                  {presenter.groupingLabel(grouping)}
+                </th>
+              ))}
+              {[...columns, ...extra].map((column) => (
                 <th
                   key={column.field?.apiName ?? column.label}
                   scope="col"
@@ -76,59 +139,64 @@ export function ReportTable({
             </tr>
           </thead>
           <tbody>
-            {lines.map((line) =>
-              line.type === "group" ? (
-                <tr
-                  key={`group ${line.level} ${line.node.start}`}
-                  className="border-b border-border bg-surface-secondary/50"
-                >
+            {lines.map((line) => (
+              <tr
+                key={
+                  line.type === "row"
+                    ? `row ${line.index}`
+                    : `subtotal ${line.level} ${line.node.start}`
+                }
+                className={`border-b border-border ${
+                  line.type === "subtotal" ? "bg-surface-secondary/50 font-semibold" : ""
+                }`}
+              >
+                {line.opens.map(({ level, grouping, node, span }) => (
                   <th
+                    key={`group ${level}`}
                     scope="rowgroup"
-                    colSpan={result.columns.length}
-                    className="py-2 pr-3 font-semibold"
-                    style={{ paddingLeft: `${0.75 + line.level * 1.5}rem` }}
+                    rowSpan={span}
+                    className="border-r border-border bg-surface px-3 py-3 align-top font-semibold"
                   >
-                    <span className="font-normal text-text-muted">
-                      {presenter.groupingLabel(line.grouping)}:{" "}
-                    </span>
-                    {presenter.groupLabel(line.grouping, line.node)}{" "}
-                    {t("reports.groupCount", { count: count(line.node.count) })}
-                    {summaries(line.node.aggregates)}
+                    {presenter.groupLabel(grouping, node)}{" "}
+                    {t("reports.groupCount", { count: count(node.count) })}
                   </th>
-                </tr>
-              ) : (
-                <tr key={line.row.id} className="border-b border-border">
-                  {line.row.values.map((value, index) => {
-                    const field = result.columns[index]?.field ?? null;
-                    return (
-                      <td
-                        // biome-ignore lint/suspicious/noArrayIndexKey: fixed column order
-                        key={index}
-                        className={`border-r border-border px-3 py-3 last:border-r-0 ${
-                          !field || isReportNumber(field) ? "text-right" : ""
-                        }`}
-                      >
-                        {rowHref && index === 0 ? (
-                          <Link href={rowHref(line.row.id)}>
-                            {presenter.cell(field, value) || EMPTY_FIELD_DISPLAY}
-                          </Link>
-                        ) : (
-                          presenter.cell(field, value) || EMPTY_FIELD_DISPLAY
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ),
-            )}
+                ))}
+                {line.type === "subtotal"
+                  ? totalCells(
+                      // Without rows above it the line is the group itself.
+                      line.opens.some(({ level }) => level === line.level)
+                        ? ""
+                        : t("reports.subtotal"),
+                      line.node.aggregates,
+                      levels.length - line.level - 1,
+                    )
+                  : [
+                      ...line.row.values.map((value, index) => {
+                        const field = columns[index]?.field ?? null;
+                        const text = presenter.cell(field, value) || EMPTY_FIELD_DISPLAY;
+                        return cellOf(
+                          String(index),
+                          rowHref && index === 0 ? (
+                            <Link href={rowHref(line.row.id)}>{text}</Link>
+                          ) : (
+                            text
+                          ),
+                          !field || isReportNumber(field) ? "text-right" : "",
+                        );
+                      }),
+                      ...extra.map((column) => cellOf(column.label, null, "")),
+                    ]}
+              </tr>
+            ))}
           </tbody>
           {result.rowCount > 0 && (
-            <tfoot>
-              <tr className="bg-bg font-semibold">
-                <td colSpan={result.columns.length} className="px-3 py-3">
-                  {t("reports.total")} — {t("reports.records", { count: count(result.rowCount) })}
-                  {summaries(result.totals)}
-                </td>
+            <tfoot className="sticky bottom-0 bg-bg font-semibold">
+              <tr>
+                {totalCells(
+                  `${t("reports.grandTotal")} ${t("reports.groupCount", { count: count(result.rowCount) })}`,
+                  result.totals,
+                  levels.length,
+                )}
               </tr>
             </tfoot>
           )}

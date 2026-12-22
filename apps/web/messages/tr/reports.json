@@ -26,17 +26,22 @@
   "exportTooLarge": "\"Göründüğü gibi\" dışa aktarma en fazla {count} kayıt içerir. Yalnızca ayrıntıları aktarın veya filtre ekleyin.",
   "exportCut": "Dosya ilk {count} kaydı içerir.",
   "records": "Kayıt: {count}",
+  "rows": "Satır: {count}",
   "recordCount": "Kayıt Sayısı",
+  "rowCount": "Satır Sayısı",
   "groupCount": "({count})",
   "emptyGroup": "Değer yok",
-  "total": "Toplam",
+  "subtotal": "Ara Toplam",
+  "grandTotal": "Genel Toplam",
   "showDetails": "Ayrıntıları Göster",
   "hideDetails": "Ayrıntıları Gizle",
   "rowsCut": "{count} kaydın ilk {shown} tanesi listeleniyor. Sayılar ve toplamlar hepsini kapsar.",
   "notes": {
     "untracked": "Bu uygulama şunları kaydetmiyor: {names}. Bu sütunlar boş kalır.",
     "hiddenFields": "Bu raporun bazı alanlarını görme yetkiniz yok, bu alanlar çıkarıldı.",
-    "hiddenFilter": "Bu rapor göremediğiniz bir alana göre filtreleniyor, bu yüzden kayıt göstermiyor."
+    "hiddenFilter": "Bu rapor göremediğiniz bir alana göre filtreleniyor, bu yüzden kayıt göstermiyor.",
+    "repeated": "Bir kayıt burada birden çok satırda yer alabilir. Tutarı her satır için bir kez toplanır.",
+    "tooManyRows": "İlgili kayıtlar çok fazla satır oluşturuyor. Filtre ekleyin veya bir ilgili modülü kaldırın."
   },
   "currency": "Tüm tutarlar {code} cinsindendir.",
   "aggregate": {
@@ -86,7 +91,16 @@
     "sortDirection": "Sıralama yönü",
     "searchFields": "Alanlarda ara",
     "incomplete": "En az bir sütun seçin, bir ad girin ve her koşulu tamamlayın.",
-    "replaceFilters": "Bu koşulları değiştir"
+    "replaceFilters": "Bu koşulları değiştir",
+    "related": "İlgili modüller",
+    "relatedHint": "Sütunlar, koşullar, gruplar ve özetler bu modüllerin alanlarını kullanabilir. Bu durumda bir kayıt birden çok satırda yer alabilir.",
+    "include": "{name} kayıtları",
+    "all": "Tüm {primary}, {related} olsun veya olmasın",
+    "matching": "Yalnızca {related} olan {primary}",
+    "removeRelated": "{name} modülünü kaldır",
+    "addRelated": "+ İlgili modül ekle",
+    "parent": "Bu modülün bağlı olduğu kayıtlar",
+    "child": "Bu modüle bağlı kayıtlar"
   },
   "readyMade": {
     "sample-report-1": "Haftalık e-posta özeti",

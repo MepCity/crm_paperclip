@@ -47,11 +47,28 @@ export interface ReportGroupNode {
 }
 
 /** `untracked` columns have no data source; `hidden` fields are not visible to this person. */
-export type ReportNote = "untracked" | "hiddenFields" | "hiddenFilter";
+export type ReportNote =
+  | "untracked"
+  | "hiddenFields"
+  | "hiddenFilter"
+  /** A number of one record stands on several rows and is added once per row. */
+  | "repeated"
+  /** The related records multiply to more rows than a report can hold; none is shown. */
+  | "tooManyRows";
+
+/** A module joined to the report's own; fields of it are named by `relatedPath(key, …)`. */
+export interface ReportRelationInfo {
+  key: string;
+  type: "parent" | "child";
+  module: string;
+  /** Null when this person may not see the link. */
+  linkField: FieldDefinition | null;
+}
 
 /** Values, not text: the screen and the exports format them for the person's own settings. */
 export interface ReportResult extends Pick<ReportInput, "name" | "description" | "module"> {
   id: string;
+  relations: readonly ReportRelationInfo[];
   systemReport: boolean;
   columns: readonly ReportColumn[];
   grouping: readonly ReportGrouping[];

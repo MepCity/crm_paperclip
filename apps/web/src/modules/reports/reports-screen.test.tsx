@@ -297,10 +297,20 @@ describe("report builder", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Deal_Name");
     await user.click(screen.getByRole("button", { name: "Run" }));
     const preview = await screen.findByRole("region", { name: "Report results" });
-    expect(
-      within(preview).getByRole("rowheader", { name: /Qualification \(2\).*42/ }),
-    ).toBeTruthy();
-    expect(within(preview).getByText(/Records: 3/).textContent).toContain("142");
+    expect(within(preview).getByRole("rowheader", { name: "Qualification (2)" })).toBeTruthy();
+    // The quarter's subtotal, the stage's below it, and the whole at the end.
+    const sums = within(preview)
+      .getAllByRole("row")
+      .map((row) => row.textContent ?? "")
+      .filter((text) => text.includes("Sum:"));
+    expect(sums.map((text) => /[\d,]+\.\d\d$/.exec(text)?.[0])).toEqual([
+      "42.00",
+      "42.00",
+      "100.00",
+      "100.00",
+      "142.00",
+    ]);
+    expect(sums.at(-1)).toContain("Grand Total (3)");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(assign).toHaveBeenCalled());
     const saved = await backend().ports.reports.list(backend().context());
@@ -443,7 +453,8 @@ describe("report result", () => {
     expect(screen.getByRole("cell", { name: "RT b" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Hide Details" }));
     expect(screen.queryByRole("cell", { name: "RT b" })).toBeNull();
-    expect(screen.getByRole("rowheader", { name: /Qualification \(1\).*10\.5/ })).toBeTruthy();
+    const group = screen.getByRole("rowheader", { name: "Qualification (1)" });
+    expect(group.closest("tr")?.textContent).toContain("10.50");
 
     await user.click(screen.getByRole("button", { name: /Export/ }));
     await user.click(await screen.findByRole("menuitem", { name: "CSV, as shown" }));
@@ -452,11 +463,11 @@ describe("report result", () => {
     const lines = ((await files[0]?.blob.text()) ?? "").replace("\ufeff", "").trim().split(/\r?\n/);
     expect(lines).toEqual([
       "Stage,Deal Name,Amount,Record Count,Sum of Amount (TRY)",
-      "Qualification,,,1,10.5",
-      ",RT =1+1,10.5",
-      "Closed Won,,,1,1000",
-      ",RT b,1000",
-      "Total,,,2,1010.5",
+      "Qualification,RT =1+1,10.5",
+      ",Subtotal,,1,10.5",
+      "Closed Won,RT b,1000",
+      ",Subtotal,,1,1000",
+      "Grand Total,,,2,1010.5",
     ]);
     await user.click(screen.getByRole("button", { name: /Export/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Excel, details only" }));

@@ -1,4 +1,5 @@
 import type { DefinitionResult, ReportDefinition, ReportInput } from "@crm/core/definitions";
+import type { ReportRelationOption } from "@crm/core/definitions/report-relations";
 import type { FieldDefinition } from "@crm/core/records";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -6,9 +7,14 @@ import type { ReportListItem, ReportResult } from "./port";
 
 /** What the builder needs from the server. */
 export interface ReportBuilderActions {
-  fields(
-    module: string,
-  ): Promise<DefinitionResult<{ fields: readonly FieldDefinition[]; users: readonly ValueUser[] }>>;
+  fields(module: string): Promise<
+    DefinitionResult<{
+      fields: readonly FieldDefinition[];
+      users: readonly ValueUser[];
+      /** Modules a report over this one can add. */
+      relations: readonly ReportRelationOption[];
+    }>
+  >;
   save(
     input: ReportInput,
     options: { idempotencyKey: string } | { id: string; expectedRevision: number },
@@ -35,20 +41,4 @@ export function reportErrorKey(code: string): MessageKey {
   return "reports.actionError";
 }
 
-/** Record modules a report can be built on, by the record service's API name. */
-export const REPORT_MODULES = [
-  "Leads",
-  "Contacts",
-  "Accounts",
-  "Deals",
-  "Tasks",
-  "Events",
-  "Calls",
-  "Products",
-  "Quotes",
-  "Invoices",
-  "Campaigns",
-  "Cases",
-  "Solutions",
-  "Notes",
-] as const;
+export { REPORT_MODULES } from "@crm/core/definitions/report-relations";

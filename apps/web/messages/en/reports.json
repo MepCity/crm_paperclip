@@ -26,17 +26,22 @@
   "exportTooLarge": "\"As shown\" exports hold up to {count} records. Export the details only, or add a filter.",
   "exportCut": "The file holds the first {count} records.",
   "records": "Records: {count}",
+  "rows": "Rows: {count}",
   "recordCount": "Record Count",
+  "rowCount": "Row Count",
   "groupCount": "({count})",
   "emptyGroup": "No value",
-  "total": "Total",
+  "subtotal": "Subtotal",
+  "grandTotal": "Grand Total",
   "showDetails": "Show Details",
   "hideDetails": "Hide Details",
   "rowsCut": "The first {shown} of {count} records are listed. Counts and totals cover all of them.",
   "notes": {
     "untracked": "This application does not record: {names}. These columns stay empty.",
     "hiddenFields": "Some fields of this report are not visible to you and were left out.",
-    "hiddenFilter": "This report filters by a field you cannot see, so it shows no records."
+    "hiddenFilter": "This report filters by a field you cannot see, so it shows no records.",
+    "repeated": "A record can stand on several rows here. Its amount is added once for every row.",
+    "tooManyRows": "The related records multiply to too many rows. Add a filter or remove a related module."
   },
   "currency": "All amounts are in {code}.",
   "aggregate": {
@@ -86,7 +91,16 @@
     "sortDirection": "Sort order",
     "searchFields": "Search fields",
     "incomplete": "Choose at least one column, enter a name and complete every condition.",
-    "replaceFilters": "Replace these conditions"
+    "replaceFilters": "Replace these conditions",
+    "related": "Related modules",
+    "relatedHint": "Columns, conditions, groups and summaries can use the fields of these modules. One record can then stand on several rows.",
+    "include": "Records of {name}",
+    "all": "All {primary}, with or without {related}",
+    "matching": "Only {primary} with {related}",
+    "removeRelated": "Remove {name}",
+    "addRelated": "+ Add related module",
+    "parent": "Linked by a lookup of this module",
+    "child": "Records that link to this module"
   },
   "readyMade": {
     "sample-report-1": "Weekly outreach overview",

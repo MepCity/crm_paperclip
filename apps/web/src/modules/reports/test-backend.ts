@@ -25,6 +25,10 @@ export function createReportBackend() {
   /** Dashboard permissions of the member's profile. */
   const analytics = { view: true, manage: true, export: true };
   const hiddenModules = new Set<string>();
+  /** `Module.Field` names the member's profile hides. */
+  const hiddenFields = new Set<string>();
+  /** Modules whose records the member only sees when they own them. */
+  const privateModules = new Set<string>();
   const context = (): OrgContext => ({
     orgId,
     orgSlug: "org",
@@ -56,11 +60,16 @@ export function createReportBackend() {
         kind: admin ? "administrator" : "standard",
         permissions: admin ? administratorPermissions() : permissions,
       },
-      fieldRows: [],
+      fieldRows: admin
+        ? []
+        : [...hiddenFields].map((name) => {
+            const [module = "", field = ""] = name.split(".");
+            return { module, field, access: "hidden" as const };
+          }),
       roles: [{ id: "r", name: "CEO", parentRoleId: null, shareWithPeers: false }],
       members: members.map(({ userId }) => ({ userId, roleId: "r", profileId: "p" })),
       groupMembers: [],
-      defaults: [],
+      defaults: [...privateModules].map((module) => ({ module, level: "private" as const })),
       rules: [],
     });
   };
@@ -73,6 +82,8 @@ export function createReportBackend() {
     feature,
     analytics,
     hiddenModules,
+    hiddenFields,
+    privateModules,
     records: () =>
       createFixtureRecordService(context(), {
         access: snapshot,

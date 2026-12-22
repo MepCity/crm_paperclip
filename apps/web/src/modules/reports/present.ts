@@ -1,5 +1,6 @@
 import type { ReportAggregateFunction } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
+import { splitPath } from "@crm/core/definitions/report-relations";
 import {
   type FormatOptions,
   formatCurrency,
@@ -18,24 +19,71 @@ import type {
   ReportColumn,
   ReportGrouping,
   ReportGroupNode,
+  ReportRelationInfo,
   ReportResult,
   ReportRow,
 } from "./port";
 
-export type ReportLine =
-  | { type: "group"; level: number; grouping: ReportGrouping; node: ReportGroupNode }
-  | { type: "row"; row: ReportRow };
+/** A group that begins on a line and covers `span` lines, its subtotal included. */
+export interface OpenGroup {
+  level: number;
+  grouping: ReportGrouping;
+  node: ReportGroupNode;
+  span: number;
+}
+export type ReportLine = { opens: OpenGroup[] } & (
+  | { type: "row"; row: ReportRow; index: number }
+  | { type: "subtotal"; level: number; node: ReportGroupNode }
+);
 
-/** Groups and rows from top to bottom, as the screen and the "as shown" exports list them. */
-export function reportLines(result: ReportResult, details: boolean): ReportLine[] {
-  const rows = (start: number, count: number): ReportLine[] =>
-    details ? result.rows.slice(start, start + count).map((row) => ({ type: "row", row })) : [];
-  const walk = (nodes: readonly ReportGroupNode[], level: number): ReportLine[] =>
-    nodes.flatMap((node) => [
-      { type: "group", level, grouping: result.grouping[level] as ReportGrouping, node } as const,
-      ...(node.groups.length ? walk(node.groups, level + 1) : rows(node.start, node.count)),
-    ]);
-  return result.groups.length ? walk(result.groups, 0) : rows(0, result.rows.length);
+/**
+ * Rows from top to bottom with the subtotal below each group. A group without a line of its own
+ * gets one, so that its name and count are always there.
+ */
+export function reportLines(
+  result: Pick<ReportResult, "rows" | "groups" | "grouping" | "aggregates">,
+  details: boolean,
+  subtotals = result.aggregates.length > 0,
+): ReportLine[] {
+  const lines: ReportLine[] = [];
+  const rows = (start: number, count: number) => {
+    if (!details) return;
+    const end = Math.min(start + count, result.rows.length);
+    for (let index = start; index < end; index++)
+      lines.push({ type: "row", row: result.rows[index] as ReportRow, index, opens: [] });
+  };
+  const walk = (nodes: readonly ReportGroupNode[], level: number) => {
+    for (const node of nodes) {
+      const first = lines.length;
+      if (node.groups.length) walk(node.groups, level + 1);
+      else rows(node.start, node.count);
+      if (subtotals || lines.length === first)
+        lines.push({ type: "subtotal", level, node, opens: [] });
+      lines[first]?.opens.unshift({
+        level,
+        grouping: result.grouping[level] as ReportGrouping,
+        node,
+        span: lines.length - first,
+      });
+    }
+  };
+  if (result.groups.length) walk(result.groups, 0);
+  else rows(0, result.rows.length);
+  return lines;
+}
+
+/** The label of a module that is joined to the report, with its link when two are the same. */
+export function relationLabel(
+  relation: ReportRelationInfo,
+  all: readonly ReportRelationInfo[],
+  primary: string,
+  display: MetadataDisplayAdapter,
+): string {
+  const name = display.getModulePlural(relation.module);
+  const same = all.filter((other) => other.module === relation.module).length > 1;
+  if ((!same && relation.module !== primary) || !relation.linkField) return name;
+  const owner = relation.type === "parent" ? primary : relation.module;
+  return `${name}, ${display.getFieldLabel(owner, relation.linkField)}`;
 }
 
 /** Local wall time without a zone, for spreadsheet cells. */
@@ -49,20 +97,35 @@ function wallTime(value: string, timeZone: string): string | null {
 const isDay = (value: FieldValue) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 export function createReportPresenter(
-  result: Pick<ReportResult, "module" | "ownerNames" | "currency">,
+  result: Pick<ReportResult, "module" | "ownerNames" | "currency"> &
+    Partial<Pick<ReportResult, "relations">>,
   t: (key: MessageKey, values?: MessageValues) => string,
   display: MetadataDisplayAdapter,
   format: FormatOptions,
 ) {
-  const fieldLabel = (field: FieldDefinition) => display.getFieldLabel(result.module, field);
+  const relations = result.relations ?? [];
+  /** The module a field belongs to, and the field under its own name there. */
+  const locate = (field: FieldDefinition) => {
+    const { relation: key, field: apiName } = splitPath(field.apiName);
+    const relation = relations.find((item) => item.key === key);
+    return { relation, module: relation?.module ?? result.module, field: { ...field, apiName } };
+  };
+  const fieldLabel = (path: FieldDefinition) => {
+    const { relation, module, field } = locate(path);
+    const label = display.getFieldLabel(module, field);
+    return relation
+      ? `${label} (${relationLabel(relation, relations, result.module, display)})`
+      : label;
+  };
 
-  function cell(field: FieldDefinition | null, value: FieldValue): string {
-    if (!field || value === null || value === undefined || value === "") return "";
+  function cell(path: FieldDefinition | null, value: FieldValue): string {
+    if (!path || value === null || value === undefined || value === "") return "";
+    const { module, field } = locate(path);
     if (typeof value === "boolean") return t(value ? "reports.yes" : "reports.no");
     if (field.apiName === "Participants" && Array.isArray(value))
       return value.length ? String(value.length) : "";
     const shown = formatFieldValue(
-      display.adaptField(result.module, field),
+      display.adaptField(module, field),
       value,
       result.ownerNames,
       format,
@@ -136,7 +199,7 @@ export function exportRows(
   result: ReportResult,
   presenter: ReportPresenter,
   layout: ExportLayout,
-  words: { recordCount: string; total: string },
+  words: { recordCount: string; subtotal: string; total: string },
 ): XlsxRow[] {
   const typed = (field: FieldDefinition | null, value: FieldValue): XlsxCell => {
     if (!field || value === null || value === undefined || value === "") return null;
@@ -159,11 +222,12 @@ export function exportRows(
     const path: string[] = [];
     return [
       { cells: [...levels, ...columns], bold: true },
-      ...reportLines(result, true).flatMap((line): XlsxRow[] => {
-        if (line.type === "row") return [{ cells: [...path, ...cells(line.row)] }];
-        path.length = line.level;
-        path.push(presenter.groupLabel(line.grouping, line.node));
-        return [];
+      ...reportLines(result, true, false).flatMap((line): XlsxRow[] => {
+        for (const { level, grouping, node } of line.opens) {
+          path.length = level;
+          path.push(presenter.groupLabel(grouping, node));
+        }
+        return line.type === "row" ? [{ cells: [...path, ...cells(line.row)] }] : [];
       }),
     ];
   }
@@ -182,21 +246,22 @@ export function exportRows(
       ],
       bold: true,
     },
-    ...reportLines(result, true).map(
-      (line): XlsxRow =>
-        line.type === "row"
-          ? { cells: [...blank(levels.length), ...cells(line.row)] }
-          : {
-              cells: [
-                ...blank(line.level),
-                presenter.groupLabel(line.grouping, line.node),
-                ...blank(levels.length - line.level - 1 + columns.length),
-                line.node.count,
-                ...line.node.aggregates,
-              ],
-              bold: true,
-            },
-    ),
+    ...reportLines(result, true, true).map((line): XlsxRow => {
+      const names: XlsxCell[] = blank(levels.length);
+      for (const { level, grouping, node } of line.opens)
+        names[level] = presenter.groupLabel(grouping, node);
+      if (line.type === "row") return { cells: [...names, ...cells(line.row)] };
+      const [first, ...rest] = blank(levels.length - line.level - 1 + columns.length);
+      return {
+        cells: [
+          ...names.slice(0, line.level + 1),
+          ...(first === undefined ? [] : [words.subtotal, ...rest]),
+          line.node.count,
+          ...line.node.aggregates,
+        ],
+        bold: true,
+      };
+    }),
     {
       cells: [
         words.total,
