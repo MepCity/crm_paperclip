@@ -350,7 +350,8 @@ export function renderWebformHtml(input: WebformPageInput): string {
     : (input.buttonLabel ?? "");
 
   // Browser-side messages carry a "{label}" slot filled with the field's visible label.
-  const slot = { label: "{label}" };
+  const labelSlot = "{label}";
+  const slot = { label: labelSlot };
   const clientMessages = {
     fallback: t("publicPages.webform.fieldFallback"),
     required: t("publicPages.webform.issues.required", slot),
