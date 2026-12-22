@@ -60,9 +60,7 @@ export const contactsScreenDefinition: ModuleScreenDefinition = {
     Screen: ContactRecordScreen,
     header: contactsRecordHeaderIdentity,
     addTags: { label: "Add Tags" },
-    headerCommands: [
-      { id: "send-email", label: "Send Email", laterModule: "M10", variant: "primary" },
-    ],
+    headerCommands: [{ id: "send-email", label: "Send Email", variant: "primary" }],
     businessCard: buildContactsBusinessCardFields,
     sections: buildContactsDetailSections,
     inlineEditable: isContactInlineEditable,

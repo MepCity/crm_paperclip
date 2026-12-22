@@ -63,9 +63,7 @@ export const accountsScreenDefinition: ModuleScreenDefinition = {
     header: accountsRecordHeaderIdentity,
     portraitIcon: AccountBuildingPlaceholder,
     addTags: { label: "Add Tags" },
-    headerCommands: [
-      { id: "send-email", label: "Send Email", variant: "primary", laterModule: "M10" },
-    ],
+    headerCommands: [{ id: "send-email", label: "Send Email", variant: "primary" }],
     businessCard: buildAccountsBusinessCardFields,
     sections: buildAccountsDetailSections,
     inlineEditable: isAccountInlineEditable,

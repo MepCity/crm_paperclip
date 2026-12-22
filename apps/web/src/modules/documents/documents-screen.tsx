@@ -15,6 +15,7 @@ import { usePermissions } from "@/lib/access/permissions";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { createHttpDocumentsPort } from "@/lib/documents/http-port";
 import { useFormat } from "@/lib/format-context";
+import { saveBlob } from "@/lib/save-blob";
 import { DetailsPanel } from "./details-panel";
 import { MoveDialog, NameDialog, PreviewDialog, ShareDialog } from "./document-dialogs";
 import { DocumentIcon } from "./document-icon";
@@ -138,18 +139,6 @@ function ChoiceMenu<T extends string>({
       </Menu>
     </MenuTrigger>
   );
-}
-
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  // Large files are still being written when the click returns.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; orgSlug?: string }) {

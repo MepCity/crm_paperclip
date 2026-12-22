@@ -1,19 +1,14 @@
 "use client";
 
-import { Code, Image, Link, Quote, Table } from "lucide-react";
-import { useId, useRef, useState } from "react";
-import {
-  applyNoteEditorCommand,
-  saveSelection,
-} from "@/components/records/notes/note-editor-commands";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Select, SelectItem } from "@/components/ui/select";
-import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { type EmailTemplateContent, type EmailTemplatesPort, TEMPLATE_MODULES } from "./port";
+import { TemplateEditor } from "./template-editor";
 
 const categories = [
   "all",
@@ -33,25 +28,33 @@ const layouts = [
   "threeColumns",
 ] as const;
 
-/** Only the module → gallery → HTML editor transition was observed (L05–L11). */
+/**
+ * Module → gallery → editor (L05–L11). The editor has no columns or images yet, so only the blank
+ * layout can be chosen.
+ */
 export function TemplateCreate({
-  modules,
+  port,
+  folderId = null,
+  onSaved,
   onClose,
 }: {
-  modules: readonly string[];
+  port: EmailTemplatesPort;
+  folderId?: string | null;
+  onSaved: (template: EmailTemplateContent) => void;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
   const [step, setStep] = useState<"module" | "gallery" | "editor">("module");
-  const [module, setModule] = useState("Leads");
+  const [module, setModule] = useState<string>("Leads");
   const [category, setCategory] = useState<(typeof categories)[number]>("all");
   return (
     <TopAlignedModal
       isOpen
       onOpenChange={(open) => {
-        if (!open) onClose();
+        // The editor asks before unsaved text is lost, so Escape must not close it.
+        if (!open && step !== "editor") onClose();
       }}
       aria-labelledby={titleId}
       panelStyle={
@@ -76,7 +79,7 @@ export function TemplateCreate({
               <Select
                 label={t("modules.observedFlows.selectModule")}
                 hideLabel
-                items={modules.filter((m) => m !== "All Modules").map((id) => ({ id }))}
+                items={TEMPLATE_MODULES.map((id) => ({ id }))}
                 value={module}
                 onChange={(key) => setModule(String(key))}
               >
@@ -104,7 +107,7 @@ export function TemplateCreate({
             <h2 id={titleId} className="text-xl font-semibold">
               {t("modules.observedFlows.templateGallery")}
             </h2>
-            <span>{module}</span>
+            <span>{display.getModulePlural(module)}</span>
             <Button variant="secondary" className="ml-auto" onPress={() => setStep("editor")}>
               {t("modules.observedFlows.addHTMLPlainText")}
             </Button>
@@ -141,8 +144,19 @@ export function TemplateCreate({
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-8">
                   {layouts.map((layout, index) => (
                     <div key={layout} className="text-center">
-                      <div className="h-64 rounded-lg border border-border p-3">
-                        {index > 0 && (
+                      {index === 0 ? (
+                        <button
+                          type="button"
+                          aria-label={t("modules.observedFlows.galleryLayouts.blank")}
+                          onClick={() => setStep("editor")}
+                          className="h-64 w-full rounded-lg border border-border p-3 hover:border-primary"
+                        />
+                      ) : (
+                        <div
+                          aria-disabled="true"
+                          data-later-module="M10"
+                          className="h-64 rounded-lg border border-border p-3 opacity-50"
+                        >
                           <div aria-hidden className="h-full bg-surface-muted p-3">
                             <div className="h-24 bg-border" />
                             <div className="mt-5 space-y-2">
@@ -151,8 +165,8 @@ export function TemplateCreate({
                               ))}
                             </div>
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                       <p className="mt-4 text-text-muted">
                         {t(`modules.observedFlows.galleryLayouts.${layout}`)}
                       </p>
@@ -164,166 +178,15 @@ export function TemplateCreate({
           </div>
         </div>
       ) : (
-        <TemplateEditor titleId={titleId} module={module} onClose={onClose} />
+        <TemplateEditor
+          titleId={titleId}
+          port={port}
+          module={module}
+          folderId={folderId}
+          onSaved={onSaved}
+          onClose={onClose}
+        />
       )}
     </TopAlignedModal>
-  );
-}
-
-function TemplateEditor({
-  titleId,
-  module,
-  onClose,
-}: {
-  titleId: string;
-  module: string;
-  onClose: () => void;
-}) {
-  const t = useUiTranslations();
-  const [plain, setPlain] = useState(false);
-  const [body, setBody] = useState("");
-  const editor = useRef<HTMLDivElement>(null);
-  const range = useRef<Range | null>(null);
-  return (
-    <div className="flex min-h-screen flex-col bg-bg">
-      <h2 id={titleId} className="sr-only">
-        {t("modules.observedFlows.emailTemplateEditor")}
-      </h2>
-      <header className="flex items-center gap-4 bg-rail-surface text-rail-item-active-text p-5">
-        <Icons.file className="size-8" aria-hidden />
-        <div className="w-96 space-y-1 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:text-rail-item-active-text">
-          <TextField
-            label={t("modules.observedFlows.templateName")}
-            hideLabel
-            placeholder={t("modules.observedFlows.enterATemplateName")}
-          />
-          <TextField
-            label={t("modules.observedFlows.templateSubject")}
-            hideLabel
-            placeholder={t("modules.observedFlows.enterTemplateSubject")}
-          />
-        </div>
-        <span className="rounded bg-surface/20 px-2">{module}</span>
-        <div className="ml-auto flex items-center gap-3">
-          <Button variant="ghost" isDisabled>
-            {t("modules.observedFlows.attachments")}
-          </Button>
-          <Button variant="secondary" onPress={onClose}>
-            {t("modules.observedFlows.cancel")}
-          </Button>
-          <Button variant="secondary" isDisabled>
-            {t("modules.observedFlows.preview")}
-          </Button>
-          <MenuTrigger>
-            <Button>
-              {t("modules.observedFlows.save")}
-              <Icons.chevronDown className="ml-2 size-3" />
-            </Button>
-            <Menu aria-label={t("modules.observedFlows.saveTemplate")}>
-              <MenuItem id="save" isDisabled>
-                {t("modules.observedFlows.saveNow")}
-              </MenuItem>
-              <MenuItem id="draft" isDisabled>
-                {t("modules.observedFlows.saveAsDraft")}
-              </MenuItem>
-            </Menu>
-          </MenuTrigger>
-        </div>
-      </header>
-      <div className="relative mx-auto w-3/5">
-        <div
-          role="toolbar"
-          aria-label={t("modules.observedFlows.templateFormatting")}
-          className="flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-2"
-        >
-          <span className="px-3">{t("modules.observedFlows.verdana")}</span>
-          <span className="px-2">10⌄</span>
-          {(
-            [
-              ["Bold", "B", "bold"],
-              ["Italic", "I", "italic"],
-              ["Underline", "U", "underline"],
-              ["Strikethrough", "S", "strikeThrough"],
-              ["Align left", "≡", "justifyLeft"],
-              ["Center", "≡", "justifyCenter"],
-              ["Numbered list", "1.", "insertOrderedList"],
-              ["Bulleted list", "•", "insertUnorderedList"],
-            ] as const
-          ).map(([label, text, command]) => (
-            <Button
-              key={label}
-              variant="ghost"
-              size="compact"
-              aria-label={label}
-              isDisabled={command.startsWith("justify")}
-              onPress={() => {
-                if (editor.current)
-                  applyNoteEditorCommand(
-                    editor.current,
-                    command,
-                    undefined,
-                    undefined,
-                    range.current,
-                  );
-              }}
-            >
-              {text}
-            </Button>
-          ))}
-          {[
-            { label: t("modules.observedFlows.link"), icon: Link },
-            { label: t("modules.observedFlows.image"), icon: Image },
-            { label: t("modules.observedFlows.table"), icon: Table },
-            { label: t("modules.observedFlows.source"), icon: Code },
-            { label: t("modules.observedFlows.quote"), icon: Quote },
-          ].map(({ label, icon: Icon }) => (
-            <Button key={label} aria-label={label} variant="ghost" size="compact" isDisabled>
-              <Icon className="size-4" aria-hidden />
-            </Button>
-          ))}
-          <div className="absolute left-full top-0 ml-4 flex items-center whitespace-nowrap">
-            <Button variant="ghost" aria-pressed={plain} onPress={() => setPlain(!plain)}>
-              {t(plain ? "modules.observedFlows.html" : "modules.observedFlows.plainText")}
-            </Button>
-            <span aria-hidden>|</span>
-            <Button variant="ghost" isDisabled className="data-disabled:opacity-100!">
-              {t("modules.observedFlows.showTips")}
-            </Button>
-          </div>
-        </div>
-        {/* biome-ignore lint/a11y/useSemanticElements: Rich-text editing requires contenteditable. */}
-        <div
-          role="textbox"
-          aria-label={t("modules.observedFlows.templateBody")}
-          aria-multiline="true"
-          contentEditable
-          suppressContentEditableWarning
-          tabIndex={0}
-          onInput={(event) => setBody(event.currentTarget.textContent ?? "")}
-          onBlur={() => {
-            if (editor.current) range.current = saveSelection(editor.current);
-          }}
-          onPaste={(event) => {
-            event.preventDefault();
-            if (editor.current)
-              applyNoteEditorCommand(
-                editor.current,
-                "insertText",
-                undefined,
-                event.clipboardData.getData("text/plain"),
-                range.current,
-              );
-          }}
-          className="mt-4 min-h-[65vh] border border-border bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-primary"
-          ref={(node) => {
-            editor.current = node;
-            if (node && !node.hasChildNodes()) node.textContent = body;
-          }}
-        />
-      </div>
-      <p className="mt-auto bg-accent-yellow/10 p-3 text-center text-text-muted">
-        {t("modules.observedFlows.typeToInsertAMergeField")}
-      </p>
-    </div>
   );
 }

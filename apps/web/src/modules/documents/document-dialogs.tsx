@@ -46,7 +46,7 @@ export function DialogFrame({
   );
 }
 
-function ErrorText({ error }: { error: MessageKey | null }) {
+export function ErrorText({ error }: { error: MessageKey | null }) {
   const t = useUiTranslations();
   return error ? (
     <p role="alert" className="text-sm text-danger">
@@ -56,7 +56,7 @@ function ErrorText({ error }: { error: MessageKey | null }) {
 }
 
 /** Runs one action; keeps the dialog open with the reason when it fails. */
-function useAction(onDone: () => void) {
+export function useAction(onDone: () => void) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   async function run(work: () => Promise<unknown>) {
@@ -74,7 +74,7 @@ function useAction(onDone: () => void) {
   return { pending, error, run };
 }
 
-function Actions({
+export function DialogActions({
   onClose,
   label,
   disabled,
@@ -138,7 +138,7 @@ export function NameDialog({
           onFocus={(event) => (event.target as HTMLInputElement).select()}
         />
         <ErrorText error={error} />
-        <Actions
+        <DialogActions
           onClose={onClose}
           label={submitLabel}
           disabled={name.trim() === ""}
@@ -179,7 +179,7 @@ export function MoveDialog({
         <p className="text-sm text-text-muted">{t("modules.documents.readOnlyFolder")}</p>
       ) : null}
       <ErrorText error={error} />
-      <Actions
+      <DialogActions
         onClose={onClose}
         label={t("modules.documents.moveHere")}
         disabled={target === null || target.level === "view" || same}
@@ -320,7 +320,7 @@ export function ShareDialog({
         </>
       ) : null}
       <ErrorText error={error} />
-      <Actions
+      <DialogActions
         onClose={onClose}
         label={t("common.actions.save")}
         disabled={targets === null}

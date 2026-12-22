@@ -17,7 +17,6 @@ test("exports a complete definition and registers Contacts in production", () =>
     {
       id: "send-email",
       label: "Send Email",
-      laterModule: "M10",
       variant: "primary",
     },
   ]);

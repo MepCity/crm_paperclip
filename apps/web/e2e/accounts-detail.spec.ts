@@ -296,7 +296,7 @@ test.describe("Accounts record detail", () => {
     ignoreFailedResponses(pageErrors, [400]);
   });
 
-  test("later-module header control stays inert", async ({ page, pageErrors }) => {
+  test("Send Email opens a new message on the same page", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openAccountDetail(page, org.slug, PRIMARY_ACCOUNT_ID);
@@ -304,8 +304,8 @@ test.describe("Accounts record detail", () => {
     const sendEmail = page
       .locator("[data-record-header]")
       .getByRole("button", { name: "Send Email" });
-    await expect(sendEmail).toHaveAttribute("data-later-module", "M10");
-    await sendEmail.click({ force: true });
+    await sendEmail.click();
+    await expect(page.getByRole("dialog", { name: "Compose Email" })).toBeVisible();
     expect(page.url()).toBe(before);
     ignoreFailedResponses(pageErrors, [400]);
   });

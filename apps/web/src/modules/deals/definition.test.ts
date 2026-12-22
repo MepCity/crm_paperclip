@@ -17,7 +17,7 @@ test("exports a complete Deals module screen definition", () => {
   expect(dealsScreenDefinition.detail.statusRibbon).toBeUndefined();
   expect(dealsScreenDefinition.detail.addTags).toEqual({ label: "Add Tags" });
   expect(dealsScreenDefinition.detail.headerCommands).toEqual([
-    { id: "send-email", label: "Send Email", variant: "primary", laterModule: "M10" },
+    { id: "send-email", label: "Send Email", variant: "primary" },
   ]);
   // DD-35: update indicator shares the Overview/Timeline row.
   expect(dealsScreenDefinition.detail.lastUpdatePlacement).toBe("tab-row");

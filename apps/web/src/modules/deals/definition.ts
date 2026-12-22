@@ -53,9 +53,7 @@ export const dealsScreenDefinition: ModuleScreenDefinition = {
     hasPortrait: false,
     recordNavigation: false,
     addTags: { label: "Add Tags" },
-    headerCommands: [
-      { id: "send-email", label: "Send Email", variant: "primary", laterModule: "M10" },
-    ],
+    headerCommands: [{ id: "send-email", label: "Send Email", variant: "primary" }],
     businessCard: buildDealsBusinessCardFields,
     sections: buildDealsDetailSections,
     inlineEditable: isDealInlineEditable,

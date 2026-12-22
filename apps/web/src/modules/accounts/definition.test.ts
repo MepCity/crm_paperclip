@@ -14,7 +14,7 @@ test("exports a complete Accounts module screen definition", () => {
   expect(accountsScreenDefinition.detail.statusRibbon).toBeUndefined();
   expect(accountsScreenDefinition.detail.addTags).toEqual({ label: "Add Tags" });
   expect(accountsScreenDefinition.detail.headerCommands).toEqual([
-    { id: "send-email", label: "Send Email", variant: "primary", laterModule: "M10" },
+    { id: "send-email", label: "Send Email", variant: "primary" },
   ]);
   // AD-35: the update indicator shares the Overview/Timeline row.
   expect(accountsScreenDefinition.detail.lastUpdatePlacement).toBe("tab-row");

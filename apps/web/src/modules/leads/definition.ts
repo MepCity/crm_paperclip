@@ -58,7 +58,6 @@ export const leadsScreenDefinition: ModuleScreenDefinition = {
         id: "send-email",
         label: english.records.actions.sendEmail,
         variant: "primary",
-        laterModule: "M10",
       },
       ...(record.fields.Converted__s === true
         ? []
