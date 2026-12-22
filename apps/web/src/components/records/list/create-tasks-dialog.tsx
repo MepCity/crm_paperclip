@@ -2,12 +2,13 @@
 
 import type { ModuleApiName } from "@crm/core/records";
 import { useState } from "react";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DateField } from "@/components/records/form/field-input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useCreateRecord, useModule } from "@/lib/api/client/hooks";
+import { isCalendarDate } from "@/lib/records/calendar-date";
 import { BulkDialog, useBulkRun } from "./bulk-dialog";
 
 /** Creates one task for each selected record; people are linked as Contact, others as Related To. */
@@ -57,7 +58,7 @@ export function CreateTasksDialog({
       confirmLabel={t("common.actions.save")}
       total={recordIds.length}
       bulk={bulk}
-      canConfirm={subject.trim() !== ""}
+      canConfirm={subject.trim() !== "" && (dueDate === null || isCalendarDate(dueDate))}
       onConfirm={() => void submit()}
       onClose={() => (bulk.doneCount() > 0 ? onDone() : onClose())}
     >
@@ -69,7 +70,12 @@ export function CreateTasksDialog({
         value={subject}
         onChange={setSubject}
       />
-      <DatePicker label={t("records.bulk.dueDate")} value={dueDate} onChange={setDueDate} />
+      {/* Typed like every record form: DD.MM.YYYY, stored as YYYY-MM-DD. */}
+      <DateField
+        label={t("records.bulk.dueDate")}
+        value={dueDate ?? ""}
+        onModelChange={setDueDate}
+      />
       <Select
         label={t("records.bulk.priority")}
         items={priorities.map((option) => ({ ...option, id: option.storedValue }))}

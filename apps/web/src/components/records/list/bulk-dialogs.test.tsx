@@ -154,3 +154,32 @@ test.each([
     targets.map((target) => target.id).sort(),
   );
 });
+
+test("Create Task takes the due date as DD.MM.YYYY like the record forms", async () => {
+  const { records, wrapper } = setup();
+  const lead = await records.create("Leads", { Last_Name: "Dated Lead", Company: "Synthetic" });
+  const onDone = vi.fn();
+  render(
+    <CreateTasksDialog module="Leads" recordIds={[lead.id]} onClose={vi.fn()} onDone={onDone} />,
+    { wrapper },
+  );
+  const subject = "Synthetic dated follow-up";
+  await userEvent.type(screen.getByRole("textbox", { name: /Subject/ }), subject);
+  const due = screen.getByRole("textbox", { name: /Due Date/ }) as HTMLInputElement;
+  expect(due.placeholder).toBe("DD.MM.YYYY");
+  const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+  await userEvent.type(due, "15.02.20");
+  expect(save.disabled).toBe(true);
+  await userEvent.type(due, "27");
+  expect(save.disabled).toBe(false);
+  await userEvent.click(save);
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+  const view = (await records.listViews("Tasks")).find((item) => item.isDefault);
+  const tasks = await records.list("Tasks", {
+    viewId: view?.id ?? "",
+    page: 1,
+    perPage: 10,
+    filters: { field: "Subject", comparator: "equal", value: subject },
+  });
+  expect(tasks.records.map((task) => task.fields.Due_Date)).toEqual(["2027-02-15"]);
+});
