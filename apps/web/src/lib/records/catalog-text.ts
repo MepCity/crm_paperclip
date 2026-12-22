@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 
@@ -30,8 +31,13 @@ function catalogIndex(): Map<string, MessageKey> {
  */
 export function useCatalogText() {
   const t = useUiTranslations();
-  return (text: string): string => {
-    const key = catalogIndex().get(text);
-    return key ? t(key) : text;
-  };
+  // Stable until the language changes, so it can sit in effect and memo dependencies.
+  return useMemo(
+    () =>
+      (text: string): string => {
+        const key = catalogIndex().get(text);
+        return key ? t(key) : text;
+      },
+    [t],
+  );
 }
