@@ -22,10 +22,13 @@ const row = (value: FieldValue, id = "1"): RecordData => ({ id, fields: { Value:
 const runtime = { userId: "member", now: new Date("2026-03-01T18:00:00Z") };
 
 describe("calendar date contract", () => {
-  it.each(["2024-02-29", "2026-02-28", "0001-01-01", "0099-12-31"])("accepts %s", (value) => {
+  it.each(["2024-02-29", "2026-02-28", "1900-01-01", "2100-12-31"])("accepts %s", (value) => {
     expect(acceptsFieldValue(field("date"), value)).toBe(true);
   });
   it.each([
+    "0006-12-31",
+    "1899-12-31",
+    "2101-01-01",
     "2026-02-30",
     "2026-02-29",
     "2026-13-01",

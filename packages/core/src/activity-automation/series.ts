@@ -5,9 +5,9 @@ import { NotFoundError } from "../errors";
 import { type JobHandler, jobKey } from "../jobs";
 import type { FieldValue, ModuleMetadata, RecordData, RecordService } from "../records";
 import { activityState } from "../records/activities";
-import { systemOrgContext, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
-import { instantOfWallTime, organizationTimeZone, wallTimeOf } from "../time-zone";
+import { instantOfWallTime, wallTimeOf } from "../time-zone";
 import { type ActivityAutomationDeps, retried, scheduleReminders } from "./reminders";
 import { ACTIVITY_SERIES_JOB_KIND, type SeriesInfo } from "./types";
 import { activityWallStart, alarmValue, parseAlarm, repeatRule } from "./values";
@@ -151,7 +151,7 @@ async function startSeries(
   record: RecordData,
   rule: string,
 ): Promise<void> {
-  const timeZone = await organizationTimeZone(orgId);
+  const timeZone = await getOrganizationTimeZone(orgId);
   const wall = activityWallStart(module, record.fields, timeZone);
   // Without a date there is nothing to repeat; the form asks for it, imports may lack it.
   if (!wall) return;
@@ -202,7 +202,7 @@ export async function topUpSeries(
   seriesId: string,
 ): Promise<number> {
   const ctx = systemOrgContext(orgId);
-  const timeZone = await organizationTimeZone(orgId);
+  const timeZone = await getOrganizationTimeZone(orgId);
   return withOrg(ctx, async (tx) => {
     const own = and(
       eq(schema.activitySeries.organizationId, orgId),
@@ -410,7 +410,7 @@ export async function applyToUpcoming(
   const moved =
     module === "Events" &&
     fieldNames.some((name) => ["Start_DateTime", "End_DateTime", "All_day"].includes(name));
-  const timeZone = await organizationTimeZone(orgId);
+  const timeZone = await getOrganizationTimeZone(orgId);
   const { series, later } = await withOrg(systemOrgContext(orgId), async (tx) => {
     const found = await occurrenceOf(tx, orgId, module, recordId);
     if (found?.series.status !== "active") throw new NotFoundError("Series not found");

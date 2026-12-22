@@ -1,11 +1,13 @@
 "use client";
 
+import { addDays, zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { fetchCadenceReport } from "./api";
 import { reasonLabel } from "./reason-label";
 import type { CadenceReportData } from "./types";
@@ -19,6 +21,7 @@ type DateRangeOption = "7d" | "30d" | "90d" | "all";
 
 export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenProps) {
   const t = useUiTranslations();
+  const { timeZone } = useFormat();
   const [report, setReport] = useState<CadenceReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,18 +35,15 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
       let startDate: string | undefined;
       let endDate: string | undefined;
 
-      const now = new Date();
-      endDate = now.toISOString().split("T")[0];
+      const today = zonedDay(new Date(), timeZone);
+      endDate = today;
 
       if (dateRange === "7d") {
-        const d = new Date(now.getTime() - 7 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -7);
       } else if (dateRange === "30d") {
-        const d = new Date(now.getTime() - 30 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -30);
       } else if (dateRange === "90d") {
-        const d = new Date(now.getTime() - 90 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -90);
       } else {
         startDate = undefined;
         endDate = undefined;
@@ -56,7 +56,7 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, cadenceId, dateRange]);
+  }, [orgSlug, cadenceId, dateRange, timeZone]);
 
   useEffect(() => {
     loadReport();

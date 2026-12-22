@@ -3,6 +3,7 @@
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FieldInput } from "@/components/records/form/field-input";
+import { validateRecordForm } from "@/components/records/form/form-validation";
 import { Button } from "@/components/ui/button";
 import { claimOpeningFocus } from "@/components/ui/opening-focus";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
@@ -104,7 +105,7 @@ export function StageChangeDialog({
       ...current,
       [fieldName]:
         fieldName === "amount"
-          ? typeof next === "number"
+          ? typeof next === "number" || typeof next === "string"
             ? next
             : null
           : fieldName === "reasonForLoss"
@@ -128,6 +129,13 @@ export function StageChangeDialog({
     if (!values.closingDate?.trim()) {
       nextErrors.closingDate = requiredMessage(closingDateField.label);
     }
+    const invalid = validateRecordForm(
+      [amountField, closingDateField],
+      { Amount: values.amount, Closing_Date: values.closingDate },
+      (field) => field.label,
+    );
+    if (invalid.Amount) nextErrors.amount = invalid.Amount;
+    if (invalid.Closing_Date) nextErrors.closingDate ??= invalid.Closing_Date;
     if (Object.keys(nextErrors).length) {
       setFieldErrors(nextErrors);
       return;

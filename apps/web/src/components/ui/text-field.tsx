@@ -114,6 +114,7 @@ export function TextField({
             inputMode={inputMode}
             className="record-control"
             readOnly={Boolean(laterModule) || props.isReadOnly}
+            aria-readonly={Boolean(laterModule) || props.isReadOnly || undefined}
             {...(laterModule ? laterModuleProps(laterModule) : {})}
           />
           {suffix}

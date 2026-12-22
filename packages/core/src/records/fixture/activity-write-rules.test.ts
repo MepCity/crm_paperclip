@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { zonedDay } from "../../format";
 import type { MeetingParticipant } from "../activity-types";
 import type { FieldValue } from "../contract";
 import {
@@ -251,5 +252,41 @@ describe("Activities write rules", () => {
         calls.buildMinimalValidInput({ Outgoing_Call_Status: "Completed", Call_Duration: null }),
       ),
     ).rejects.toMatchObject(error("Call_Duration", "mandatory"));
+  });
+});
+
+describe("all-day meetings keep their day", () => {
+  const inZone = (timeZone: string) =>
+    createFixtureRecordService(
+      {
+        orgId: randomUUID(),
+        orgSlug: "all-day",
+        orgName: "All day",
+        userId: "member",
+        role: "admin",
+        timeZone,
+      },
+      { now: () => instant },
+    );
+  it.each([
+    // 1 March 00:30 in Istanbul is still 28 February in UTC.
+    ["Europe/Istanbul", "2026-02-28T21:30:00.000Z", "2026-02-28T22:30:00.000Z", "2026-03-01"],
+    // 28 February 23:30 in New York is already 1 March in UTC.
+    ["America/New_York", "2026-03-01T04:30:00.000Z", "2026-03-01T04:45:00.000Z", "2026-02-28"],
+  ])("ticking All day in %s keeps the day the reader saw", async (zone, start, end, day) => {
+    const service = inZone(zone);
+    const record = await service.create(
+      "Events",
+      events.buildMinimalValidInput({ Start_DateTime: start, End_DateTime: end }),
+    );
+    const allDay = await service.update("Events", record.id, { All_day: true });
+    expect(allDay.fields.Start_DateTime).toBe(`${day}T00:00:00.000Z`);
+    expect(allDay.fields.End_DateTime).toBe(`${day}T23:59:59.000Z`);
+    // Saving another field, or clearing the tick, does not move it either.
+    const renamed = await service.update("Events", record.id, { Event_Title: "Renamed" });
+    expect(renamed.fields.Start_DateTime).toBe(`${day}T00:00:00.000Z`);
+    const timed = await service.update("Events", record.id, { All_day: false });
+    expect(zonedDay(new Date(String(timed.fields.Start_DateTime)), zone)).toBe(day);
+    expect(zonedDay(new Date(String(timed.fields.End_DateTime)), zone)).toBe(day);
   });
 });

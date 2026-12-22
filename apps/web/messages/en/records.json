@@ -99,6 +99,7 @@
     "requiredField": "This field is required.",
     "field": "Field",
     "fieldRequired": "{field} cannot be empty.",
+    "fieldInvalid": "Please enter a valid {field}.",
     "invalidField": "Invalid value for {field}.",
     "multiselectNone": "-None-"
   },
@@ -147,7 +148,22 @@
     "convertButton": "Convert",
     "cancelButton": "Cancel",
     "quickLinks": "Quick Links",
-    "conversionMapping": "Lead Conversion Mapping"
+    "conversionMapping": "Lead Conversion Mapping",
+    "useExisting": "Use existing: {name}",
+    "accountExists": "An account named {name} already exists. Do you want to add this lead to it?",
+    "contactEmailExists": "A contact with the email {email} already exists. The lead will be added to it.",
+    "contactNameExists": "A contact named {name} already exists. Do you want to add this lead to it?",
+    "accountRequired": "Choose an account to convert into.",
+    "contactRequired": "Choose a contact to convert into.",
+    "campaignSource": "Campaign Source",
+    "contactRole": "Contact Role",
+    "noRole": "None",
+    "deal": "Deal",
+    "alreadyConverted": "This lead is already converted.",
+    "convertedOn": "Converted on {date}",
+    "convertedInto": "The lead's details now live in these records:",
+    "recordUnavailable": "Deleted or not available to you",
+    "backToLeads": "Back to Leads"
   },
   "dialogs": {
     "convertLead": "Convert Lead",
@@ -464,7 +480,8 @@
     "editMemberStatus": "Edit Member Status",
     "memberStatus": "Member Status",
     "removeCampaign": "Remove Campaign",
-    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?"
+    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?",
+    "showAllNotes": "Show all Notes"
   },
   "transfer": {
     "recordId": "Record Id",
@@ -759,5 +776,9 @@
     "onlyThis": "Only this one",
     "thisAndLater": "This and the later ones",
     "partial": "This one was saved, but the later ones could not all be changed."
+  },
+  "lookup": {
+    "unmatched": "No matching record for \"{text}\". Choose a record for {field} from the list.",
+    "noResults": "No records found."
   }
 }

@@ -27,7 +27,9 @@ describe("buildInvitationMail", () => {
     expect(composeMailSchema.safeParse(r.compose).success).toBe(true);
     expect(r.compose.to).toEqual([{ address: "ada@example.com", name: "Ada" }]);
     expect(r.skipped).toEqual([{ name: "No Mail" }]);
-    expect(r.body).toContain("When: 2026-10-05 09:00 to 2026-10-05 10:00 UTC");
+    expect(r.body).toContain(
+      "When: 05.10.2026 12:00 PM to 05.10.2026 1:00 PM (GMT +3:00 Europe/Istanbul)",
+    );
     expect(r.body).toContain("Where: Room 1");
     expect(r.calendarPart.contentType).toBe("text/calendar; method=REQUEST; charset=UTF-8");
     expect(r.calendarPart.filename).toBe("invite.ics");

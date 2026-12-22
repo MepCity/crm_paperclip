@@ -1,11 +1,13 @@
 "use client";
 
+import { addDays, zonedDay } from "@crm/core/format";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { fetchJourneyReport } from "./api";
 import type { JourneyReportData } from "./types";
 
@@ -18,6 +20,7 @@ type DateRangeOption = "7d" | "30d" | "90d" | "all";
 
 export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenProps) {
   const t = useUiTranslations();
+  const { timeZone } = useFormat();
   const [report, setReport] = useState<JourneyReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,18 +34,15 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
       let startDate: string | undefined;
       let endDate: string | undefined;
 
-      const now = new Date();
-      endDate = now.toISOString().split("T")[0];
+      const today = zonedDay(new Date(), timeZone);
+      endDate = today;
 
       if (dateRange === "7d") {
-        const d = new Date(now.getTime() - 7 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -7);
       } else if (dateRange === "30d") {
-        const d = new Date(now.getTime() - 30 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -30);
       } else if (dateRange === "90d") {
-        const d = new Date(now.getTime() - 90 * 86400000);
-        startDate = d.toISOString().split("T")[0];
+        startDate = addDays(today, -90);
       } else {
         startDate = undefined;
         endDate = undefined;
@@ -55,7 +55,7 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, journeyId, dateRange]);
+  }, [orgSlug, journeyId, dateRange, timeZone]);
 
   useEffect(() => {
     loadReport();

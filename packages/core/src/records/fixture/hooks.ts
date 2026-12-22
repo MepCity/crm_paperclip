@@ -18,6 +18,8 @@ export interface FixtureModuleStore {
 /** Internal fixture access shared by synchronous module lifecycle hooks. */
 export interface FixtureHookContext {
   registeredModules: readonly string[];
+  /** Zone of the acting user; UTC when omitted. */
+  timeZone?: string;
   moduleStore: (module: string) => FixtureModuleStore;
 }
 

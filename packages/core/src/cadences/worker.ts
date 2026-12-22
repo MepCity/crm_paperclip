@@ -16,9 +16,8 @@ import type { OutboxOptions } from "../mail/outbox";
 import { createMailOutbox } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
-import { systemOrgContext, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { organizationTimeZone } from "../time-zone";
 import { computeDueAt, dueDateAfter } from "./delays";
 import { evaluateExitRules } from "./exit-rules";
 import type {
@@ -107,7 +106,7 @@ export async function executeCadenceStep(
   params: ExecuteStepParams,
 ): Promise<StepExecutionResult> {
   const now = params.deps?.now?.() ?? new Date();
-  const timeZone = params.deps?.timeZone ?? (await organizationTimeZone(ctx.orgId));
+  const timeZone = params.deps?.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
   return withOrg(ctx, async (tx) => {
     // 0. Job fence validation (ADR 0019 §6, ADR 0013 §3)
     if (params.jobFence) {
@@ -605,7 +604,7 @@ export async function sweepAudienceCustomViews(
 ): Promise<{ enrolledCount: number }> {
   let enrolledCount = 0;
   const now = deps.now?.() ?? new Date();
-  const timeZone = deps.timeZone ?? (await organizationTimeZone(ctx.orgId));
+  const timeZone = deps.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
 
   const activeViewCadences = await withOrg(ctx, async (tx) => {
     return tx

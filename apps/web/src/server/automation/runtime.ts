@@ -15,8 +15,6 @@ import {
 import { HandlerRegistry, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createInMemoryMailRepository } from "@crm/core/mail/repository";
-import { setOrganizationTimeZoneSource } from "@crm/core/time-zone";
-import { loadOrganizationFormat } from "@/lib/format-settings";
 import { journeyDeps } from "@/lib/journeys";
 import { openedMailState } from "@/server/mail/state";
 import { jobCatalog, jobQueue } from "./queue";
@@ -80,7 +78,6 @@ const shared = globalThis as typeof globalThis & { [runtimeKey]?: Runtime };
 export function startAutomation(): Runtime {
   const running = shared[runtimeKey];
   if (running) return running;
-  setOrganizationTimeZoneSource(async () => (await loadOrganizationFormat()).timeZone);
   const worker = new Worker({
     queue: jobQueue,
     catalog: jobCatalog,

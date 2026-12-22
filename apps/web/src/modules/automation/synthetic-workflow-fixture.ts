@@ -1,4 +1,5 @@
 import type { WorkflowRule } from "@crm/core/automation";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "@crm/core/format";
 
 /**
  * Synthetic workflow rules for read-only preview and testing.
@@ -114,7 +115,7 @@ export const contactRenewalRule: WorkflowRule = {
   trigger: {
     kind: "date",
     field: "Contract_End_Date",
-    timezone: "UTC",
+    timezone: DEFAULT_ORGANIZATION_TIME_ZONE,
   },
   branches: [
     {
@@ -131,7 +132,7 @@ export const contactRenewalRule: WorkflowRule = {
             kind: "field_relative",
             field: "Contract_End_Date",
             offsetSeconds: -2592000,
-            timezone: "UTC",
+            timezone: DEFAULT_ORGANIZATION_TIME_ZONE,
           },
           actions: [
             {

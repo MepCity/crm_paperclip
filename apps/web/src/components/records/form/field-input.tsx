@@ -7,14 +7,14 @@ import type {
   PicklistOption,
   RecordService,
 } from "@crm/core/records";
-import { lookupTargetModules } from "@crm/core/records";
+import { fieldFractionDigits, lookupTargetModules } from "@crm/core/records";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DecimalField } from "@/components/ui/decimal-field";
 import { Icons } from "@/components/ui/icon";
 import { laterModuleProps, type ModuleKey, useLaterModule } from "@/components/ui/later-module";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { NumberField } from "@/components/ui/number-field";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { SuggestionField } from "@/components/ui/suggestion-field";
@@ -24,8 +24,6 @@ import { TextField, type TextFieldProps } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { ClientRecordService } from "@/lib/api/client/provider";
-import { useFormat } from "@/lib/format-context";
-import { numberInputLocale } from "@/lib/locale";
 import {
   calendarShapeToDisplayDate,
   DATE_MASK_PLACEHOLDER,
@@ -45,6 +43,7 @@ import {
 } from "@/modules/registry";
 import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
+import { LookupField } from "./lookup-field";
 import { ParticipantsInput } from "./participants-input";
 import { ReminderInput } from "./reminder-input";
 import { RepeatInput } from "./repeat-input";
@@ -87,8 +86,6 @@ export interface FieldInputProps {
   hideLabel?: boolean;
   inline?: boolean;
   recordService?: RecordService | ClientRecordService;
-  /** Record address for the name-cell links of an observed record picker. */
-  lookupRecordHref?: (id: string, module?: string) => string;
   /** Owner id to display name, forwarded to the record picker's owner columns. */
   lookupOwnerNames?: Readonly<Record<string, string>>;
   /** All day: a `datetime` entry shows the day only. */
@@ -139,7 +136,7 @@ type DateFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
    * the field has no day.
    */
   value: string;
-  onModelChange: (value: FieldValue) => void;
+  onModelChange: (value: string | null) => void;
 };
 
 /**
@@ -156,7 +153,7 @@ type DateFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
  * our own write as an outside write would clear the text the moment somebody deletes a character
  * from a date that is already filled in.
  */
-function DateField({ value, onModelChange, ...textField }: DateFieldProps) {
+export function DateField({ value, onModelChange, ...textField }: DateFieldProps) {
   const [written, setWritten] = useState(value);
   const [entry, setEntry] = useState(() => calendarShapeToDisplayDate(value));
   if (written !== value) {
@@ -208,7 +205,6 @@ export function FieldInput({
   hideLabel,
   inline,
   recordService,
-  lookupRecordHref,
   lookupOwnerNames,
   dateOnly,
   participantModules,
@@ -216,7 +212,6 @@ export function FieldInput({
 }: FieldInputProps) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
-  const orgFormat = useFormat();
   const controlId = id ?? field.apiName;
   const common = {
     label: field.label,
@@ -253,7 +248,6 @@ export function FieldInput({
       : undefined;
 
   const text = typeof value === "string" ? value : "";
-  const number = typeof value === "number" ? value : Number.NaN;
   switch (field.dataType) {
     case "autonumber":
     case "text":
@@ -345,17 +339,15 @@ export function FieldInput({
     case "double":
     case "currency":
       return (
-        <NumberField
+        <DecimalField
           {...common}
-          value={number}
+          // Text is an entry that is not a number yet; validation reports it.
+          value={typeof value === "string" || typeof value === "number" ? value : null}
           placeholder={placeholder}
           isReadOnly={field.readOnly || undefined}
           minValue={numberLimits?.min}
           maxValue={numberLimits?.max}
-          // An integer field still accepts what is typed: `Save` rejects a decimal with
-          // `Please enter a valid <label>.`, which needs the value to survive in the input.
-          formatOptions={{ useGrouping: false, maximumFractionDigits: 20 }}
-          locale={field.dataType === "currency" ? numberInputLocale(orgFormat) : undefined}
+          maximumFractionDigits={fieldFractionDigits(field)}
           prefix={
             field.dataType === "currency" && currencyPrefix ? (
               <span className="record-currency-prefix">
@@ -403,7 +395,7 @@ export function FieldInput({
               </span>
             ) : undefined
           }
-          onChange={(next) => onChange(Number.isFinite(next) ? next : null)}
+          onChange={onChange}
         />
       );
     case "boolean":
@@ -499,14 +491,17 @@ export function FieldInput({
           />
         </div>
       );
-    case "lookup": {
-      const displayText = reference?.name ?? (typeof value === "string" ? value : "");
+    case "lookup":
       return (
         <>
-          <TextField
+          <LookupField
             {...common}
+            key={targetModule}
+            module={targetModule}
+            recordService={recordService}
             placeholder={placeholder}
-            value={displayText}
+            value={value}
+            onValueChange={onChange}
             laterModule={targetLaterModule}
             prefix={
               isPolymorphic && lookupModule === undefined && !suppressPolymorphicPrefix ? (
@@ -532,11 +527,6 @@ export function FieldInput({
                 </div>
               ) : undefined
             }
-            onChange={(next) => {
-              if (next === "") {
-                onChange(null);
-              }
-            }}
             endAction={
               <button
                 ref={lookupButtonRef}
@@ -569,10 +559,10 @@ export function FieldInput({
             <SelectRecordDialog
               module={targetModule}
               selectedId={reference?.id}
+              initialSearch={typeof value === "string" ? value : undefined}
               recordService={recordService}
               chrome={lookupPicker?.chrome ?? lookupChrome ?? "interim"}
               searchLabel={lookupPicker?.searchLabel}
-              recordHref={lookupRecordHref ? (id) => lookupRecordHref(id, targetModule) : undefined}
               ownerNames={
                 lookupOwnerNames ??
                 (users ? Object.fromEntries(users.map((u) => [u.id, u.name])) : undefined)
@@ -586,7 +576,6 @@ export function FieldInput({
           )}
         </>
       );
-    }
     case "ALARM":
     case "RRULE": {
       const Input = field.dataType === "ALARM" ? ReminderInput : RepeatInput;

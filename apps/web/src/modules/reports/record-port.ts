@@ -1,6 +1,8 @@
 import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import type { RecordData, RecordService } from "@crm/core/records";
+import { isAllDayValue, storedInstant } from "@crm/core/records/activities";
 import { DEFAULT_FORMAT } from "@/lib/locale";
+import { valueText } from "@/lib/records/value-text";
 import { EMAIL_REPORT_HEADINGS } from "./fixture-port";
 import type { ReportDefinition, ReportDetail, ReportsPort } from "./port";
 
@@ -26,7 +28,7 @@ export interface ReportColumnConfig {
 export interface ReportConfig extends ReportDefinition {
   module: string;
   columns: readonly ReportColumnConfig[];
-  criteria?: (record: RecordData, now: Date) => boolean;
+  criteria?: (record: RecordData, now: Date, timeZone: string) => boolean;
 }
 
 function getField(record: RecordData, ...keys: string[]): unknown {
@@ -98,6 +100,21 @@ const outreachColumns: readonly ReportColumnConfig[] = [
   },
 ];
 
+function meetingTime(
+  record: RecordData,
+  field: string,
+  value: unknown,
+  format: FormatOptions,
+): string {
+  if (!value) return "-";
+  const text = String(value);
+  return (
+    (isAllDayValue(record, field)
+      ? formatDate(text.slice(0, 10), format)
+      : formatDateTime(text, format)) || "-"
+  );
+}
+
 const meetingColumns: readonly ReportColumnConfig[] = [
   {
     header: MEETING_REPORT_HEADINGS[0],
@@ -118,8 +135,7 @@ const meetingColumns: readonly ReportColumnConfig[] = [
     field: "Start_DateTime",
     format: (v, r, fmt) => {
       const dt = getField(r, "Start_DateTime", "Start_Time") ?? v;
-      if (!dt) return "-";
-      return formatDateTime(String(dt), fmt) || "-";
+      return meetingTime(r, "Start_DateTime", dt, fmt);
     },
   },
   {
@@ -127,8 +143,7 @@ const meetingColumns: readonly ReportColumnConfig[] = [
     field: "End_DateTime",
     format: (v, r, fmt) => {
       const dt = getField(r, "End_DateTime", "End_Time") ?? v;
-      if (!dt) return "-";
-      return formatDateTime(String(dt), fmt) || "-";
+      return meetingTime(r, "End_DateTime", dt, fmt);
     },
   },
   {
@@ -165,20 +180,20 @@ export const REPORT_CONFIGS: readonly ReportConfig[] = names.map((name, index) =
   const module = isOutreach ? "Campaigns" : "Events";
   const columns = isOutreach ? outreachColumns : meetingColumns;
 
-  let criteria: ((record: RecordData, now: Date) => boolean) | undefined;
+  let criteria: ReportConfig["criteria"];
   if (!isOutreach) {
     if (index === 8) {
-      criteria = (record, now) => {
+      criteria = (record, now, timeZone) => {
         const start = getField(record, "Start_DateTime", "Start_Time");
         if (!start) return true;
-        const time = new Date(String(start)).getTime();
+        const time = storedInstant(record, "Start_DateTime", String(start), timeZone);
         return Number.isNaN(time) ? true : time >= now.getTime();
       };
     } else if (index === 10) {
-      criteria = (record, now) => {
+      criteria = (record, now, timeZone) => {
         const end = getField(record, "End_DateTime", "End_Time");
         if (!end) return true;
-        const time = new Date(String(end)).getTime();
+        const time = storedInstant(record, "End_DateTime", String(end), timeZone);
         return Number.isNaN(time) ? true : time < now.getTime();
       };
     } else if (index === 11) {
@@ -309,7 +324,9 @@ export function createRecordReportsPort(
 
       const records = await readRecords(service, config.module);
       const criteria = config.criteria;
-      const filtered = criteria ? records.filter((r) => criteria(r, now)) : records;
+      const filtered = criteria
+        ? records.filter((r) => criteria(r, now, format.timeZone))
+        : records;
 
       const headings = config.columns.map((c) => c.header);
       const rows = filtered.map((record) =>
@@ -359,6 +376,7 @@ export async function executeReport(
     throw new Error("Invalid report");
   const records = await readRecords(service, input.module, input);
   const format = options.format ?? DEFAULT_FORMAT;
+  const owners = Object.fromEntries(options.ownerNames ?? []);
   return {
     id: input.id ?? "",
     name: input.name,
@@ -370,15 +388,13 @@ export async function executeReport(
     rows: records.map((record) =>
       input.columns.map((name) => {
         const value = record.fields[name];
-        if (value === null || value === undefined || value === "") return "-";
         const field = fields.get(name);
-        if (typeof value === "number") return formatNumber(value, format);
-        if (field?.dataType === "date") return formatDate(String(value), format);
-        if (field?.dataType === "ownerlookup")
-          return options.ownerNames?.get(String(value)) ?? String(value);
-        if (field?.dataType === "datetime") return formatDateTime(String(value), format);
-        if (typeof value === "object") return "name" in value ? String(value.name) : "-";
-        return String(value);
+        if (value === null || value === undefined || value === "" || !field) return "-";
+        // The same text as in the record's list and detail.
+        const text = valueText(field, value, owners, format, {
+          dateOnly: isAllDayValue(record, name),
+        });
+        return text || "-";
       }),
     ),
     updatedAt: (options.now?.() ?? new Date()).toISOString(),

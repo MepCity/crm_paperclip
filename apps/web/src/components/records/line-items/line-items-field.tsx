@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormat } from "@/lib/format-context";
 import { LineItemEditor } from "./line-item-editor";
 import {
   type HeaderState,
@@ -31,8 +32,9 @@ export function LineItemsField({
   errors,
   onChange,
 }: LineItemsFieldProps) {
-  const [rows, setRows] = useState<LineRow[]>(() => rowsFromValue(values[field]));
-  const [header, setHeader] = useState<HeaderState>(() => headerFromValues(values));
+  const format = useFormat();
+  const [rows, setRows] = useState<LineRow[]>(() => rowsFromValue(values[field], format));
+  const [header, setHeader] = useState<HeaderState>(() => headerFromValues(values, format));
   const mapped: Record<string, string> = {};
   for (const [key, message] of Object.entries(errors)) {
     if (key === field) mapped[""] = message;
@@ -49,11 +51,11 @@ export function LineItemsField({
       errors={mapped}
       onRowsChange={(next) => {
         setRows(next);
-        onChange({ [field]: rowsToValue(next) });
+        onChange({ [field]: rowsToValue(next, format) });
       }}
       onHeaderChange={(next) => {
         setHeader(next);
-        onChange(headerToValues(next));
+        onChange(headerToValues(next, format));
       }}
     />
   );

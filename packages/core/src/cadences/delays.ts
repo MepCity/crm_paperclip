@@ -1,4 +1,5 @@
-import { addZonedDays, wallTimeOf } from "../time-zone";
+import { addDays, zonedDay } from "../format/zone";
+import { addZonedDays } from "../time-zone";
 import type { CadenceStepDelay } from "./types";
 
 /**
@@ -12,7 +13,7 @@ export function computeDueAt(baseDate: Date, delay: CadenceStepDelay, timeZone =
   return new Date(baseDate.getTime() + delay.amount * unit);
 }
 
-/** `Due_Date` of an automated task: the calendar day in `timeZone`, `offsetDays` after `from`. */
-export function dueDateAfter(from: Date, offsetDays: number, timeZone = "UTC"): string {
-  return wallTimeOf(addZonedDays(from, offsetDays, timeZone), timeZone).slice(0, 10);
+/** `Due_Date` of an automated task: `offsetDays` after the calendar day of `from` in `timeZone`. */
+export function dueDateAfter(from: Date, offsetDays: number, timeZone: string): string {
+  return addDays(zonedDay(from, timeZone), offsetDays);
 }

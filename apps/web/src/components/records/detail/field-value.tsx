@@ -8,6 +8,7 @@ import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
+import { useDayOnly } from "./all-day-context";
 import { useNumericDates } from "./numeric-dates-context";
 
 export interface FieldValueViewProps {
@@ -31,6 +32,7 @@ export function FieldValueView({
   const t = useUiTranslations();
   const contextOrgSlug = useOptionalOrgSlug();
   const numericDates = useNumericDates();
+  const dateOnly = useDayOnly(field);
   const effectiveOrgSlug = orgSlug ?? contextOrgSlug ?? undefined;
 
   if (field.dataType === "boolean") {
@@ -55,6 +57,7 @@ export function FieldValueView({
     linkWebsite: true,
     orgSlug: effectiveOrgSlug,
     numericDates,
+    dateOnly,
   });
 
   if (rendered.kind === "empty") {

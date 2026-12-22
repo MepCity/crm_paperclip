@@ -1,4 +1,5 @@
 import { type OrgContext, userNameMap } from "@crm/core";
+import { loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import { createRecordReportsPort } from "@/modules/reports/record-port";
 import { definitionPorts } from "./ports";
@@ -6,6 +7,7 @@ import { definitionPorts } from "./ports";
 export async function persistentReportsPort(ctx: OrgContext) {
   const ownerNames = await userNameMap(ctx);
   return createRecordReportsPort(getRecordService(ctx), {
+    format: await loadOrganizationFormat(ctx.timeZone),
     ownerNames,
     definitions: {
       async list() {

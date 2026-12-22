@@ -1,8 +1,10 @@
 import type { ReportDefinition } from "@crm/core/definitions";
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import type { FieldDefinition } from "@crm/core/records";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { FormatProvider } from "@/lib/format-context";
 import { ReportBuilder, type ReportBuilderActions } from "./report-builder";
 
 const field = (apiName: string, label: string, dataType = "text"): FieldDefinition => ({
@@ -29,7 +31,7 @@ const saved: ReportDefinition = {
   createdBy: "admin",
   updatedBy: "admin",
 };
-function setup(initial?: ReportDefinition) {
+function setup(initial?: ReportDefinition, organizationFormat = false) {
   const actions: ReportBuilderActions = {
     fields: vi.fn(async () => ({
       ok: true as const,
@@ -37,6 +39,8 @@ function setup(initial?: ReportDefinition) {
         field("Last_Name", "Last Name"),
         field("Company", "Company"),
         field("Score", "Score", "integer"),
+        field("Amount", "Amount", "currency"),
+        field("Closing", "Closing", "date"),
       ],
     })),
     save: vi.fn(async () => ({ ok: true as const, value: saved })),
@@ -52,14 +56,23 @@ function setup(initial?: ReportDefinition) {
     })),
   };
   const onSaved = vi.fn();
-  render(
+  const builder = (
     <ReportBuilder
       module="Leads"
       actions={actions}
       onCancel={vi.fn()}
       onSaved={onSaved}
       initial={initial}
-    />,
+    />
+  );
+  render(
+    organizationFormat ? (
+      <FormatProvider format={formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT)}>
+        {builder}
+      </FormatProvider>
+    ) : (
+      builder
+    ),
   );
   return { actions, onSaved, user: userEvent.setup() };
 }
@@ -145,4 +158,39 @@ it("does not silently flatten nested saved criteria", async () => {
   expect(screen.getByRole("alert").textContent).toContain("nested conditions");
   expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
   expect(screen.getByRole("button", { name: "Run" })).toHaveProperty("disabled", true);
+});
+
+it("reads filter numbers and dates in the organization format", async () => {
+  const { user, actions } = setup(undefined, true);
+  await user.click(await screen.findByRole("checkbox", { name: "Last Name" }));
+  await user.click(screen.getByRole("button", { name: "Add filter" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Filter 1 field" }), "Amount");
+  const amount = screen.getByRole("textbox", { name: "Filter 1 value" });
+  const run = screen.getByRole("button", { name: "Run" });
+  await user.type(amount, "1.23.4");
+  expect(run).toHaveProperty("disabled", true);
+  await user.clear(amount);
+  await user.type(amount, "2.500,50");
+  await user.click(screen.getByRole("button", { name: "Add filter" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Filter 2 field" }), "Closing");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Filter 2 operator" }), "before");
+  expect(run).toHaveProperty("disabled", true);
+  const day = screen.getByRole("textbox", { name: "Filter 2 value" });
+  await user.type(day, "31.02.2026");
+  expect(run).toHaveProperty("disabled", true);
+  await user.clear(day);
+  await user.type(day, "15.09.2026");
+  await user.click(run);
+  await screen.findByText("Visible");
+  expect(actions.run).toHaveBeenCalledWith(
+    expect.objectContaining({
+      criteria: {
+        groupOperator: "and",
+        group: [
+          { field: "Amount", comparator: "equal", value: 2500.5 },
+          { field: "Closing", comparator: "less_than", value: "2026-09-15" },
+        ],
+      },
+    }),
+  );
 });

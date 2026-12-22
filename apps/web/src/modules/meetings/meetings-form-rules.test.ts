@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { validateRanges } from "@/components/records/form/form-validation";
-import { dateTimePartsToIso, isoToDateTimeParts, nextFullHour } from "@/lib/records/datetime-parts";
+import { dateTimePartsToIso, isoToDateTimeParts } from "@/lib/records/datetime-parts";
 import {
   addParticipant,
   MEETING_PARTICIPANTS_MAX,
@@ -10,14 +10,18 @@ import {
 import { reminderOffsetOf, reminderValue } from "@/lib/records/reminder-options";
 import { buildMeetingsFormDefaults, meetingsFormRules } from "./meetings-form-rules";
 
+const ZONE = "Europe/Istanbul";
+
 test("create defaults: From is the next full hour, To one hour later, venue and title preset", () => {
-  const defaults = buildMeetingsFormDefaults(undefined, new Date(2026, 9, 14, 10, 20));
-  expect(defaults.Start_DateTime).toBe(new Date(2026, 9, 14, 11, 0).toISOString());
-  expect(defaults.End_DateTime).toBe(new Date(2026, 9, 14, 12, 0).toISOString());
+  const defaults = buildMeetingsFormDefaults(undefined, {
+    timeZone: ZONE,
+    now: new Date("2026-10-14T07:20:00Z"),
+  });
+  expect(defaults.Start_DateTime).toBe("2026-10-14T08:00:00.000Z");
+  expect(defaults.End_DateTime).toBe("2026-10-14T09:00:00.000Z");
   expect(defaults.All_day).toBe(false);
   expect(defaults.Meeting_Venue__s).toBe("Client location");
   expect(defaults.Event_Title).toBe("New Meeting");
-  expect(nextFullHour(new Date(2026, 9, 14, 10, 0)).getHours()).toBe(11);
 });
 
 test("rules: Host is Owner, From/To range, All day, participants and inert Repeat", () => {
@@ -49,11 +53,11 @@ test("To earlier than From is reported under To; equal or later passes", () => {
 });
 
 test("all day stores the day at UTC midnight and reads it back unchanged", () => {
-  const iso = dateTimePartsToIso({ date: "2026-10-14", time: "" }, true);
+  const iso = dateTimePartsToIso({ date: "2026-10-14", time: "" }, ZONE, true);
   expect(iso).toBe("2026-10-14T00:00:00.000Z");
-  expect(isoToDateTimeParts(iso, true)).toEqual({ date: "2026-10-14", time: "" });
-  expect(dateTimePartsToIso({ date: "2026-02-30", time: "" }, true)).toBeNull();
-  expect(dateTimePartsToIso({ date: "2026-10-14", time: "" }, false)).toBeNull();
+  expect(isoToDateTimeParts(iso, ZONE, true)).toEqual({ date: "2026-10-14", time: "" });
+  expect(dateTimePartsToIso({ date: "2026-02-30", time: "" }, ZONE, true)).toBeNull();
+  expect(dateTimePartsToIso({ date: "2026-10-14", time: "" }, ZONE, false)).toBeNull();
 });
 
 test("participants: no repeats, at most 50", () => {

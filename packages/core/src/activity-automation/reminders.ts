@@ -4,9 +4,8 @@ import { NotFoundError } from "../errors";
 import { type Job, JobExecutionError, type JobHandler, type JobQueue, jobKey } from "../jobs";
 import { NotificationService } from "../notifications";
 import type { RecordData, RecordService } from "../records";
-import { systemOrgContext, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { organizationTimeZone } from "../time-zone";
 import { ACTIVITY_REMINDER_JOB_KIND } from "./types";
 import { type PlannedReminder, planReminders } from "./values";
 
@@ -58,7 +57,7 @@ export async function scheduleReminders(
   after: Date,
   before?: Date,
 ): Promise<void> {
-  const timeZone = await organizationTimeZone(orgId);
+  const timeZone = await getOrganizationTimeZone(orgId);
   for (const reminder of planReminders(module, record, timeZone, after)) {
     if (before && reminder.dueAt > before) continue;
     const due = String(Math.floor(reminder.dueAt.getTime() / 1000));
@@ -115,7 +114,7 @@ export async function deliverReminder(
     if (error instanceof NotFoundError) return "superseded";
     throw error;
   }
-  const timeZone = await organizationTimeZone(orgId);
+  const timeZone = await getOrganizationTimeZone(orgId);
   const due = Number(dueRef) * 1000;
   // The record decides: a moved, removed or completed activity no longer has this delivery.
   const reminder = planReminders(module, record, timeZone, new Date(due - 1)).find(

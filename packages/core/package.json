@@ -43,7 +43,6 @@
     "./mail/repository": "./src/mail/repository.ts",
     "./mail/types": "./src/mail/types.ts",
     "./jobs": "./src/jobs/index.ts",
-    "./time-zone": "./src/time-zone.ts",
     "./activity-automation": "./src/activity-automation/index.ts",
     "./activity-automation/values": "./src/activity-automation/values.ts",
     "./calendar/recurrence": "./src/calendar/recurrence.ts",

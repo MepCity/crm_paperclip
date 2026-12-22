@@ -283,11 +283,11 @@ test("creates contact with Account Name chosen via lookup dialog and reflects ac
   await expect(dialog).toBeVisible();
   const firstDataRow = dialog.locator("tbody tr").first();
   await expect(firstDataRow).toBeVisible();
-  const nameLink = firstDataRow.locator("td").nth(1).getByRole("link");
-  await expect(nameLink).toBeVisible();
-  await expect(nameLink).toHaveAttribute("href", /\/tab\/Accounts\//);
-  const chosenName = (await nameLink.innerText()).trim();
-  await firstDataRow.click();
+  // The name selects the record: a link here would leave the unsaved form.
+  const nameCell = firstDataRow.locator("td").nth(1);
+  await expect(nameCell.getByRole("link")).toHaveCount(0);
+  const chosenName = (await nameCell.innerText()).trim();
+  await nameCell.getByText(chosenName).click();
   await expect(dialog).toHaveCount(0);
 
   await expect(page.locator('[data-form-field="Account_Name"] input[type="text"]')).toHaveValue(

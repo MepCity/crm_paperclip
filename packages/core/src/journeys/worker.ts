@@ -18,9 +18,9 @@ import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
-import { systemOrgContext, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { instantOfWallTime, organizationTimeZone } from "../time-zone";
+import { instantOfWallTime } from "../time-zone";
 import { computeDueAt } from "./delays";
 import type {
   JourneyAction,
@@ -289,7 +289,6 @@ export async function executeActionEffect(
   deps?: JourneysWorkerDeps,
 ): Promise<{ outcome: "completed" | "skipped"; outcomeReason?: string }> {
   const now = deps?.now?.() ?? new Date();
-  const timeZone = deps?.timeZone ?? (await organizationTimeZone(ctx.orgId));
   // 1. Re-check owner is an active member
   const [membership] = await tx
     .select({ role: schema.memberships.role })
@@ -409,6 +408,7 @@ export async function executeActionEffect(
     } else if (action.kind === "task") {
       const recordService = journeyRecords(ctx, instance, deps);
       const taskAction = action as JourneyTaskAction;
+      const timeZone = deps?.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
       const isContactOrLead =
         instance.recordModule === "Leads" || instance.recordModule === "Contacts";
       await recordService.create(
@@ -490,7 +490,7 @@ export async function executeJourneyTransition(
   params: ExecuteTransitionParams,
 ): Promise<TransitionExecutionResult> {
   const now = params.deps?.now?.() ?? new Date();
-  const timeZone = params.deps?.timeZone ?? (await organizationTimeZone(ctx.orgId));
+  const timeZone = params.deps?.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
   return withOrg(ctx, async (tx) => {
     // 0. Job fence validation (ADR 0019 §6, ADR 0013 §3)
     if (params.jobFence) {

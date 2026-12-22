@@ -21,6 +21,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useModule, useUsers } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
 import {
   allDayClearedTime,
   dateTimePartsToIso,
@@ -63,6 +64,7 @@ export function MeetingInformationDialog({
   now,
 }: MeetingInformationDialogProps) {
   const t = useUiTranslations();
+  const { timeZone } = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const router = useRouter();
   const metadata = useModule(MODULE);
@@ -70,7 +72,7 @@ export function MeetingInformationDialog({
   const create = useCreateRecord(MODULE);
   const [values, setValues] = useState<Record<string, FieldValue>>(() => ({
     Owner: currentUserId,
-    ...buildMeetingsFormDefaults(undefined, now),
+    ...buildMeetingsFormDefaults(undefined, { timeZone, now }),
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
@@ -123,9 +125,9 @@ export function MeetingInformationDialog({
       (["Start_DateTime", "End_DateTime"] as const).forEach((apiName, index) => {
         const current = values[apiName];
         if (typeof current !== "string") return;
-        const parts = isoToDateTimeParts(current, !dayOnly);
-        const time = dayOnly ? "" : allDayClearedTime(index === 0 ? 0 : 1);
-        writes[apiName] = dateTimePartsToIso({ date: parts.date, time }, dayOnly);
+        const parts = isoToDateTimeParts(current, timeZone, !dayOnly);
+        const time = dayOnly ? "" : allDayClearedTime(index === 0 ? 0 : 1, timeZone, now);
+        writes[apiName] = dateTimePartsToIso({ date: parts.date, time }, timeZone, dayOnly);
       });
     }
     setValues((previous) => ({ ...previous, ...writes }));

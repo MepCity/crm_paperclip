@@ -1,0 +1,82 @@
+import {
+  type FormatOptions,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatNumberInput,
+  formatNumericDate,
+  formatNumericDateTime,
+} from "@crm/core/format";
+import type { FieldDefinition, FieldValue } from "@crm/core/records";
+
+/** The organization keeps a single currency (ADR 0016 §5). */
+const HOME_CURRENCY_CODE = "TRY";
+
+/** The text of a value as lists and reports show it; null when it is empty. */
+export function valueText(
+  field: FieldDefinition,
+  value: FieldValue,
+  ownerNames: Readonly<Record<string, string>>,
+  format: FormatOptions,
+  options?: {
+    currencyCode?: string;
+    numericDates?: boolean;
+    dateOnly?: boolean;
+  },
+): string | null {
+  if (value === null || value === "") return null;
+
+  if (field.dataType === "ownerlookup" && typeof value === "string") {
+    return ownerNames[value] ?? value;
+  }
+
+  if (field.dataType === "date" && typeof value === "string") {
+    return options?.numericDates ? formatNumericDate(value, format) : formatDate(value, format);
+  }
+
+  if (field.dataType === "datetime" && typeof value === "string") {
+    if (options?.dateOnly) {
+      const day = value.slice(0, 10);
+      return options.numericDates ? formatNumericDate(day, format) : formatDate(day, format);
+    }
+    if (options?.numericDates) return formatNumericDateTime(value, format);
+    return formatDateTime(value, format);
+  }
+
+  if (field.dataType === "picklist" && typeof value === "string") {
+    const option = field.picklist?.find((candidate) => candidate.storedValue === value);
+    return option?.displayValue ?? value;
+  }
+
+  if (field.dataType === "multiselectpicklist" && Array.isArray(value)) {
+    if (value.length === 0) return null;
+    return value
+      .map((item) => {
+        const option = field.picklist?.find((candidate) => candidate.storedValue === item);
+        return option?.displayValue ?? String(item);
+      })
+      .join(", ");
+  }
+
+  if (field.dataType === "currency" && typeof value === "number") {
+    return formatCurrency(value, options?.currencyCode ?? HOME_CURRENCY_CODE, format);
+  }
+
+  // Integers and decimals carry no group sign in the reference; money always does.
+  if ((field.dataType === "integer" || field.dataType === "double") && typeof value === "number")
+    return formatNumberInput(value, format);
+
+  if (typeof value === "string") return value;
+  // Text-only surfaces (boards, search results); lists and detail draw a checkbox instead.
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return String(value);
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string"
+  ) {
+    return "name" in value && typeof value.name === "string" && value.name ? value.name : value.id;
+  }
+  return null;
+}

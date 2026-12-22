@@ -11,6 +11,7 @@ import type {
 } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
@@ -58,6 +59,7 @@ import {
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { usePreference } from "@/lib/preferences";
+import { coordinatesText } from "@/lib/records/composite-address";
 import {
   type RecordListContext,
   readRecordListContext,
@@ -345,6 +347,7 @@ export function RecordDetailScreen({
     orgSlug,
     currency: homeCurrencyQuery.data,
     currencySymbol: homeCurrencyQuery.data?.symbol,
+    format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(record, now, orgFormat);
   const businessFields = rules.businessCard(adaptedModule ?? module, displayRecord);
@@ -353,6 +356,10 @@ export function RecordDetailScreen({
     .map((section) => ({
       ...section,
       title: adapter.getLayoutSectionLabel(moduleApiName, section.title),
+      fields: section.fields.map((entry) => ({
+        ...entry,
+        value: coordinatesText(entry.field.apiName, displayRecord.fields, orgFormat) ?? entry.value,
+      })),
     }));
 
   async function persistRecord(input: RecordInput) {
@@ -446,76 +453,78 @@ export function RecordDetailScreen({
   const lastUpdateInTabRow = rules.lastUpdatePlacement === "tab-row";
   const overview = (
     <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
-      <RecordCallProvider
-        value={
-          ACTIVITY_PARENT_MODULES.includes(moduleApiName)
-            ? () =>
-                openActivityCreate(
-                  orgSlug,
-                  "Calls",
-                  moduleApiName,
-                  record,
-                  (path) => router.push(path),
-                  paths.record(orgSlug, definition.tab, recordId),
-                )
-            : null
-        }
-      >
-        {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
-        {statusField && StatusSection ? (
-          <StatusSection
-            module={moduleApiName}
-            recordId={recordId}
-            field={statusField}
-            value={displayStatus}
-            onValueChange={setStatusOverride}
-          />
-        ) : null}
-        <InlineEditProvider
-          key={recordId}
-          eligible={(field) => canEdit && !field.readOnly && rules.inlineEditable(field)}
-          users={(usersQuery.data ?? []).map((user) => ({
-            id: user.userId,
-            name: user.name,
-            email: user.email,
-          }))}
-          ownerNames={ownerNames}
-          recordPath={(targetModule, id) => {
-            const targetDef = resolveModuleScreenByApiName(targetModule);
-            return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
-          }}
-          save={persistRecord}
+      <AllDayProvider value={record.fields.All_day === true}>
+        <RecordCallProvider
+          value={
+            ACTIVITY_PARENT_MODULES.includes(moduleApiName)
+              ? () =>
+                  openActivityCreate(
+                    orgSlug,
+                    "Calls",
+                    moduleApiName,
+                    record,
+                    (path) => router.push(path),
+                    paths.record(orgSlug, definition.tab, recordId),
+                  )
+              : null
+          }
         >
-          {detailSlots?.overviewPrefix}
-          <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
-          {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-          {detailSlots?.contactSummary ??
-            (rules.linkedContactSummary && linkedContactSummaryPath ? (
-              <AccountsLinkedContactSummary
-                accountRecord={displayRecord}
-                contactRecordPath={linkedContactSummaryPath}
-              />
-            ) : null)}
-          <DetailsCard
-            sections={detailSections}
-            ownerNames={ownerNames}
-            format={orgFormat}
-            railLayout={railVisible ? "shown" : "hidden"}
-            activity={activityLayout}
-          />
-          {relatedLists.length > 0 ? (
-            <RelatedCardsContainer
-              relatedLists={relatedLists}
-              context={{
-                orgSlug,
-                record,
-                module: moduleApiName,
-                recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
-              }}
+          {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
+          {statusField && StatusSection ? (
+            <StatusSection
+              module={moduleApiName}
+              recordId={recordId}
+              field={statusField}
+              value={displayStatus}
+              onValueChange={setStatusOverride}
             />
           ) : null}
-        </InlineEditProvider>
-      </RecordCallProvider>
+          <InlineEditProvider
+            key={recordId}
+            eligible={(field) => canEdit && !field.readOnly && rules.inlineEditable(field)}
+            users={(usersQuery.data ?? []).map((user) => ({
+              id: user.userId,
+              name: user.name,
+              email: user.email,
+            }))}
+            ownerNames={ownerNames}
+            recordPath={(targetModule, id) => {
+              const targetDef = resolveModuleScreenByApiName(targetModule);
+              return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
+            }}
+            save={persistRecord}
+          >
+            {detailSlots?.overviewPrefix}
+            <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
+            {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+            {detailSlots?.contactSummary ??
+              (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                <AccountsLinkedContactSummary
+                  accountRecord={displayRecord}
+                  contactRecordPath={linkedContactSummaryPath}
+                />
+              ) : null)}
+            <DetailsCard
+              sections={detailSections}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              railLayout={railVisible ? "shown" : "hidden"}
+              activity={activityLayout}
+            />
+            {relatedLists.length > 0 ? (
+              <RelatedCardsContainer
+                relatedLists={relatedLists}
+                context={{
+                  orgSlug,
+                  record,
+                  module: moduleApiName,
+                  recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
+                }}
+              />
+            ) : null}
+          </InlineEditProvider>
+        </RecordCallProvider>
+      </AllDayProvider>
     </NumericDatesProvider>
   );
 

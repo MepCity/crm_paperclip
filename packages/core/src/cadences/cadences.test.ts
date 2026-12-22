@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
 import type { RecordService } from "../records";
+import { dueDateAfter } from "./delays";
 import {
   cadenceCallStepSchema,
   cadenceEmailStepSchema,
@@ -209,6 +210,17 @@ describe("Cadence Schemas and Validation", () => {
       const { computeDueAt } = await import("./delays");
       const due = computeDueAt(base, { amount: 5, unit: "hours" });
       expect(due.toISOString()).toBe("2026-11-10T15:00:00.000Z");
+    });
+
+    it("dates a task made just after midnight on the organization's day, not the UTC one", () => {
+      // 00:30 on the 22nd in Istanbul is still the 21st in UTC.
+      const night = new Date("2026-12-21T21:30:00.000Z");
+      expect(dueDateAfter(night, 0, "Europe/Istanbul")).toBe("2026-12-22");
+      expect(dueDateAfter(night, 1, "Europe/Istanbul")).toBe("2026-12-23");
+      expect(dueDateAfter(new Date("2026-12-21T20:59:59.000Z"), 0, "Europe/Istanbul")).toBe(
+        "2026-12-21",
+      );
+      expect(dueDateAfter(night, 0, "America/New_York")).toBe("2026-12-21");
     });
 
     it("computes days delay in org timezone", async () => {

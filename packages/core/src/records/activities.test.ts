@@ -3,6 +3,8 @@ import {
   activityDate,
   activityParentIds,
   activityState,
+  type LinkedActivity,
+  matchesActivityFilter,
   selectActivitySummary,
 } from "./activities";
 import type { RecordData } from "./contract";
@@ -99,5 +101,32 @@ describe("shared activity rules", () => {
       selectActivitySummary([{ ...task, state: "closed" }, activity("call", "2026-10-13")])?.kind,
     ).toBe("call");
     expect(selectActivitySummary([{ ...task, state: "closed" }])).toBeUndefined();
+  });
+});
+
+describe("activity days in the reader's zone", () => {
+  const meeting = (fields: RecordData["fields"]) => row({ Status: null, ...fields });
+  it.each([
+    ["Europe/Istanbul", "2026-10-14T20:59:00Z", "open"],
+    ["Europe/Istanbul", "2026-10-14T21:00:00Z", "closed"],
+    ["America/New_York", "2026-10-15T03:59:00Z", "open"],
+    ["America/New_York", "2026-10-15T04:00:00Z", "closed"],
+  ] as const)("ends an all-day meeting at the end of its day in %s (%s)", (zone, at, state) => {
+    const allDay = meeting({
+      All_day: true,
+      Start_DateTime: "2026-10-14T00:00:00.000Z",
+      End_DateTime: "2026-10-14T23:59:59.000Z",
+    });
+    expect(activityState("Events", allDay, new Date(at), zone)).toBe(state);
+  });
+  it("calls a task overdue once its day is over in the zone", () => {
+    const task = [
+      { id: "t", state: "open" as const, date: "2026-10-14" },
+    ] as unknown as LinkedActivity[];
+    const overdue = (at: string, zone: string) =>
+      matchesActivityFilter(task, { choice: "overdue" }, new Date(at), zone);
+    expect(overdue("2026-10-14T20:59:00Z", "Europe/Istanbul")).toBe(false);
+    expect(overdue("2026-10-14T21:00:00Z", "Europe/Istanbul")).toBe(true);
+    expect(overdue("2026-10-14T21:00:00Z", "America/New_York")).toBe(false);
   });
 });

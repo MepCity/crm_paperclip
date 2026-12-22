@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@crm/core/format";
 import type { FieldValue } from "@crm/core/records";
 import { useCallback, useEffect, useState } from "react";
 import { formatFieldValue } from "@/components/records/field-format";
@@ -90,6 +91,7 @@ function RecordFieldsPreview({
 }
 
 export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: ItemDetailPanelProps) {
+  const orgFormat = useFormat();
   const [detail, setDetail] = useState<ApprovalDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -267,7 +269,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                   <div>
                     <span className="text-xs text-text-muted block">Gönderme Tarihi:</span>
                     <span className="font-semibold text-text">
-                      {new Date(detail.request.submittedAt).toLocaleString("tr-TR")}
+                      {formatDateTime(detail.request.submittedAt, orgFormat)}
                     </span>
                   </div>
                   <div>
@@ -391,7 +393,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                             <span className="font-semibold text-text">{meta.label}</span>
                             <span className="text-text-muted">— {act.actor?.name ?? "Sistem"}</span>
                             <span className="text-text-muted/70">
-                              {new Date(act.actedAt).toLocaleString("tr-TR")}
+                              {formatDateTime(act.actedAt, orgFormat)}
                             </span>
                           </div>
                           {act.target && (

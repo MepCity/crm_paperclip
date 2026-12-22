@@ -3,12 +3,14 @@
 import { productLineDefaults } from "@crm/core/records/line-items";
 import { useMemo } from "react";
 import { Icons } from "@/components/ui/icon";
+import { useFormat } from "@/lib/format-context";
 import {
   emptyRow,
   type HeaderState,
   type LineRow,
   liveTotals,
   MAX_LINE_ITEMS,
+  numberText,
   parseNumber,
 } from "./line-item-model";
 import "./line-items.css";
@@ -39,7 +41,8 @@ export function LineItemEditor({
   onRowsChange,
   onHeaderChange,
 }: LineItemEditorProps) {
-  const live = useMemo(() => liveTotals(rows, header), [rows, header]);
+  const format = useFormat();
+  const live = useMemo(() => liveTotals(rows, header, format), [rows, header, format]);
   const totals = live.totals;
 
   function patch(index: number, change: Partial<LineRow>) {
@@ -53,15 +56,16 @@ export function LineItemEditor({
     if (moved) next.splice(target, 0, moved);
     onRowsChange(next);
   }
+  const headerDiscountError = errors.Discount ?? errors.Discount_Percentage;
   const rowError = (index: number, field: string) => errors[`[${index}].${field}`];
 
   const subTotal = totals?.Sub_Total ?? null;
   const headerDiscountPreview =
     header.discountMode === "percent"
       ? subTotal !== null
-        ? Math.round(subTotal * (parseNumber(header.discountValue) ?? 0)) / 100
+        ? Math.round(subTotal * (parseNumber(header.discountValue, format) ?? 0)) / 100
         : null
-      : (parseNumber(header.discountValue) ?? 0);
+      : (parseNumber(header.discountValue, format) ?? 0);
 
   return (
     <div className="line-items" data-testid="line-item-editor">
@@ -114,13 +118,13 @@ export function LineItemEditor({
                     invalid={Boolean(rowError(index, "Product_Name"))}
                     onPick={(product) => {
                       const defaults = productLineDefaults(product, {
-                        Quantity: parseNumber(row.quantity) ?? undefined,
+                        Quantity: parseNumber(row.quantity, format) ?? undefined,
                       });
                       patch(index, {
                         product: defaults.Product_Name,
                         description: defaults.Description ?? "",
-                        listPrice: String(defaults.List_Price),
-                        quantity: String(defaults.Quantity),
+                        listPrice: numberText(defaults.List_Price, format),
+                        quantity: numberText(defaults.Quantity, format),
                         taxes: (defaults.Line_Tax ?? []).map((tax) => tax.name),
                       });
                     }}
@@ -166,7 +170,7 @@ export function LineItemEditor({
                   )}
                 </td>
                 <td className="line-items__num line-items__calc">
-                  {formatMoney(computed?.Total ?? null)}
+                  {formatMoney(computed?.Total ?? null, format)}
                 </td>
                 <td className="line-items__num">
                   <DiscountPopup
@@ -195,7 +199,7 @@ export function LineItemEditor({
                   />
                 </td>
                 <td className="line-items__num line-items__calc">
-                  {formatMoney(computed?.Net_Total ?? null)}
+                  {formatMoney(computed?.Net_Total ?? null, format)}
                 </td>
                 <td className="line-items__col-actions">
                   <button
@@ -230,7 +234,7 @@ export function LineItemEditor({
       <dl className="line-items__totals" aria-label="Totals">
         <div>
           <dt>Sub Total {UNIT}</dt>
-          <dd data-total="sub">{formatMoney(subTotal)}</dd>
+          <dd data-total="sub">{formatMoney(subTotal, format)}</dd>
         </div>
         <div>
           <dt>Discount {UNIT}</dt>
@@ -245,6 +249,11 @@ export function LineItemEditor({
                 onHeaderChange({ ...header, discountMode: next.mode, discountValue: next.value })
               }
             />
+            {headerDiscountError && (
+              <p className="line-items__error" role="alert">
+                {headerDiscountError}
+              </p>
+            )}
           </dd>
         </div>
         <div>
@@ -267,15 +276,21 @@ export function LineItemEditor({
               inputMode="decimal"
               className="line-items__input line-items__input--num"
               aria-label="Adjustment"
+              aria-invalid={Boolean(errors.Adjustment) || undefined}
               disabled={disabled}
               value={header.adjustment}
               onChange={(event) => onHeaderChange({ ...header, adjustment: event.target.value })}
             />
+            {errors.Adjustment && (
+              <p className="line-items__error" role="alert">
+                {errors.Adjustment}
+              </p>
+            )}
           </dd>
         </div>
         <div className="line-items__grand">
           <dt>Grand Total {UNIT}</dt>
-          <dd data-total="grand">{formatMoney(totals?.Grand_Total ?? null)}</dd>
+          <dd data-total="grand">{formatMoney(totals?.Grand_Total ?? null, format)}</dd>
         </div>
       </dl>
     </div>

@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
-import { and, count, desc, eq, gte, ilike, inArray, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, lt, lte, sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { RecordData } from "../records";
+import { derivedId } from "../records/derived-id";
 import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
-import { withOrg } from "../tenancy";
+import { getOrganizationTimeZone, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { organizationTimeZone } from "../time-zone";
 import { computeDueAt } from "./delays";
 import {
   type CreateJourneyInput,
@@ -205,6 +206,26 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
     });
     activeJourneysCache.set(ctx.orgId, { fetchedAt: now, journeys: activeJourneys });
     return activeJourneys.filter((j) => j.module === module);
+  }
+  async function hasTransitionRun(
+    ctx: OrgContext,
+    instanceId: string,
+    eventId: string,
+  ): Promise<boolean> {
+    const runs = await withOrg(ctx, (tx) =>
+      tx
+        .select({ id: schema.journeyTransitionRuns.id })
+        .from(schema.journeyTransitionRuns)
+        .where(
+          and(
+            eq(schema.journeyTransitionRuns.organizationId, ctx.orgId),
+            eq(schema.journeyTransitionRuns.instanceId, instanceId),
+            eq(schema.journeyTransitionRuns.eventId, eventId),
+          ),
+        )
+        .limit(1),
+    );
+    return runs.length > 0;
   }
   return {
     async listJourneys(
@@ -931,27 +952,13 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           eq(schema.journeyInstances.journeyId, journeyId),
         ];
 
-        let startDate: Date | null = null;
-        let endDate: Date | null = null;
-
-        if (options?.startDate) {
-          const d = new Date(options.startDate);
-          if (!Number.isNaN(d.getTime())) {
-            startDate = d;
-            instanceConditions.push(gte(schema.journeyInstances.createdAt, startDate));
-          }
-        }
-        if (options?.endDate) {
-          const d = new Date(options.endDate);
-          if (!Number.isNaN(d.getTime())) {
-            if (options.endDate.length === 10) {
-              endDate = new Date(`${options.endDate}T23:59:59.999Z`);
-            } else {
-              endDate = d;
-            }
-            instanceConditions.push(lte(schema.journeyInstances.createdAt, endDate));
-          }
-        }
+        const { from, before } = zonedDayRange(
+          options?.startDate,
+          options?.endDate,
+          ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
+        );
+        if (from) instanceConditions.push(gte(schema.journeyInstances.createdAt, from));
+        if (before) instanceConditions.push(lt(schema.journeyInstances.createdAt, before));
 
         const instances = await tx
           .select()
@@ -969,11 +976,11 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               sql`, `,
             )})`,
           ];
-          if (startDate) {
-            runConditions.push(gte(schema.journeyTransitionRuns.executedAt, startDate));
+          if (from) {
+            runConditions.push(gte(schema.journeyTransitionRuns.executedAt, from));
           }
-          if (endDate) {
-            runConditions.push(lte(schema.journeyTransitionRuns.executedAt, endDate));
+          if (before) {
+            runConditions.push(lt(schema.journeyTransitionRuns.executedAt, before));
           }
 
           transitionRuns = await tx
@@ -1187,13 +1194,13 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
 
     async enterActiveJourneys(
       ctx: OrgContext,
-      input: { module: string; recordId: string; record: RecordData },
+      input: { module: string; recordId: string; record: RecordData; eventId?: string | undefined },
     ): Promise<string[]> {
       const activeJourneys = await getActiveJourneysForModule(ctx, input.module);
       if (activeJourneys.length === 0) return [];
 
       const now = resolvedDeps.now?.() ?? new Date();
-      const timeZone = resolvedDeps.timeZone ?? (await organizationTimeZone(ctx.orgId));
+      const timeZone = resolvedDeps.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
       const recordCreatedTransitions: { instanceId: string; transitionId: string }[] = [];
 
       const instanceIds = await withOrg(ctx, async (tx) => {
@@ -1201,6 +1208,41 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
 
         for (const journey of activeJourneys) {
           if (!journey.activeVersionId) continue;
+
+          // An instance of this very write exists when the event is delivered again after a crash:
+          // only its first transition may be missing, and that one runs at most once.
+          const derived = input.eventId ? derivedId("journey", input.eventId, journey.id) : null;
+          if (derived) {
+            const [entered] = await tx
+              .select()
+              .from(schema.journeyInstances)
+              .where(
+                and(
+                  eq(schema.journeyInstances.organizationId, ctx.orgId),
+                  eq(schema.journeyInstances.id, derived),
+                ),
+              );
+            if (entered) {
+              const [version] = await tx
+                .select()
+                .from(schema.journeyVersions)
+                .where(
+                  and(
+                    eq(schema.journeyVersions.organizationId, ctx.orgId),
+                    eq(schema.journeyVersions.id, entered.versionId),
+                  ),
+                );
+              const missing = ((version?.transitions as JourneyTransition[]) ?? []).find(
+                (t) =>
+                  entered.generation === 1 &&
+                  t.from === entered.currentStateId &&
+                  normalizeTriggerKind(t.trigger) === "record_created",
+              );
+              if (missing)
+                recordCreatedTransitions.push({ instanceId: entered.id, transitionId: missing.id });
+              continue;
+            }
+          }
 
           // Check partial unique index: only 1 active instance per (journey, module, recordId)
           const [existingActive] = await tx
@@ -1243,6 +1285,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           const [newInstance] = await tx
             .insert(schema.journeyInstances)
             .values({
+              ...(derived ? { id: derived } : {}),
               organizationId: ctx.orgId,
               journeyId: journey.id,
               versionId: version.id,
@@ -1370,6 +1413,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           module: event.module,
           recordId: event.record.id,
           record: event.record,
+          eventId: event.eventId,
         });
       } else if (event.kind === "edit") {
         const activeJourneys = await getActiveJourneysForModule(ctx, event.module);
@@ -1390,6 +1434,9 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
         });
 
         for (const inst of activeInstances) {
+          const eventId = `update_${inst.id}_${event.eventId ?? randomUUID()}`;
+          // Delivered again after a crash: the move this write caused is already made.
+          if (await hasTransitionRun(ctx, inst.id, eventId)) continue;
           const version = await withOrg(ctx, async (tx) => {
             const [v] = await tx
               .select()
@@ -1412,7 +1459,6 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           );
 
           for (const t of matchingTransitions) {
-            const eventId = `update_${inst.id}_${Date.now()}_${randomUUID().slice(0, 8)}`;
             const res = await executeJourneyTransition(ctx, {
               instanceId: inst.id,
               transitionId: t.id,

@@ -10,12 +10,16 @@ import {
   createInvitation,
   createOrganization,
   getInvitationPreview,
+  getOrganizationTimeZone,
+  getUserTimeZone,
   listInvitations,
   listMembers,
   listOrganizationsForUser,
   removeMember,
   requireOrgContext,
   revokeInvitation,
+  setOrganizationTimeZone,
+  setUserTimeZone,
   withOrg,
 } from "./index";
 
@@ -334,5 +338,32 @@ describe("invitations and isolation", () => {
     expect((await listMembers(ctx)).filter((row) => row.userId === invitee.user.id)).toHaveLength(
       1,
     );
+  });
+});
+
+describe("time zones", () => {
+  it("starts in Istanbul, follows the organization setting and lets a person override it", async () => {
+    const { ctx, org } = await createTestOrganization();
+    const member = await addTestMember(ctx, "member");
+    const zoneOf = async () => (await requireOrgContext(member.headers, org.slug)).timeZone;
+    expect(await getOrganizationTimeZone(ctx.orgId)).toBe("Europe/Istanbul");
+    expect(await zoneOf()).toBe("Europe/Istanbul");
+    await setOrganizationTimeZone(ctx, { timeZone: "America/New_York" });
+    expect(await zoneOf()).toBe("America/New_York");
+    await setUserTimeZone(member.user.id, "Asia/Tokyo");
+    expect(await getUserTimeZone(member.user.id)).toBe("Asia/Tokyo");
+    expect(await zoneOf()).toBe("Asia/Tokyo");
+    expect(await getOrganizationTimeZone(ctx.orgId)).toBe("America/New_York");
+    await setUserTimeZone(member.user.id, null);
+    expect(await zoneOf()).toBe("America/New_York");
+
+    await expect(setOrganizationTimeZone(ctx, { timeZone: "Mars/Base" })).rejects.toMatchObject({
+      fieldErrors: { timeZone: expect.any(Array) },
+    });
+    const memberCtx = await requireOrgContext(member.headers, org.slug);
+    await expect(setOrganizationTimeZone(memberCtx, { timeZone: "UTC" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(await getOrganizationTimeZone(ctx.orgId)).toBe("America/New_York");
   });
 });
