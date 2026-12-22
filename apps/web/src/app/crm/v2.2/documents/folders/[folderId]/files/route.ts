@@ -1,3 +1,4 @@
+import { DOCUMENT_MAX_BYTES } from "@crm/core/documents";
 import { ValidationError } from "@crm/core/errors";
 import { apiRoute } from "@/lib/api/server";
 import { getDocumentStore } from "@/server/documents/service";
@@ -14,7 +15,7 @@ export const POST = apiRoute<{ folderId: string }>(
     const upload = readUpload(request);
     return {
       data: [
-        await acceptUpload(() =>
+        await acceptUpload(DOCUMENT_MAX_BYTES, () =>
           getDocumentStore(ctx).uploadFile(params.folderId, upload, onConflict),
         ),
       ],

@@ -109,6 +109,10 @@ export async function storeContentBlob<T>(
   upload: BlobUpload,
   commit: (tx: Transaction, blob: StoredBlob) => Promise<T>,
 ): Promise<T> {
+  // A body that says it is too large is refused before any of it is stored.
+  if (upload.expectedBytes !== undefined && upload.expectedBytes > upload.maxBytes) {
+    throw new FilePolicyError("too_large", "File exceeds the size limit");
+  }
   await sweep(ctx, blobs);
   const id = randomUUID();
   const key = { orgId: ctx.orgId, attachmentId: id };

@@ -29,18 +29,20 @@ export function readUpload(request: Request): StreamedUpload {
 }
 
 const POLICY_MESSAGES = {
-  too_large: "The file is too large.",
   type_not_allowed: "This file type is not allowed.",
   malformed: "The file is empty, damaged, or its content does not match its type.",
 } as const;
 
 /** Turns a refused file into an answer the person can act on. */
-export async function acceptUpload<T>(work: () => Promise<T>): Promise<T> {
+export async function acceptUpload<T>(maxBytes: number, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
     if (!(error instanceof FilePolicyError)) throw error;
-    const message = POLICY_MESSAGES[error.code];
+    const message =
+      error.code === "too_large"
+        ? `The file is larger than ${Math.floor(maxBytes / 1_000_000)} MB.`
+        : POLICY_MESSAGES[error.code];
     throw new ValidationError(
       { file: [message] },
       message,

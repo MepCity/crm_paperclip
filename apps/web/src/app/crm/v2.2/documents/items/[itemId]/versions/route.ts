@@ -1,3 +1,4 @@
+import { DOCUMENT_MAX_BYTES } from "@crm/core/documents";
 import { apiRoute } from "@/lib/api/server";
 import { getDocumentStore } from "@/server/documents/service";
 import { acceptUpload, readUpload } from "@/server/upload";
@@ -13,7 +14,11 @@ export const POST = apiRoute<{ itemId: string }>(
   async ({ ctx, params, request }) => {
     const upload = readUpload(request);
     return {
-      data: [await acceptUpload(() => getDocumentStore(ctx).uploadVersion(params.itemId, upload))],
+      data: [
+        await acceptUpload(DOCUMENT_MAX_BYTES, () =>
+          getDocumentStore(ctx).uploadVersion(params.itemId, upload),
+        ),
+      ],
     };
   },
   { permission: { feature: "documents", action: "view" } },

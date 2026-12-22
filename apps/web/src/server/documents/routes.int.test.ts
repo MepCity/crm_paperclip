@@ -57,6 +57,8 @@ type Options = {
   json?: unknown;
   file?: { name: string; body: string; type?: string };
   form?: FormData;
+  /** Raw upload body with its declared length. */
+  upload?: { body: ReadableStream<Uint8Array>; length?: number };
   origin?: string;
 };
 
@@ -78,6 +80,11 @@ async function call(
     headers.set("X-File-Name", encodeURIComponent(options.file.name));
     if (options.file.type) headers.set("Content-Type", options.file.type);
     body = new Blob([options.file.body]).stream();
+  }
+  if (options.upload) {
+    headers.set("X-File-Name", "big.pdf");
+    if (options.upload.length) headers.set("Content-Length", String(options.upload.length));
+    body = options.upload.body;
   }
   return (await route[method](
     new Request(`${origin}/crm/v2.2/x${options.query ?? ""}`, {
@@ -284,4 +291,40 @@ describe("documents routes", () => {
     expect(await list(admin(), "my")).toEqual([]);
     expect((await list(member, "my")).map((i) => i.name)).toEqual(["Leads"]);
   });
+});
+
+it("refuses a file over 100 MB with a clear message, before reading it when its size is known", async () => {
+  const folderId = await newFolder(admin(), "Limit");
+  const chunk = new Uint8Array(1_000_000);
+  chunk.set(new TextEncoder().encode(PDF));
+  let sent = 0;
+  const endless = () =>
+    new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          sent += 1;
+          controller.enqueue(chunk);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+  const send = (length?: number) =>
+    call(
+      admin(),
+      "POST",
+      "documents/folders/[folderId]/files",
+      { folderId },
+      {
+        upload: { body: endless(), length },
+      },
+    );
+  const declared = await send(100_000_001);
+  expect(declared.status).toBe(400);
+  expect(JSON.stringify(await declared.json())).toContain("The file is larger than 100 MB.");
+  expect(sent).toBe(0);
+  const undeclared = await send();
+  expect(undeclared.status).toBe(400);
+  expect(JSON.stringify(await undeclared.json())).toContain("The file is larger than 100 MB.");
+  // One piece past the limit, then it stops.
+  expect(sent).toBe(101);
 });
