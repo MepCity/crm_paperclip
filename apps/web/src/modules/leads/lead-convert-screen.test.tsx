@@ -81,7 +81,7 @@ describe("LeadConvertScreen", () => {
     const amount = screen.getByRole("textbox", { name: /Amount/ });
     const closing = screen.getByRole("textbox", { name: /Closing Date/ });
     await user.type(amount, "1.23.4");
-    await user.type(closing, "31.02.2026");
+    await user.type(closing, "31.12.0006");
     await user.click(screen.getByRole("button", { name: "Convert" }));
     expect(await screen.findByText("Please enter a valid Amount.")).toBeTruthy();
     expect(screen.getByText("Please enter a valid Closing Date.")).toBeTruthy();

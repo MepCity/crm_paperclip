@@ -146,7 +146,7 @@ type DateFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
    * the field has no day.
    */
   value: string;
-  onModelChange: (value: FieldValue) => void;
+  onModelChange: (value: string | null) => void;
 };
 
 /**

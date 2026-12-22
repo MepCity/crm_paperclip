@@ -98,6 +98,27 @@ export function startOfZonedDay(date: string, timeZone: string): number {
   return wallClockToInstant(day, timeZone);
 }
 
+/** Years a record date may fall in; anything outside is a typing mistake such as `0006`. */
+export const MIN_RECORD_YEAR = 1900;
+export const MAX_RECORD_YEAR = 2100;
+
+/** True for a real `YYYY-MM-DD` day in a year a record may carry. */
+export function isRecordDay(value: unknown): value is string {
+  if (typeof value !== "string" || dayToUtc(value) === null) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= MIN_RECORD_YEAR && year <= MAX_RECORD_YEAR;
+}
+
+/** True for a UTC ISO instant on a real day in a year a record may carry. */
+export function isRecordInstant(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    isRecordDay(value.slice(0, 10))
+  );
+}
+
 /** A day as UTC midnight, or null when it is not a real day. */
 function dayToUtc(date: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;

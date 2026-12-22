@@ -1,3 +1,4 @@
+import { isRecordInstant } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { normalizeFormValue, textValue } from "./form-model";
@@ -59,7 +60,7 @@ function validateField(
   }
 
   if (field.dataType === "datetime") {
-    if (typeof normalized !== "string" || !Number.isFinite(Date.parse(normalized)))
+    if (typeof normalized !== "string" || !isRecordInstant(normalized))
       return validationFormatMessage(label);
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate } from "@crm/core/format";
+import { formatDate, startOfZonedDay, zonedDay } from "@crm/core/format";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -104,9 +104,9 @@ export function AdvancedSearchDialog({
 
       let after: string | undefined;
       if (dateRange === "today") {
-        const d = new Date();
-        d.setHours(0, 0, 0, 0);
-        after = d.toISOString();
+        after = new Date(
+          startOfZonedDay(zonedDay(new Date(), orgFormat.timeZone), orgFormat.timeZone),
+        ).toISOString();
       } else if (dateRange === "7days") {
         const d = new Date(Date.now() - 7 * 86400 * 1000);
         after = d.toISOString();

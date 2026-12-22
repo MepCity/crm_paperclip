@@ -1,4 +1,5 @@
 import { type FieldErrors, ValidationError } from "../../errors";
+import { isRecordDay, isRecordInstant } from "../../format";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -24,9 +25,7 @@ function valueLength(value: FieldValue): number | undefined {
     : Math.max(decimalPosition, integer.length + fraction.length);
 }
 export function isValidDateOnly(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return isRecordDay(value);
 }
 
 export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): boolean {
@@ -47,11 +46,7 @@ export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): bo
     case "date":
       return typeof value === "string" && isValidDateOnly(value);
     case "datetime":
-      return (
-        typeof value === "string" &&
-        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) &&
-        Number.isFinite(Date.parse(value))
-      );
+      return isRecordInstant(value);
     case "bigint":
       return typeof value === "string" && /^-?\d+$/.test(value);
     case "lookup":

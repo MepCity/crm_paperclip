@@ -9,6 +9,8 @@ import { ConflictError, ValidationError } from "../errors";
 import {
   DOTTED_DAY_FIRST_FORMAT,
   formatOptionsFromOrganization,
+  isRecordDay,
+  isRecordInstant,
   parseNumberInput,
   zonedDateTimeToInstant,
   zonedDay,
@@ -346,9 +348,10 @@ function submittedNumber(value: unknown, maximumFractionDigits?: number): number
 /** An exact UTC instant, or the clock of a date-time input read in the organization's zone. */
 function submittedInstant(value: string, timeZone: string): string | null {
   if (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value))
-    return Number.isFinite(Date.parse(value)) ? value : null;
+    return isRecordInstant(value) ? value : null;
   const clock = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d)?$/.exec(value);
   if (!clock) return null;
+  if (!isRecordDay(clock[1])) return null;
   return zonedDateTimeToInstant(clock[1] ?? "", clock[2] ?? "", timeZone)?.toISOString() ?? null;
 }
 

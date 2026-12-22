@@ -106,7 +106,7 @@ leaf/group body on `bulk` and `actions/count`; `field` carries `api_name` and
   numeric ranges carry exactly `[lower, upper]`, inclusive at both ends.
 - Text-family comparisons ignore case. Empty means null or empty string; negative
   text/picklist/owner comparisons match empties. Empty numbers match only `!=`
-  among numeric operators, not `not between`. Calendar periods use UTC, weeks
+  among numeric operators, not `not between`. Calendar periods use the reader's time zone (their own setting, else the organization's), weeks
   begin Monday, and intervals include their start and exclude the next start.
 
 The observed comparators `equal`, `contains`, `not_contains`, `less_equal`, tokens

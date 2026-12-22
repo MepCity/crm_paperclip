@@ -10,6 +10,7 @@ import {
   importRows,
   matchFields,
   normalizeHeader,
+  parseSourceDay,
   parseSourceTime,
   validateMapping,
   writable,
@@ -873,5 +874,20 @@ describe("source timestamps", () => {
       if (previous === undefined) delete process.env.TZ;
       else process.env.TZ = previous;
     }
+  });
+});
+
+describe("source days", () => {
+  it.each([
+    ["31.12.2026", "2026-12-31"],
+    ["2026-12-31", "2026-12-31"],
+    ["31.12.2026 23:30", "2026-12-31"],
+    ["2026-12-31T22:30:00Z", "2027-01-01"],
+    ["31.12.26", null],
+    ["31.12.0006", null],
+    ["0006-12-31", null],
+    ["31.02.2026", null],
+  ])("reads %s as %s", (raw, expected) => {
+    expect(parseSourceDay(raw, "Europe/Istanbul")).toBe(expected);
   });
 });

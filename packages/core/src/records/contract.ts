@@ -161,7 +161,7 @@ export type Comparator =
 /** Interim age/due and relative panel units (UTC calendar rules). */
 export type CriteriaUnit = "days" | "weeks" | "months";
 
-/** Interim UTC calendar periods; TODAY retains its existing standalone token. */
+/** Calendar periods in the reader's time zone; TODAY retains its existing standalone token. */
 export type CriteriaPeriod =
   | "TOMORROW"
   | "YESTERDAY"

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { adminPermitted } from "../access-gate";
 import type { AssignmentRule, ReadResult } from "../automation/types";
+import { isRecordDay } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import type {
@@ -58,12 +59,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.success ? result.data : reject("validation");
 }
 function isCalendarDay(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    Number.isFinite(Date.parse(value)) &&
-    new Date(value).toISOString().slice(0, 10) === value
-  );
+  return isRecordDay(value);
 }
 
 /** Bounded scalar criteria subset. Reject unsupported operators and malformed typed values. */

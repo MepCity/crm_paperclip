@@ -2,9 +2,11 @@ import { AppError, isAppError, NotFoundError, ValidationError } from "../errors"
 import {
   DEFAULT_ORGANIZATION_TIME_ZONE,
   type FormatOptions,
+  isRecordDay,
   isValidTimeZone,
   parseNumberInput,
   wallClockToInstant,
+  zonedDay,
 } from "../format";
 import type {
   FieldDefinition,
@@ -125,7 +127,8 @@ export function parseSourceTime(
     date.getUTCDate() !== d ||
     h > 23 ||
     mi > 59 ||
-    sec > 59
+    sec > 59 ||
+    !isRecordDay(date.toISOString().slice(0, 10))
   )
     return null;
   if (!parts.zone) {
@@ -138,6 +141,17 @@ export function parseSourceTime(
     date.setTime(date.getTime() - (offset[1] === "-" ? -minutes : minutes) * 60_000);
   }
   return date.toISOString();
+}
+
+/** Reads a source day; a full timestamp gives the day it falls on in `timeZone`. */
+export function parseSourceDay(
+  raw: string,
+  timeZone: string = DEFAULT_ORGANIZATION_TIME_ZONE,
+): string | null {
+  const zoned = /\d:\d{2}.*(Z|[+-]\d{2}(:?\d{2})?)$/i.test(raw.trim());
+  const instant = parseSourceTime(raw, zoned ? timeZone : "UTC");
+  if (!instant) return null;
+  return zoned ? zonedDay(new Date(instant), timeZone) : instant.slice(0, 10);
 }
 
 /**
@@ -310,6 +324,11 @@ async function convert(
     const instant = parseSourceTime(raw, timeZone);
     if (!instant) throw new RowError("invalid_value", field.apiName);
     return instant;
+  }
+  if (field.dataType === "date") {
+    const day = parseSourceDay(raw, timeZone);
+    if (!day) throw new RowError("invalid_value", field.apiName);
+    return day;
   }
   if (["integer", "double", "currency"].includes(field.dataType)) {
     const parsed = parseNumberInput(raw, numberFormat);
