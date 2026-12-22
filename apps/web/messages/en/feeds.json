@@ -46,5 +46,6 @@
   "bellReminder": "Reminder: {title}",
   "bellReminderNoTitle": "Reminder",
   "bellEmailNotSent": "The email was not sent: no mail account is connected",
-  "bellJourney": "A journey sent you a notification"
+  "bellJourney": "Journey: {title}",
+  "bellJourneyNoTitle": "A journey sent you a notification"
 }

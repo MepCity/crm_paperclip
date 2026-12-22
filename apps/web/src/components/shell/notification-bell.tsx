@@ -24,6 +24,14 @@ const KIND_KEYS = {
   activity_reminder: "feeds.bellReminder",
 } as const;
 
+/** Kinds whose text quotes the subject, when the subject has nothing to quote. */
+const UNTITLED_KEYS: Partial<
+  Record<string, "feeds.bellJourneyNoTitle" | "feeds.bellReminderNoTitle">
+> = {
+  journey_notification: "feeds.bellJourneyNoTitle",
+  activity_reminder: "feeds.bellReminderNoTitle",
+};
+
 function targetHref(orgSlug: string, item: NotificationItem): string | null {
   const { recordModule, recordId } = item.subject;
   if (typeof recordModule === "string" && typeof recordId === "string")
@@ -114,12 +122,12 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
             {items.map((item) => {
               const known = item.kind in KIND_KEYS;
               const href = targetHref(orgSlug, item);
-              const title = typeof item.subject.title === "string" ? item.subject.title : "";
               const kind = item.kind as keyof typeof KIND_KEYS;
+              const title = item.subject[kind === "journey_notification" ? "message" : "title"];
               const key = known
-                ? kind === "activity_reminder" && !title
-                  ? "feeds.bellReminderNoTitle"
-                  : KIND_KEYS[kind]
+                ? title
+                  ? KIND_KEYS[kind]
+                  : (UNTITLED_KEYS[kind] ?? KIND_KEYS[kind])
                 : null;
               const startsAt = item.subject.startsAt;
               return (
@@ -129,7 +137,12 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                     onClick={() => void open(item)}
                     className={`w-full rounded-md px-2 py-2 text-left text-md hover:bg-surface-hover ${item.readAt ? "text-text-muted" : "font-semibold text-text"}`}
                   >
-                    {key ? t(key, { actor: item.actor?.name ?? "", title }) : item.kind}
+                    {key
+                      ? t(key, {
+                          actor: item.actor?.name ?? "",
+                          title: typeof title === "string" ? title : "",
+                        })
+                      : item.kind}
                     {typeof startsAt === "string" ? (
                       <span className="block text-sm font-normal text-text-muted">
                         {/^\d{4}-\d{2}-\d{2}$/.test(startsAt)

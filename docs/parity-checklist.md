@@ -820,8 +820,12 @@ hour later and Host the signed-in user; All day hides the time entries and store
 UTC midnight; no provider choice (Online adds no field), Location is always shown;
 Participants Add opens the existing record picker for Contacts or Leads, at most 50, rows can
 be removed, no invitation is sent; Reminder and Participants Reminder are selects (At start,
-5/10/15/30 minutes, 1/2 hours, 1/2 days before) that only store the value; Repeat is drawn
-in place as a `laterModule="P3"` toggle (open question for the board); Save opens the record,
+5/10/15/30 minutes, 1/2 hours, 1/2 days before). The host's reminder arrives as an in-app
+notification at its time; an email reminder says that no email was sent while no mail account is
+connected. Participants Reminder reaches
+participants who are members in the app; contacts and leads are reached by email only. Repeat is set on create and makes the
+next occurrences as records; edit and delete ask "only this one" or "this and the later ones".
+Save opens the record,
 Cancel creates nothing. The record's Participants Add opens the same picker and writes the
 list. Provider and the audit, check-in and tag fields are not drawn.
 

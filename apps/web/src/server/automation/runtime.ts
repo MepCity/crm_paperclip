@@ -129,5 +129,8 @@ export function startAutomation(): Runtime {
     },
   };
   shared[runtimeKey] = runtime;
+  // The server exits by itself; work that does not finish in time runs again after its lease.
+  for (const signal of ["SIGTERM", "SIGINT"] as const)
+    process.once(signal, () => void runtime.stop().catch(() => {}));
   return runtime;
 }

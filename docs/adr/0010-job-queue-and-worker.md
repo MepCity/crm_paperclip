@@ -4,7 +4,7 @@
 - Date: 2026-10-22
 - Issue: MEP-1038; umbrella: MEP-1036
 - Decision owners: Platform Lead and CTO, after independent QA review
-- Scope: design only; no code, migration, role grant or provider access
+- Scope: design; see "Implementation" at the end for what runs today
 - Dependencies: ADR 0001, ADR 0009 Topic 9 / Q2 / Q10; ADR 0002 §5
   (Proposed, absent from this checkout; physical persistence remains deferred)
 
@@ -271,3 +271,27 @@ tenant isolation; it is a new decision if it changes the contract.
 Acceptance of the direction does not answer Q2 or approve DDL. Independent QA,
 Platform Lead and CTO review apply to this high-tier ADR; implementation remains
 separate and the ADR stays Proposed until an explicit architectural decision.
+
+## Implementation
+
+The job table is live (migration `0022_jobs.sql`, adapter `packages/core/src/jobs/postgres.ts`).
+It carries cadence steps, journey delays and deadlines, activity reminders and repeating
+activities. Differences from the proposal above:
+
+- **Placement.** The worker runs inside the web server process, started by
+  `apps/web/src/instrumentation.ts` for `pnpm dev` and for the production start alike.
+  [ADR 0020](0020-durable-record-store.md) allows one process to write records, and every job
+  writes records. `CRM_AUTOMATION=off` starts a server without it. `apps/worker` keeps the
+  bootstrap for a later separate process.
+- **Role.** There is no `crm_worker` login yet. `crm_app` enqueues under row level security and
+  claims only through `SECURITY DEFINER` functions; the organization comes from the claimed row.
+- **Delivery.** A job is enqueued in the transaction that decides it is due. Jobs run at least
+  once: lease 60 s, renewed every 20 s, five attempts with backoff. Each handler makes its effect
+  happen once, with an idempotency key on the record write and a run row for the step.
+- **Recovery.** After a crash the lease expires and the job runs again; the record written before
+  the crash is found by its key, not created twice.
+- **Failures.** A job without attempts left is marked failed, the cadence enrollment or journey
+  action shows it, and administrators see it under Settings › Scheduled work.
+- **Mail.** Nothing is sent without a connected mail account. The step or reminder is recorded as
+  not sent, with the reason.
+- **Days.** Due dates, reminders and repeats use the organization's time zone.
