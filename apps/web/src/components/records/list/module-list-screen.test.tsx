@@ -35,6 +35,7 @@ const navigation = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   useRouter: () => navigation,
   useSearchParams: () => navigation.params,
 }));

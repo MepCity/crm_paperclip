@@ -14,7 +14,7 @@ marker alone is a client component. Do not duplicate the title in content.
 `not-found-message.tsx` is the one body sentence every in-shell not-found screen shows: the
 organization route fallback, the module list fallback and the record fallback. Each screen keeps
 its own wrapper, `PageTitle` and controls, and renders `<NotFoundMessage />` for the copy instead
-of retyping it.
+of retyping it. When the address names a module, it also links to that module's list.
 
 For our settings screens, add `<PageHeader description="…" actions={…} />` above
 the content. Both slots are optional. Module screens follow their own toolbar spec.
