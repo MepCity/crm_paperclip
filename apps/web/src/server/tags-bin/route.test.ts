@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NotFoundError } from "@crm/core/errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import type { OrgContext } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -355,7 +356,9 @@ it("requires explicit destructive selection/confirmation; malformed filters neve
 it("searches the authorized bin before paging and validates supported criteria", async () => {
   const another = await records.create("Leads", { Last_Name: "Other", Company: "Fixture" });
   await records.delete("Leads", [another.id]);
-  const date = (await records.recycleBin.list()).entries[0]?.deletedAt.slice(0, 10);
+  const deletedAt = (await records.recycleBin.list()).entries[0]?.deletedAt ?? "";
+  // The filter names a day of the organization, which is not the UTC day around midnight.
+  const date = zonedDay(new Date(deletedAt), DEFAULT_ORGANIZATION_TIME_ZONE);
   const response = await call(bin, "GET", {
     query: `&per_page=1&name=Reco&deleted_by=admin&deleted_by_contains=ADM&deleted_date=${date}`,
   });
