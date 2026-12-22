@@ -66,12 +66,18 @@ export function useModuleProjection(module: ModuleApiName, options?: { enabled?:
   });
 }
 
+/** How long a loaded view list counts as fresh for screen parts mounting after it. */
+const VIEWS_FRESH_MS = 10_000;
+
 export function useViews(module: ModuleApiName, options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   return useQuery({
     queryKey: apiKeys.views(orgSlug, module),
     queryFn: () => service.listViewSummaries(module),
+    // Screen parts that mount one after another read the same list; every view change here
+    // invalidates it, so a fresh answer is not asked for again on each mount.
+    staleTime: VIEWS_FRESH_MS,
     enabled: options?.enabled ?? true,
   });
 }
