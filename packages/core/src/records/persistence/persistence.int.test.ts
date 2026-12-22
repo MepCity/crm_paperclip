@@ -30,7 +30,6 @@ const initialize = vi.fn();
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
-  await admin.query("alter role crm_app password 'test-runtime'");
   // Refuses any row holding the marker, like a failing disk would refuse a commit.
   await admin.query(`create function refuse_marker() returns trigger language plpgsql as $$
     begin

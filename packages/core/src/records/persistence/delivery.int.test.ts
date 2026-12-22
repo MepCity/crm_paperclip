@@ -30,7 +30,6 @@ let log: { mockRestore(): void };
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
-  await admin.query("alter role crm_app password 'test-runtime'");
   // Fails like an outage while a request for this label is stored.
   await admin.query(`create function refuse_request() returns trigger language plpgsql as $$
     begin

@@ -227,6 +227,15 @@ describe("transfer error codes", () => {
 });
 
 describe("approval lock error", () => {
+  it("tells a lost write race apart from a duplicate value", async () => {
+    const { RecordsChangedError } = await import("@crm/core/errors");
+    const encoded = encodeError(new RecordsChangedError());
+    expect(encoded.status).toBe(409);
+    expect(encoded.body.code).toBe("records_changed");
+    const decoded = decodeError(encoded.status, encoded.body);
+    expect((decoded as { code?: string }).code).toBe("records_changed");
+  });
+
   it("is a 409 with its own wire code and round-trips", async () => {
     const { RecordLockedForApprovalError } = await import("@crm/core/errors");
     const encoded = encodeError(new RecordLockedForApprovalError());
