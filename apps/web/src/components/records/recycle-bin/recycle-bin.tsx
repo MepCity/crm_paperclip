@@ -52,6 +52,12 @@ export function RecycleBin({
   const t = useUiTranslations();
   const metadata = useMetadataDisplayAdapter();
   const titleId = useId();
+  const rowId = useId();
+  // The row checkbox is named "Select <name>" from the visible name cell, so the name appears once
+  // in the row; only the words around it are hidden text.
+  const [selectBefore = "", selectAfter = ""] = t("records.list.selectRow", {
+    text: "\u0000",
+  }).split("\u0000");
   const [searchOpen, setSearchOpen] = useState(
     Boolean(
       search &&
@@ -186,8 +192,25 @@ export function RecycleBin({
             {rows.map((row) => (
               <tr key={row.id} className="border-b border-row-separator">
                 <td className="px-2 py-3">
+                  {selectBefore.trim() && (
+                    <span id={`${rowId}-${row.id}-before`} hidden>
+                      {selectBefore.trim()}
+                    </span>
+                  )}
+                  {selectAfter.trim() && (
+                    <span id={`${rowId}-${row.id}-after`} hidden>
+                      {selectAfter.trim()}
+                    </span>
+                  )}
                   <Checkbox
-                    label={t("records.list.selectRow", { text: row.name })}
+                    label=""
+                    aria-labelledby={[
+                      selectBefore.trim() && `${rowId}-${row.id}-before`,
+                      `${rowId}-${row.id}-name`,
+                      selectAfter.trim() && `${rowId}-${row.id}-after`,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     isDisabled={busy}
                     hideLabel
                     isSelected={selection.has(row.id)}
@@ -203,7 +226,9 @@ export function RecycleBin({
                     }
                   />
                 </td>
-                <td className="px-3 py-3">{row.name}</td>
+                <td id={`${rowId}-${row.id}-name`} className="px-3 py-3">
+                  {row.name}
+                </td>
                 <td className="px-3 py-3">
                   {row.type === "Notes"
                     ? t("metadata.relatedLists.notes")
