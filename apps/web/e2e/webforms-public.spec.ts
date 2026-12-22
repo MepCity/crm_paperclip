@@ -235,13 +235,19 @@ test.describe("webforms public routes and ingestion", () => {
     expect(keyRes.ok(), await keyRes.text()).toBe(true);
     const { publicKey } = await keyRes.json();
 
-    // Make 121 GET requests to exceed render limit (limit = 120/min)
-    for (let i = 0; i < 121; i++) {
-      await page.request.get(`/f/${publicKey}`);
+    // The limit is 120 per clock minute. The minute can turn while the requests run, which starts
+    // the count again, so exceed it until the page itself is opened inside a full minute.
+    let response: Awaited<ReturnType<typeof page.goto>> = null;
+    for (let round = 0; round < 3 && response?.status() !== 429; round++) {
+      let limited = false;
+      for (let i = 0; i < 242 && !limited; i++) {
+        const status = (await page.request.get(`/f/${publicKey}`)).status();
+        if (round === 0 && i < 100) expect(status).toBe(200);
+        limited = status === 429;
+      }
+      expect(limited).toBe(true);
+      response = await page.goto(`/f/${publicKey}`);
     }
-
-    // Now visiting the page returns 429 Too Many Requests HTML
-    const response = await page.goto(`/f/${publicKey}`);
     ignoreFailedResponses(pageErrors, [429]);
     expect(response?.status()).toBe(429);
     await expect(page.getByRole("heading", { name: "Too Many Requests" })).toBeVisible();
