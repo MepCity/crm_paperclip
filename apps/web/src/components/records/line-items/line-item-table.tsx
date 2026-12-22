@@ -82,15 +82,15 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
         </div>
         <div>
           <dt>
-            {t("records.print.discount")} {UNIT}
-          </dt>
-          <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
-        </div>
-        <div>
-          <dt>
             {t("records.print.tax")} {UNIT}
           </dt>
           <dd data-total="tax">{formatMoney(num(totals.Tax) ?? 0, format)}</dd>
+        </div>
+        <div>
+          <dt>
+            {t("records.print.discount")} {UNIT}
+          </dt>
+          <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
         </div>
         <div>
           <dt>

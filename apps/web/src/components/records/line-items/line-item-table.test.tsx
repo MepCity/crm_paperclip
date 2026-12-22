@@ -62,6 +62,33 @@ describe("line item views", () => {
     expect(cells).not.toContain("1.234,565");
   });
 
+  it("lists the totals as Sub Total, Tax, Discount, Adjustment, Grand Total", () => {
+    const order = () =>
+      [...document.querySelectorAll(".line-items__totals dt")].map((term) =>
+        term.textContent?.replace(/\s*\(TL\)$/, ""),
+      );
+    const expected = ["Sub Total", "Tax", "Discount", "Adjustment", "Grand Total"];
+    render(
+      <FormatProvider format={DOTTED}>
+        <LineItemTable title="Quoted Items" items={[]} totals={{}} />
+      </FormatProvider>,
+    );
+    expect(order()).toEqual(expected);
+    cleanup();
+    render(
+      <FormatProvider format={DOTTED}>
+        <LineItemEditor
+          title="Quoted Items"
+          rows={[emptyRow()]}
+          header={EMPTY_HEADER}
+          onRowsChange={() => {}}
+          onHeaderChange={() => {}}
+        />
+      </FormatProvider>,
+    );
+    expect(order()).toEqual(expected);
+  });
+
   it("editor adds and removes rows and shows live grand total", () => {
     const calls: unknown[] = [];
     const row = {
