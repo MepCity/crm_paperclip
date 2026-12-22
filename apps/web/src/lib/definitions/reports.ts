@@ -21,6 +21,7 @@ import {
   type ReportRunOptions,
   type ReportViewer,
 } from "@/modules/reports/record-port";
+import { reportSchedules } from "@/server/reports/schedules";
 import { definitionPorts } from "./ports";
 
 export interface ReportAccess extends ReportViewer {
@@ -55,7 +56,11 @@ export async function listReportItems(ctx: OrgContext): Promise<ReportListItem[]
     userNameMap(ctx),
     reportAccess(ctx),
   ]);
-  return listItems(saved, deleted, states, names, access, access.canViewModule);
+  const items = listItems(saved, deleted, states, names, access, access.canViewModule);
+  const scheduled = await reportSchedules.scheduledIds(ctx).catch(() => new Set<string>());
+  return scheduled.size
+    ? items.map((item) => (scheduled.has(item.id) ? { ...item, scheduled: true } : item))
+    : items;
 }
 
 /** Modules a report over `module` can add, as far as this person may open them. */

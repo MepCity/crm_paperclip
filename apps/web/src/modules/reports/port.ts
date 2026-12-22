@@ -18,6 +18,8 @@ export interface ReportListItem {
   /** Edit, delete or restore. */
   canManage: boolean;
   canClone: boolean;
+  /** Has a schedule (the "Scheduled" folder). */
+  scheduled?: boolean;
 }
 
 export interface ReportColumn {

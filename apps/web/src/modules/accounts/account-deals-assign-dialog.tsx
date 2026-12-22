@@ -33,7 +33,7 @@ function assignTexts<M extends "Cases" | "Quotes" | "Invoices">(module: M) {
   const base = `crm.accounts.assign${module}` as const;
   return {
     assign: {
-      title: `${base}.title`,
+      heading: `${base}.title`,
       loading: `${base}.loading`,
       loadError: `${base}.loadError`,
       empty: `${base}.empty`,
@@ -45,7 +45,7 @@ function assignTexts<M extends "Cases" | "Quotes" | "Invoices">(module: M) {
 const TEXTS = {
   Deals: {
     assign: {
-      title: "crm.accounts.assignDeals.title",
+      heading: "crm.accounts.assignDeals.title",
       loading: "crm.accounts.assignDeals.loading",
       loadError: "crm.accounts.assignDeals.loadError",
       empty: "crm.accounts.assignDeals.empty",
@@ -58,7 +58,7 @@ const TEXTS = {
   Invoices: assignTexts("Invoices"),
   Contacts: {
     assign: {
-      title: "crm.accounts.assignContacts.title",
+      heading: "crm.accounts.assignContacts.title",
       loading: "crm.accounts.assignContacts.loading",
       loadError: "crm.accounts.assignContacts.loadError",
       empty: "crm.accounts.assignContacts.empty",
@@ -66,7 +66,7 @@ const TEXTS = {
       action: "records.chrome.assign",
     },
     unlink: {
-      title: "crm.accounts.editContacts.title",
+      heading: "crm.accounts.editContacts.title",
       loading: "crm.accounts.editContacts.loading",
       loadError: "crm.accounts.editContacts.loadError",
       empty: "crm.accounts.editContacts.empty",
@@ -171,7 +171,7 @@ export function AccountDealsAssignDialog({
       <Modal className="contact-hierarchy-panel outline-none">
         <AriaDialog aria-labelledby={titleId} className="outline-none">
           <Heading slot="title" id={titleId} className="pb-3 text-lg font-bold text-text-strong">
-            {t(texts.title)}
+            {t(texts.heading)}
           </Heading>
           {unlink ? (
             <p className="pb-3 text-md text-text-muted">{t("crm.accounts.editContacts.hint")}</p>

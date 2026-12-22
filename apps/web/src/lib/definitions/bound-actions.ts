@@ -12,6 +12,7 @@ import {
   runReport,
   saveReport,
 } from "./actions";
+import { getReportSchedule, removeReportSchedule, saveReportSchedule } from "./schedule-actions";
 
 /** Server actions bound to one organization, ready to hand to a client screen. */
 export const reportItemActions = (orgSlug: string): ReportItemActions => ({
@@ -23,6 +24,9 @@ export const reportItemActions = (orgSlug: string): ReportItemActions => ({
   remove: deleteReport.bind(null, orgSlug),
   restore: restoreReport.bind(null, orgSlug),
   clone: cloneReport.bind(null, orgSlug),
+  schedule: getReportSchedule.bind(null, orgSlug),
+  saveSchedule: saveReportSchedule.bind(null, orgSlug),
+  removeSchedule: removeReportSchedule.bind(null, orgSlug),
 });
 
 export const reportBuilderActions = (orgSlug: string): ReportBuilderActions => ({
