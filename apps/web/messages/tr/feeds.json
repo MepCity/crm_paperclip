@@ -49,5 +49,11 @@
   "bellReminderNoTitle": "Hatırlatma",
   "bellEmailNotSent": "E-posta gönderilmedi: bağlı bir posta hesabı yok",
   "bellJourney": "Yolculuk: {title}",
-  "bellJourneyNoTitle": "Bir journey size bildirim gönderdi"
+  "bellJourneyNoTitle": "Bir journey size bildirim gönderdi",
+  "bellApprovalAssigned": "{actor} onayınız için bir kayıt gönderdi",
+  "bellApprovalApproved": "{actor} kaydınızı onayladı",
+  "bellApprovalRejected": "{actor} kaydınızı reddetti",
+  "bellReviewAssigned": "{actor} incelemeniz için bir kayıt gönderdi",
+  "bellReviewApproved": "{actor} incelemede kaydınızı onayladı",
+  "bellReviewRejected": "{actor} incelemede kaydınızı reddetti"
 }

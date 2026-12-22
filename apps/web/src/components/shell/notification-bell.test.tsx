@@ -25,6 +25,43 @@ vi.mock("@/lib/api/client/fetch", () => ({
                 emailNotSent: true,
               },
             },
+            {
+              id: "n2",
+              kind: "approval_assigned",
+              actor: { id: "u1", name: "Rep" },
+              seenAt: "x",
+              readAt: null,
+              createdAt: "2026-12-23T06:00:00.000Z",
+              subject: { recordModule: "Leads", recordId: "2", requestId: "r1" },
+            },
+            {
+              id: "n3",
+              kind: "approval_decided",
+              actor: { id: "u2", name: "Boss" },
+              seenAt: "x",
+              readAt: null,
+              createdAt: "2026-12-23T06:00:00.000Z",
+              subject: {
+                recordModule: "Leads",
+                recordId: "2",
+                requestId: "r1",
+                outcome: "rejected",
+              },
+            },
+            {
+              id: "n4",
+              kind: "review_decided",
+              actor: { id: "u2", name: "Boss" },
+              seenAt: "x",
+              readAt: null,
+              createdAt: "2026-12-23T06:00:00.000Z",
+              subject: {
+                recordModule: "Leads",
+                recordId: "2",
+                requestId: "r2",
+                outcome: "approved",
+              },
+            },
           ],
         },
   ),
@@ -38,4 +75,15 @@ test("a reminder names the activity and its day and says that no email was sent"
   const item = await screen.findByRole("button", { name: /Reminder: Write offer/ });
   expect(item.textContent).toContain("2026");
   expect(item.textContent).toContain("The email was not sent");
+});
+
+test("approval and review notifications are sentences, never their internal kind", async () => {
+  render(<NotificationBell orgSlug="org" />);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Notifications" }));
+  expect(
+    await screen.findByRole("button", { name: /Rep sent a record for your approval/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Boss rejected your record/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Boss approved your record in review/ })).toBeTruthy();
+  expect(screen.queryByText(/approval_|review_/)).toBeNull();
 });

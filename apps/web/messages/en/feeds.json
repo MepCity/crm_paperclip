@@ -49,5 +49,11 @@
   "bellReminderNoTitle": "Reminder",
   "bellEmailNotSent": "The email was not sent: no mail account is connected",
   "bellJourney": "Journey: {title}",
-  "bellJourneyNoTitle": "A journey sent you a notification"
+  "bellJourneyNoTitle": "A journey sent you a notification",
+  "bellApprovalAssigned": "{actor} sent a record for your approval",
+  "bellApprovalApproved": "{actor} approved your record",
+  "bellApprovalRejected": "{actor} rejected your record",
+  "bellReviewAssigned": "{actor} sent a record for your review",
+  "bellReviewApproved": "{actor} approved your record in review",
+  "bellReviewRejected": "{actor} rejected your record in review"
 }

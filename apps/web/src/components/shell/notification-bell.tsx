@@ -23,7 +23,26 @@ const KIND_KEYS = {
   webform_submission: "feeds.bellWebformSubmission",
   journey_notification: "feeds.bellJourney",
   activity_reminder: "feeds.bellReminder",
+  approval_assigned: "feeds.bellApprovalAssigned",
+  review_assigned: "feeds.bellReviewAssigned",
 } as const;
+
+/** Decisions name their outcome; the subject carries `approved` or `rejected`. */
+const DECIDED_KEYS = {
+  approval_decided: {
+    approved: "feeds.bellApprovalApproved",
+    rejected: "feeds.bellApprovalRejected",
+  },
+  review_decided: {
+    approved: "feeds.bellReviewApproved",
+    rejected: "feeds.bellReviewRejected",
+  },
+} as const;
+
+function decidedKey(item: NotificationItem) {
+  if (item.kind !== "approval_decided" && item.kind !== "review_decided") return null;
+  return DECIDED_KEYS[item.kind][item.subject.outcome === "rejected" ? "rejected" : "approved"];
+}
 
 /** Kinds whose text quotes the subject, when the subject has nothing to quote. */
 const UNTITLED_KEYS: Partial<
@@ -129,7 +148,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                 ? title
                   ? KIND_KEYS[kind]
                   : (UNTITLED_KEYS[kind] ?? KIND_KEYS[kind])
-                : null;
+                : decidedKey(item);
               const startsAt = item.subject.startsAt;
               return (
                 <li key={item.id}>
