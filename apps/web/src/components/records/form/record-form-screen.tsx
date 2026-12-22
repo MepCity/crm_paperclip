@@ -276,7 +276,13 @@ function LoadedRecordForm({
     return write ? { ...started, [write.field]: write.value } : started;
   };
   const cloneSeed =
-    intent === "clone" && sourceRecord ? buildCloneInput(metadata, sourceRecord.fields) : undefined;
+    intent === "clone" && sourceRecord
+      ? {
+          // Kept when the module does not copy its owner: the clone belongs to whoever makes it.
+          [rules.owner]: currentUserId,
+          ...buildCloneInput(metadata, sourceRecord.fields),
+        }
+      : undefined;
   const itemsField = fields.find((field) => field.dataType === "subform")?.apiName;
   const [baseline] = useState(() =>
     intent === "edit"
@@ -317,7 +323,7 @@ function LoadedRecordForm({
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const writeInFlight = useRef(false);
   const errorFocusPending = useRef(false);
-  const create = useCreateRecord(config.module);
+  const create = useCreateRecord(config.module, intent === "clone" ? sourceRecord?.id : undefined);
   const update = useUpdateRecord(config.module);
   const saving = create.isPending || update.isPending;
   const editing = intent === "edit" ? sourceRecord : undefined;

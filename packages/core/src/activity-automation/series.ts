@@ -411,7 +411,9 @@ export async function applyToUpcoming(
   const names = fieldNames.filter((name) => writable.has(name) && !OWN_FIELDS.has(name));
   const moved =
     module === "Events" &&
-    fieldNames.some((name) => ["Start_DateTime", "End_DateTime", "All_day"].includes(name));
+    fieldNames.some(
+      (name) => ["Start_DateTime", "End_DateTime", "All_day"].includes(name) && writable.has(name),
+    );
   const timeZone = await getOrganizationTimeZone(orgId);
   const { series, later } = await withOrg(systemOrgContext(orgId), async (tx) => {
     const found = await occurrenceOf(tx, orgId, module, recordId);
