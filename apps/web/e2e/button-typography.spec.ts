@@ -142,8 +142,12 @@ test("record controls retain measured geometry and never cover the page footer",
     expect((topBox?.y ?? 0) + (topBox?.height ?? 0)).toBeLessThanOrEqual((footerBox?.y ?? 0) - 16);
     const lastCard = page.locator("[data-related-cards-container] > [data-related-card]").last();
     // Related cards grow while their records arrive, so measure at the bottom of the settled page.
+    // Scrolling the footer into view may stop short of the end, inside the padding below it.
     await expect(async () => {
-      await footer.scrollIntoViewIfNeeded();
+      await footer.evaluate((node) => {
+        for (let box = node.parentElement; box; box = box.parentElement)
+          box.scrollTop = box.scrollHeight;
+      });
       const settledTop = await top.boundingBox();
       const lastCardBox = await lastCard.boundingBox();
       if (!settledTop || !lastCardBox) throw new Error("No layout");
