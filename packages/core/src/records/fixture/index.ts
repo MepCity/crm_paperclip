@@ -22,7 +22,6 @@ import {
 import { projectMetadataForViewer, projectViewForViewer } from "../access-projection";
 import {
   activityDate,
-  activityLinkIds,
   activityParentIds,
   activityParentModules,
   activityRules,
@@ -61,8 +60,9 @@ import {
 import type { RecordLinkService } from "../record-links";
 import type { RecycleBinService } from "../recycle-bin";
 import {
-  relatedFilterModules,
-  relatedFilterParentModules,
+  relatedFilterRelations,
+  relatedFilterRows,
+  relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
 import { roundMoneyTwoDecimals } from "../rounding";
@@ -909,34 +909,50 @@ export function createFixtureRecordService(
     }
     return result;
   };
-  /** Builds a per-parent predicate for `relatedModules` conditions (EXISTS / NOT EXISTS). */
+  /**
+   * Builds a per-parent predicate for `relatedModules` conditions (EXISTS / NOT EXISTS). Only
+   * children the viewer can read count, on fields the viewer can see: a hidden record must look
+   * the same as no record.
+   */
   const relatedModuleMatcher = async (module: string, rows: readonly RelatedModuleFilter[]) => {
     validateRelatedModules(rows);
-    if (!relatedFilterParentModules.has(module))
-      throw new ValidationError({ relatedModules: ["Choose a parent record module."] });
+    const offered = new Set(
+      relatedFilterRows[module]?.flatMap(({ relation }) => (relation ? [relation] : [])),
+    );
+    const acc = await accessFor();
     const now = clock();
     const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const readable = (childModule: string, record: RecordData | undefined) =>
+      record !== undefined &&
+      options?.canReadRecord?.(childModule, record.id) !== false &&
+      (!acc || acc.visible(childModule, record.fields));
     const linked = rows.map((row) => {
-      const target = relatedFilterModules[row.module];
-      if (!Object.hasOwn(fixtureModules, target.module))
+      const relation = relatedFilterRelations[row.module];
+      if (!offered.has(row.module) || !Object.hasOwn(fixtureModules, relation.module))
         throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
       const childFields = new Map(
-        bundleFor(target.module).metadata.fields.map((field) => [field.apiName, field]),
+        bundleFor(relation.module).metadata.fields.map((field) => [field.apiName, field]),
       );
-      for (const criterion of row.criteria) validateCriteria(criterion, childFields);
+      for (const criterion of row.criteria) {
+        validateCriteria(criterion, childFields);
+        acc?.assertCriteria(relation.module, criterion);
+      }
+      const hidden = acc?.hiddenFields(relation.module);
+      const links = relation.links.filter((field) => !hidden?.has(field));
       const parents = new Set<string>();
-      for (const child of moduleStore(target.module).records.values()) {
-        if (options?.canReadRecord?.(target.module, child.id) === false) continue;
-        const parentIds =
-          target.kind === "note"
-            ? noteParentVisible(child.fields) &&
-              isJsonObject(child.fields.Parent_Id) &&
-              child.fields.Parent_Id.module === module
-              ? [String(child.fields.Parent_Id.id)]
-              : []
-            : activityLinkIds(module, child);
-        if (!parentIds.length) continue;
-        const resolved = resolveRead(target.module, child, now);
+      for (const child of moduleStore(relation.module).records.values()) {
+        const parentIds = links.flatMap((field) => relatedParentIds(module, child.fields[field]));
+        if (!parentIds.length || !readable(relation.module, child)) continue;
+        if (relation.module === "Notes" && !noteParentVisible(child.fields)) continue;
+        if (
+          relation.joins &&
+          !relation.links.every((field) => {
+            const ref = attachmentParent(child.fields[field]);
+            return ref && readable(ref.module, moduleStore(ref.module).records.get(ref.id));
+          })
+        )
+          continue;
+        const resolved = resolveRead(relation.module, child, now);
         if (!row.criteria.every((c) => matches(resolved, c, runtimeCtx, childFields))) continue;
         for (const id of parentIds) parents.add(id);
       }

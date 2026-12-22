@@ -79,7 +79,7 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
   await expect(page.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
 });
 
-test("Quote detail related lists and Created Time column", async ({ page }) => {
+test("Quote detail related lists and the exported default columns", async ({ page }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(moduleListDefaultPath(org.slug, "Quotes"));
@@ -96,5 +96,6 @@ test("Quote detail related lists and Created Time column", async ({ page }) => {
   }
 
   await page.goto(moduleListDefaultPath(org.slug, "Quotes"));
-  await expect(page.getByRole("columnheader", { name: "Created Time" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Quote Owner" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Created Time" })).toHaveCount(0);
 });

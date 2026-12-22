@@ -18,6 +18,7 @@
   "error": "Something went wrong. Please try again.",
   "empty": "No records found",
   "selected": "{count, plural, one {# record selected} other {# records selected}}",
+  "backToList": "Go to {plural}",
   "notFound": "The requested page could not be found.",
   "accessDenied": "You do not have permission to view this page.",
   "accessDeniedTitle": "Access denied",

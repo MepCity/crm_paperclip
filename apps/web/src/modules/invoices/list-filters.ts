@@ -2,6 +2,7 @@ import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
+import { relatedModuleGroup } from "../related-module-group";
 import type { ModuleScreenDefinition } from "../types";
 
 type Input = Parameters<ModuleScreenDefinition["buildFilterGroups"]>[0];
@@ -97,6 +98,7 @@ export function buildInvoicesFilterGroups(input: Input): readonly FilterGroup[] 
         };
       }),
     },
+    relatedModuleGroup("Invoices"),
   ];
 }
 

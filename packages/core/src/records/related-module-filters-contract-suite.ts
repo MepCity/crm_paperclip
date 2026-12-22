@@ -8,7 +8,7 @@ import {
   eventsRecordServiceContractModule,
 } from "./contract-suite-module";
 
-type Child = RelatedModuleFilter["module"];
+type Child = Extract<RelatedModuleFilter["module"], "Calls" | "Meetings" | "Notes" | "Tasks">;
 const apiName: Record<Child, string> = {
   Calls: "Calls",
   Meetings: "Events",

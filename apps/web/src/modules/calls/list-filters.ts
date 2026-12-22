@@ -98,7 +98,7 @@ export function buildCallsFilterGroups(input: Input): readonly FilterGroup[] {
         };
       }),
     },
-    relatedModuleGroup("Calls", ["Notes"]),
+    relatedModuleGroup("Calls"),
   ];
 }
 

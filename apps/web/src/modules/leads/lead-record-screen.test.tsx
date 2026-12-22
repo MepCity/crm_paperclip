@@ -19,6 +19,7 @@ vi.mock("@/app/crm/[orgSlug]/tags/actions", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   useRouter: () => navigation,
 }));
 

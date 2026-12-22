@@ -53,7 +53,7 @@ test("filters list system rows and field rows", () => {
     linkField: "Subject",
     currencyCode: "TRY",
   });
-  expect(groups.map((g) => g.id)).toEqual(["system", "fields"]);
+  expect(groups.map((g) => g.id)).toEqual(["system", "fields", "related"]);
   expect(groups[0]?.items).toHaveLength(5);
   const fields = groups[1]?.items ?? [];
   expect(fields.find((i) => i.label === "Subject")?.editor).toBeDefined();

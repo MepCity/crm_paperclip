@@ -2,7 +2,10 @@
 
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
-export type TagModule = "Leads" | "Contacts" | "Accounts" | "Deals";
+const TAG_MODULES = ["Leads", "Contacts", "Accounts", "Deals"] as const;
+export type TagModule = (typeof TAG_MODULES)[number];
+export const isTagModule = (module: string): module is TagModule =>
+  (TAG_MODULES as readonly string[]).includes(module);
 export interface TagOption {
   id: string;
   name: string;

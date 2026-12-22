@@ -1,32 +1,164 @@
 import { ValidationError } from "../errors";
-import type { RelatedFilterModule, RelatedModuleFilter } from "./contract";
+import type { FieldValue, RelatedFilterModule, RelatedModuleFilter } from "./contract";
 
 export const MAX_RELATED_MODULE_FILTERS = 3;
 export const MAX_RELATED_MODULE_CRITERIA = 5;
 
-/** Child module api name and the field that links a child to its parent, per filter row. */
-export const relatedFilterModules: Readonly<
-  Record<RelatedFilterModule, { module: string; kind: "activity" | "note" }>
-> = {
-  Calls: { module: "Calls", kind: "activity" },
-  Meetings: { module: "Events", kind: "activity" },
-  Notes: { module: "Notes", kind: "note" },
-  Tasks: { module: "Tasks", kind: "activity" },
+/** Fields of the child record that name its parent; a meeting also names the people invited. */
+export interface RelatedFilterRelation {
+  /** Record module of the child. */
+  module: string;
+  /** Lookup fields of the child. The parent is whichever module the stored reference names. */
+  links: readonly string[];
+  /** The child joins two records, so both must be readable for it to count. */
+  joins?: true;
+}
+
+const ACTIVITY_LINKS = ["Who_Id", "What_Id"] as const;
+
+/** The one definition of every relation a list can be filtered by, keyed by its wire name. */
+export const relatedFilterRelations: Readonly<Record<RelatedFilterModule, RelatedFilterRelation>> =
+  {
+    Calls: { module: "Calls", links: ACTIVITY_LINKS },
+    Meetings: { module: "Events", links: ACTIVITY_LINKS },
+    Tasks: { module: "Tasks", links: ACTIVITY_LINKS },
+    Notes: { module: "Notes", links: ["Parent_Id"] },
+    Invited_Meetings: { module: "Events", links: ["Participants"] },
+    Cases: { module: "Cases", links: ["Account_Name", "Related_To", "Deal_Name"] },
+    Contacts: { module: "Contacts", links: ["Account_Name"] },
+    Contact_Roles: { module: "Contact_Roles", links: ["Deal", "Contact"], joins: true },
+    Deals: { module: "Deals", links: ["Account_Name", "Contact_Name", "Campaign_Source"] },
+    Invoices: { module: "Invoices", links: ["Account_Name", "Contact_Name", "Deal_Name__s"] },
+    Quotes: { module: "Quotes", links: ["Account_Name", "Contact_Name", "Deal_Name"] },
+    Member_Accounts: { module: "Accounts", links: ["Parent_Account"] },
+    Reporting_Contacts: { module: "Contacts", links: ["Reporting_To"] },
+    Child_Campaigns: { module: "Campaigns", links: ["Parent_Campaign"] },
+    Converted_Leads: {
+      module: "Leads",
+      links: ["Converted_Account", "Converted_Contact", "Converted_Deal"],
+    },
+  };
+
+/** One row of "Filter By Related Modules"; without a relation the record model has no such link. */
+export interface RelatedFilterRow {
+  label: string;
+  relation?: RelatedFilterModule;
+}
+const row = (label: string, relation?: RelatedFilterModule): RelatedFilterRow =>
+  relation ? { label, relation } : { label };
+const CALLS = row("Calls", "Calls");
+const EMAILS = row("Emails");
+const MEETINGS = row("Meetings", "Meetings");
+const NOTES = row("Notes", "Notes");
+const TASKS = row("Tasks", "Tasks");
+const RECORD_ROWS = [CALLS, EMAILS, MEETINGS, NOTES, TASKS];
+const connected = (label: string) => row(`${label} (Connected Records)`);
+
+/**
+ * The rows each module's list offers, in the order of the reference CRM. Quotes and Invoices were
+ * not observed there; they offer what their records can hold.
+ */
+export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRow[]>> = {
+  Accounts: [
+    row("Account Product Relation (Products)"),
+    row("Accounts (Member Accounts)", "Member_Accounts"),
+    row("Cases", "Cases"),
+    row("Contacts", "Contacts"),
+    row("Deals", "Deals"),
+    EMAILS,
+    row("Invoices", "Invoices"),
+    row("Leads (Converted Leads)", "Converted_Leads"),
+    row("Quotes", "Quotes"),
+    row("Sales Orders"),
+  ],
+  Calls: [NOTES],
+  Campaigns: [
+    CALLS,
+    row("Campaigns (Child Campaigns)", "Child_Campaigns"),
+    row("Deals", "Deals"),
+    MEETINGS,
+    NOTES,
+    TASKS,
+  ],
+  Cases: RECORD_ROWS,
+  Contacts: [
+    CALLS,
+    row("Cases", "Cases"),
+    row("Contact Product Relation (Products)"),
+    row("Contacts (Reporting Contacts)", "Reporting_Contacts"),
+    row("Deal Contact Role (Contact Roles)", "Contact_Roles"),
+    row("Deals", "Deals"),
+    EMAILS,
+    row("Invitees (Invited Meetings)", "Invited_Meetings"),
+    row("Invoices", "Invoices"),
+    row("Leads (Connected Records)"),
+    row("Leads (Converted Leads)", "Converted_Leads"),
+    MEETINGS,
+    NOTES,
+    row("Purchase Orders"),
+    row("Quotes", "Quotes"),
+    row("Sales Orders"),
+    TASKS,
+  ],
+  Deals: [
+    CALLS,
+    row("Cases", "Cases"),
+    row("Deal Contact Role (Contact Roles)", "Contact_Roles"),
+    row("Deal Product Relation (Products)"),
+    EMAILS,
+    row("Invoices", "Invoices"),
+    row("Leads (Converted Leads)", "Converted_Leads"),
+    MEETINGS,
+    NOTES,
+    row("Quotes", "Quotes"),
+    row("Sales Orders"),
+    TASKS,
+  ],
+  Events: [row("Invitees (Invited Event)"), NOTES],
+  Invoices: RECORD_ROWS,
+  Leads: [
+    connected("Accounts"),
+    CALLS,
+    connected("Campaigns"),
+    connected("Cases"),
+    connected("Contacts"),
+    connected("Deals"),
+    EMAILS,
+    row("Invitees (Invited Meetings)", "Invited_Meetings"),
+    connected("Invoices"),
+    row("Lead Product Relation (Products)"),
+    MEETINGS,
+    NOTES,
+    connected("Products"),
+    connected("Purchase Orders"),
+    connected("Quotes"),
+    connected("Sales Orders"),
+    connected("Solutions"),
+    TASKS,
+    connected("Vendors"),
+  ],
+  Products: RECORD_ROWS,
+  Quotes: RECORD_ROWS,
+  Solutions: [NOTES],
+  Tasks: [NOTES],
 };
-/** Parent modules that expose related-module rows. */
-export const relatedFilterParentModules: ReadonlySet<string> = new Set([
-  "Accounts",
-  "Calls",
-  "Campaigns",
-  "Cases",
-  "Contacts",
-  "Deals",
-  "Events",
-  "Leads",
-  "Products",
-  "Solutions",
-  "Tasks",
-]);
+
+/** The records of `parentModule` that one link field of a child names. */
+export function relatedParentIds(parentModule: string, value: FieldValue | undefined): string[] {
+  if (Array.isArray(value)) {
+    const rows = value as unknown as readonly ({ type?: unknown; id?: unknown } | null)[];
+    return rows.flatMap((entry) =>
+      typeof entry?.id === "string" &&
+      ((entry.type === "contact" && parentModule === "Contacts") ||
+        (entry.type === "lead" && parentModule === "Leads"))
+        ? [entry.id]
+        : [],
+    );
+  }
+  if (!value || typeof value !== "object") return [];
+  const ref = value as { module?: unknown; id?: unknown };
+  return ref.module === parentModule && typeof ref.id === "string" ? [ref.id] : [];
+}
 
 export function validateRelatedModules(
   value: unknown,
@@ -37,11 +169,11 @@ export function validateRelatedModules(
   if (!Array.isArray(value)) fail();
   const rows = value as unknown[];
   if (rows.length > MAX_RELATED_MODULE_FILTERS) fail("Send at most 3 related-module conditions.");
-  for (const row of rows) {
-    if (!row || typeof row !== "object" || Array.isArray(row)) fail();
-    const entry = row as Record<string, unknown>;
+  for (const item of rows) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) fail();
+    const entry = item as Record<string, unknown>;
     if (Object.keys(entry).some((key) => !["module", "presence", "criteria"].includes(key))) fail();
-    if (typeof entry.module !== "string" || !Object.hasOwn(relatedFilterModules, entry.module))
+    if (typeof entry.module !== "string" || !Object.hasOwn(relatedFilterRelations, entry.module))
       fail();
     if (entry.presence !== "with" && entry.presence !== "without") fail();
     if (!Array.isArray(entry.criteria)) fail();

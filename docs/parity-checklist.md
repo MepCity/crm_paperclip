@@ -1251,10 +1251,10 @@ reference account had no Cases rows.
 | KL-41–KL-56 | Cases/Solutions routes rendered; Solutions and Cases are ungrouped top-level rail rows (reference order Solutions, Cases) below the Sales/Activities groups, Campaigns stays under Sales; each module row has its own glyph (interim Lucide choice, reference glyph inventory pending spec); hover look unmeasured (open question); later phase entries remain placeholders | Browser walkthrough; `shell.test.tsx` |
 | Populated selection bar | Passed: one selected row shows Clear, Send Email, Tags and Mass Update; no reference row or selection bar could be observed | Browser walkthrough; provisional |
 
-**Open / follow-up:** Filter By Related Modules still marks Calls, Meetings and
-Tasks as M5 and Notes as M6; these rows remain inert in `cases/list-filters.ts`.
-MEP-994 explicitly deferred them to research MEP-998; implementation is tracked
-by MEP-1007 (contract/server) and MEP-1008 (editor/wiring), opened from MEP-1006.
+**Open / follow-up:** Filter By Related Modules works for every relation the records hold, in
+every module, from one definition (`packages/core/src/records/related-module-filters.ts`).
+Rows without such a relation (connected records, product relations, orders) stay disabled.
+Quotes and Invoices were not observed; their rows are an interim choice.
 Emails stays M10. The saved reference list is empty, so populated row,
 selection-bar and paging design remain provisional.
 
