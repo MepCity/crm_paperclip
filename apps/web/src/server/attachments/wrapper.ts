@@ -1,4 +1,4 @@
-import { getSession, listMembers, parseEnv, requireOrgContext } from "@crm/core";
+import { getSession, parseEnv, requireOrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { createUploadBatchRegistry, LocalDiskBlobStore } from "@crm/core/attachments";
 import {
@@ -55,8 +55,7 @@ export function attachmentRoute() {
           lifecycle: createFixtureAttachmentLifecycle(ctx),
           blobs,
           batches,
-          memberNames: async () =>
-            new Map((await listMembers(ctx)).map((member) => [member.userId, member.name])),
+          memberNames: () => userNameMap(ctx),
         },
         params,
         request,

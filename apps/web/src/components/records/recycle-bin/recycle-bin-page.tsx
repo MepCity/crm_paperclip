@@ -121,8 +121,8 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
         rows={data.entries.map((entry) => ({
           id: entry.id,
           name: entry.name,
-          type: entry.module,
-          deletedBy: entry.deletedBy,
+          type: entry.module === "Events" ? "Meetings" : entry.module,
+          deletedBy: entry.deletedByName ?? entry.deletedBy,
           deletedTime: `${new Date(entry.deletedAt).toLocaleString("en-GB", { timeZone: "UTC" })} UTC`,
         }))}
         busy={busy}

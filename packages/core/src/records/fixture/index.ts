@@ -201,6 +201,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   now?: () => Date;
   /** Live membership source; defaults to authorized contexts opened in this fixture org. */
   listMemberIds?: () => Promise<readonly string[]>;
+  /** User id → name (former members included), for the recycle bin's "Deleted By". */
+  userNames?: () => Promise<ReadonlyMap<string, string>>;
   /** Approval lock and submission observer (ADR 0018 §5). Omitted for system writes. */
   writeObserver?: RecordWriteObserver;
 }
@@ -1128,6 +1130,7 @@ export function createFixtureRecordService(
   };
   const recycleBin = fixtureRecycleBinService({
     ...recycleDependencies,
+    userNames: options?.userNames,
     atomic,
     access: accessFor,
     async validateOwners(records) {

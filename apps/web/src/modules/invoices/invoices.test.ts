@@ -60,7 +60,6 @@ test("filters list system rows and field rows", () => {
 });
 
 test("form rules keep the line-item section for the shared editor", () => {
-  expect(invoicesFormRules.requiredFields).toContain("Account_Name");
   expect(invoicesFormRules.omittedSections).toBeUndefined();
   const defaults = (invoicesFormRules.defaultValues as () => Record<string, unknown>)();
   expect(defaults.Status).toBe("Created");

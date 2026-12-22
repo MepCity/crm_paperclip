@@ -27,7 +27,6 @@ test("Solutions form rules configure owner, defaults, required and omitted field
     Status: "Draft",
   });
 
-  expect(solutionsFormRules.requiredFields).toEqual(["Solution_Title", "Question", "Answer"]);
   expect(solutionsFormRules.readOnlyFields).toEqual(["Solution_Number"]);
 
   expect(solutionsFormRules.omitted).toContain("Connected_To__s");

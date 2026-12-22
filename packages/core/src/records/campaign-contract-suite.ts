@@ -18,7 +18,10 @@ export function describeCampaignMembershipContract(name: string, make: Factory):
   describe(`${name}: campaign membership contract`, () => {
     async function setup() {
       const service = await make(context());
-      const campaign = await service.create("Campaigns", { Campaign_Name: "Synthetic Campaign" });
+      const campaign = await service.create("Campaigns", {
+        Type: "Conference",
+        Campaign_Name: "Synthetic Campaign",
+      });
       const lead = await service.create("Leads", {
         Last_Name: "Synthetic Lead",
         Company: "Synthetic Company",
@@ -31,7 +34,10 @@ export function describeCampaignMembershipContract(name: string, make: Factory):
     }
     it("filters Leads and Contacts by campaign OR and membership status with AND restrictions", async () => {
       const { service, campaign, lead, contact, member } = await setup();
-      const second = await service.create("Campaigns", { Campaign_Name: "Second Synthetic" });
+      const second = await service.create("Campaigns", {
+        Type: "Conference",
+        Campaign_Name: "Second Synthetic",
+      });
       const other = await service.create("Leads", {
         Last_Name: "Other Synthetic",
         Company: "Synthetic",
@@ -249,10 +255,12 @@ export function describeCampaignMembershipContract(name: string, make: Factory):
     it("filters child campaigns and deals, resolves Campaign Source and follows the common delete-reference rule", async () => {
       const { service, campaign } = await setup();
       const child = await service.create("Campaigns", {
+        Type: "Conference",
         Campaign_Name: "Synthetic Child",
         Parent_Campaign: ref("Campaigns", campaign.id),
       });
       const grandchild = await service.create("Campaigns", {
+        Type: "Conference",
         Campaign_Name: "Synthetic Grandchild",
         Parent_Campaign: ref("Campaigns", child.id),
       });

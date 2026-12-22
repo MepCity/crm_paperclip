@@ -62,7 +62,6 @@ export const solutionsFormRules: FormRules = {
   laterModuleFields: {
     Product_Name: "P2",
   },
-  requiredFields: ["Solution_Title", "Question", "Answer"],
   readOnlyFields: ["Solution_Number"],
   fallbackColumns: {
     "Solution Information": SOLUTIONS_FORM_INFORMATION_COLUMNS,

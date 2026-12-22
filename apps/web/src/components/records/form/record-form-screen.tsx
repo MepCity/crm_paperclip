@@ -16,6 +16,7 @@ import {
   useModule,
   useRecord,
   useUpdateRecord,
+  useUserNames,
   useUsers,
 } from "@/lib/api/client/hooks";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
@@ -232,7 +233,7 @@ function LoadedRecordForm({
       ),
     };
   }, [metadata, mode, rules.editShownFields]);
-  const baseSections = useMemo(
+  const sections = useMemo(
     () =>
       applySectionColumnOverrides(
         buildFormModel(formMetadata, mode, rules, rules.readOnlyFields),
@@ -244,24 +245,10 @@ function LoadedRecordForm({
       ),
     [formMetadata, mode, config.sectionColumnOverrides, rules],
   );
-  const sections = useMemo(() => {
-    if (!rules.requiredFields?.length) return baseSections;
-    const requiredSet = new Set(rules.requiredFields);
-    return baseSections.map((section) => ({
-      ...section,
-      columns: section.columns.map((col) =>
-        col.map((field) => (requiredSet.has(field.apiName) ? { ...field, required: true } : field)),
-      ),
-    }));
-  }, [baseSections, rules.requiredFields]);
-  const fields = useMemo(() => {
-    const list = formFields(formMetadata, sections, mode, rules);
-    if (!rules.requiredFields?.length) return list;
-    const requiredSet = new Set(rules.requiredFields);
-    return list.map((field) =>
-      requiredSet.has(field.apiName) ? { ...field, required: true } : field,
-    );
-  }, [formMetadata, sections, mode, rules]);
+  const fields = useMemo(
+    () => formFields(formMetadata, sections, mode, rules),
+    [formMetadata, sections, mode, rules],
+  );
 
   const byName = new Map(fields.map((field) => [field.apiName, field]));
   const ruleDefaults =
@@ -325,9 +312,10 @@ function LoadedRecordForm({
       : intent === "edit"
         ? t("records.form.editTitle", { module: metadata.singularLabel })
         : t("records.form.createTitle", { module: metadata.singularLabel });
+  const userNames = useUserNames();
   const ownerNames = useMemo(
-    () => Object.fromEntries(users.map((user) => [user.id, user.name])),
-    [users],
+    () => ({ ...userNames, ...Object.fromEntries(users.map((user) => [user.id, user.name])) }),
+    [userNames, users],
   );
   const labelsByField = useMemo(() => {
     const labels = new Map<string, string>();
