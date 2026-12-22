@@ -41,7 +41,7 @@ test("renders the layout editor in Turkish", () => {
       />
     </LanguageProvider>,
   );
-  expect(screen.getByRole("heading", { name: "Standart Düzeni" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Standart Düzen" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Düzeni Kaydet" })).toBeTruthy();
   expect(screen.getByText("Kullanılabilir Alanlar")).toBeTruthy();
 });
