@@ -21,7 +21,7 @@ export default async function OrganizationLayout({
   const org = await requireOrgContext(orgSlug);
   const user = await requireUser(`/crm/${orgSlug}`);
   const organizations = await listOrganizationsForUser(user.id);
-  const format = await loadOrganizationFormat();
+  const format = await loadOrganizationFormat(org.timeZone);
   // ADR 0017 §8: one payload per navigation, built from the cached access snapshot.
   const snapshot = await getAccessSnapshot(org);
   const permissions = toClientPermissions(
@@ -39,18 +39,20 @@ export default async function OrganizationLayout({
   const admin = snapshot.profileKind === "administrator";
   return (
     <PermissionsProvider permissions={permissions}>
-      <AppShell
-        orgSlug={orgSlug}
-        organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
-        user={{ id: user.id, name: user.name, email: user.email }}
-        inviteAction={boundInviteAction}
-        canInvite={canInvite}
-        feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
-      >
-        <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-          <FormatProvider format={format}>{children}</FormatProvider>
-        </PreferenceProvider>
-      </AppShell>
+      <FormatProvider format={format}>
+        <AppShell
+          orgSlug={orgSlug}
+          organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
+          user={{ id: user.id, name: user.name, email: user.email }}
+          inviteAction={boundInviteAction}
+          canInvite={canInvite}
+          feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
+        >
+          <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+            {children}
+          </PreferenceProvider>
+        </AppShell>
+      </FormatProvider>
     </PermissionsProvider>
   );
 }

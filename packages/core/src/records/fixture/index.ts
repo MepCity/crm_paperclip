@@ -11,6 +11,7 @@ import {
   RecordLockedForApprovalError,
   ValidationError,
 } from "../../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import {
   type ChildLevelResolver,
@@ -149,11 +150,18 @@ const normalizeInput = (
     )
       throw new ValidationError({ [field.apiName]: ["Invalid field type."] });
   }
+  const instants = new Set(
+    fields.filter((field) => field.dataType === "datetime").map((field) => field.apiName),
+  );
   return copy(
     Object.fromEntries(
       Object.entries(input).map(([name, value]) => [
         name,
-        value === "" && stringFields.has(name) ? null : value,
+        value === "" && stringFields.has(name)
+          ? null
+          : typeof value === "string" && instants.has(name)
+            ? (toRecordInstant(value) ?? value)
+            : value,
       ]),
     ),
   );
@@ -329,6 +337,7 @@ export function createFixtureRecordService(
   const assertCadenceCanAccess = assertExecutionActorCanAccess;
 
   const clock = () => options?.now?.() ?? new Date();
+  const timeZone = ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE;
   const store = readyStore(ctx, clock);
   if (!store)
     return deferredService(FIXTURE_SERVICE_SHAPE, async () => {
@@ -641,6 +650,7 @@ export function createFixtureRecordService(
   const hookContext: FixtureHookContext = {
     moduleStore: hookModuleStore,
     registeredModules: Object.keys(fixtureModules),
+    timeZone,
   };
   const observer = options?.writeObserver;
   const assertUnlocked = async (
@@ -842,7 +852,7 @@ export function createFixtureRecordService(
             kind: rule.kind,
             activityId: record.id,
             date: activityDate(activityModule, record),
-            state: activityState(activityModule, record, now),
+            state: activityState(activityModule, record, now, timeZone),
           });
           result.set(id, items);
         }
@@ -856,7 +866,7 @@ export function createFixtureRecordService(
     if (!relatedFilterParentModules.has(module))
       throw new ValidationError({ relatedModules: ["Choose a parent record module."] });
     const now = clock();
-    const runtimeCtx = { userId: ctx.userId, now };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone };
     const linked = rows.map((row) => {
       const target = relatedFilterModules[row.module];
       if (!Object.hasOwn(fixtureModules, target.module))
@@ -967,7 +977,7 @@ export function createFixtureRecordService(
       ? await relatedModuleMatcher(module, query.relatedModules)
       : undefined;
     const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
-    const runtimeCtx = { userId: ctx.userId, now };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone };
     const storedRows = [...moduleStore(module).records.values()];
     bundle.orderRows?.(storedRows);
     return storedRows
@@ -989,7 +999,12 @@ export function createFixtureRecordService(
           (!relatedRows || relatedRows(record.id)) &&
           (!campaignMembers || campaignMembers.has(record.id)) &&
           (!query.activityFilter ||
-            matchesActivityFilter(activities?.get(record.id) ?? [], query.activityFilter, now)),
+            matchesActivityFilter(
+              activities?.get(record.id) ?? [],
+              query.activityFilter,
+              now,
+              timeZone,
+            )),
       )
       .map((record) => (acc ? acc.project(module, record) : record));
   };
@@ -1717,7 +1732,7 @@ export function createFixtureRecordService(
     for (const name of copied) if (q[name] != null) input[name] = copy(q[name]);
     if (q.Deal_Name != null) input.Deal_Name__s = copy(q.Deal_Name);
     input.Status = "Created";
-    input.Invoice_Date = clock().toISOString().slice(0, 10);
+    input.Invoice_Date = zonedDay(clock(), timeZone);
     const rows = Array.isArray(q.Quoted_Items) ? q.Quoted_Items : [];
     // Rows drop their ids and every computed value; the rules recompute them.
     input.Invoiced_Items = rows.map((row) => {
@@ -1775,7 +1790,7 @@ export function createFixtureRecordService(
         query.filters,
         new Map([...projected].filter(([name]) => query.columns.includes(name))),
       );
-    const runtime = { userId: ctx.userId, now: clock() };
+    const runtime = { userId: ctx.userId, now: clock(), timeZone };
     return copy(
       evaluatePortalSelect(
         {

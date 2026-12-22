@@ -116,9 +116,11 @@ export async function runReport(
     const { getRecordService } = await import("@/lib/records");
     const { executeReport } = await import("@/modules/reports/record-port");
     const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
+    const { loadOrganizationFormat } = await import("@/lib/format-settings");
     return {
       ok: true as const,
       value: await executeReport(getRecordService(ctx), validated, {
+        format: await loadOrganizationFormat(ctx.timeZone),
         ownerNames: await userNameMap(ctx),
       }),
     };

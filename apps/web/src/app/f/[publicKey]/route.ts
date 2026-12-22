@@ -11,7 +11,9 @@ import {
   type Transaction,
   withOrg,
 } from "@crm/core";
+import { formatNumberInput } from "@crm/core/format";
 import { exemptRoute } from "@/lib/access/route-permission";
+import { loadOrganizationFormat } from "@/lib/format-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -165,6 +167,7 @@ export const GET = exemptRoute(
       challengeHash,
     });
 
+    const numberFormat = await loadOrganizationFormat(undefined);
     const eligibleFields = getEligibleFieldsForModule(resolved.form.module);
     const fieldDefMap = new Map(eligibleFields.map((f) => [f.apiName, f]));
 
@@ -215,13 +218,20 @@ export const GET = exemptRoute(
           fieldDef?.dataType === "double" ||
           fieldDef?.dataType === "currency"
         ) {
-          const step = fieldDef.dataType === "integer" ? ' step="1"' : ' step="any"';
+          // A text input: number inputs drop or reinterpret what a visitor pastes ("2.500,50").
+          const number =
+            field.defaultValue == null || field.defaultValue === ""
+              ? Number.NaN
+              : Number(field.defaultValue);
+          const shown = Number.isFinite(number)
+            ? formatNumberInput(number, numberFormat)
+            : (field.defaultValue ?? "");
           inputHtml = `
           <input
-            type="number"${step}
+            type="text" inputmode="decimal" autocomplete="off"
             id="field-${escapeHtml(field.fieldApiName)}"
             name="${escapeHtml(field.fieldApiName)}"
-            value="${escapeHtml(field.defaultValue ?? "")}"
+            value="${escapeHtml(shown)}"
             ${requiredAttr}
             style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; font-size: 0.875rem; border: 1px solid #cbd5e1; border-radius: 6px; outline: none;"
           />`;

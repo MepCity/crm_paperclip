@@ -1,10 +1,12 @@
 "use client";
 
+import { formatDate, startOfZonedDay, zonedDay } from "@crm/core/format";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ChatSearchFilters } from "@/lib/api/wire/chat";
+import { useFormat } from "@/lib/format-context";
 import type { ChatContact, ChatConversation, ChatMessageView } from "./data";
 import { ChatEmptyIllustration } from "./illustrations";
 
@@ -29,6 +31,7 @@ export function AdvancedSearchDialog({
   onSelectResult,
 }: AdvancedSearchDialogProps) {
   const t = useUiTranslations();
+  const orgFormat = useFormat();
   const [q, setQ] = useState("");
   const [fromUser, setFromUser] = useState("");
   const [inConversation, setInConversation] = useState("");
@@ -101,9 +104,9 @@ export function AdvancedSearchDialog({
 
       let after: string | undefined;
       if (dateRange === "today") {
-        const d = new Date();
-        d.setHours(0, 0, 0, 0);
-        after = d.toISOString();
+        after = new Date(
+          startOfZonedDay(zonedDay(new Date(), orgFormat.timeZone), orgFormat.timeZone),
+        ).toISOString();
       } else if (dateRange === "7days") {
         const d = new Date(Date.now() - 7 * 86400 * 1000);
         after = d.toISOString();
@@ -408,7 +411,7 @@ export function AdvancedSearchDialog({
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="font-semibold text-text">{m.authorName}</span>
                         <span className="text-text-muted text-[11px]">
-                          {m.createdAt.slice(0, 10)}
+                          {formatDate(m.createdAt, orgFormat)}
                         </span>
                       </div>
                       {m.conversationTitle && (

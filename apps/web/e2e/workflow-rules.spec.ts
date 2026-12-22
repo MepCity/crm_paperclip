@@ -68,7 +68,7 @@ test("Workflow Rules list WL1–WL11 and detail WD1–WD6 read-only inventory", 
       name: "Annual Contract Renewal Notice",
       id: "wf-rule-contact-renewal",
       module: "Contacts",
-      trigger: "Date field: Contract_End_Date (UTC)",
+      trigger: "Date field: Contract_End_Date (Europe/Istanbul)",
       status: "Disabled",
     },
     {
@@ -238,14 +238,14 @@ test("Workflow Rules list WL1–WL11 and detail WD1–WD6 read-only inventory", 
   ).toBeVisible();
   await expect(page.getByText("Module: Contacts")).toBeVisible();
   await expect(page.getByText("Disabled").first()).toBeVisible();
-  await expect(page.getByText("Date field: Contract_End_Date (UTC)")).toBeVisible();
+  await expect(page.getByText("Date field: Contract_End_Date (Europe/Istanbul)")).toBeVisible();
   await expect(page.getByText("All records")).toBeVisible();
 
   // WD4: Empty immediate actions section
   await expect(page.getByText("No immediate actions configured.")).toBeVisible();
 
   // WD5: Scheduled timing with field-relative offset
-  await expect(page.getByText("30 days before Contract_End_Date (UTC)")).toBeVisible();
+  await expect(page.getByText("30 days before Contract_End_Date (Europe/Istanbul)")).toBeVisible();
   await expect(page.getByText("template:contract_renewal_notice")).toBeVisible();
 
   await page.getByRole("link", { name: "Back to Workflow Rules" }).click();

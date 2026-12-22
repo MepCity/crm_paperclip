@@ -1019,7 +1019,7 @@ and is unchanged; `import-wizard.test.tsx` pins it.
   spacing. State / province fields (billing, shipping, mailing, other, lead) accept free text. Created Time
   and Modified Time can be mapped; ISO 8601 (space or T separator, optional zone),
   `DD/MM/YYYY HH:mm` and `DD.MM.YYYY HH:mm` are converted to UTC; zone-free values are
-  interpreted as UTC. They are kept as the record's timestamps; an invalid value is cleared with a
+  read in the importing user's time zone. They are kept as the record's timestamps; an invalid value is cleared with a
   warning. Created By and Modified By stay system-managed and cannot be mapped.
 - **Third CSV round:** composite billing/shipping/mailing/other and lead address headers accept
   Turkish source wording, including `Açık Adres`, `Eyalet / İl` and `Ülke / Bölge`.
@@ -1033,8 +1033,8 @@ and is unchanged; `import-wizard.test.tsx` pins it.
 - **Fourth CSV round:** date-time values (every import module, including Created Time and
   Modified Time) accept ISO 8601 with `Z` or an offset (taken as given) and zone-free
   `YYYY-MM-DD HH:mm(:ss)` / `T` variants, `DD/MM/YYYY` and `DD.MM.YYYY` (read as wall-clock time in the
-  importing user's zone). No per-user zone setting exists yet, so the default is `Europe/Istanbul`
-  (`DEFAULT_TIME_ZONE`); DST is resolved per date. This replaces the earlier UTC reading of zone-free
+  importing user's zone). That is the personal time zone, else the organization's (default
+  `Europe/Istanbul`); DST is resolved per date. This replaces the earlier UTC reading of zone-free
   Created/Modified Time. Tasks, Meetings and Calls auto-map the contact column (`İrtibat Adı`, Who_Id)
   and the related-to column (`İlgilisi`, What_Id); both resolve by id first, then by name (contacts
   salutation-insensitive, related records across the target modules, narrowed by the related account

@@ -21,7 +21,8 @@ export interface StageBarLabels {
 }
 
 export interface StageChangeFormValues {
-  amount: number | null;
+  /** Text while the entry is not a number; it never submits. */
+  amount: number | string | null;
   closingDate: string;
   stage: string;
   reasonForLoss: string | null;

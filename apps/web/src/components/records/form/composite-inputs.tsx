@@ -3,8 +3,8 @@
 import type { FieldDefinition, PicklistOption } from "@crm/core/records";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { NumberField } from "@/components/ui/number-field";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { TextField, type TextFieldProps } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -64,9 +64,10 @@ export function TextPrefixInput({ prefix, ...props }: TextFieldProps & { prefix:
 export interface CoordinatesInputProps {
   id?: string;
   label: string;
-  latitude: number | null;
-  longitude: number | null;
-  onChange: (value: { latitude: number | null; longitude: number | null }) => void;
+  /** Text is an entry that is not a valid coordinate yet. */
+  latitude: DecimalValue;
+  longitude: DecimalValue;
+  onChange: (value: { latitude: DecimalValue; longitude: DecimalValue }) => void;
   disabled?: boolean;
   longitudeId?: string;
   longitudeErrorMessage?: string;
@@ -93,31 +94,35 @@ export function CoordinatesInput({
 }: CoordinatesInputProps) {
   return (
     <fieldset aria-label={label} className="record-form-coordinates flex items-start gap-2">
-      <NumberField
+      <DecimalField
         id={id}
         label={latitudeLabel}
         hideLabel
         placeholder={latitudeLabel}
-        value={latitude ?? Number.NaN}
+        value={latitude}
+        minValue={-90}
+        maxValue={90}
         isDisabled={disabled}
         isInvalid={Boolean(errorMessage)}
         errorMessage={errorMessage}
         validationBehavior="aria"
-        formatOptions={{ useGrouping: false, maximumFractionDigits: 20 }}
-        onChange={(next) => onChange({ latitude: Number.isFinite(next) ? next : null, longitude })}
+        maximumFractionDigits={9}
+        onChange={(next) => onChange({ latitude: next, longitude })}
       />
-      <NumberField
+      <DecimalField
         id={longitudeId}
         label={longitudeLabel}
         hideLabel
         placeholder={longitudeLabel}
-        value={longitude ?? Number.NaN}
+        value={longitude}
+        minValue={-180}
+        maxValue={180}
         isDisabled={disabled}
         isInvalid={Boolean(longitudeErrorMessage)}
         errorMessage={longitudeErrorMessage}
         validationBehavior="aria"
-        formatOptions={{ useGrouping: false, maximumFractionDigits: 20 }}
-        onChange={(next) => onChange({ latitude, longitude: Number.isFinite(next) ? next : null })}
+        maximumFractionDigits={9}
+        onChange={(next) => onChange({ latitude, longitude: next })}
       />
       {hideClearAction ? null : (
         <Button

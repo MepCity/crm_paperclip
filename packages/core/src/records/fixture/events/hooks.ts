@@ -1,8 +1,9 @@
 import { ValidationError } from "../../../errors";
+import { addDays, startOfZonedDay, zonedDay } from "../../../format";
 import type { FixtureModuleHooks } from "../hooks";
 
 export const eventsHooks: FixtureModuleHooks = {
-  applyRules(fields, _input, _previous, ctx) {
+  applyRules(fields, input, previous, ctx) {
     for (const field of ["Start_DateTime", "End_DateTime"]) {
       if (typeof fields[field] !== "string" || !fields[field])
         throw new ValidationError({ [field]: ["This field is required."] }, undefined, "mandatory");
@@ -10,12 +11,30 @@ export const eventsHooks: FixtureModuleHooks = {
     if (Date.parse(String(fields.End_DateTime)) < Date.parse(String(fields.Start_DateTime)))
       throw new ValidationError({ End_DateTime: ["End must not precede start."] });
     if (fields.All_day === true) {
-      const start = new Date(String(fields.Start_DateTime));
-      const end = new Date(String(fields.End_DateTime));
-      start.setUTCHours(0, 0, 0, 0);
-      end.setUTCHours(23, 59, 59, 0);
-      fields.Start_DateTime = start.toISOString();
-      fields.End_DateTime = end.toISOString();
+      // Stored as the day itself in UTC. An entry that carries a clock is a moment of the zone.
+      const day = (field: "Start_DateTime" | "End_DateTime") => {
+        const at = new Date(String(fields[field]));
+        const iso = at.toISOString();
+        const wasMoment = !!previous && previous.All_day !== true && !(field in input);
+        return !wasMoment && /T(?:00:00:00|23:59:59)/.test(iso)
+          ? iso.slice(0, 10)
+          : zonedDay(at, ctx.timeZone ?? "UTC");
+      };
+      const [start, end] = [day("Start_DateTime"), day("End_DateTime")];
+      fields.Start_DateTime = `${start}T00:00:00.000Z`;
+      fields.End_DateTime = `${end}T23:59:59.000Z`;
+    } else if (previous?.All_day === true) {
+      // All day cleared on its own: the same day, from its first to its last minute in the zone.
+      const zone = ctx.timeZone ?? "UTC";
+      const day = (field: string) => String(fields[field]).slice(0, 10);
+      if (!("Start_DateTime" in input))
+        fields.Start_DateTime = new Date(
+          startOfZonedDay(day("Start_DateTime"), zone),
+        ).toISOString();
+      if (!("End_DateTime" in input))
+        fields.End_DateTime = new Date(
+          startOfZonedDay(addDays(day("End_DateTime"), 1), zone) - 60_000,
+        ).toISOString();
     }
     const participants = fields.Participants;
     if (participants === null) return;

@@ -99,6 +99,7 @@
     "requiredField": "This field is required.",
     "field": "Field",
     "fieldRequired": "{field} cannot be empty.",
+    "fieldInvalid": "Please enter a valid {field}.",
     "invalidField": "Invalid value for {field}.",
     "multiselectNone": "-None-"
   },

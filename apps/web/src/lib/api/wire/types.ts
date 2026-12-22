@@ -22,6 +22,7 @@ export type WireField = {
   unique: { enforced?: boolean };
   view_type: { view: boolean; create: boolean; edit: boolean; quick_create: boolean };
   length?: number;
+  decimal_place?: number;
   pick_list_values?: readonly {
     display_value: string;
     actual_value: string;

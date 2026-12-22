@@ -14,6 +14,7 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { isValidTimeZone } from "../format";
 import { insertOrganization } from "./create-organization";
 import type {
   Invitation,
@@ -115,9 +116,11 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
       org: schema.organizations,
       role: schema.memberships.role,
       accessVersion: schema.accessVersions.version,
+      userTimeZone: schema.users.timeZone,
     })
     .from(schema.organizations)
     .innerJoin(schema.memberships, eq(schema.memberships.organizationId, schema.organizations.id))
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .leftJoin(
       schema.accessVersions,
       eq(schema.accessVersions.organizationId, schema.organizations.id),
@@ -131,7 +134,54 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     userId: user.id,
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
+    timeZone: row.userTimeZone ?? row.org.timeZone,
   };
+}
+
+const timeZoneInput = z.object({
+  timeZone: z.string().refine(isValidTimeZone, "Choose a valid time zone."),
+});
+
+/** The organization's own zone, without any personal override. */
+export async function getOrganizationTimeZone(orgId: string): Promise<string> {
+  const [row] = await getDb()
+    .select({ timeZone: schema.organizations.timeZone })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  if (!row) throw missingOrg();
+  return row.timeZone;
+}
+
+/** Changes the zone every member without a personal one works in. */
+export async function setOrganizationTimeZone(
+  ctx: OrgContext,
+  input: { timeZone: string },
+): Promise<void> {
+  const { timeZone } = parseInput(timeZoneInput, input);
+  await withOrg(ctx, async (tx) => {
+    await requireCurrentAdmin(tx, ctx);
+    await tx
+      .update(schema.organizations)
+      .set({ timeZone, updatedAt: new Date() })
+      .where(eq(schema.organizations.id, ctx.orgId));
+  });
+}
+
+export async function getUserTimeZone(userId: string): Promise<string | null> {
+  const [row] = await getDb()
+    .select({ timeZone: schema.users.timeZone })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  return row?.timeZone ?? null;
+}
+
+/** Null removes the personal zone, so the organization's applies again. */
+export async function setUserTimeZone(userId: string, timeZone: string | null): Promise<void> {
+  const value = timeZone === null ? null : parseInput(timeZoneInput, { timeZone }).timeZone;
+  await getDb()
+    .update(schema.users)
+    .set({ timeZone: value, updatedAt: new Date() })
+    .where(eq(schema.users.id, userId));
 }
 
 type OrgFrame = {

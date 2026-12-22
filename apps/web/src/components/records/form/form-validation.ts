@@ -1,3 +1,4 @@
+import { isRecordInstant } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { normalizeFormValue, textValue } from "./form-model";
@@ -67,13 +68,13 @@ function validateField(
   }
 
   if (field.dataType === "datetime") {
-    if (typeof normalized !== "string" || !Number.isFinite(Date.parse(normalized)))
+    if (typeof normalized !== "string" || !isRecordInstant(normalized))
       return validationFormatMessage(label);
   }
 
+  // A numeric input hands over the typed text while it is not a number the field accepts.
   if (field.dataType === "integer") {
-    if (typeof value === "number" && !Number.isInteger(value))
-      return validationFormatMessage(label);
+    if (!Number.isInteger(normalized)) return validationFormatMessage(label);
   }
 
   // A long integer stays digit text in the form, so anything else that was typed — a letter, a
@@ -86,7 +87,7 @@ function validateField(
   }
 
   if (field.dataType === "double" || field.dataType === "currency") {
-    if (typeof value === "number" && !Number.isFinite(value)) return validationFormatMessage(label);
+    if (!Number.isFinite(normalized)) return validationFormatMessage(label);
   }
 
   return undefined;

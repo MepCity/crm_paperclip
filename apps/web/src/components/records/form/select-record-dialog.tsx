@@ -21,7 +21,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { formatFieldValue } from "@/components/records/field-format";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
@@ -35,6 +34,7 @@ import {
   useOptionalClientRecordService,
 } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import { valueText } from "@/lib/records/value-text";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import "./select-record-dialog.css";
@@ -111,8 +111,7 @@ function cellText(
   if (!text || !field) return text;
   if (field.dataType === "ownerlookup") return ownerNames?.[text] ?? text;
   if (!["integer", "double", "currency", "date", "datetime"].includes(field.dataType)) return text;
-  const formatted = formatFieldValue(field, value ?? null, ownerNames ?? {}, format);
-  return formatted.kind === "text" ? formatted.text : text;
+  return valueText(field, value ?? null, {}, format) ?? "";
 }
 
 export function SelectRecordDialog(props: SelectRecordDialogProps) {

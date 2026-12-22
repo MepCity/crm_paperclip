@@ -1017,6 +1017,8 @@
     "endsWith": "ends with",
     "greaterThan": "greater than",
     "lessThan": "less than",
+    "after": "after",
+    "before": "before",
     "isEmpty": "is empty",
     "isNotEmpty": "is not empty",
     "addFilter": "Add filter",

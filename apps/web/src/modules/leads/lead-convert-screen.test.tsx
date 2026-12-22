@@ -1,3 +1,4 @@
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -5,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import type { ClientRecordService } from "@/lib/api/client/http-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { FormatProvider } from "@/lib/format-context";
 import { LeadConvertScreen } from "./lead-convert-screen";
 
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
@@ -63,6 +65,43 @@ describe("LeadConvertScreen", () => {
     expect(await screen.findByText("Closing Date is required.")).toBeTruthy();
     expect(navigation.push).not.toHaveBeenCalled();
     expect((await service.get("Leads", leadId)).fields.Converted__s).not.toBe(true);
+  });
+
+  it("reads the deal amount and closing date in the organization format", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormatProvider format={formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT)}>
+        <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+          <LeadConvertScreen orgSlug={ctx.orgSlug} recordId={leadId} />
+        </ApiProvider>
+      </FormatProvider>,
+    );
+    await screen.findByRole("heading", { name: "Convert Lead" });
+    await user.click(screen.getByRole("checkbox", { name: /Create a new Deal/ }));
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    const closing = screen.getByRole("textbox", { name: /Closing Date/ });
+    await user.type(amount, "1.23.4");
+    await user.type(closing, "31.12.0006");
+    await user.click(screen.getByRole("button", { name: "Convert" }));
+    expect(await screen.findByText("Please enter a valid Amount.")).toBeTruthy();
+    expect(screen.getByText("Please enter a valid Closing Date.")).toBeTruthy();
+    expect(navigation.push).not.toHaveBeenCalled();
+    await user.clear(amount);
+    await user.type(amount, "25000,50");
+    await user.clear(closing);
+    await user.type(closing, "31.12.2026");
+    await user.click(screen.getByRole("button", { name: "Convert" }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
+    const [view] = await service.listViews("Deals");
+    const deals = await service.list("Deals", {
+      viewId: view?.id ?? "",
+      page: 1,
+      perPage: 100,
+      filters: { field: "Deal_Name", comparator: "equal", value: "Dialog Co" },
+    });
+    expect(deals.records.map((deal) => [deal.fields.Amount, deal.fields.Closing_Date])).toEqual([
+      [25000.5, "2026-12-31"],
+    ]);
   });
 
   it("requires a chosen record in existing mode", async () => {

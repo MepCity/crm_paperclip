@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
-import { and, count, desc, eq, gte, ilike, inArray, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, lt, lte, sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { RecordData } from "../records";
 import { derivedId } from "../records/derived-id";
 import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
@@ -909,27 +910,13 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           eq(schema.journeyInstances.journeyId, journeyId),
         ];
 
-        let startDate: Date | null = null;
-        let endDate: Date | null = null;
-
-        if (options?.startDate) {
-          const d = new Date(options.startDate);
-          if (!Number.isNaN(d.getTime())) {
-            startDate = d;
-            instanceConditions.push(gte(schema.journeyInstances.createdAt, startDate));
-          }
-        }
-        if (options?.endDate) {
-          const d = new Date(options.endDate);
-          if (!Number.isNaN(d.getTime())) {
-            if (options.endDate.length === 10) {
-              endDate = new Date(`${options.endDate}T23:59:59.999Z`);
-            } else {
-              endDate = d;
-            }
-            instanceConditions.push(lte(schema.journeyInstances.createdAt, endDate));
-          }
-        }
+        const { from, before } = zonedDayRange(
+          options?.startDate,
+          options?.endDate,
+          ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
+        );
+        if (from) instanceConditions.push(gte(schema.journeyInstances.createdAt, from));
+        if (before) instanceConditions.push(lt(schema.journeyInstances.createdAt, before));
 
         const instances = await tx
           .select()
@@ -947,11 +934,11 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               sql`, `,
             )})`,
           ];
-          if (startDate) {
-            runConditions.push(gte(schema.journeyTransitionRuns.executedAt, startDate));
+          if (from) {
+            runConditions.push(gte(schema.journeyTransitionRuns.executedAt, from));
           }
-          if (endDate) {
-            runConditions.push(lte(schema.journeyTransitionRuns.executedAt, endDate));
+          if (before) {
+            runConditions.push(lt(schema.journeyTransitionRuns.executedAt, before));
           }
 
           transitionRuns = await tx

@@ -20,7 +20,7 @@ Route: `/crm/[orgSlug]/settings/company-details`.
 | 55 | Identity pencil beside the name; disabled, no write port. |
 | 56 | Access URL pencil beside the heading; disabled, no write port. |
 | 57 | Copy beside the access address; copies the displayed fixture URL, with accessible success/failure feedback. |
-| 58 | Time Zone pencil beside the value; disabled, no write port. |
+| 58 | Time Zone pencil beside the value; edits the organization's stored zone (user-management permission). |
 | 59 | Learn More beside the Team Licenses explanation; disabled because the documentation destination is unverified. |
 | 60 | Get Team User License beneath its section; disabled, no purchase or licensing port. |
 
@@ -30,12 +30,12 @@ The organization illustration uses a library building icon, not a reference
 asset. All display values are independently invented fixture data. Empty
 contact slots stay visually empty and have accessible “Not provided” text.
 No country, locale, date/number format or home-currency field is inferred.
-The fixture UTC time zone is demonstration data, not an application default.
-The screen does not change locale policy, backend data, or user preferences.
+The time zone is `organizations.time_zone` (default Europe/Istanbul); every screen,
+period filter, report and export of members without a personal zone uses it.
 
 ## Open questions
 
-- Identity/access/time-zone editor fields, validation, saves and propagation
+- Identity and access editor fields, validation, saves and propagation
   were never observed. Their controls stay disabled pending separate scope.
 - Licensing acquisition and Learn More destinations remain unverified; no
   navigation or transaction is invented.
