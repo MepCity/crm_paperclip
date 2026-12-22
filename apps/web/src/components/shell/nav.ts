@@ -3,7 +3,6 @@ import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
 import { shellPageTitle } from "@/lib/shell-page-title";
-import { FEEDS_LABEL } from "@/modules/feeds/feeds-labels";
 import { getModuleScreens } from "@/modules/registry";
 import { accessSettingsNav } from "@/modules/settings-access/nav";
 
@@ -167,7 +166,7 @@ function flatNavLinks(): NavLink[] {
     },
     {
       id: "feeds",
-      label: FEEDS_LABEL,
+      label: english.shell.feeds,
       icon: Icons.newspaper,
       href: (slug) => moduleTabPath(slug, "Feeds"),
       activePrefix: (slug) => moduleTabPath(slug, "Feeds"),

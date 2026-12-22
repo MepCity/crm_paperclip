@@ -1,10 +1,10 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
-import { shellPageTitle } from "@/lib/shell-page-title";
 import { MyJobsScreen } from "@/modules/approvals/my-jobs-screen";
 
-export const metadata = { title: shellPageTitle.myJobs };
+export const generateMetadata = titleMetadata("shell.my-jobs");
 
 export default async function ApprovalsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;

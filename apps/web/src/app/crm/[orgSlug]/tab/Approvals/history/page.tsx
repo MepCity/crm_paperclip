@@ -1,10 +1,10 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
 import { ReviewLogsScreen } from "@/modules/approvals/review-logs-screen";
 
-export const metadata = shellPageMetadata(shellPageTitle.myJobs);
+export const generateMetadata = titleMetadata("shell.my-jobs");
 
 export default async function ApprovalsHistoryPage({
   params,

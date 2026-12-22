@@ -3,10 +3,10 @@ import { getUiTranslations } from "@/i18n/request";
 import { requireFound } from "@/lib/access/require-found";
 import { requireFeatureView } from "@/lib/access/settings-gate";
 import { getCadences } from "@/lib/cadences";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { CadenceEditorScreen } from "@/modules/cadences/cadence-editor-screen";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function CadenceDetailPage({
   params,

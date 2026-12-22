@@ -34,6 +34,11 @@ const records = vi.hoisted(() => ({
 vi.mock("@/lib/records", () => ({ getRecordService: () => records }));
 vi.mock("@/lib/session", () => ({
   requireOrgContext: async () => ({ userId: "route-author" }),
+  getSession: async () => null,
+}));
+const browserLanguage = vi.hoisted(() => ({ value: "en" }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "accept-language": browserLanguage.value }),
 }));
 vi.mock("@/components/shell/page-title", () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,
@@ -148,6 +153,21 @@ test("renders moduleDraftsPage with Drafts heading", async () => {
 test("uses the registered title even when tab and API names differ", async () => {
   expect(await modulePageMetadata({ params: params() })).toEqual({ title: "Samples" });
   expect(resolveModuleScreen("Specimens")).toBeUndefined();
+});
+
+test("titles a module page in the interface language", async () => {
+  const leads = { params: Promise.resolve({ orgSlug: "sample-org", moduleTab: "Leads" }) };
+  expect(await modulePageMetadata(leads)).toEqual({ title: "Leads" });
+  browserLanguage.value = "tr";
+  try {
+    expect(
+      await modulePageMetadata({
+        params: Promise.resolve({ orgSlug: "sample-org", moduleTab: "Leads" }),
+      }),
+    ).toEqual({ title: "Müşteri Adayları" });
+  } finally {
+    browserLanguage.value = "en";
+  }
 });
 
 test.each([

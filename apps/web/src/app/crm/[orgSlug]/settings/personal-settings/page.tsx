@@ -1,13 +1,14 @@
 import { getOrganizationTimeZone, getUserTimeZone } from "@crm/core";
 import { getOwnAccessNames } from "@crm/core/access";
 import { PageTitle } from "@/components/shell/page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext, requireUser } from "@/lib/session";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { shellPageTitle } from "@/lib/shell-page-title";
 import { SettingsPersonalScreen } from "@/modules/settings-personal/settings-personal-screen";
 
 import { savePersonalTimeZoneAction } from "./actions";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function PersonalSettingsPage({
   params,

@@ -3,11 +3,11 @@ import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { addOrganizationAddress } from "@/lib/definitions/actions";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { titleMetadata } from "@/lib/page-language";
 import { EmailSettingsScreen } from "@/modules/email-settings/email-settings-screen";
 import { configurationTabs } from "@/modules/email-settings/port";
 
-export const metadata = shellPageMetadata(shellPageTitle.settings);
+export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function EmailConfigurationTabPage({
   params,

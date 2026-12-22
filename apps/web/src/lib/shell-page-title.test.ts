@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shellPageMetadata, shellPageTitle } from "@/lib/shell-page-title";
+import { shellPageTitle } from "@/lib/shell-page-title";
 import { getModuleScreens } from "@/modules/registry";
 
 describe("shellPageTitle", () => {
@@ -18,11 +18,5 @@ describe("shellPageTitle", () => {
     for (const definition of getModuleScreens()) {
       expect(titles[definition.navigation.id]).toBe(definition.pageTitle);
     }
-  });
-});
-
-describe("shellPageMetadata", () => {
-  it("returns the title as metadata", () => {
-    expect(shellPageMetadata("Home")).toEqual({ title: "Home" });
   });
 });
