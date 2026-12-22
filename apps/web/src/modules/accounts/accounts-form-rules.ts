@@ -24,10 +24,8 @@ export const ACCOUNTS_FORM_ADDRESS_GROUPS = ["Billing", "Shipping"].map((prefix)
   ],
 }));
 
-export const accountsFormRules: FormRules = {
-  owner: "Owner",
-  currency: "Annual_Revenue",
-  omitted: ["Connected_To__s"],
+/** Billing and Shipping groups (Copy Address, Clear All), shared with Quotes and Invoices. */
+export const BILLING_SHIPPING_FORM_RULES = {
   countries: [
     { field: "Billing_Country", state: "Billing_State" },
     { field: "Shipping_Country", state: "Shipping_State" },
@@ -36,9 +34,16 @@ export const accountsFormRules: FormRules = {
     Billing_Flat_House_No_Building_Apartment_Name: buildingLabelLines,
     Shipping_Flat_House_No_Building_Apartment_Name: buildingLabelLines,
   },
+  addresses: ACCOUNTS_FORM_ADDRESS_GROUPS,
+} satisfies Partial<FormRules>;
+
+export const accountsFormRules: FormRules = {
+  owner: "Owner",
+  currency: "Annual_Revenue",
+  omitted: ["Connected_To__s"],
+  ...BILLING_SHIPPING_FORM_RULES,
   // AF-13.1: the Account Type panel paints a search field above its options.
   searchablePicklists: ["Account_Type"],
-  addresses: ACCOUNTS_FORM_ADDRESS_GROUPS,
 };
 
 /**

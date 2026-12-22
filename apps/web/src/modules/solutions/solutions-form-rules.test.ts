@@ -21,7 +21,7 @@ test("Solutions form rules configure owner, defaults, required and omitted field
 
   expect(solutionsFormRules.owner).toBe("Owner");
   expect(solutionsFormRules.initialFocus).toBe("Owner");
-  expect(solutionsFormRules.laterModuleFields).toEqual({ Product_Name: "P2" });
+  expect(solutionsFormRules.laterModuleFields).toBeUndefined();
 
   expect(buildSolutionsFormDefaults()).toEqual({
     Status: "Draft",

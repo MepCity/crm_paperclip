@@ -174,7 +174,9 @@ function valueText(
   }
 
   if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  // Text-only surfaces (boards, search results); lists and detail draw a checkbox instead.
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return String(value);
   if (
     typeof value === "object" &&
     value !== null &&

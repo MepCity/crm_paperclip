@@ -21,3 +21,11 @@ test("products related list rail and lists match specification", () => {
   expect(invoicesCard?.title).toBe("Invoices");
   expect(invoicesCard?.renderBody).toBeDefined();
 });
+
+test("cases and solutions list the records that name the product", () => {
+  for (const id of ["cases", "solutions"])
+    expect(productsRelatedLists.find((l) => l.id === id)?.renderBody, id).toBeDefined();
+  expect(productsRelatedLists.map((l) => l.id)).toEqual(
+    expect.arrayContaining(["contacts", "leads", "deals", "accounts"]),
+  );
+});

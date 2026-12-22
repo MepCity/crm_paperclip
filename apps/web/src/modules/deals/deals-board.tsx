@@ -276,6 +276,7 @@ export function DealsBoard({
   search,
   sort,
   perPage,
+  conditions,
 }: ModuleListBoardProps) {
   const orgFormat = useFormat();
   const router = useRouter();
@@ -329,10 +330,11 @@ export function DealsBoard({
       viewId,
       ...(filters ? { filters } : {}),
       ...(search ? { search } : {}),
+      ...conditions,
       groupBy: "Stage",
       ...(aggregateBy ? { sum: aggregateBy } : {}),
     }),
-    [aggregateBy, filters, search, viewId],
+    [aggregateBy, conditions, filters, search, viewId],
   );
   const summary = useRecordSummary("Deals", summaryQuery, { enabled: Boolean(viewId) });
 
@@ -360,6 +362,7 @@ export function DealsBoard({
         ...(stageCriteria ? { filters: stageCriteria } : {}),
         ...(sort ? { sort } : {}),
         ...(search ? { search } : {}),
+        ...conditions,
       };
       return {
         queryKey: apiKeys.list(orgSlug, "Deals", query),

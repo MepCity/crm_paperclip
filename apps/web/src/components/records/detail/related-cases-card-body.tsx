@@ -15,6 +15,10 @@ const LIST_PAGE_SIZE = 100;
 const CASES_CARD_COLUMNS = ["Subject", "Case_Number", "Status", "Priority", "Owner"] as const;
 
 export interface RelatedCasesCardBodyProps {
+  /** Solutions lists use the same table over their own module, columns and title. */
+  module?: "Cases" | "Solutions";
+  columns?: readonly string[];
+  titleField?: string;
   managerRecord: RecordData;
   /** Lookup field on Cases that points back to the record owning this card. */
   filterField: string;
@@ -26,6 +30,9 @@ function casesOfRecord(managerId: RecordId, filterField: string): Criteria {
 }
 
 export function RelatedCasesCardBody({
+  module = "Cases",
+  columns: columnNames = CASES_CARD_COLUMNS,
+  titleField = "Subject",
   managerRecord,
   filterField,
   caseRecordPath,
@@ -33,14 +40,14 @@ export function RelatedCasesCardBody({
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
   const [page, setPage] = useState(1);
-  const moduleQuery = useModule("Cases");
-  const viewsQuery = useViews("Cases");
+  const moduleQuery = useModule(module);
+  const viewsQuery = useViews(module);
   const usersQuery = useUsers();
   const defaultViewId = useMemo(
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? null,
     [viewsQuery.data],
   );
-  const defaultView = useView("Cases", defaultViewId ?? "");
+  const defaultView = useView(module, defaultViewId ?? "");
   const filter = useMemo(
     () => casesOfRecord(managerRecord.id, filterField),
     [managerRecord.id, filterField],
@@ -52,7 +59,7 @@ export function RelatedCasesCardBody({
         : { viewId: "pending", page, perPage: LIST_PAGE_SIZE },
     [defaultViewId, filter, page],
   );
-  const list = useRecordList("Cases", listQuery, { enabled: defaultViewId !== null });
+  const list = useRecordList(module, listQuery, { enabled: defaultViewId !== null });
   const fieldsByName = useMemo(
     () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
     [moduleQuery.data?.fields],
@@ -96,9 +103,9 @@ export function RelatedCasesCardBody({
     );
   }
 
-  const columns = CASES_CARD_COLUMNS.map((apiName) => fieldsByName.get(apiName)).filter(
-    (field): field is NonNullable<typeof field> => field !== undefined,
-  );
+  const columns = columnNames
+    .map((apiName) => fieldsByName.get(apiName))
+    .filter((field): field is NonNullable<typeof field> => field !== undefined);
 
   return (
     <div className="overflow-x-auto">
@@ -117,7 +124,7 @@ export function RelatedCasesCardBody({
             <tr key={row.id} className="border-b border-panel-border last:border-b-0">
               {columns.map((field) => {
                 const value = row.fields[field.apiName] ?? null;
-                if (field.apiName === "Subject") {
+                if (field.apiName === titleField) {
                   return (
                     <td key={field.apiName} className="px-2 py-2">
                       <Link

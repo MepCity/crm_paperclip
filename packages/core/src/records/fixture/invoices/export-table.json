@@ -1018,8 +1018,7 @@
         "Grand_Total",
         "Contact_Name",
         "Account_Name",
-        "Owner",
-        "Created_Time"
+        "Owner"
       ],
       "criteria": null,
       "sort": null
@@ -1036,8 +1035,7 @@
         "Grand_Total",
         "Contact_Name",
         "Account_Name",
-        "Owner",
-        "Created_Time"
+        "Owner"
       ],
       "criteria": {
         "field": "Locked__s",
@@ -1057,8 +1055,7 @@
         "Invoice_Date",
         "Grand_Total",
         "Contact_Name",
-        "Account_Name",
-        "Created_Time"
+        "Account_Name"
       ],
       "criteria": {
         "field": "Owner",

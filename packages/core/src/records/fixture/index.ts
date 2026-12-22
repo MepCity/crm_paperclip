@@ -20,6 +20,7 @@ import {
 import { projectMetadataForViewer, projectViewForViewer } from "../access-projection";
 import {
   activityDate,
+  activityLinkIds,
   activityParentIds,
   activityParentModules,
   activityRules,
@@ -868,7 +869,7 @@ export function createFixtureRecordService(
               child.fields.Parent_Id.module === module
               ? [String(child.fields.Parent_Id.id)]
               : []
-            : activityParentIds(module, child);
+            : activityLinkIds(module, child);
         if (!parentIds.length) continue;
         const resolved = resolveRead(target.module, child, now);
         if (!row.criteria.every((c) => matches(resolved, c, runtimeCtx, childFields))) continue;
