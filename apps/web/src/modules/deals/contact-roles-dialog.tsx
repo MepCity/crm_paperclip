@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { useUiTranslations } from "@/i18n/client-provider";
 import {
   useAllRecordPages,
   useCreateRecord,
@@ -67,6 +68,7 @@ export function ContactRolesDialog({
   deal: RecordData;
   onClose: () => void;
 }) {
+  const t = useUiTranslations();
   const titleId = useId();
   const metadata = useModule("Contact_Roles");
   const roles = useAllRecordPages("Contact_Roles", {
@@ -168,7 +170,7 @@ export function ContactRolesDialog({
       }
       onClose();
     } catch {
-      setError("Unable to save contact roles. Please try again.");
+      setError(t("crm.deals.contactRoles.saveError"));
     } finally {
       setSaving(false);
     }
@@ -190,18 +192,18 @@ export function ContactRolesDialog({
         }}
       >
         <Heading id={titleId} slot="title" className="mb-6 text-xl font-semibold text-text-strong">
-          {mode === "add" ? "Add Contacts Roles" : "Edit All"}
+          {mode === "add" ? t("crm.related.addContactRoles") : t("crm.related.editAll")}
         </Heading>
         {loading ? (
-          <p role="status">Loading...</p>
+          <p role="status">{t("crm.deals.contactRoles.loading")}</p>
         ) : failed ? (
-          <p role="alert">Unable to load contact roles.</p>
+          <p role="alert">{t("crm.deals.contactRoles.loadError")}</p>
         ) : (
           <>
             {mode === "add" ? (
               <div className="space-y-4">
                 <RecordChoice
-                  label="Contact Name"
+                  label={t("metadata.fields.Contact_Name")}
                   value={contactId}
                   onChange={setContactId}
                   searchable
@@ -214,19 +216,19 @@ export function ContactRolesDialog({
                     ),
                   }))}
                 />
-                {candidates.length === 0 && <p>No contacts available for this deal's account.</p>}
-                {roleSelect("Role Name", role, setRole)}
+                {candidates.length === 0 && <p>{t("crm.deals.contactRoles.noContacts")}</p>}
+                {roleSelect(t("crm.related.roleName"), role, setRole)}
               </div>
             ) : (
               <div className="max-h-96 overflow-auto">
                 {rows.length === 0 ? (
-                  <p>No records found</p>
+                  <p>{t("records.chrome.noRecords")}</p>
                 ) : (
                   <table className="w-full text-left text-md">
                     <thead>
                       <tr>
-                        <th className="p-2">Contact Name</th>
-                        <th className="p-2">Role Name</th>
+                        <th className="p-2">{t("metadata.fields.Contact_Name")}</th>
+                        <th className="p-2">{t("crm.related.roleName")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -241,7 +243,7 @@ export function ContactRolesDialog({
                             <td className="p-2">{name}</td>
                             <td className="p-2">
                               {roleSelect(
-                                `Role Name for ${name}`,
+                                t("crm.deals.contactRoles.roleFor", { name }),
                                 drafts[row.id] ?? roleOf(row),
                                 (value) =>
                                   setDrafts((current) => ({ ...current, [row.id]: value })),
@@ -255,7 +257,7 @@ export function ContactRolesDialog({
                 )}
               </div>
             )}
-            {options.length === 0 && <p role="alert">No contact role options available.</p>}
+            {options.length === 0 && <p role="alert">{t("crm.deals.contactRoles.noOptions")}</p>}
           </>
         )}
         {error && (
@@ -265,10 +267,10 @@ export function ContactRolesDialog({
         )}
         <div className="mt-6 flex justify-end gap-3">
           <Button variant="secondary" type="button" isDisabled={saving} onPress={onClose}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button variant="primary" type="submit" isDisabled={!ready || saving}>
-            {saving ? "Saving..." : "Save"}
+            {saving ? t("crm.deals.contactRoles.saving") : t("common.actions.save")}
           </Button>
         </div>
       </form>

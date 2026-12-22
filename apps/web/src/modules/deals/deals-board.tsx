@@ -36,6 +36,7 @@ import { useFormat } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { combineCriteriaAnd } from "@/lib/records/filter-criteria";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
+import { useCrmTranslate } from "../leads/crm-i18n";
 import { useSelectedDealsKanbanView } from "./deals-kanban-selection";
 import { dealsBoardToolbar } from "./deals-kanban-toolbar";
 import { DEALS_LIST_CURRENCY_CODE } from "./list-config";
@@ -271,6 +272,7 @@ export function DealsBoard({
   conditions,
 }: ModuleListBoardProps) {
   const orgFormat = useFormat();
+  const t = useCrmTranslate();
   const router = useRouter();
   const service = useClientRecordService();
   const queryClient = useQueryClient();
@@ -439,8 +441,8 @@ export function DealsBoard({
         } catch (error) {
           toast({
             variant: "danger",
-            title: "Update failed",
-            message: error instanceof Error ? error.message : "Failed to update deal stage.",
+            title: t("crm.deals.updateFailed"),
+            message: error instanceof Error ? error.message : t("crm.deals.stageUpdateFailed"),
           });
           return "cancelled";
         }
@@ -468,7 +470,7 @@ export function DealsBoard({
         });
       });
     },
-    [orgSlug, queryClient, service, stageOptions, stageQueries],
+    [orgSlug, queryClient, service, stageOptions, stageQueries, t],
   );
 
   const handleDialogSubmit = useCallback(
@@ -502,12 +504,12 @@ export function DealsBoard({
         setPendingMove(null);
         toast({
           variant: "danger",
-          title: "Update failed",
-          message: error instanceof Error ? error.message : "Failed to update deal.",
+          title: t("crm.deals.updateFailed"),
+          message: error instanceof Error ? error.message : t("crm.deals.dealUpdateFailed"),
         });
       }
     },
-    [orgSlug, pendingMove, queryClient, service, stageOptions],
+    [orgSlug, pendingMove, queryClient, service, stageOptions, t],
   );
 
   const handleDialogCancel = useCallback(() => {

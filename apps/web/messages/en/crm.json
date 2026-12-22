@@ -19,6 +19,34 @@
     "loading": "Loading…",
     "stageRequired": "Stage is required."
   },
+  "deals": {
+    "contactRoles": {
+      "loadError": "Unable to load contact roles.",
+      "loading": "Loading...",
+      "noContacts": "No contacts available for this deal's account.",
+      "noOptions": "No contact role options available.",
+      "roleFor": "Role Name for {name}",
+      "saveError": "Unable to save contact roles. Please try again.",
+      "saving": "Saving..."
+    },
+    "dealUpdateFailed": "Failed to update deal.",
+    "stageBar": {
+      "bar": "Deal stage",
+      "currentStage": "Current stage",
+      "empty": "No matching stages",
+      "lostMenu": "Choose lost stage",
+      "search": "Search stages",
+      "wonMenu": "Choose won stage"
+    },
+    "stageUpdateFailed": "Failed to update deal stage.",
+    "summary": {
+      "at": "at",
+      "contactPerson": "Contact Person summary",
+      "nextAction": "Next Action summary"
+    },
+    "updateFailed": "Update failed",
+    "updateFailedMessage": "Update failed."
+  },
   "leads": {
     "statusRibbon": {
       "empty": "No matching lead statuses",

@@ -17,7 +17,9 @@ import { useOrgSlug } from "@/lib/api/client/provider";
 import { countQueriesPrefix, listQueriesPrefix } from "@/lib/api/client/query-keys";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
+import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
 import { DealsContactPersonSummary } from "./deals-contact-person-summary";
+import { dealsDetailTexts } from "./deals-detail-texts";
 import { DealsNextActionSummary } from "./deals-next-action-summary";
 import {
   openCaseCreateWithDeal,
@@ -64,6 +66,8 @@ export function DealRecordScreen({
   ...props
 }: DealRecordScreenProps) {
   const router = useRouter();
+  const t = useCrmTranslate();
+  const localized = useLocalizedDefinition(definition, dealsDetailTexts);
   const queryClient = useQueryClient();
   const resolvedOrgSlug = useOrgSlug();
   const historyCount = useDealStageHistoryCount(recordId);
@@ -91,6 +95,7 @@ export function DealRecordScreen({
   const buildRelatedLists = useCallback(
     (record: RecordData) =>
       createDealsRelatedLists({
+        t,
         badges,
         handlers: {
           onCasesNew: () => openCaseCreateWithDeal(orgSlug, record, (path) => router.push(path)),
@@ -99,7 +104,7 @@ export function DealRecordScreen({
             openInvoiceCreateWithDeal(orgSlug, record, (path) => router.push(path)),
         },
       }),
-    [badges, orgSlug, router],
+    [badges, orgSlug, router, t],
   );
 
   const invalidateHistory = useCallback(() => {
@@ -225,7 +230,7 @@ export function DealRecordScreen({
         {...props}
         orgSlug={orgSlug}
         recordId={recordId}
-        definition={definition}
+        definition={localized}
         buildRelatedLists={buildRelatedLists}
         buildDetailSlots={buildDetailSlots}
         saveRecord={saveRecord}

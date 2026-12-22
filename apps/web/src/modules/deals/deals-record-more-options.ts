@@ -1,6 +1,8 @@
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import { withPrintPreviewAction } from "@/components/records/print/print-preview-menu";
 import type { ModuleKey } from "@/components/ui/later-module";
+import type { MessageKey } from "@/i18n/catalogs";
+import { type CrmTranslate, englishCrm } from "../leads/crm-i18n";
 
 export const DEALS_DELETE_CONFIRM_TITLE = "Delete Deal";
 export const DEALS_DELETE_CONFIRM_MESSAGE = "Are you sure you want to delete this Deal?";
@@ -12,51 +14,78 @@ type Handlers = {
   onPrintPreview?: () => void;
   onEnrollCadence?: () => void;
 };
-type Row = { id: string; label: string; handler?: keyof Handlers; laterModule?: ModuleKey };
+type RowSpec = {
+  id: string;
+  labelKey: MessageKey;
+  handler?: keyof Handlers;
+  laterModule?: ModuleKey;
+};
+type Row = Omit<RowSpec, "labelKey"> & { label: string };
+type Group<R> = { id: string; items: readonly R[] };
+
+function labelRows(groups: readonly Group<RowSpec>[], t: CrmTranslate): Group<Row>[] {
+  return groups.map((group) => ({
+    id: group.id,
+    items: group.items.map(({ labelKey, ...row }) => ({ ...row, label: t(labelKey) })),
+  }));
+}
 
 /** Fifteen rows; separators follow Delete and Mail Merge (DD-07.x). */
-export const DEALS_RECORD_MORE_OPTIONS_GROUPS: readonly {
-  id: string;
-  items: readonly Row[];
-}[] = [
+const DEALS_RECORD_MORE_OPTIONS_SPEC: readonly Group<RowSpec>[] = [
   {
     id: "deals-more-primary",
     items: [
-      { id: "clone", label: "Clone", handler: "onClone" },
-      { id: "share", label: "Share", laterModule: "M11" },
-      { id: "delete", label: "Delete", handler: "onDelete" },
+      { id: "clone", labelKey: "records.chrome.cloneRecord", handler: "onClone" },
+      { id: "share", labelKey: "records.chrome.shareRecord", laterModule: "M11" },
+      { id: "delete", labelKey: "records.chrome.deleteRecord", handler: "onDelete" },
     ],
   },
   {
     id: "deals-more-print",
     items: [
-      { id: "print-preview", label: "Print Preview", laterModule: "M6" },
+      { id: "print-preview", labelKey: "records.actions.printPreview", laterModule: "M6" },
       {
         id: "find-merge-duplicates",
-        label: "Find and Merge Duplicates",
+        labelKey: "records.actions.findMergeDuplicates",
         handler: "onFindMergeDuplicates",
       },
-      { id: "mail-merge", label: "Mail Merge", laterModule: "M9" },
+      { id: "mail-merge", labelKey: "records.chrome.mailMerge", laterModule: "M9" },
     ],
   },
   {
     id: "deals-more-automation",
     items: [
-      { id: "run-macro", label: "Run Macro", laterModule: "M12" },
-      { id: "customize-business-card", label: "Customize Business Card", laterModule: "M11" },
-      { id: "organize-deal-details", label: "Organize Deal Details", laterModule: "M11" },
-      { id: "add-related-list", label: "Add Related List", laterModule: "M11" },
-      { id: "review-history", label: "Review History", laterModule: "P3" },
-      { id: "enroll-cadence", label: "Enroll to Cadence", laterModule: "P3" },
-      { id: "add-kiosk", label: "Add Kiosk", laterModule: "M11" },
-      { id: "create-button", label: "Create Button", laterModule: "M11" },
-      { id: "create-client-script", label: "Create Client Script", laterModule: "M11" },
+      { id: "run-macro", labelKey: "records.chrome.runMacro", laterModule: "M12" },
+      {
+        id: "customize-business-card",
+        labelKey: "records.chrome.customizeBusinessCard",
+        laterModule: "M11",
+      },
+      {
+        id: "organize-deal-details",
+        labelKey: "crm.moreOptions.organizeDealDetails",
+        laterModule: "M11",
+      },
+      { id: "add-related-list", labelKey: "records.chrome.addRelatedList", laterModule: "M11" },
+      { id: "review-history", labelKey: "records.chrome.reviewHistory", laterModule: "P3" },
+      { id: "enroll-cadence", labelKey: "records.chrome.enrollCadence", laterModule: "P3" },
+      { id: "add-kiosk", labelKey: "records.chrome.addKiosk", laterModule: "M11" },
+      { id: "create-button", labelKey: "records.chrome.createButton", laterModule: "M11" },
+      { id: "create-client-script", labelKey: "records.chrome.clientScript", laterModule: "M11" },
     ],
   },
 ];
 
-export function buildDealsRecordMoreMenuGroups(handlers: Handlers): RecordMenuGroup[] {
-  const groups = DEALS_RECORD_MORE_OPTIONS_GROUPS.map((group) => ({
+export const DEALS_RECORD_MORE_OPTIONS_GROUPS: readonly Group<Row>[] = labelRows(
+  DEALS_RECORD_MORE_OPTIONS_SPEC,
+  englishCrm,
+);
+
+export function buildDealsRecordMoreMenuGroups(
+  handlers: Handlers,
+  t: CrmTranslate = englishCrm,
+): RecordMenuGroup[] {
+  const groups = labelRows(DEALS_RECORD_MORE_OPTIONS_SPEC, t).map((group) => ({
     id: group.id,
     items: group.items
       .filter(

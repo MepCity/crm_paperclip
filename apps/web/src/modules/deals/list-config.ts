@@ -7,6 +7,7 @@ import {
   moduleRecordPath,
   moduleTagsPath,
 } from "@/lib/crm-paths";
+import { englishCrm } from "../leads/crm-i18n";
 import { buildDealsBoardProps, DealsBoard } from "./deals-board";
 import { dealsBoardToolbar } from "./deals-kanban-toolbar";
 import { dealsFilterGroups } from "./list-filters";
@@ -65,16 +66,16 @@ export const dealsListPageConfig: ModuleListScreenConfig = {
   badgeColumn: false,
   inventory: {
     actions: [
-      { id: "mass-transfer", label: "Mass Transfer" },
-      { id: "mass-delete", label: "Mass Delete" },
-      { id: "mass-update", label: "Mass Update" },
-      { id: "tags", label: "Manage Tags" },
-      { id: "drafts", label: "Drafts" },
-      { id: "deduplicate", label: "Deduplicate Deals" },
-      { id: "client-script", label: "Create Client Script", laterModule: "M11" },
-      { id: "export", label: "Export Deals" },
-      { id: "sheet", label: "Sheet view", laterModule: "P3" },
-      { id: "print", label: "Print View", submenuIndicator: true },
+      { id: "mass-transfer", label: englishCrm("records.chrome.massTransfer") },
+      { id: "mass-delete", label: englishCrm("records.actions.massDelete") },
+      { id: "mass-update", label: englishCrm("records.actions.massUpdate") },
+      { id: "tags", label: englishCrm("records.actions.manageTags") },
+      { id: "drafts", label: englishCrm("records.chrome.drafts") },
+      { id: "deduplicate", label: englishCrm("crm.list.deduplicateDeals") },
+      { id: "client-script", label: englishCrm("records.chrome.clientScript"), laterModule: "M11" },
+      { id: "export", label: englishCrm("records.transfer.exportItem.Deals") },
+      { id: "sheet", label: englishCrm("records.chrome.sheetView"), laterModule: "P3" },
+      { id: "print", label: englishCrm("records.chrome.printView"), submenuIndicator: true },
     ],
   },
   paths: {

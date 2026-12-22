@@ -3,7 +3,8 @@
 import type { ModuleApiName } from "@crm/core/records";
 import { type LinkedActivity, selectActivitySummary } from "@crm/core/records/activities";
 import { Link } from "@/components/ui/link";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import type { UiLanguage } from "@/i18n/resolve-language";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
 
 export interface DealsNextActionSummaryProps {
@@ -11,20 +12,26 @@ export interface DealsNextActionSummaryProps {
   recordPath: (module: ModuleApiName, id: string) => string;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function dateStrip(iso: string | null): { month: string; day: string } | null {
+function dateStrip(
+  iso: string | null,
+  language: UiLanguage,
+): { month: string; day: string } | null {
   if (!iso) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!match) return null;
-  const month = MONTHS[Number(match[2]) - 1];
-  if (!month) return null;
+  const monthIndex = Number(match[2]) - 1;
+  if (monthIndex < 0 || monthIndex > 11) return null;
+  const month = new Intl.DateTimeFormat(language === "tr" ? "tr-TR" : "en-US", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(Number(match[1]), monthIndex, 1)));
   return { month, day: String(Number(match[3])) };
 }
 
 /** DD-69: Next Action summary – the nearest open activity of the deal (same rule as the list ribbon). */
 export function DealsNextActionSummary({ dealId, recordPath }: DealsNextActionSummaryProps) {
   const t = useUiTranslations();
+  const language = useUiLanguage();
   const activities = useParentActivities("Deals", dealId, recordPath);
   if (activities.isLoading) return null;
 
@@ -47,11 +54,11 @@ export function DealsNextActionSummary({ dealId, recordPath }: DealsNextActionSu
     (item) => item.kind === selected.kind && item.activityId === selected.activityId,
   );
   if (!row) return null;
-  const strip = dateStrip(row.date);
+  const strip = dateStrip(row.date, language);
 
   return (
     <section
-      aria-label="Next Action summary"
+      aria-label={t("crm.deals.summary.nextAction")}
       data-deals-next-action-summary
       className="mx-3 mb-3 flex flex-col gap-2 rounded-md border border-panel-border bg-surface px-4 py-3"
     >

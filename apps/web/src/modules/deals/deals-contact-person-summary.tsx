@@ -46,7 +46,7 @@ export function DealsContactPersonSummary({
 
   return (
     <section
-      aria-label="Contact Person summary"
+      aria-label={t("crm.deals.summary.contactPerson")}
       data-deals-contact-person-summary
       className="mx-3 mb-3 flex flex-col gap-2 rounded-md border border-panel-border bg-surface px-4 py-3"
     >
@@ -69,7 +69,7 @@ export function DealsContactPersonSummary({
           </Link>
           {accountRef && accountName ? (
             <p className="text-md text-text">
-              <span className="text-text-muted">at </span>
+              <span className="text-text-muted">{t("crm.deals.summary.at")} </span>
               <Link
                 href={accountRecordPath(accountRef.id)}
                 variant="body"
