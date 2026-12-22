@@ -257,6 +257,11 @@ export interface FormDynamicState {
 }
 
 export interface FormRules {
+  /**
+   * A field the reference keeps unique (its metadata `unique` flag) where this CRM only warns:
+   * saving a value another record already has asks for a second Save.
+   */
+  duplicateWarningField?: string;
   /** Observed free-text suggestion catalogs, scoped by the module form. */
   textSuggestions?: Readonly<Record<string, readonly string[]>>;
   owner: string;

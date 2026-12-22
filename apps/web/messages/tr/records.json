@@ -108,7 +108,8 @@
     "invalidField": "{field} için geçersiz değer.",
     "multiselectNone": "-Yok-",
     "help": "Yardım",
-    "searchUsers": "Kullanıcı ara"
+    "searchUsers": "Kullanıcı ara",
+    "duplicateName": "Bu {label} ile bir {module} zaten var. Yine de oluşturmak için yeniden kaydedin."
   },
   "notes": {
     "addNote": "Bir not ekleyin",

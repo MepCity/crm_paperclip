@@ -108,7 +108,8 @@
     "invalidField": "Invalid value for {field}.",
     "multiselectNone": "-None-",
     "help": "Help",
-    "searchUsers": "Search Users"
+    "searchUsers": "Search Users",
+    "duplicateName": "A {module} with this {label} already exists. Save again to create it anyway."
   },
   "notes": {
     "addNote": "Add a note",

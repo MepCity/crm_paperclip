@@ -34,6 +34,7 @@ export function buildProductsFormDefaults(): Record<string, FieldValue> {
  */
 export const productsFormRules: FormRules = {
   owner: "Owner",
+  duplicateWarningField: "Product_Name",
   currencies: ["Unit_Price", "Commission_Rate"],
   labelOverrides: {
     Unit_Price: "List Price",

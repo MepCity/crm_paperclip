@@ -22,7 +22,7 @@ import {
   useUserNames,
   useUsers,
 } from "@/lib/api/client/hooks";
-import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { useOptionalClientRecordService, useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
 import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
@@ -331,6 +331,9 @@ function LoadedRecordForm({
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const writeInFlight = useRef(false);
   const errorFocusPending = useRef(false);
+  const recordService = useOptionalClientRecordService();
+  /** The duplicate value the user already saw the warning for. */
+  const duplicateConfirmed = useRef<string | null>(null);
   const create = useCreateRecord(config.module, intent === "clone" ? sourceRecord?.id : undefined);
   const update = useUpdateRecord(config.module);
   const saving = create.isPending || update.isPending;
@@ -575,10 +578,54 @@ function LoadedRecordForm({
     return changed.filter((name) => name !== "Due_Date" && name !== "Status");
   }
 
+  /** True when the duplicate field's value is in use elsewhere and was not confirmed yet. */
+  async function warnDuplicate(): Promise<boolean> {
+    const apiName = rules.duplicateWarningField;
+    if (!apiName || !recordService) return false;
+    const value = values[apiName];
+    if (typeof value !== "string" || !value.trim()) return false;
+    if (editing && editing.fields[apiName] === value) return false;
+    if (duplicateConfirmed.current === value) return false;
+    try {
+      const views = await recordService.listViews(config.module);
+      const viewId = views.find((view) => view.isDefault)?.id ?? views[0]?.id;
+      if (!viewId) return false;
+      const found = await recordService.list(config.module, {
+        viewId,
+        page: 1,
+        perPage: 10,
+        filters: { field: apiName, comparator: "equal", value: value.trim() },
+      });
+      const other = found.records.some(
+        (record) =>
+          record.id !== editing?.id &&
+          String(record.fields[apiName] ?? "")
+            .trim()
+            .toLocaleLowerCase() === value.trim().toLocaleLowerCase(),
+      );
+      if (!other) return false;
+    } catch {
+      return false;
+    }
+    duplicateConfirmed.current = value;
+    errorFocusPending.current = true;
+    setErrors({
+      [apiName]: t("records.form.duplicateName", {
+        module: metadata.singularLabel,
+        label: labelsByField.get(apiName) ?? apiName,
+      }),
+    });
+    return true;
+  }
+
   async function save(andNew: boolean, scope?: SeriesScope) {
     if (writeInFlight.current) return;
     if (!runClientValidation()) return;
     writeInFlight.current = true;
+    if (await warnDuplicate()) {
+      writeInFlight.current = false;
+      return;
+    }
     const shared = changedSharedFields();
     if (editing && orgSlug && shared.length && !scope) {
       const series = await fetchSeries(orgSlug, config.module, editing.id).catch(() => null);
