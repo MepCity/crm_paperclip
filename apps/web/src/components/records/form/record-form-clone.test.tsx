@@ -73,7 +73,10 @@ test.each([
       />
     </ApiProvider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Save" }));
+  await screen.findByRole("button", { name: "Copy Address" });
+  expect(screen.getAllByRole("button", { name: "Clear All" })).toHaveLength(2);
+  expect(screen.getByRole("group", { name: "Billing Address" })).toBeDefined();
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(navigate).toHaveBeenCalled(), { timeout: 10_000 });
   const saved = await create.mock.results[0]?.value;
   for (const name of [

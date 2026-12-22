@@ -1,5 +1,6 @@
 import type { FieldValue } from "@crm/core/records";
 import type { FormRules } from "@/components/records/form/form-model";
+import { BILLING_SHIPPING_FORM_RULES } from "@/modules/accounts/accounts-form-rules";
 
 export const INVOICES_FORM_CREATE_TITLE = "Create Invoice";
 export const INVOICES_FORM_EDIT_TITLE = "Edit Invoice";
@@ -68,6 +69,7 @@ export const invoicesFormRules: FormRules = {
   fallbackColumns: {
     "Invoice Information": INVOICES_FORM_INFORMATION_COLUMNS,
   },
+  ...BILLING_SHIPPING_FORM_RULES,
   omitted: INVOICES_FORM_OMITTED_FIELDS,
   defaultValues: buildInvoicesFormDefaults,
 };
