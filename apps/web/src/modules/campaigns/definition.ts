@@ -1,4 +1,5 @@
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
@@ -7,6 +8,7 @@ import {
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
 import type { ModuleScreenDefinition } from "../types";
+import { CampaignRecordScreen } from "./campaign-record-screen";
 import {
   buildCampaignsBusinessCardFields,
   buildCampaignsDetailSections,
@@ -44,6 +46,7 @@ export const campaignsScreenDefinition: ModuleScreenDefinition = {
     inventoryFooterPinned: true,
   },
   detail: {
+    Screen: CampaignRecordScreen,
     header: campaignsRecordHeaderIdentity,
     hasPortrait: false,
     recordNavigation: true,
@@ -63,7 +66,7 @@ export const campaignsScreenDefinition: ModuleScreenDefinition = {
       sources: ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeAccountsEventKind,
       upcomingAutomatedActions: {
-        label: "Show Upcoming Automated Actions",
+        label: english.records.chrome.upcomingActions,
         laterModule: "M12",
       },
     },

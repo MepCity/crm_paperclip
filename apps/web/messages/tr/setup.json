@@ -199,5 +199,8 @@
       "introMany": "{count} kaydı ({plural}) etkin bir Cadence’e kaydedin.",
       "enroll": "Kaydet"
     }
+  },
+  "campaigns": {
+    "organizeDetails": "Kampanya Detaylarını Düzenle"
   }
 }
