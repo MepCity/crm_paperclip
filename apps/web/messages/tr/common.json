@@ -96,5 +96,6 @@
   },
   "all": "Tümü",
   "choices": "{label} seçenekleri",
-  "fieldValue": "{field} değeri"
+  "fieldValue": "{field} değeri",
+  "none": "Hiçbiri"
 }

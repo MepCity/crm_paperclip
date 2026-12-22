@@ -96,5 +96,6 @@
   },
   "all": "All",
   "choices": "{label} choices",
-  "fieldValue": "{field} value"
+  "fieldValue": "{field} value",
+  "none": "None"
 }
