@@ -43,6 +43,29 @@ describe("buildLeadsDetailSections", () => {
     expect(leadInfo.fields.every((entry) => entry.field.views.view)).toBe(true);
   });
 
+  it("offers Call on a filled Phone row, in the business card and the details", async () => {
+    const service = createFixtureRecordService(ctx);
+    const module = await service.getModule("Leads");
+    const page = await service.list("Leads", {
+      viewId: await defaultLeadsViewId(service),
+      page: 1,
+      perPage: 10,
+    });
+    const base = page.records[0];
+    if (!base) throw new Error("Missing seed record.");
+    const calls = (phone: string | null) => {
+      const record = { ...base, fields: { ...base.fields, Phone: phone } };
+      return [
+        ...buildLeadsBusinessCardFields(module, record),
+        ...(buildLeadsDetailSections(module, record)[0]?.fields ?? []),
+      ]
+        .filter((entry) => "callAction" in entry && entry.callAction)
+        .map((entry) => entry.field.apiName);
+    };
+    expect(calls("+90 532 000 00 00")).toEqual(["Phone", "Phone"]);
+    expect(calls(null)).toEqual([]);
+  });
+
   it("renders Address Information as one composite row", async () => {
     const service = createFixtureRecordService(ctx);
     const module = await service.getModule("Leads");

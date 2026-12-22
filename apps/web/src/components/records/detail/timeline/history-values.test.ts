@@ -43,6 +43,7 @@ it("shows changed numbers and dates in the organization format", () => {
   expect(title("datetime", null, "2026-12-22T21:30:00.000Z")).toBe(
     "X changed from — to 23.12.2026 12:30 AM",
   );
+  expect(title("boolean", "false", "true")).toBe("X changed from No to Yes");
   expect(title("text", "1234.55", "2026-12-31")).toBe("X changed from 1234.55 to 2026-12-31");
 });
 
