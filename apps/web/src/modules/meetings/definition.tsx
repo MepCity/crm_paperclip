@@ -46,7 +46,6 @@ export const meetingsScreenDefinition: ModuleScreenDefinition = {
     header: meetingsRecordHeaderIdentity,
     hasPortrait: false,
     recordNavigation: true,
-    addTags: { label: "Add Tags", laterModule: "M5" },
     businessCard: buildMeetingsBusinessCardFields,
     sections: buildMeetingsDetailSections,
     inlineEditable: isAccountInlineEditable,

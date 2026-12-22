@@ -52,7 +52,7 @@ export const tasksListPageConfig: ModuleListScreenConfig = {
       { id: "mass-transfer", label: "Mass Transfer" },
       { id: "mass-delete", label: "Mass Delete" },
       { id: "mass-update", label: "Mass Update" },
-      { id: "tags", label: "Manage Tags", laterModule: "M6" },
+      { id: "tags", label: "Manage Tags" },
       { id: "export", label: "Export Tasks" },
       { id: "print", label: "Print View", submenuIndicator: true, separatorBefore: true },
     ],

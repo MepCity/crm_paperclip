@@ -18,7 +18,6 @@ test("exports a complete Meetings module screen definition registered in the mod
   expect(meetingsScreenDefinition.detail.recordNavigation).toBe(true);
   expect(meetingsScreenDefinition.detail.layout).toBe("activity");
   expect(meetingsScreenDefinition.detail.lastUpdatePlacement).toBe("tab-row");
-  expect(meetingsScreenDefinition.detail.addTags).toEqual({ label: "Add Tags", laterModule: "M5" });
   expect(meetingsScreenDefinition.detail.BetweenCards).toBeDefined();
   expect(meetingsScreenDefinition.detail.SidePanel).toBeDefined();
 
@@ -32,7 +31,6 @@ test("binds the Meetings detail screen without a portrait, rail or completion co
   expect(detail.hasPortrait).toBe(false);
   expect(detail.recordNavigation).toBe(true);
   expect(detail.lastUpdatePlacement).toBe("tab-row");
-  expect(detail.addTags).toEqual({ label: "Add Tags", laterModule: "M5" });
   expect(detail.relatedLists).toBeUndefined();
   expect(detail.relatedListRail).toBeUndefined();
   expect(detail.headerCommands).toBeUndefined();

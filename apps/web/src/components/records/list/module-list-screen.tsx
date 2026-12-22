@@ -27,6 +27,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import type { MenuAction } from "@/components/ui/menu";
+import { toast } from "@/components/ui/toast";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -43,10 +44,12 @@ import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
+import { CreateTasksDialog } from "./create-tasks-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
 import type { FilterGroup } from "./filter-panel";
 import { FilterPanel } from "./filter-panel";
 import { ListToolbar } from "./list-toolbar";
+import { MassConvertDialog } from "./mass-convert-dialog";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
 import { useCustomViewModal } from "./module-list-custom-view";
@@ -173,8 +176,6 @@ export interface ModuleListScreenConfig {
   rowEditLink?: boolean;
   rowTools?: readonly ("edit" | "ellipsis" | "note")[];
   /** Screen inventory absent from field metadata; omitted for the original Leads screen. */
-  /** Selection bar Tags adds tags to the selected records (Solutions, Cases). */
-  selectionTags?: boolean;
   inventory?: {
     actions: readonly Omit<MenuAction, "onAction">[];
     createItems?: readonly MenuAction[];
@@ -339,6 +340,8 @@ function ModuleListScreenLoaded({
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
   const [campaignsOpen, setCampaignsOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
+  const [createTasksOpen, setCreateTasksOpen] = useState(false);
+  const [massConvertOpen, setMassConvertOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
   const deleteRecords = useDeleteRecords(config.module);
@@ -351,12 +354,12 @@ function ModuleListScreenLoaded({
   // biome-ignore format: preserve line numbers
   const { onNewView, onEditView, modalElement } = useCustomViewModal({ config, orgSlug, currentUserId, isAdmin, view, views: viewsQuery.data, moduleFields: moduleQuery.data?.fields });
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [selectedColumns, setSelectedColumns] = useState<{
-    viewId: string;
-    names: string[];
-  } | null>(null);
-  const columnApiNames =
-    selectedColumns?.viewId === viewId ? selectedColumns.names : (view?.columns ?? []);
+  // The person's own column choice for this view, as comma-separated field names.
+  const [savedColumns, setSavedColumns] = usePreference(`list.columns.${viewId}`, "");
+  const columnApiNames = useMemo(
+    () => (savedColumns ? savedColumns.split(",") : (view?.columns ?? [])),
+    [savedColumns, view?.columns],
+  );
   const sortFields = useMemo(
     () => resolveSortFieldLabels(config, moduleQuery.data?.fields ?? []),
     [config, moduleQuery.data?.fields],
@@ -772,13 +775,25 @@ function ModuleListScreenLoaded({
     openSelectedMassAction(action);
   }
 
+  /**
+   * These rows work on ticked records, but the toolbar is replaced by the selection bar as soon
+   * as a record is ticked. So they tell where to find the action instead of doing nothing.
+   */
   function openSelectedMassAction(action: string) {
-    if (!["mass-transfer", "mass-update", "mass-delete", "campaigns"].includes(action)) return;
-    if (!selectionActive) return;
-    if (action === "campaigns" && campaignsModule) setCampaignsOpen(true);
-    if (action === "mass-transfer") setChangeOwnerOpen(true);
-    if (action === "mass-update") setMassUpdateOpen(true);
-    if (action === "mass-delete") openDeleteDialog();
+    const labels: Record<string, string> = {
+      "mass-transfer": t("records.actions.changeOwner"),
+      "mass-update": t("records.list.massUpdate"),
+      "mass-delete": t("common.actions.delete"),
+      "mass-convert": t("records.chrome.massConvert"),
+      campaigns: t("records.chrome.addCampaigns"),
+    };
+    const label = labels[action];
+    if (!label) return;
+    toast({
+      variant: "info",
+      title: t("records.bulk.selectFirst"),
+      message: t("records.bulk.selectFirstHelp", { action: label }),
+    });
   }
 
   const deleteTitle =
@@ -816,7 +831,6 @@ function ModuleListScreenLoaded({
     page > 1 && listBasePath ? withSearchParams(listBasePath, previousParams) : null;
   const nextHref = moreRecords && listBasePath ? withSearchParams(listBasePath, nextParams) : null;
 
-  const inert = () => {};
   // ADR 0017 §8: hidden, not disabled. No provider (isolated tests) = nothing gated.
   const flags = permissions?.modules[config.module];
   const allow = {
@@ -832,6 +846,8 @@ function ModuleListScreenLoaded({
     tags: permissions ? permissions.tools.tags : true,
     manageViews: permissions ? permissions.tools.manageViews : true,
     enrollCadence: flags?.enrollCadence ?? true,
+    convert: flags ? flags.convert : true,
+    createTask: permissions?.modules.Tasks?.create ?? true,
   };
   const toolbarActionAllowed = (id: string) =>
     (id !== "export" || allow.export) &&
@@ -842,6 +858,7 @@ function ModuleListScreenLoaded({
     (id !== "mass-update" || allow.massUpdate) &&
     (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
     (id !== "mass-transfer" || allow.changeOwner) &&
+    (id !== "mass-convert" || allow.convert) &&
     (id !== "drafts" || allow.create);
   const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter((item) =>
     toolbarActionAllowed(item.id),
@@ -869,52 +886,69 @@ function ModuleListScreenLoaded({
         ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
       ]
     : config.inventory?.createItems;
-  const allSelectionActions: MenuAction[] = [
-    { id: "run-macro", label: "Run Macro", onAction: inert },
-    { id: "create-task", label: "Create Task", onAction: inert },
-    {
-      id: "change-owner",
-      label: t("records.actions.changeOwner"),
-      onAction: ownerField ? () => setChangeOwnerOpen(true) : inert,
-    },
-    {
-      id: "cadences",
-      label: "Cadences",
-      onAction: ["Leads", "Contacts", "Deals"].includes(config.module)
-        ? () => setEnrollCadenceOpen(true)
-        : inert,
-    },
-    {
+  const isLeads = config.module === "Leads";
+  const isPerson = isLeads || config.module === "Contacts";
+  const isActivity = ["Tasks", "Events", "Calls"].includes(config.module);
+  const notAvailable = (id: string, label: string): MenuAction => ({
+    id,
+    label,
+    unavailableReason: t("records.bulk.notAvailable"),
+    onAction: () => {},
+  });
+  // Only rows that fit the module and the profile are drawn; `false` leaves a row out.
+  const selectionActions = [
+    notAvailable("run-macro", "Run Macro"),
+    !isActivity &&
+      allow.createTask && {
+        id: "create-task",
+        label: t("records.bulk.createTask"),
+        onAction: () => setCreateTasksOpen(true),
+      },
+    ownerField &&
+      allow.changeOwner && {
+        id: "change-owner",
+        label: t("records.actions.changeOwner"),
+        onAction: () => setChangeOwnerOpen(true),
+      },
+    ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) &&
+      allow.enrollCadence && {
+        id: "cadences",
+        label: "Cadences",
+        onAction: () => setEnrollCadenceOpen(true),
+      },
+    isPerson && {
       id: "add-to-campaigns",
       label: "Add to Campaigns",
-      onAction: campaignsModule ? () => setCampaignsOpen(true) : inert,
+      onAction: () => setCampaignsOpen(true),
     },
-    { id: "print-mailing-labels", label: "Print Mailing Labels", onAction: inert },
-    { id: "print-using-canvas", label: "Print Using Canvas", onAction: inert },
-    { id: "mail-merge", label: "Mail Merge", onAction: inert },
-    { id: "mass-convert", label: "Mass Convert", onAction: inert },
-    { id: "delete", label: t("common.actions.delete"), onAction: openDeleteDialog },
-    {
-      id: "export-selected",
-      label: exportSelectedTooLarge
-        ? t("records.transfer.exportSelectedMax", { max: MAX_EXPORT_SELECTION })
-        : t("records.transfer.exportSelected"),
-      isDisabled: exportSelectedTooLarge,
-      onAction: transferModule
-        ? () => {
-            setExportSelected([...pageSelectedIds]);
-            setExportOpen(true);
-          }
-        : inert,
-    },
-  ];
-  const hiddenSelectionActions = new Set<string>([
-    ...(allow.changeOwner ? [] : ["change-owner"]),
-    ...(allow.delete && allow.massDelete ? [] : ["delete"]),
-    ...(allow.export ? [] : ["export-selected"]),
-    ...(!["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) || !allow.enrollCadence ? ["cadences"] : []),
-  ]);
-  const selectionActions = allSelectionActions.filter((a) => !hiddenSelectionActions.has(a.id));
+    isPerson && notAvailable("print-mailing-labels", "Print Mailing Labels"),
+    notAvailable("print-using-canvas", "Print Using Canvas"),
+    !isActivity && notAvailable("mail-merge", "Mail Merge"),
+    isLeads &&
+      allow.convert && {
+        id: "mass-convert",
+        label: "Mass Convert",
+        onAction: () => setMassConvertOpen(true),
+      },
+    allow.delete &&
+      allow.massDelete && {
+        id: "delete",
+        label: t("common.actions.delete"),
+        onAction: openDeleteDialog,
+      },
+    transferModule &&
+      allow.export && {
+        id: "export-selected",
+        label: exportSelectedTooLarge
+          ? t("records.transfer.exportSelectedMax", { max: MAX_EXPORT_SELECTION })
+          : t("records.transfer.exportSelected"),
+        isDisabled: exportSelectedTooLarge,
+        onAction: () => {
+          setExportSelected([...pageSelectedIds]);
+          setExportOpen(true);
+        },
+      },
+  ].filter((action): action is MenuAction => Boolean(action));
   return (
     <div
       className="module-list-page"
@@ -943,9 +977,7 @@ function ModuleListScreenLoaded({
       />
       {selectionActive && presentation === "table" ? (
         <SelectionBar
-          laterInventory={Boolean(config.inventory)}
-          tagsEnabled={Boolean(config.selectionTags) && allow.tags}
-          onTags={config.selectionTags && allow.tags ? () => setSelectionTagsOpen(true) : undefined}
+          onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
           onMassUpdate={massUpdateFields.length > 0 && allow.massUpdate ? () => setMassUpdateOpen(true) : undefined}
@@ -984,6 +1016,10 @@ function ModuleListScreenLoaded({
           actions={toolbarActions?.map((item) => ({
             ...item,
             onAction: () => openToolbarAction(item.id),
+            // These modules have no list print page, so the row has nothing to open.
+            ...(item.id === "print" && !item.submenu
+              ? { unavailableReason: t("records.bulk.notAvailable") }
+              : {}),
             ...(item.id === "print" && item.submenu && supportsListPrint(config.module)
               ? {
                   submenu: item.submenu.map((child) =>
@@ -1046,6 +1082,27 @@ function ModuleListScreenLoaded({
           ownerField={ownerField}
           users={ownerOptions}
           onSuccess={clearSelection}
+        />
+      ) : null}
+      {createTasksOpen ? (
+        <CreateTasksDialog
+          module={config.module}
+          recordIds={pageSelectedIds}
+          onClose={() => setCreateTasksOpen(false)}
+          onDone={() => {
+            setCreateTasksOpen(false);
+            clearSelection();
+          }}
+        />
+      ) : null}
+      {massConvertOpen ? (
+        <MassConvertDialog
+          leadIds={pageSelectedIds}
+          onClose={() => setMassConvertOpen(false)}
+          onDone={() => {
+            setMassConvertOpen(false);
+            clearSelection();
+          }}
         />
       ) : null}
       {enrollCadenceOpen && ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) ? (
@@ -1113,7 +1170,7 @@ function ModuleListScreenLoaded({
           moduleLabel={pluralLabel}
           allFields={moduleQuery.data.fields.filter((field) => field.views.view)}
           selectedColumns={columns.map((field) => field.apiName)}
-          onSave={(names) => setSelectedColumns({ viewId, names })}
+          onSave={(names) => setSavedColumns(names.join(","))}
         />
       ) : null}
       <div className="module-list-body">

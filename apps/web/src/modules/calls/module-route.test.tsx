@@ -10,6 +10,10 @@ vi.mock("next/navigation", () => ({
   },
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
+// The addressed record and view exist; missing ones are covered by ../module-route.test.tsx.
+vi.mock("@/lib/records", () => ({
+  getRecordService: () => ({ get: async () => ({}), getView: async () => ({}) }),
+}));
 vi.mock("@/lib/session", () => ({
   requireOrgContext: vi.fn(async () => ({ userId: "route-author" })),
 }));

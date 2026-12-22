@@ -19,7 +19,6 @@ test("products list page config matches module identity and inventory", () => {
   expect(productsListPageConfig.rowEditLink).toBe(true);
   expect(productsListPageConfig.pinnedViews).toEqual(["All Products"]);
   expect(productsListPageConfig.badgeColumn).toBe(false);
-  expect(productsListPageConfig.selectionTags).toBe(true);
 
   expect(productsListPageConfig.zeroState).toBeDefined();
   expect(productsListPageConfig.zeroState?.description).toContain(

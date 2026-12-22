@@ -45,7 +45,6 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
     portraitAppearance: "inline",
     portraitIcon: Icons.checkSquare,
     recordNavigation: true,
-    addTags: { label: "Add Tags", laterModule: "M5" },
     buildHeaderCommands: (record, { editHref, save }) => [
       ...(isCloseTaskButtonVisible(record)
         ? [

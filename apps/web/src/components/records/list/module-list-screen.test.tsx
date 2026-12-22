@@ -4,9 +4,10 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { resetPreferenceStoreForTests } from "@/lib/preferences";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { recordListContextKey } from "@/lib/records/record-list-context";
 import { accountsListPageConfig } from "@/modules/accounts/list-config";
 import { contactsListPageConfig } from "@/modules/contacts/list-config";
@@ -157,6 +158,7 @@ afterEach(() => {
   navigation.params = new URLSearchParams();
   resetPreferenceStoreForTests();
   sessionStorage.clear();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -1880,6 +1882,91 @@ it("offers an effective custom column and filters retired fields without editing
   await screen.findByRole("columnheader", { name: /Custom Text/ });
   const originalView = await getView.mock.results[0]?.value;
   expect(originalView?.columns).not.toContain("Custom_Text");
+});
+
+it.each([
+  {
+    config: leadsListPageConfig,
+    works: ["Create Task", "Change Owner", "Cadences", "Add to Campaigns", "Mass Convert"],
+    absent: [],
+  },
+  {
+    config: accountsListPageConfig,
+    works: ["Create Task", "Change Owner", "Cadences"],
+    absent: ["Mass Convert", "Add to Campaigns"],
+  },
+  {
+    config: meetingsListPageConfig,
+    works: ["Change Owner", "Delete"],
+    absent: ["Mass Convert", "Add to Campaigns", "Create Task", "Cadences", "Mail Merge"],
+  },
+])("offers only fitting actions for selected $config.module", async ({ config, works, absent }) => {
+  const user = userEvent.setup();
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
+  render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />, {
+    wrapper: wrapper(service),
+  });
+  await screen.findByRole("table", { name: "Records" });
+  const [first] = tableRowSelectCheckboxes().slice(1);
+  if (!first) throw new Error("Expected a row.");
+  await user.click(first);
+  expect(screen.getByRole("button", { name: "Tags" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  for (const name of works)
+    expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBeNull();
+  for (const name of absent) expect(screen.queryByRole("menuitem", { name })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Run Macro" }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+});
+
+it("keeps the chosen columns of a view after a reload", async () => {
+  const user = userEvent.setup();
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
+  const open = () =>
+    render(
+      <PreferenceProvider orgSlug={ctx.orgSlug} userId={ctx.userId}>
+        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />
+      </PreferenceProvider>,
+      { wrapper: wrapper(service) },
+    );
+  open();
+  await screen.findByRole("table", { name: "Records" });
+  expect(screen.queryByRole("columnheader", { name: /^Fax/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "View Settings" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Manage Columns" }));
+  const dialog = await screen.findByRole("dialog", { name: "Manage Columns Leads" });
+  await user.click(within(dialog).getByRole("checkbox", { name: "Fax" }));
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  await screen.findByRole("columnheader", { name: /^Fax/ });
+
+  cleanup();
+  resetPreferenceStoreForTests(); // drops the memory copy, as a reload does
+  open();
+  expect(await screen.findByRole("columnheader", { name: /^Fax/ })).toBeTruthy();
+});
+
+it("tells to select records when a mass action is chosen without a selection", async () => {
+  const user = userEvent.setup();
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
+  render(
+    <ToastProvider>
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} />
+    </ToastProvider>,
+    { wrapper: wrapper(service) },
+  );
+  await screen.findByRole("table", { name: "Records" });
+  for (const name of ["Mass Transfer", "Mass Delete", "Mass Update", "Add to Campaigns"]) {
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(screen.getByRole("menuitem", { name }));
+  }
+  expect(await screen.findAllByText("Select records first")).toHaveLength(4);
 });
 
 it("opens View Settings and the column dialog on a screen with the inventory chrome", async () => {

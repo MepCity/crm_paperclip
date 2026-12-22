@@ -61,7 +61,8 @@ export function ListPrintScreen({
   }
 
   const byName = new Map(moduleQuery.data.fields.map((field) => [field.apiName, field]));
-  const columns = columnApiNames
+  // The list hands over the columns the person sees, which may differ from the view's own.
+  const columns = (handoff?.fields ?? columnApiNames)
     .map((apiName) => byName.get(apiName))
     .filter((field): field is FieldDefinition => field !== undefined);
 

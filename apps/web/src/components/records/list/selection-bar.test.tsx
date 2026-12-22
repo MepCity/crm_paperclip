@@ -75,19 +75,29 @@ test("Actions opens the measured operations in screen order", async () => {
   expect(onAction).toHaveBeenCalledTimes(1);
 });
 
-test("Tags carries the M6 marker on inventory lists until Tags is wired", () => {
-  const { rerender } = render(<SelectionBar laterInventory selectedCount={1} onClear={() => {}} />);
-  expect(screen.getByRole("button", { name: "Tags" }).closest("[data-later-module]")).toBeTruthy();
+test("buttons without a handler are left out or marked, never silently inert", () => {
+  render(<SelectionBar selectedCount={1} onClear={() => {}} />);
+  expect(screen.queryByRole("button", { name: "Tags" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mass Update" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Send Email" }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+});
 
-  rerender(
+test("an unavailable action is disabled and names the reason", async () => {
+  const user = userEvent.setup();
+  const onAction = vi.fn();
+  render(
     <SelectionBar
-      laterInventory
-      tagsEnabled
       selectedCount={1}
       onClear={() => {}}
-      onTags={() => {}}
+      actions={[{ id: "m", label: "Run Macro", unavailableReason: "Not available yet", onAction }]}
     />,
   );
-  const tags = screen.getByRole("button", { name: "Tags" });
-  expect(tags.hasAttribute("data-later-module") || tags.closest("[data-later-module]")).toBeFalsy();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  const row = screen.getByRole("menuitem", { name: "Run Macro" });
+  expect(row.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByTitle("Not available yet")).toBeTruthy();
+  await user.click(row);
+  expect(onAction).not.toHaveBeenCalled();
 });
