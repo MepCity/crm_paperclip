@@ -95,6 +95,7 @@
     "variable": "Bir değişkeni okur; işlev bir yönetici adına çalışıyorsa değiştirebilir de",
     "query": "Kayıtlı bir sorguyu yanıtlar; en çok 2.000 satır",
     "invokeUrl": "Bir bağlantı üzerinden dış hizmete istek gönderir",
+    "raiseSignal": "Bir müşteri adayı ya da kişi için kendi sinyallerinizden birini tetikler",
     "log": "Günlüğe bir satır yazar",
     "context": "Kimin için çalıştığı, zaman, saat dilimi, kayıt"
   },
@@ -181,6 +182,8 @@
     "past": "bu zaman geçti",
     "no_run": "bu zamanlarla hiç çalıştırma olmaz",
     "before_start": "bitiş, başlangıçtan önce",
+    "picture": "izin verilen türde ve boyutta bir görsel seçin",
+    "recipient": "alıcılardan biri artık yok",
     "reenter": "sunucu veya oturum açma türü değiştiği için yeniden yazın"
   },
   "chooseFunction": "İşlev seçin",

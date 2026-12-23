@@ -124,6 +124,7 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/[module]/[recordId]/pending_appointments": {
     GET: { params: service, query: () => ({ from: "2030-01-01T00:00:00Z" }) },
   },
+  "v2.2/[module]/[recordId]/signals": { GET: lead },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
   "v9/[module]/[recordId]/timelines": { GET: lead },

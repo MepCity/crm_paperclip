@@ -254,6 +254,14 @@ export interface WebformAutomation {
     userId: string,
     defer: (work: () => Promise<void>) => void,
   ): RecordWriteObserver;
+  /**
+   * Raises the signal of a submission in the caller's transaction (ADR 0038). False while the
+   * signal is switched off: then the form's own notice tells the owner.
+   */
+  signal?(
+    orgId: string,
+    submission: { id: string; module: string; recordId: string },
+  ): Promise<boolean>;
 }
 
 export type SubmissionOutcome =
@@ -1024,6 +1032,7 @@ async function ingest(
       attribution,
       now,
       queue: input.queue,
+      automation: input.automation,
     });
 
     return {

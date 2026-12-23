@@ -95,6 +95,7 @@
     "variable": "Reads a variable; an administrator's run can also change it",
     "query": "Answers a stored query; at most 2,000 rows",
     "invokeUrl": "Sends a request to an outside service through a connection",
+    "raiseSignal": "Raises one of your own signals about a lead or contact",
     "log": "Writes a line to the log",
     "context": "Who runs it, the time, the time zone, the record"
   },
@@ -181,6 +182,8 @@
     "past": "this time has passed",
     "no_run": "with these times there would be no run",
     "before_start": "the end is before the start",
+    "picture": "choose a picture of an allowed type and size",
+    "recipient": "one of the receivers no longer exists",
     "reenter": "type it again, because the hosts or the sign-in changed"
   },
   "chooseFunction": "Choose a function",

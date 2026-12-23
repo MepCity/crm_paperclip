@@ -430,6 +430,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
               attribution: submission.attribution as SubmissionAttribution | null,
               now,
               queue: deps.queue,
+              automation: deps.automation,
             });
             decision = "approved";
             recordId = record.id;

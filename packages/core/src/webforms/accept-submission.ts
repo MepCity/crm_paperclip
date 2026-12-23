@@ -114,6 +114,7 @@ export interface AcceptedSubmission {
   attribution: SubmissionAttribution | null;
   now: Date;
   queue?: JobQueue;
+  automation?: WebformAutomation;
 }
 
 /**
@@ -132,6 +133,7 @@ export async function finishAcceptedSubmission(
     attribution,
     now,
     queue,
+    automation,
   }: AcceptedSubmission,
 ): Promise<void> {
   const orgId = form.organizationId;
@@ -151,8 +153,13 @@ export async function finishAcceptedSubmission(
   // 9. After create (§3.8)
   let notificationState: "none" | "queued" | "sent" | "failed" = "none";
   try {
-    // Owner notification
-    if (settings.notifyOwner) {
+    const signalled = await automation?.signal?.(orgId, {
+      id: submissionId,
+      module: form.module,
+      recordId: record.id,
+    });
+    // Owner notification; the signal of the same submission takes its place.
+    if (settings.notifyOwner && !signalled) {
       await tx.insert(dbSchema.notifications).values({
         organizationId: orgId,
         recipientUserId: ownerId,

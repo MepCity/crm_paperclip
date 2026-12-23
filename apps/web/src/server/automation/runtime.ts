@@ -22,6 +22,7 @@ import { getAutomation } from "@/lib/automation";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
 import { journeyDeps } from "@/lib/journeys";
 import { scoringRules } from "@/lib/scoring-rules";
+import { getSignals } from "@/lib/signals";
 import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
@@ -54,6 +55,14 @@ const cadenceDeps: CadenceWorkerDeps = {
     ...noMail,
     read: async (orgId) => ((await openedMailState(orgId))?.repository ?? noMail).read(orgId),
   },
+  signal: (orgId, source, { id, generation, recordModule, recordId }) =>
+    getSignals().raise(orgId, [
+      {
+        source,
+        key: `cadence:${id}:${generation}:${source}`,
+        record: { module: recordModule, id: recordId },
+      },
+    ]),
   accessSnapshotProvider: (ctx, userId) =>
     getAccessSnapshot({ ...ctx, userId, accessVersion: undefined }),
 };
@@ -68,6 +77,7 @@ export const jobHandlers = (): JobHandler[] => [
   createReportScheduleHandler({ jobQueue, isReportOpen }),
   backups.handler(),
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
+  getSignals().handler(),
 ];
 
 /**
@@ -96,10 +106,13 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     redistribution: () => redistributeRecords(ctx),
     "data backup": () => backups.runDue(orgId),
     "backup cleanup": () => backups.clean(orgId),
+    // What a restart left without a job.
+    signals: () => getSignals().deliver(orgId),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
     await pruneJobs(orgId);
+    await getSignals().clean(orgId);
   }
 }
 

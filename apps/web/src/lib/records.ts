@@ -28,6 +28,7 @@ import {
   type RecordWriteObserver,
   type WriteOrigin,
 } from "@crm/core/records/write-observer";
+import { signalWriteObserver } from "@crm/core/signals";
 import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
 import { getApprovals } from "./approvals";
@@ -35,6 +36,7 @@ import { getAutomation } from "./automation";
 import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
+import { getSignals } from "./signals";
 
 /**
  * Everything that reacts to a record write, delete or restore, bound to the acting user. `origin`
@@ -56,6 +58,7 @@ export function recordWriteObserver(
     automation,
     getCadences().writeObserver(ctx),
     activityWriteObserver(ctx, activityAutomation),
+    signalWriteObserver(ctx, getSignals().raise),
   );
 }
 

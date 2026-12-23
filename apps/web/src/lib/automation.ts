@@ -11,6 +11,7 @@ import { isAppError } from "@crm/core/errors";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
+import { signalWriteObserver } from "@crm/core/signals";
 import type { WebformAutomation } from "@crm/core/webforms";
 
 import { jobQueue } from "@/server/automation/queue";
@@ -20,6 +21,7 @@ import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getFunctions } from "./functions";
 import { getJourneys } from "./journeys";
+import { getSignals } from "./signals";
 
 /** Records as rules see and change them: no access limits, but the approval lock holds. */
 const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
@@ -39,6 +41,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
             getJourneys().writeObserver(ctx, rule.observer.origin),
             getCadences().writeObserver(ctx),
             activityWriteObserver(ctx, activityAutomation),
+            signalWriteObserver(ctx, getSignals().raise),
             rule.observer,
           ),
         }
@@ -118,4 +121,11 @@ export const webformAutomation: WebformAutomation = {
     assignOwner(systemOrgContext(orgId), module, ruleId, fields),
   observer: (ctx, userId, defer) =>
     getAutomation().observer(ctx, { defer, origin: rulesOnlyOrigin({ userId }) }),
+  async signal(orgId, { id, module, recordId }) {
+    if (!(await getSignals().isOn(orgId, "webform_submitted"))) return false;
+    await getSignals().raise(orgId, [
+      { source: "webform_submitted", key: `webform:${id}`, record: { module, id: recordId } },
+    ]);
+    return true;
+  },
 };
