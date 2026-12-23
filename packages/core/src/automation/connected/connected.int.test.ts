@@ -306,6 +306,18 @@ describe("connected workflows", () => {
     await expect(publish(flow(["Deals", [trigger({ actions: [ticket] })]]))).rejects.toMatchObject({
       fieldErrors: { "modules.0.triggers.0.actions.0": ["module"] },
     });
+    // Written without anybody's rights, so nobody can point at a record by its id.
+    const other = { field: "Account_Name", from: { kind: "value" as const, value: { id: "1" } } };
+    await expect(
+      publish(
+        flow(
+          ["Deals", [trigger({ actions: [{ ...ticket, values: [...ticket.values, other] }] })]],
+          ["Cases", []],
+        ),
+      ),
+    ).rejects.toMatchObject({
+      fieldErrors: { "modules.0.triggers.0.actions.0.values.4": ["field"] },
+    });
     await expect(
       publish(
         flow([

@@ -1,4 +1,5 @@
 import type { FieldDefinition } from "../../records/contract";
+import { isRuleWritable } from "../model";
 import type { RuleCriteria } from "../pattern";
 import { actionProblem, criteriaProblem } from "../validate";
 import {
@@ -29,8 +30,9 @@ function rowProblem(
     const other = source.get(from.field);
     return other && fitsField(field, other) ? null : "value";
   }
-  if (field.dataType === "lookup" && !field.custom)
-    return from.value && typeof from.value === "object" && "id" in from.value ? null : "value";
+  // It is written without the rights of a person: a fixed lookup could name a record that whoever
+  // publishes it may not see.
+  if (!isRuleWritable(field)) return "field";
   return actionProblem({ kind: "field_update", field: name, value: from.value as string }, target);
 }
 
