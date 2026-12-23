@@ -187,6 +187,12 @@ function unsafe(): never {
   throw new Error("Unsafe CRM persistence configuration");
 }
 
+export const forecastTableContracts: readonly TableContract[] = [
+  { name: "forecast_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "forecasts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -246,6 +252,7 @@ export async function assertRuntimeCatalog(
     ...customViewTableContracts,
     ...recentItemTableContracts,
     ...reportScheduleTableContracts,
+    ...forecastTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
