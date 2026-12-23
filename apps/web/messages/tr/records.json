@@ -663,7 +663,7 @@
     "exportEmpty": "Son 7 günde dışa aktarma yok.",
     "importHistoryLoadError": "İçe aktarma geçmişi yüklenemedi. Yeniden deneyin.",
     "exportHistoryLoadError": "Dışa aktarma geçmişi yüklenemedi. Yeniden deneyin.",
-    "exportHistoryDescription": "Dışa aktarma geçmişi.",
+    "exportHistoryTitle": "Dışa Aktarma Geçmişi",
     "exportSelected": "Seçili Kayıtları Dışa Aktar",
     "exportSelectedMax": "Seçili Kayıtları Dışa Aktar (en fazla {max})",
     "errors": {

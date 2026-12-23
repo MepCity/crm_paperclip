@@ -663,7 +663,7 @@
     "exportEmpty": "No exports in the last 7 days.",
     "importHistoryLoadError": "Import history could not be loaded. Try again.",
     "exportHistoryLoadError": "Export history could not be loaded. Try again.",
-    "exportHistoryDescription": "Export history.",
+    "exportHistoryTitle": "Export History",
     "exportSelected": "Export Selected Records",
     "exportSelectedMax": "Export Selected Records (max {max})",
     "errors": {

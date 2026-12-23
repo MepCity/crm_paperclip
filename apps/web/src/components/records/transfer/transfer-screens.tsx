@@ -181,6 +181,7 @@ export function ExportHistoryScreen() {
         }
         onStart={(module) => start({ module })}
       />
+      <h2 className="mb-4 text-xl font-semibold">{t("records.transfer.exportHistoryTitle")}</h2>
       {history.isError ? (
         <p role="alert">{t("records.transfer.exportHistoryLoadError")}</p>
       ) : (
