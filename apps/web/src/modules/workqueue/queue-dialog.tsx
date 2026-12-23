@@ -387,7 +387,7 @@ function SuggestedQueues({
               onSave(
                 offered
                   .filter(({ id }) => chosen.includes(id))
-                  .map((suggested) => suggestedAsQueue(suggested, t(suggested.label))),
+                  .map((suggested) => suggestedAsQueue(suggested, t(suggested.nameKey))),
               ),
             )
           }
@@ -403,7 +403,7 @@ function SuggestedQueues({
           return (
             <li key={suggested.id} className="flex items-center gap-2">
               <Checkbox
-                label={t(suggested.label)}
+                label={t(suggested.nameKey)}
                 isSelected={added || chosen.includes(suggested.id)}
                 isDisabled={added || saving.pending}
                 onChange={(on) =>

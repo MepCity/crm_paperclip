@@ -24,7 +24,7 @@ const all = (...group: Criteria[]): Criteria => ({ groupOperator: "and", group }
 export const suggestedQueues = [
   {
     id: "missed-leads",
-    label: "modules.workqueue.suggested.missedLeads",
+    nameKey: "modules.workqueue.suggested.missedLeads",
     basis: {
       module: "Leads",
       criteria: all(
@@ -41,22 +41,22 @@ export const suggestedQueues = [
   },
   {
     id: "quiet-contacts",
-    label: "modules.workqueue.suggested.quietContacts",
+    nameKey: "modules.workqueue.suggested.quietContacts",
     basis: { module: "Contacts", criteria: UNTOUCHED },
   },
   {
     id: "untouched-deals",
-    label: "modules.workqueue.suggested.untouchedDeals",
+    nameKey: "modules.workqueue.suggested.untouchedDeals",
     basis: { module: "Deals", criteria: all(OPEN_DEAL, UNTOUCHED) },
   },
   {
     id: "closing-deals",
-    label: "modules.workqueue.suggested.closingDeals",
+    nameKey: "modules.workqueue.suggested.closingDeals",
     basis: { module: "Deals", criteria: all(OPEN_DEAL, CLOSES_NEXT_WEEK) },
   },
   {
     id: "new-deals",
-    label: "modules.workqueue.suggested.newDeals",
+    nameKey: "modules.workqueue.suggested.newDeals",
     basis: {
       module: "Deals",
       criteria: all(OPEN_DEAL, CLOSES_NEXT_WEEK, {
@@ -68,20 +68,20 @@ export const suggestedQueues = [
   },
   {
     id: "tasks",
-    label: "modules.workqueue.suggested.tasks",
+    nameKey: "modules.workqueue.suggested.tasks",
     basis: { module: "Tasks", viewId: "my-open-tasks" },
   },
   {
     id: "calls",
-    label: "modules.workqueue.suggested.calls",
+    nameKey: "modules.workqueue.suggested.calls",
     basis: { module: "Calls", viewId: "my-scheduled-calls" },
   },
   {
     id: "meetings",
-    label: "modules.workqueue.suggested.meetings",
+    nameKey: "modules.workqueue.suggested.meetings",
     basis: { module: "Events", viewId: "my-upcoming-meetings" },
   },
-] as const satisfies readonly { id: string; label: MessageKey; basis: Basis }[];
+] as const satisfies readonly { id: string; nameKey: MessageKey; basis: Basis }[];
 
 export type SuggestedQueue = (typeof suggestedQueues)[number];
 
