@@ -3,6 +3,7 @@
 import {
   HOME_QUEUE_VIEW,
   MAX_QUEUES,
+  queueBasis,
   queueKey,
   type WorkQueuePreferences,
   type WorkQueueView,
@@ -16,7 +17,7 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { apiFetch } from "@/lib/api/client/fetch";
-import { isQueueHidden, queueRows, queueSections } from "./layout";
+import { isQueueHidden, queueRows, shownSections } from "./layout";
 import { QueueDialog } from "./queue-dialog";
 import { QueueRow, useQueueLabel } from "./queue-row";
 import {
@@ -57,7 +58,7 @@ export function useMadeCounts(
   const [counts, setCounts] = useState<QueueCounts>({});
   const signature = JSON.stringify(
     queueRows(view).flatMap(({ made }) =>
-      made && !isQueueHidden(hidden, view.id, made.id) ? [[made.id, made.module, made.viewId]] : [],
+      made && !isQueueHidden(hidden, view.id, made.id) ? [[made.id, queueBasis(made)]] : [],
     ),
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: `refreshes` asks again on purpose
@@ -103,7 +104,7 @@ export function MyQueues({
   orgSlug: string;
   view: WorkQueueView;
   views: readonly WorkQueueView[];
-  preferences: Pick<WorkQueuePreferences, "hiddenViews" | "hiddenQueues">;
+  preferences: Pick<WorkQueuePreferences, "hiddenViews" | "hiddenQueues" | "layout">;
   ownerNames: Readonly<Record<string, string>>;
   counts: QueueCounts;
   selected: string;
@@ -123,7 +124,10 @@ export function MyQueues({
   const name = nameOf(view);
   const hidden = (id: string) => isQueueHidden(preferences.hiddenQueues, view.id, id);
   const rows = queueRows(view);
-  const sections = queueSections(rows.filter((row) => !hidden(row.id)));
+  const sections = shownSections(
+    rows.filter((row) => !hidden(row.id)),
+    preferences.layout,
+  );
   const offered = views.filter(
     (item) =>
       item.id === view.id ||
@@ -243,19 +247,21 @@ export function MyQueues({
         const sectionName = display.getModulePlural(section.module);
         return (
           <section key={section.module} className="mt-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">{sectionName}</h3>
-              {view.editable ? (
-                <Button
-                  variant="ghost"
-                  aria-label={t("modules.workqueue.addSectionQueue", { section: sectionName })}
-                  size="sm"
-                  onPress={() => addQueue(section.module)}
-                >
-                  <Icons.plus aria-hidden className="size-4" />
-                </Button>
-              ) : null}
-            </div>
+            {section.module ? (
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">{sectionName}</h3>
+                {view.editable ? (
+                  <Button
+                    variant="ghost"
+                    aria-label={t("modules.workqueue.addSectionQueue", { section: sectionName })}
+                    size="sm"
+                    onPress={() => addQueue(section.module)}
+                  >
+                    <Icons.plus aria-hidden className="size-4" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             {section.rows.map((row) => (
               <QueueRow
                 key={row.id}
@@ -274,12 +280,12 @@ export function MyQueues({
       {open?.kind === "queue" ? (
         <QueueDialog
           {...(open.module ? { module: open.module } : {})}
-          sharing={view.sharing}
+          existing={rows.map((row) => row.entry)}
           onClose={() => setOpen(null)}
-          onSave={async (queue) => {
-            await store(view, { queues: [...rows.map((row) => row.entry), queue] });
+          onSave={async (queues) => {
+            await store(view, { queues: [...rows.map((row) => row.entry), ...queues] });
             setOpen(null);
-            onOpenView(view.id, queue.id);
+            onOpenView(view.id, queues[0]?.id);
           }}
         />
       ) : null}
@@ -288,13 +294,17 @@ export function MyQueues({
           view={view}
           name={name}
           hidden={rows.filter((row) => hidden(row.id)).map((row) => row.id)}
+          layout={preferences.layout}
           onClose={() => setOpen(null)}
-          onSave={async ({ hidden: ids, queues }) => {
+          onSave={async ({ hidden: ids, queues, layout }) => {
             if (queues) await store(view, { queues });
             const others = preferences.hiddenQueues.filter(
               (key) => !key.startsWith(queueKey(view.id, "")),
             );
-            await prefer({ hiddenQueues: [...others, ...ids.map((id) => queueKey(view.id, id))] });
+            await prefer({
+              hiddenQueues: [...others, ...ids.map((id) => queueKey(view.id, id))],
+              ...(layout ? { layout } : {}),
+            });
             const removed = queues && rows.some((row) => row.id === selected && row.made);
             if (removed && !queues.some((entry) => "id" in entry && entry.id === selected)) {
               setOpen(null);

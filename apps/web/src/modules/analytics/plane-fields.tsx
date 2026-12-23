@@ -8,7 +8,7 @@ import { Icons } from "@/components/ui/icon";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { FormRow, MeasureFields } from "./chart-fields";
+import { FormRow, MeasureFields, useFieldChoices } from "./chart-fields";
 import { Choice, IncreaseChoice, NumberRow, type PartProps, useRowKeys } from "./form-parts";
 
 /** Both measures of a quadrant or zone, their direction and where the area is divided. */
@@ -120,7 +120,8 @@ export function CategoryFields({
   onChange,
 }: Pick<PartProps, "draft" | "fields" | "onChange">) {
   const t = useUiTranslations();
-  const field = fields.find(({ apiName }) => apiName === draft.grouping?.field);
+  const { find, valuesOf } = useFieldChoices(draft.module, fields);
+  const field = find(draft.grouping?.field);
   const categories = draft.categories ?? [];
   const rows = useRowKeys(categories.length);
   const number = field !== undefined && isReportNumber(field);
@@ -166,9 +167,7 @@ export function CategoryFields({
               <MultiSelect
                 label={t("dashboards.form.categoryValues", { count })}
                 placeholder={t("dashboards.form.chooseValues")}
-                options={(field.picklist ?? [])
-                  .filter((option) => !taken(index).has(option.storedValue))
-                  .map((option) => ({ id: option.storedValue, label: option.displayValue }))}
+                options={valuesOf(field).filter(({ id }) => !taken(index).has(id))}
                 value={category.values}
                 onChange={(values) => replace(index, { ...category, values })}
               />

@@ -175,14 +175,14 @@ export function EmailsRecordCard({
   return (
     <section
       id={targetId}
-      aria-label={t("modules.emails.emailsHeading")}
+      aria-label={t("metadata.relatedLists.emails")}
       data-related-card="emails"
       className="detail-card border border-panel-border"
     >
       <div className="flex items-center justify-between min-h-(--size-list-header-height) py-2 border-b border-panel-border">
         <div className="flex items-center gap-3">
           <h3 className="text-md font-bold text-text-strong">
-            {t("modules.emails.emailsHeading")}
+            {t("metadata.relatedLists.emails")}
           </h3>
         </div>
         <div className="flex items-center gap-2">

@@ -4,7 +4,12 @@ import {
   createCustomButtonService,
   createCustomLinkService,
 } from "@crm/core/custom-actions";
-import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  linkedRefs,
+  type RecordData,
+} from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
@@ -65,6 +70,11 @@ const source: ButtonSource = {
       for (const field of fields) {
         const value = record.fields[field.apiName];
         if (field.apiName === RECORD_ID || value === undefined || value === null) continue;
+        if (field.dataType === "multiselectlookup") {
+          const linked = linkedRefs(value).map((ref) => linkedName(service, field, ref));
+          row.set(field.apiName, (await Promise.all(linked)).filter(Boolean).join(", "));
+          continue;
+        }
         const audit = field.apiName === "Created_By" || field.apiName === "Modified_By";
         row.set(
           field.apiName,

@@ -15,7 +15,10 @@ function PriceRanges({ title, ranges }: { title: string; ranges: readonly PriceR
   const adapter = useMetadataDisplayAdapter();
   return (
     <div className="line-items line-items--readonly">
-      <table className="line-items__table" aria-label={adapter.getLayoutSectionLabel("", title)}>
+      <table
+        className="line-items__table"
+        aria-label={adapter.getLayoutSectionLabel("Price_Books", title)}
+      >
         <thead>
           <tr>
             <th>{t("commerce.priceBooks.from")}</th>

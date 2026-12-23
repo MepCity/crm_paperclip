@@ -5,13 +5,13 @@ import { describe, expect, it } from "vitest";
 import { persistLanguage, readSavedLanguage } from "./language";
 
 describe("saved language identity persistence", () => {
-  it("defaults to English, isolates users and survives a new database connection", async () => {
+  it("has no language until one is picked, isolates users and survives a new database connection", async () => {
     const first = await createTestUser();
     const second = await createTestUser();
-    expect(await readSavedLanguage(first.user.id)).toBe("en");
+    expect(await readSavedLanguage(first.user.id)).toBeUndefined();
     await persistLanguage(first.user.id, "tr");
     expect(await readSavedLanguage(first.user.id)).toBe("tr");
-    expect(await readSavedLanguage(second.user.id)).toBe("en");
+    expect(await readSavedLanguage(second.user.id)).toBeUndefined();
     const reopened = createDb(process.env.DATABASE_URL ?? "");
     try {
       const [row] = await reopened

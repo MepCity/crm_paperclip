@@ -51,14 +51,17 @@ export function buildDocumentDetailSections(
   };
   return module.layout.map((section) => {
     const items = section.fields.find(
-      (name) => name.endsWith("ed_Items") && byName.get(name)?.dataType === "subform",
+      (name) =>
+        name.endsWith("ed_Items") &&
+        !byName.get(name)?.subform &&
+        byName.get(name)?.dataType === "subform",
     );
     if (items) return lineItemDetailSection(record, items, section.label);
     const fields: DetailFieldEntry[] = [];
     section.columns.forEach((column, index) => {
       for (const name of column) {
         const field = byName.get(name);
-        if (!field?.views.view || field.dataType === "subform") continue;
+        if (!field?.views.view || (field.dataType === "subform" && !field.subform)) continue;
         if (section.label === ADDRESS_SECTION) {
           if (!isAddress(name)) continue;
           const { prefix, column: side } = ADDRESSES[name];

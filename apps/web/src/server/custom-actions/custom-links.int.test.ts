@@ -1,5 +1,6 @@
 import path from "node:path";
 import { cloneProfile, listProfiles, putFieldPermissions } from "@crm/core/access";
+import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import { mergeToken } from "@crm/core/mail/merge";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { expect, it } from "vitest";
@@ -47,7 +48,18 @@ it("opens a link with the reader's own view of the record", async () => {
   });
   const member = await addAccessTestMember(org.ctx, { profile: profile.id });
   const outsider = await addAccessTestMember(org.ctx, {});
+  await addTestFields(org.ctx, "Deals", [
+    {
+      ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true, apiName: "Partners" },
+      ...{ label: "Partners", dataType: "multiselectlookup", relatedLabel: "Partner of" },
+      lookup: { module: "Contacts" },
+    },
+  ]);
   const records = getRecordService(org.ctx);
+  const partner = async (Last_Name: string, Owner: string) => ({
+    module: "Contacts" as const,
+    id: (await records.create("Contacts", { Last_Name, Owner })).id,
+  });
   const account = await records.create("Accounts", {
     Account_Name: "Gizli Holding",
     Owner: org.ctx.userId,
@@ -58,6 +70,7 @@ it("opens a link with the reader's own view of the record", async () => {
     Amount: 1234.5,
     Closing_Date: "2026-11-30",
     Account_Name: { module: "Accounts", id: account.id, name: "Gizli Holding" },
+    Partners: [await partner("Alpha", member.ctx.userId), await partner("Secret", org.ctx.userId)],
     Owner: member.ctx.userId,
   });
   const foreign = await records.create("Deals", {
@@ -68,7 +81,7 @@ it("opens a link with the reader's own view of the record", async () => {
     Closing_Date: "2026-11-30",
     Owner: org.ctx.userId,
   });
-  const names = ["Deal_Name", "Amount", "Closing_Date", "Account_Name", "Owner", "id"];
+  const names = ["Deal_Name", "Amount", "Closing_Date", "Account_Name", "Partners", "Owner", "id"];
   const link = {
     name: "Offer",
     description: "",
@@ -99,9 +112,19 @@ it("opens a link with the reader's own view of the record", async () => {
     Owner: member.user.name,
     id: deal.id,
   };
-  expect(await values(admin)).toEqual({ ...seen, Amount: "1234.5", Account_Name: "Gizli Holding" });
-  // Neither the hidden field nor the name of an account of someone else.
-  expect(await values(reader)).toEqual({ ...seen, Amount: "", Account_Name: "" });
+  expect(await values(admin)).toEqual({
+    ...seen,
+    Amount: "1234.5",
+    Account_Name: "Gizli Holding",
+    Partners: "Alpha, Secret",
+  });
+  // Neither the hidden field nor the names of records of someone else.
+  expect(await values(reader)).toEqual({
+    ...seen,
+    Amount: "",
+    Account_Name: "",
+    Partners: "Alpha",
+  });
   expect((await open(other, deal.id)).status).toBe(404);
   expect((await open(reader, foreign.id)).status).toBe(404);
   expect((await open(reader, "")).status).toBe(404);

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CriteriaValue, FieldDefinition, FieldValue } from "@crm/core/records";
+import type { CriteriaValue, FieldDataType, FieldDefinition, FieldValue } from "@crm/core/records";
 import { useId } from "react";
 import { FieldInput } from "@/components/records/form/field-input";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -15,6 +15,11 @@ export interface ValueUser {
 }
 
 const CURRENT_USER = "current-user";
+/** A condition compares with one short text or one record. */
+const ENTRY_TYPES: Partial<Record<FieldDataType, FieldDataType>> = {
+  textarea: "text",
+  multiselectlookup: "lookup",
+};
 
 /** One typed value for a field: choices for closed fields, the record form's own input otherwise. */
 export function ValueInput({
@@ -89,7 +94,7 @@ export function ValueInput({
         label,
         required: false,
         readOnly: false,
-        dataType: field.dataType === "textarea" ? "text" : field.dataType,
+        dataType: ENTRY_TYPES[field.dataType] ?? field.dataType,
       }}
       id={id}
       hideLabel

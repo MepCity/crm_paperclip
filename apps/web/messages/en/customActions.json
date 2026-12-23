@@ -81,7 +81,7 @@
       "related": "In Related List",
       "wizard": "In Wizards"
     },
-    "wizardNote": "This CRM has no wizards, so buttons cannot be placed in them.",
+    "wizardNote": "Buttons cannot be placed in wizards yet.",
     "places": {
       "create": "Create/Clone",
       "edit": "Edit",

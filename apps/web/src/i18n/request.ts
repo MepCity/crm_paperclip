@@ -1,3 +1,4 @@
+import { defaultLanguage } from "@crm/core/default-language";
 import { getRequestConfig } from "next-intl/server";
 import { cache } from "react";
 import { getSession } from "@/lib/session";
@@ -7,11 +8,11 @@ import { resolveLanguage } from "./resolve-language";
 
 export const requestLanguage = cache(async () => {
   const session = await getSession();
-  if (!session) return "en" as const;
+  if (!session) return defaultLanguage();
   try {
     return resolveLanguage(await readSavedLanguage(session.user.id));
   } catch {
-    return "en" as const;
+    return defaultLanguage();
   }
 });
 

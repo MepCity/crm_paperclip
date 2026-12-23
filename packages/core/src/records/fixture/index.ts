@@ -97,9 +97,11 @@ import type { ViewSharing } from "../custom-views";
 import { isNoteParent } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
 import { settleDependencies } from "../field-dependencies";
+import { isFileField, type RecordFile } from "../files";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
+import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
@@ -116,9 +118,10 @@ import {
   relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
-import { rollupFields, rollupValue } from "../rollup";
+import { rollupFields, rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
+import { isSubform, subformColumns, subformRows } from "../subform";
 import {
   canSummarizeAmount,
   canSummarizeBy,
@@ -170,6 +173,7 @@ import {
   pointsAtGroupMember,
   searchableText,
 } from "./discovery";
+import { filesOf, settledFiles } from "./files";
 import { type FixtureHistoryPermissions, fixtureHistoryReader } from "./history-read";
 import { fixtureHistoryStore } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
@@ -185,6 +189,13 @@ import {
   readFixtureModuleProjection,
   recordSource,
 } from "./metadata-projection";
+import {
+  assertOneDirection,
+  fixtureLinkedLists,
+  relinked,
+  settledLinks,
+  withLiveLinks,
+} from "./multi-lookups";
 import { openRecordStore, readyStore, storedBookingCalendar } from "./open-store";
 import {
   DEFAULT_LIST_SORT,
@@ -208,6 +219,7 @@ import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { projectedScores, recordScores, SCORES_KEY, settleScores } from "./scoring";
 import { type RecordState, undone } from "./store";
+import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
 import { relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
 import {
@@ -224,9 +236,10 @@ import { assertSourceTimes, validateInput, validateValueRules } from "./validati
 
 const copy = <T>(value: T): T => structuredClone(value);
 
-const stringFieldNames = (bundle: FixtureModuleBundle) =>
+const stringFieldNames = (bundle: FixtureModuleBundle) => stringNames(bundle.metadata.fields);
+const stringNames = (fields: readonly FieldDefinition[]) =>
   new Set(
-    bundle.metadata.fields
+    fields
       .filter(
         (field) =>
           !field.acceptsJsonArray &&
@@ -258,6 +271,7 @@ const normalizeInput = (
   stringFields: Set<string>,
   fields: readonly FieldDefinition[],
 ): RecordInput => {
+  const lists = new Map(fields.filter(isSubform).map((field) => [field.apiName, field]));
   for (const field of fields) {
     const value = input[field.apiName];
     if (
@@ -269,8 +283,14 @@ const normalizeInput = (
       throw new ValidationError({ [field.apiName]: ["Invalid field type."] });
   }
   const choices = new Set(
-    fields.filter((field) => field.dataType === "multiselectpicklist").map((f) => f.apiName),
+    fields
+      .filter((field) => field.dataType === "multiselectpicklist" || isFileField(field))
+      .map((f) => f.apiName),
   );
+  const links = new Set(fields.filter(isMultiLookup).map((field) => field.apiName));
+  /** Something that is no reference stays in the list and is refused with it. */
+  const areRefs = (value: unknown) =>
+    Array.isArray(value) && linkedRefs(value).length === value.length;
   const instants = new Set(
     fields.filter((field) => field.dataType === "datetime").map((field) => field.apiName),
   );
@@ -282,7 +302,13 @@ const normalizeInput = (
           ? null
           : typeof value === "string" && instants.has(name)
             ? (toRecordInstant(value) ?? value)
-            : value,
+            : links.has(name) && areRefs(value)
+              ? storedLinks(value)
+              : lists.has(name) && value != null
+                ? normalizedRows(lists.get(name) as FieldDefinition, value, (row, columns) =>
+                    normalizeInput(row, stringNames(columns), columns),
+                  )
+                : value,
       ]),
     ),
   );
@@ -418,6 +444,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   now?: () => Date;
   /** Live membership source; defaults to authorized contexts opened in this fixture org. */
   listMemberIds?: () => Promise<readonly string[]>;
+  /** The files among `ids` that the caller uploaded; without it a write can add none. */
+  uploadedFiles?: (ids: readonly string[]) => Promise<readonly RecordFile[]>;
   /** The organization's role ids; a view is shared only with roles that exist (P22 #5). */
   listRoleIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
@@ -1006,6 +1034,16 @@ export function createFixtureRecordService(
     if (options?.canReadRecord?.(module, id) === false) return true;
     return reader ? !reader.visible(module, target.fields) : false;
   };
+  const isLive = (module: string, id: string) =>
+    state.modules.get(module)?.records.has(id) === true;
+  const isRecoverable = (module: string, id: string) =>
+    state.modules.get(module)?.deletedRecords?.has(id) === true;
+  const liveLinks = (module: string, fields: RecordData["fields"]) =>
+    withLiveLinks(
+      bundleFor(module).metadata.fields,
+      currentRows(bundleFor(module).metadata.fields, fields, isLive),
+      isLive,
+    );
   /** Hidden links look like "No access" to this reader (ADR 0017 §4.5). */
   const mask = (module: string, record: RecordData) =>
     maskRestrictedRefs(
@@ -1022,7 +1060,8 @@ export function createFixtureRecordService(
     restoreRestrictedRefs(
       input,
       referenceFieldNames(bundleFor(module).metadata.fields),
-      recordFor(module, sourceId).fields,
+      // The marker of a list counts what the reader was shown.
+      liveLinks(module, recordFor(module, sourceId).fields),
       hiddenTarget,
       mode,
     );
@@ -1037,6 +1076,7 @@ export function createFixtureRecordService(
     const { fields } = bundleFor(module).metadata;
     const rollups = fields.filter(({ rollup }) => {
       if (!rollup) return false;
+      if (rollup.subform) return hidden.has(rollup.field);
       if (!canView(rollup.module)) return true;
       const children = bundleFor(rollup.module).metadata.fields;
       const unseen = hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module);
@@ -1299,8 +1339,10 @@ export function createFixtureRecordService(
     const { fields } = bundleFor(module).metadata;
     const formulas = formulasOf(fields, module);
     const summed = rollups ? rollupsOf(fields) : [];
-    if (!formulas.length && !summed.length) return record;
+    const rows = fields.filter((field) => field.subform?.columns.some(({ formula }) => formula));
+    if (!formulas.length && !summed.length && !rows.length) return record;
     const skip = masked ? reader?.hiddenFields(module) : undefined;
+    for (const field of rows) record = withRowFormulas(module, record, field, now);
     return {
       ...record,
       fields: withFormulas(
@@ -1339,9 +1381,16 @@ export function createFixtureRecordService(
     for (const field of summed) {
       const { rollup } = field;
       if (!rollup || skip?.has(field.apiName)) continue;
-      const known = fieldsByName(bundleFor(rollup.module).metadata.fields);
+      const known = fieldsByName(rollupSource(rollup, bundleFor(rollup.module).metadata.fields));
       const { criteria } = rollup;
       const children: RecordData["fields"][] = [];
+      if (rollup.subform) {
+        for (const row of subformRows(record.fields[rollup.field]))
+          if (!criteria || matches({ id: record.id, fields: row }, criteria, runtime, known))
+            children.push(row);
+        fields[field.apiName] = rollupValue(field, children, record.fields, times);
+        continue;
+      }
       for (const row of namedIn(rollup.module, rollup.field, module, record.id)) {
         if (viewer && !viewer.visible(rollup.module, row.fields)) continue;
         if (masked && options?.canReadRecord?.(rollup.module, row.id) === false) continue;
@@ -1355,6 +1404,25 @@ export function createFixtureRecordService(
       fields[field.apiName] = rollupValue(field, children, record.fields, times);
     }
     return fields;
+  };
+  /** The columns of a subform that are worked out from the others, row by row. */
+  const withRowFormulas = (
+    module: string,
+    record: RecordData,
+    field: FieldDefinition,
+    now: Date,
+  ): RecordData => {
+    const rows = subformRows(record.fields[field.apiName]);
+    if (!rows.length) return record;
+    const formulas = formulasOf(subformColumns(field), module);
+    const options = { now: now.getTime(), timeZone: orgTimeZone };
+    return {
+      ...record,
+      fields: {
+        ...record.fields,
+        [field.apiName]: rows.map((row) => withFormulas(row, formulas, options)) as FieldValue,
+      },
+    };
   };
   /** An unmasked record as this reader sees it. */
   const shownRecord = (module: string, record: RecordData) =>
@@ -1448,7 +1516,12 @@ export function createFixtureRecordService(
     );
     if (module === SERVICES && input.Members != null)
       chosen.push(...bundleFor(module).metadata.fields.filter((f) => f.apiName === "Members"));
-    if (!Object.hasOwn(input, "Owner") && !chosen.length) return;
+    const rowsWithUsers = bundleFor(module).added.filter(
+      (field) =>
+        input[field.apiName] != null &&
+        subformColumns(field).some(({ dataType }) => dataType === "ownerlookup"),
+    );
+    if (!Object.hasOwn(input, "Owner") && !chosen.length && !rowsWithUsers.length) return;
     const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
     const refuse = (name: string) =>
       new ValidationError({
@@ -1462,6 +1535,37 @@ export function createFixtureRecordService(
     for (const { apiName } of chosen)
       if (![input[apiName]].flat().every((id) => members.includes(String(id))))
         throw refuse(apiName);
+    const errors = rowsWithUsers.map((field) =>
+      checkRows(field, input[field.apiName], (cells, columns) => {
+        for (const { apiName, dataType } of columns)
+          if (dataType === "ownerlookup" && cells[apiName] != null)
+            if (!members.includes(String(cells[apiName]))) throw refuse(apiName);
+      }),
+    );
+    const wrong = Object.assign({}, ...errors);
+    if (Object.keys(wrong).length) throw new ValidationError(wrong);
+  };
+  const uploads = new Map<string, RecordFile>();
+  /** Reads what the caller uploaded, as a write itself runs without waiting. */
+  const loadUploads = async (module: string, input: RecordInput) => {
+    const ids = filesOf(bundleFor(module).metadata.fields, input).map((file) => file.id);
+    if (!ids.length || !options?.uploadedFiles) return;
+    for (const file of await options.uploadedFiles([...new Set(ids)])) uploads.set(file.id, file);
+  };
+  /** The files of the input, known from the records of `sources` or uploaded by the caller. */
+  const withFiles = (
+    module: string,
+    input: RecordInput,
+    sources: readonly { module: string; fields: RecordData["fields"] }[] = [],
+    stored?: RecordData["fields"],
+  ): RecordInput => {
+    const { fields } = bundleFor(module).metadata;
+    if (!fields.some((field) => isFileField(field) || isSubform(field))) return input;
+    const known = new Map(uploads);
+    for (const source of sources)
+      for (const file of filesOf(bundleFor(source.module).metadata.fields, source.fields))
+        known.set(file.id, file);
+    return settledFiles(fields, input, known, stored);
   };
   const assertModuleWritable = (module: string) => {
     if (bundleFor(module).readOnly) throw new ForbiddenError("This module is read-only.");
@@ -1795,19 +1899,60 @@ export function createFixtureRecordService(
       current = attachmentParent(records.get(current)?.fields.Parent_Account)?.id;
     }
   };
-  const assertNoConvertedLead = (module: string, input: RecordInput) => {
+  const assertNoConvertedLead = (
+    module: string,
+    input: RecordInput,
+    stored?: RecordData["fields"],
+  ) => {
     for (const field of bundleFor(module).metadata.fields) {
-      if (field.dataType !== "lookup") continue;
-      const ref = attachmentParent(input[field.apiName]);
+      if (field.lookup?.module !== "Leads" && field.dataType !== "lookup") continue;
+      const value = input[field.apiName];
+      const known = new Set(linkedRefs(stored?.[field.apiName]).map((ref) => ref.id));
+      const refs = isMultiLookup(field)
+        ? linkedRefs(value).filter((ref) => !known.has(ref.id))
+        : field.dataType === "lookup"
+          ? [attachmentParent(value)]
+          : [];
       if (
-        ref?.module === "Leads" &&
-        moduleStore("Leads").records.get(ref.id)?.fields.Converted__s === true
+        refs.some(
+          (ref) =>
+            ref?.module === "Leads" &&
+            moduleStore("Leads").records.get(ref.id)?.fields.Converted__s === true,
+        )
       )
         throw new ValidationError(
           { [field.apiName]: ["This lead is converted. Choose its contact instead."] },
           "This lead is converted. Choose its contact instead.",
         );
     }
+  };
+  /** The multi-select lookups of an edit as the record keeps them; refuses links it cannot have. */
+  const settleLinks = (
+    module: string,
+    id: string,
+    input: RecordInput,
+    stored: RecordData["fields"],
+  ): RecordInput => {
+    const { fields } = bundleFor(module).metadata;
+    const settled = settledLinks(
+      fields,
+      withHiddenLinks(fields, input, stored, (target, targetId) =>
+        isLive(target, targetId) ? false : isRecoverable(target, targetId),
+      ),
+      stored,
+      isLive,
+      isRecoverable,
+    );
+    for (const field of fields.filter(isMultiLookup)) {
+      const before = new Set(linkedRefs(stored[field.apiName]).map((ref) => ref.id));
+      const added = linkedRefs(settled[field.apiName]).flatMap((ref) =>
+        before.has(ref.id) ? [] : [ref.id],
+      );
+      assertOneDirection(field, module, id, added, (other) =>
+        state.modules.get(module)?.records.get(other),
+      );
+    }
+    return settled;
   };
   const linkedActivities = (module: string, now: Date) => {
     const result = new Map<string, LinkedActivity[]>();
@@ -2406,8 +2551,9 @@ export function createFixtureRecordService(
         (field) =>
           !field.readOnly && !bundle.managedFields.has(field.apiName) && field.apiName !== "Tag",
       );
+      const stored = currentRows(writableFields, record.fields, isLive);
       const restoreInput = Object.fromEntries(
-        writableFields.map((field) => [field.apiName, record.fields[field.apiName] ?? null]),
+        writableFields.map((field) => [field.apiName, stored[field.apiName] ?? null]),
       );
       const optional = bundle.optionalFields?.(record.fields) ?? [];
       validateInput(
@@ -2418,7 +2564,7 @@ export function createFixtureRecordService(
         ),
         new Set(),
       );
-      validateReferences(module, record.fields);
+      validateReferences(module, liveLinks(module, record.fields));
       assertNoteParentVisible(module, record.fields);
       if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
       if (module === APPOINTMENTS && record.fields.Status !== "Cancelled")
@@ -2429,7 +2575,8 @@ export function createFixtureRecordService(
   const writeBatch = (
     module: string,
     ids: readonly string[],
-    input: RecordInput,
+    /** The same for every record, or worked out from each one. */
+    change: RecordInput | ((record: RecordData) => RecordInput),
     mechanism = "update",
   ) => {
     let previous: RecordData[] = [];
@@ -2445,6 +2592,7 @@ export function createFixtureRecordService(
         const moduleState = moduleStore(module);
         const overrides = new Map<string, Record<string, FieldValue>>();
         const updates = records.map((record) => {
+          const input = typeof change === "function" ? change(record) : change;
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
             ...input,
@@ -2490,6 +2638,38 @@ export function createFixtureRecordService(
     await writeBatch(module, ids, input, mechanism);
   };
 
+  const linkedLists = fixtureLinkedLists({
+    fields: (module) => bundleFor(module).metadata.fields,
+    modules: () => schema.metadata.customizedModules(ctx.orgId),
+    access: accessFor,
+    assertModuleView,
+    record: recordFor,
+    namedIn,
+    readable: (module, record) =>
+      options?.canReadRecord?.(module, record.id) !== false &&
+      reader?.visible(module, record.fields) !== false,
+    search: (module, text) =>
+      listSearchMatcher(
+        text,
+        bundleFor(module).searchFields.filter((name) => !reader?.hiddenFields(module).has(name)),
+      ),
+    shown: (module, record) => {
+      const shown = resolveRead(module, record);
+      return reader ? reader.project(module, shown) : shown;
+    },
+    async write(module, ids, field, change) {
+      assertModuleWritable(module);
+      if (reader?.readOnlyFields(module).has(field.apiName))
+        throw new ForbiddenError(undefined, "field_forbidden");
+      await assertUnlocked(module, ids, "update");
+      await writeBatch(module, ids, (record) => {
+        const input = { [field.apiName]: change(record) };
+        assertNoConvertedLead(module, input, record.fields);
+        settleLinks(module, record.id, input, record.fields);
+        return input;
+      });
+    },
+  });
   const placeOwner = (
     module: string,
     record: RecordData,
@@ -2618,7 +2798,9 @@ export function createFixtureRecordService(
       const field = bundle.metadata.fields.find((candidate) => candidate.apiName === name);
       if (!field || field.readOnly || bundle.managedFields.has(name) || !group.includes(sourceId))
         throw new ValidationError({ sources: ["Choose a field of one of the merged records."] });
-      const value = recordFor(module, sourceId).fields[name];
+      const value = field.subform
+        ? liveLinks(module, recordFor(module, sourceId).fields)[name]
+        : recordFor(module, sourceId).fields[name];
       if (value !== undefined) sourced[name] = copy(value);
     }
     const values = restoreRefs(
@@ -2627,10 +2809,17 @@ export function createFixtureRecordService(
       input.masterId,
       "update",
     ).input;
-    const normalized = normalizeInput(
+    const entered = normalizeInput(
       { ...values, ...sourced },
       stringFieldNames(bundle),
       bundle.metadata.fields,
+    );
+    await loadUploads(module, entered);
+    const normalized = withFiles(
+      module,
+      entered,
+      group.map((id) => ({ module, fields: recordFor(module, id).fields })),
+      recordFor(module, input.masterId).fields,
     );
     validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
     validateReferences(module, normalized);
@@ -2679,6 +2868,8 @@ export function createFixtureRecordService(
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
+        for (const { apiName } of bundle.metadata.fields.filter(isMultiLookup))
+          fields[apiName] = storedLinks(group.flatMap((row) => linkedRefs(row.fields[apiName])));
         const updated = { id: master.id, fields };
         assertRules(module, updated, master);
         const projected = new Map<string, Map<string, RecordData>>();
@@ -2707,7 +2898,17 @@ export function createFixtureRecordService(
             const nextFields = { ...source.fields };
             for (const field of bundleFor(name).metadata.fields) {
               const value = nextFields[field.apiName];
-              if (
+              if (isMultiLookup(field))
+                nextFields[field.apiName] = relinked(
+                  value,
+                  module,
+                  removed,
+                  master.id,
+                  name === module ? record.id : undefined,
+                );
+              else if (field.subform)
+                nextFields[field.apiName] = relinkedRows(field, value, module, removed, master.id);
+              else if (
                 (field.dataType === "lookup" || field.dataType === "multi_module_lookup") &&
                 typeof value === "object" &&
                 value !== null &&
@@ -2876,7 +3077,7 @@ export function createFixtureRecordService(
       };
       for (const [to, from] of Object.entries(mapping)) {
         if (!from) continue;
-        const value = lead.fields[from];
+        const value = liveLinks("Leads", lead.fields)[from];
         if (value != null && bundle.metadata.fields.some((field) => field.apiName === to))
           defaults[to] = value;
       }
@@ -2885,6 +3086,21 @@ export function createFixtureRecordService(
       if (currency && currencyBefore(bundle)[CURRENCY_FIELD]) defaults[CURRENCY_FIELD] = currency;
       return { ...defaults, Owner: lead.fields.Owner ?? ctx.userId, ...target.create };
     };
+    const convertedFiles = (
+      module: string,
+      entered: RecordInput,
+      lead: RecordData,
+      existing?: RecordData,
+    ) =>
+      withFiles(
+        module,
+        entered,
+        [
+          { module: "Leads", fields: lead.fields },
+          ...(existing ? [{ module, fields: existing.fields }] : []),
+        ],
+        existing?.fields,
+      );
     const linkFields = (
       module: "Accounts" | "Contacts" | "Deals",
       account: FieldValue | undefined,
@@ -2903,11 +3119,13 @@ export function createFixtureRecordService(
       if ("reuseId" in target) {
         const existing = recordFor(module, target.reuseId);
         if (!target.update) continue;
-        const normalized = normalizeInput(
+        const entered = normalizeInput(
           concealUnreadable(module, target.update),
           stringFields,
           bundle.metadata.fields,
         );
+        await loadUploads(module, entered);
+        const normalized = convertedFiles(module, entered, sourceLead, existing);
         validateInput(
           normalized,
           true,
@@ -2918,11 +3136,14 @@ export function createFixtureRecordService(
         await validateUsers(module, normalized);
         continue;
       }
-      const normalized = normalizeInput(
-        concealUnreadable(module, explicitInput(module, sourceLead, target)),
+      const entered = normalizeInput(
+        // Only what the caller typed: links the lead itself holds come along unseen.
+        explicitInput(module, sourceLead, { create: concealUnreadable(module, target.create) }),
         stringFields,
         bundle.metadata.fields,
       );
+      await loadUploads(module, entered);
+      const normalized = convertedFiles(module, entered, sourceLead);
       const linked = {
         ...linkFields(
           module,
@@ -2977,10 +3198,15 @@ export function createFixtureRecordService(
                 ([name]) => existing.fields[name] == null && mayLink(module, name),
               ),
             );
-            const normalized = normalizeInput(
-              { ...newLinks, ...explicitInput(module, lead, target) },
-              stringFieldNames(bundle),
-              bundle.metadata.fields,
+            const normalized = convertedFiles(
+              module,
+              normalizeInput(
+                { ...newLinks, ...explicitInput(module, lead, target) },
+                stringFieldNames(bundle),
+                bundle.metadata.fields,
+              ),
+              lead,
+              existing,
             );
             const fields: Record<string, FieldValue> = {
               ...copy(existing.fields),
@@ -3005,10 +3231,14 @@ export function createFixtureRecordService(
               observed.push({ module, kind: "edit", record, previous: copy(existing) });
             }
           } else {
-            const normalized = normalizeInput(
-              { ...links, ...explicitInput(module, lead, target) },
-              stringFieldNames(bundle),
-              bundle.metadata.fields,
+            const normalized = convertedFiles(
+              module,
+              normalizeInput(
+                { ...links, ...explicitInput(module, lead, target) },
+                stringFieldNames(bundle),
+                bundle.metadata.fields,
+              ),
+              lead,
             );
             record = insertRecord(module, normalized);
             if (module === "Deals" && conversionDays !== null) {
@@ -3403,15 +3633,15 @@ export function createFixtureRecordService(
     links: {
       async list(...input) {
         assertWebformCanRead();
-        return links.list(...input);
+        return linkedListOf(input[2]) ? linkedLists.list(...input) : links.list(...input);
       },
       async add(...input) {
         assertWebformCanMutate();
-        return links.add(...input);
+        return linkedListOf(input[2]) ? linkedLists.add(...input) : links.add(...input);
       },
       async remove(...input) {
         assertWebformCanMutate();
-        return links.remove(...input);
+        return linkedListOf(input[2]) ? linkedLists.remove(...input) : links.remove(...input);
       },
     },
     recycleBin: {
@@ -3628,7 +3858,8 @@ export function createFixtureRecordService(
             const id = String(value.id);
             if (hiddenTarget(value.module, id, field.apiName)) return "";
             const target = targets.get(value.module);
-            if (!target || field.dataType !== "lookup") return searchableText(value);
+            if (!target || (field.dataType !== "lookup" && !isMultiLookup(field)))
+              return searchableText(value);
             return searchableText(target.getRecord(id)?.fields[target.displayNameField]);
           },
           readRecord && ((record) => readRecord(record, now, readSettings())),
@@ -3685,8 +3916,13 @@ export function createFixtureRecordService(
       bundleFor(module);
       const stored = await readFixtureModuleProjection(ctx.orgId, module, schema.metadata);
       const taxes = state.taxes.get("list");
-      const projection = taxes ? { ...stored, fields: offerTaxes(stored.fields, taxes) } : stored;
       const acc = await accessFor();
+      const lists = linkedLists.of(module, acc);
+      const projection = {
+        ...stored,
+        ...(taxes ? { fields: offerTaxes(stored.fields, taxes) } : {}),
+        ...(lists.length ? { linkedLists: lists } : {}),
+      };
       const views = await service.listViews(module);
       if (!acc) return { ...projection, views };
       return {
@@ -4029,13 +4265,19 @@ export function createFixtureRecordService(
       // A form without a chosen member leaves the choice to the booking rules.
       const given =
         module === APPOINTMENTS && chosen === null ? withoutOwner : (restored?.input ?? safe);
-      const normalized = dropIgnored(
+      const entered = dropIgnored(
         bundle,
         normalizeInput(
           withDefaults(given, bundle.metadata.fields, clock(), timeZone),
           stringFields,
           bundle.metadata.fields,
         ),
+      );
+      await loadUploads(module, entered);
+      const normalized = withFiles(
+        module,
+        entered,
+        source === undefined ? [] : [{ module, fields: recordFor(module, source).fields }],
       );
       validateInput(
         normalized,
@@ -4097,10 +4339,13 @@ export function createFixtureRecordService(
       const stringFields = stringFieldNames(bundle);
       const safe = concealUnreadable(module, input);
       const restored = restoreRefs(module, safe, id, "update");
-      const normalized = dropIgnored(
+      const entered = dropIgnored(
         bundle,
         normalizeInput(restored.input, stringFields, bundle.metadata.fields),
       );
+      await loadUploads(module, entered);
+      const current = recordFor(module, id).fields;
+      const normalized = withFiles(module, entered, [{ module, fields: current }], current);
       validateInput(
         normalized,
         true,
@@ -4114,11 +4359,15 @@ export function createFixtureRecordService(
       assertNoParentLoop(module, id, normalized);
       assertUniqueName(module, id, normalized);
       validateReferences(module, normalized);
-      assertNoConvertedLead(module, normalized);
+      assertNoConvertedLead(module, normalized, recordFor(module, id).fields);
       await validateUsers(module, normalized);
       await loadBooking(module, normalized, [id]);
       const writer = await accessFor();
-      writer?.assertWrite(module, normalized, recordFor(module, id).fields);
+      writer?.assertWrite(
+        module,
+        settleLinks(module, id, normalized, recordFor(module, id).fields),
+        recordFor(module, id).fields,
+      );
       assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
       const members = await membersFor(options);
       await assertUnlocked(module, [id], "update");
@@ -4140,7 +4389,7 @@ export function createFixtureRecordService(
           previous = copy(record);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
-            ...normalized,
+            ...settleLinks(module, id, normalized, record.fields),
             Modified_By: ctx.userId,
             Modified_Time: options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
           };
@@ -4394,4 +4643,5 @@ export function createFixtureRecycleBinService(
   return createFixtureRecordService(context, options).recycleBin;
 }
 
+export { filesOf } from "./files";
 export { openRecordStore } from "./open-store";

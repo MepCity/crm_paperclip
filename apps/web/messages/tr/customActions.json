@@ -81,7 +81,7 @@
       "related": "İlgili Listede",
       "wizard": "Sihirbazlarda"
     },
-    "wizardNote": "Bu CRM'de sihirbaz bulunmadığından düğmeler sihirbazlara yerleştirilemez.",
+    "wizardNote": "Düğmeler henüz sihirbazlara yerleştirilemez.",
     "places": {
       "create": "Oluştur/Kopyala",
       "edit": "Düzenle",

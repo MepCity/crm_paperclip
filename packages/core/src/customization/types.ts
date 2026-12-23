@@ -18,6 +18,9 @@ export type FieldProperties = Pick<
   | "radio"
   | "formula"
   | "rollup"
+  | "relatedLabel"
+  | "subform"
+  | "upload"
 >;
 
 export type ConversionTarget = "Accounts" | "Contacts" | "Deals";

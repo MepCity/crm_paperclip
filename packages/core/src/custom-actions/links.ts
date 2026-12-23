@@ -95,9 +95,13 @@ export function createCustomLinkService(source: ActionSource) {
         await lockModule(tx, "custom_links", ctx.orgId, module);
         await checkProfiles(tx, ctx.orgId, link.profileIds);
         if ((await read(tx, ctx.orgId, module)).length >= MAX_LINKS) {
-          const text = errorText("linkLimit", `A module can have at most ${MAX_LINKS} links.`, {
-            max: MAX_LINKS,
-          });
+          const text = errorText(
+            "customLinkLimit",
+            `A module can have at most ${MAX_LINKS} links.`,
+            {
+              max: MAX_LINKS,
+            },
+          );
           throw new ValidationError({}, text, "limit");
         }
         const { rows } = await tx.execute(sql`

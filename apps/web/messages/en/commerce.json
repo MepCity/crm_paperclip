@@ -94,8 +94,6 @@
     "newTime": "New Start Time",
     "reason": "Reason",
     "note": "Note",
-    "byCustomer": "By Customer",
-    "byTeam": "By Team",
     "jobSheet": "Job Sheet",
     "reschedulesLeft": "{count, plural, one {It can be rescheduled once more.} other {It can be rescheduled # more times.}}",
     "notNotified": "No e-mail is sent: tell the customer yourself.",

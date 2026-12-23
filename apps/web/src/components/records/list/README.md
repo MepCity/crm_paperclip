@@ -239,13 +239,19 @@ The choice is in the address (`presentation=table|board|sheet|chart|timeline|spl
 remembered per person and module (`chosenPresentation`).
 
 - `SheetView`: the page of the list as a grid. Arrow keys walk the cells; a double click,
-  Enter or F2 edits a field the record page edits in place, and each cell is saved alone.
+  Enter or F2 opens a field the record page edits in place. The cell is saved alone with Enter,
+  Tab, a click elsewhere or by choosing an option; Escape keeps the stored value. Rows have a
+  tick for the mass actions and their row menu; the header ends with the view settings.
 - `ChartView`: `summarize` over all matching records, by a picklist, user, yes/no or date
   field, drawn by the chart components of the dashboards. Sort is disabled.
 - `TimelineView`: the page of the list as bars between two dates. Dragging a bar or its
   ends, or the arrow keys on an end, changes the dates the reader may edit. Settings need
   the "manage views" permission and are kept per person.
-- `SplitView`: the page of the list with the open record (`record=` in the address) beside it.
+- `SplitView` (`components/records/split/`): the records of the list in 2 to 10 small tables side
+  by side, divided by the values of a pick list or user field or by sets of criteria. The
+  divisions are saved views with a name and sharing (`split=` in the address, a default per
+  person, at most 10 per module); without one the icon opens the create form. Each part has its
+  own page, scroll, columns and chart; "+" fills in the value of a field division.
 
 # Record list presentation components
 

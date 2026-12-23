@@ -8,6 +8,7 @@ vi.mock("@/i18n/client-provider", async () => {
   return {
     useUiLanguage: () => state.language,
     useModuleNames: () => null,
+    useNameTranslations: () => null,
     useUiTranslations: () => translator(state.language),
   };
 });
