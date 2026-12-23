@@ -99,7 +99,8 @@ test.describe("CSV import and export", () => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await createRecord(page, "Accounts", org.slug, { Account_Name: "Sheet Account" });
-    await openImport(page, org.slug, "Deals");
+    // Deals do not open as a table, so there is no list to start from.
+    await page.goto(`/crm/${org.slug}/tab/Deals/import`);
     const row = (name: string) => ({
       cells: [name, "Sheet Account", { date: "2026-12-31" }, 1234.5, "Qualification"],
     });
@@ -126,7 +127,7 @@ test.describe("CSV import and export", () => {
     ]);
     expect(download.suggestedFilename()).toBe("deals-not-imported.xlsx");
 
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.goto(`/crm/${org.slug}/tab/Deals/list`);
     const link = page.getByRole("link", { name: "From a sheet" });
     const id = (await link.getAttribute("href", { timeout: 15_000 }))?.split("/").pop();
     const response = await page.request.get(`/crm/v2.2/Deals/${id}`, {
