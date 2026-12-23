@@ -1700,15 +1700,11 @@ describe("cadences backend integration", () => {
     });
 
     const opaqueMailboxRepo = {
-      read: vi.fn().mockResolvedValue({
-        mailboxes: [
-          {
-            id: "opaque-mailbox-id",
-            ownerUserId: ctx.userId,
-            status: "connected",
-          },
-        ],
-      }),
+      mailboxesOf: vi
+        .fn()
+        .mockResolvedValue([
+          { id: "opaque-mailbox-id", ownerUserId: ctx.userId, status: "connected" },
+        ]),
     };
 
     const db = getDb();

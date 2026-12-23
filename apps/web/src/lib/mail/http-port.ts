@@ -5,9 +5,17 @@ import {
   type EmailConversation,
   type EmailFolder,
   emailFolders,
+  emailSendStates,
 } from "@/modules/emails/inbox/view-model";
 
-export type MailConversationsResponse = { connected: boolean; data: EmailConversation[] };
+export type MailConversationsResponse = {
+  connected: boolean;
+  data: EmailConversation[];
+  /** `after` of the next page, if there is one. */
+  next?: string;
+  /** Of all pages; only on the first one and only if there are more. */
+  total?: number;
+};
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const string = (v: unknown): v is string => typeof v === "string";
@@ -34,6 +42,7 @@ function conversation(v: unknown): v is EmailConversation {
     string(v.subject) &&
     string(v.snippet) &&
     typeof v.unread === "boolean" &&
+    (v.state === undefined || emailSendStates.some((state) => state === v.state)) &&
     Array.isArray(v.messages) &&
     v.messages.length > 0 &&
     v.messages.every(message)
@@ -59,29 +68,42 @@ function readResponse(body: unknown, folder?: EmailFolder): MailConversationsRes
     !Array.isArray(body.data) ||
     !body.data.every(conversation) ||
     (folder !== undefined && body.data.some((row) => row.folder !== folder)) ||
-    (!body.connected && body.data.length > 0)
+    (!body.connected && body.data.length > 0) ||
+    (body.next !== undefined && !string(body.next)) ||
+    (body.total !== undefined && !Number.isInteger(body.total))
   )
     throw new Error("Malformed mail response");
-  return { connected: body.connected, data: body.data };
+  return {
+    connected: body.connected,
+    data: body.data,
+    ...(body.next === undefined ? {} : { next: body.next as string }),
+    ...(body.total === undefined ? {} : { total: body.total as number }),
+  };
 }
 
 export async function fetchRecordConversations(
   module: MailRecordModule,
   recordId: string,
   fetchFn: ApiFetchFn = browserFetch,
+  after?: string,
 ): Promise<MailConversationsResponse> {
   return readResponse(
-    await fetchFn(`/crm/v2.2/mail/conversations?${new URLSearchParams({ module, recordId })}`),
+    await fetchFn(
+      `/crm/v2.2/mail/conversations?${new URLSearchParams({ module, recordId, ...(after ? { after } : {}) })}`,
+    ),
   );
 }
 
 export async function fetchConversations(
   folder: EmailFolder,
   fetchFn: ApiFetchFn = browserFetch,
+  after?: string,
 ): Promise<MailConversationsResponse> {
   let body: unknown;
   try {
-    body = await fetchFn(`/crm/v2.2/mail/conversations?${new URLSearchParams({ folder })}`);
+    body = await fetchFn(
+      `/crm/v2.2/mail/conversations?${new URLSearchParams({ folder, ...(after ? { after } : {}) })}`,
+    );
   } catch (error) {
     // INVALID_FOLDER is a route-specific wire code; preserve the shared client codec.
     if (error instanceof UnexpectedApiError && error.status === 400) {

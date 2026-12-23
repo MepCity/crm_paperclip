@@ -15,7 +15,7 @@ export {
   replyRecipients,
   replySubject,
 } from "./reply";
-export { createInMemoryMailRepository } from "./repository";
+export { createInMemoryMailRepository, type InMemoryMailRepository } from "./repository";
 export { createMailService, type MailServiceOptions, normalizeMailAddress } from "./service";
 export * from "./sync";
 export {
