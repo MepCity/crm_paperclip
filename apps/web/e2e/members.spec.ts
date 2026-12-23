@@ -182,7 +182,7 @@ test("an administrator hands over a reset link that works once", async ({ page, 
     const choose = async (password: string) => {
       await phone.goto("/sign-in");
       await phone.goto(link);
-      await phone.getByLabel("New password").fill(password);
+      await phone.getByRole("textbox", { name: "New password" }).fill(password);
       await phone.getByRole("button", { name: "Save password" }).click();
     };
     await choose("chosen-by-bea-1");
