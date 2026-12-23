@@ -95,16 +95,20 @@ export const SIDEBAR_MODULES = [
   "Solutions",
 ];
 
-export const MODULE_TABS = [
-  "Layouts",
-  "Layout Rules",
-  "Validation Rules",
-  "Fields",
-  "Record Locking Configuration",
-  "Map Dependency Fields",
-  "Links",
-  "Buttons",
-  "Summary",
+/** The pages of one module's configuration; the path below `/settings/modules/<module>`. */
+export type ModulePage = "layouts" | "layout-rules" | "validation-rules" | "fields";
+
+/** A tab without a page is one the reference has and this CRM does not. */
+export const MODULE_TABS: readonly { label: string; page?: ModulePage }[] = [
+  { label: "Layouts", page: "layouts" },
+  { label: "Layout Rules" },
+  { label: "Validation Rules", page: "validation-rules" },
+  { label: "Fields", page: "fields" },
+  { label: "Record Locking Configuration" },
+  { label: "Map Dependency Fields" },
+  { label: "Links" },
+  { label: "Buttons" },
+  { label: "Summary" },
 ];
 
 export const TYPE_LABELS: Record<FieldDataType, string> = {

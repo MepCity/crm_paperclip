@@ -1613,6 +1613,7 @@ reference CRM (MEP-1353).
 | M11-MF-06 | Leads Layouts: Back to Modules, module list, Layouts tab, Create New Layout, Standard row, overflow menu, status switch. No second settings sidebar and no static "Modules and Fields." title | Done. The double sidebar and static title were removed in MEP-1352 | ML-01–53; MEP-1352 items 3 and 7 |
 | M11-MF-07 | Leads Fields: Field Listing, Field Permissions and AI Governance as a pill segment with Field Listing selected; search; Create and Edit Fields; Fields, Data Type and Custom Field columns. Labels are alphabetical (Address, address subfields, Annual Revenue, Company) | Done. Closing QA still had schema order and underline tabs | FL-01–54; MEP-1352 items 5 and 6 |
 | M11-MF-08 | Contacts, Accounts and Deals layouts and fields on the dynamic routes, with the correct schema fields. Contacts and Accounts layouts hide the overflow menu, as in the reference | Done | MEP-1202; `m11r4-*` |
+| M11-MF-09 | Validation Rules tab: explanation, Create New Validation Rule, columns Field Name, Validate Using, Executes On, Last Modified and Status, "No Rules Configured." | Done. The reference's rule editor was not observed; ours is one window with field, conditions, message and occasion | `validation-rules-screen.test.tsx`; `packages/core/src/customization/validation-rules.test.ts` |
 
 ### Company details and currencies
 

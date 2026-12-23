@@ -35,6 +35,7 @@ import {
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
+import { ruleMessages } from "@/lib/records/record-rules";
 import {
   cloneLineItems,
   headerFromValues,
@@ -639,6 +640,19 @@ function LoadedRecordForm({
     const ranges = byName.get(PRICE_RANGES_FIELD);
     if (ranges && !isHidden(PRICE_RANGES_FIELD))
       Object.assign(checked, priceRangeErrors(values[PRICE_RANGES_FIELD], language));
+    const shown = fields.filter((field) => !field.readOnly && !isHidden(field.apiName));
+    const written = (current: Readonly<Record<string, FieldValue | undefined>>) =>
+      Object.fromEntries(
+        shown.map((field) => [field.apiName, normalizeFormValue(field, current[field.apiName])]),
+      );
+    const broken = ruleMessages(
+      metadata,
+      new Set(shown.map((field) => field.apiName)),
+      written(values),
+      editing ? written(baseline) : undefined,
+      { userId: currentUserId, timeZone: orgFormat.timeZone },
+    );
+    for (const [name, message] of Object.entries(broken)) checked[name] ??= message;
     if (Object.keys(checked).length === 0) return true;
     errorFocusPending.current = true;
     setErrors(checked);
@@ -779,6 +793,12 @@ function LoadedRecordForm({
       if (fieldMessages) {
         errorFocusPending.current = true;
         setErrors(fieldMessages);
+        // A message about a field that is not on the form has to be read somewhere too.
+        const elsewhere = Object.entries(fieldMessages).flatMap(([name, message]) => {
+          const field = name.split(/[[.]/)[0] ?? name;
+          return byName.has(field) && !isHidden(field) ? [] : [message];
+        });
+        if (elsewhere.length) setBannerMessage([...new Set(elsewhere)].join(" "));
         return;
       }
       if (error instanceof SchemaRevisionMismatchError) setSchemaChanged(true);

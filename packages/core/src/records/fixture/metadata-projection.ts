@@ -7,7 +7,7 @@ import {
   type CustomizationStorage,
   InMemoryCustomizationAdapter,
 } from "../../customization/memory";
-import { renameCriteria, viewWithApiNames } from "../../customization/resolver";
+import { viewWithApiNames } from "../../customization/resolver";
 import type {
   CustomizationPort,
   EffectiveModuleDefinition,
@@ -17,6 +17,7 @@ import { errorText, NotFoundError } from "../../errors";
 import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract";
 import { isSystemFieldId } from "../currencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
+import { renameCriteria } from "../validation-rules";
 import { viewUsesField } from "./custom-views";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";

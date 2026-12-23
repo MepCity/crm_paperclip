@@ -20,6 +20,13 @@ export function criteriaFields(criteria: Criteria): readonly string[] {
   return "group" in criteria ? criteria.group.flatMap(criteriaFields) : [criteria.field];
 }
 
+/** The same criteria with every field renamed, between stable ids and API names. */
+export function renameCriteria(criteria: Criteria, name: (field: string) => string): Criteria {
+  return "group" in criteria
+    ? { ...criteria, group: criteria.group.map((child) => renameCriteria(child, name)) }
+    : { ...criteria, field: name(criteria.field) };
+}
+
 /** The fields whose change makes a rule look at a record again. */
 export const ruleFields = (rule: Pick<ValidationRule, "field" | "criteria">): readonly string[] => [
   ...new Set([rule.field, ...criteriaFields(rule.criteria)]),

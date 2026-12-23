@@ -16,9 +16,16 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useUsers } from "@/lib/api/client/hooks";
 import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { useFormat } from "@/lib/format-context";
+import { useCurrentUserId } from "@/lib/preferences";
 import { activeCurrencies } from "@/lib/records/record-format";
+import { ruleMessages } from "@/lib/records/record-rules";
 import { FieldInput } from "./field-input";
-import { defaultFormValues, formPayload, initialFormValues } from "./form-model";
+import {
+  defaultFormValues,
+  formPayload,
+  initialFormValues,
+  normalizeFormValue,
+} from "./form-model";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
 import { validateRecordForm } from "./form-validation";
 
@@ -78,6 +85,7 @@ export function QuickCreateDialog({
   const format = useFormat();
   const { timeZone } = format;
   const users = useUsers();
+  const userId = useCurrentUserId() ?? "";
   const create = useCreateRecord(module);
   const titleId = useId();
   const saving = useRef(false);
@@ -94,6 +102,16 @@ export function QuickCreateDialog({
   const save = async () => {
     if (saving.current) return;
     const invalid = validateRecordForm(fields, values, (field) => field.label, validationTexts);
+    const broken = ruleMessages(
+      metadata,
+      new Set(fields.map((field) => field.apiName)),
+      Object.fromEntries(
+        fields.map((field) => [field.apiName, normalizeFormValue(field, values[field.apiName])]),
+      ),
+      undefined,
+      { userId, timeZone },
+    );
+    for (const [name, message] of Object.entries(broken)) invalid[name] ??= message;
     setErrors(invalid);
     setBanner(null);
     if (Object.keys(invalid).length) return;

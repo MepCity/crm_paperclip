@@ -361,6 +361,36 @@
     "saved": "Eşleme kaydedildi.",
     "back": "Müşteri Adayı Alanlarına Dön"
   },
+  "rules": {
+    "validationIntro": "Kullanıcının bir kayda girdiği verileri kaydetmeden önce denetlemek için doğrulama kuralları belirleyin.",
+    "newValidation": "Yeni Doğrulama Kuralı Oluştur",
+    "editValidation": "Doğrulama Kuralını Düzenle",
+    "fieldName": "Alan Adı",
+    "validateUsing": "Doğrulama Yöntemi",
+    "executesOn": "Çalışma Zamanı",
+    "lastModified": "Son Değiştirme",
+    "status": "Durum",
+    "criteria": "Ölçüt",
+    "empty": "Yapılandırılmış kural yok.",
+    "actions": "İşlemler",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "editNamed": "{name} kuralını düzenle",
+    "deleteNamed": "{name} kuralını sil",
+    "activate": "{name} kuralı etkin",
+    "deleteTitle": "{name} kuralı silinsin mi?",
+    "deleteMessage": "Kayıtlar artık bu kuralla denetlenmez. Kayıtların kendisi değişmez.",
+    "chooseField": "Alan seçin",
+    "messageField": "Doğrulanacak alan",
+    "refuseWhen": "Şu koşullar sağlandığında kaydı kabul etme",
+    "message": "Alanın altında gösterilecek ileti",
+    "nested": "Bu kuralın koşulları iç içedir ve yalnızca API üzerinden değiştirilebilir.",
+    "occasions": {
+      "create_edit": "Oluşturma veya Düzenleme",
+      "create": "Oluşturma",
+      "edit": "Düzenleme"
+    }
+  },
   "taxes": {
     "heading": "Vergiler",
     "intro": "Ürünlerin, tekliflerin, siparişlerin ve faturaların kullanabileceği vergileri tanımlayın. Bir belge kaydedildiği orandan hesaplanır; buradaki değişiklik yalnızca yeni belgeleri etkiler.",

@@ -11,6 +11,7 @@ const PATHS = {
   fields: "/crm/v2.2/settings/fields",
   layouts: "/crm/v2.1/settings/layouts",
   module: "/crm/v2.2/settings/modules",
+  validationRules: "/crm/v2.2/settings/validation_rules",
   mapping: "/crm/v2.2/settings/conversion_mapping",
 };
 

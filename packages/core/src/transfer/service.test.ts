@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { CustomizationService } from "../customization";
 import { addTestFields, everyField, fieldBase } from "../customization/test-fields";
 import { ForbiddenError } from "../errors";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "../format";
 import type { RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
+import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
 import { parseCsv, serializeCsv } from "./csv";
 import { createTransferService } from "./service";
@@ -121,6 +123,41 @@ describe("transfer record-service integration", () => {
       });
     });
   }
+  it("refuses a row that breaks a validation rule instead of dropping its value", async () => {
+    const s = setup();
+    const port = fixtureCustomizationPort();
+    await new CustomizationService(s.ctx, port, true).execute(
+      "Contacts",
+      {
+        expectedRevision: port.revision(s.ctx.orgId, "Contacts"),
+        command: {
+          type: "validationRule.save",
+          rule: {
+            field: "field:Department",
+            criteria: { field: "field:Department", comparator: "equal", value: "None" },
+            message: "Name a department",
+            executesOn: "create_edit",
+            active: true,
+          },
+        },
+      },
+      ["validationRule.save"],
+    );
+    const job = await s.run("Contacts", [
+      { Last_Name: "Refused", Department: "None" },
+      { Last_Name: "Kept", Department: "Sales" },
+    ]);
+    expect(job.counts).toMatchObject({ created: 1, errors: 1 });
+    expect(job.rows).toEqual([
+      {
+        row: 2,
+        outcome: "error",
+        code: "validation_rule",
+        field: "Department",
+        message: "Name a department",
+      },
+    ]);
+  });
   it("returns safe row errors and partial counts; first valid duplicate wins", async () => {
     const s = setup();
     const job = await s.run("Contacts", [

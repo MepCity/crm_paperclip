@@ -5,7 +5,7 @@ import { criteriaRows } from "../records/criteria-pattern";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
-import { ruleFields } from "../records/validation-rules";
+import { renameCriteria, ruleFields } from "../records/validation-rules";
 import { ADDABLE_FIELD_TYPES, DECIMAL_TYPES, DEFAULTLESS_TYPES, UNIQUE_TYPES } from "./field-types";
 import { type RefusalKey, refusal, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
@@ -78,13 +78,6 @@ export function viewWithApiNames(
     sort: view.sort ? { ...view.sort, field: apiName(view.sort.field) } : null,
     criteria: view.criteria ? translateCriteria(view.criteria) : null,
   };
-}
-
-/** The same criteria with every field renamed, between stable ids and API names. */
-export function renameCriteria(criteria: Criteria, name: (field: string) => string): Criteria {
-  return "group" in criteria
-    ? { ...criteria, group: criteria.group.map((child) => renameCriteria(child, name)) }
-    : { ...criteria, field: name(criteria.field) };
 }
 
 /** Fields of these types cannot decide a rule: there is nothing to compare. */

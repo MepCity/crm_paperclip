@@ -361,6 +361,36 @@
     "saved": "The mapping was saved.",
     "back": "Back to Lead Fields"
   },
+  "rules": {
+    "validationIntro": "Set validation rules to verify data a user enters within a record before saving.",
+    "newValidation": "Create New Validation Rule",
+    "editValidation": "Edit Validation Rule",
+    "fieldName": "Field Name",
+    "validateUsing": "Validate Using",
+    "executesOn": "Executes On",
+    "lastModified": "Last Modified",
+    "status": "Status",
+    "criteria": "Criteria",
+    "empty": "No Rules Configured.",
+    "actions": "Actions",
+    "edit": "Edit",
+    "delete": "Delete",
+    "editNamed": "Edit the rule of {name}",
+    "deleteNamed": "Delete the rule of {name}",
+    "activate": "Rule of {name} is active",
+    "deleteTitle": "Delete the rule of {name}?",
+    "deleteMessage": "Records are no longer checked by this rule. The records themselves do not change.",
+    "chooseField": "Choose a field",
+    "messageField": "Field to validate",
+    "refuseWhen": "Refuse the record when these conditions are met",
+    "message": "Message shown under the field",
+    "nested": "The conditions of this rule are nested and can only be changed through the API.",
+    "occasions": {
+      "create_edit": "Create or Edit",
+      "create": "Create",
+      "edit": "Edit"
+    }
+  },
   "taxes": {
     "heading": "Taxes",
     "intro": "Define the taxes that products, quotes, orders and invoices can use. A document keeps the rate it was saved with, so changing a rate here affects new documents only.",
