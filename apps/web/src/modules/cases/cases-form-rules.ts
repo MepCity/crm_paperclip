@@ -65,7 +65,6 @@ export const casesFormRules: FormRules = {
   omittedSections: ["Comment Information"],
   omitted: [
     "Connected_To__s",
-    "Add_Comment",
     "Comments",
     "No_of_comments",
     "Tag",

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -38,6 +39,8 @@ export function ConversionMappingScreen({
   const [pairs, setPairs] = useState<Record<string, Pairs>>(() =>
     Object.fromEntries(targets.map((target) => [target.module, currentPairs(target)])),
   );
+  const [changed, keep] = useChanged(pairs);
+  const unsaved = useUnsavedChanges(changed);
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const busy = sending || refreshing;
@@ -76,11 +79,14 @@ export function ConversionMappingScreen({
         ? { ok: true, stale: false, message: "" }
         : { ok: false, stale: saved.stale, message: saved.message },
     );
-    if (saved.ok) startRefresh(() => router.refresh());
+    if (!saved.ok) return;
+    keep(pairs);
+    startRefresh(() => router.refresh());
   }
 
   return (
     <div className="rounded-lg border border-border bg-surface p-6 shadow-xs">
+      {unsaved.dialog}
       <Link
         href={`/crm/${orgSlug}/settings/modules/Leads/fields`}
         className="mb-3 flex w-fit items-center gap-1 text-sm font-semibold text-text"

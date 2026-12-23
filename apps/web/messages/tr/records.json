@@ -825,7 +825,8 @@
     "onlyThis": "Yalnızca bu",
     "thisAndLater": "Bu ve sonrakiler",
     "partial": "Bu kayıt kaydedildi ancak sonrakilerin tümü değiştirilemedi.",
-    "unknown": "Kaydedilmedi: bu aktivitenin yinelenip yinelenmediği denetlenemedi. Lütfen yeniden deneyin."
+    "unknown": "Kaydedilmedi: bu aktivitenin yinelenip yinelenmediği denetlenemedi. Lütfen yeniden deneyin.",
+    "unknownChange": "Hiçbir şey değiştirilmedi: bu aktivitenin yinelenip yinelenmediği denetlenemedi. Lütfen yeniden deneyin."
   },
   "lookup": {
     "unmatched": "\"{text}\" ile eşleşen kayıt yok. {field} için listeden bir kayıt seçin.",

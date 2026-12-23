@@ -3,6 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DateField } from "@/components/records/form/field-input";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -27,6 +32,8 @@ export function ProfileEditor({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
+  const [changed] = useChanged(draft);
+  const unsaved = useUnsavedChanges(changed);
   const set = (field: ProfileField, value: string) => setDraft({ ...draft, [field]: value });
 
   async function save() {
@@ -36,6 +43,7 @@ export function ProfileEditor({
     const result = await onSave(draft).catch(() => null);
     setPending(false);
     if (result?.status === "success") {
+      await unsaved.settle();
       router.refresh();
       onClose();
       return;
@@ -84,6 +92,7 @@ export function ProfileEditor({
         void save();
       }}
     >
+      {unsaved.dialog}
       {fields(copy("User Information"), personRows)}
       {fields(copy("Address Information"), addressRows)}
       {message && <p role="alert">{message}</p>}
@@ -91,7 +100,7 @@ export function ProfileEditor({
         <Button type="submit" isPending={pending}>
           {t("common.actions.save")}
         </Button>
-        <Button variant="secondary" isDisabled={pending} onPress={onClose}>
+        <Button variant="secondary" isDisabled={pending} onPress={() => leaveOpenForms(onClose)}>
           {t("common.actions.cancel")}
         </Button>
       </div>

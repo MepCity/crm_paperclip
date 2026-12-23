@@ -4,6 +4,7 @@ import type { ProfileDetail, ProfileSummary } from "@crm/core/access";
 import { OWNED_MODULES, type ProfilePermissions } from "@crm/core/access/catalogue";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -554,6 +555,7 @@ function ProfileBody({
   };
   const others = all.filter((p) => p.id !== profile.id);
   const dirty = editingName || JSON.stringify(perms) !== JSON.stringify(profile.permissions);
+  const unsaved = useUnsavedChanges(dirty);
 
   function reset() {
     setName(profile.name);
@@ -586,6 +588,7 @@ function ProfileBody({
 
   return (
     <div className="flex flex-col gap-4">
+      {unsaved.dialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href={`/crm/${orgSlug}/settings/profiles`} aria-label={t("access.profiles.back")}>

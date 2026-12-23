@@ -161,8 +161,9 @@ Owner IDs raise `ValidationError` keyed by `Owner`. Created_By and Modified_By u
 the bound user and remain unwritable; Full_Name is computed. System-generated
 fields unavailable on forms cannot be supplied by callers.
 Lengths apply to strings/reference IDs and numerical digits (sign and decimal
-separator excluded, exponent notation expanded). No email/phone syntax or
-unobserved decimal-place validation rule is added.
+separator excluded, exponent notation expanded). No
+unobserved decimal-place validation rule is added. A changed e-mail, phone or
+website value must have its format (`validateValueRules`, `contact-values.ts`).
 
 Unknown modules, views and records raise `NotFoundError`. Validation raises
 `ValidationError` with field API names (query failures use page/perPage/sort/filters).

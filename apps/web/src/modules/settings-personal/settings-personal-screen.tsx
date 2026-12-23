@@ -5,6 +5,7 @@ import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@c
 import { ChevronDown, ChevronUp, Pencil, User } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { leaveOpenForms } from "@/components/records/form/use-unsaved-changes";
 import { timeZoneLabel } from "@/components/ui/time-zone-select";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
@@ -177,10 +178,12 @@ export function SettingsPersonalScreen({
             <button
               type="button"
               aria-label={copy("Edit profile")}
-              onClick={() => {
-                setHidden(false);
-                setEditing("profile");
-              }}
+              onClick={() =>
+                leaveOpenForms(() => {
+                  setHidden(false);
+                  setEditing("profile");
+                })
+              }
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -198,7 +201,7 @@ export function SettingsPersonalScreen({
           type="button"
           className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
           aria-expanded={!hidden}
-          onClick={() => setHidden((h) => !h)}
+          onClick={() => leaveOpenForms(() => setHidden((h) => !h))}
         >
           {copy(hidden ? "Show Details" : "Hide Details")}
           {hidden ? (
@@ -249,7 +252,7 @@ export function SettingsPersonalScreen({
             action={
               <button
                 type="button"
-                onClick={() => setEditing("locale")}
+                onClick={() => leaveOpenForms(() => setEditing("locale"))}
                 aria-label={t("settings.editLocale")}
               >
                 <Pencil className="h-4 w-4" />

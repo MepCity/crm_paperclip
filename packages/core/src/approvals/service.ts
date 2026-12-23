@@ -720,6 +720,8 @@ export class ApprovalService {
       record?: string | undefined;
       process?: string | undefined;
       submitter?: string | undefined;
+      /** Present owner of the record; a request keeps no copy, so it is read from the record. */
+      owner?: string | undefined;
       from?: string | undefined;
       to?: string | undefined;
       sort?: string | undefined;
@@ -760,6 +762,8 @@ export class ApprovalService {
     const to = when(params.to, "to");
     if (params.submitter && !isUuid(params.submitter))
       throw new ValidationError({ submitter: ["Choose a user of this organization."] });
+    if (params.owner && !isUuid(params.owner))
+      throw new ValidationError({ owner: ["Choose a user of this organization."] });
     const contains = (value: string | undefined) =>
       value?.trim() ? `%${value.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
     const recordLike = contains(params.record);
@@ -781,6 +785,14 @@ export class ApprovalService {
                 ${recordLike ? sql`AND r.record_label ILIKE ${recordLike}` : sql``}
                 ${processLike ? sql`AND p.name ILIKE ${processLike}` : sql``}
                 ${params.submitter ? sql`AND r.submitter_user_id = ${params.submitter}::uuid` : sql``}
+                ${
+                  params.owner
+                    ? sql`AND EXISTS (SELECT 1 FROM record_store_entries e
+                        WHERE e.organization_id = r.organization_id AND e.kind = 'record'
+                          AND e.module = r.record_module AND e.entry_key = r.record_id
+                          AND coalesce(e.data #>> '{fields,Owner,id}', e.data #>> '{fields,Owner}') = ${params.owner})`
+                    : sql``
+                }
                 ${from ? sql`AND r.submitted_at >= ${from}::timestamptz` : sql``}
                 ${to ? sql`AND r.submitted_at < ${to}::timestamptz` : sql``}
                 ${

@@ -937,11 +937,14 @@ export function describeRecordServiceContract(
     if (panelFilters) {
       for (const field of panelFilters.textFields) {
         const email = panelFilters.emailFields?.includes(field) ?? false;
+        const website = panelFilters.websiteFields?.includes(field) ?? false;
+        const whole = email ? "ALPHA.BETA@EXAMPLE.TEST" : website ? "ALPHA.BETA" : "ALPHABETA";
+        const middle = email || website ? "PHA.B" : "PHAB";
         for (const [label, comparator, value, indexes] of [
-          ["is", "equal", email ? "ALPHA.BETA@EXAMPLE.TEST" : "ALPHABETA", [0]],
-          ["isn't", "not_equal", email ? "ALPHA.BETA@EXAMPLE.TEST" : "ALPHABETA", [1, 2, 3]],
-          ["contains", "contains", email ? "PHA.B" : "PHAB", [0]],
-          ["doesn't contain", "not_contains", email ? "PHA.B" : "PHAB", [1, 2, 3]],
+          ["is", "equal", whole, [0]],
+          ["isn't", "not_equal", whole, [1, 2, 3]],
+          ["contains", "contains", middle, [0]],
+          ["doesn't contain", "not_contains", middle, [1, 2, 3]],
           ["starts with", "starts_with", "ALPHA", [0]],
           ["ends with", "ends_with", email ? "A.BETA@EXAMPLE.TEST" : "BETA", [0]],
         ] as const)
@@ -1073,6 +1076,7 @@ export function describeRecordServiceContract(
           null,
           "delta@example.test",
         ];
+        const websiteSeed = ["alpha.beta", "gamma.example", null, "delta.example"];
         const numberSeed = [10, 20, null, 30];
         const booleanSeed = [true, false, null, true];
         for (const index of [0, 1, 2, 3]) {
@@ -1081,7 +1085,9 @@ export function describeRecordServiceContract(
           for (const seedField of panelFilters.seedTextFields)
             seedInput[seedField] = panelFilters.emailFields?.includes(seedField)
               ? (emailSeed[index] ?? null)
-              : (textSeed[index] ?? null);
+              : panelFilters.websiteFields?.includes(seedField)
+                ? (websiteSeed[index] ?? null)
+                : (textSeed[index] ?? null);
           for (const seedField of panelFilters.seedNumberFields)
             seedInput[seedField] = numberSeed[index] ?? null;
           seedInput[panelFilters.booleanField] = booleanSeed[index] ?? null;

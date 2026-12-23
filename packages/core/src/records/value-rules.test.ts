@@ -65,6 +65,35 @@ describe("e-mail format on every write path", () => {
   });
 });
 
+describe("phone and website format on every write path", () => {
+  const phoneText = "Enter a valid phone number.";
+  const siteText = "Enter a valid web address.";
+
+  it("refuses bad values on create, update and mass update and keeps good ones", async () => {
+    const service = make();
+    const base = { Last_Name: "Call", Company: "Co" };
+    expect(await fieldError(service.create("Leads", { ...base, Phone: "abc!!" }), "Phone")).toBe(
+      phoneText,
+    );
+    expect(
+      await fieldError(service.create("Leads", { ...base, Website: "not a url" }), "Website"),
+    ).toBe(siteText);
+    const lead = await service.create("Leads", {
+      ...base,
+      Phone: "+90 (212) 555 01 23",
+      Website: "www.example.com",
+    });
+    expect(await fieldError(service.update("Leads", lead.id, { Mobile: "1/2" }), "Mobile")).toBe(
+      phoneText,
+    );
+    expect(
+      await fieldError(service.massUpdate("Leads", [lead.id], { Website: "example" }), "Website"),
+    ).toBe(siteText);
+    const cleared = await service.update("Leads", lead.id, { Phone: "", Website: null });
+    expect([cleared.fields.Phone, cleared.fields.Website]).toEqual([null, null]);
+  });
+});
+
 describe("coordinate range", () => {
   it("refuses a latitude past 90 and a longitude past 180", async () => {
     const service = make();

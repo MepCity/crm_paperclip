@@ -3,6 +3,7 @@
 import type { BusinessHours } from "@crm/core";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
@@ -29,6 +30,8 @@ export function BusinessHoursScreen({
     hours ?? { ...standard, workDays: [...standard.workDays] },
   );
   const [pending, setPending] = useState(false);
+  const [changed, keep] = useChanged(draft);
+  const unsaved = useUnsavedChanges(changed);
   const [notice, setNotice] = useState<{ failed: boolean; text: string } | null>(null);
 
   async function save() {
@@ -40,6 +43,7 @@ export function BusinessHoursScreen({
     const result = await onSave(draft).catch(() => null);
     setPending(false);
     if (result?.status === "success") {
+      keep(draft);
       setNotice({ failed: false, text: t("settings.businessHours.saved") });
       router.refresh();
     } else
@@ -51,6 +55,7 @@ export function BusinessHoursScreen({
 
   return (
     <div className="rounded-lg border border-border bg-surface shadow-xs">
+      {unsaved.dialog}
       <CompanyTabs orgSlug={orgSlug} active="Business hours" />
       <form
         aria-label={copy("Business hours")}

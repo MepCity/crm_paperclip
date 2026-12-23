@@ -213,7 +213,7 @@ export function EmailsRecordCard({
       )}
       {sent && <p role="status">{t("modules.emails.sendSuccess")}</p>}
       <div>
-        <div className="flex items-center justify-between gap-4 border-b border-panel-border pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-panel-border pt-2">
           <div role="tablist" aria-label={t("modules.emails.emailFolders")} className="flex gap-4">
             {EMAIL_CARD_TABS.map((tab) => {
               const isSelected = activeTab === tab.id;

@@ -376,10 +376,18 @@ export function CalendarScreen({
   }
   async function askDelete(item: CalendarItem) {
     setOpened(null);
-    const series = item.recurring
-      ? await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId).catch(() => null)
-      : null;
-    if (series?.upcoming) setSeriesQuestion({ action: "delete", item });
+    let later = false;
+    if (item.recurring) {
+      try {
+        const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId);
+        later = Boolean(series?.upcoming);
+      } catch {
+        // Without the answer nobody would be asked whether the later occurrences go too.
+        setNotice({ tone: "error", text: t("records.series.unknownChange") });
+        return;
+      }
+    }
+    if (later) setSeriesQuestion({ action: "delete", item });
     else setDeleting(item);
   }
   async function complete(item: CalendarItem) {

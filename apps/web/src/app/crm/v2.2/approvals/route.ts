@@ -16,6 +16,7 @@ export const GET = apiRoute(
       record: query.record,
       process: query.process,
       submitter: query.submitter,
+      owner: query.owner,
       from: query.from,
       to: query.to,
       sort: query.sort,

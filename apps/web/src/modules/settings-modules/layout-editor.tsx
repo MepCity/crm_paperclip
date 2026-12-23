@@ -16,6 +16,11 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -62,6 +67,8 @@ export function LayoutEditor({
   const router = useRouter();
   const [layout, setLayout] = useState<LayoutDefinition>(initialLayout);
   const [revision, setRevision] = useState(initialRevision);
+  const [changed, keep] = useChanged(layout);
+  const unsaved = useUnsavedChanges(changed);
   // A field saved from here was stored together with this draft, so the next definition replaces it.
   const reload = useRef(false);
   const latest = useRef(initialLayout);
@@ -71,7 +78,8 @@ export function LayoutEditor({
     if (!reload.current) return;
     reload.current = false;
     setLayout(latest.current);
-  }, [initialRevision]);
+    keep(latest.current);
+  }, [initialRevision, keep]);
   const [sending, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const saving = sending || refreshing;
@@ -116,6 +124,7 @@ export function LayoutEditor({
 
     if (result.ok) {
       setRevision(result.revision);
+      keep(layout);
       setSuccess(text("saved"));
       onSaved?.(layout, result.revision);
     } else {
@@ -140,12 +149,13 @@ export function LayoutEditor({
 
   return (
     <div className="flex flex-col gap-6" data-layout-editor>
+      {unsaved.dialog}
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onCancel}
+            onClick={() => leaveOpenForms(onCancel)}
             className="flex items-center gap-1.5 text-sm font-semibold text-text hover:text-text-muted"
             aria-label={text("back")}
           >
@@ -160,7 +170,7 @@ export function LayoutEditor({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onCancel}
+            onClick={() => leaveOpenForms(onCancel)}
             disabled={saving}
             className="rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface-muted disabled:opacity-50"
           >

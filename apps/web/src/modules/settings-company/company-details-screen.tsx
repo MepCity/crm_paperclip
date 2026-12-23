@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { TimeZoneSelect, timeZoneLabel } from "@/components/ui/time-zone-select";
@@ -260,6 +265,7 @@ function TimeZoneSetting({
   const [draft, setDraft] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const unsaved = useUnsavedChanges(draft !== null && draft !== timeZone);
   async function save() {
     if (draft === null) return;
     setPending(true);
@@ -270,6 +276,7 @@ function TimeZoneSetting({
       setFailed(true);
       return;
     }
+    await unsaved.settle();
     setDraft(null);
     router.refresh();
   }
@@ -288,6 +295,7 @@ function TimeZoneSetting({
     );
   return (
     <div className="flex flex-wrap items-center gap-3">
+      {unsaved.dialog}
       <label className="sr-only" htmlFor="organization-time-zone">
         {copy("Time Zone")}
       </label>
@@ -340,13 +348,17 @@ function CompanyDetailsForm({
   });
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<{ message: string; fields: Record<string, string[]> }>();
+  const [changed] = useChanged(draft);
+  const unsaved = useUnsavedChanges(changed);
   async function save() {
     setPending(true);
     setFailure(undefined);
     const result = await onSave(draft).catch(() => null);
     setPending(false);
-    if (result?.status === "success") onDone(true);
-    else
+    if (result?.status === "success") {
+      await unsaved.settle();
+      onDone(true);
+    } else
       setFailure({
         message: result?.status === "error" ? result.message : t("settings.saveError"),
         fields: result?.status === "error" ? (result.fieldErrors ?? {}) : {},
@@ -382,6 +394,7 @@ function CompanyDetailsForm({
         void save();
       }}
     >
+      {unsaved.dialog}
       {field("name", t("settings.companyDetails.name"), "text")}
       {FIELDS.map(([key, label, type]) => field(key, copy(label), type))}
       {failure ? (
@@ -393,7 +406,11 @@ function CompanyDetailsForm({
         <Button type="submit" isPending={pending}>
           {t("common.actions.save")}
         </Button>
-        <Button variant="secondary" isDisabled={pending} onPress={() => onDone(false)}>
+        <Button
+          variant="secondary"
+          isDisabled={pending}
+          onPress={() => leaveOpenForms(() => onDone(false))}
+        >
           {t("common.actions.cancel")}
         </Button>
       </div>

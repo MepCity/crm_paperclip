@@ -92,6 +92,7 @@
       "to": "Bitiş",
       "process": "Onay İşlemi Adı",
       "requester": "İstek Sahibi Adı",
+      "owner": "Kayıt Sahibi",
       "apply": "Uygula",
       "clear": "Temizle"
     },

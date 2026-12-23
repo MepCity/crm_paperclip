@@ -37,7 +37,7 @@ type ApprovalSort = (typeof APPROVAL_SORTS)[number];
  */
 function useApprovalQueue(orgSlug: string, params: QueueParams) {
   const t = useUiTranslations();
-  const { type, status, module, scope, record, process, submitter, from, to, sort } = params;
+  const { type, status, module, scope, record, process, submitter, owner, from, to, sort } = params;
   const latest = useRef(0);
   const pending = useRef<AbortController | null>(null);
   const [state, setState] = useState<{
@@ -72,6 +72,7 @@ function useApprovalQueue(orgSlug: string, params: QueueParams) {
             record,
             process,
             submitter,
+            owner,
             from,
             to,
             sort,
@@ -95,7 +96,7 @@ function useApprovalQueue(orgSlug: string, params: QueueParams) {
         }));
       }
     },
-    [orgSlug, type, status, module, scope, record, process, submitter, from, to, sort],
+    [orgSlug, type, status, module, scope, record, process, submitter, owner, from, to, sort],
   );
   useEffect(() => {
     void load();

@@ -56,6 +56,17 @@ test.describe("Cases record detail (provisional rules, MEP-863)", () => {
     await input.press("Enter");
     await expect(row).toContainText("Renamed Case Subject");
 
+    // A comment leaves its entry field and joins the comments with its author.
+    const entry = page.locator('[data-detail-field="Add_Comment"]');
+    await entry.hover();
+    await entry.getByRole("button", { name: "Edit Add Comment value" }).click();
+    await entry.getByRole("textbox").fill("Customer called back");
+    await entry.locator(".detail-inline-save").click();
+    const comment = page.locator('[data-detail-field="Comments"]').getByRole("listitem");
+    await expect(comment).toHaveText(/^Test User · .*Customer called back$/);
+    await expect(entry).not.toContainText("Customer called back");
+    await expect(page.locator('[data-detail-field="No_of_comments"]')).toContainText("1");
+
     // GK-5: rail entries and metadata order
     const cards = await page
       .locator("[data-related-card]")

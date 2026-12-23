@@ -121,9 +121,9 @@ export function SocialRecordCardBody() {
           );
         })}
       </div>
-      <div className="flex max-w-lg items-center gap-6 pl-8">
+      <div className="flex min-w-0 max-w-lg flex-wrap items-center gap-6 pl-8">
         <SocialIllustration />
-        <p className="text-sm leading-relaxed text-text-muted">
+        <p className="min-w-0 flex-1 basis-32 text-sm leading-relaxed text-text-muted">
           {t("modules.social.guidance") || DEFAULT_GUIDANCE}
         </p>
       </div>

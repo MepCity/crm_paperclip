@@ -6,6 +6,7 @@ import {
   zoneOffsetMinutes,
 } from "../format";
 import { isAllDayValue } from "../records/activities";
+import { commentsText, isCommentList } from "../records/comments";
 import type {
   FieldDefinition,
   FieldValue,
@@ -127,6 +128,7 @@ export async function exportRecords(
           )
           .join(OPTION_SEPARATOR),
       ];
+    if (isCommentList(field)) return [commentsText(value) ?? ""];
     if (typeof value === "number" && context.numberFormat)
       return [formatNumberInput(value, context.numberFormat)];
     // An all-day event has a day and no clock, so its stored day is written as it is.

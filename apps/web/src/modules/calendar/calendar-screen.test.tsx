@@ -397,6 +397,21 @@ test("a move is not saved when it cannot be checked whether the meeting repeats"
   expect(update).not.toHaveBeenCalled();
 });
 
+test("a repeating meeting is not deleted while it is unknown whether later ones exist", async () => {
+  data({ Events: [{ ...planning, Recurring_Activity: { RRULE: "FREQ=DAILY", series: "s" } }] });
+  mount();
+  const item = await screen.findByRole("button", { name: /^Meeting: Planning/ });
+  remove.mockClear();
+  fetchSeries.mockRejectedValue(new TypeError("Failed to fetch"));
+  const user = userEvent.setup();
+  await user.click(item);
+  const opened = await screen.findByRole("dialog", { name: /Planning/ });
+  await user.click(within(opened).getByRole("button", { name: "Delete" }));
+  await screen.findByText(/^Nothing was changed/);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(remove).not.toHaveBeenCalled();
+});
+
 test("the overdue counter shows only when something is overdue and lists it", async () => {
   data({});
   mount();

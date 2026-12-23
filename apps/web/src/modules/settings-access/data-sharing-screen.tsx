@@ -10,6 +10,7 @@ import type {
 } from "@crm/core/access";
 import { OWNED_MODULES } from "@crm/core/access/catalogue";
 import { useCallback, useMemo, useState } from "react";
+import { useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -244,6 +245,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
   const [tab, setTab] = useState<"defaults" | "rules">("defaults");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, DefaultAccess>>({});
+  const unsaved = useUnsavedChanges(Object.keys(draft).length > 0);
   const [ruleModule, setRuleModule] = useState<string>(OWNED_MODULES[0]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -261,6 +263,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
           });
         return (
           <>
+            {unsaved.dialog}
             <div className="flex items-center justify-between gap-4">
               <div role="tablist" className="flex gap-2">
                 {(

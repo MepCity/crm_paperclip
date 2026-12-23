@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isCommentList, recordComments } from "../comments";
 import type { FieldDefinition, FieldValue, JsonObject, RecordData } from "../contract";
 import type {
   HistoryChange,
@@ -37,6 +38,8 @@ function display(value: FieldValue, field: FieldDefinition): string | null {
     String(item);
   if (field.dataType === "multiselectpicklist" && Array.isArray(value))
     return value.map(option).join(", ");
+  // The newest comment is what a change of the list added.
+  if (isCommentList(field)) return recordComments(value).at(-1)?.text ?? null;
   if (typeof value === "object") {
     if ("module" in value && "id" in value) return String(value.name ?? value.id);
     return JSON.stringify(value);
