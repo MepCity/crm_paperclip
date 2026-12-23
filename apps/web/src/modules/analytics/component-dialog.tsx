@@ -1,6 +1,10 @@
 "use client";
 
-import type { DashboardComponent, DashboardComponentType } from "@crm/core/dashboards/types";
+import type {
+  DashboardComponent,
+  DashboardComponentType,
+  DashboardMeasure,
+} from "@crm/core/dashboards/types";
 import { isReportDate } from "@crm/core/definitions/report-fields";
 import { REPORT_CHART_TYPES } from "@crm/core/definitions/types";
 import type { FieldDefinition } from "@crm/core/records";
@@ -53,13 +57,14 @@ export function newComponent(type: DashboardComponentType): DashboardComponent {
     measure: { function: "count" },
     dateField: "Created_Time",
     grouping: null,
+    ...(type === "quadrant" ? { second: { function: "count" } } : {}),
     order: "group",
     limit: null,
     period: null,
     compare: false,
     target: null,
     rows: [],
-    width: type === "kpi" ? 3 : 6,
+    width: type === "kpi" ? 3 : type === "cohort" ? 12 : 6,
     height: type === "kpi" ? 2 : 3,
   };
 }
@@ -161,7 +166,8 @@ export function ComponentDialog({
   const [preview, setPreview] = useState<ComponentResult | "error" | undefined>();
   const latest = useRef(0);
 
-  const { module, measure, grouping, type } = draft;
+  const { module, measure, grouping, type, breakdown, second } = draft;
+  const isChart = (CHART_TYPES as readonly string[]).includes(type);
   const useReport = fromReport || draft.reportId !== null;
   const single = isSingle(type);
   const monitor = type === "monitor";
@@ -200,8 +206,14 @@ export function ComponentDialog({
       criteria: null,
       measure: { function: "count" },
       dateField: "Created_Time",
-      grouping: null,
+      // The date everything has is a start for finding unusual periods.
+      grouping:
+        type === "anomaly" && next
+          ? { field: "Created_Time", direction: "asc", unit: "month" }
+          : null,
+      ...(type === "quadrant" ? { second: { function: "count" } } : {}),
     });
+    setDraft(({ breakdown: _, ...kept }) => kept);
     setCriteria(EMPTY_CRITERIA);
   };
 
@@ -217,19 +229,30 @@ export function ComponentDialog({
       (!useReport || draft.reportId !== null) &&
       (measure.function === "count" || find(measure.field) !== undefined) &&
       (single || find(grouping?.field) !== undefined) &&
+      // The same grouping or number twice says nothing.
+      (type !== "cohort" ||
+        (find(breakdown?.field) !== undefined && breakdown?.field !== grouping?.field)) &&
+      (type !== "quadrant" ||
+        (second !== undefined &&
+          (second.function === "count" || find(second.field) !== undefined) &&
+          JSON.stringify(second) !== JSON.stringify(measure))) &&
       (criteria === null || isDraftComplete(criteria, fields)) &&
       limitOk &&
       targetOk);
-  const measureText = () => {
-    const field = measure.function === "count" ? undefined : find(measure.field);
-    return measure.function === "count" || !field
+  const measureText = (shown: DashboardMeasure = measure) => {
+    const field = shown.function === "count" ? undefined : find(shown.field);
+    return shown.function === "count" || !field
       ? `${display.getModulePlural(module)}: ${t("dashboards.count")}`
-      : t(`reports.aggregate.${measure.function}`, { field: labelOf(field) });
+      : t(`reports.aggregate.${shown.function}`, { field: labelOf(field) });
   };
   const autoTitle = () => {
     const by = single ? undefined : find(grouping?.field);
+    const across = find(breakdown?.field);
     return by
-      ? t("dashboards.form.autoTitle", { measure: measureText(), grouping: labelOf(by) })
+      ? t("dashboards.form.autoTitle", {
+          measure: second ? `${measureText()} / ${measureText(second)}` : measureText(),
+          grouping: across ? `${labelOf(by)} / ${labelOf(across)}` : labelOf(by),
+        })
       : measureText();
   };
   const finished: DashboardComponent = {
@@ -274,7 +297,7 @@ export function ComponentDialog({
       <div className="p-8">
         <h2 id={titleId} className="mb-6 text-xl font-semibold">
           {isNew
-            ? single
+            ? !isChart
               ? t("dashboards.form.addTitle", { type: typeLabel })
               : t("modules.observedFlows.addChart")
             : t("dashboards.form.editTitle")}
@@ -345,14 +368,43 @@ export function ComponentDialog({
                   measure={measure}
                   onChange={(next) => update({ measure: next })}
                 />
-                {!single && (
+                {type === "quadrant" && (
+                  <MeasureFields
+                    label={t("dashboards.form.second")}
+                    module={module}
+                    fields={fields}
+                    measure={draft.second ?? { function: "count" }}
+                    onChange={(next) => update({ second: next })}
+                  />
+                )}
+                {type === "anomaly" && (
+                  <GroupingFields
+                    label={t("dashboards.form.dates")}
+                    module={module}
+                    fields={fields}
+                    grouping={grouping}
+                    accepts={isReportDate}
+                    onChange={(next) => update({ grouping: next, dateField: next.field })}
+                  />
+                )}
+                {!single && type !== "anomaly" && (
                   <>
                     <GroupingFields
+                      {...(type === "cohort" ? { label: t("dashboards.form.rows") } : {})}
                       module={module}
                       fields={fields}
                       grouping={grouping}
                       onChange={(next) => update({ grouping: next })}
                     />
+                    {type === "cohort" && (
+                      <GroupingFields
+                        label={t("dashboards.form.columns")}
+                        module={module}
+                        fields={fields}
+                        grouping={breakdown ?? null}
+                        onChange={(next) => update({ breakdown: next })}
+                      />
+                    )}
                     <OrderFields
                       order={draft.order}
                       grouping={grouping}
@@ -361,6 +413,9 @@ export function ComponentDialog({
                       onLimit={setLimit}
                     />
                   </>
+                )}
+                {(type === "anomaly" || type === "cohort" || type === "quadrant") && (
+                  <p className="text-sm text-text-muted">{t(`dashboards.form.${type}Hint`)}</p>
                 )}
                 {type === "target" && (
                   <FormRow label={t("dashboards.form.target")}>
@@ -382,7 +437,7 @@ export function ComponentDialog({
                 value={draft.period}
                 onChange={(period) => update({ period })}
               />
-              {!monitor && (
+              {!monitor && type !== "anomaly" && (
                 <select
                   className={controlClass}
                   aria-label={t("dashboards.form.dateField")}
@@ -433,7 +488,7 @@ export function ComponentDialog({
             )}
           </div>
           <div className="lg:col-span-2">
-            {!single && !monitor && (
+            {isChart && (
               <select
                 className={`${controlClass} mb-4 block`}
                 aria-label={t("modules.observedFlows.chartType")}

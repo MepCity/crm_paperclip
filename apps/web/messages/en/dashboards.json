@@ -114,7 +114,10 @@
     "waterfall": "Waterfall",
     "kpi": "KPI",
     "target": "Target meter",
-    "monitor": "Monthly monitor"
+    "monitor": "Monthly monitor",
+    "anomaly": "Anomaly detector",
+    "cohort": "Cohort",
+    "quadrant": "Quadrant"
   },
   "form": {
     "addTitle": "Add {type}",
@@ -143,7 +146,14 @@
     "refreshPreview": "Preview",
     "incomplete": "Choose a module, a grouping and complete every condition.",
     "monitorHint": "The lines of this table stay as they are; you can change its title and period.",
-    "autoTitle": "{measure} by {grouping}"
+    "autoTitle": "{measure} by {grouping}",
+    "second": "Second measure (x axis)",
+    "rows": "Rows",
+    "columns": "Columns",
+    "dates": "Date and period",
+    "anomalyHint": "Each period is compared with up to six before it. It counts as unusual when it lies more than two standard deviations, and at least 10 %, away from their average.",
+    "cohortHint": "With the same period for two dates, the columns count the periods since the row's own one.",
+    "quadrantHint": "Lines at the average of the groups shown divide the area into four parts."
   },
   "records": {
     "title": "Records",
@@ -175,5 +185,18 @@
     "dealsWon": "DEALS WON",
     "revenueWon": "REVENUE WON",
     "openAmount": "OPEN AMOUNT"
-  }
+  },
+  "anomalyText": {
+    "high": "{text}. Unusually high, expected {low} to {high}",
+    "low": "{text}. Unusually low, expected {low} to {high}"
+  },
+  "anomalies": "Unusual periods: {count}",
+  "fewPeriods": "At least three earlier periods with values are needed to judge one.",
+  "lastNote": "The last {shown} of {total} periods are shown.",
+  "pair": "{name}: {first}, {second}",
+  "average": "Average: {value}",
+  "cell": "{row}, {column}",
+  "elapsed": "{unit} +{count}",
+  "columnsNote": "The first {shown} of {total} columns are shown; row totals cover all.",
+  "noPlace": "Groups without a value: {count}"
 }

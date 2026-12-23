@@ -5,9 +5,17 @@ import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { createReportPresenter } from "@/modules/reports/present";
-import type { ComponentResult, DashboardPoint, MeasureInfo, ReadyResult } from "./port";
+import type {
+  CohortColumn,
+  CohortResult,
+  ComponentResult,
+  DashboardPoint,
+  MeasureInfo,
+  ReadyResult,
+} from "./port";
 import { ORG_OVERVIEW_ID } from "./ready-made";
 
+type Group = Pick<DashboardPoint, "key" | "value">;
 export type Translate = (key: MessageKey, values?: MessageValues) => string;
 
 /** The ready-made dashboard speaks the interface language; saved ones keep their own words. */
@@ -37,15 +45,24 @@ export function createComponentPresenter(
       : measure.field
         ? presenter.aggregateValue({ field: measure.field }, value)
         : formatNumber(value, format);
+  const group = (grouping: NonNullable<ReadyResult["grouping"]>, point: Group) =>
+    presenter.groupLabel(grouping, point);
   return {
     amount,
+    /** A column of a cohort: its group, or how many periods after the row's own one it lies. */
+    column: (result: Pick<CohortResult, "breakdown">, column: CohortColumn) =>
+      column.offset === undefined || !result.breakdown.unit
+        ? group(result.breakdown, column)
+        : t("dashboards.elapsed", {
+            unit: t(`reports.unit.${result.breakdown.unit}`),
+            count: formatNumber(column.offset, format),
+          }).replace("+-", "−"),
     measure: (measure: MeasureInfo) =>
       measure.field && measure.function !== "count"
         ? presenter.aggregateLabel({ field: measure.field, function: measure.function })
         : t("dashboards.count"),
     grouping: (grouping: NonNullable<ReadyResult["grouping"]>) => presenter.groupingLabel(grouping),
-    group: (grouping: NonNullable<ReadyResult["grouping"]>, point: DashboardPoint) =>
-      presenter.groupLabel(grouping, point),
+    group,
   };
 }
 
@@ -58,7 +75,8 @@ export function changePercent(result: ReadyResult): number | null {
 
 /** Why a component has nothing to draw. */
 export const isEmptyResult = (component: DashboardComponent, result: ComponentResult) =>
-  result.state === "ready" &&
-  (component.type === "kpi" || component.type === "target"
-    ? result.count === 0 && !result.previous?.count
-    : result.points.length === 0);
+  (result.state === "cohort" && result.rows.length === 0) ||
+  (result.state === "ready" &&
+    (component.type === "kpi" || component.type === "target"
+      ? result.count === 0 && !result.previous?.count
+      : result.points.length === 0));

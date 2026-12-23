@@ -21,6 +21,12 @@ export const DASHBOARD_COMPONENT_TYPES = [
   "target",
   /** Several measures side by side, month by month. */
   "monitor",
+  /** Periods that differ from the ones before them. */
+  "anomaly",
+  /** Two groupings against each other. */
+  "cohort",
+  /** Two measures against each other. */
+  "quadrant",
 ] as const;
 export type DashboardComponentType = (typeof DASHBOARD_COMPONENT_TYPES)[number];
 /** Components that show one number instead of one element per group. */
@@ -77,6 +83,10 @@ export interface DashboardComponent extends DashboardQuery {
   /** Goal of a target meter; null while nobody has set one. */
   target: number | null;
   rows: readonly DashboardMonitorRow[];
+  /** Columns of a cohort; `grouping` makes its rows. */
+  breakdown?: ReportGroup;
+  /** Horizontal measure of a quadrant; `measure` is the vertical one. */
+  second?: DashboardMeasure;
   /** Twelfths of the width, and rows of the grid. */
   width: number;
   height: number;
