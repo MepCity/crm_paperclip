@@ -22,6 +22,7 @@ import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
+import { profileDescription } from "./profile-description";
 import { errorText, HelpText, Screen, useLoad } from "./shared";
 
 /** Clone dialog: new profiles are always copies of an existing one (spec Q3). */
@@ -171,7 +172,7 @@ export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
                           </Link>
                         </TableCell>
                         <TableCell>
-                          <ProfileDescription text={profile.description} />
+                          <ProfileDescription text={profileDescription(profile, t)} />
                         </TableCell>
                         <TableCell>{profile.createdByName ?? ""}</TableCell>
                         <TableCell>{profile.modifiedByName ?? ""}</TableCell>

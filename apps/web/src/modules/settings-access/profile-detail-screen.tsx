@@ -19,6 +19,7 @@ import { TextField } from "@/components/ui/text-field";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
+import { profileDescription } from "./profile-description";
 import { CloneProfileDialog } from "./profiles-screen";
 import { errorText, HelpText, Screen, type Translate, useLoad, useModuleName } from "./shared";
 
@@ -693,7 +694,7 @@ function ProfileBody({
           />
         </div>
       ) : (
-        <HelpText>{profile.description || t("access.profiles.noDescription")}</HelpText>
+        <HelpText>{profileDescription(profile, t) || t("access.profiles.noDescription")}</HelpText>
       )}
       <div className="flex gap-8 rounded-lg border border-border bg-surface p-6">
         <AnchorMenu />
