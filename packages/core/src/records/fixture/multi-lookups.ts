@@ -170,7 +170,9 @@ export function fixtureLinkedLists(deps: Dependencies) {
     for (const operation of ["read", "edit"] as const)
       for (const holderId of ids)
         access?.assert(holder, deps.record(holder, holderId).fields, operation);
-    const changed = ids.filter((holderId) => next(deps.record(holder, holderId), field));
+    const changed = ids.filter(
+      (holderId) => next(deps.record(holder, holderId), field) !== undefined,
+    );
     if (changed.length)
       await deps.write(holder, changed, field, (record) => {
         deps.record(module, id);

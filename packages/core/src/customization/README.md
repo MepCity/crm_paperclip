@@ -25,6 +25,10 @@ over the built-in definitions. ADR 0011 describes the model, ADR 0020 how it is 
   bounds formulas; `records/rollup.ts` says what a rollup can add up. A rollup never builds on
   another one, so modules cannot wait for each other's results. The coordinator refuses to delete
   or change a field of another module that a rollup uses.
+- A multi-select lookup (`records/multi-lookup.ts`) keeps a list of references in the record that has
+  the field. The other module needs no field: `relatedLabel` titles the related list that its
+  record pages get, and a change made there edits the record that keeps the list. A link to a
+  record in the recycle bin is not shown and comes back with it.
 - A system-required field stays required, a system-owned field stays read-only and a built-in
   length can only be made shorter. A required field has to be placed in the layout.
 - One default layout per module. Array positions are the order of sections, columns and fields. A

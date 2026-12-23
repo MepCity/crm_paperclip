@@ -1457,6 +1457,10 @@ describe("organization numbers and zone", () => {
     const s = setup({ numberFormat: async () => turkish, timeZone: async () => "Europe/Istanbul" });
     await addTestFields(s.ctx, "Leads");
     const product = await s.records.create("Products", { Product_Name: "Boiler" });
+    const partner = async (Account_Name: string) => ({
+      module: "Accounts",
+      id: (await s.records.create("Accounts", { Account_Name })).id,
+    });
     const values = {
       Note: "N-1",
       Memo: "Two\nlines",
@@ -1474,6 +1478,7 @@ describe("organization numbers and zone", () => {
       Choice: "b",
       Choices: ["x", "z"],
       Product: { module: "Products", id: product.id },
+      Partners: [await partner("Alpha"), await partner("Beta")],
       Engineer: s.ctx.userId,
     };
     const lead = await s.records.create("Leads", {
@@ -1499,6 +1504,7 @@ describe("organization numbers and zone", () => {
       Choice: "b label",
       Choices: "x label;z label",
       Product: "Boiler",
+      Partners: "Alpha; Beta",
       Engineer: "Example User",
       Number: "K-7/26",
     });
@@ -1531,6 +1537,23 @@ describe("organization numbers and zone", () => {
       })
     ).records[0];
     expect(copy?.fields).toMatchObject({ ...values, Note: "N-2", Number: "K-8/26" });
+  });
+
+  it("leaves out linked records that are not all known", async () => {
+    const s = setup();
+    await addTestFields(
+      s.ctx,
+      "Leads",
+      everyField.filter((field) => field.apiName === "Partners"),
+    );
+    await s.records.create("Accounts", { Account_Name: "Alpha" });
+    const result = await s.run("Leads", [
+      { Last_Name: "Known", Company: "Example", Partners: "alpha;" },
+      { Last_Name: "Unknown", Company: "Example", Partners: "Alpha; Nobody" },
+    ]);
+    expect(result.rows.map(({ field, code }) => ({ field, code }))).toEqual([
+      { field: "Partners", code: "not_found" },
+    ]);
   });
 
   it("reads multi-select cells, clears unknown options and finds records by a unique number", async () => {
