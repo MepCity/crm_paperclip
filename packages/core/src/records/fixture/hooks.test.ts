@@ -39,6 +39,7 @@ beforeEach(() => vi.clearAllMocks());
 const hookContext = {
   registeredModules: expect.any(Array),
   moduleStore: expect.any(Function),
+  rows: expect.any(Function),
   priceBookProducts: expect.any(Function),
   booking: expect.any(Function),
   taxes: expect.any(Function),

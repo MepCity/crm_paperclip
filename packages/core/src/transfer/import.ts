@@ -62,6 +62,7 @@ const DEFAULT_MATCH: Readonly<Record<string, string>> = {
   Price_Books: "Price_Book_Name",
   Services__s: "Service_Name",
   Appointments__s: "id",
+  Projects: "Project_Name",
   Notes: "id",
 };
 /** Two records of a made module can share a name, so its records are recognized by their id. */

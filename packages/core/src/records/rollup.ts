@@ -63,6 +63,7 @@ const NO_ROLLUP_CHILDREN: ReadonlySet<string> = new Set([
   "Contact_Roles",
   "Campaign_Members",
   "DealHistory",
+  "Project_Templates",
 ]);
 export const canRollUp = (module: string): boolean => !NO_ROLLUP_CHILDREN.has(module);
 

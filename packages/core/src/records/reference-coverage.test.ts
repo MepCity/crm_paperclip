@@ -80,6 +80,10 @@ const COVERED: Record<string, string> = {
   "Notes.Parent_Id": "Leads",
   "Products.Connected_To__s": "Leads",
   "Products.Vendor_Name": "Vendors",
+  "Projects.Account_Name": "Accounts",
+  "Projects.Deal_Name": "Deals",
+  "Project_Milestones.Project": "Projects",
+  "Project_Time_Logs.Task": "Tasks",
   "Purchase_Orders.Contact_Name": "Contacts",
   "Purchase_Orders.Vendor_Name": "Vendors",
   "Purchase_Orders.Purchase_Items": "Products",
@@ -99,6 +103,7 @@ const COVERED: Record<string, string> = {
   "Solutions.Connected_To__s": "Leads",
   "Tasks.Who_Id": "Leads",
   "Tasks.What_Id": "Accounts",
+  "Tasks.Milestone__s": "Project_Milestones",
   "Vendors.Connected_To__s": "Leads",
 };
 
@@ -113,6 +118,9 @@ const NAMES: Record<string, RecordInput> = {
   Quotes: { Subject: "Q" },
   Services__s: { Service_Name: "S", Members: ["bob"], Price: 1 },
   Sales_Orders: { Subject: "S" },
+  Projects: { Project_Name: "P" },
+  Tasks: { Subject: "T" },
+  Project_Milestones: { Milestone_Name: "M" },
 };
 
 /** A deal needs an account of its own, a quote and an order also a product. */
@@ -120,6 +128,9 @@ const linked = (module: string, input: RecordInput, ids: Record<string, string>)
   // Every product needs a name of its own (unique field).
   if (module === "Products") return { ...input, Product_Name: `P ${randomUUID()}` };
   if (module === "Services__s") return { ...input, Service_Name: `S ${randomUUID()}` };
+  const project = ref("Projects", ids.Projects ?? "");
+  if (module === "Tasks") return { ...input, What_Id: project };
+  if (module === "Project_Milestones") return { ...input, Project: project };
   if (!["Deals", "Quotes", "Sales_Orders"].includes(module)) return input;
   const owned = { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") };
   if (module === "Deals") return owned;
@@ -189,6 +200,12 @@ function base(module: string, own: Record<string, string>): RecordInput {
     },
     Solutions: { Solution_Title: "S", Question: "q", Answer: "a" },
     Tasks: { Subject: "T" },
+    Project_Time_Logs: {
+      Task: ref("Tasks", own.Tasks ?? ""),
+      Member: "bob",
+      Log_Date: "2027-01-05",
+      Minutes: 30,
+    },
   };
   return rest[module] ?? linked(module, NAMES[module] ?? {}, own);
 }
@@ -204,7 +221,12 @@ function withField(key: string, own: Record<string, string>, id: string): Record
         : ref(target, id);
   // A campaign member is exactly one lead or contact.
   const member: RecordInput =
-    key === "Campaign_Members.Campaign" ? { Lead: ref("Leads", own.Leads ?? "") } : {};
+    key === "Campaign_Members.Campaign"
+      ? { Lead: ref("Leads", own.Leads ?? "") }
+      : // A milestone is only accepted in the project it belongs to.
+        key === "Tasks.Milestone__s"
+        ? { What_Id: ref("Projects", own.Projects ?? "") }
+        : {};
   return { ...base(module, own), ...member, [field]: value };
 }
 
