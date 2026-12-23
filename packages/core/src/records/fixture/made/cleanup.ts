@@ -6,6 +6,9 @@ import type { OrgContext } from "../../../tenancy/types";
 /** What outside the record state is about a module and goes with it. */
 export interface ModuleSettingsUse {
   workflowRules: number;
+  savedActions: number;
+  /** Only those that start with the module; others lose their part of it. */
+  connectedWorkflows: number;
   assignmentRules: number;
   approvalProcesses: number;
   wizards: number;
@@ -24,6 +27,10 @@ export async function settingsUse(ctx: OrgContext, module: string): Promise<Modu
     const { rows } = await tx.execute(sql`SELECT
       (SELECT count(*) FROM workflow_rules
         WHERE organization_id = ${ctx.orgId} AND module = ${module}) AS workflow_rules,
+      (SELECT count(*) FROM automation_actions
+        WHERE organization_id = ${ctx.orgId} AND module = ${module}) AS saved_actions,
+      (SELECT count(*) FROM connected_workflows
+        WHERE organization_id = ${ctx.orgId} AND module = ${module}) AS connected_workflows,
       (SELECT count(*) FROM assignment_rules
         WHERE organization_id = ${ctx.orgId} AND module = ${module}) AS assignment_rules,
       (SELECT count(*) FROM approval_processes
@@ -37,6 +44,8 @@ export async function settingsUse(ctx: OrgContext, module: string): Promise<Modu
     const count = (name: string) => Number(rows[0]?.[name] ?? 0);
     return {
       workflowRules: count("workflow_rules"),
+      savedActions: count("saved_actions"),
+      connectedWorkflows: count("connected_workflows"),
       assignmentRules: count("assignment_rules"),
       approvalProcesses: count("approvals"),
       wizards: count("wizards"),
@@ -53,6 +62,7 @@ export async function removeModuleSettings(ctx: OrgContext, module: string): Pro
     // Runs go with their rule; the history of approvals stays, as after any deleted process.
     await tx.execute(sql`DELETE FROM workflow_rules WHERE ${own}`);
     await tx.execute(sql`DELETE FROM automation_actions WHERE ${own}`);
+    await tx.execute(sql`DELETE FROM connected_workflows WHERE ${own}`);
     await tx.execute(sql`DELETE FROM assignment_rules WHERE ${own}`);
     await tx.execute(sql`UPDATE approval_requests
       SET status = 'recalled', decided_at = now(), closed_from_status = NULL

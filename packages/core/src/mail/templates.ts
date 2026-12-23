@@ -162,6 +162,10 @@ export class EmailTemplateStore {
           '$.**.templateId ? (@ == $id)', jsonb_build_object('id', t.id::text))
       ) or exists (select 1 from automation_actions a
         where a.organization_id = ${orgId} and a.config->>'templateId' = t.id::text
+      ) or exists (select 1 from connected_workflows n
+        where n.organization_id = ${orgId} and jsonb_path_exists(
+          jsonb_build_array(n.published, n.draft), '$.**.templateId ? (@ == $id)',
+          jsonb_build_object('id', t.id::text))
       ) as associated
       from email_templates t
       where t.organization_id = ${orgId} and ${this.visible()} and ${where}

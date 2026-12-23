@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FieldDefinition } from "../records/contract";
 import { isMadeModule, type MadeModuleName } from "../records/made-modules";
+import type { CreateRecordAction, UpdateRecordsAction } from "./connected/model";
 import { criteriaFromPattern, type RuleCriteria } from "./pattern";
 
 /** Record modules a rule can watch, by the API name the record service uses. */
@@ -351,7 +352,7 @@ export type RunReason =
 export type ActionState = "pending" | "started" | "done" | "failed" | "not_sent" | "skipped";
 export interface RunAction {
   /** A name alone when the saved action behind it was gone. */
-  action: ActionItem;
+  action: ActionItem | CreateRecordAction | UpdateRecordsAction;
   /** The saved action this one was read from, as it was called then. */
   saved?: { id: string; name: string };
   state: ActionState;

@@ -4,6 +4,7 @@ import {
   ActionLibrary,
   AutomationEngine,
   AutomationRules,
+  ConnectedWorkflows,
   pickOwner,
   type RuleRecordsFactory,
   rulesOnlyOrigin,
@@ -60,7 +61,12 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
 
 /** Route handlers and the start-up hook load separate module copies; they share one engine. */
 const shared = globalThis as {
-  __crmAutomation?: { engine: AutomationEngine; rules: AutomationRules; actions: ActionLibrary };
+  __crmAutomation?: {
+    engine: AutomationEngine;
+    rules: AutomationRules;
+    actions: ActionLibrary;
+    connected: ConnectedWorkflows;
+  };
 };
 
 function automation() {
@@ -79,6 +85,7 @@ function automation() {
       engine,
       rules: new AutomationRules({ engine, fields }),
       actions: new ActionLibrary({ fields, otherUses: blueprintActionUses }),
+      connected: new ConnectedWorkflows({ fields }),
     };
   }
   return shared.__crmAutomation;
@@ -86,6 +93,7 @@ function automation() {
 
 export const getAutomation = (): AutomationEngine => automation().engine;
 export const getActionLibrary = (): ActionLibrary => automation().actions;
+export const getConnectedWorkflows = (): ConnectedWorkflows => automation().connected;
 export const getAutomationRules = (): AutomationRules => automation().rules;
 
 /** The owner an assignment rule gives a record that is about to be created. */

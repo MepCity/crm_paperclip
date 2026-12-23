@@ -9,6 +9,8 @@ import { getNotificationService } from "../notifications";
 import type { FieldValue, RecordData, RecordWriteOptions } from "../records/contract";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { pickOwner } from "./assignment";
+import type { CreateRecordAction, UpdateRecordsAction } from "./connected/model";
+import { createConnected, updateConnected } from "./connected/perform";
 import { automationTx } from "./database";
 import {
   type AssignmentRecipient,
@@ -32,7 +34,7 @@ interface Step {
   ctx: OrgContext;
   run: StoredRun;
   index: number;
-  action: RuleAction;
+  action: RuleAction | CreateRecordAction | UpdateRecordsAction;
   record: RecordData;
   /** The record is gone; `record` is how it looked. */
   deleted: boolean;
@@ -265,6 +267,15 @@ export async function runAction(step: Step): Promise<StepResult> {
       return addTags(step, action.tags);
     case "webhook":
       return callWebhook(step, action);
+    case "create_record":
+    case "update_records": {
+      const { records, index, timeZone, now } = step;
+      const { orgId, fiscalYear } = ctx;
+      const own = { orgId, run, index, record, records, timeZone, now, fiscalYear };
+      return action.kind === "create_record"
+        ? createConnected(own, action)
+        : updateConnected(own, action);
+    }
     case "function":
       return startFunction(step, action);
     case "notification":

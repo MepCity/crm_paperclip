@@ -23,6 +23,8 @@ const empty = {
   views: 0,
   blueprints: 0,
   workflowRules: 0,
+  savedActions: 0,
+  connectedWorkflows: 0,
   assignmentRules: 0,
   approvalProcesses: 0,
   wizards: 0,

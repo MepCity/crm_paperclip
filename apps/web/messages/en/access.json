@@ -420,6 +420,7 @@
       "ads": "Ads",
       "workflow_rules": "Workflow Rules",
       "actions": "Actions",
+      "connected_workflows": "Connected Workflows",
       "assignment_rules": "Assignment Rules",
       "assignment_thresholds": "Assignment Thresholds",
       "scoring_rules": "Scoring Rules",

@@ -128,6 +128,8 @@ export const automationTableContracts: readonly TableContract[] = [
   { name: "assignment_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "automation_actions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connected_workflows", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connected_records", privileges: ["SELECT", "INSERT"] },
   { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];

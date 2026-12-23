@@ -128,7 +128,9 @@
     "email": "Email notification",
     "webhook": "Webhook",
     "function": "Run a function",
-    "saved": "Saved action"
+    "saved": "Saved action",
+    "create_record": "Create connected record",
+    "update_records": "Update connected records"
   },
   "field": "Field",
   "value": "Value",

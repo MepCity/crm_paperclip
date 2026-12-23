@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { loadBlueprintRuns, loadRuns } from "./actions";
@@ -39,8 +40,18 @@ export function ExecutionLog({
   const [runs, setRuns] = useState(initial);
   const [result, setResult] = useState<RunsResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const why = ({ reason, detail }: Pick<RunAction, "reason" | "detail">) =>
-    [reason && t(`automation.reason.${reason}`), detail].filter(Boolean).join(": ");
+  const display = useMetadataDisplayAdapter();
+  const why = ({ action, reason, detail }: Pick<RunAction, "action" | "reason" | "detail">) => {
+    // A connected workflow notes the module its records are of, and how many.
+    const [module, count] =
+      action.kind === "create_record" || action.kind === "update_records"
+        ? (detail ?? "").split(": ")
+        : [];
+    const what = /^\w+$/.test(module ?? "")
+      ? [display.getModulePlural(module ?? ""), count].filter(Boolean).join(": ")
+      : detail;
+    return [reason && t(`automation.reason.${reason}`), what].filter(Boolean).join(": ");
+  };
   return (
     <section aria-label={t("automation.log")} className="space-y-3">
       <div className="flex items-center gap-4">

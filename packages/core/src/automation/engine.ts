@@ -12,9 +12,10 @@ import type {
   WriteOrigin,
 } from "../records/write-observer";
 import { outsideOrg, systemOrgContext } from "../tenancy";
-import type { OrgContext } from "../tenancy/types";
+import type { OrgContext, Transaction } from "../tenancy/types";
 import { allView } from "../transfer/import";
 import { type FunctionStarter, runAction, type StepResult } from "./actions";
+import { type ConnectedHost, followConnected } from "./connected/follow";
 import {
   automationTx,
   organizationFiscalYear,
@@ -77,8 +78,9 @@ const DECISION = "approval:";
 export const decidedIn = (path: readonly string[]): string[] =>
   path.flatMap((step) => (step.startsWith(DECISION) ? [step.slice(DECISION.length)] : []));
 
-/** Rule ids in a path; the other steps say what else had a part, as `<kind>:<id>`. */
-const ruleSteps = (path: readonly string[]) => path.filter((step) => !step.includes(":"));
+/** Rules and triggers of connected workflows; other steps only say what else had a part. */
+const turns = (path: readonly string[]) =>
+  path.filter((step) => !step.includes(":") || step.startsWith("trigger:"));
 
 /**
  * The origin of a write by a cadence, a journey or a repeat rule (`step`). `cause` is the origin
@@ -205,11 +207,63 @@ export class AutomationEngine {
   ): Promise<void> {
     const key = event.eventId ?? randomUUID();
     await this.startRules(ctx, event, key, chain, start);
+    // After the rules, as the reference orders them; before what follows a transition.
+    const connected = await followConnected(this.connectedHost(ctx), ctx.orgId, event, {
+      key,
+      userId: ctx.userId,
+      chain,
+    });
+    if (connected.length) {
+      if (start) start(() => this.runAll(ctx, connected));
+      else await this.runAll(ctx, connected);
+    }
     if (!event.transition?.actions.length) return;
     const stored = await this.storeTransition(ctx, event, event.transition, key, chain);
     if (!stored) return;
     if (start) start(() => this.runAll(ctx, [stored]));
     else await this.runAll(ctx, [stored]);
+  }
+
+  private connectedHost(ctx: OrgContext): ConnectedHost {
+    const records = this.options.records(ctx, null);
+    return {
+      now: () => this.now(),
+      fields: async (module) => (await records.getModule(module)).fields,
+      get: (module, id) => gone(records.get(module, id)),
+      matcher: async (module, userId) => {
+        const { fields } = await records.getModule(module);
+        const known = new Map(fields.map((field) => [field.apiName, field]));
+        const runtime = {
+          userId,
+          now: this.now(),
+          timeZone: await this.zone(ctx.orgId),
+          fiscalYear: await organizationFiscalYear(ctx.orgId),
+        };
+        return (record, criteria) => {
+          const tree = criteriaTree(criteria);
+          return !tree || matches(record, tree, runtime, known);
+        };
+      },
+      room: (tx, chain) => this.room(tx, ctx.orgId, chain),
+    };
+  }
+
+  /** How much a change and what followed it may still start; null when it is over the limit. */
+  private async room(
+    tx: Transaction,
+    orgId: string,
+    chain: Chain,
+  ): Promise<{ stopped: boolean } | null> {
+    const count = Number(
+      rowsOf(
+        await tx.execute(sql`SELECT count(*) AS count FROM automation_runs
+          WHERE organization_id = ${orgId} AND root_id = ${chain.rootId}`),
+      )[0]?.count,
+    );
+    if (count > MAX_RUNS_PER_CHANGE) return null;
+    return {
+      stopped: turns(chain.path).length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE,
+    };
   }
 
   /** The run of what follows a blueprint transition; null when this write already has it. */
@@ -432,14 +486,9 @@ export class AutomationEngine {
             AND trigger <> 'create' AND event_key NOT LIKE ${`${occurrence.key}%`} LIMIT 1`);
         if (earlier.rows.length) return [];
       }
-      const count = Number(
-        rowsOf(
-          await tx.execute(sql`SELECT count(*) AS count FROM automation_runs
-            WHERE organization_id = ${orgId} AND root_id = ${chain.rootId}`),
-        )[0]?.count,
-      );
-      if (count > MAX_RUNS_PER_CHANGE) return [];
-      const stopped = ruleSteps(chain.path).length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE;
+      const room = await this.room(tx, orgId, chain);
+      if (!room) return [];
+      const { stopped } = room;
       const insert = async (
         items: readonly ActionItem[],
         scheduled: ScheduledActions | null,

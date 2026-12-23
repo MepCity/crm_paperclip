@@ -435,6 +435,9 @@
     "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin.",
     "savedActionNotFound": "Eylem bulunamadı.",
     "savedActionChanged": "Bu sırada başka biri değişiklik yaptı. Sayfayı yenileyin.",
-    "savedActionInUse": "Bu eylem hâlâ kullanılıyor: {names}. Önce oradan kaldırın."
+    "savedActionInUse": "Bu eylem hâlâ kullanılıyor: {names}. Önce oradan kaldırın.",
+    "connectedNotFound": "Bağlı iş akışı bulunamadı.",
+    "connectedLimit": "En fazla {count} bağlı iş akışı olabilir.",
+    "connectedUnpublished": "Etkinleştirmeden önce iş akışını yayımlayın."
   }
 }

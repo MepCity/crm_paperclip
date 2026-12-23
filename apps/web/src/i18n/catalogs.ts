@@ -8,6 +8,7 @@ import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
+import connectedEn from "../../messages/en/connected.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
 import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
@@ -40,6 +41,7 @@ import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
+import connectedTr from "../../messages/tr/connected.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
 import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
@@ -98,6 +100,7 @@ export const english = {
   thresholds: thresholdsEn,
   kiosks: kiosksEn,
   webTabs: webTabsEn,
+  connected: connectedEn,
 };
 export const turkish = {
   common: commonTr,
@@ -132,6 +135,7 @@ export const turkish = {
   thresholds: thresholdsTr,
   kiosks: kiosksTr,
   webTabs: webTabsTr,
+  connected: connectedTr,
 };
 export type Messages = typeof english;
 type Paths<T> = {

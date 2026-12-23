@@ -131,7 +131,10 @@ export class ActionLibrary {
     for (const row of rowsOf(
       await tx.execute(sql`SELECT DISTINCT 'workflow' AS kind, id, name,
           jsonb_path_query(branches, '$.**.actionId') #>> '{}' AS action_id
-        FROM workflow_rules WHERE organization_id = ${ctx.orgId} ORDER BY name, id`),
+        FROM workflow_rules WHERE organization_id = ${ctx.orgId}
+        UNION SELECT 'connected', id, name,
+          jsonb_path_query(jsonb_build_array(published, draft), '$.**.actionId') #>> '{}'
+        FROM connected_workflows WHERE organization_id = ${ctx.orgId} ORDER BY name, id`),
     )) {
       const list = uses.get(String(row.action_id)) ?? [];
       list.push({
@@ -426,7 +429,7 @@ const namesOf = (uses: readonly ActionUse[]) => uses.map(({ name }) => name).joi
 export async function resolveActions(
   tx: Transaction,
   orgId: string,
-  items: readonly ActionItem[],
+  items: readonly RunAction["action"][],
 ): Promise<RunAction[]> {
   const ids = items.flatMap((item) => (item.kind === "saved" ? [item.actionId] : []));
   const saved = new Map(

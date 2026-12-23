@@ -19,7 +19,7 @@ import { getCustomizationCoordinator } from "./customization";
 import { recordWriteObserver } from "./records";
 
 /** The records of one person, as in every other part of the application, for code they run. */
-const records = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
+export const personRecords = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
   createFixtureRecordService(ctx, {
     source: "function",
     schema: getCustomizationCoordinator(),
@@ -35,7 +35,7 @@ const records = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
   });
 
 /** The sentence and field messages the person who runs the code would see in a form. */
-async function describeError(ctx: OrgContext, error: AppError) {
+export async function describeError(ctx: OrgContext, error: AppError) {
   const localizer = errorLocalizer(resolveLanguage(await readSavedLanguage(ctx.userId)));
   return {
     message: localizer.message(error),
@@ -53,7 +53,7 @@ const shared = globalThis as {
 function own() {
   if (!shared.__crmFunctions) {
     const functions = new Functions({
-      records,
+      records: personRecords,
       jobQueue,
       describeError,
       onFinished: async (orgId, { ok, automation }) => {

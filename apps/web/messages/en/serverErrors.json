@@ -435,6 +435,9 @@
     "passwordResetTooMany": "Too many reset links were created. Try again in an hour.",
     "savedActionNotFound": "Action not found.",
     "savedActionChanged": "Somebody else changed this in the meantime. Reload the page.",
-    "savedActionInUse": "This action is still used by: {names}. Take it out there first."
+    "savedActionInUse": "This action is still used by: {names}. Take it out there first.",
+    "connectedNotFound": "Connected workflow not found.",
+    "connectedLimit": "There can be {count} connected workflows at most.",
+    "connectedUnpublished": "Publish the workflow before you switch it on."
   }
 }

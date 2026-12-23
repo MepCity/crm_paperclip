@@ -189,7 +189,11 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "review-processes",
         href: (slug) => `/crm/${slug}/settings/review-processes`,
       },
-      { id: "connected-workflow", disabled: true, badge: "sparkles" },
+      {
+        id: "connected-workflow",
+        href: (slug) => `/crm/${slug}/settings/connected-workflow`,
+        badge: "sparkles",
+      },
     ],
   },
   {

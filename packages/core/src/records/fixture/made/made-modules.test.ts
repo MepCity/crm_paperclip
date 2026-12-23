@@ -23,6 +23,8 @@ const steps = {
   access: vi.fn(async () => {}),
   settingsUse: vi.fn(async () => ({
     workflowRules: 0,
+    savedActions: 0,
+    connectedWorkflows: 0,
     assignmentRules: 0,
     approvalProcesses: 0,
     wizards: 0,

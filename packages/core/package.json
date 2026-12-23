@@ -33,6 +33,7 @@
     "./audit-log/model": "./src/audit-log/model.ts",
     "./automation": "./src/automation/index.ts",
     "./automation/model": "./src/automation/model.ts",
+    "./automation/connected": "./src/automation/connected/model.ts",
     "./automation/pattern": "./src/automation/pattern.ts",
     "./canvas": "./src/canvas/index.ts",
     "./canvas/model": "./src/canvas/model.ts",

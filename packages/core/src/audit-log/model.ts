@@ -29,6 +29,7 @@ export const AUDIT_AREAS = [
   "ads",
   "workflow_rules",
   "actions",
+  "connected_workflows",
   "assignment_rules",
   "assignment_thresholds",
   "scoring_rules",

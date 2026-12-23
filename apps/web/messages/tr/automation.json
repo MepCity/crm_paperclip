@@ -128,7 +128,9 @@
     "email": "E-posta bildirimi",
     "webhook": "Webhook",
     "function": "İşlev çalıştır",
-    "saved": "Kayıtlı eylem"
+    "saved": "Kayıtlı eylem",
+    "create_record": "Bağlı kayıt oluştur",
+    "update_records": "Bağlı kayıtları güncelle"
   },
   "field": "Alan",
   "value": "Değer",

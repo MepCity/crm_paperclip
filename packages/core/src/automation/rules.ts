@@ -37,12 +37,13 @@ async function functionSteps(
   runIds: readonly string[],
 ): Promise<Map<string, Pick<RunAction, "state" | "reason" | "functionRunId">>> {
   if (!runIds.length) return new Map();
+  const ids = sql.join(
+    runIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const rows = rowsOf(
     await tx.execute(sql`SELECT id, automation_run_id, automation_step, status FROM function_runs
-      WHERE organization_id = ${orgId} AND automation_run_id IN (${sql.join(
-        runIds.map((id) => sql`${id}::uuid`),
-        sql`, `,
-      )})`),
+      WHERE organization_id = ${orgId} AND automation_run_id IN (${ids})`),
   );
   return new Map(
     rows.map((row) => [
