@@ -855,5 +855,7 @@
       "reports": "{count, plural, one {# report} other {# reports}}",
       "dashboardComponents": "{count, plural, one {# dashboard component} other {# dashboard components}}"
     }
-  }
+  },
+  "moduleStatus": "{name} status",
+  "layoutStatus": "{name} layout status"
 }

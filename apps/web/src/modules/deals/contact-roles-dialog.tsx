@@ -135,7 +135,13 @@ export function ContactRolesDialog({
     // Preserve existing blank/legacy values without inventing metadata options for new records.
     const items = options.some((option) => option.storedValue === value)
       ? options
-      : [{ storedValue: value, displayValue: value || "-None-" }, ...options];
+      : [
+          {
+            storedValue: value,
+            displayValue: value && value !== "-None-" ? value : t("records.form.multiselectNone"),
+          },
+          ...options,
+        ];
     return (
       <Select
         label={label}

@@ -38,5 +38,12 @@
     "page": "Page {page} / {count}",
     "breadcrumb": "Breadcrumb",
     "userType": "{label} user type"
+  },
+  "subjects": {
+    "Email": "Email",
+    "Call": "Call",
+    "Meeting": "Meeting",
+    "Send Letter": "Send Letter",
+    "Product Demo": "Product Demo"
   }
 }

@@ -167,5 +167,7 @@
   "services": "Hizmetler",
   "service": "Hizmet",
   "appointments": "Randevular",
-  "appointment": "Randevu"
+  "appointment": "Randevu",
+  "emailTo": "{name} kişisine e-posta gönder",
+  "callTo": "{name} kişisini ara"
 }

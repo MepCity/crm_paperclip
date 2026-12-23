@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -87,7 +88,8 @@ export function WizardList({
     if (!enabled && item.drafts > 0) setStopping(item);
     else void run(() => setWizardEnabled(orgSlug, item.id, enabled));
   };
-  const profileName = (id: string) => profiles.find((profile) => profile.id === id)?.name;
+  const shownProfiles = accessNames(profiles, t);
+  const profileName = (id: string) => shownProfiles.find((profile) => profile.id === id)?.name;
   const wanted = search.trim().toLocaleLowerCase("tr");
   const shown = wizards.filter(
     (item) =>
@@ -238,7 +240,7 @@ export function WizardList({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {profiles.map(({ id, name }) => {
+          {shownProfiles.map(({ id, name }) => {
             const mine = offered.filter(
               (item) => !item.profiles.length || item.profiles.includes(id),
             );

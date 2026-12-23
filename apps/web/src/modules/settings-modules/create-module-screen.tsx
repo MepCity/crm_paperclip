@@ -3,6 +3,7 @@
 import { MAX_MODULE_NAME, moduleNameProblem } from "@crm/core/records/made-modules";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { accessName } from "@/i18n/access-names";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { createModule } from "./modules-api";
@@ -169,7 +170,7 @@ export function CreateModuleScreen({
                     )
                   }
                 />
-                {name}
+                {accessName(name, t)}
               </label>
             ))}
           </div>

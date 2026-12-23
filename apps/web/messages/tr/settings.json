@@ -855,5 +855,7 @@
       "reports": "{count} rapor",
       "dashboardComponents": "{count} gösterge paneli bileşeni"
     }
-  }
+  },
+  "moduleStatus": "{name} durumu",
+  "layoutStatus": "{name} yerleşimi durumu"
 }

@@ -18,6 +18,7 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useValueText } from "@/lib/api/client/value-text";
 import { UiText } from "@/lib/records/ui-text";
 import { openActivityCreate } from "@/modules/activity-add-new";
 
@@ -47,6 +48,7 @@ export function CampaignMembersCardBody({
   orgSlug = "",
 }: CampaignMembersCardBodyProps) {
   const t = useUiTranslations();
+  const valueText = useValueText("Campaign_Members");
   const recordLabel = useRecordLabel();
   const router = useRouter();
   const [page, setPage] = useState(1);
@@ -172,7 +174,7 @@ export function CampaignMembersCardBody({
               memberRef.name ||
               memberRef.id;
 
-            const memberStatus = text(row.fields.Member_Status);
+            const memberStatus = valueText("Member_Status", row.fields.Member_Status) || null;
             const email = text(targetRecord?.fields.Email);
             const phone = text(targetRecord?.fields.Phone);
 

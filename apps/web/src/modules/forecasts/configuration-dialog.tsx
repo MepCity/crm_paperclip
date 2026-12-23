@@ -243,17 +243,21 @@ export function ConfigurationDialog({
             <table className="w-full text-left text-md">
               <tbody>
                 {stages.map((stage) => {
+                  const name = adapter.getPicklistOptionLabel("Deals", "Stage", {
+                    storedValue: stage.value,
+                    displayValue: stage.label,
+                  });
                   // A stage in a custom category that is gone counts as open pipeline.
                   const chosen = draft.stages[stage.value] ?? stage.category;
                   return (
                     <tr key={stage.value} className="border-t border-border">
                       <th scope="row" className="py-2 font-normal">
-                        {stage.label}
+                        {name}
                       </th>
                       <td className="py-2 text-right">
                         <select
                           className={controlClass}
-                          aria-label={t("forecasts.categoryOf", { stage: stage.label })}
+                          aria-label={t("forecasts.categoryOf", { stage: name })}
                           value={shown.includes(chosen) ? chosen : "pipeline"}
                           onChange={(event) =>
                             update({

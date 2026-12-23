@@ -167,5 +167,7 @@
   "services": "Services",
   "service": "Service",
   "appointments": "Appointments",
-  "appointment": "Appointment"
+  "appointment": "Appointment",
+  "emailTo": "Email {name}",
+  "callTo": "Call {name}"
 }

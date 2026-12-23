@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
+import { accessName } from "@/i18n/access-names";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -114,7 +115,7 @@ export function FieldPermissionsScreen({
                   selectedKey={profile?.id ?? null}
                   onSelectionChange={(key) => leaveOpenForms(() => setProfileId(String(key)))}
                 >
-                  {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+                  {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
                 </Select>
                 <div className="relative">
                   <Icons.filterSearch

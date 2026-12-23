@@ -411,6 +411,7 @@ export function createForecastService({
           name: String(deal.fields.Deal_Name ?? ""),
           owner: ownerId(deal.fields.Owner),
           stage: stages.get(stage)?.displayValue ?? stage,
+          stageValue: stage,
           closingDate,
           category,
           value:
@@ -603,6 +604,7 @@ export function createForecastService({
         ...deal,
         name: hidden.includes("Deal_Name") ? "" : deal.name,
         stage: hidden.includes("Stage") ? "" : deal.stage,
+        stageValue: hidden.includes("Stage") ? "" : deal.stageValue,
         closingDate: hidden.includes("Closing_Date") ? "" : deal.closingDate,
         ownerName: names.get(deal.owner) ?? null,
       })),
