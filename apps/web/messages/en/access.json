@@ -396,6 +396,9 @@
       "run_started": "Run",
       "run_stopped": "Run stopped",
       "run_continued": "Run continued",
+      "second_factor_enabled": "Two-step sign-in turned on",
+      "second_factor_disabled": "Two-step sign-in turned off",
+      "second_factor_removed": "Two-step sign-in turned off by an administrator",
       "downloaded": "Downloaded"
     },
     "areas": {
@@ -451,6 +454,8 @@
       "functions": "Functions",
       "schedules": "Schedules",
       "circuits": "Circuits",
+      "security_policies": "Security Policies",
+      "trusted_domains": "Trusted Domains",
       "variables": "Variables",
       "queries": "Queries",
       "connections": "Connections"
@@ -471,7 +476,8 @@
     "empty": "No sign-ins found.",
     "from": "From",
     "to": "To",
-    "browserOn": "{browser} on {system}"
+    "browserOn": "{browser} on {system}",
+    "blocked": "Blocked: address not allowed"
   },
   "builtInNames": {
     "Administrator": "Administrator",

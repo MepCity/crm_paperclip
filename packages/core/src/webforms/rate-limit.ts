@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { schema as dbSchema } from "@crm/db";
 import { lt, sql } from "drizzle-orm";
-import { isProxyTrusted } from "../http/client-ip";
+import { clientAddress } from "../http/client-ip";
 import type { Transaction } from "../tenancy/types";
 
 /**
@@ -16,25 +16,7 @@ export function getClientIp(
   request: Request,
   env: Record<string, string | undefined> = process.env,
 ): string {
-  if (!isProxyTrusted(env)) return "127.0.0.1";
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean);
-    const last = parts[parts.length - 1];
-    if (last) {
-      return last;
-    }
-  }
-
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) {
-    return realIp;
-  }
-
-  return "127.0.0.1";
+  return clientAddress(request.headers, env) ?? "127.0.0.1";
 }
 
 export interface RateLimitCheckResult {

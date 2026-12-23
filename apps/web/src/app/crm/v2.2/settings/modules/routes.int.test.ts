@@ -83,6 +83,17 @@ describe("settings/modules", () => {
       { visible: false },
     ]);
     expect((await ours(modules.PUT, "PUT", {}, { modules: [] })).status).toBe(400);
+    // Names change elsewhere; a call that sends them here learns it and changes nothing.
+    const renamed = {
+      modules: [{ api_name: "CustomModule1", visible: true, plural_label: "Yards" }],
+    };
+    expect(await ours(modules.PUT, "PUT", {}, renamed)).toMatchObject({
+      status: 400,
+      body: { message: expect.stringContaining("plural_label") },
+    });
+    expect((await ours(modules.GET, "GET")).body.modules).toMatchObject([
+      { plural_label: "Projects", visible: false },
+    ]);
 
     expect((await members(module.DELETE, "DELETE", name)).status).toBe(403);
     expect((await ours(deletion.GET, "GET", name)).body.deletion).toMatchObject({

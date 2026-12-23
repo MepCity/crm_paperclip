@@ -396,6 +396,9 @@
       "run_started": "Çalıştırıldı",
       "run_stopped": "Çalıştırma durduruldu",
       "run_continued": "Çalıştırma sürdürüldü",
+      "second_factor_enabled": "İki adımlı oturum açma açıldı",
+      "second_factor_disabled": "İki adımlı oturum açma kapatıldı",
+      "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı",
       "downloaded": "İndirildi"
     },
     "areas": {
@@ -451,6 +454,8 @@
       "functions": "İşlevler",
       "schedules": "Programlar",
       "circuits": "Devreler",
+      "security_policies": "Güvenlik İlkeleri",
+      "trusted_domains": "Güvenilir Alanlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
       "connections": "Bağlantılar"
@@ -471,7 +476,8 @@
     "empty": "Oturum açma bulunamadı.",
     "from": "Başlangıç",
     "to": "Bitiş",
-    "browserOn": "{system} üzerinde {browser}"
+    "browserOn": "{system} üzerinde {browser}",
+    "blocked": "Engellendi: adrese izin verilmiyor"
   },
   "builtInNames": {
     "Administrator": "Yönetici",

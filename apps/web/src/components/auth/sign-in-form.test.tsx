@@ -11,6 +11,7 @@ const navigation = vi.hoisted(() => ({
 
 const auth = vi.hoisted(() => ({
   signIn: vi.fn(),
+  signInSecondFactor: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -19,6 +20,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/auth-client", () => ({
   signIn: auth.signIn,
+  signInSecondFactor: auth.signInSecondFactor,
 }));
 
 afterEach(cleanup);
@@ -27,6 +29,7 @@ beforeEach(() => {
   navigation.push.mockReset();
   navigation.refresh.mockReset();
   auth.signIn.mockReset();
+  auth.signInSecondFactor.mockReset();
 });
 
 async function fillValid(user: ReturnType<typeof userEvent.setup>) {
@@ -221,4 +224,43 @@ test("a shown password is hidden again when the form is sent", async () => {
 test("a form sent before the scripts run posts, so no password reaches the address", () => {
   render(<SignInForm next="/" />);
   expect(screen.getByRole("form").getAttribute("method")).toBe("post");
+});
+
+test("asks for a code after the password where the account has a second step", async () => {
+  const user = userEvent.setup();
+  auth.signIn.mockResolvedValue({ ok: true, secondFactor: true });
+  auth.signInSecondFactor
+    .mockResolvedValueOnce({ ok: false, message: "The code is wrong." })
+    .mockResolvedValueOnce({ ok: true });
+  render(<SignInForm next="/crm/acme" />);
+  await fillValid(user);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+  await user.type(await screen.findByLabelText("Code"), "123456");
+  expect(navigation.push).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Password")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("The code is wrong.");
+  await user.clear(screen.getByLabelText("Code"));
+  await user.type(screen.getByLabelText("Code"), "654321");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/crm/acme"));
+  expect(auth.signInSecondFactor).toHaveBeenLastCalledWith("654321", expect.any(Function));
+});
+
+test("returns to the password with the reason when the first step has expired", async () => {
+  const user = userEvent.setup();
+  auth.signIn.mockResolvedValue({ ok: true, secondFactor: true });
+  auth.signInSecondFactor.mockResolvedValue({
+    ok: false,
+    message: "Enter your password again.",
+    linkInvalid: true,
+  });
+  render(<SignInForm next="/" />);
+  await fillValid(user);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await user.type(await screen.findByLabelText("Code"), "123456");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(await screen.findByLabelText("Password")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("Enter your password again.");
 });

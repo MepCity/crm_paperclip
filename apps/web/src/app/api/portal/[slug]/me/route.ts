@@ -1,15 +1,16 @@
 import { systemOrgContext, withOrg } from "@crm/core";
 import type { PortalModules } from "@crm/core/portals";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { and, eq, schema } from "@crm/db";
 import { exemptRoute } from "@/lib/access/route-permission";
-import { getRecordService } from "@/lib/records";
 import { clearedCookie, getPortalAuth, portalHandler, portalJson } from "@/server/portals";
 
 export const dynamic = "force-dynamic";
 
 /** The changed names of the list values in the fields this kind of user may see. */
 async function valueNames(orgId: string, modules: Partial<PortalModules>) {
-  const service = getRecordService(systemOrgContext(orgId));
+  // A portal user is no member, so there is no access of one to read with.
+  const service = createFixtureRecordService(systemOrgContext(orgId), { system: true });
   const names: Record<string, Record<string, Record<string, string>>> = {};
   for (const [module, config] of Object.entries(modules)) {
     if (!config?.enabled) continue;

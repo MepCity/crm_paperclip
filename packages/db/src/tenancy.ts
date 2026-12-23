@@ -226,6 +226,9 @@ const identityTables = new Set([
   "invitations",
   "public_endpoint_keys",
   "password_reset_links",
+  "password_history",
+  "user_second_factors",
+  "user_recovery_codes",
 ]);
 
 function unsafe(): never {
@@ -237,6 +240,11 @@ export const forecastTableContracts: readonly TableContract[] = [
   { name: "forecast_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "forecasts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const securityPolicyTableContracts: readonly TableContract[] = [
+  { name: "security_policies", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "trusted_domains", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const customActionTableContracts: readonly TableContract[] = [
@@ -348,6 +356,7 @@ export async function assertRuntimeCatalog(
     ...functionTableContracts,
     ...developerTableContracts,
     ...forecastTableContracts,
+    ...securityPolicyTableContracts,
     ...customActionTableContracts,
     ...webTabTableContracts,
     ...homePageTableContracts,

@@ -8,7 +8,7 @@ export const GET = accessRoute(async ({ ctx, params }) => ({
 }));
 
 export const PUT = accessRoute(async ({ ctx, params, request }) => {
-  const body = await jsonBody(request);
+  const body = await jsonBody(request, ["name", "description", "members"]);
   return {
     group: await access.updateGroup(ctx, {
       groupId: params.groupId as string,

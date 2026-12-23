@@ -22,10 +22,12 @@ import {
 } from "@crm/core/portals";
 import { combineWriteObservers } from "@crm/core/records/write-observer";
 import { getClientIp } from "@crm/core/webforms";
+import { localizedFieldErrors } from "@/lib/api/error-language";
 import { getApprovals } from "@/lib/approvals";
 import { assignOwner, getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { getJourneys } from "@/lib/journeys";
+import { visitorLanguage } from "@/lib/public-language";
 
 /**
  * Portal composition (ADR 0019a). Portal handlers read only the portal cookie; member
@@ -96,7 +98,15 @@ export async function withPortalSession<T>(
     );
   }
   const outcome = await work(result.principal);
-  if (!outcome.ok) return portalJson(outcome.body, outcome.status);
+  if (!outcome.ok) {
+    // English keeps the original wording; the page says which language it is in.
+    const language = visitorLanguage(ctx.request.headers.get("accept-language"));
+    const error = outcome.status === 422 ? outcome.error : undefined;
+    return portalJson(
+      error ? { ...outcome.body, errors: localizedFieldErrors(error, language) } : outcome.body,
+      outcome.status,
+    );
+  }
   return portalJson(outcome.data, outcome.status);
 }
 

@@ -44,6 +44,9 @@ const STATUS_BY_CODE = {
   field_not_allowed: 400,
   not_undoable: 400,
   mail_not_connected: 409,
+  address_not_allowed: 403,
+  second_factor_required: 403,
+  password_change_required: 403,
 } as const satisfies Record<ErrorCode, number>;
 
 /** Wire-only code. It is not a member of `ErrorCode`. */
@@ -85,6 +88,9 @@ const WIRE_CODES = {
   field_not_allowed: "field_not_allowed",
   not_undoable: "not_undoable",
   mail_not_connected: "mail_not_connected",
+  address_not_allowed: "address_not_allowed",
+  second_factor_required: "second_factor_required",
+  password_change_required: "password_change_required",
 } as const;
 export type WireErrorCode =
   | (typeof WIRE_CODES)[ErrorCode]

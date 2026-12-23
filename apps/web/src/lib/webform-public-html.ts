@@ -1,5 +1,11 @@
 import { formatNumberInput } from "@crm/core/format";
-import type { EligibleField, SubmissionIssue, WebformField } from "@crm/core/webforms";
+import {
+  type EligibleField,
+  type SubmissionIssue,
+  type VisitorField,
+  visitorFields,
+  type WebformField,
+} from "@crm/core/webforms";
 import { english, translator, turkish } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { isDefaultText, publicFieldLabel } from "./public-language";
@@ -162,8 +168,7 @@ const INPUT_STYLE =
   "width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; font-size: 0.875rem; border: 1px solid #cbd5e1; border-radius: 6px; outline: none;";
 
 function fieldInputHtml(
-  field: WebformField,
-  fieldDef: EligibleField | undefined,
+  field: VisitorField,
   numberFormat: Parameters<typeof formatNumberInput>[1],
   t: Translate,
 ): string {
@@ -172,13 +177,13 @@ function fieldInputHtml(
   const requiredAttr = field.required ? ' required aria-required="true"' : "";
   const textValue = escapeHtml(field.defaultValue ?? "");
 
-  if (fieldDef?.picklistOptions && fieldDef.picklistOptions.length > 0) {
-    const several = fieldDef.dataType === "multiselectpicklist";
+  if (field.choices) {
+    const several = field.dataType === "multiselectpicklist";
     const optionsHtml = [
       ...(several
         ? []
         : [`<option value="">${escapeHtml(t("publicPages.webform.selectPlaceholder"))}</option>`]),
-      ...fieldDef.picklistOptions.map((opt) => {
+      ...field.choices.options.map((opt) => {
         const isSelected = field.defaultValue === opt.storedValue ? " selected" : "";
         return `<option value="${escapeHtml(opt.storedValue)}"${isSelected}>${escapeHtml(opt.displayValue)}</option>`;
       }),
@@ -194,7 +199,7 @@ function fieldInputHtml(
             ${optionsHtml}
           </select>`;
   }
-  const type = fieldDef?.dataType;
+  const type = field.dataType;
   if (type === "textarea") {
     return `
           <textarea
@@ -275,11 +280,9 @@ export interface WebformPageInput {
 export function renderWebformHtml(input: WebformPageInput): string {
   const { language } = input;
   const t = translator(language);
-  const fieldDefMap = new Map(input.eligibleFields.map((f) => [f.apiName, f]));
+  const fields = visitorFields(input.fields, input.eligibleFields);
 
-  const formFieldsHtml = input.fields
-    // A field deleted after the form was published is no longer asked for.
-    .filter((f) => !f.hidden && fieldDefMap.has(f.fieldApiName))
+  const formFieldsHtml = fields
     .map((field) => {
       const requiredBadge = field.required
         ? ' <span class="required" aria-hidden="true" style="color: #ef4444;">*</span>'
@@ -287,15 +290,14 @@ export function renderWebformHtml(input: WebformPageInput): string {
       const helpHtml = field.helpText
         ? `<div class="field-help" style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">${escapeHtml(field.helpText)}</div>`
         : "";
-      const fieldDef = fieldDefMap.get(field.fieldApiName);
-      const label = publicFieldLabel(language, field, fieldDef?.label);
+      const label = publicFieldLabel(language, field, field.stockLabel);
 
       return `
         <div class="field-group" style="margin-bottom: 1.25rem;">
           <label for="field-${escapeHtml(field.fieldApiName)}" style="display: block; font-size: 0.875rem; font-weight: 500; color: #334155; margin-bottom: 0.375rem;">
             ${escapeHtml(label)}${requiredBadge}
           </label>
-          ${fieldInputHtml(field, fieldDef, input.numberFormat, t)}
+          ${fieldInputHtml(field, input.numberFormat, t)}
           ${helpHtml}
         </div>`;
     })
@@ -402,13 +404,8 @@ export function renderWebformHtml(input: WebformPageInput): string {
       </script>`;
 
   // Lists whose options follow another list of this form.
-  const asked = new Set(
-    input.fields.filter((field) => !field.hidden).map((field) => field.fieldApiName),
-  );
-  const mappings = input.eligibleFields.flatMap((field) =>
-    field.dependsOn && asked.has(field.apiName) && asked.has(field.dependsOn.parent)
-      ? [{ child: field.apiName, parent: field.dependsOn.parent, values: field.dependsOn.values }]
-      : [],
+  const mappings = fields.flatMap(({ fieldApiName, choices }) =>
+    choices?.dependsOn ? [{ child: fieldApiName, ...choices.dependsOn }] : [],
   );
   const mappingScriptHtml = mappings.length
     ? `
