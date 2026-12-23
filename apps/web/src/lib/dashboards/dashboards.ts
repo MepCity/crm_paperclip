@@ -1,5 +1,5 @@
 import { type OrgContext, userNameMap } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
+import { getAccessSnapshot, listMemberRoles, listRoleNames } from "@crm/core/access";
 import type {
   Dashboard,
   DashboardComponent,
@@ -9,6 +9,7 @@ import type {
 import type { DefinitionResult } from "@crm/core/definitions";
 import { reportModules } from "@crm/core/definitions/report-relations";
 import { getPersistentDashboardPort } from "@crm/core/definitions/runtime";
+import { recordFieldChanges } from "@crm/core/records/field-changes";
 import { compareText } from "@crm/core/text";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { definitionMetadata, definitionPorts } from "@/lib/definitions/ports";
@@ -21,6 +22,8 @@ import {
   sharedSource,
 } from "@/modules/analytics/compute";
 import type {
+  ComponentFilters,
+  ComponentFilterValue,
   DashboardListItem,
   DashboardRun,
   DashboardView,
@@ -28,6 +31,7 @@ import type {
   ReportSourceOption,
 } from "@/modules/analytics/port";
 import { ORG_OVERVIEW, ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
+import { withCriteria } from "@/modules/analytics/sources";
 import type { ReportResult } from "@/modules/reports/port";
 
 export async function dashboardAccess(ctx: OrgContext) {
@@ -110,8 +114,19 @@ async function computeOptions(
     loadUserFormat(ctx),
     dashboardAccess(ctx),
   ]);
+  let roles: ReturnType<NonNullable<ComputeOptions["roles"]>> | undefined;
   return {
     now: new Date(),
+    changes: (module, field) => recordFieldChanges(ctx, module, field),
+    roles() {
+      roles ??= Promise.all([listRoleNames(ctx), listMemberRoles(ctx)]).then(
+        ([names, members]) => ({
+          names: new Map(names.map(({ id, name }) => [id, name])),
+          of: new Map(members.map(({ userId, roleId }) => [userId, roleId])),
+        }),
+      );
+      return roles;
+    },
     timeZone: format.timeZone,
     ownerNames,
     period,
@@ -126,17 +141,70 @@ async function computeOptions(
   };
 }
 
+/**
+ * The filters somebody chose while looking, checked like a stored one. Null when a component
+ * offers no such filter: a viewer cannot ask for a condition its author did not allow.
+ */
+export async function checkFilters(
+  ctx: OrgContext,
+  components: readonly DashboardComponent[],
+  filters: unknown,
+): Promise<ComponentFilters | null> {
+  if (filters === undefined) return {};
+  if (typeof filters !== "object" || filters === null) return null;
+  const checked: Record<string, ComponentFilterValue> = {};
+  const port = await dashboardPort();
+  for (const [id, value] of Object.entries(filters)) {
+    const component = components.find((item) => item.id === id);
+    if (!component?.filter || typeof value !== "object" || value === null) return null;
+    const { criteria = null, period } = value as Partial<ComponentFilterValue>;
+    if (period !== undefined && component.type !== "anomaly") return null;
+    const result = await port.validateComponents(ctx, [
+      {
+        ...component,
+        filter: { ...component.filter, criteria },
+        ...(period === undefined ? {} : { period }),
+      },
+    ]);
+    const [found] = result.ok ? result.value : [];
+    if (!found?.filter) return null;
+    checked[id] = {
+      criteria: found.filter.criteria,
+      ...(period === undefined ? {} : { period }),
+    };
+  }
+  return checked;
+}
+
+/** A component as one person looks at it: their own filter, or else the stored one. */
+function seen(component: DashboardComponent, chosen: ComponentFilterValue | undefined) {
+  return {
+    component: withCriteria(
+      component,
+      chosen ? chosen.criteria : (component.filter?.criteria ?? null),
+    ),
+    period: chosen?.period,
+  };
+}
+
 /** Computed with the permissions of the person who looks, whoever built the dashboard. */
 export async function runComponents(
   ctx: OrgContext,
   components: readonly DashboardComponent[],
   period: DashboardPeriod | null,
+  filters: ComponentFilters = {},
 ): Promise<DashboardRun> {
   const options = await computeOptions(ctx, period);
-  const source = sharedSource(getRecordService(ctx), components);
+  const shown = components.map((component) => seen(component, filters[component.id]));
+  const source = sharedSource(
+    getRecordService(ctx),
+    shown.map(({ component }) => component),
+  );
   return {
     results: await Promise.all(
-      components.map((component) => computeComponent(source, component, options)),
+      shown.map(({ component, period: own }) =>
+        computeComponent(source, component, own ? { ...options, period: own } : options),
+      ),
     ),
     updatedAt: options.now.toISOString(),
   };
@@ -147,14 +215,21 @@ export async function listComponentRecords(
   dashboard: DashboardView,
   request: RecordsRequest,
 ): Promise<{ component: DashboardComponent; result: ReportResult } | null> {
-  const component = dashboard.components.find((item) => item.id === request.component);
-  if (!component) return null;
+  const stored = dashboard.components.find((item) => item.id === request.component);
+  if (!stored) return null;
+  const filters = await checkFilters(
+    ctx,
+    [stored],
+    request.filter && { [stored.id]: request.filter },
+  );
+  if (!filters) return null;
+  const { component, period } = seen(stored, filters[stored.id]);
   const options = await computeOptions(
     ctx,
-    request.period === undefined ? dashboard.period : request.period,
+    period ?? (request.period === undefined ? dashboard.period : request.period),
   );
   const result = await componentRecords(getRecordService(ctx), component, request, options);
-  return result && { component, result };
+  return result && { component: stored, result };
 }
 
 /** Stored reports a component can take its records from. */
