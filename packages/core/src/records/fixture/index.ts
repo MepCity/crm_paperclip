@@ -78,13 +78,14 @@ import type {
   RecordId,
   RecordInput,
   RecordReader,
+  RecordScanner,
   RecordService,
   RecordViewReader,
   RecordWriteOptions,
   RelatedModuleFilter,
   SortSpec,
 } from "../contract";
-import { isCalculated } from "../contract";
+import { isCalculated, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "../contract";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -665,6 +666,7 @@ export type FixtureRecordService = RecordService &
   > &
   ModuleMetadataReader &
   RecordReader &
+  RecordScanner &
   RecordViewReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
@@ -725,6 +727,7 @@ const FIXTURE_SERVICE_SHAPE = {
   list: "call",
   readAll: "call",
   openView: "call",
+  scan: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -2238,7 +2241,7 @@ export function createFixtureRecordService(
     );
   };
   const validateIds = (ids: readonly string[]) => {
-    if (ids.length < 1 || ids.length > 500)
+    if (ids.length < 1 || ids.length > MAX_SELECTED_RECORDS)
       throw new ValidationError(
         { ids: [errorText("selectionLimit", "Choose between 1 and 500 records.")] },
         undefined,
@@ -3989,7 +3992,7 @@ export function createFixtureRecordService(
       const errors: Record<string, string[]> = {};
       if (!Number.isSafeInteger(query.page) || query.page < 1)
         errors.page = ["Choose a positive integer page."];
-      if (![10, 20, 30, 40, 50, 100].includes(query.perPage))
+      if (!(RECORD_PAGE_SIZES as readonly number[]).includes(query.perPage))
         errors.perPage = ["Choose a supported page size."];
       if (
         query.fields?.some(
@@ -4068,6 +4071,24 @@ export function createFixtureRecordService(
             yield record;
             const wait = turn();
             if (wait) await wait;
+          }
+        },
+      };
+    },
+    async scan(module, { ids } = {}) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      bundleFor(module);
+      assertModuleView(await accessFor(), module);
+      const { read } = await listReader(module, { viewId: "" }, false);
+      const { records } = moduleStore(module);
+      const wanted = ids ? [...ids] : [...records.keys()];
+      wanted.sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+      return {
+        *[Symbol.iterator]() {
+          for (const id of wanted) {
+            const stored = records.get(id);
+            yield (stored && read(stored)) ?? null;
           }
         },
       };

@@ -434,7 +434,10 @@
       "sample_data": "Örnek Veriler",
       "admin_tools": "Yönetici Araçları",
       "functions": "İşlevler",
-      "schedules": "Programlar"
+      "schedules": "Programlar",
+      "variables": "Değişkenler",
+      "queries": "Sorgular",
+      "connections": "Bağlantılar"
     }
   },
   "loginHistory": {

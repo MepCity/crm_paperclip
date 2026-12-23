@@ -67,6 +67,7 @@ const PROBLEMS = [
   "past",
   "no_run",
   "before_start",
+  "reenter",
 ] as const;
 
 /** What the server refused; `place` names the part of the form a path is about. */

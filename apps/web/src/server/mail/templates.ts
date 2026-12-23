@@ -6,6 +6,7 @@ import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
 import { type FieldDefinition, type FieldValue, linkedRefs } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
+import { templateVariables, typedValue, type VariableType } from "@crm/core/variables";
 import { z } from "zod";
 import { withTranslatedOptions } from "@/i18n/name-translations";
 import { supportedLanguage } from "@/i18n/resolve-language";
@@ -22,6 +23,8 @@ export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx,
 /** The person who writes the message. */
 export const SENDER = "Users";
 export const SENDER_FIELDS = ["Name", "Email"] as const;
+/** Values of the organization that an administrator opened to templates (ADR 0035). */
+export const VARIABLES = "Variables";
 const PREVIEW_RECORDS = 50;
 
 /** Values that are not text a person would put in a message. */
@@ -35,11 +38,53 @@ const isMergeField = (field: FieldDefinition) =>
 
 export async function listMergeFields(ctx: OrgContext, module: string) {
   if (!(EMAIL_TEMPLATE_MODULES as readonly string[]).includes(module)) throw new NotFoundError();
-  const metadata = await getRecordService(ctx).getModule(module);
-  return metadata.fields
-    .filter(isMergeField)
-    .map((field) => ({ module, name: field.apiName, label: field.label }));
+  const [metadata, variables] = await Promise.all([
+    getRecordService(ctx).getModule(module),
+    templateVariables(ctx),
+  ]);
+  return [
+    ...metadata.fields
+      .filter(isMergeField)
+      .map((field) => ({ module, name: field.apiName, label: field.label })),
+    ...variables.map(({ apiName, name }) => ({ module: VARIABLES, name: apiName, label: name })),
+  ];
 }
+
+/** The variables a text names, written as this person reads numbers and dates. */
+async function variableTexts(ctx: OrgContext, used: ReadonlySet<string>) {
+  const names = [...used].flatMap((path) => {
+    const [source, name] = path.split(".");
+    return source === VARIABLES && name ? [name] : [];
+  });
+  const variables = await templateVariables(ctx, names);
+  if (!variables.length) return new Map<string, string>();
+  const [base, currencies] = await Promise.all([
+    loadOrganizationFormat(ctx.timeZone),
+    loadCurrencyFormats(ctx),
+  ]);
+  const format = { ...base, ...currencies };
+  return new Map(
+    variables.map(({ apiName, name, type, value }): [string, string] => {
+      const dataType = SHOWN_AS[type] ?? "text";
+      const field = {
+        apiName,
+        label: name,
+        dataType,
+        ...(type === "percent" ? { percent: true } : {}),
+      } as FieldDefinition;
+      return [apiName, valueText(field, typedValue({ type, value }), {}, format) ?? ""];
+    }),
+  );
+}
+const SHOWN_AS: Partial<Record<VariableType, FieldDefinition["dataType"]>> = {
+  integer: "integer",
+  percent: "double",
+  decimal: "double",
+  currency: "currency",
+  date: "date",
+  datetime: "datetime",
+  checkbox: "boolean",
+};
 
 /**
  * The current name of a linked record. A lookup keeps the name of its record also for people who
@@ -75,6 +120,7 @@ async function mergeValues(
   const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
   const sender: Record<string, string> = { Name: me?.name ?? "", Email: me?.email ?? "" };
   const texts = new Map<string, string>();
+  const variables = await variableTexts(ctx, usedMergeFields(text));
   let name: string | null = null;
   if (recordId !== null) {
     const service = getRecordService(ctx);
@@ -126,6 +172,7 @@ async function mergeValues(
     name,
     values: (source, field) => {
       if (source === SENDER) return sender[field] ?? "";
+      if (source === VARIABLES) return variables.get(field) ?? "";
       if (recordId === null) return undefined;
       return source === module ? (texts.get(field) ?? "") : "";
     },

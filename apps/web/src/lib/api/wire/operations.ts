@@ -45,6 +45,7 @@ import {
 import { customViewOperations, withUserStates } from "./custom-views";
 import { customizationOperations } from "./customization";
 import { kanbanViewOperations } from "./kanban-views";
+import { MAX_SEARCH_LENGTH } from "./limits";
 import { bodyOf } from "./request-body";
 import type { WireMember } from "./types";
 
@@ -139,8 +140,6 @@ function sourcesOf(value: unknown): Record<string, string> {
 }
 const isConvertible = (module: string): module is ConvertibleModule =>
   module === "Quotes" || module === "Sales_Orders";
-// Match the existing long-text field limit without narrowing searches to short labels.
-export const MAX_SEARCH_LENGTH = 2000;
 async function restrictions(
   input: OperationRequest,
 ): Promise<

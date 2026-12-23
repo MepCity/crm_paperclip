@@ -86,12 +86,15 @@
   "module": "Modül",
   "recordId": "Kayıt kimliği",
   "help": "Kodun kullanabildikleri",
-  "helpText": "İşlev, bağımsız değişkenleri ve bu adlar dışında hiçbir şey görmez. Dosyalara, ağa veya başka programlara erişemez.",
+  "helpText": "İşlev, bağımsız değişkenleri ve bu adlar dışında hiçbir şey görmez. Dosyalara veya başka programlara erişemez, dış hizmetlere yalnızca bağlantılar üzerinden ulaşır.",
   "helpItems": {
     "get": "Tüm alanlarıyla bir kayıt",
     "search": "Eşleşen kayıtlar, sayfa başına en çok 100",
     "create": "Kayıt oluşturur ve geri verir",
     "update": "Bir kaydın alanlarını değiştirir ve kaydı geri verir",
+    "variable": "Bir değişkeni okur; işlev bir yönetici adına çalışıyorsa değiştirebilir de",
+    "query": "Kayıtlı bir sorguyu yanıtlar; en çok 2.000 satır",
+    "invokeUrl": "Bir bağlantı üzerinden dış hizmete istek gönderir",
     "log": "Günlüğe bir satır yazar",
     "context": "Kimin için çalıştığı, zaman, saat dilimi, kayıt"
   },
@@ -177,7 +180,8 @@
     "syntax": "kod okunamıyor",
     "past": "bu zaman geçti",
     "no_run": "bu zamanlarla hiç çalıştırma olmaz",
-    "before_start": "bitiş, başlangıçtan önce"
+    "before_start": "bitiş, başlangıçtan önce",
+    "reenter": "sunucu veya oturum açma türü değiştiği için yeniden yazın"
   },
   "chooseFunction": "İşlev seçin",
   "noFunctions": "\"{category}\" kategorisinde henüz işlev yok.",

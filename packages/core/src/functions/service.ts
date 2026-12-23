@@ -31,7 +31,7 @@ import {
   type RunSource,
   type StoredFunction,
 } from "./model";
-import { type ErrorForCode, type FunctionRecords, recordGate } from "./records";
+import { type ErrorForCode, type FunctionRecords, type FunctionTools, recordGate } from "./records";
 import { type CodeOutcome, runCode } from "./sandbox";
 import { argumentValues, secretMask, UnusableValueError } from "./values";
 
@@ -58,6 +58,8 @@ export interface FunctionsOptions {
    */
   records: (ctx: OrgContext, chain: FunctionChain) => FunctionRecords;
   jobQueue: JobQueue;
+  /** Variables and other things code may use besides records. */
+  tools?: FunctionTools;
   /** An expected error in the person's language. */
   describeError?: (ctx: OrgContext, error: AppError) => Promise<ErrorForCode>;
   /** Tells whoever started a background run how it ended. */
@@ -693,6 +695,7 @@ export class Functions {
   private async execute(orgId: string, run: Claimed, signal?: AbortSignal): Promise<void> {
     this.running.add(run.id);
     const used = { calls: 0, writes: 0 };
+    const secrets: Record<string, unknown> = {};
     let outcome: CodeOutcome = { ok: false, reason: "engine_error", log: [], computeMs: 0 };
     try {
       const ctx = await this.person(orgId, run);
@@ -707,6 +710,7 @@ export class Functions {
               rootId: run.chain.rootId,
               path: [...run.chain.path, `${STEP}${run.fn.id}`],
             }),
+          tools: this.options.tools,
           describeError: this.options.describeError ?? (async (_ctx, { message }) => ({ message })),
         });
         const names = await withOrg(ctx, (tx) => peopleNames(tx, [ctx.userId]));
@@ -727,13 +731,14 @@ export class Functions {
           signal,
         });
         Object.assign(used, gate.used);
+        Object.assign(secrets, gate.secrets);
       }
     } catch (error) {
       console.error("A function could not be run", error);
     } finally {
       this.running.delete(run.id);
     }
-    await this.finish(orgId, run, outcome, used);
+    await this.finish(orgId, run, outcome, used, secrets);
   }
 
   private async finish(
@@ -741,8 +746,9 @@ export class Functions {
     run: Claimed,
     outcome: CodeOutcome,
     used: { calls: number; writes: number },
+    secrets: Readonly<Record<string, unknown>>,
   ): Promise<void> {
-    const mask = secretMask(run.values);
+    const mask = secretMask({ arguments: run.values, variables: secrets });
     let ended = outcome;
     let result: string | null = null;
     if (ended.ok)

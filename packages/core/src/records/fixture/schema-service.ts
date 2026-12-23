@@ -3,6 +3,7 @@ import type { OrgContext } from "../../tenancy/types";
 import type {
   ModuleMetadataReader,
   RecordReader,
+  RecordScanner,
   RecordService,
   RecordViewReader,
   RecordWriteOptions,
@@ -10,7 +11,7 @@ import type {
 
 /** Every caller (inline editing and imports included) enters the same service boundary. */
 export function schemaRecordService<
-  T extends RecordService & RecordReader & RecordViewReader & ModuleMetadataReader,
+  T extends RecordService & RecordReader & RecordScanner & RecordViewReader & ModuleMetadataReader,
 >(ctx: OrgContext, service: T, schema: InMemorySchemaCoordinator): T {
   const revisionOf = (options: RecordWriteOptions | undefined) =>
     options?.expectedRevision === undefined
@@ -31,6 +32,7 @@ export function schemaRecordService<
       schema.readConsistently(ctx.orgId, () => service.readAll(module, query)),
     openView: (module, query) =>
       schema.readConsistently(ctx.orgId, () => service.openView(module, query)),
+    scan: (module, query) => schema.readConsistently(ctx.orgId, () => service.scan(module, query)),
     count: (module, query) =>
       schema.readConsistently(ctx.orgId, () => service.count(module, query)),
     search: (query) => schema.readConsistently(ctx.orgId, () => service.search(query)),
