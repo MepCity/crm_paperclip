@@ -3,7 +3,14 @@ import { z } from "zod";
 const id = z.string().min(1).max(256);
 const instant = z.string().datetime({ offset: true });
 export const mailFolderSchema = z.enum(["inbox", "sent", "draft"]);
-export const mailRecordModuleSchema = z.enum(["leads", "contacts", "accounts", "deals"]);
+export const mailRecordModuleSchema = z.enum([
+  "leads",
+  "contacts",
+  "accounts",
+  "deals",
+  "quotes",
+  "invoices",
+]);
 export type MailFolder = z.infer<typeof mailFolderSchema>;
 export type MailRecordModule = z.infer<typeof mailRecordModuleSchema>;
 export const MAX_INBOUND_ATTACHMENT_BYTES = 20 * 1024 * 1024;
@@ -139,6 +146,8 @@ export type MailboxSyncState = z.infer<typeof mailboxSyncStateSchema>;
 export const DELIVERY_UNKNOWN = "delivery_unknown";
 /** The account was disconnected before the message was sent. */
 export const MAILBOX_DISCONNECTED = "mailbox_disconnected";
+/** The writer is no longer a member of the organization. */
+export const MEMBER_REMOVED = "member_removed";
 
 export interface MailSnapshot {
   mailboxes: readonly MailboxAccount[];
@@ -154,13 +163,25 @@ export interface MailBody {
   body: string;
   bodyHtml?: string;
 }
-export interface MailContent extends MailBody {
+/** What the owner of a mailbox has marked; it means nothing to others who may read a message. */
+export interface MailMarks {
   unread: boolean;
+  starred: boolean;
+}
+export interface MailContent extends MailBody, MailMarks {}
+/** Whose mailbox it is. `name` is null when the person cannot be found any more. */
+export interface MailOwner {
+  userId: string;
+  name: string | null;
+  /** No longer a member of the organization; what is on records stays. */
+  former: boolean;
 }
 export type MailRecordRef = Pick<MailRecordLink, "module" | "recordId">;
 
-/** Which messages a list is about. A record's list includes what still waits to be sent. */
-export type ConversationScope = { folder: "inbox" | "sent" } | MailRecordRef;
+/** Which messages a list is about: `waiting` asks for what a record's list leaves out. */
+export type ConversationScope =
+  | { folder: "inbox" | "sent" }
+  | (MailRecordRef & { waiting?: boolean });
 export interface ConversationQuery {
   viewerId: string;
   scope: ConversationScope;
@@ -213,6 +234,8 @@ export interface MailRepository {
   createMailbox(input: CreateMailboxAccount): Promise<MailboxAccount>;
   findMailbox(organizationId: string, mailboxId: string): Promise<MailboxAccount | undefined>;
   mailboxesOf(organizationId: string, ownerUserId: string): Promise<MailboxAccount[]>;
+  /** By mailbox id. */
+  owners(organizationId: string, mailboxIds: readonly string[]): Promise<Map<string, MailOwner>>;
   getSyncState(
     organizationId: string,
     mailboxId: string,
@@ -243,7 +266,12 @@ export interface MailRepository {
     from: MailRecordRef & { address: string | null; since: Date },
   ): Promise<boolean>;
   setShared(organizationId: string, messageId: string, shared: boolean): Promise<void>;
-  setUnread(organizationId: string, messageId: string, unread: boolean): Promise<void>;
+  /** All of these messages or, if one is missing, none. */
+  setMarks(
+    organizationId: string,
+    messageIds: readonly string[],
+    marks: Partial<MailMarks>,
+  ): Promise<void>;
   /** The text behind a message's `bodyRef`. A ref names its content, so a second put is ignored. */
   putBody(organizationId: string, mailboxId: string, ref: string, body: MailBody): Promise<void>;
   /** By message id. */
@@ -268,12 +296,17 @@ export interface MailRepository {
 
   putOutboxItem(input: OutboxItem): Promise<OutboxItem>;
   findOutboxItem(organizationId: string, id: string): Promise<OutboxItem | undefined>;
-  /** Changes the item if it is in one of these states; undefined when somebody else was faster. */
+  /**
+   * Changes the item if it is in one of these states and, if given, still planned for `planned`;
+   * undefined when somebody else was faster.
+   */
   moveOutboxItem(
     organizationId: string,
     id: string,
     from: readonly OutboxState[],
-    change: Pick<OutboxItem, "status"> & Partial<Pick<OutboxItem, "attempts" | "lastError">>,
+    change: Pick<OutboxItem, "status"> &
+      Partial<Pick<OutboxItem, "attempts" | "lastError" | "scheduledAt">>,
+    planned?: OutboxItem["scheduledAt"],
   ): Promise<OutboxItem | undefined>;
   waiting(
     organizationId: string,

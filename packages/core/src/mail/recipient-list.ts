@@ -47,6 +47,15 @@ function extractName(token: string): string | undefined {
   return name || undefined;
 }
 
+/** The text of a To, Cc or Bcc field that `parseRecipientList` reads as these people. */
+export function formatRecipientList(recipients: readonly ParsedRecipient[]): string {
+  return recipients
+    .map(({ address, name }) =>
+      name ? `"${name.replace(/["\\]/g, "\\$&")}" <${address}>` : address,
+    )
+    .join("; ");
+}
+
 /** Parses free-text To/CC/BCC input into unique, normalized recipients plus unparseable tokens. */
 export function parseRecipientList(text: string): ParsedRecipientList {
   const recipients: ParsedRecipient[] = [];

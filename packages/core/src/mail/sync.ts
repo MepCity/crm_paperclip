@@ -3,6 +3,7 @@ import {
   type InvitationProcessor,
   processMessageCalendarParts,
 } from "../calendar/invitation-store";
+import { isDatabaseFailure } from "../database-failure";
 import { type Job, JobExecutionError, type JobQueue } from "../jobs";
 import { matchRecordLinks } from "../mail-threading/links";
 import type { RecordEmail } from "../mail-threading/types";
@@ -85,7 +86,9 @@ async function processInvitations(options: MailSyncOptions, message: MailMessage
   let parts: readonly string[];
   try {
     parts = await inv.calendarParts(message);
-  } catch {
+  } catch (error) {
+    // The message is read again, and its invitation is not lost.
+    if (isDatabaseFailure(error)) throw error;
     inv.processor.stats.parseFailures++;
     return;
   }
@@ -162,17 +165,20 @@ export function createMailSyncHandler(options: MailSyncOptions) {
           }
           const retryable = code === "retryable" || code === "storage_failed";
           const delay = error instanceof ConnectorError ? error.retryAfterSeconds : null;
-          throw new JobExecutionError({
-            code: retryable
-              ? "transient"
-              : code === "auth_revoked"
-                ? "authorization_revoked"
-                : "permanent",
-            retryable,
-            ...(retryable && delay !== null && Number.isFinite(delay) && delay >= 0
-              ? { retryAfter: (options.now?.() ?? new Date()).getTime() + delay * 1000 }
-              : {}),
-          });
+          throw new JobExecutionError(
+            {
+              code: retryable
+                ? "transient"
+                : code === "auth_revoked"
+                  ? "authorization_revoked"
+                  : "permanent",
+              retryable,
+              ...(retryable && delay !== null && Number.isFinite(delay) && delay >= 0
+                ? { retryAfter: (options.now?.() ?? new Date()).getTime() + delay * 1000 }
+                : {}),
+            },
+            error,
+          );
         }
       }
     },
