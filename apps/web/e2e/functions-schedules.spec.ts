@@ -92,9 +92,11 @@ test("an administrator writes, tests and schedules a function; a member sees non
     await bea.goto(link);
     await bea.getByRole("link", { name: "Sign up" }).click();
     await bea.getByRole("textbox", { name: "Name" }).fill("Bea Member");
-    await bea.getByRole("textbox", { name: "Password" }).fill("long-password-1");
-    await bea.getByRole("button", { name: "Create account" }).click();
-    await bea.getByRole("button", { name: "Accept invitation" }).click();
+    await bea.getByRole("textbox", { name: "Email" }).fill(email);
+    await bea.getByLabel("Password").fill("long-password-1");
+    await bea.getByRole("button", { name: "Sign up" }).click();
+    await expect(bea).toHaveURL(link, { timeout: AUTH_NAVIGATION_TIMEOUT_MS });
+    await bea.getByRole("button", { name: `Join ${org.name}` }).click();
     await expect(bea).toHaveURL(new RegExp(`/crm/${org.slug}`), {
       timeout: AUTH_NAVIGATION_TIMEOUT_MS,
     });
