@@ -39,6 +39,8 @@ export interface BlueprintSetupOptions {
   records: (ctx: OrgContext) => Pick<FixtureRecordService, "getModule" | "readAll">;
   /** Ids of the module's assignment rules an action may name. */
   assignmentRules: (ctx: OrgContext, module: string) => Promise<readonly string[]>;
+  /** Kiosks that are switched on; a transition may ask for one of its own module or of none. */
+  kiosks?: (ctx: OrgContext) => Promise<readonly { id: string; module: string | null }[]>;
   now?: () => Date;
 }
 
@@ -289,6 +291,31 @@ export class BlueprintSetup {
     finish(problems);
   }
 
+  private async assertKiosks(
+    ctx: OrgContext,
+    module: string,
+    { transitions }: BlueprintDefinition,
+  ): Promise<void> {
+    const asked = transitions.flatMap(({ during }, at) =>
+      during.flatMap((item, position) =>
+        item.kind === "kiosk"
+          ? [{ id: item.kiosk, path: `transitions.${at}.during.${position}` }]
+          : [],
+      ),
+    );
+    if (!asked.length) return;
+    const usable = new Set(
+      ((await this.options.kiosks?.(ctx)) ?? [])
+        .filter((kiosk) => !kiosk.module || kiosk.module === module)
+        .map(({ id }) => id),
+    );
+    finish(
+      Object.fromEntries(
+        asked.filter(({ id }) => !usable.has(id)).map(({ path }) => [path, ["kiosk"]]),
+      ),
+    );
+  }
+
   /**
    * Puts a version to work and switches the blueprint on. Records inside the earlier version go
    * on with this one, as far as it knows their state, or leave the process.
@@ -308,6 +335,7 @@ export class BlueprintSetup {
     const fields = await this.processFields(ctx, target);
     assertPublishable(definition, field, [...fields.values()]);
     await this.assertActions(ctx, module, definition);
+    await this.assertKiosks(ctx, module, definition);
     let released = 0;
     const blueprint = await this.change(ctx, id, revision, (current) => {
       this.assertName(store, module, head.name, id);

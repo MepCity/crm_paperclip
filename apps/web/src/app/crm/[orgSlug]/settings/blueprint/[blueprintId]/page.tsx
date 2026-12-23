@@ -1,5 +1,6 @@
 import type { AutomationModule } from "@crm/core/automation";
 import { NotFoundError } from "@crm/core/errors";
+import { enabledKiosks } from "@crm/core/kiosks";
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { PIPELINE_FIELD } from "@crm/core/records/pipelines";
 import { notFound } from "next/navigation";
@@ -27,8 +28,9 @@ export default async function BlueprintPage({
       if (error instanceof NotFoundError) notFound();
       throw error;
     });
-  const [choices, { fieldDependencies }, t] = await Promise.all([
+  const [choices, kiosks, { fieldDependencies }, t] = await Promise.all([
     loadChoices(ctx, blueprint.module as AutomationModule),
+    enabledKiosks(ctx),
     getRecordService(ctx).getModule(blueprint.module as AutomationModule),
     getUiTranslations(),
   ]);
@@ -51,6 +53,7 @@ export default async function BlueprintPage({
             ? choices
             : { ...choices, fields: ofPipeline(blueprint.pipeline) }
         }
+        kiosks={kiosks}
       />
     </>
   );

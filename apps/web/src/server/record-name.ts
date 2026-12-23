@@ -1,4 +1,5 @@
 import type { FieldValue, RecordData } from "@crm/core/records";
+import { isMadeModule, MADE_NAME_FIELD } from "@crm/core/records/made-modules";
 
 /** Field that names a record of each module, as its list links it. */
 const NAME_FIELDS: Readonly<Record<string, readonly string[]>> = {
@@ -17,7 +18,8 @@ const NAME_FIELDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 export function recordName(module: string, record: RecordData, fallback = record.id): string {
-  for (const field of NAME_FIELDS[module] ?? ["Subject"]) {
+  const fields = NAME_FIELDS[module] ?? [isMadeModule(module) ? MADE_NAME_FIELD : "Subject"];
+  for (const field of fields) {
     const value: FieldValue | undefined = record.fields[field];
     if (typeof value === "string" && value.trim()) return value.trim();
   }

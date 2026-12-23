@@ -1,6 +1,13 @@
 "use client";
 
-import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  orderedFormulas,
+  shownRows,
+  subformColumns,
+  withFormulas,
+} from "@crm/core/records";
 import {
   type WizardButton,
   type WizardItem,
@@ -10,8 +17,10 @@ import {
 import type { ReactNode } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { FormGrid } from "@/components/records/form/form-grid";
+import { normalizeFormValue } from "@/components/records/form/form-model";
 import type { FormRowColumn } from "@/components/records/form/form-row";
 import { FormSection } from "@/components/records/form/form-section";
+import { SubformTable } from "@/components/records/subform/subform-table";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
@@ -223,6 +232,15 @@ export function WizardScreenBody({
   });
 }
 
+/** The rows as the record page will show them: without empty ones and with what columns work out. */
+function summaryRows(field: FieldDefinition, value: FieldValue, timeZone: string): FieldValue {
+  const formulas = orderedFormulas(subformColumns(field), "", () => {});
+  const at = { now: Date.now(), timeZone };
+  return shownRows(field, normalizeFormValue(field, value)).map((row) =>
+    withFormulas(row, formulas, at),
+  ) as FieldValue;
+}
+
 /** Everything that was entered, screen by screen, before it is saved. */
 export function WizardSummary({
   form,
@@ -263,9 +281,10 @@ export function WizardSummary({
                   way.has(apiName) &&
                   !form.state.hidden.has(apiName) &&
                   // The parts of an address say it all, and product lines have their totals.
-                  !isWide(apiName),
+                  (!isWide(apiName) || fields.get(apiName)?.subform),
               );
             if (!shown.length) return null;
+            const single = shown.filter((field) => !field.subform);
             const title = display.getLayoutSectionLabel("", section.title) || screen.name;
             return (
               <section key={section.id} aria-label={title} className="space-y-2">
@@ -280,21 +299,37 @@ export function WizardSummary({
                     {t("automation.edit")}
                   </Button>
                 </div>
-                <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-                  {shown.map((field) => (
-                    <div key={field.apiName} className="flex gap-3 text-md">
-                      <dt className="w-40 shrink-0 text-text-muted">{label(field)}</dt>
-                      <dd className="min-w-0 text-text">
-                        <FieldValueView
-                          field={field}
-                          value={values[field.apiName] ?? null}
-                          ownerNames={ownerNames}
-                          format={format}
-                        />
-                      </dd>
+                {single.length > 0 && (
+                  <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+                    {single.map((field) => (
+                      <div key={field.apiName} className="flex gap-3 text-md">
+                        <dt className="w-40 shrink-0 text-text-muted">{label(field)}</dt>
+                        <dd className="min-w-0 text-text">
+                          <FieldValueView
+                            field={field}
+                            value={values[field.apiName] ?? null}
+                            ownerNames={ownerNames}
+                            format={format}
+                          />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {shown
+                  .filter((field) => field.subform)
+                  .map((field) => (
+                    <div key={field.apiName} className="space-y-1 text-md">
+                      <h4 className="text-text-muted">{label(field)}</h4>
+                      <SubformTable
+                        field={field}
+                        title={label(field)}
+                        value={summaryRows(field, values[field.apiName] ?? null, format.timeZone)}
+                        ownerNames={ownerNames}
+                        format={format}
+                      />
                     </div>
                   ))}
-                </dl>
               </section>
             );
           }),

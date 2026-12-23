@@ -55,6 +55,7 @@ import {
 import type { WizardUse } from "@/server/wizards";
 import { formatFieldValue } from "../field-format";
 import { RecordFilesProvider } from "../files/record-files-context";
+import { hasUploads } from "../files/uploading";
 import {
   cloneLineItems,
   headerFromValues,
@@ -234,6 +235,7 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
     <RecordFilesProvider
       module={props.config.module}
       recordId={props.cloneSourceId ?? props.recordId}
+      draftId={draft?.id}
     >
       <LoadedRecordForm
         key={wizard ? `${formKey}:${wizard.id}:${draft?.id ?? ""}` : formKey}
@@ -848,6 +850,14 @@ function LoadedRecordForm({
   const isCarried = (name: string) =>
     config.createPrefill?.[name] !== undefined && wizard?.asked.has(name) === false;
 
+  /** Leaving a screen, or keeping it as it is, would lose a file that is still on its way. */
+  function waitsForUpload(): boolean {
+    const field = fields.find((one) => hasUploads(one, values[one.apiName]));
+    if (field)
+      setBannerMessage(validationTexts.uploading(labelsByField.get(field.apiName) ?? field.label));
+    return field !== undefined;
+  }
+
   /** A button of the wizard: the next screen, the summary, or the save. */
   async function pressWizardButton(button: WizardButton) {
     if (!wizard || writeInFlight.current) return;
@@ -915,7 +925,7 @@ function LoadedRecordForm({
   }
 
   async function saveDraft() {
-    if (!wizard || writeInFlight.current) return;
+    if (!wizard || writeInFlight.current || waitsForUpload()) return;
     writeInFlight.current = true;
     setWizardBusy(true);
     setBannerMessage(null);
@@ -1518,6 +1528,7 @@ function LoadedRecordForm({
               form={wizard}
               disabled={saving}
               onOpen={(id) => {
+                if (waitsForUpload()) return;
                 setConfirming(null);
                 wizard.goTo(id);
               }}
@@ -1555,7 +1566,7 @@ function LoadedRecordForm({
               disabled={saving}
               onBack={() => {
                 if (confirming) setConfirming(null);
-                else wizard.goTo(wizard.path[wizard.index - 1]?.id ?? "");
+                else if (!waitsForUpload()) wizard.goTo(wizard.path[wizard.index - 1]?.id ?? "");
               }}
               onPress={(button) => void pressWizardButton(button)}
             />

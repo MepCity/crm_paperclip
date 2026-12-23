@@ -25,6 +25,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { useOffered } from "@/lib/made-modules-context";
 import { REPORT_MODULES } from "@/modules/reports/report-actions";
 import { AnomalyFields } from "./anomaly-fields";
 import {
@@ -233,7 +234,7 @@ export function ComponentDialog({
   isNew,
   fromReport = false,
   reports,
-  modules = REPORT_MODULES,
+  modules: readable = REPORT_MODULES,
   people,
   roles,
   actions,
@@ -256,6 +257,9 @@ export function ComponentDialog({
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
   const titleId = useId();
+  const modules = readable.filter(
+    useOffered([initial.module, initial.ratio?.module, ...initial.rows.map((row) => row.module)]),
+  );
   const [draft, setDraft] = useState(initial);
   const [limit, setLimit] = useState<DecimalValue>(initial.limit);
   const [target, setTarget] = useState<DecimalValue>(initial.target);

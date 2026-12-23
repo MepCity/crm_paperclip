@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+import {
+  addTestFields,
+  fieldBase,
+  fieldOptions,
+  type NewField,
+} from "@crm/core/customization/test-fields";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import {
   newButton,
@@ -23,6 +29,9 @@ vi.mock("@/lib/api/client/fetch", async (original) => ({
   apiFetch,
 }));
 
+const { uploadFile } = vi.hoisted(() => ({ uploadFile: vi.fn() }));
+vi.mock("@/lib/api/client/upload", () => ({ uploadFile }));
+
 beforeEach(() => apiFetch.mockResolvedValue({ data: { id: "900" } }));
 afterEach(() => {
   cleanup();
@@ -42,7 +51,12 @@ function definition(change: (screens: WizardScreen[]) => void = () => {}): Wizar
 }
 
 let organization = 0;
-async function open(wizard: WizardDefinition, more: Partial<WizardUse> = {}, recordId?: string) {
+async function open(
+  wizard: WizardDefinition,
+  more: Partial<WizardUse> = {},
+  recordId?: string,
+  fields: readonly NewField[] = [],
+) {
   const ctx = {
     orgId: `wizard-form-${++organization}`,
     orgSlug: "wizards",
@@ -51,6 +65,7 @@ async function open(wizard: WizardDefinition, more: Partial<WizardUse> = {}, rec
     role: "admin" as const,
   };
   const fixture = createFixtureRecordService(ctx, { listMemberIds: async () => [ctx.userId] });
+  await addTestFields(ctx, "Leads", fields);
   const record = recordId
     ? await fixture.create("Leads", { Last_Name: "Stored", Company: "Old" })
     : null;
@@ -258,4 +273,132 @@ test("asks before another form throws entries away", async () => {
   });
   expect(visited).toHaveLength(1);
   expect(await screen.findByRole("alertdialog")).toBeDefined();
+});
+
+const custom = (apiName: string, dataType: string, more: object) =>
+  ({
+    ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true },
+    ...{ apiName, label: apiName, dataType, ...more },
+  }) as NewField;
+const lists = [
+  custom("Papers", "fileupload", { upload: { maxFiles: 2 } }),
+  custom("Partners", "multiselectlookup", {
+    lookup: { module: "Accounts" },
+    relatedLabel: "Partner of",
+  }),
+  custom("Visits", "subform", {
+    subform: {
+      ...{ type: "standard", maxRows: 5, reorder: true },
+      columns: [
+        { apiName: "Topic", label: "Topic", dataType: "text" },
+        { apiName: "Hours", label: "Hours", dataType: "integer" },
+        {
+          ...{ apiName: "Twice", label: "Twice", dataType: "double" },
+          formula: { expression: `\${Hours} * 2`, blank: "empty" },
+        },
+        { apiName: "Receipt", label: "Receipt", dataType: "fileupload", upload: { maxFiles: 1 } },
+      ],
+    },
+  }),
+  custom("Plan", "subform", {
+    subform: {
+      ...{ type: "fixed", maxRows: 2, reorder: false },
+      columns: [
+        {
+          ...{ apiName: "Quarter", label: "Quarter", dataType: "picklist", given: true },
+          picklist: fieldOptions("Q1", "Q2"),
+        },
+        { apiName: "Target", label: "Target", dataType: "integer" },
+      ],
+      rows: [
+        { id: "r1", values: { Quarter: "Q1" } },
+        { id: "r2", values: { Quarter: "Q2" } },
+      ],
+    },
+  }),
+];
+const pdf = (id: string) => ({ id, name: `${id}.pdf`, size: 9, type: "application/pdf" });
+const withLists = (change: (screens: WizardScreen[]) => void = () => {}) =>
+  definition((screens) => {
+    screens[1]?.sections.push(newSection("Lists", ["Papers", "Partners", "Visits", "Plan"]));
+    change(screens);
+  });
+
+test("a draft brings rows, links and files back, and the summary shows them", async () => {
+  const wizard = withLists((screens) => {
+    for (const { buttons } of screens)
+      for (const button of buttons) if (button.save) button.summary = "always";
+  });
+  const values = {
+    ...{ Last_Name: "Lovelace", Company: "Engines", Papers: [pdf("offer")] },
+    Partners: [{ module: "Accounts", id: "1", name: "Acme" }],
+    Visits: [{ id: "v1", Topic: "Kick-off", Hours: 3, Receipt: [pdf("taxi")] }],
+    Plan: [{ id: "r2", Target: 40 }],
+  };
+  await open(
+    wizard,
+    { draft: { id: "d1", screenId: wizard.screens[1]?.id ?? "", values } },
+    undefined,
+    lists,
+  );
+  // The draft holds one row of the fixed list; the form still asks for both.
+  const plan = within(screen.getByRole("table", { name: "Plan" }));
+  for (const text of ["Q1 label", "Q2 label"]) expect(plan.getByText(text)).toBeDefined();
+  press("Store");
+  expect(await screen.findByText("Check your answers")).toBeDefined();
+  const visits = within(screen.getByRole("table", { name: "Visits" }));
+  for (const text of ["Kick-off", "3", "6", "taxi.pdf"])
+    expect(visits.getByText(text)).toBeDefined();
+  expect(screen.getByText("Acme")).toBeDefined();
+  expect(screen.getByText("offer.pdf")).toBeDefined();
+  expect(document.body.textContent).not.toContain("[object Object]");
+  press("Store");
+  await waitFor(() => expect(requests()).toHaveLength(1));
+  expect(sent()[2].body).toMatchObject({
+    values: { Visits: [{ id: "v1", Topic: "Kick-off" }], Plan: [{ id: "r2", Target: 40 }] },
+  });
+});
+
+test("a required list holds the next step back", async () => {
+  const wizard = definition((screens) => {
+    screens[0]?.sections.push(newSection("Lists", ["Papers", "Partners", "Visits"]));
+    screens[0]?.rules.push({
+      ...newRule(),
+      criteria: {
+        rows: [{ field: "Company", comparator: "equal", value: "Engines" }],
+        pattern: "1",
+      },
+      requireFields: ["Papers", "Partners", "Visits"],
+    });
+  });
+  await open(wizard, {}, undefined, lists);
+  type("Last_Name", "Lovelace");
+  type("Company", "Engines");
+  press("Go on");
+  for (const name of ["Papers", "Partners", "Visits"])
+    expect(await screen.findByText(`${name} cannot be empty.`)).toBeDefined();
+  expect(row("Description")).toBeNull();
+});
+
+test("neither going back nor a draft loses a file that is still on its way", async () => {
+  let finish = (_: unknown) => {};
+  uploadFile.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+  await open(withLists(), {}, undefined, lists);
+  type("Last_Name", "Lovelace");
+  type("Company", "Engines");
+  press("Go on");
+  fireEvent.change(document.querySelector('[data-files-picker="Papers"]') as HTMLInputElement, {
+    target: { files: [new File(["x"], "offer.pdf", { type: "application/pdf" })] },
+  });
+  const wait = "Wait until the files of Papers are uploaded.";
+  press("Save as draft");
+  expect(await screen.findByText(wait)).toBeDefined();
+  press("Back");
+  expect(row("Description")).not.toBeNull();
+  expect(requests()).toHaveLength(0);
+  finish({ data: [pdf("offer")] });
+  expect(await screen.findByRole("button", { name: "Download offer.pdf" })).toBeDefined();
+  press("Save as draft");
+  await waitFor(() => expect(requests()).toHaveLength(1));
+  expect(sent()[2].body).toMatchObject({ values: { Papers: [pdf("offer")] } });
 });

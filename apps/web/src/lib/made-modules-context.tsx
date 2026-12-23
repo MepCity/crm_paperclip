@@ -39,6 +39,13 @@ export const useCustomLookups = () => useContext(CustomLookupsContext);
 /** Hidden ones included: what a hidden module holds can still be configured and read. */
 export const useMadeModules = () => useContext(MadeModulesContext);
 
+/** Whether a picker offers a module: not a hidden one, unless `used` already names it. */
+export function useOffered(used: readonly (string | undefined)[] = []) {
+  const made = useMadeModules();
+  return (module: string) =>
+    used.includes(module) || !made.some(({ apiName, hidden }) => hidden && apiName === module);
+}
+
 /** API names of the made modules a menu or picker offers: not hidden, and open to the reader. */
 export function useShownMadeModules(): readonly MadeModuleName[] {
   const made = useMadeModules();

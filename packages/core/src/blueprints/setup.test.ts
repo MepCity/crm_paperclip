@@ -251,6 +251,24 @@ describe("stages of deals", () => {
     expect(await inside(blueprint.id)).toBe(0);
   });
 
+  it("start the process of the pipeline they move to", async () => {
+    const { pipelines: all } = await add("Renewals", [...definition.states.map((s) => s.value)]);
+    await publish({ pipeline: "Standard" });
+    const { blueprint } = await publish({ name: "Renewal process", pipeline: "Renewals" });
+    const { id } = await deal();
+    await testRecords(ctx).update("Deals", id, { Pipeline: "Renewals" });
+    expect(await inside(blueprint.id)).toBe(1);
+    // The same when their own pipeline is deleted with its process.
+    const old = await add("Old", ["Qualification", "Needs Analysis", "Closed Won"]);
+    await publish({ name: "Old process", pipeline: "Old" });
+    await deal({ Pipeline: "Old" });
+    await pipelines().remove(old.revision, old.pipelines[2]?.id as string, {
+      to: all[1]?.id,
+      stages: { Qualification: "Qualification" },
+    });
+    expect(await inside(blueprint.id)).toBe(2);
+  });
+
   it("belong to one pipeline and its stages, which cannot go while a process uses them", async () => {
     const settings = await add("Renewals", ["Qualification", "Needs Analysis"]);
     const renewals = settings.pipelines[1];

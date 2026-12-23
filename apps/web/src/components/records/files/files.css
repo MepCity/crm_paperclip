@@ -36,6 +36,10 @@
   gap: var(--space-1);
   max-width: 100%;
 }
+.record-files > .record-files__name:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
 .record-files__item button:disabled {
   opacity: 0.3;
 }

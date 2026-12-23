@@ -16,6 +16,8 @@ export const AUDIT_AREAS = [
   "validation_rules",
   "layout_rules",
   "canvas",
+  "web_tabs",
+  "kiosks",
   "translations",
   "map_dependency",
   "pipelines",
@@ -60,6 +62,8 @@ export const AUDIT_ACTIONS = [
   "note_added",
   "attachment_added",
   "attachment_deleted",
+  "password_link_created",
+  "password_reset",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

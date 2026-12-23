@@ -33,7 +33,7 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 ### 2.1 Auth / platform (4 route handlers)
 | Entry point | Op | Guard | Core call |
 |---|---|---|---|
-| `apps/web/src/app/api/auth/[...all]/route.ts` GET, POST | sign-in/up, session, password reset | none (this *is* auth); origin check on non-GET; attempts limited; no answer tells whether an account exists | `handleAuthRequest` |
+| `apps/web/src/app/api/auth/[...all]/route.ts` GET, POST | sign-in/up, session, password reset | none (this *is* auth); origin check on non-GET; attempts limited; no answer tells whether an account exists; links handed over by an administrator are checked again (`docs/security/password-reset.md`) | `handleAuthRequest` |
 | `apps/web/src/app/api/health/route.ts` GET | health | none | `checkHealth` |
 | `apps/web/src/app/api/personal-settings/language/route.ts` GET, PUT | personal setting | session only (no org) | `persistLanguage` |
 | `apps/web/src/app/crm/v9/users/route.ts` GET | list members (user lookup) | S | `listMembers` |
@@ -121,7 +121,7 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `apps/web/src/components/auth/language-action.ts` `chooseLanguageAction` | language cookie of signed-out pages | none; accepts only the two languages and reads or writes no account |
 | `apps/web/src/app/orgs/new/actions.ts` `createOrganizationAction` | create org | session only |
 | `apps/web/src/app/invite/[token]/actions.ts` `acceptInvitationAction` | accept invitation | session only + token |
-| `.../settings/members/actions.ts` `changeMemberRoleAction`, `removeMemberAction`, `createInvitationAction`, `revokeInvitationAction` | member admin | S + **A** (core) |
+| `.../settings/members/actions.ts` `changeMemberRoleAction`, `removeMemberAction`, `createInvitationAction`, `revokeInvitationAction`, `createPasswordResetLinkAction` | member admin | S + **A** (core) |
 | `.../settings/recycle-bin/actions.ts` `listRecycleBinAction`, `mutateRecycleBinAction` | bin list / restore / purge / empty | S only |
 | `.../tags/actions.ts` `readRecordTagsAction`, `saveRecordTagsAction`, `removeRecordTagAction`, `readTagCatalogueAction`, `mutateTagCatalogueAction` | tags | S only (comment at :98 notes "no administrator-only grant is inferred") |
 | `apps/web/src/lib/dashboards/actions.ts` `runDashboard`, `exportDashboard`, `previewComponents`, `dashboardFields`, `saveDashboard`, `deleteDashboard`, `cloneDashboard`, `favoriteDashboard`, `setDefaultDashboard` | dashboards | S + `features.analytics` view, export or manage; stored dashboards also by owner and sharing; numbers through the access-wrapped record service of the person who looks |
