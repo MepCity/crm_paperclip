@@ -18,6 +18,7 @@ import {
   recordConsent,
   recordsOfPerson,
   saveComplianceSettings,
+  saveHealthSettings,
   setBasis,
   setStopped,
 } from "@crm/core/compliance";
@@ -26,6 +27,8 @@ import type {
   ComplianceInput,
   ComplianceSettings,
   ConsentInput,
+  HealthInput,
+  HealthSettings,
   RequestType,
 } from "@crm/core/compliance/model";
 import type { FieldDefinition, RecordData } from "@crm/core/records";
@@ -49,6 +52,26 @@ export async function saveSettings(
   return answered(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageCompliance" });
     const { settings, before } = await saveComplianceSettings(ctx, input, revision);
+    await audited(
+      ctx,
+      settings.enabled === before.enabled
+        ? "updated"
+        : settings.enabled
+          ? "activated"
+          : "deactivated",
+    );
+    return settings;
+  });
+}
+
+export async function saveHealth(
+  orgSlug: string,
+  input: HealthInput,
+  revision: number,
+): Promise<Result<HealthSettings>> {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageCompliance" });
+    const { settings, before } = await saveHealthSettings(ctx, input, revision);
     await audited(
       ctx,
       settings.enabled === before.enabled
