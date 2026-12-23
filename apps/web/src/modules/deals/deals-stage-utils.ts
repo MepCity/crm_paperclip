@@ -1,5 +1,6 @@
 import { ValidationError } from "@crm/core/errors";
 import type { FieldDefinition, ModuleMetadata, RecordData, RecordInput } from "@crm/core/records";
+import { offeredField } from "@crm/core/records/field-dependencies";
 import type { StageBarStage, StageKind } from "@/components/records/detail/stage-bar";
 import { StageChangeSubmitError } from "@/components/records/detail/stage-bar";
 import type { StageChangeFormValues } from "@/components/records/detail/stage-bar/types";
@@ -12,6 +13,27 @@ function stageKind(category: string | undefined): StageKind {
 
 export function stageFieldDefinition(module: ModuleMetadata): FieldDefinition | undefined {
   return module.fields.find((field) => field.apiName === "Stage");
+}
+
+/**
+ * The module as this deal sees it: the stages of its pipeline and the reasons that go with its
+ * values. A stage from outside the pipeline that the deal is still in stays visible.
+ */
+export function moduleForDeal(module: ModuleMetadata, record: RecordData): ModuleMetadata {
+  const { fieldDependencies } = module;
+  if (!fieldDependencies?.length) return module;
+  return {
+    ...module,
+    fields: module.fields.map((field) => {
+      const offered = offeredField(fieldDependencies, field, record.fields);
+      const current =
+        field.apiName === "Stage" &&
+        !offered.picklist?.some(({ storedValue }) => storedValue === record.fields.Stage)
+          ? field.picklist?.find(({ storedValue }) => storedValue === record.fields.Stage)
+          : undefined;
+      return current ? { ...offered, picklist: [current, ...(offered.picklist ?? [])] } : offered;
+    }),
+  };
 }
 
 export function buildStageBarStages(module: ModuleMetadata): StageBarStage[] {

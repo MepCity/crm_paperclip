@@ -15,6 +15,8 @@ import {
   type ModuleMetadata,
   type RecordData,
 } from "@crm/core/records";
+import { offeredOptions } from "@crm/core/records/field-dependencies";
+import { PIPELINE_FIELD, pipelinesOf } from "@crm/core/records/pipelines";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -28,6 +30,7 @@ import {
   type RecordBoardProps,
 } from "@/components/records/board/record-board";
 import { useBoardCards } from "@/components/records/board/use-board-cards";
+import { controlClass } from "@/components/records/criteria/control-class";
 import {
   type StageBarStage,
   StageChangeDialog,
@@ -37,6 +40,7 @@ import {
 import { formatFieldValue } from "@/components/records/field-format";
 import type { ModuleListBoardProps } from "@/components/records/list/module-list-screen";
 import { toast } from "@/components/ui/toast";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { recordAllows, useModulePermission } from "@/lib/access";
 import { invalidateModuleLists, useRecordSummary } from "@/lib/api/client/hooks";
 import { useClientRecordService } from "@/lib/api/client/provider";
@@ -44,6 +48,8 @@ import { summarizeQueriesPrefix } from "@/lib/api/client/query-keys";
 import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
+import { usePreference } from "@/lib/preferences";
+import { combineCriteriaAnd } from "@/lib/records/filter-criteria";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import {
   amountCurrencyCode,
@@ -291,7 +297,7 @@ function StageBoard({
   orgSlug,
   ownerNames,
   viewId,
-  filters,
+  filters: listFilters,
   search,
   sort,
   perPage,
@@ -301,13 +307,39 @@ function StageBoard({
 }: ModuleListBoardProps & { view: KanbanView | undefined }) {
   const orgFormat = useFormat();
   const t = useCrmTranslate();
+  const ui = useUiTranslations();
   const router = useRouter();
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   const [pendingMove, setPendingMove] = useState<PendingMoveState | null>(null);
 
   const stageField = metadata.fields.find((f) => f.apiName === "Stage");
-  const stageOptions = useMemo(() => stageField?.picklist ?? [], [stageField]);
+  const pipelines = useMemo(() => pipelinesOf(metadata), [metadata]);
+  const [chosen, setChosen] = usePreference("deals.board.pipeline", "");
+  const pipeline =
+    pipelines.find(({ value }) => value === chosen) ??
+    pipelines.find(({ isDefault }) => isDefault) ??
+    pipelines[0];
+  const pipelineName = pipeline?.value;
+  const stageOptions = useMemo(
+    () =>
+      (stageField &&
+        offeredOptions(metadata.fieldDependencies, stageField, {
+          [PIPELINE_FIELD]: pipelineName,
+        })) ??
+      [],
+    [metadata.fieldDependencies, pipelineName, stageField],
+  );
+  const filters = useMemo(
+    () =>
+      pipelineName === undefined
+        ? listFilters
+        : combineCriteriaAnd([
+            listFilters,
+            { field: PIPELINE_FIELD, comparator: "equal", value: pipelineName },
+          ]),
+    [listFilters, pipelineName],
+  );
 
   const stageDisplayMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -437,11 +469,11 @@ function StageBoard({
     (stageKey: string) => {
       writeRecordCreatePrefill(orgSlug, {
         module: "Deals",
-        fields: { Stage: stageKey },
+        fields: { ...(pipelineName ? { [PIPELINE_FIELD]: pipelineName } : {}), Stage: stageKey },
       });
       router.push(`${moduleCreatePath(orgSlug, "Deals")}?Stage=${encodeURIComponent(stageKey)}`);
     },
-    [orgSlug, router],
+    [orgSlug, pipelineName, router],
   );
 
   const handleMove = useCallback(
@@ -550,6 +582,22 @@ function StageBoard({
 
   return (
     <>
+      {pipelines.length ? (
+        <label className="mb-2 flex items-center gap-2 text-sm text-text">
+          {ui("settings.pipelines.choose")}
+          <select
+            className={controlClass}
+            value={pipelineName}
+            onChange={(event) => setChosen(event.target.value)}
+          >
+            {pipelines.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <RecordBoard
         columns={columns}
         createLabel="Create Deal"

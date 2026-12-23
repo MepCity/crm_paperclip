@@ -110,6 +110,7 @@ export type ModulePage =
   | "layout-rules"
   | "validation-rules"
   | "fields"
+  | "map-dependency"
   | "preferences"
   | "custom-link"
   | "buttons";
@@ -121,7 +122,7 @@ export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
   { name: "Validation Rules", page: "validation-rules" },
   { name: "Fields", page: "fields" },
   { name: "Record Locking Configuration" },
-  { name: "Map Dependency Fields" },
+  { name: "Map Dependency Fields", page: "map-dependency" },
   { name: "Links", page: "custom-link" },
   { name: "Buttons", page: "buttons" },
   { name: "Summary" },

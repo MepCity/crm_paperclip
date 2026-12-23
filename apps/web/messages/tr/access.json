@@ -400,6 +400,8 @@
       "layout_rules": "Düzen Kuralları",
       "custom_links": "Bağlantılar",
       "custom_buttons": "Düğmeler",
+      "map_dependency": "İlişkili Alanları Tanımlama",
+      "pipelines": "İşlem Hatları",
       "tags": "Etiketler",
       "email_templates": "E-posta Şablonları",
       "webforms": "Web Formları",

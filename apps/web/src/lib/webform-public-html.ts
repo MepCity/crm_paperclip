@@ -401,6 +401,57 @@ export function renderWebformHtml(input: WebformPageInput): string {
         })();
       </script>`;
 
+  // Lists whose options follow another list of this form.
+  const asked = new Set(
+    input.fields.filter((field) => !field.hidden).map((field) => field.fieldApiName),
+  );
+  const mappings = input.eligibleFields.flatMap((field) =>
+    field.dependsOn && asked.has(field.apiName) && asked.has(field.dependsOn.parent)
+      ? [{ child: field.apiName, parent: field.dependsOn.parent, values: field.dependsOn.values }]
+      : [],
+  );
+  const mappingScriptHtml = mappings.length
+    ? `
+      <script>
+        (function() {
+          var form = document.getElementById("mep-webform");
+          if (!form) return;
+          var mappings = ${JSON.stringify(mappings).replace(/</g, "\\u003c")};
+          mappings.forEach(function(mapping) {
+            var parent = form.elements.namedItem(mapping.parent);
+            var child = form.elements.namedItem(mapping.child);
+            if (!parent || !child || !child.options) return;
+            var all = Array.prototype.slice.call(child.options);
+            var follow = function() {
+              var key = parent.value || "-None-";
+              var mapped = Object.prototype.hasOwnProperty.call(mapping.values, key)
+                ? mapping.values[key]
+                : [];
+              var before = child.value;
+              all.forEach(function(option) {
+                var fits =
+                  !mapped.length ||
+                  option.value === "" ||
+                  option.value === "-None-" ||
+                  mapped.indexOf(option.value) !== -1;
+                if (fits) child.appendChild(option);
+                else {
+                  option.selected = false;
+                  if (option.parentNode) child.removeChild(option);
+                }
+              });
+              if (child.value !== before) {
+                if (!child.multiple) child.selectedIndex = 0;
+                child.dispatchEvent(new Event("change"));
+              }
+            };
+            parent.addEventListener("change", follow);
+            follow();
+          });
+        })();
+      </script>`
+    : "";
+
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
@@ -429,7 +480,7 @@ export function renderWebformHtml(input: WebformPageInput): string {
       <button type="submit" class="submit-btn">${escapeHtml(submitBtnLabel)}</button>
     </form>
   </div>
-  ${validationScriptHtml}
+  ${validationScriptHtml}${mappingScriptHtml}
 </body>
 </html>`;
 }

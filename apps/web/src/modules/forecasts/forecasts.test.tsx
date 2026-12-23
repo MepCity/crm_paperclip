@@ -94,7 +94,7 @@ const list = (props: Partial<ComponentProps<typeof ForecastsScreen>> = {}) => (
   <ForecastsScreen
     orgSlug="demo"
     settings={settings}
-    stages={[{ value: "Qualification", category: "pipeline" }]}
+    stages={[{ value: "Qualification", label: "Qualification", category: "pipeline" }]}
     fiscal={{ settings: { kind: "standard", startMonth: 1, yearName: "start" }, updatedBy: null }}
     lines={[line]}
     years={[2026]}

@@ -10,6 +10,7 @@ import type {
   RecordId,
   RecordInput,
 } from "@crm/core/records";
+import { offeredField } from "@crm/core/records/field-dependencies";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
@@ -620,6 +621,7 @@ export function RecordDetailScreen({
               const targetDef = resolveModuleScreenByApiName(targetModule);
               return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
             }}
+            offered={(field) => offeredField(module.fieldDependencies, field, displayRecord.fields)}
             save={persistRecord}
             module={moduleApiName}
             recordId={recordId}

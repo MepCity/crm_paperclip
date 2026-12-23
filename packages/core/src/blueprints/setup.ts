@@ -5,12 +5,14 @@ import { criteriaTree } from "../automation/model";
 import { finish, parse } from "../automation/validate";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import type { FieldDefinition } from "../records/contract";
+import { offeredField } from "../records/field-dependencies";
 import type { FixtureRecordService } from "../records/fixture";
 import { bundleOf } from "../records/fixture/made/store";
 import { validateCriteria } from "../records/fixture/query";
 import type { FixtureStore } from "../records/fixture/store";
 import type { RecordHistoryEvent } from "../records/history";
 import { baselineLayoutId } from "../records/metadata";
+import { PIPELINE_FIELD } from "../records/pipelines";
 import type { OrgContext } from "../tenancy/types";
 import {
   BLUEPRINT_LIMITS,
@@ -79,6 +81,20 @@ export class BlueprintSetup {
 
   private async fields(ctx: OrgContext, module: string): Promise<FieldMap> {
     return fieldMap((await this.options.records(ctx).getModule(module)).fields);
+  }
+
+  /** The fields as the blueprint uses them: its stages are those of its pipeline. */
+  private async processFields(ctx: OrgContext, blueprint: StoredBlueprint): Promise<FieldMap> {
+    const { fields, fieldDependencies } = await this.options
+      .records(ctx)
+      .getModule(blueprint.module);
+    if (blueprint.pipeline === undefined) return fieldMap(fields);
+    const values = { [PIPELINE_FIELD]: blueprint.pipeline };
+    return fieldMap(
+      fields.map((field) =>
+        field.apiName === blueprint.field ? offeredField(fieldDependencies, field, values) : field,
+      ),
+    );
   }
 
   private found(store: FixtureStore, id: string): StoredBlueprint {
@@ -193,10 +209,20 @@ export class BlueprintSetup {
     const store = await this.open(ctx);
     const module = String((input as { module?: unknown } | null)?.module ?? "");
     const fields = await this.fields(ctx, module).catch(() => null);
-    const { criteria, continuous, ...head } = parseNewBlueprint(
+    const { criteria, continuous, pipeline, ...head } = parseNewBlueprint(
       input,
       fields ? [...fields.values()] : [],
     );
+    const pipelines = module === "Deals" ? fields?.get(PIPELINE_FIELD) : undefined;
+    const ofPipeline =
+      pipelines && !pipelines.custom && head.field === "Stage"
+        ? { pipeline: pipeline ?? String(pipelines.defaultValue ?? "") }
+        : {};
+    if (
+      ofPipeline.pipeline !== undefined &&
+      !pipelines?.picklist?.some(({ storedValue }) => storedValue === ofPipeline.pipeline)
+    )
+      throw new ValidationError({ pipeline: ["field"] });
     return store.transact(() => {
       const existing = this.sorted(store, head.module);
       if (existing.length >= BLUEPRINT_LIMITS.perModule)
@@ -212,6 +238,7 @@ export class BlueprintSetup {
       const blueprint: StoredBlueprint = {
         id: randomUUID(),
         ...head,
+        ...ofPipeline,
         layoutId: baselineLayoutId(head.module),
         enabled: false,
         position: Math.max(0, ...existing.map(({ position }) => position)) + 1,
@@ -276,8 +303,9 @@ export class BlueprintSetup {
     const head = parse(headSchema, input.head);
     const definition = parseDefinition(input.definition);
     const store = await this.open(ctx);
-    const { module, field } = this.found(store, id);
-    const fields = await this.fields(ctx, module);
+    const target = this.found(store, id);
+    const { module, field } = target;
+    const fields = await this.processFields(ctx, target);
     assertPublishable(definition, field, [...fields.values()]);
     await this.assertActions(ctx, module, definition);
     let released = 0;
@@ -316,7 +344,7 @@ export class BlueprintSetup {
   ): Promise<{ blueprint: BlueprintRow; released: number }> {
     const store = await this.open(ctx);
     const target = this.found(store, id);
-    const fields = await this.fields(ctx, target.module);
+    const fields = await this.processFields(ctx, target);
     if (enabled) {
       if (!target.published)
         throw new ConflictError(

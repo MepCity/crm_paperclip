@@ -400,6 +400,8 @@
       "layout_rules": "Layout Rules",
       "custom_links": "Links",
       "custom_buttons": "Buttons",
+      "map_dependency": "Map Dependency Fields",
+      "pipelines": "Pipelines",
       "tags": "Tags",
       "email_templates": "Email Templates",
       "webforms": "Webforms",
