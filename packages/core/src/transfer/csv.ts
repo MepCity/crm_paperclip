@@ -207,10 +207,13 @@ function quoteCell(raw: string): string {
   return value;
 }
 
+export function serializeRow(cells: readonly string[]): string {
+  return `${cells.map(quoteCell).join(",")}\r\n`;
+}
+
 export function serializeCsv(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
 ): string {
-  const lines = [headers, ...rows].map((r) => r.map(quoteCell).join(","));
-  return `${lines.join("\r\n")}\r\n`;
+  return [headers, ...rows].map(serializeRow).join("");
 }

@@ -236,8 +236,10 @@ mutation/checkpoint idempotency contract are explicitly deferred until ADR 0002
 maps or describe process memory as durable storage.
 
 Configurable initial budgets are decimal 25 MB per input file, 500 columns and
-5,000 import data rows excluding the header. Export permits 30,000 rows, decimal
-25 MB and at most 500 selected IDs. Exact boundaries pass; one over fails with
+5,000 import data rows excluding the header. Export permits 200,000 rows
+of a view (as in the reference for CSV) and at most 500 selected IDs; the rows are
+written in turns with other requests and the file is kept compressed in memory, the
+oldest files going first once an organization's files pass 256 MB. Exact boundaries pass; one over fails with
 an explicit code and no silent truncation. Input budgets and malformed CSV fail
 preflight before any write; an oversized export has a failed job and no file.
 These are accepted local resource limits, not inferred subscription limits.

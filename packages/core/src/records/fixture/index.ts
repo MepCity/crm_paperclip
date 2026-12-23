@@ -17,6 +17,7 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
+import { turnTaker } from "../../turns";
 import {
   type ChildLevelResolver,
   createRecordAccessChecker,
@@ -56,6 +57,7 @@ import type {
   RecordInput,
   RecordReader,
   RecordService,
+  RecordViewReader,
   RecordWriteOptions,
   RelatedModuleFilter,
   SortSpec,
@@ -529,7 +531,8 @@ export type FixtureRecordService = RecordService &
     >
   > &
   ModuleMetadataReader &
-  RecordReader & {
+  RecordReader &
+  RecordViewReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
     /** The checks of an update that need no record, without writing (approval process setup). */
@@ -577,6 +580,7 @@ const FIXTURE_SERVICE_SHAPE = {
   getView: "call",
   list: "call",
   readAll: "call",
+  openView: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -1439,8 +1443,8 @@ export function createFixtureRecordService(
     orders.set(rows, known.set(key, ordered));
     return ordered;
   };
-  /** Shared between callers: the result and its records are read, never changed. */
-  const matching = async (
+  /** What a list query asks of one stored record, and the record as the reader sees it. */
+  const listReader = async (
     module: string,
     query: Pick<
       ListQuery,
@@ -1455,7 +1459,7 @@ export function createFixtureRecordService(
     applyView = true,
     now = clock(),
     found?: (record: RecordData) => boolean,
-  ): Promise<RecordData[]> => {
+  ): Promise<{ key: string | undefined; read(record: RecordData): RecordData | undefined }> => {
     const bundle = bundleFor(module);
     const acc = await accessFor();
     acc?.assertCriteria(module, query.filters);
@@ -1542,38 +1546,49 @@ export function createFixtureRecordService(
             query.systemFilters,
             query.relatedModules,
           ]);
-    return scanOnce(key, module, now, () => {
-      const storedRows = [...moduleStore(module).records.values()];
-      bundle.orderRows?.(storedRows);
+    const read = (stored: RecordData) => {
       // The search runs before the read projection, which costs far more than the prepared keys.
-      return storedRows
-        .filter((record) => !acc || acc.visible(module, record.fields))
-        .filter((record) => module !== "Notes" || noteParentVisible(record.fields))
-        .filter((record) => module !== "Attachments" || record.fields.$state === "ready")
-        .filter(
-          (record) =>
-            !systemFilters || matchesSystemFilters(module, record, systemFilters, systemEvents),
-        )
-        .filter((record) => (!searched || searched(record)) && (!found || found(record)))
-        .map((record) => resolveRead(module, record, now))
-        .filter(
-          (record) =>
-            ((!systemFilters && !relatedRows) ||
-              options?.canReadRecord?.(module, record.id) !== false) &&
-            (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
-            (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
-            (!relatedRows || relatedRows(record.id)) &&
-            (!campaignMembers || campaignMembers.has(record.id)) &&
-            (!query.activityFilter ||
-              matchesActivityFilter(
-                activities?.get(record.id) ?? [],
-                query.activityFilter,
-                now,
-                timeZone,
-              )),
-        )
-        .map((record) => (acc ? acc.project(module, record) : record));
-    });
+      if (
+        (acc && !acc.visible(module, stored.fields)) ||
+        (module === "Notes" && !noteParentVisible(stored.fields)) ||
+        (module === "Attachments" && stored.fields.$state !== "ready") ||
+        (systemFilters && !matchesSystemFilters(module, stored, systemFilters, systemEvents)) ||
+        (searched && !searched(stored)) ||
+        (found && !found(stored))
+      )
+        return;
+      const record = resolveRead(module, stored, now);
+      if (
+        ((systemFilters || relatedRows) && options?.canReadRecord?.(module, record.id) === false) ||
+        (viewFilter && !matches(record, viewFilter, runtimeCtx, fieldMap)) ||
+        (query.filters && !matches(record, query.filters, runtimeCtx, fieldMap)) ||
+        (relatedRows && !relatedRows(record.id)) ||
+        (campaignMembers && !campaignMembers.has(record.id)) ||
+        (query.activityFilter &&
+          !matchesActivityFilter(
+            activities?.get(record.id) ?? [],
+            query.activityFilter,
+            now,
+            timeZone,
+          ))
+      )
+        return;
+      return acc ? acc.project(module, record) : record;
+    };
+    return { key, read };
+  };
+  const storedInOrder = (module: string) => {
+    const rows = [...moduleStore(module).records.values()];
+    bundleFor(module).orderRows?.(rows);
+    return rows;
+  };
+  /** Shared between callers: the result and its records are read, never changed. */
+  const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> => {
+    const [module, query, applyView = true, now = clock(), found] = input;
+    const { key, read } = await listReader(module, query, applyView, now, found);
+    return scanOnce(key, module, now, () =>
+      storedInOrder(module).flatMap((record) => read(record) ?? []),
+    );
   };
   const validateIds = (ids: readonly string[]) => {
     if (ids.length < 1 || ids.length > 500)
@@ -3048,6 +3063,36 @@ export function createFixtureRecordService(
         moreRecords: start + query.perPage < rows.length,
         sort: applied,
       });
+    },
+    async openView(module, query) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      const bundle = bundleFor(module);
+      const acc = await accessFor();
+      const sort = viewFor(module, query.viewId, acc).sort ?? DEFAULT_LIST_SORT;
+      acc?.assertCriteria(module, undefined, sort);
+      const now = clock();
+      const { read } = await listReader(module, query, true, now);
+      const turn = turnTaker();
+      const rows: RecordData[] = [];
+      for (const record of storedInOrder(module)) {
+        const row = read(record);
+        if (row) rows.push(row);
+        const wait = turn();
+        if (wait) await wait;
+      }
+      const fields = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
+      const ordered = sortRecords(rows, sort, fields);
+      return {
+        total: ordered.length,
+        async *[Symbol.asyncIterator]() {
+          for (const record of ordered) {
+            yield record;
+            const wait = turn();
+            if (wait) await wait;
+          }
+        },
+      };
     },
     async readAll(module, query) {
       assertWebformCanRead();

@@ -12,6 +12,7 @@ import type {
   RecordLinkService,
   RecordReader,
   RecordService,
+  RecordViewReader,
   TagService,
 } from "@crm/core/records";
 import {
@@ -59,7 +60,7 @@ export function recordWriteObserver(
 export function getRecordService(
   ctx: OrgContext,
   { source, ...rules }: { background?: boolean; source?: HistorySource } = {},
-): RecordService & ModuleMetadataReader & RecordReader {
+): RecordService & ModuleMetadataReader & RecordReader & RecordViewReader {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     schema: getCustomizationCoordinator(),

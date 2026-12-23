@@ -622,6 +622,8 @@
     "pickedCount": "{count} / {limit}",
     "format": "Biçim",
     "exportButton": "Dışa Aktar",
+    "exportLimitView": "Tek seferde en çok 200.000 kaydı dışa aktarabilirsiniz.",
+    "exportLimitSelection": "Tek seferde en çok 500 seçili kaydı dışa aktarabilirsiniz. Daha fazlası için bir görünüm seçin.",
     "exportCompleted": "Dışa aktarma tamamlandı",
     "exportDone": "{count} kayıt {file} dosyasına aktarıldı.",
     "download": "İndir",
@@ -672,7 +674,7 @@
       "permission_denied": "Yetki yok",
       "value_cleared": "Değer alana uymadığı için boş bırakıldı",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
-      "export_too_large": "Dışa aktarılacak kayıt çok fazla (sınır 30.000). Görünümü daraltın.",
+      "export_too_large": "Dışa aktarılacak kayıt çok fazla. Bir görünümde en çok 200.000, seçimde en çok 500 kayıt olabilir.",
       "field_not_allowed": "Seçilen alanlardan biri veya birkaçı dışa aktarma için kullanılamıyor.",
       "export_generic": "Dışa aktarma tamamlanamadı. Yeniden deneyin."
     },

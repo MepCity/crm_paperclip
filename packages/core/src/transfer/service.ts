@@ -11,7 +11,7 @@ import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import { CsvError, parseCsv, serializeCsv } from "./csv";
 import { exportFields, exportRecords } from "./export";
-import { createHistory, newest, stored } from "./history";
+import { createHistory, newest, stored, trimExportFiles } from "./history";
 import {
   allView,
   importable,
@@ -38,12 +38,14 @@ export const DEFAULT_TRANSFER_LIMITS: Readonly<TransferLimits> = {
   fileBytes: 25_000_000,
   columns: 500,
   importRows: 5_000,
-  exportRows: 30_000,
-  exportBytes: 25_000_000,
+  /** As in the reference for CSV; it has 50,000 for XLSX, which we do not offer. */
+  exportRows: 200_000,
+  /** A guard only: rows of 5,000 characters on average still fit. */
+  exportBytes: 1_000_000_000,
   selectedIds: 500,
 };
 const copy = <T>(value: T): T => structuredClone(value);
-/** Bounded, synchronous, process-local adapter; deliberately offers no crash recovery. */
+/** Bounded, process-local adapter; deliberately offers no crash recovery. */
 export function createTransferService(deps: TransferDependencies): TransferService {
   const limits = { ...DEFAULT_TRANSFER_LIMITS, ...deps.limits };
   for (const limit of Object.values(limits))
@@ -299,14 +301,16 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           actors: await deps.listActors(ctx),
         });
         await deps.authorize(ctx, request.module, "export");
-        entry.body = result.body;
+        entry.file = result.file;
         job.scope = result.scope;
         job.rowCount = result.rowCount;
       } catch (error) {
         if (!isAppError(error) || error.code !== "export_too_large") throw error;
         entry.job = { ...job, status: "failed", code: "export_too_large" };
       }
-      state(ctx).exports.set(job.id, entry);
+      const { exports } = state(ctx);
+      exports.set(job.id, entry);
+      trimExportFiles(exports);
       return copy(entry.job);
     },
     async listExports(ctx) {
@@ -326,8 +330,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         module: entry.job.module,
         fields: { include: entry.fields },
       });
-      if (entry.body === undefined) throw new NotFoundError();
-      return { fileName: entry.job.fileName, body: entry.body };
+      if (!entry.file) throw new NotFoundError();
+      return { fileName: entry.job.fileName, body: entry.file.stream() };
     },
     async sampleCsv(ctx, module) {
       requireImportModule(module);

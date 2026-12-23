@@ -3,7 +3,8 @@ import type {
   FieldDefinition,
   PicklistOption,
   RecordInput,
-  RecordServiceFactory,
+  RecordService,
+  RecordViewReader,
 } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 
@@ -134,7 +135,10 @@ export interface TransferService {
   undoImport(ctx: OrgContext, id: string): Promise<ImportJob>;
   runExport(ctx: OrgContext, request: ExportRequest): Promise<ExportJob>;
   listExports(ctx: OrgContext): Promise<ExportJob[]>;
-  downloadExport(ctx: OrgContext, id: string): Promise<{ fileName: string; body: string }>;
+  downloadExport(
+    ctx: OrgContext,
+    id: string,
+  ): Promise<{ fileName: string; body: ReadableStream<Uint8Array> }>;
   sampleCsv(ctx: OrgContext, module: TransferModule): Promise<{ fileName: string; body: string }>;
 }
 
@@ -170,7 +174,7 @@ export const englishLocale: TransferLocale = {
   idColumnLabel: (label) => `${label} Id`,
 };
 export interface TransferDependencies {
-  records: RecordServiceFactory;
+  records: (ctx: OrgContext) => RecordService & RecordViewReader;
   /** Must check current membership and module action permission; throws on denial. */
   authorize: (ctx: OrgContext, module: TransferModule, action: TransferAction) => Promise<void>;
   /**

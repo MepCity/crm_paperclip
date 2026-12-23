@@ -622,6 +622,8 @@
     "pickedCount": "{count} of {limit}",
     "format": "Format",
     "exportButton": "Export",
+    "exportLimitView": "You can export up to 200,000 records at a time.",
+    "exportLimitSelection": "You can export up to 500 selected records at a time. To export more, choose a view.",
     "exportCompleted": "Export completed",
     "exportDone": "{count} records exported to {file}.",
     "download": "Download",
@@ -672,7 +674,7 @@
       "permission_denied": "No permission",
       "value_cleared": "Value does not fit the field and was left empty",
       "owner_defaulted": "Owner not found; assigned to the importing user",
-      "export_too_large": "Too many records to export (limit 30,000). Narrow the view.",
+      "export_too_large": "Too many records to export. A view can have up to 200,000 records, a selection up to 500.",
       "field_not_allowed": "One or more selected fields are not available for export.",
       "export_generic": "The export could not be completed. Try again."
     },

@@ -13,8 +13,10 @@ import type {
   ModuleMetadata,
   RecordData,
   RecordService,
+  RecordViewReader,
 } from "../records/contract";
-import { serializeCsv } from "./csv";
+import { serializeCsv, serializeRow } from "./csv";
+import { type ExportFile, exportFileWriter } from "./export-file";
 import { allView, nameFieldOf } from "./import";
 import { exportableFields, isReferenceType, OPTION_SEPARATOR } from "./mapping";
 import {
@@ -62,6 +64,8 @@ function text(value: FieldValue | undefined): string {
   if (typeof value === "object") return "id" in value ? String(value.id) : JSON.stringify(value);
   return String(value);
 }
+const tooManyRows = () => new AppError("export_too_large", "Export exceeds the row budget.");
+
 export interface ExportContext {
   locale?: TransferLocale;
   /** Members of the organization; owner ids are written as names. */
@@ -72,12 +76,12 @@ export interface ExportContext {
   numberFormat?: FormatOptions;
 }
 export async function exportRecords(
-  records: RecordService,
+  records: RecordService & RecordViewReader,
   request: ExportRequest,
   fields: FieldDefinition[],
   limits: TransferLimits,
   context: ExportContext = {},
-): Promise<{ body: string; rowCount: number; scope: string }> {
+): Promise<{ file: ExportFile; rowCount: number; scope: string }> {
   const locale = context.locale ?? englishLocale;
   const actorNames = new Map((context.actors ?? []).map((actor) => [actor.id, actor.name]));
   const modules = new Map<string, ModuleMetadata>();
@@ -169,44 +173,33 @@ export async function exportRecords(
       return isReferenceType(field.dataType) ? [label, locale.idColumnLabel(label)] : [label];
     }),
   ];
-  const lines = [serializeCsv(headers, [])];
-  let bytes = new TextEncoder().encode(lines[0]).byteLength;
+  const rows = view ? await records.openView(request.module, { viewId: view.id }) : undefined;
+  if (rows && rows.total > limits.exportRows) throw tooManyRows();
+  const file = exportFileWriter();
+  const write = (text: string) => {
+    const wait = file.write(text);
+    if (file.bytes > limits.exportBytes)
+      throw new AppError("export_too_large", "Export exceeds the byte budget.");
+    return wait;
+  };
   let rowCount = 0;
-  if (bytes > limits.exportBytes)
-    throw new AppError("export_too_large", "Export exceeds the byte budget.");
-  const append = async (record: Awaited<ReturnType<RecordService["get"]>>) => {
+  const append = async (record: RecordData) => {
     rowCount++;
-    if (rowCount > limits.exportRows)
-      throw new AppError("export_too_large", "Export exceeds the row budget.");
+    if (rowCount > limits.exportRows) throw tooManyRows();
     const values = fields.map((field) => cells(field, record.fields[field.apiName], record));
     const ready = values.every((value) => Array.isArray(value))
       ? values
       : await Promise.all(values);
-    const row = [record.id, ...ready.flat()];
-    // Serialize each complete row, preserving the serializer's newline and quoting rules.
-    const line = serializeCsv(headers, [row]).slice(lines[0]?.length ?? 0);
-    bytes += new TextEncoder().encode(line).byteLength;
-    if (bytes > limits.exportBytes)
-      throw new AppError("export_too_large", "Export exceeds the byte budget.");
-    lines.push(line);
+    const wait = write(serializeRow([record.id, ...ready.flat()]));
+    if (wait) await wait;
   };
-  if (request.ids) {
-    for (const id of new Set(request.ids)) await append(await records.get(request.module, id));
-  } else if (view) {
-    let page = 1;
-    while (true) {
-      const result = await records.list(request.module, {
-        viewId: view.id,
-        page,
-        perPage: 100,
-        fields: fields.map((field) => field.apiName),
-      });
-      for (const record of result.records) await append(record);
-      if (!result.moreRecords) break;
-      if (!result.records.length)
-        throw new AppError("export_too_large", "Export pagination did not advance.");
-      page++;
-    }
+  try {
+    await write(serializeCsv(headers, []));
+    if (rows) for await (const record of rows) await append(record);
+    else for (const id of new Set(request.ids)) await append(await records.get(request.module, id));
+    return { file: await file.finish(), rowCount, scope: view?.name ?? "Selected records" };
+  } catch (error) {
+    file.abort();
+    throw error;
   }
-  return { body: lines.join(""), rowCount, scope: view?.name ?? "Selected records" };
 }

@@ -196,15 +196,27 @@ function safeFileName(name: string): string {
   return cleaned.slice(0, 200);
 }
 
+function withBom(body: string | ReadableStream<Uint8Array>) {
+  if (typeof body === "string") return body.startsWith(BOM) ? body : BOM + body;
+  return body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      start: (out) => out.enqueue(new TextEncoder().encode(BOM)),
+    }),
+  );
+}
+
 /** A CSV attachment: BOM for spreadsheet tools, never sniffed, never cached. */
-export function csvDownload(file: { fileName: string; body: string }): Response {
+export function csvDownload(file: {
+  fileName: string;
+  body: string | ReadableStream<Uint8Array>;
+}): Response {
   const name = safeFileName(file.fileName);
   const ascii = name.replace(/[^\x20-\x7e]/g, "_");
   const encoded = encodeURIComponent(name).replace(
     /['()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return new Response(file.body.startsWith(BOM) ? file.body : BOM + file.body, {
+  return new Response(withBom(file.body), {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

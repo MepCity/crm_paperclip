@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { NotFoundError } from "../errors";
-import { createHistory, HISTORY_TTL, newest, stored, UPLOAD_TTL } from "./history";
+import {
+  createHistory,
+  HISTORY_TTL,
+  newest,
+  type StoredExport,
+  stored,
+  trimExportFiles,
+  UPLOAD_TTL,
+} from "./history";
 
 describe("TTL constants", () => {
   it("uses 30 minutes for uploads and 7 days for history", () => {
@@ -65,5 +73,36 @@ describe("newest", () => {
     const input = [a, b, c];
     newest(input);
     expect(input.map((j) => j.n)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("trimExportFiles", () => {
+  const entries = (...sizes: (number | undefined)[]) =>
+    new Map(
+      sizes.map((storedBytes, index): [string, StoredExport] => [
+        String(index),
+        {
+          job: {} as StoredExport["job"],
+          fields: [],
+          ...(storedBytes === undefined
+            ? {}
+            : { file: { storedBytes, stream: () => new ReadableStream<Uint8Array>() } }),
+        },
+      ]),
+    );
+  const kept = (exports: Map<string, StoredExport>) =>
+    [...exports].filter(([, entry]) => entry.file).map(([id]) => id);
+
+  it("drops the oldest files first and keeps every history line", () => {
+    const exports = entries(5, 5, undefined, 4);
+    trimExportFiles(exports, 9);
+    expect(kept(exports)).toEqual(["1", "3"]);
+    expect(exports.size).toBe(4);
+  });
+
+  it("keeps the newest file even when it alone is over the budget", () => {
+    const exports = entries(1, 20);
+    trimExportFiles(exports, 9);
+    expect(kept(exports)).toEqual(["1"]);
   });
 });
