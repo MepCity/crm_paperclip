@@ -1,4 +1,5 @@
 import type { FieldValue, RecordData } from "../records";
+import { APPOINTMENTS } from "../records/booking";
 import { addZonedDays, instantOfWallTime, wallTimeOf } from "../time-zone";
 
 /**
@@ -7,7 +8,7 @@ import { addZonedDays, instantOfWallTime, wallTimeOf } from "../time-zone";
  *
  * - Tasks: `{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=09:00" }`, or a fixed instant with
  *   `TRIGGER=DATE-TIME:<ISO instant>`. FREQ other than NONE repeats until the task is closed.
- * - Meetings: a list of such alarms with a duration before the start, `TRIGGER=-PT15M`.
+ * - Meetings and appointments: a list of such alarms with a duration before the start, `TRIGGER=-PT15M`.
  * - Calls: a picklist value such as `15 mins`.
  */
 export type ReminderAction = "EMAIL" | "POPUP" | "EMAILANDPOPUP";
@@ -197,7 +198,14 @@ export function activityWallStart(
       ? `${due.slice(0, 10)}T00:00`
       : null;
   }
-  const start = fields[module === "Events" ? "Start_DateTime" : "Call_Start_Time"];
+  const start =
+    fields[
+      module === "Events"
+        ? "Start_DateTime"
+        : module === APPOINTMENTS
+          ? "Appointment_Start_Time"
+          : "Call_Start_Time"
+    ];
   if (typeof start !== "string" || Number.isNaN(Date.parse(start))) return null;
   // An all-day meeting is stored as the UTC midnight of its calendar day.
   return module === "Events" && fields.All_day === true
@@ -277,6 +285,12 @@ export function planReminders(
         for (const [index, alarm] of alarms.entries())
           add(`${audience}-${index}`, parseAlarm(alarm), audience);
     }
+  } else if (module === APPOINTMENTS) {
+    // The owner of an appointment is the member who provides it.
+    const ended = fields.Status === "Completed" || fields.Status === "Cancelled";
+    if (!ended && Array.isArray(fields.Remind_At))
+      for (const [index, alarm] of fields.Remind_At.entries())
+        add(`owner-${index}`, parseAlarm(alarm), "owner");
   } else if (module === "Calls") {
     const minutes = callReminderMinutes(fields.Reminder);
     if (minutes !== null && fields.Outgoing_Call_Status !== "Completed")

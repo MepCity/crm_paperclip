@@ -4,6 +4,7 @@ import { NotFoundError } from "../errors";
 import { type Job, JobExecutionError, type JobHandler, type JobQueue, jobKey } from "../jobs";
 import { NotificationService } from "../notifications";
 import type { RecordData, RecordService } from "../records";
+import { APPOINTMENTS } from "../records/booking";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { ACTIVITY_REMINDER_JOB_KIND } from "./types";
@@ -39,11 +40,13 @@ export const TITLE_FIELDS: Record<string, string> = {
   Tasks: "Subject",
   Events: "Event_Title",
   Calls: "Subject",
+  [APPOINTMENTS]: "Appointment_Name",
 };
 const START_FIELDS: Record<string, string> = {
   Tasks: "Due_Date",
   Events: "Start_DateTime",
   Calls: "Call_Start_Time",
+  [APPOINTMENTS]: "Appointment_Start_Time",
 };
 
 const notifications = new NotificationService();
