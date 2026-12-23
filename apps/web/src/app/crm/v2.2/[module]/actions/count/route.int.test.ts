@@ -40,16 +40,28 @@ describe("POST /crm/v2.2/{module}/actions/count", () => {
     orgB = await createTestOrganization();
   });
 
-  it("returns the view count and ignores the body and unknown query keys", async () => {
+  it("returns the view count and ignores unknown query keys", async () => {
     const expected = await getRecordService(orgA.ctx).count("Leads", { viewId: "all-leads" });
     const response = await countRequest(orgA, {
       query: "?cvid=all-leads&approved=true&fields=Full_Name",
-      body: JSON.stringify({ count: 0, cvid: "missing-view" }),
+      body: JSON.stringify({}),
     });
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("access-control-allow-origin")).toBeNull();
     expect(await response.json()).toEqual({ count: expected });
+  });
+
+  it("refuses a body it would not read instead of counting everything", async () => {
+    const response = await countRequest(orgA, {
+      query: "?cvid=all-leads",
+      body: JSON.stringify({ filter: {}, cvid: "missing-view" }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_DATA",
+      details: { fields: { filter: expect.any(Array), cvid: expect.any(Array) } },
+    });
   });
 
   it("uses the first value when cvid is repeated", async () => {
