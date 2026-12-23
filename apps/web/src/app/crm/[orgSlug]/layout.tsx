@@ -8,6 +8,7 @@ import {
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { PermissionRefresh } from "@/components/shell/permission-refresh";
 import { ModuleNamesProvider } from "@/i18n/client-provider";
 import { renamedModules } from "@/i18n/module-names";
 import { PermissionsProvider } from "@/lib/access";
@@ -50,6 +51,7 @@ export default async function OrganizationLayout({
   const admin = snapshot.profileKind === "administrator";
   return (
     <PermissionsProvider permissions={permissions}>
+      <PermissionRefresh />
       <FormatProvider format={format}>
         <ModuleNamesProvider names={names}>
           <AppShell
