@@ -1,6 +1,23 @@
 import type { ReactNode } from "react";
-import { CenteredCardFrame } from "@/components/centered-card-frame";
+import { APP_NAME } from "@/app-info";
+import { AuthScene, AuthTitle } from "@/components/auth/auth-scene";
 
-export function OnboardingFrame({ title, children }: { title: string; children: ReactNode }) {
-  return <CenteredCardFrame title={title}>{children}</CenteredCardFrame>;
+/** Invitation and first organization: the same frame as sign-in, which leads to them. */
+export function OnboardingFrame({
+  title,
+  tagline,
+  languageChoice = false,
+  children,
+}: {
+  title: string;
+  tagline: string;
+  languageChoice?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <AuthScene name={APP_NAME} tagline={tagline} languageChoice={languageChoice}>
+      <AuthTitle>{title}</AuthTitle>
+      {children}
+    </AuthScene>
+  );
 }

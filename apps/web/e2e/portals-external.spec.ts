@@ -149,8 +149,9 @@ test.describe("External Portal Client Screens (ADR 0019a §6)", () => {
 
     // 7. Successful activation redirects to Portal Home
     await expect(page).toHaveURL(`/portal/${portalSlug}`);
-    await expect(page.locator('[data-testid="portal-home"]')).toBeVisible();
-    await expect(page.getByText("Welcome back, Charlie PortalUser")).toBeVisible();
+    const home = page.locator('[data-testid="portal-home"]');
+    await expect(home).toBeVisible();
+    await expect(home.getByText("Welcome back, Charlie PortalUser")).toBeVisible();
 
     // Verify enabled modules are visible in navigation
     await expect(page.locator('[data-testid="portal-nav-Contacts"]')).toBeVisible();

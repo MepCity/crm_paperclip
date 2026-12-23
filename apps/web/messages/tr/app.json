@@ -29,8 +29,34 @@
     "errors": {
       "invalidCredentials": "Geçersiz e-posta veya parola.",
       "requestFailed": "İstek başarısız oldu. Lütfen yeniden deneyin.",
-      "emailTaken": "Bu e-posta adresiyle bir hesap zaten var.",
-      "network": "Ağ hatası. Lütfen yeniden deneyin."
+      "network": "Ağ hatası. Lütfen yeniden deneyin.",
+      "signUpRefused": "Bu e-posta adresiyle hesap oluşturulamadı. Hesabınız varsa oturum açın, yoksa yöneticinizden davet isteyin.",
+      "tooMany": "Çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin."
+    },
+    "tagline": "Müşteriler, anlaşmalar, teklifler ve takipler tek yerde.",
+    "language": "Dil",
+    "showPassword": "Parolayı göster",
+    "hidePassword": "Parolayı gizle",
+    "capsLock": "Caps Lock açık.",
+    "remember": "Oturumumu 7 gün açık tut",
+    "notRemembered": "Tarayıcıyı kapattığınızda, en geç bir gün sonra oturumunuz kapanır.",
+    "forgotLink": "Parolanızı mı unuttunuz?",
+    "needsScripts": "Devam etmek için tarayıcınızda JavaScript'i açın.",
+    "reset": {
+      "forgotTitle": "Parolamı unuttum",
+      "forgotIntro": "Hesabınızın e-posta adresini girin. Bu adrese ait bir hesap varsa yeni parola seçme bağlantısı göndeririz.",
+      "send": "Bağlantı gönder",
+      "sent": "Bu e-posta bir hesaba aitse bağlantı yolda. Bir kez kullanılabilir ve 1 saat sonra geçersiz olur.",
+      "devPrinted": "Yerel geliştirme: bağlantı postalanmaz, sunucu çıktısına yazılır.",
+      "noMail": "Bu CRM henüz e-posta gönderemiyor, bu yüzden size sıfırlama bağlantısı iletemeyiz. Yöneticinizden yardım isteyin.",
+      "title": "Yeni parola seçin",
+      "intro": "Tüm cihazlarınızdaki oturumlarınız kapatılacak.",
+      "newPassword": "Yeni parola",
+      "save": "Parolayı kaydet",
+      "done": "Parolanız değişti. Yeni parolanızla oturum açın.",
+      "invalid": "Bu bağlantı kullanılmış, süresi dolmuş veya eksik.",
+      "again": "Yeni bağlantı isteyin",
+      "back": "Oturum açmaya dön"
     }
   },
   "notFound": {
