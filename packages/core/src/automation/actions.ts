@@ -24,6 +24,7 @@ import { expandPeople, peopleNames } from "./people";
 import { mergeFields, type RuleRecordsFactory, sameFieldValue } from "./records";
 import type { StoredRun } from "./rows";
 import { shift } from "./time";
+import { isSandbox } from "../tenancy";
 import { BlockedAddressError, type WebhookSender } from "./webhook";
 
 export type StepResult = Pick<RunAction, "state" | "reason" | "detail"> & {
@@ -180,7 +181,7 @@ async function callWebhook(
         WHERE organization_id = ${ctx.orgId}`),
     ).some((row) => row.webhooks_enabled === true),
   );
-  if (!enabled) return { state: "not_sent", reason: "delivery_off", detail: action.url };
+  if (!enabled || (await isSandbox(ctx.orgId))) return { state: "not_sent", reason: "delivery_off", detail: action.url };
   await step.beforeSend();
   try {
     const { status } = await step.webhook({

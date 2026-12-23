@@ -151,6 +151,7 @@ export type ClientPermissions = {
     manageCompliance: boolean;
     manageMotivator: boolean;
     manageTeamspace: boolean;
+    manageSandbox: boolean;
   };
   onlyListSubordinates: boolean;
 };

@@ -18,7 +18,7 @@ import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../re
 import type { FixtureRecordService } from "../records/fixture";
 import { validateInput, validateValueRules } from "../records/fixture/validation";
 import type { TagService } from "../records/tags";
-import { type OrgContext, withOrg } from "../tenancy";
+import { assertNotSandbox, type OrgContext, withOrg } from "../tenancy";
 import { webAddress } from "../web-tabs/model";
 import {
   formFields,
@@ -1042,6 +1042,7 @@ export class KioskRunner {
           "Nothing was sent: an administrator has to allow webhooks in the workflow rules first.",
         ),
       );
+    await assertNotSandbox(ctx.orgId);
     const sent: Record<string, FieldValue> = {};
     for (const ref of action.values) sent[ref] = (await values.refer(ref)).value;
     try {

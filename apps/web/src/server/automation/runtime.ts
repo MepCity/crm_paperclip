@@ -1,20 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { listOrganizationIds, organizationSystemContext } from "@crm/core";
+import { isSandbox, listOrganizationIds, organizationSystemContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import {
+  ACTIVITY_SERIES_JOB_KIND,
   createReminderHandler,
   createSeriesHandler,
   reconcileActivities,
 } from "@crm/core/activity-automation";
-import { createAutomationHandlers } from "@crm/core/automation";
+import { AUTOMATION_RUN_JOB_KIND, createAutomationHandlers } from "@crm/core/automation";
 import {
   type CadenceWorkerDeps,
   createCadenceStepHandler,
   sweepAudienceCustomViews,
   sweepDueEnrollments,
 } from "@crm/core/cadences";
-import { createCircuitHandlers } from "@crm/core/circuits";
-import { createFunctionHandlers } from "@crm/core/functions";
+import { CIRCUIT_JOB_KIND, createCircuitHandlers } from "@crm/core/circuits";
+import { createFunctionHandlers, FUNCTION_RUN_JOB_KIND } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createInMemoryMailRepository } from "@crm/core/mail/repository";
@@ -73,8 +74,28 @@ const cadenceDeps: CadenceWorkerDeps = {
     getAccessSnapshot({ ...ctx, userId, accessVersion: undefined }),
 };
 
+/** Work that follows from what somebody did; all other work runs by the clock. */
+const SANDBOX_JOBS: ReadonlySet<string> = new Set([
+  ACTIVITY_SERIES_JOB_KIND,
+  AUTOMATION_RUN_JOB_KIND,
+  FUNCTION_RUN_JOB_KIND,
+  CIRCUIT_JOB_KIND,
+]);
+/** In a sandbox (ADR 0043) nothing starts by itself: its jobs of that kind end without a run. */
+export const quietInSandbox = (handler: JobHandler): JobHandler =>
+  SANDBOX_JOBS.has(handler.kind)
+    ? handler
+    : {
+        kind: handler.kind,
+        version: handler.version,
+        run: (context) => handler.run(context),
+        ...(handler.onFailed ? { onFailed: handler.onFailed.bind(handler) } : {}),
+        isCurrent: async (context) =>
+          !(await isSandbox(context.job.organizationId)) && handler.isCurrent(context),
+      };
+
 /** What the worker does for each kind of job. */
-export const jobHandlers = (): JobHandler[] => [
+const handlers = (): JobHandler[] => [
   createCadenceStepHandler(cadenceDeps),
   createJourneyActionHandler(journeyDeps),
   createReminderHandler(activityAutomation),
@@ -86,6 +107,7 @@ export const jobHandlers = (): JobHandler[] => [
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
 ];
+export const jobHandlers = (): JobHandler[] => handlers().map(quietInSandbox);
 
 /**
  * Puts due work back on the queue that a crash or an older version left without a job, enrolls new
@@ -93,6 +115,13 @@ export const jobHandlers = (): JobHandler[] => [
  */
 async function reconcile(orgId: string, deep: boolean): Promise<void> {
   const ctx = await organizationSystemContext(orgId);
+  if (await isSandbox(orgId)) {
+    await getAutomation().recover(orgId);
+    await getFunctions().recover(orgId);
+    await getCircuits().engine.recover(orgId);
+    if (deep) await pruneJobs(orgId);
+    return;
+  }
   await sweepDueEnrollments(ctx, { deps: cadenceDeps });
   await sweepDueJourneyActions(ctx, { deps: journeyDeps });
   await sweepAudienceCustomViews(ctx, {

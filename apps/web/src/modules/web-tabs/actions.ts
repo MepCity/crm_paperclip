@@ -55,6 +55,8 @@ export async function deleteWebTab(orgSlug: string, id: string): Promise<ActionS
 export async function askFraming(orgSlug: string, id: string): Promise<Framing> {
   declareActionExempt("memberOnly", "the web tab checks the profile of the reader itself");
   const ctx = await requireOrgContext(orgSlug);
+  // Nothing is asked in the name of a sandbox.
+  if (ctx.sandboxOf) return "unknown";
   try {
     return await siteFraming(await getWebTabs().bareAddress(ctx, id), appOrigin());
   } catch {

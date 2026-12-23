@@ -70,6 +70,8 @@ export {
   listMailSignatures,
   listMemberIds,
   listMembers,
+  assertNotSandbox,
+  isSandbox,
   listOrganizationIds,
   listOrganizationsForUser,
   type MailSignature,

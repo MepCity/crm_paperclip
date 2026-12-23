@@ -12,6 +12,7 @@ export { createFunctionHandlers, FunctionSchedules, functionJobDefinitions } fro
 export {
   type ButtonResult,
   type ButtonRun,
+  FUNCTION_RUN_JOB_KIND,
   type FinishedRun,
   type FunctionChain,
   Functions,

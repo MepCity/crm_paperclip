@@ -94,6 +94,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "google-extensions": "manageIntegrations",
   storage: "dataManagement",
   "admin-tools": "dataManagement",
+  sandbox: "manageSandbox",
 };
 
 /** Pages that no permission of a profile opens to anybody but administrators. */
@@ -101,6 +102,7 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "functions",
   "schedules",
   "data-backup",
+  "copy-customization",
   "remove-sample-data",
   "variables",
   "ui-builder",

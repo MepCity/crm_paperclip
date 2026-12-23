@@ -211,6 +211,8 @@ export function createRecordStoreRepository(db: TenantDatabase) {
       revision: number,
       changes: RecordStoreChanges,
       locked = false,
+      /** Writes to other tables of the organization, stored with this commit or not at all. */
+      also?: (tx: OrgTransaction) => Promise<void>,
     ): Promise<number> {
       const next = revision + 1;
       let applied = false;
@@ -256,6 +258,7 @@ export function createRecordStoreRepository(db: TenantDatabase) {
             );
           }
           await upsert(tx, orgId, next, changes.upserts);
+          await also?.(tx);
           applied = true;
           return next;
         });

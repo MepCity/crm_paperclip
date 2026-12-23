@@ -315,7 +315,6 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     input: CustomizationPatch,
     audit?: Omit<CustomizationAuditEntry, "revision">,
   ): EffectiveModuleDefinition {
-    const baseline = this.baseline(module);
     const previous = this.snapshot(orgId, module);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
       invalid("Invalid expected revision.");
@@ -378,8 +377,42 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         : {}),
       ...(patch.pipelines !== undefined ? { pipelines: patch.pipelines } : {}),
     };
-    const effective = this.withFeatures(orgId, resolveEffectiveModule(baseline, candidate));
-    for (const id of patch.renumber?.fieldIds ?? [])
+    return this.commit(orgId, module, candidate, audit, patch.renumber);
+  }
+
+  /**
+   * Puts a whole definition in place of the module's own, for work that carries definitions from
+   * one organization to another (ADR 0043). Only inside a commit of the storage; every check of an
+   * ordinary publication applies.
+   */
+  replaceDefinition(
+    orgId: string,
+    module: string,
+    definition: Omit<CustomizationSnapshot, "revision" | "baselineVersion">,
+    audit: Omit<CustomizationAuditEntry, "revision">,
+  ): EffectiveModuleDefinition {
+    const { revision, baselineVersion } = this.snapshot(orgId, module);
+    const candidate = { ...definition, baselineVersion, revision: revision + 1 };
+    return this.commit(orgId, module, candidate, audit);
+  }
+
+  /** What the organization has stored for a module; empty before its first change. */
+  definition(orgId: string, module: string): CustomizationSnapshot {
+    return this.snapshot(orgId, module);
+  }
+
+  private commit(
+    orgId: string,
+    module: string,
+    candidate: CustomizationSnapshot,
+    audit?: Omit<CustomizationAuditEntry, "revision">,
+    renumber?: CustomizationPatch["renumber"],
+  ): EffectiveModuleDefinition {
+    const effective = this.withFeatures(
+      orgId,
+      resolveEffectiveModule(this.baseline(module), candidate),
+    );
+    for (const id of renumber?.fieldIds ?? [])
       if (!effective.fields.some((field) => field.id === id && field.autoNumber))
         invalid("Only auto number fields can be numbered again.");
     const before = this.readEffectiveSync(orgId, module);
@@ -411,7 +444,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     );
     this.storage.replace(orgId, next);
     this.organizations.add(orgId);
-    this.storage.published?.(orgId, module, before, effective, patch.renumber);
+    this.storage.published?.(orgId, module, before, effective, renumber);
     return effective;
   }
 

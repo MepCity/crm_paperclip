@@ -150,6 +150,7 @@ const DATA_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.dataManagement", group: "admin", key: "dataManagement" },
   { labelKey: "access.permissions.rows.manageCompliance", group: "admin", key: "manageCompliance" },
   { labelKey: "access.permissions.rows.manageMotivator", group: "admin", key: "manageMotivator" },
+  { labelKey: "access.permissions.rows.manageSandbox", group: "admin", key: "manageSandbox" },
 ];
 
 const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {

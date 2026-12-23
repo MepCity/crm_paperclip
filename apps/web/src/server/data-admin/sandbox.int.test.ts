@@ -1,0 +1,422 @@
+import { removeMember, requireOrgContext } from "@crm/core";
+import { cloneProfile, listProfiles } from "@crm/core/access";
+import { callConnection } from "@crm/core/connections";
+import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
+import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
+import {
+  createSandbox,
+  deleteSandbox,
+  deployChanges,
+  deploymentHistory,
+  listSandboxes,
+  rebuildSandbox,
+  type SandboxInput,
+  sandboxChanges,
+  setSandboxActive,
+} from "@crm/core/sandbox";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { closeDb, createDb, type Database } from "@crm/db";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { getAutomationRules } from "@/lib/automation";
+import { getMadeModules, moduleNameGuard } from "@/lib/made-modules";
+import { getRecordService } from "@/lib/records";
+
+let db: Database;
+beforeAll(async () => {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.username = "crm_app";
+  url.password = "test-runtime";
+  vi.stubEnv("CRM_DATABASE_URL", url.toString());
+  db = createDb(url.toString());
+  tenant = await createTenantDatabase(db.$client, []);
+  const repository = createRecordStoreRepository(tenant);
+  installRecordPersistence(
+    createRecordPersistence({
+      repository: async () => repository,
+      demoRecords: false,
+      firstUser: async (ctx) => ctx.userId,
+    }),
+  );
+});
+afterAll(async () => {
+  installRecordPersistence(undefined);
+  vi.unstubAllEnvs();
+  if (db) await closeDb(db);
+});
+
+const organization = async () => {
+  const { ctx, admin } = await createTestOrganization();
+  return { ctx, headers: admin.headers };
+};
+type Org = Awaited<ReturnType<typeof organization>>;
+const input = (org: Org, more: Partial<SandboxInput> = {}): SandboxInput => ({
+  name: "Trial",
+  description: "",
+  address: "trial",
+  kind: "configuration",
+  pages: null,
+  modules: [],
+  recordLimit: 100,
+  userIds: [org.ctx.userId],
+  ...more,
+});
+const enter = (org: Pick<Org, "headers">, slug: string) => requireOrgContext(org.headers, slug);
+const noFiles = async () => {};
+let tenant: Awaited<ReturnType<typeof createTenantDatabase>>;
+/** Read as the application does, on the restricted connection. */
+const rows = async (orgId: string, text: string, values: unknown[] = []) =>
+  (await tenant.withOrg({ orgId }, (tx) => tx.query(text, values))).rows;
+
+const SECRET = "https://hooks.example.com/services/T0/very-secret-path";
+const rule = (name: string) => ({
+  module: "Leads",
+  name,
+  description: "",
+  active: true,
+  trigger: { kind: "record", on: "create", repeat: true },
+  branches: [
+    {
+      criteria: null,
+      actions: [
+        {
+          kind: "webhook",
+          url: SECRET,
+          method: "POST",
+          fields: [],
+          parameters: [{ name: "team", value: "parameter-secret" }],
+        },
+      ],
+      scheduled: [],
+    },
+  ],
+});
+const lead = (name: string) => ({ Last_Name: name, Company: "Company" });
+
+it("keeps a sandbox apart from production, and only the invited get in", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const other = await addAccessTestMember(ctx, { profile: "administrator" });
+  const record = await getRecordService(ctx).create("Leads", lead("Production"));
+  const sandbox = await createSandbox(ctx, input(org));
+
+  const inside = await enter(org, sandbox.slug);
+  expect(inside).toMatchObject({ sandboxOf: ctx.orgId, orgName: "Trial" });
+  // An administrator of production who is not on the list gets the answer of an unknown address.
+  await expect(enter(other, sandbox.slug)).rejects.toMatchObject({ code: "not_found" });
+
+  // Records and configuration: nothing of production can be read or changed from inside.
+  const service = getRecordService(inside);
+  await expect(service.get("Leads", record.id)).rejects.toMatchObject({ code: "not_found" });
+  await expect(service.delete("Leads", record.id)).rejects.toMatchObject({ code: "not_found" });
+  const made = await service.create("Leads", lead("Sandbox"));
+  expect(made.id).not.toBe(record.id);
+  await expect(getRecordService(ctx).get("Leads", made.id)).rejects.toMatchObject({
+    code: "not_found",
+  });
+  await addTestFields(inside, "Leads", [
+    {
+      ...fieldBase,
+      apiName: "Only_Here",
+      label: "Only here",
+      dataType: "text",
+    },
+  ]);
+  const fields = async (of: typeof ctx) =>
+    (await getRecordService(of).getModule("Leads")).fields.map(({ apiName }) => apiName);
+  expect(await fields(inside)).toContain("Only_Here");
+  expect(await fields(ctx)).not.toContain("Only_Here");
+  expect((await getRecordService(ctx).get("Leads", record.id)).fields.Last_Name).toBe("Production");
+
+  // The restricted connection sees one organization at a time.
+  for (const table of ["record_store_entries", "access_profiles", "sandboxes", "audit_log"])
+    expect(
+      await rows(inside.orgId, `SELECT 1 FROM ${table} WHERE organization_id = $1`, [ctx.orgId]),
+    ).toEqual([]);
+
+  // Sandboxes are managed in production only, and nobody makes one inside another.
+  await expect(listSandboxes(inside)).rejects.toMatchObject({ code: "permission_denied" });
+  await expect(createSandbox(inside, input(org))).rejects.toMatchObject({
+    code: "permission_denied",
+  });
+
+  await setSandboxActive(ctx, sandbox.id, false);
+  await expect(enter(org, sandbox.slug)).rejects.toMatchObject({ code: "not_found" });
+  await setSandboxActive(ctx, sandbox.id, true);
+  await enter(org, sandbox.slug);
+});
+
+it("ends the way in with the membership of production", async () => {
+  const org = await organization();
+  const guest = await addAccessTestMember(org.ctx, { profile: "standard" });
+  const sandbox = await createSandbox(
+    org.ctx,
+    input(org, { userIds: [org.ctx.userId, guest.ctx.userId] }),
+  );
+  await enter(guest, sandbox.slug);
+  await expect(
+    removeMember(await enter(org, sandbox.slug), { userId: guest.ctx.userId }),
+  ).rejects.toMatchObject({ messageKey: "sandboxOnly" });
+  await removeMember(org.ctx, { userId: guest.ctx.userId });
+  await expect(enter(guest, sandbox.slug)).rejects.toMatchObject({ code: "not_found" });
+  expect((await listSandboxes(org.ctx))[0]?.userIds).toEqual([org.ctx.userId]);
+});
+
+it("asks for the right to manage sandboxes", async () => {
+  const org = await organization();
+  const plain = await addAccessTestMember(org.ctx, { profile: "standard" });
+  await expect(listSandboxes(plain.ctx)).rejects.toMatchObject({ code: "permission_denied" });
+  await expect(createSandbox(plain.ctx, input(org))).rejects.toMatchObject({
+    code: "permission_denied",
+  });
+  const foreign = await organization();
+  const sandbox = await createSandbox(org.ctx, input(org));
+  await expect(sandboxChanges(foreign.ctx, sandbox.id)).rejects.toMatchObject({
+    code: "not_found",
+  });
+  await expect(deleteSandbox(foreign.ctx, sandbox.id, noFiles)).rejects.toMatchObject({
+    code: "not_found",
+  });
+  await expect(enter(foreign, sandbox.slug)).rejects.toMatchObject({ code: "not_found" });
+});
+
+it("carries no secret into the copy and sends nothing out of it", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  await getAutomationRules().saveWorkflow(ctx, rule("Hook"));
+  await getAutomationRules().setWebhooksEnabled(ctx, true);
+  const sandbox = await createSandbox(ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  const [copied] = await rows(
+    inside.orgId,
+    "SELECT to_jsonb(r)::text AS row FROM workflow_rules r WHERE organization_id = $1",
+    [inside.orgId],
+  );
+  expect(copied?.row).toContain("hooks.example.com/hidden-value-");
+  expect(copied?.row).not.toContain("very-secret");
+  expect(copied?.row).not.toContain("parameter-secret");
+  await expect(getAutomationRules().setWebhooksEnabled(inside, true)).rejects.toMatchObject({
+    messageKey: "sandboxOnly",
+  });
+  await expect(
+    callConnection(inside, { connection: "Any", url: "https://api.example.com/" }),
+  ).rejects.toMatchObject({ messageKey: "sandboxOnly" });
+});
+
+it("deploys chosen changes with what they need, and puts secrets back", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const hook = await getAutomationRules().saveWorkflow(ctx, rule("Hook"));
+  const sandbox = await createSandbox(ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  expect((await sandboxChanges(ctx, sandbox.id)).changes).toEqual([]);
+
+  await addTestFields(inside, "Leads", [
+    {
+      ...fieldBase,
+      apiName: "Channel",
+      label: "Channel",
+      dataType: "text",
+    },
+  ]);
+  const stored = await getAutomationRules().getWorkflow(inside, hook.id);
+  await getAutomationRules().saveWorkflow(
+    inside,
+    {
+      ...rule("Hook 2"),
+      branches: [
+        {
+          ...stored.branches[0],
+          criteria: {
+            rows: [{ field: "Channel", comparator: "equal", value: "web" }],
+            pattern: "1",
+          },
+        },
+      ],
+    },
+    { id: hook.id, revision: stored.revision },
+  );
+  const { changes } = await sandboxChanges(ctx, sandbox.id);
+  const byKind = (kind: string) => changes.filter((change) => change.kind === kind);
+  expect(byKind("field")).toMatchObject([{ name: "Channel", action: "added", conflict: false }]);
+  expect(byKind("workflow_rule")).toMatchObject([
+    { name: "Hook 2", action: "changed", needs: expect.arrayContaining([byKind("field")[0]?.id]) },
+  ]);
+  expect(JSON.stringify(changes)).not.toMatch(/secret|hooks\.example/);
+
+  const pick = (list: typeof changes) => list.map(({ id, state }) => ({ id, state }));
+  await expect(
+    deployChanges(ctx, sandbox.id, {
+      changes: pick(byKind("workflow_rule")),
+      overwrite: false,
+      note: "",
+    }),
+  ).rejects.toMatchObject({ messageKey: "changeSetNeeds" });
+  // Refused as a whole: nothing of it arrived.
+  expect((await getAutomationRules().getWorkflow(ctx, hook.id)).name).toBe("Hook");
+
+  await deployChanges(ctx, sandbox.id, {
+    changes: pick(changes),
+    overwrite: false,
+    note: "First",
+  });
+  const live = await getAutomationRules().getWorkflow(ctx, hook.id);
+  expect(live).toMatchObject({ name: "Hook 2", active: true });
+  expect(JSON.stringify(live)).toContain(SECRET);
+  expect(JSON.stringify(live)).toContain("parameter-secret");
+  expect(
+    (await getRecordService(ctx).getModule("Leads")).fields.some(
+      ({ apiName }) => apiName === "Channel",
+    ),
+  ).toBe(true);
+  expect((await sandboxChanges(ctx, sandbox.id)).changes).toEqual([]);
+  const [entry] = await deploymentHistory(ctx);
+  expect(entry).toMatchObject({ sandboxName: "Trial", note: "First", deployedBy: ctx.userId });
+  const audit = await rows(
+    ctx.orgId,
+    "SELECT action, target_name FROM audit_log WHERE area = 'sandbox_deployment'",
+  );
+  expect(audit).toEqual(expect.arrayContaining([{ action: "updated", target_name: "Hook 2" }]));
+  expect(JSON.stringify([entry, audit])).not.toMatch(/secret|example\.com/);
+});
+
+it("notices what production changed since, and undoes a deployment that fails", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const hook = await getAutomationRules().saveWorkflow(ctx, rule("Hook"));
+  const sandbox = await createSandbox(ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  await getAutomationRules().saveWorkflow(inside, rule("From the sandbox"), {
+    id: hook.id,
+    revision: 1,
+  });
+  await getAutomationRules().saveWorkflow(ctx, rule("From production"), {
+    id: hook.id,
+    revision: 1,
+  });
+  const { changes } = await sandboxChanges(ctx, sandbox.id);
+  expect(changes).toMatchObject([{ kind: "workflow_rule", conflict: true }]);
+  const chosen = changes.map(({ id, state }) => ({ id, state }));
+  await expect(
+    deployChanges(ctx, sandbox.id, { changes: chosen, overwrite: false, note: "" }),
+  ).rejects.toMatchObject({ messageKey: "changeSetConflict" });
+  await deployChanges(ctx, sandbox.id, { changes: chosen, overwrite: true, note: "" });
+  expect((await getAutomationRules().getWorkflow(ctx, hook.id)).name).toBe("From the sandbox");
+  // The same list again is no longer what was seen.
+  await expect(
+    deployChanges(ctx, sandbox.id, { changes: chosen, overwrite: true, note: "" }),
+  ).rejects.toMatchObject({ messageKey: "changeSetOutdated" });
+
+  // A field and a profile whose name production has given out: neither arrives.
+  await addTestFields(inside, "Leads", [
+    {
+      ...fieldBase,
+      apiName: "Half",
+      label: "Half",
+      dataType: "text",
+    },
+  ]);
+  for (const of of [inside, ctx]) {
+    const standard = (await listProfiles(of)).find(({ kind }) => kind === "standard");
+    await cloneProfile(of, { sourceProfileId: standard?.id ?? "", name: "Same name" });
+  }
+  const later = (await sandboxChanges(ctx, sandbox.id)).changes;
+  expect(later.map(({ kind }) => kind).sort()).toEqual(["field", "layout", "profile"]);
+  await expect(
+    deployChanges(ctx, sandbox.id, {
+      changes: later.map(({ id, state }) => ({ id, state })),
+      overwrite: true,
+      note: "",
+    }),
+  ).rejects.toMatchObject({ messageKey: "configurationNameTaken" });
+  expect(
+    (await getRecordService(ctx).getModule("Leads")).fields.map(({ apiName }) => apiName),
+  ).not.toContain("Half");
+  expect(await deploymentHistory(ctx)).toHaveLength(1);
+});
+
+it("carries a new module, and copies the newest records with their parents", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const records = getRecordService(ctx);
+  const account = await records.create("Accounts", { Account_Name: "Parent" });
+  await records.create("Accounts", { Account_Name: "Newer" });
+  const deal = await records.create("Deals", {
+    Deal_Name: "Deal",
+    Stage: "Qualification",
+    Closing_Date: "2027-01-31",
+    Account_Name: { module: "Accounts", id: account.id },
+  });
+  await records.create("Leads", lead("Not copied"));
+  const sandbox = await createSandbox(
+    ctx,
+    input(org, { kind: "partial", modules: ["Deals"], recordLimit: 100 }),
+  );
+  const inside = await enter(org, sandbox.slug);
+  const copy = getRecordService(inside);
+  expect((await copy.get("Deals", deal.id)).fields.Account_Name).toMatchObject({ id: account.id });
+  expect((await copy.get("Accounts", account.id)).fields.Account_Name).toBe("Parent");
+  expect((await copy.list("Leads", { viewId: "all-leads", page: 1, perPage: 10 })).records).toEqual(
+    [],
+  );
+  await copy.update("Deals", deal.id, { Deal_Name: "Changed" });
+  expect((await records.get("Deals", deal.id)).fields.Deal_Name).toBe("Deal");
+
+  const project = await getMadeModules(inside).create({
+    singular: "Project",
+    plural: "Projects",
+    profileIds: [],
+  });
+  const { changes } = await sandboxChanges(ctx, sandbox.id);
+  expect(changes.find(({ kind }) => kind === "module")).toMatchObject({ name: "Projects" });
+  await deployChanges(
+    ctx,
+    sandbox.id,
+    { changes: changes.map(({ id, state }) => ({ id, state })), overwrite: false, note: "" },
+    { assertModuleNames: moduleNameGuard(ctx.orgId) },
+  );
+  expect((await getMadeModules(ctx).list()).map(({ apiName }) => apiName)).toEqual([
+    project.apiName,
+  ]);
+  const live = await records.create(project.apiName, { Name: "Real" });
+  expect((await records.get(project.apiName, live.id)).fields.Name).toBe("Real");
+  // Records made in the sandbox stay there.
+  expect((await sandboxChanges(ctx, sandbox.id)).changes).toEqual([]);
+
+  const again = await rebuildSandbox(ctx, sandbox.id, noFiles);
+  expect(again.slug).toBe(sandbox.slug);
+  const fresh = await enter(org, again.slug);
+  expect(fresh.orgId).not.toBe(inside.orgId);
+  expect((await getRecordService(fresh).get("Deals", deal.id)).fields.Deal_Name).toBe("Deal");
+
+  await deleteSandbox(ctx, sandbox.id, noFiles);
+  await expect(enter(org, again.slug)).rejects.toMatchObject({ code: "not_found" });
+  expect(await listSandboxes(ctx)).toEqual([]);
+  expect((await records.get("Deals", deal.id)).fields.Deal_Name).toBe("Deal");
+});
+
+it("fills sample data, allows two sandboxes, and keeps their names and addresses apart", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  await getRecordService(ctx).create("Leads", lead("Real person"));
+  const first = await createSandbox(ctx, input(org, { kind: "sample" }));
+  const inside = await enter(org, first.slug);
+  const leads = await getRecordService(inside).list("Leads", {
+    viewId: "all-leads",
+    page: 1,
+    perPage: 100,
+  });
+  expect(leads.records).toHaveLength(10);
+  expect(JSON.stringify(leads.records)).not.toContain("Real person");
+  await expect(createSandbox(ctx, input(org, { address: "x" }))).rejects.toMatchObject({
+    code: "validation",
+  });
+  await expect(createSandbox(ctx, input(org, { name: "Second" }))).rejects.toMatchObject({
+    code: "validation",
+  });
+  await createSandbox(ctx, input(org, { name: "Second", address: "second" }));
+  await expect(
+    createSandbox(ctx, input(org, { name: "Third", address: "third" })),
+  ).rejects.toMatchObject({ messageKey: "sandboxLimit" });
+});

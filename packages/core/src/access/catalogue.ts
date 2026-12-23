@@ -216,6 +216,7 @@ export const profilePermissionsSchema = z.object({
     manageCompliance: z.boolean().default(false),
     manageMotivator: z.boolean().default(false),
     manageTeamspace: z.boolean().default(false),
+    manageSandbox: z.boolean().default(false),
     viewAllRecords: moduleList,
     modifyAllRecords: moduleList,
   }),
@@ -277,6 +278,7 @@ export function administratorPermissions(opts?: {
           manageCompliance: true,
           manageMotivator: true,
           manageTeamspace: true,
+          manageSandbox: true,
           viewAllRecords: all(),
           modifyAllRecords: all(),
         };
@@ -401,6 +403,7 @@ export function standardPermissions(opts?: {
           manageCompliance: false,
           manageMotivator: false,
           manageTeamspace: false,
+          manageSandbox: false,
           viewAllRecords: [],
           modifyAllRecords: [],
         };

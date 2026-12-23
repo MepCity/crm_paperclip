@@ -254,7 +254,8 @@
       "dataManagement": "Data Management",
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
-      "manageTeamspace": "Manage Teamspaces"
+      "manageTeamspace": "Manage Teamspaces",
+      "manageSandbox": "Manage Sandbox"
     },
     "features": {
       "reports": "Reports",
