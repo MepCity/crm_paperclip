@@ -71,6 +71,14 @@ const handlers = [
     operations.retireService,
     () => import("@/app/crm/v2.2/[module]/[recordId]/actions/retire/route"),
   ],
+  [
+    operations.projectFromTemplate,
+    () => import("@/app/crm/v2.2/[module]/actions/from_template/route"),
+  ],
+  [
+    operations.saveProjectAsTemplate,
+    () => import("@/app/crm/v2.2/[module]/[recordId]/actions/save_as_template/route"),
+  ],
   [operations.taxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.saveTaxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.deduplicate, () => import("@/app/crm/v2.2/[module]/actions/deduplicate/route")],
@@ -273,6 +281,44 @@ describe("operation routes", () => {
     });
     expect(retired.status).toBe(200);
     expect((await service.get("Services__s", offered.id)).fields.Status).toBe("Not in Use");
+  });
+
+  it("keeps a project as a template and makes the next one from it, in one organization", async () => {
+    const service = getRecordService(a.ctx);
+    const project = await service.create("Projects", {
+      Project_Name: "First",
+      Start_Date: "2027-01-04",
+    });
+    await service.create("Tasks", {
+      Subject: "Survey",
+      What_Id: { module: "Projects", id: project.id },
+      Start_Date__s: "2027-01-05",
+      Due_Date: "2027-01-06",
+    });
+    const at = { module: "Projects", recordId: project.id };
+    const saved = await call(operations.saveProjectAsTemplate, a, {
+      ...at,
+      body: { name: "Survey plan" },
+    });
+    expect(saved.status).toBe(200);
+    const body = {
+      template_id: (await saved.json()).id,
+      data: [{ Project_Name: "Second", Start_Date: "2027-02-01" }],
+    };
+    const made = await call(operations.projectFromTemplate, a, { module: "Projects", body });
+    expect(made.status).toBe(200);
+    const { id } = await made.json();
+    const tasks = await service.list("Tasks", {
+      viewId: "all-tasks",
+      page: 1,
+      perPage: 100,
+      filters: { field: "What_Id", comparator: "equal", value: id },
+    });
+    expect(tasks.records.map(({ fields }) => fields.Start_Date__s)).toEqual(["2027-02-02"]);
+    const foreign = await call(operations.projectFromTemplate, b, { module: "Projects", body });
+    expect(foreign.status).toBe(404);
+    const elsewhere = await call(operations.projectFromTemplate, a, { module: "Leads", body });
+    expect(elsewhere.status).toBe(404);
   });
 
   it("preserves requested activity summaries and validates filters on authenticated routes", async () => {
@@ -550,6 +596,8 @@ describe("operation routes", () => {
           operations.bookingTimes,
           operations.pendingAppointments,
           operations.retireService,
+          operations.projectFromTemplate,
+          operations.saveProjectAsTemplate,
           operations.deduplicate,
           // Only documents with lines have these; tested with the routes of their rules.
           operations.previewLines,

@@ -4,6 +4,8 @@ import type { AccessData } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
 import type { RecordData, RecordInput } from "./contract";
 import { createFixtureRecordService } from "./fixture";
+import { createProjectFromTemplate, projectFrom, saveProjectAsTemplate } from "./project-templates";
+import type { TemplateTask } from "./projects";
 import type { RecordWriteEvent } from "./write-observer";
 
 let orgId = "";
@@ -393,5 +395,87 @@ describe("templates", () => {
           Tasks: Tasks as (typeof plan)["Tasks"],
         }),
       ).rejects.toMatchObject({ fieldErrorTexts: { Tasks: [{ key: "projectTemplatePlan" }] } });
+  });
+
+  it("make a project at days counted from its start", async () => {
+    const { id } = await make().create("Project_Templates", { ...plan, Budgeted_Hours: 12 });
+    await expect(
+      createProjectFromTemplate(make(), id, { Project_Name: "New" }),
+    ).rejects.toMatchObject({ fieldErrorTexts: { Start_Date: [{ key: "requiredField" }] } });
+    const made = await createProjectFromTemplate(make(), id, {
+      Project_Name: "New",
+      Start_Date: "2027-03-01",
+    });
+    expect(made.fields).toMatchObject({ Budgeted_Hours: 12, Progress: 0 });
+    // What a project holds is what its own template says.
+    const again = await saveProjectAsTemplate(make(), made.id, { name: "Copy" });
+    const rows = again.fields.Tasks as unknown as TemplateTask[];
+    const [first, second] = rows as [TemplateTask, TemplateTask];
+    expect(rows).toHaveLength(plan.Tasks.length);
+    expect(rows.map(({ subject, start, days }) => ({ subject, start, days }))).toEqual(
+      plan.Tasks.map(({ subject, start, days }) => ({ subject, start, days })),
+    );
+    expect(second.after).toEqual([first.key]);
+    expect((again.fields.Milestones as unknown[]).length).toBe(plan.Milestones.length);
+    expect(again.fields.Budgeted_Hours).toBe(12);
+  });
+
+  it("make nothing when one row is refused, and forget who did what", async () => {
+    const id = await project({ Start_Date: "2027-01-10" });
+    const survey = await task(id, "2027-01-04", "2027-01-08", { Status: "Completed" });
+    await task(id, "2027-01-06", "2027-01-07", { Subject: "Early", Depends_On__s: [survey] });
+    const template = await saveProjectAsTemplate(make(), id, { name: "Early start" });
+    const made = await createProjectFromTemplate(make(), template.id, {
+      Project_Name: "Second",
+      Start_Date: "2027-02-01",
+    });
+    const tasks = await make().list("Tasks", {
+      viewId: "all-tasks",
+      page: 1,
+      perPage: 100,
+      filters: { field: "What_Id", comparator: "equal", value: made.id },
+    });
+    const early = tasks.records.find(({ fields }) => fields.Subject === "Early");
+    expect(tasks.records.every(({ fields }) => fields.Status === "Not Started")).toBe(true);
+    // The first task is not finished here, so the second one waits for it.
+    expect(early?.fields).toMatchObject({ Start_Date__s: "2027-02-06", Due_Date: "2027-02-07" });
+
+    const count = async () =>
+      (await make().list("Projects", { viewId: "all-projects", page: 1, perPage: 100 })).records
+        .length;
+    const before = await count();
+    const service = make();
+    const refusing = {
+      ...service,
+      create: async (...args: Parameters<typeof service.create>) => {
+        if (args[1].Subject === "Early") throw new Error("refused");
+        return service.create(...args);
+      },
+    };
+    await expect(
+      createProjectFromTemplate(refusing, template.id, {
+        Project_Name: "Refused",
+        Start_Date: "2027-02-01",
+      }),
+    ).rejects.toThrow("refused");
+    expect(await count()).toBe(before);
+  });
+
+  it("start from a deal or an account", () => {
+    const account = { module: "Accounts", id: "7" };
+    expect(
+      projectFrom("Deals", {
+        id: "3",
+        fields: { Deal_Name: "Roof", Account_Name: account, Amount: 5 },
+      } as RecordData),
+    ).toEqual({
+      Project_Name: "Roof",
+      Deal_Name: { module: "Deals", id: "3" },
+      Account_Name: account,
+      Budget: 5,
+    });
+    expect(
+      projectFrom("Accounts", { id: "7", fields: { Account_Name: "Acme" } } as RecordData),
+    ).toEqual({ Project_Name: "Acme", Account_Name: account });
   });
 });

@@ -91,6 +91,7 @@ describe("constants and paths", () => {
       "Price_Books",
       "Services__s",
       "Appointments__s",
+      "Projects",
     ]);
     expect(TRANSFER_FILE_BYTES).toBe(25_000_000);
   });
