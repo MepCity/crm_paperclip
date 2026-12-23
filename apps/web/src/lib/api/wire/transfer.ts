@@ -142,7 +142,7 @@ function decodeSettings(value: unknown): ImportSettings {
   if (!Array.isArray(body.mapping)) invalid("mapping");
   if (!Array.isArray(body.defaults)) invalid("defaults");
   const mapping = (body.mapping as unknown[]).map((item) => {
-    const entry = object(item, "mapping");
+    const entry = onlyKeys(object(item, "mapping"), ["column", "field", "replaceEmptyWith"]);
     if (!Number.isSafeInteger(entry.column) || (entry.column as number) < 0) invalid("mapping");
     if (entry.field !== null && typeof entry.field !== "string") invalid("mapping");
     if (entry.replaceEmptyWith !== undefined && typeof entry.replaceEmptyWith !== "string")
@@ -156,7 +156,7 @@ function decodeSettings(value: unknown): ImportSettings {
     };
   });
   const defaults = (body.defaults as unknown[]).map((item) => {
-    const entry = object(item, "defaults");
+    const entry = onlyKeys(object(item, "defaults"), ["field", "value"]);
     if (typeof entry.field !== "string" || typeof entry.value !== "string") invalid("defaults");
     return { field: entry.field as string, value: entry.value as string };
   });
@@ -176,7 +176,7 @@ function decodeExport(module: TransferModule, body: Record<string, unknown>): Ex
   let decoded: ExportRequest["fields"];
   if (fields === "all") decoded = "all";
   else {
-    const spec = object(fields, "fields");
+    const spec = onlyKeys(object(fields, "fields"), ["include", "exclude"]);
     if (spec.include !== undefined && spec.exclude === undefined)
       decoded = { include: strings(spec.include, "fields") };
     else if (spec.exclude !== undefined && spec.include === undefined)

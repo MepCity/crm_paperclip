@@ -700,7 +700,8 @@ export const operations = {
     path: "/crm/v2.2/{module}/{recordId}",
     async run({ records }, input) {
       const ids = [recordIdOf(input)];
-      const body = onlyKeys(object((await bodyOf(input)) ?? {}, "data"), WRITE_KEYS);
+      // The path alone says what is deleted, so a body changes nothing but the revision.
+      const body = object((await bodyOf(input)) ?? {}, "data");
       await records.delete(moduleOf(input), ids, ...writeOptions(body));
       return ok(encodeWriteResult(ids, "record deleted"));
     },
