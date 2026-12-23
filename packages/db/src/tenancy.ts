@@ -147,6 +147,12 @@ export const workQueueTableContracts: readonly TableContract[] = [
   { name: "work_queue_preferences", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 
+/** Split views of the module lists and the one each person opens first. */
+export const splitViewTableContracts: readonly TableContract[] = [
+  { name: "split_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "split_view_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Report schedules and the record of each run (A5-20). */
 export const reportScheduleTableContracts: readonly TableContract[] = [
   { name: "report_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -260,6 +266,7 @@ export async function assertRuntimeCatalog(
     ...customViewTableContracts,
     ...recentItemTableContracts,
     ...workQueueTableContracts,
+    ...splitViewTableContracts,
     ...reportScheduleTableContracts,
     ...forecastTableContracts,
     ...securityTableContracts,
