@@ -524,6 +524,14 @@ export const settingsNav: readonly NavLink[] = [
     group: "Data Administration",
   },
   {
+    id: "copy-customization",
+    label: english.shell["copy-customization"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/copy-customization-new`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
     id: "modules-and-fields",
     label: english.shell["modules-and-fields"],
     icon: Icons.settings,

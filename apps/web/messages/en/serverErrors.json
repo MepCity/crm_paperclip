@@ -756,7 +756,15 @@
     "configurationChanged": "The setup was changed in the meantime. Look at the list again.",
     "configurationNameTaken": "“{name}” cannot be taken over: something with this name or place already exists.",
     "configurationItemRefused": "“{name}” cannot be taken over because something else still depends on it or is missing.",
-    "configurationItemInvalid": "“{name}” cannot be taken over: {reason}"
+    "configurationItemInvalid": "“{name}” cannot be taken over: {reason}",
+    "transferLimit": "This organization has already received three configurations.",
+    "transferPending": "A configuration is already waiting here. Finish or refuse it.",
+    "transferGone": "There is no configuration to take over any more.",
+    "transferKey": "This key is not valid, was already used or is over.",
+    "transferOwnKey": "This is the key of this organization itself.",
+    "transferTooLarge": "This configuration is too large to be copied.",
+    "transferRecords": "An organization with 100,000 records or more cannot receive.",
+    "transferModules": "Delete the modules you made before you take over another setup."
   },
   "0": "The file of this export is not kept any more."
 }

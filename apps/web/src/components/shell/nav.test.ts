@@ -255,6 +255,7 @@ describe("settingsNav", () => {
       "storage",
       "admin-tools",
       "sandbox",
+      "copy-customization",
       "modules-and-fields",
       "translations",
       "pipelines",
@@ -397,6 +398,7 @@ describe("settingsNav", () => {
       "Storage",
       "Admin Tools",
       "Sandbox",
+      "Copy Customization",
     ]);
 
     const pages = [
