@@ -88,6 +88,10 @@
       "singular": "Not",
       "plural": "Notlar"
     },
+    "Attachments": {
+      "singular": "Ek",
+      "plural": "Ekler"
+    },
     "Services__s": {
       "singular": "Hizmet",
       "plural": "Hizmetler"
