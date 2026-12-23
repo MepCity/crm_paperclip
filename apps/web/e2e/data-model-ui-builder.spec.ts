@@ -59,7 +59,7 @@ test("the data model is found on the map and in the list, and a component reache
   const places = page.getByRole("dialog");
   await places.getByLabel("Where").selectOption("tab");
   await places.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(places.getByText("People has been added.")).toBeVisible();
+  await expect(places.getByText("People was added.")).toBeVisible();
   await expectNoA11yViolations(page);
 
   await page.goto(`${settings}/users`);

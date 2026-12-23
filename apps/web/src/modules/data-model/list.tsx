@@ -50,7 +50,7 @@ export function ModelList({
                 <TableCell>
                   <button
                     type="button"
-                    className="text-left font-semibold text-accent-blue hover:underline"
+                    className="text-left font-semibold text-primary hover:underline"
                     onClick={() => onPickEntity(entity.id)}
                   >
                     {names.entity(entity.id)}

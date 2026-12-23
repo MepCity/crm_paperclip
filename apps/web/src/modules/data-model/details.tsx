@@ -141,7 +141,7 @@ export function ConnectionDetails({
   const goTo = (id: string) => (
     <button
       type="button"
-      className="text-left font-semibold text-accent-blue hover:underline"
+      className="text-left font-semibold text-primary hover:underline"
       onClick={() => onPickEntity(id)}
     >
       {names.entity(id)}
@@ -217,7 +217,7 @@ export function ConnectionList({
             className="text-left hover:underline"
             onClick={() => onPickConnection(connection.id)}
           >
-            <span className="font-semibold text-accent-blue">
+            <span className="font-semibold text-primary">
               {t("dataModel.panel.outgoing", {
                 name: names.entity(connection.from),
                 other: names.entity(connection.to),
