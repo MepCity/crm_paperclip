@@ -1,32 +1,37 @@
 "use client";
 
-import { sanitizeNoteHtml } from "@crm/core/records/note-html";
-import { Code, Image, Link, Quote, Table } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { NoteLinkPopover } from "@/components/records/notes/note-link-popover";
+import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
+import { escapeHtml, mergeToken } from "@crm/core/mail/merge";
+import { Code } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Popover } from "@/components/ui/popover";
-import { Select, SelectItem } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { DialogFrame, ErrorText } from "@/modules/documents/document-dialogs";
+import { ErrorText } from "@/modules/documents/document-dialogs";
 import { documentErrorKey } from "@/modules/documents/errors";
+import { createEmailImages } from "@/modules/emails/email-images";
 import {
-  EMAIL_BODY_CLASS,
+  type ChosenImage,
   RichTextEditor,
   type RichTextEditorHandle,
 } from "@/modules/emails/rich-text-editor";
 import { htmlToPlainText } from "../../../../../packages/core/src/mail/html-text";
-import { escapeHtml, mergeToken } from "../../../../../packages/core/src/mail/merge";
+import { AttachmentsDialog } from "./attachments-dialog";
+import { BlockEditor } from "./block-editor";
+import type { AskField } from "./block-settings";
+import { type Block, blocksHtml, isBlockLayout, readBlocks } from "./blocks";
+import { FormatToolbar } from "./format-toolbar";
+import { ImageDialog } from "./image-dialog";
 import { MergeFieldPicker } from "./merge-field-picker";
-import type { EmailTemplateContent, EmailTemplatesPort, MergeField, TemplatePreview } from "./port";
+import type { EmailTemplateContent, EmailTemplatesPort, MergeField, TemplateFile } from "./port";
+import { losesSource } from "./source";
+import { TemplatePreviewDialog } from "./template-preview";
 
 const PICKER_KEY = "#";
 const NAME_REQUIRED: MessageKey = "modules.templates.nameRequired";
@@ -41,13 +46,17 @@ function plainHtml(html: string): string {
     .join("");
 }
 
-/** Writes one template: `template` is changed, without it a new one is made. */
+/**
+ * Writes one template: `template` is changed, without it a new one is made. A body with a block
+ * layout opens as blocks, every other body as one text.
+ */
 export function TemplateEditor({
   titleId,
   port,
   module,
   template,
   folderId = null,
+  layout = [],
   onSaved,
   onClose,
 }: {
@@ -57,6 +66,8 @@ export function TemplateEditor({
   template?: EmailTemplateContent;
   /** Where a new template is put. */
   folderId?: string | null;
+  /** The blocks a new template starts with; without any it is one text. */
+  layout?: readonly Block[];
   onSaved: (template: EmailTemplateContent) => void;
   onClose: () => void;
 }) {
@@ -64,22 +75,78 @@ export function TemplateEditor({
   const display = useMetadataDisplayAdapter();
   const [name, setName] = useState(template?.name ?? "");
   const [subject, setSubject] = useState(template?.subject ?? "");
-  const [body, setBody] = useState(template?.bodyHtml ?? "");
+  const [body, setBody] = useState(
+    template?.bodyHtml ?? (layout.length > 0 ? blocksHtml(layout) : ""),
+  );
+  const [blocks, setBlocks] = useState<readonly Block[] | null>(() =>
+    layout.length > 0 ? layout : isBlockLayout(body) ? readBlocks(body) : null,
+  );
+  const [blocksChanged, setBlocksChanged] = useState(false);
+  /** The HTML while it is written as code. */
+  const [source, setSource] = useState<string | null>(null);
+  const [files, setFiles] = useState<readonly TemplateFile[]>(template?.attachments ?? []);
+  const [filesChanged, setFilesChanged] = useState(false);
+  const [isInText, setIsInText] = useState(false);
+  const [chosenImage, setChosenImage] = useState<ChosenImage | null>(null);
+  const images = useMemo(() => createEmailImages((id) => port.readImage(id)), [port]);
   const [changed, setChanged] = useState(false);
   const [plain, setPlain] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [dialog, setDialog] = useState<"field" | "preview" | "leave" | "plain" | null>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const linkButton = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<
+    "field" | "preview" | "leave" | "plain" | "image" | "attachments" | null
+  >(null);
   const editor = useRef<RichTextEditorHandle>(null);
   const subjectInput = useRef<HTMLInputElement | null>(null);
   /** Where a merge field goes: the field last worked in, and whether `#` asked for it. */
   const target = useRef<{ in: "subject" | "body"; at: number; typed: boolean }>({
-    in: "body",
-    at: 0,
+    in: blocks ? "subject" : "body",
+    at: subject.length,
     typed: false,
   });
+  /** A setting that asked for a merge field; it comes before `target`. */
+  const setting = useRef<((token: string) => void) | null>(null);
+  const askField: AskField = (insert) => {
+    setting.current = insert;
+    setDialog("field");
+  };
+
+  function changeBlocks(change: (blocks: readonly Block[]) => readonly Block[]) {
+    // Several changes can come before the next render: an upload that ends while text is typed.
+    setBlocks((current) => change(current ?? []));
+    setBlocksChanged(true);
+    setChanged(true);
+  }
+  /** What is on the screen now, also when it is still code. */
+  const currentBody = () =>
+    source !== null
+      ? sanitizeEmailHtml(source)
+      : blocks && blocksChanged
+        ? blocksHtml(blocks)
+        : body;
+
+  /** Leaves the code: what is not allowed in a message is gone, and the writer is told. */
+  function applySource() {
+    if (source === null) return;
+    const html = sanitizeEmailHtml(source);
+    if (losesSource(source, html)) {
+      toast({ variant: "info", title: t("modules.templates.sourceCleaned") });
+    }
+    setBody(html);
+    setBlocks(isBlockLayout(html) ? readBlocks(html) : null);
+    setBlocksChanged(false);
+    setSource(null);
+    editor.current = null;
+    target.current = {
+      in: isBlockLayout(html) ? "subject" : "body",
+      at: subject.length,
+      typed: false,
+    };
+  }
+  function openSource() {
+    setSource(currentBody());
+    setIsInText(false);
+  }
 
   function changeSubject(value: string) {
     const caret = subjectInput.current?.selectionStart ?? value.length;
@@ -92,6 +159,12 @@ export function TemplateEditor({
 
   function insertField(field: MergeField) {
     const token = mergeToken(field.module, field.name);
+    if (setting.current) {
+      setting.current(token);
+      setting.current = null;
+      setDialog(null);
+      return;
+    }
     const place = target.current;
     if (place.in === "subject") {
       const start = place.typed ? place.at - 1 : place.at;
@@ -105,7 +178,7 @@ export function TemplateEditor({
   }
 
   function makePlain() {
-    editor.current?.replace(plainHtml(body));
+    editor.current?.replace(plainHtml(currentBody()));
     setPlain(true);
     setDialog(null);
   }
@@ -118,7 +191,17 @@ export function TemplateEditor({
     }
     setSaving(true);
     setError(null);
-    const input = { name: name.trim(), subject, bodyHtml: body, status };
+    const bodyHtml = currentBody();
+    if (source !== null && losesSource(source, bodyHtml)) {
+      toast({ variant: "info", title: t("modules.templates.sourceCleaned") });
+    }
+    const input = {
+      name: name.trim(),
+      subject,
+      bodyHtml,
+      status,
+      ...(filesChanged ? { attachmentIds: files.map(({ id }) => id) } : {}),
+    };
     try {
       const saved = template
         ? await port.update(template.id, input)
@@ -129,6 +212,13 @@ export function TemplateEditor({
       setError(documentErrorKey(failure));
       setSaving(false);
     }
+  }
+
+  function typed(text: string) {
+    if (text !== PICKER_KEY) return;
+    target.current = { in: "body", at: 0, typed: true };
+    setting.current = null;
+    setDialog("field");
   }
 
   const leave = () => (changed ? setDialog("leave") : onClose());
@@ -172,8 +262,13 @@ export function TemplateEditor({
         </div>
         <span className="rounded bg-surface/20 px-2">{display.getModulePlural(module)}</span>
         <div className="ml-auto flex items-center gap-3">
-          <Button variant="ghost" isDisabled>
+          <Button
+            variant="ghost"
+            className="text-rail-item-active-text"
+            onPress={() => setDialog("attachments")}
+          >
             {t("modules.observedFlows.attachments")}
+            {files.length > 0 ? ` (${files.length})` : null}
           </Button>
           <Button variant="secondary" isDisabled={saving} onPress={leave}>
             {t("modules.observedFlows.cancel")}
@@ -204,119 +299,103 @@ export function TemplateEditor({
           <ErrorText error={error} />
         </div>
       ) : null}
-      <div className="relative mx-auto w-3/5">
-        <div
-          role="toolbar"
-          aria-label={t("modules.observedFlows.templateFormatting")}
-          className="flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-2"
+      <div className={`relative mx-auto ${blocks ? "w-full max-w-7xl px-5" : "w-3/5"}`}>
+        <FormatToolbar
+          editor={editor}
+          isDisabled={plain || source !== null || (blocks !== null && !isInText)}
+          onImage={(image) => {
+            setChosenImage(image);
+            setDialog("image");
+          }}
         >
-          <span className="px-3">{t("modules.observedFlows.verdana")}</span>
-          <span className="px-2">10⌄</span>
-          {(
-            [
-              ["Bold", "B", "bold"],
-              ["Italic", "I", "italic"],
-              ["Underline", "U", "underline"],
-              ["Strikethrough", "S", "strikeThrough"],
-              ["Align left", "≡", "justifyLeft"],
-              ["Center", "≡", "justifyCenter"],
-              ["Numbered list", "1.", "insertOrderedList"],
-              ["Bulleted list", "•", "insertUnorderedList"],
-            ] as const
-          ).map(([label, text, command]) => (
-            <Button
-              key={label}
-              variant="ghost"
-              size="compact"
-              aria-label={label}
-              isDisabled={plain || command.startsWith("justify")}
-              onPress={() => editor.current?.command(command)}
-            >
-              {text}
-            </Button>
-          ))}
           <Button
-            ref={linkButton}
-            aria-label={t("modules.observedFlows.link")}
             variant="ghost"
             size="compact"
+            aria-label={t("modules.observedFlows.source")}
+            aria-pressed={source !== null}
             isDisabled={plain}
-            onPress={() => setLinkOpen(true)}
+            onPress={source === null ? openSource : applySource}
           >
-            <Link className="size-4" aria-hidden />
+            <Code className="size-4" aria-hidden />
           </Button>
-          <Popover
-            title={t("modules.observedFlows.link")}
-            hideTitle
-            triggerRef={linkButton}
-            isOpen={linkOpen}
-            onOpenChange={setLinkOpen}
-            placement="bottom start"
-          >
-            <NoteLinkPopover
-              onClose={() => setLinkOpen(false)}
-              onInsert={(href, text) => {
-                editor.current?.insertHtml(`<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`);
-                setLinkOpen(false);
-              }}
-            />
-          </Popover>
-          {[
-            { label: t("modules.observedFlows.image"), icon: Image },
-            { label: t("modules.observedFlows.table"), icon: Table },
-            { label: t("modules.observedFlows.source"), icon: Code },
-            { label: t("modules.observedFlows.quote"), icon: Quote },
-          ].map(({ label, icon: Icon }) => (
-            <Button key={label} aria-label={label} variant="ghost" size="compact" isDisabled>
-              <Icon className="size-4" aria-hidden />
-            </Button>
-          ))}
           <Button
             variant="ghost"
             size="compact"
+            isDisabled={source !== null}
             onPress={() => {
               target.current = { ...target.current, typed: false };
+              setting.current = null;
               setDialog("field");
             }}
           >
             {t("modules.templates.insertField")}
           </Button>
-          <div className="absolute left-full top-0 ml-4 flex items-center whitespace-nowrap">
-            <Button
-              variant="ghost"
-              aria-pressed={plain}
-              onPress={() => {
-                if (plain) setPlain(false);
-                else if (/<(?!\/?(?:div|p|br)\b)[a-z]/i.test(body)) setDialog("plain");
-                else setPlain(true);
-              }}
-            >
-              {t(plain ? "modules.observedFlows.html" : "modules.observedFlows.plainText")}
-            </Button>
-            <span aria-hidden>|</span>
-            <Button variant="ghost" isDisabled className="data-disabled:opacity-100!">
-              {t("modules.observedFlows.showTips")}
-            </Button>
-          </div>
-        </div>
-        <RichTextEditor
-          ref={editor}
-          label={t("modules.observedFlows.templateBody")}
-          initial={body}
-          onFocus={() => {
-            target.current = { in: "body", at: 0, typed: false };
-          }}
-          onChange={(html) => {
-            setBody(html);
-            setChanged(true);
-          }}
-          onTyped={(text) => {
-            if (text !== PICKER_KEY) return;
-            target.current = { in: "body", at: 0, typed: true };
-            setDialog("field");
-          }}
-          className="mt-4 min-h-[65vh] border border-border bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-primary"
-        />
+          {blocks ? null : (
+            <div className="absolute left-full top-0 ml-4 flex items-center whitespace-nowrap">
+              <Button
+                variant="ghost"
+                aria-pressed={plain}
+                isDisabled={source !== null}
+                onPress={() => {
+                  if (plain) setPlain(false);
+                  else if (/<(?!\/?(?:div|p|br)\b)[a-z]/i.test(body)) setDialog("plain");
+                  else setPlain(true);
+                }}
+              >
+                {t(plain ? "modules.observedFlows.html" : "modules.observedFlows.plainText")}
+              </Button>
+              <span aria-hidden>|</span>
+              <Button variant="ghost" isDisabled className="data-disabled:opacity-100!">
+                {t("modules.observedFlows.showTips")}
+              </Button>
+            </div>
+          )}
+        </FormatToolbar>
+        {source !== null ? (
+          <textarea
+            aria-label={t("modules.templates.sourceCode")}
+            spellCheck={false}
+            value={source}
+            onChange={(event) => {
+              setSource(event.target.value);
+              setChanged(true);
+            }}
+            className="mt-4 min-h-[65vh] w-full border border-border bg-surface p-5 font-mono text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
+          />
+        ) : blocks ? (
+          <BlockEditor
+            port={port}
+            images={images}
+            blocks={blocks}
+            editor={editor}
+            onAskField={askField}
+            onTextFocus={(isText) => {
+              setIsInText(isText);
+              setting.current = null;
+              target.current = isText
+                ? { in: "body", at: 0, typed: false }
+                : { in: "subject", at: subject.length, typed: false };
+            }}
+            onChange={changeBlocks}
+            onTyped={typed}
+          />
+        ) : (
+          <RichTextEditor
+            ref={editor}
+            label={t("modules.observedFlows.templateBody")}
+            initial={body}
+            images={images}
+            onFocus={() => {
+              target.current = { in: "body", at: 0, typed: false };
+            }}
+            onChange={(html) => {
+              setBody(html);
+              setChanged(true);
+            }}
+            onTyped={typed}
+            className="mt-4 min-h-[65vh] border border-border bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-primary"
+          />
+        )}
       </div>
       <p className="mt-auto bg-accent-yellow/10 p-3 text-center text-text-muted">
         {t("modules.observedFlows.typeToInsertAMergeField")}
@@ -329,12 +408,38 @@ export function TemplateEditor({
           onClose={() => setDialog(null)}
         />
       ) : null}
+      {dialog === "image" ? (
+        <ImageDialog
+          port={port}
+          chosen={chosenImage}
+          onInsert={({ imageId, alt, width }) => {
+            editor.current?.insertHtml(
+              `<img src="cid:${imageId}" alt="${escapeHtml(alt)}"${width ? ` width="${width}"` : ""}>`,
+            );
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === "attachments" ? (
+        <AttachmentsDialog
+          port={port}
+          files={files}
+          onChange={(change) => {
+            setFiles(change);
+            setFilesChanged(true);
+            setChanged(true);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       {dialog === "preview" ? (
         <TemplatePreviewDialog
           port={port}
+          images={images}
           module={module}
           subject={subject}
-          bodyHtml={body}
+          bodyHtml={currentBody()}
           onClose={() => setDialog(null)}
         />
       ) : null}
@@ -358,71 +463,5 @@ export function TemplateEditor({
         />
       ) : null}
     </div>
-  );
-}
-
-function TemplatePreviewDialog({
-  port,
-  module,
-  subject,
-  bodyHtml,
-  onClose,
-}: {
-  port: EmailTemplatesPort;
-  module: string;
-  subject: string;
-  bodyHtml: string;
-  onClose: () => void;
-}) {
-  const t = useUiTranslations();
-  const [recordId, setRecordId] = useState<string | null>(null);
-  const [shown, setShown] = useState<TemplatePreview | null>(null);
-  const [error, setError] = useState<MessageKey | null>(null);
-  useEffect(() => {
-    let live = true;
-    port.preview({ module, subject, bodyHtml, recordId }).then(
-      (result) => live && setShown(result),
-      (failure) => live && setError(documentErrorKey(failure)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [port, module, subject, bodyHtml, recordId]);
-  return (
-    <DialogFrame title={t("modules.observedFlows.preview")} wide onClose={onClose}>
-      {!shown && !error ? <Spinner /> : null}
-      <ErrorText error={error} />
-      {shown ? (
-        <>
-          {shown.records.length > 0 ? (
-            <Select
-              label={t("modules.templates.previewWith")}
-              items={shown.records}
-              value={shown.recordId}
-              onChange={(key) => setRecordId(String(key))}
-            >
-              {(item) => (
-                <SelectItem id={item.id} textValue={item.name}>
-                  {item.name}
-                </SelectItem>
-              )}
-            </Select>
-          ) : (
-            <p className="text-sm text-text-muted">{t("modules.templates.noPreviewRecord")}</p>
-          )}
-          <p className="font-semibold">{shown.subject}</p>
-          <div
-            className={`${EMAIL_BODY_CLASS} min-h-48 overflow-auto border border-border p-4`}
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: rebuilt from the allowlist.
-            dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(shown.bodyHtml) }}
-          />
-        </>
-      ) : null}
-      <div className="flex justify-end">
-        <Button size="record" onPress={onClose}>
-          {t("common.actions.close")}
-        </Button>
-      </div>
-    </DialogFrame>
   );
 }

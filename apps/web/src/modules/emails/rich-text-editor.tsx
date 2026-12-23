@@ -1,15 +1,29 @@
 "use client";
 
-import { sanitizeNoteHtml } from "@crm/core/records/note-html";
+import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { type ReactNode, type Ref, useImperativeHandle, useRef } from "react";
 import {
   applyNoteEditorCommand,
   saveSelection,
 } from "@/components/records/notes/note-editor-commands";
+import {
+  applyEmailEditorCommand,
+  changeTable,
+  enclosing,
+  type TableChange,
+} from "./email-editor-commands";
+import { type EmailImages, screenHtml } from "./email-images";
 
 /** Shows links and lists as such; the app's base styles remove both. */
 export const EMAIL_BODY_CLASS =
-  "[&_a]:text-primary [&_a]:underline [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6";
+  "[&_a]:text-primary [&_a]:underline [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_img]:inline-block [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-bold";
+
+/** An image in the text that was clicked. */
+export interface ChosenImage {
+  alt: string;
+  width: number | null;
+  change: (values: { alt: string; width: number | null }) => void;
+}
 
 export interface RichTextEditorHandle {
   command: (command: string, value?: string, text?: string) => void;
@@ -19,13 +33,21 @@ export interface RichTextEditorHandle {
    */
   insertHtml: (html: string, typed?: string) => void;
   replace: (html: string) => void;
+  /** Changes the table around the caret; false when the caret is not in one. */
+  changeTable: (change: TableChange) => boolean;
+  isInTable: () => boolean;
+  chosenImage: () => ChosenImage | null;
 }
+
+/** These cannot stand inside a paragraph; the browser would split it when it reads them again. */
+const BLOCK_HTML = /<(?:table|div|hr|blockquote|h[1-6]|ul|ol)\b/i;
 
 /** The editable body of an email. It keeps its own markup; `initial` only fills it once. */
 export function RichTextEditor({
   ref,
   label,
   initial,
+  images,
   isDisabled = false,
   className,
   onChange,
@@ -35,6 +57,8 @@ export function RichTextEditor({
   ref?: Ref<RichTextEditorHandle>;
   label: string;
   initial: string;
+  /** Loads the uploaded images of the text; without it only their alternative text shows. */
+  images?: EmailImages;
   isDisabled?: boolean;
   className?: string;
   onChange: (html: string) => void;
@@ -43,17 +67,22 @@ export function RichTextEditor({
 }): ReactNode {
   const editor = useRef<HTMLDivElement | null>(null);
   const range = useRef<Range | null>(null);
+  const image = useRef<HTMLImageElement | null>(null);
 
+  const fill = (root: HTMLElement, html: string) => {
+    root.innerHTML = screenHtml(html);
+    images?.show(root);
+  };
   const changed = () => {
     if (!editor.current) return;
-    onChange(sanitizeNoteHtml(editor.current.innerHTML));
+    onChange(sanitizeEmailHtml(editor.current.innerHTML));
     range.current = saveSelection(editor.current) ?? range.current;
   };
 
   useImperativeHandle(ref, () => ({
     command(command, value, text) {
       if (!editor.current) return;
-      applyNoteEditorCommand(editor.current, command, value, text, range.current);
+      applyEmailEditorCommand(editor.current, command, value, text, range.current);
       changed();
     },
     insertHtml(html, typed) {
@@ -70,18 +99,42 @@ export function RichTextEditor({
         if (node.nodeType === Node.TEXT_NODE) at.setStart(node, offset - typed.length);
       }
       // Not `execCommand`: it acts on the focused field, and a picker still holds the focus here.
-      const fragment = at.createContextualFragment(sanitizeNoteHtml(html));
+      const fragment = at.createContextualFragment(screenHtml(html));
       at.deleteContents();
+      const paragraph = BLOCK_HTML.test(html) && enclosing(root, at, "p, h1, h2, h3, h4, h5, h6");
+      if (paragraph) at.setStartAfter(paragraph);
       at.insertNode(fragment);
       at.collapse(false);
-      onChange(sanitizeNoteHtml(root.innerHTML));
+      images?.show(root);
+      onChange(sanitizeEmailHtml(root.innerHTML));
       range.current = at;
     },
     replace(html) {
       if (!editor.current) return;
-      editor.current.innerHTML = sanitizeNoteHtml(html);
+      fill(editor.current, html);
       range.current = null;
       changed();
+    },
+    changeTable(change) {
+      if (!editor.current || !changeTable(editor.current, range.current, change)) return false;
+      changed();
+      return true;
+    },
+    isInTable: () =>
+      editor.current !== null && enclosing(editor.current, range.current, "td, th") !== null,
+    chosenImage() {
+      const chosen = image.current;
+      if (!chosen || !editor.current?.contains(chosen)) return null;
+      return {
+        alt: chosen.alt,
+        width: Number(chosen.getAttribute("width")) || null,
+        change({ alt, width }) {
+          chosen.alt = alt;
+          if (width) chosen.setAttribute("width", String(width));
+          else chosen.removeAttribute("width");
+          changed();
+        },
+      };
     },
   }));
 
@@ -89,7 +142,7 @@ export function RichTextEditor({
     // biome-ignore lint/a11y/useSemanticElements: rich text needs contentEditable.
     <div
       ref={(node) => {
-        if (node && editor.current === null) node.innerHTML = sanitizeNoteHtml(initial);
+        if (node && editor.current === null) fill(node, initial);
         editor.current = node ?? editor.current;
       }}
       role="textbox"
@@ -107,6 +160,11 @@ export function RichTextEditor({
       }}
       onKeyUp={changedSelection}
       onMouseUp={changedSelection}
+      onClick={(event) => {
+        image.current = event.target instanceof HTMLImageElement ? event.target : null;
+        // A link in the text is edited, not followed.
+        if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+      }}
       onFocus={() => {
         // A closing dialog gives the focus back without the caret, which would then be at the start.
         const at = range.current;

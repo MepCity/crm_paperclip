@@ -27,8 +27,16 @@ export interface EmailTemplateItem {
   isAssociated: boolean;
 }
 
+/** A file that is sent along with every message written from the template. */
+export interface TemplateFile {
+  id: string;
+  name: string;
+  size: number;
+}
+
 export interface EmailTemplateContent extends EmailTemplateItem {
   bodyHtml: string;
+  attachments: readonly TemplateFile[];
 }
 
 export interface EmailTemplateInput {
@@ -37,6 +45,8 @@ export interface EmailTemplateInput {
   bodyHtml: string;
   status: "draft" | "active";
   folderId: string | null;
+  /** All attachments the template should have; without it they stay. */
+  attachmentIds?: readonly string[];
 }
 
 export interface TemplateSharing {
@@ -87,11 +97,21 @@ export interface EmailTemplatesPort {
     bodyHtml: string;
     recordId: string | null;
   }): Promise<TemplatePreview>;
+  /** Stores a file at once; it belongs to a template only when that one is saved. */
+  uploadAttachment(file: File): Promise<TemplateFile>;
+  /** The body names an image `cid:<imageId>`. */
+  uploadImage(file: File): Promise<{ imageId: string }>;
+  readAttachment(id: string): Promise<Blob>;
+  readImage(imageId: string): Promise<Blob>;
   /** The template with the record's values; without a record its fields stay as written. */
-  render(
-    id: string,
-    record: { module: string; id: string } | null,
-  ): Promise<{ subject: string; bodyHtml: string }>;
+  render(id: string, record: { module: string; id: string } | null): Promise<RenderedTemplate>;
+}
+
+export interface RenderedTemplate {
+  subject: string;
+  bodyHtml: string;
+  /** It has images or attachments, which the message needs its own copy of. */
+  hasFiles: boolean;
 }
 
 /** Same list as the server's `EMAIL_TEMPLATE_MODULES`. */
@@ -104,3 +124,8 @@ export const TEMPLATE_MODULES = [
   "Events",
   "Calls",
 ] as const;
+
+/** Same limits as the server's. */
+export const TEMPLATE_ATTACHMENTS_MAX = 10;
+export const TEMPLATE_ATTACHMENTS_MAX_BYTES = 3 * 1024 * 1024;
+export const TEMPLATE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
