@@ -382,6 +382,7 @@
     "Closed_Time": "Closed Time",
     "Send_Notification_Email": "Send Notification Email",
     "Stage_Duration_Calendar_Days": "Stage Duration (Calendar Days)",
+    "Stage_Entered_Time": "Entered Stage On",
     "Stage_Modified_Time": "Stage Modified Time",
     "CTI_Entry": "CTI Entry",
     "Scheduled_In_CRM": "Scheduled in CRM",
@@ -414,7 +415,13 @@
     "Note_Title": "Note Title",
     "Note_Content": "Note Content",
     "Parent_Id": "Parent ID",
-    "Related_Module": "Related Module"
+    "Related_Module": "Related Module",
+    "Score": "Score",
+    "Positive_Score": "Positive Score",
+    "Negative_Score": "Negative Score",
+    "Touch_Point_Score": "Touch Point Score",
+    "Touch_Point_Positive_Score": "Positive Touch Point Score",
+    "Touch_Point_Negative_Score": "Negative Touch Point Score"
   },
   "sections": {
     "Lead Information": "Lead Information",

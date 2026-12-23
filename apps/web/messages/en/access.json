@@ -402,6 +402,8 @@
       "ads": "Ads",
       "workflow_rules": "Workflow Rules",
       "assignment_rules": "Assignment Rules",
+      "assignment_thresholds": "Assignment Thresholds",
+      "scoring_rules": "Scoring Rules",
       "blueprints": "Blueprints",
       "cadences": "Cadences",
       "approval_processes": "Approval Processes",

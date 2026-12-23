@@ -24,6 +24,8 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   approval_processes: "approval_processes",
   review_processes: "review_processes",
   journeys: "journeys",
+  scoring_rules: "scoring_rules",
+  assignment_thresholds: "assignment_thresholds",
 };
 
 /** Requests below a setting that change no setting: previews, a user's own marks, running items. */
@@ -96,7 +98,8 @@ export function settingOf(method: string, pathname: string): AuditArea | null {
   const parts = pathname.split("/").filter(Boolean).slice(2);
   if (parts[0] === "org" && parts[1] === "taxes") return "taxes";
   if (parts[0] !== "settings" || parts.some((part) => NOT_A_CHANGE.has(part))) return null;
-  return AREAS[parts[1] ?? ""] ?? null;
+  // `settings/automation/<setting>` groups some of them.
+  return AREAS[parts[parts[1] === "automation" ? 2 : 1] ?? ""] ?? null;
 }
 
 /** What a successful settings request did, from its address, body and answer. */
@@ -111,7 +114,7 @@ export function settingChange(
   const last = pathname.split("/").filter(Boolean).at(-1) ?? "";
   const addressed = own.at(-1)?.[1] ?? query.id ?? null;
   const action =
-    BY_NAME[last] ??
+    (last === "activate" && method === "DELETE" ? "deactivated" : BY_NAME[last]) ??
     // A request below an existing item (`…/webforms/7/locations`) changes that item.
     (own.length && addressed && decodeURIComponent(last) !== addressed
       ? "updated"

@@ -559,6 +559,18 @@ export async function listRoleNames(ctx: OrgContext): Promise<{ id: string; name
   );
 }
 
+/** The role of every member, to sum up numbers by role; it says nothing about their rights. */
+export async function listMemberRoles(
+  ctx: OrgContext,
+): Promise<{ userId: string; roleId: string }[]> {
+  return withOrg(ctx, (tx) =>
+    tx
+      .select({ userId: schema.memberAccess.userId, roleId: schema.memberAccess.roleId })
+      .from(schema.memberAccess)
+      .where(eq(schema.memberAccess.organizationId, ctx.orgId)),
+  );
+}
+
 export async function getRole(ctx: OrgContext, id: string): Promise<RoleNode> {
   const roleId = parseInput(uuid, id);
   return read(ctx, async (tx) =>

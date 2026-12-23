@@ -45,7 +45,7 @@ test("chat bottom bar, panel destinations, empty states, quick actions and invit
   const panel = page.getByTestId("chat-panel");
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Test User")).toBeVisible();
-  await expect(panel.getByText("Available")).toBeVisible();
+  await expect(panel.getByText("Müsait")).toBeVisible();
 
   // Chats empty state
   await expect(
@@ -58,7 +58,7 @@ test("chat bottom bar, panel destinations, empty states, quick actions and invit
   // Switch to Unread tab
   await page.getByTestId("chat-tab-unread").click();
   await expect(page.getByTestId("chat-unread-empty")).toBeVisible();
-  await expect(panel.getByText("No unread chats")).toBeVisible();
+  await expect(panel.getByText("Okunmamış sohbet yok")).toBeVisible();
   await page.screenshot({ path: join(screenshotDir, "chat-unread.png") });
 
   // Switch back to Recent tab
@@ -118,13 +118,13 @@ test("chat bottom bar, panel destinations, empty states, quick actions and invit
   await page.getByTestId("chat-qa-invite").click();
   const inviteDialog = page.getByTestId("chat-invite-dialog");
   await expect(inviteDialog).toBeVisible();
-  await expect(inviteDialog.getByText("Invite People")).toBeVisible();
+  await expect(inviteDialog.getByText("Kişileri Davet Et")).toBeVisible();
   await expect(
     inviteDialog.getByText(/An invitation will be sent|davet gönderilecek/i),
   ).toBeVisible();
 
   // Verify no extra trigger button is visible outside the dialog (P1 regression guard)
-  await expect(page.getByRole("button", { name: "Invite People" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Kişileri Davet Et" })).toHaveCount(0);
 
   await page.screenshot({ path: join(screenshotDir, "chat-invite.png") });
 

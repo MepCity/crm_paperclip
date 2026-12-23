@@ -2,6 +2,7 @@ import { createDb, type Database, poolSettingsFromEnv } from "@crm/db";
 import { sql } from "drizzle-orm";
 import { parseEnv } from "../env";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, type FiscalYearSettings } from "../format";
+import { DEFAULT_WEEK_START, type ThresholdCalendar } from "../records/thresholds";
 import { joinOrgTransaction, outsideOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { DEFAULT_WORK_DAYS, type WorkDays } from "./time";
@@ -26,6 +27,23 @@ export function organizationZone(orgId: string): Promise<string> {
   });
 }
 
+/** How an organization counts its days, weeks and fiscal years, for assignment thresholds. */
+export function thresholdCalendar(orgId: string): Promise<ThresholdCalendar> {
+  return automationTx(orgId, async (tx) => {
+    const { rows } = await tx.execute(
+      sql`SELECT time_zone, business_hours, fiscal_year FROM organizations WHERE id = ${orgId}`,
+    );
+    return calendarOf(rows[0]);
+  });
+}
+export function calendarOf(row: Record<string, unknown> | undefined): ThresholdCalendar {
+  const hours = row?.business_hours as { weekStartsOn?: number } | null | undefined;
+  return {
+    timeZone: String(row?.time_zone ?? DEFAULT_ORGANIZATION_TIME_ZONE),
+    weekStartsOn: hours?.weekStartsOn ?? DEFAULT_WEEK_START,
+    fiscalYear: (row?.fiscal_year ?? undefined) as FiscalYearSettings | undefined,
+  };
+}
 /** Undefined while the fiscal year is the calendar year. */
 export function organizationFiscalYear(orgId: string): Promise<FiscalYearSettings | undefined> {
   return automationTx(orgId, async (tx) => {
@@ -42,9 +60,13 @@ export function organizationWorkDays(orgId: string): Promise<WorkDays> {
     const { rows } = await tx.execute(
       sql`SELECT business_hours, holidays FROM organizations WHERE id = ${orgId}`,
     );
-    const hours = rows[0]?.business_hours as { workDays: number[] } | null | undefined;
+    const hours = rows[0]?.business_hours as
+      | { workDays: number[]; workStart: string; workEnd: string }
+      | null
+      | undefined;
     const holidays = (rows[0]?.holidays ?? []) as { date: string }[];
     return {
+      ...(hours ? { start: hours.workStart, end: hours.workEnd } : {}),
       days: hours?.workDays ?? DEFAULT_WORK_DAYS.days,
       holidays: new Set(holidays.map(({ date }) => date)),
     };

@@ -382,6 +382,7 @@
     "Closed_Time": "Kapanma Zamanı",
     "Send_Notification_Email": "Bildirim E-postası Gönder",
     "Stage_Duration_Calendar_Days": "Aşama Süresi (Takvim Günleri)",
+    "Stage_Entered_Time": "Aşamaya Giriş Zamanı",
     "Stage_Modified_Time": "Aşama Değiştirilme Zamanı",
     "CTI_Entry": "CTI Girişi",
     "Scheduled_In_CRM": "CRM’de zamanlandı",
@@ -414,7 +415,13 @@
     "Note_Title": "Not Başlığı",
     "Note_Content": "Not İçeriği",
     "Parent_Id": "Üst Kayıt Kimliği",
-    "Related_Module": "İlgili Modül"
+    "Related_Module": "İlgili Modül",
+    "Score": "Puan",
+    "Positive_Score": "Olumlu Puan",
+    "Negative_Score": "Olumsuz Puan",
+    "Touch_Point_Score": "Etkileşim Puanı",
+    "Touch_Point_Positive_Score": "Olumlu Etkileşim Puanı",
+    "Touch_Point_Negative_Score": "Olumsuz Etkileşim Puanı"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",

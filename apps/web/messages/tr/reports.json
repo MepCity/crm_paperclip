@@ -69,7 +69,9 @@
     "week": "Hafta",
     "month": "Ay",
     "quarter": "Çeyrek",
-    "year": "Yıl"
+    "year": "Yıl",
+    "fiscal_week": "Mali hafta",
+    "calendar_year": "Takvim yılı"
   },
   "quarterLabel": "{year} Ç{quarter}",
   "fiscalYearLabel": "{year} Mali Yılı",
