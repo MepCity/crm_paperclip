@@ -41,6 +41,12 @@ export interface CadenceWorkerDeps {
   accessSnapshotProvider: (ctx: OrgContext, userId: string) => Promise<AccessSnapshot>;
   timeZone?: string;
   jobQueue?: JobQueue;
+  /** Tells the owner of the record how a cadence ended (ADR 0039); joins the transaction. */
+  signal?: (
+    orgId: string,
+    source: "cadence_finished" | "cadence_left",
+    enrollment: { id: string; generation: number; recordModule: string; recordId: string },
+  ) => Promise<void>;
   /** Clock of the worker; tests inject their own. */
   now?: () => Date;
 }
@@ -275,6 +281,7 @@ export async function executeCadenceStep(
               eq(schema.cadenceEnrollments.id, enrollment.id),
             ),
           );
+        await params.deps?.signal?.(ctx.orgId, "cadence_left", enrollment);
         return { status: "exited", rule: matchedExitRule.kind };
       }
     }
@@ -493,6 +500,7 @@ export async function executeCadenceStep(
             eq(schema.cadenceEnrollments.id, enrollment.id),
           ),
         );
+      await params.deps?.signal?.(ctx.orgId, "cadence_finished", enrollment);
     }
 
     if (outcome === "skipped") {

@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
+import { messageOr } from "@/lib/api/client/message-or";
 import { createCadence, fetchCadences } from "./api";
 import type { CadenceAudience, CadenceModule, CadenceSummary } from "./types";
 
@@ -57,11 +58,11 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
       });
       setCadences(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load cadences");
+      setError(messageOr(err, t("loadErrors.cadences.loadList")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, search, moduleFilter, statusFilter]);
+  }, [orgSlug, search, moduleFilter, statusFilter, t]);
 
   useEffect(() => {
     loadData();
@@ -99,7 +100,7 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
       setCreateDialogOpen(false);
       router.push(`/crm/${orgSlug}/settings/cadences/${created.id}`);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create cadence");
+      setCreateError(messageOr(err, t("loadErrors.cadences.create")));
       setCreating(false);
     }
   };

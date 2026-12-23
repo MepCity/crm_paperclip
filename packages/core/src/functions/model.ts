@@ -71,7 +71,7 @@ export const functionCodeSchema = z.object({
 export type FunctionInput = z.infer<typeof functionInputSchema>;
 export type FunctionCode = z.infer<typeof functionCodeSchema>;
 
-export const RUN_SOURCES = ["test", "schedule", "automation", "button"] as const;
+export const RUN_SOURCES = ["test", "schedule", "automation", "button", "circuit"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
 export type FunctionRunStatus = "queued" | "running" | "done" | "failed";
 /** Why a run ended before its function did; the interface has a sentence for each. */
@@ -86,6 +86,8 @@ export const RUN_REASONS = [
   "never_ended",
   "no_access",
   "interrupted",
+  /** Taken back before it began, with the circuit that wanted it. */
+  "cancelled",
   "engine_error",
 ] as const;
 export type FunctionRunReason = (typeof RUN_REASONS)[number];
@@ -119,9 +121,11 @@ export interface FunctionRun extends FunctionRunSummary {
   writes: number;
 }
 export interface FunctionUse {
-  kind: "schedule" | "workflow";
+  kind: "schedule" | "workflow" | "action" | "circuit" | "button";
   id: string;
   name: string;
+  /** The module a button belongs to. */
+  module?: string;
 }
 export interface FunctionSummary extends FunctionInput {
   id: string;
@@ -130,7 +134,7 @@ export interface FunctionSummary extends FunctionInput {
   updatedAt: string;
   updatedBy: string;
   lastRun: { at: string; status: FunctionRunStatus } | null;
-  /** Whether a schedule or a workflow rule names it. */
+  /** Whether a schedule, a workflow rule, a saved action, a circuit or a button names it. */
   used: boolean;
 }
 export interface StoredFunction extends FunctionInput, FunctionCode {

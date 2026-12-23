@@ -62,6 +62,7 @@ the record service. Where the proposal below differs, this section is right.
   Rules for imports, records and owners set by hand only warn. Workflow rules and the API can be
   left out per threshold. Waiting records are offered again by the minute pass of the server
   (`redistribute`); once the longest time is over the limits no longer count.
+- **Saved actions, connected workflows, circuits**: see [ADR 0038](0038-saved-actions-connected-workflows-circuits.md).
 - **Rights** (Q6): `manageAutomation`; webhook delivery needs an administrator.
 
 Not built: availability and shifts, the follow-up task of an entry, rules that start when a score

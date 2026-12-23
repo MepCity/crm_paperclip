@@ -1,0 +1,48 @@
+{
+  "ads": {
+    "load": "The data could not be loaded.",
+    "saveCampaign": "The campaign could not be saved.",
+    "saveGroup": "The ad group could not be saved.",
+    "saveKeyword": "The keyword could not be saved.",
+    "saveAd": "The text ad could not be saved."
+  },
+  "webforms": {
+    "loadList": "The web forms could not be loaded.",
+    "loadRules": "The auto-response rules could not be loaded.",
+    "create": "The web form could not be created.",
+    "status": "The status of the form could not be changed.",
+    "delete": "The web form could not be deleted.",
+    "saveRule": "The rule could not be saved.",
+    "deleteRule": "The rule could not be deleted.",
+    "analytics": "The analytics could not be loaded.",
+    "key": "A new key could not be created.",
+    "load": "The web form could not be loaded.",
+    "saveDraft": "The draft could not be saved.",
+    "openDraft": "The draft could not be opened.",
+    "publish": "The web form could not be published.",
+    "addLocation": "The location could not be added.",
+    "removeLocation": "The location could not be removed."
+  },
+  "cadences": {
+    "report": "The report of the cadence could not be loaded.",
+    "loadList": "The cadences could not be loaded.",
+    "create": "The cadence could not be created.",
+    "load": "The cadence could not be loaded.",
+    "publish": "The cadence could not be published.",
+    "delete": "The cadence could not be deleted.",
+    "saveDraft": "The draft could not be saved.",
+    "status": "The status could not be changed."
+  },
+  "journeys": {
+    "report": "The report of the journey could not be loaded.",
+    "records": "The participating records could not be loaded.",
+    "logs": "The transition log could not be loaded.",
+    "loadList": "The journeys could not be loaded.",
+    "create": "The journey could not be created.",
+    "load": "The journey could not be loaded.",
+    "publish": "The journey could not be published.",
+    "delete": "The journey could not be deleted.",
+    "saveDraft": "The draft could not be saved.",
+    "status": "The status could not be changed."
+  }
+}

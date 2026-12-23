@@ -57,6 +57,7 @@
   "signalPoints": "{count}. etkileşimin puanı",
   "addSignalRule": "+ Etkileşim kuralı ekle",
   "removeSignalRule": "{count}. etkileşim kuralını kaldır",
+  "deletedSignal": "Silinmiş sinyal",
   "signals": {
     "call_received": "Gelen arama",
     "call_made": "Giden arama",
@@ -65,7 +66,9 @@
     "task_completed": "Görev tamamlandı",
     "campaign_added": "Kampanyaya eklendi",
     "campaign_responded": "Kampanyaya yanıt verdi",
-    "webform_submitted": "Web formu gönderdi"
+    "webform_submitted": "Web formu gönderdi",
+    "appointment_booked": "Randevu alındı",
+    "case_created": "Servis dosyası oluşturuldu"
   },
   "error": "Değişiklik kaydedilemedi. Yeniden deneyin.",
   "byRule": "Kurala göre puanlar",

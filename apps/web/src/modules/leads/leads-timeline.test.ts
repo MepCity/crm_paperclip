@@ -6,18 +6,14 @@ import {
 } from "./leads-timeline";
 
 describe("LEADS_TIMELINE_SUBTABS", () => {
-  it("defines history subtab for leads timeline", () => {
-    expect(LEADS_TIMELINE_SUBTABS).toEqual([{ id: "history", label: "History" }]);
-    expect(LEADS_TIMELINE_SUBTABS).toHaveLength(1);
-    expect(LEADS_TIMELINE_SUBTABS[0]?.id).toBe("history");
-    expect(LEADS_TIMELINE_SUBTABS[0]?.label).toBe("History");
+  it("shows the history and the signals of the lead", () => {
+    expect(LEADS_TIMELINE_SUBTABS).toEqual([
+      { id: "history", label: "History" },
+      { id: "interactions", label: "Interactions" },
+    ]);
   });
 
-  it("edge case: does not contain interactions subtab observed in other modules", () => {
-    const hasInteractions = LEADS_TIMELINE_SUBTABS.some((tab) => tab.id === "interactions");
-    expect(hasInteractions).toBe(false);
-
-    // Verify subtabs array elements have non-empty id and label
+  it("names every subtab", () => {
     for (const tab of LEADS_TIMELINE_SUBTABS) {
       expect(typeof tab.id).toBe("string");
       expect(tab.id.trim().length).toBeGreaterThan(0);

@@ -54,7 +54,7 @@
   },
   "buttons": {
     "title": "Düğmeler",
-    "intro": "Düğmeler, seçtiğiniz yerlerden bir kaydın değerleriyle bir adres açar: kayıt oluştururken, düzenlerken ya da görüntülerken, listede, seçili kayıtlarda ya da ilgili listenin üstünde.",
+    "intro": "Düğmeler, seçtiğiniz yerlerden bir adres, web sekmesi veya kiosk açar ya da bir işlev çalıştırır: kayıt oluşturulurken, düzenlenirken veya görüntülenirken, listede, seçili kayıtlarda veya bir ilgili listenin üstünde.",
     "create": "Yeni Düğme Oluştur",
     "createTitle": "Özel Düğme Oluştur",
     "editTitle": "Özel Düğmeyi Düzenle",
@@ -73,9 +73,8 @@
       "kiosk": "Bilgi Ekranı (Kiosk)",
       "prompt": "Yürütme İstemi"
     },
-    "actionsNote": "“Bir URL'yi Çağır”, “Bir Web Sekmesi Aç” ve “Bileşen Aç” seçilebilir. Bu CRM'in işlevleri ve kioskları henüz bu düğmelerden başlatılamaz. Pencere öğesi, istemci komut dosyası ve yürütme istemi burada yoktur.",
+    "actionsNote": "“Bir URL'yi Çağır”, “Bir Web Sekmesi Aç”, “Bileşen Aç”, “İşlev” ve “Bilgi Ekranı (Kiosk)” seçilebilir. İşlevi yalnızca yöneticiler seçebilir. Pencere öğesi, istemci komut dosyası ve yürütme istemi buradan başlatılamaz.",
     "webTab": "Web Sekmesi",
-    "webTabGone": "silinmiş web sekmesi",
     "webTabNote": "Yeni bir tarayıcı sekmesinde açılır. Düğmeyi yalnızca profili web sekmesini açabilen kişiler görür.",
     "webTabNone": "Henüz web sekmesi yok. Modüller ve Alanlar altındaki Web Sekmeleri bölümünden oluşturun.",
     "page": "Sayfa Seç",
@@ -116,6 +115,26 @@
     "tooMany": "En çok {max} seçili kayıt",
     "component": "Bileşen",
     "componentNote": "Sayfanın üzerinde bir pencerede açılır. Yalnızca yayımlanmış bileşenler seçilebilir; bunlar Arayüz Oluşturucu'da hazırlanır.",
-    "componentNone": "Henüz yayımlanmış bileşen yok. Arayüz Oluşturucu'da bir tane hazırlayın."
+    "componentNone": "Henüz yayımlanmış bileşen yok. Arayüz Oluşturucu'da bir tane hazırlayın.",
+    "gone": {
+      "webTab": "silinmiş web sekmesi",
+      "function": "silinmiş işlev",
+      "kiosk": "kapalı veya silinmiş kiosk",
+      "component": "yayımlanmamış veya silinmiş bileşen"
+    },
+    "function": "Çalıştırılacak işlev",
+    "functionAdmin": "Bir düğmenin hangi işlevi çalıştıracağını yalnızca yöneticiler seçebilir. İşlev olduğu gibi kalır.",
+    "functionNote": "İşlev, düğmeye basan kişinin haklarıyla çalışır. Sonucunu o kişi görür.",
+    "functionMass": "En çok 100 seçili kaydın tümü için bir kez çalışır: bir liste her kayıt için bir değer, bir metin ise virgülle ayrılmış değerler alır.",
+    "kiosk": "Kiosk",
+    "kioskNote": "Modülü olan bir kiosk yalnızca düğme tek bir kayda ait olduğunda seçilebilir. Kiosk, düğmeye basan kişinin haklarıyla çalışır.",
+    "kioskNone": "Burada açılabilecek etkin kiosk yok. Kiosk Studio bölümünde bir kiosk yayımlayın."
+  },
+  "run": {
+    "running": "İşlev çalışıyor…",
+    "done": "İşlev çalıştı.",
+    "stopped": "İşlev tamamlanmadı.",
+    "failed": "Düğme işini yapamadı. Yeniden deneyin.",
+    "close": "Kapat"
   }
 }

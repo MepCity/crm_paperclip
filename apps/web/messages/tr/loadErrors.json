@@ -1,0 +1,48 @@
+{
+  "ads": {
+    "load": "Veriler yüklenemedi.",
+    "saveCampaign": "Kampanya kaydedilemedi.",
+    "saveGroup": "Reklam grubu kaydedilemedi.",
+    "saveKeyword": "Anahtar kelime kaydedilemedi.",
+    "saveAd": "Metin reklamı kaydedilemedi."
+  },
+  "webforms": {
+    "loadList": "Web formları yüklenemedi.",
+    "loadRules": "Otomatik yanıt kuralları yüklenemedi.",
+    "create": "Web formu oluşturulamadı.",
+    "status": "Formun durumu değiştirilemedi.",
+    "delete": "Web formu silinemedi.",
+    "saveRule": "Kural kaydedilemedi.",
+    "deleteRule": "Kural silinemedi.",
+    "analytics": "Analizler yüklenemedi.",
+    "key": "Yeni anahtar oluşturulamadı.",
+    "load": "Web formu yüklenemedi.",
+    "saveDraft": "Taslak kaydedilemedi.",
+    "openDraft": "Taslak açılamadı.",
+    "publish": "Web formu yayımlanamadı.",
+    "addLocation": "Konum eklenemedi.",
+    "removeLocation": "Konum kaldırılamadı."
+  },
+  "cadences": {
+    "report": "Cadence raporu yüklenemedi.",
+    "loadList": "Cadence’ler yüklenemedi.",
+    "create": "Cadence oluşturulamadı.",
+    "load": "Cadence yüklenemedi.",
+    "publish": "Cadence yayımlanamadı.",
+    "delete": "Cadence silinemedi.",
+    "saveDraft": "Taslak kaydedilemedi.",
+    "status": "Durum değiştirilemedi."
+  },
+  "journeys": {
+    "report": "Yolculuk raporu yüklenemedi.",
+    "records": "Katılan kayıtlar yüklenemedi.",
+    "logs": "Geçiş günlüğü yüklenemedi.",
+    "loadList": "Yolculuklar yüklenemedi.",
+    "create": "Yolculuk oluşturulamadı.",
+    "load": "Yolculuk yüklenemedi.",
+    "publish": "Yolculuk yayımlanamadı.",
+    "delete": "Yolculuk silinemedi.",
+    "saveDraft": "Taslak kaydedilemedi.",
+    "status": "Durum değiştirilemedi."
+  }
+}

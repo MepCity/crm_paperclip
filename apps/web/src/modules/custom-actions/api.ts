@@ -1,4 +1,9 @@
-import type { ButtonPress, OfferedButton, OfferedLink } from "@crm/core/custom-actions";
+import type {
+  ButtonOutcome,
+  ButtonPress,
+  OfferedButton,
+  OfferedLink,
+} from "@crm/core/custom-actions";
 import { apiFetch } from "@/lib/api/client/fetch";
 
 /** The page asks for these itself, so an ended session must not take it to sign-in. */
@@ -36,6 +41,24 @@ export const fetchButtons = async (orgSlug: string, module: string) =>
     }
   ).data;
 
+const pressBody = (press: ButtonPress) =>
+  "form" in press
+    ? { record_id: press.recordId, form: press.form }
+    : { record_ids: press.recordIds };
+
+/** Runs the function or starts the kiosk of a button. */
+export const startButton = async (
+  orgSlug: string,
+  module: string,
+  id: string,
+  press: ButtonPress,
+  fresh = false,
+) =>
+  (await apiFetch(orgSlug, `${BUTTONS}/${encodeURIComponent(id)}/start?${ofModule(module)}`, {
+    method: "POST",
+    body: { ...pressBody(press), ...(fresh ? { fresh } : {}) },
+  })) as ButtonOutcome;
+
 export const fetchButtonAddress = async (
   orgSlug: string,
   module: string,
@@ -46,9 +69,6 @@ export const fetchButtonAddress = async (
     (await apiFetch(orgSlug, `${BUTTONS}/${encodeURIComponent(id)}/open?${ofModule(module)}`, {
       method: "POST",
       read: true,
-      body:
-        "form" in press
-          ? { record_id: press.recordId, form: press.form }
-          : { record_ids: press.recordIds },
+      body: pressBody(press),
     })) as { address: string }
   ).address;

@@ -1,25 +1,32 @@
 import { listMembers, systemOrgContext } from "@crm/core";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import {
+  ActionLibrary,
   AutomationEngine,
   AutomationRules,
+  ConnectedWorkflows,
   pickOwner,
   type RuleRecordsFactory,
   rulesOnlyOrigin,
 } from "@crm/core/automation";
+import { blueprintActionUses } from "@crm/core/blueprints";
+import { findCircuit } from "@crm/core/circuits";
 import { isAppError } from "@crm/core/errors";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
+import { signalWriteObserver } from "@crm/core/signals";
 import type { WebformAutomation } from "@crm/core/webforms";
 
 import { jobQueue } from "@/server/automation/queue";
 import { activityAutomation } from "@/server/automation/records";
 import { assertUnlockedForRules, getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
+import { getCircuits } from "./circuits";
 import { getCustomizationCoordinator } from "./customization";
 import { getFunctions } from "./functions";
 import { getJourneys } from "./journeys";
+import { getSignals } from "./signals";
 
 /** Records as rules see and change them: no access limits, but the approval lock holds. */
 const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
@@ -39,6 +46,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
             getJourneys().writeObserver(ctx, rule.observer.origin),
             getCadences().writeObserver(ctx),
             activityWriteObserver(ctx, activityAutomation),
+            signalWriteObserver(ctx, getSignals().raise),
             rule.observer,
           ),
         }
@@ -58,7 +66,12 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
 
 /** Route handlers and the start-up hook load separate module copies; they share one engine. */
 const shared = globalThis as {
-  __crmAutomation?: { engine: AutomationEngine; rules: AutomationRules };
+  __crmAutomation?: {
+    engine: AutomationEngine;
+    rules: AutomationRules;
+    actions: ActionLibrary;
+    connected: ConnectedWorkflows;
+  };
 };
 
 function automation() {
@@ -70,19 +83,27 @@ function automation() {
         find: (orgId, id) => getFunctions().forRules(orgId, id),
         enqueue: (...run) => getFunctions().enqueue(...run),
       },
+      circuits: {
+        find: findCircuit,
+        room: (...where) => getCircuits().engine.room(...where),
+        start: (...run) => getCircuits().engine.start(...run),
+      },
     });
+    const fields = async (ctx: OrgContext, module: string) =>
+      (await ruleRecords(ctx, null).getModule(module)).fields;
     shared.__crmAutomation = {
       engine,
-      rules: new AutomationRules({
-        engine,
-        fields: async (ctx, module) => (await ruleRecords(ctx, null).getModule(module)).fields,
-      }),
+      rules: new AutomationRules({ engine, fields }),
+      actions: new ActionLibrary({ fields, otherUses: blueprintActionUses }),
+      connected: new ConnectedWorkflows({ fields }),
     };
   }
   return shared.__crmAutomation;
 }
 
 export const getAutomation = (): AutomationEngine => automation().engine;
+export const getActionLibrary = (): ActionLibrary => automation().actions;
+export const getConnectedWorkflows = (): ConnectedWorkflows => automation().connected;
 export const getAutomationRules = (): AutomationRules => automation().rules;
 
 /** The owner an assignment rule gives a record that is about to be created. */
@@ -118,4 +139,11 @@ export const webformAutomation: WebformAutomation = {
     assignOwner(systemOrgContext(orgId), module, ruleId, fields),
   observer: (ctx, userId, defer) =>
     getAutomation().observer(ctx, { defer, origin: rulesOnlyOrigin({ userId }) }),
+  async signal(orgId, { id, module, recordId }) {
+    if (!(await getSignals().isOn(orgId, "webform_submitted"))) return false;
+    await getSignals().raise(orgId, [
+      { source: "webform_submitted", key: `webform:${id}`, record: { module, id: recordId } },
+    ]);
+    return true;
+  },
 };

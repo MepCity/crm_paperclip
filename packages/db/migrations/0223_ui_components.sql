@@ -57,11 +57,14 @@ ALTER TABLE custom_buttons
     CHECK (jsonb_typeof(component_arguments) = 'object'),
   DROP CONSTRAINT custom_buttons_action_check,
   DROP CONSTRAINT custom_buttons_target_check,
-  ADD CONSTRAINT custom_buttons_action_check CHECK (action IN ('url', 'webTab', 'component')),
-  ADD CONSTRAINT custom_buttons_target_check CHECK (CASE action
-    WHEN 'url' THEN url <> '' AND web_tab_id IS NULL AND component_id IS NULL
-    WHEN 'webTab' THEN url = '' AND web_tab_id IS NOT NULL AND component_id IS NULL
-    ELSE url = '' AND web_tab_id IS NULL AND component_id IS NOT NULL END);
+  ADD CONSTRAINT custom_buttons_action_check
+    CHECK (action IN ('url', 'webTab', 'function', 'kiosk', 'component')),
+  ADD CONSTRAINT custom_buttons_target_check CHECK (
+    (url <> '') = (action = 'url')
+    AND (web_tab_id IS NOT NULL) = (action = 'webTab')
+    AND (function_id IS NOT NULL) = (action = 'function')
+    AND (kiosk_id IS NOT NULL) = (action = 'kiosk')
+    AND (component_id IS NOT NULL) = (action = 'component'));
 
 DO $$
 DECLARE name text;

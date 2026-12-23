@@ -52,6 +52,7 @@ const requestSchema = z.union([
   z.tuple([z.literal("setVariable"), name, plainValue]),
   z.tuple([z.literal("query"), name, z.record(name, z.union([plainValue, z.array(plainValue)]))]),
   z.tuple([z.literal("invokeUrl"), z.record(z.string(), z.unknown())]),
+  z.tuple([z.literal("raiseSignal"), z.record(z.string(), z.unknown())]),
   z.tuple([z.literal("get"), name, id]),
   z.tuple([z.literal("search"), name, query]),
   z.tuple([z.literal("create"), name, fields]),
@@ -71,13 +72,15 @@ export interface FunctionTools {
   ) => Promise<unknown>;
   /** A request to an outside service through a connection. */
   invokeUrl: (ctx: OrgContext, request: Record<string, unknown>) => Promise<unknown>;
+  /** A signal of the administrator's own about a person the run may see (ADR 0039). */
+  raiseSignal: (ctx: OrgContext, signal: Record<string, unknown>) => Promise<unknown>;
 }
 
 export interface ErrorForCode {
   message: string;
   fields?: Record<string, string[]>;
 }
-const WRITES = new Set(["create", "update", "setVariable"]);
+const WRITES = new Set(["create", "update", "setVariable", "raiseSignal"]);
 export interface RecordGate {
   call: (request: string) => Promise<string>;
   used: { calls: number; writes: number };
@@ -103,6 +106,8 @@ async function perform(
       return tools?.query(ctx, request[1], request[2]);
     case "invokeUrl":
       return tools?.invokeUrl(ctx, request[1]);
+    case "raiseSignal":
+      return tools?.raiseSignal(ctx, request[1]);
     case "get":
       return plain(await records.get(request[1], request[2]));
     case "create":

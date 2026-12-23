@@ -46,7 +46,7 @@ export function leadsDetailTexts(
     },
     moreOptions: (handlers) => buildLeadsRecordMoreMenuGroups(handlers, t),
     timeline: {
-      subtabs: buildTimelineSubtabs(t),
+      subtabs: buildTimelineSubtabs(t, true),
       modules: buildLeadsTimelineModuleOptions(t),
       sources: buildLeadsTimelineSourceOptions(t),
       normalizeEventKind: (kind) => (kind === "lead_image_upload" ? "image_upload" : kind),

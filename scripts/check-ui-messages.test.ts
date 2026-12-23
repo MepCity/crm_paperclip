@@ -32,6 +32,28 @@ describe("UI message AST guard", () => {
       ),
     ).toEqual([]);
   });
+  it("catches the fallback texts of errors", () => {
+    for (const code of [
+      'setError(e instanceof Error ? e.message : "Failed to load data.")',
+      'setFormError(messageOf(e) ?? "Error saving campaign.")',
+      "setLocationError(e.message || `Failed to add location.`)",
+      'setRulesError("Failed to save rule.")',
+      'setError(messageOr(e, "Failed to load journey"))',
+    ])
+      expect(scanSource(code), code).toHaveLength(1);
+  });
+
+  it("ignores codes, states and translated fallbacks", () => {
+    for (const code of [
+      'setProblem(kind === "load" ? "load" : "save")',
+      'setMessageKind(ok ? "success" : "error")',
+      'setError(e instanceof Error ? e.message : t("loadErrors.ads.load"))',
+      'setError(e.code === "not found" ? null : e.message)',
+      'setErrorCode("not known here")',
+    ])
+      expect(scanSource(code), code).toEqual([]);
+  });
+
   it("rejects new and stale exemptions including moving a literal", () => {
     const before = scanSource(`const x = <p>Hello</p>`);
     const after = scanSource(`\nconst x = <p>Hello</p>`);

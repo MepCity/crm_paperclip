@@ -199,6 +199,7 @@ describe("opening interface components", () => {
 
     const button: CustomButtonInput = {
       ...{ name: "Open people", description: "", action: "component", url: "", webTabId: null },
+      ...{ functionId: null, functionArguments: [], kioskId: null },
       ...{ componentId: id, componentArguments: { company: { kind: "field", field: "Company" } } },
       ...{ encoding: "UTF-8", place: "row", layoutIds: [], relatedList: null },
       profileIds: (await listProfiles(ctx)).map((profile) => profile.id),

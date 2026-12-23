@@ -4,6 +4,7 @@ import {
   createCustomButtonService,
   createCustomLinkService,
 } from "@crm/core/custom-actions";
+import { enabledKiosks } from "@crm/core/kiosks";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -12,6 +13,8 @@ import {
 } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { loadOrganizationFormat } from "@/lib/format-settings";
+import { buttonFunctions } from "@/lib/functions";
+import { getKioskRunner, getKioskSetup } from "@/lib/kiosks";
 import { getRecordService } from "@/lib/records";
 import { valueText } from "@/lib/records/value-text";
 import { getUiComponents } from "@/lib/ui-components";
@@ -57,6 +60,15 @@ export const actionSource: ButtonSource = {
   },
   components: async (ctx) =>
     new Map((await getUiComponents().choices(ctx)).map(({ id, variables }) => [id, variables])),
+  record: (ctx, module, id) => getRecordService(ctx).get(module, id),
+  runFunction: buttonFunctions.run,
+  kiosks: {
+    enabled: enabledKiosks,
+    place: (ctx, kioskId, button) => getKioskSetup().placeButton(ctx, kioskId, button),
+    unplace: (ctx, buttonId) => getKioskSetup().removeButton(ctx, buttonId),
+    start: (ctx, buttonId, record, fresh) =>
+      getKioskRunner().startFromButton(ctx, buttonId, record, fresh),
+  },
   fields: async (ctx, module) =>
     new Set([
       RECORD_ID,

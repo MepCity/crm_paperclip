@@ -18,6 +18,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { messageOr } from "@/lib/api/client/message-or";
 import {
   addLocation,
   fetchEligibleFields,
@@ -165,7 +166,7 @@ export function WebformBuilderScreen({
       setUsers(userList);
       setAssignmentRules(ruleList);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load webform.");
+      setError(messageOr(err, tRef.current("loadErrors.webforms.load")));
     } finally {
       setLoading(false);
     }
@@ -254,7 +255,7 @@ export function WebformBuilderScreen({
       setSuccessMessage(t("modules.webforms.builder.draftSaved"));
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save draft.");
+      setError(messageOr(err, t("loadErrors.webforms.saveDraft")));
     } finally {
       setSavingDraft(false);
     }
@@ -273,7 +274,7 @@ export function WebformBuilderScreen({
       setSuccessMessage(t("modules.webforms.builder.draftOpened"));
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to open draft.");
+      setError(messageOr(err, t("loadErrors.webforms.openDraft")));
     } finally {
       setSavingDraft(false);
     }
@@ -302,7 +303,7 @@ export function WebformBuilderScreen({
       setSuccessMessage(t("modules.webforms.builder.publishSuccess"));
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to publish webform.");
+      setError(messageOr(err, t("loadErrors.webforms.publish")));
     } finally {
       setPublishing(false);
     }
@@ -433,7 +434,7 @@ export function WebformBuilderScreen({
       setNewOrigin("");
       setNewOriginLabel("");
     } catch (err) {
-      setLocationError(err instanceof Error ? err.message : "Failed to add location.");
+      setLocationError(messageOr(err, t("loadErrors.webforms.addLocation")));
     } finally {
       setAddingLocation(false);
     }
@@ -444,7 +445,7 @@ export function WebformBuilderScreen({
       await removeLocation(orgSlug, formId, origin);
       setLocations(locations.filter((l) => l.origin !== origin));
     } catch (err) {
-      setLocationError(err instanceof Error ? err.message : "Failed to remove location.");
+      setLocationError(messageOr(err, t("loadErrors.webforms.removeLocation")));
     }
   };
 
@@ -455,7 +456,7 @@ export function WebformBuilderScreen({
       setNewGeneratedKey(res.publicKey);
       setConfirmRegenerateOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to regenerate public key.");
+      setError(messageOr(err, t("loadErrors.webforms.key")));
     } finally {
       setRegenerating(false);
     }

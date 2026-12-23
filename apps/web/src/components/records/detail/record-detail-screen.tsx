@@ -105,6 +105,7 @@ import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feed
 import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { linkedFieldList } from "@/modules/linked-records-list";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
+import { RecordInteractions } from "@/modules/signals/record-interactions";
 import type {
   HeaderConfirmRequest,
   ModuleScreenDefinition,
@@ -216,6 +217,7 @@ export function RecordDetailScreen({
   const StatusSection = rules.statusRibbon?.component;
   const router = useRouter();
   const [selectedTabId, setSelectedTabId] = useState("overview");
+  const [timelineTab, setTimelineTab] = useState("history");
   const [statusOverride, setStatusOverride] = useState<string | null | undefined>(undefined);
   const [railPreference, setRailVisible] = usePreference(RECORD_DETAIL_RAIL_VISIBLE_KEY, true);
   const activityLayout = rules.layout === "activity";
@@ -245,7 +247,7 @@ export function RecordDetailScreen({
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
-  const customButtons = useCustomButtons(orgSlug, moduleApiName);
+  const [customButtons, buttonWindow] = useCustomButtons(orgSlug, moduleApiName);
   const detailButtons = splitButtons(customButtons.at("details"));
   const lock = useRecordLock(orgSlug, moduleQuery.data, recordQuery.data);
   const [lockOpen, setLockOpen] = useState(false);
@@ -700,6 +702,7 @@ export function RecordDetailScreen({
             {orgSlug ? (
               <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
             ) : null}
+            {buttonWindow}
             {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
             {designed ? null : statusBar}
             <InlineEditProvider
@@ -792,38 +795,46 @@ export function RecordDetailScreen({
     return translated !== text ? translated : adapter.getRelatedListTitle("", text);
   };
   const timeline = (
-    <TimelineSurface subtabs={rules.timeline.subtabs} activeSubtabId="history">
-      <RecordTimelineHistory
-        key={`${moduleApiName}:${recordId}`}
-        module={moduleApiName}
-        recordId={recordId}
-        heading={t("records.chrome.timelineHistory")}
-        filterButtonLabel={t("recordUi.timeline.historyFilter")}
-        format={orgFormat}
-        initialFilterExpanded={false}
-        modulesLabel={t("recordUi.search.modules")}
-        modulesAllLabel={t("records.chrome.allModules")}
-        moduleOptions={rules.timeline.modules.map((option) => ({
-          ...option,
-          label: optionLabel(option.label),
-        }))}
-        usersLabel={t("recordUi.timeline.users")}
-        usersAllLabel={t("recordUi.timeline.allUsers")}
-        userOptions={timelineUserOptions}
-        timeLabel={t("records.reminder.time")}
-        sourcesLabel={t("recordUi.timeline.sources")}
-        sourcesAllLabel={t("recordUi.timeline.allSources")}
-        sourceOptions={[
-          ...rules.timeline.sources.map((option) => ({
+    <TimelineSurface
+      subtabs={rules.timeline.subtabs}
+      activeSubtabId={timelineTab}
+      onSubtabChange={setTimelineTab}
+    >
+      {timelineTab === "interactions" ? (
+        <RecordInteractions orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+      ) : (
+        <RecordTimelineHistory
+          key={`${moduleApiName}:${recordId}`}
+          module={moduleApiName}
+          recordId={recordId}
+          heading={t("records.chrome.timelineHistory")}
+          filterButtonLabel={t("recordUi.timeline.historyFilter")}
+          format={orgFormat}
+          initialFilterExpanded={false}
+          modulesLabel={t("recordUi.search.modules")}
+          modulesAllLabel={t("records.chrome.allModules")}
+          moduleOptions={rules.timeline.modules.map((option) => ({
             ...option,
             label: optionLabel(option.label),
-          })),
-          { id: "blueprint", label: t("blueprints.blueprint") },
-        ]}
-        applyLabel={t("records.filter.apply")}
-        onApply={() => {}}
-        upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
-      />
+          }))}
+          usersLabel={t("recordUi.timeline.users")}
+          usersAllLabel={t("recordUi.timeline.allUsers")}
+          userOptions={timelineUserOptions}
+          timeLabel={t("records.reminder.time")}
+          sourcesLabel={t("recordUi.timeline.sources")}
+          sourcesAllLabel={t("recordUi.timeline.allSources")}
+          sourceOptions={[
+            ...rules.timeline.sources.map((option) => ({
+              ...option,
+              label: optionLabel(option.label),
+            })),
+            { id: "blueprint", label: t("blueprints.blueprint") },
+          ]}
+          applyLabel={t("records.filter.apply")}
+          onApply={() => {}}
+          upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
+        />
+      )}
     </TimelineSurface>
   );
 

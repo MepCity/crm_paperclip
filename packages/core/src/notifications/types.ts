@@ -1,3 +1,5 @@
+import type { SignalView } from "../signals/model";
+
 export const NOTIFICATION_KINDS = [
   "mention",
   "post_comment",
@@ -12,6 +14,8 @@ export const NOTIFICATION_KINDS = [
   "journey_notification",
   "activity_reminder",
   "data_backup",
+  /** What a customer did (ADR 0039); its row names the signal, which holds the content. */
+  "signal",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -26,6 +30,9 @@ export type NotificationItem = {
   createdAt: string;
   seenAt: string | null;
   readAt: string | null;
+  signalId?: string;
+  /** The signal as this person may see it now. */
+  signal?: SignalView;
 };
 
 export type NotificationPage = { items: NotificationItem[]; nextCursor: string | null };

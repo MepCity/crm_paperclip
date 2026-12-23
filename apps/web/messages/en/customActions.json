@@ -54,7 +54,7 @@
   },
   "buttons": {
     "title": "Buttons",
-    "intro": "Buttons open an address with the values of a record from the places you choose: while a record is created, edited or viewed, in the list, on selected records or above a related list.",
+    "intro": "Buttons open an address, a web tab or a kiosk, or run a function, from the places you choose: while a record is created, edited or viewed, in the list, on selected records or above a related list.",
     "create": "Create New Button",
     "createTitle": "Create Custom Button",
     "editTitle": "Edit Custom Button",
@@ -73,9 +73,8 @@
       "kiosk": "Kiosk",
       "prompt": "Execution Prompt"
     },
-    "actionsNote": "“Invoke a URL”, “Open a Web Tab” and “Open a Component” can be chosen. Functions and kiosks of this CRM do not start from these buttons yet. Widgets, client scripts and execution prompts do not exist here.",
+    "actionsNote": "“Invoke a URL”, “Open a Web Tab”, “Open a Component”, “Function” and “Kiosk” can be chosen. Only administrators can choose a function. Widgets, client scripts and execution prompts cannot be started from here.",
     "webTab": "Web Tab",
-    "webTabGone": "deleted web tab",
     "webTabNote": "Opens in a new browser tab. Only people whose profile may open the web tab see the button.",
     "webTabNone": "There are no web tabs yet. Create one under Modules and Fields, Web Tabs.",
     "page": "Select Page",
@@ -116,6 +115,26 @@
     "tooMany": "At most {max} selected records",
     "component": "Component",
     "componentNote": "Opens in a window over the page. Only published components can be chosen; they are made in the UI Builder.",
-    "componentNone": "No component has been published yet. Create one in the UI Builder."
+    "componentNone": "No component has been published yet. Create one in the UI Builder.",
+    "gone": {
+      "webTab": "deleted web tab",
+      "function": "deleted function",
+      "kiosk": "kiosk that is switched off or deleted",
+      "component": "component that is not published or deleted"
+    },
+    "function": "Function to run",
+    "functionAdmin": "Only administrators can choose what function a button runs. It stays as it is.",
+    "functionNote": "The function runs with the rights of the person who presses the button. That person sees what it gives back.",
+    "functionMass": "It runs once for all selected records, at most 100: a list receives one value for each record, a text receives them separated by commas.",
+    "kiosk": "Kiosk",
+    "kioskNote": "A kiosk with a module can be chosen only where the button belongs to one record. The kiosk works with the rights of the person who presses the button.",
+    "kioskNone": "No active kiosk can open here. Publish one under Kiosk Studio."
+  },
+  "run": {
+    "running": "The function is running…",
+    "done": "The function has run.",
+    "stopped": "The function did not finish.",
+    "failed": "The button could not do its work. Try again.",
+    "close": "Close"
   }
 }

@@ -127,6 +127,12 @@ export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "assignment_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "automation_actions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connected_workflows", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connected_records", privileges: ["SELECT", "INSERT"] },
+  { name: "circuits", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "circuit_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "circuit_steps", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
@@ -183,6 +189,14 @@ export const developerTableContracts: readonly TableContract[] = [
   { name: "connections", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "api_usage", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
+
+/** What customers did, and who hears of it (ADR 0039). */
+export const signalTableContracts: readonly TableContract[] = [
+  "signal_definitions",
+  "signal_settings",
+  "signal_preferences",
+  "signals",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Changes of settings and sign-ins; append-only for the application. */
 export const securityTableContracts: readonly TableContract[] = [
@@ -354,6 +368,7 @@ export async function assertRuntimeCatalog(
     ...reportScheduleTableContracts,
     ...functionTableContracts,
     ...developerTableContracts,
+    ...signalTableContracts,
     ...forecastTableContracts,
     ...securityPolicyTableContracts,
     ...customActionTableContracts,

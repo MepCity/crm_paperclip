@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { loadBlueprintRuns, loadRuns } from "./actions";
@@ -39,8 +40,18 @@ export function ExecutionLog({
   const [runs, setRuns] = useState(initial);
   const [result, setResult] = useState<RunsResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const why = ({ reason, detail }: Pick<RunAction, "reason" | "detail">) =>
-    [reason && t(`automation.reason.${reason}`), detail].filter(Boolean).join(": ");
+  const display = useMetadataDisplayAdapter();
+  const why = ({ action, reason, detail }: Pick<RunAction, "action" | "reason" | "detail">) => {
+    // A connected workflow notes the module its records are of, and how many.
+    const [module, count] =
+      action.kind === "create_record" || action.kind === "update_records"
+        ? (detail ?? "").split(": ")
+        : [];
+    const what = /^\w+$/.test(module ?? "")
+      ? [display.getModulePlural(module ?? ""), count].filter(Boolean).join(": ")
+      : detail;
+    return [reason && t(`automation.reason.${reason}`), what].filter(Boolean).join(": ");
+  };
   return (
     <section aria-label={t("automation.log")} className="space-y-3">
       <div className="flex items-center gap-4">
@@ -113,7 +124,8 @@ export function ExecutionLog({
                   {run.actions.map((step, index) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: a finished list never changes
                     <li key={index}>
-                      {t(`automation.kind.${step.action.kind}`)}:{" "}
+                      {t(`automation.kind.${step.action.kind}`)}
+                      {step.saved && ` “${step.saved.name}”`}:{" "}
                       {t(
                         `automation.runStatus.${
                           step.state === "pending" && run.status === "scheduled"
@@ -129,6 +141,17 @@ export function ExecutionLog({
                             href={`/crm/${orgSlug}/settings/functions/${step.action.functionId}`}
                           >
                             {t("functions.history")}
+                          </Link>
+                        </>
+                      )}
+                      {step.circuitRunId && (
+                        <>
+                          {" "}
+                          <Link
+                            className="underline"
+                            href={`/crm/${orgSlug}/settings/circuits/runs/${step.circuitRunId}`}
+                          >
+                            {t("circuits.log")}
                           </Link>
                         </>
                       )}

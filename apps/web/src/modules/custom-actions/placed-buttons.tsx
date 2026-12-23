@@ -16,8 +16,10 @@ import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleTabPath } from "@/lib/crm-paths";
+import { useKiosk } from "@/modules/kiosks/run-dialog";
 import { useOpenComponent } from "@/modules/ui-builder/open-component";
-import { fetchButtonAddress, fetchButtons } from "./api";
+import { fetchButtonAddress, fetchButtons, startButton } from "./api";
+import { useFunctionRun } from "./function-run";
 import { useOpener } from "./use-opener";
 
 export interface PlacedButtons {
@@ -26,20 +28,40 @@ export interface PlacedButtons {
 }
 const NONE: PlacedButtons = { at: () => [], press: () => {} };
 
-/** The buttons of a module that the reader may use. Without an answer the page has none. */
-export function useCustomButtons(orgSlug: string | null | undefined, module: string) {
-  const open = useOpener();
-  const latest = useRef(open);
-  latest.current = open;
-  const openComponent = useOpenComponent();
+/**
+ * The buttons of a module that the reader may use, and the window a function or kiosk shows. The
+ * page draws the window. Without an answer the page has no buttons.
+ */
+export function useCustomButtons(
+  orgSlug: string | null | undefined,
+  module: string,
+): readonly [PlacedButtons, ReactNode] {
   const queryClient = useQueryClient();
+  /** Whether the button was pressed on a form, which keeps what is typed into it. */
+  const onForm = useRef(false);
+  // A function or kiosk can have changed anything on the page.
+  const onClosed = () =>
+    void queryClient.invalidateQueries({ refetchType: onForm.current ? "none" : "active" });
+  const open = useOpener();
+  const openComponent = useOpenComponent();
+  const kiosk = useKiosk({ orgSlug: orgSlug ?? "", onClosed });
+  const functions = useFunctionRun(onClosed);
+  const now = {
+    open,
+    openKiosk: kiosk.open,
+    runFunction: functions.run,
+    openComponent: (request: Parameters<typeof openComponent>[0]) =>
+      openComponent({ ...request, onClosed }),
+  };
+  const latest = useRef(now);
+  latest.current = now;
   const { data } = useQuery({
     queryKey: ["custom-buttons", orgSlug, module],
     queryFn: () => fetchButtons(orgSlug ?? "", module),
     enabled: Boolean(orgSlug),
     retry: false,
   });
-  return useMemo<PlacedButtons>(
+  const buttons = useMemo<PlacedButtons>(
     () =>
       data?.length && orgSlug
         ? {
@@ -50,15 +72,27 @@ export function useCustomButtons(orgSlug: string | null | undefined, module: str
                   (relatedList === undefined || button.relatedList === relatedList),
               ),
             press: (button, press) => {
+              onForm.current = "form" in press;
+              const start = (fresh?: boolean) =>
+                startButton(orgSlug, module, button.id, press, fresh);
+              if (button.action === "function")
+                void latest.current.runFunction(button.name, async () => {
+                  const outcome = await start();
+                  if ("result" in outcome) return outcome.result;
+                  throw new Error("The button does something else now.");
+                });
+              else if (button.action === "kiosk")
+                latest.current.openKiosk(button.name, async (fresh) => {
+                  const outcome = await start(fresh);
+                  if ("kiosk" in outcome) return outcome.kiosk;
+                  throw new Error("The button does something else now.");
+                });
               // A page of its own beside this one, so that a form keeps what was typed.
-              if (button.componentId)
-                openComponent({
+              else if (button.componentId)
+                latest.current.openComponent({
                   orgSlug,
                   title: button.name,
                   opening: { from: { kind: "button", module, id: button.id }, press },
-                  // An open form keeps what was typed.
-                  onClosed:
-                    "form" in press ? undefined : () => void queryClient.invalidateQueries(),
                 });
               else if (button.webTabId)
                 window.open(
@@ -67,14 +101,21 @@ export function useCustomButtons(orgSlug: string | null | undefined, module: str
                   "noopener",
                 );
               else
-                void latest.current(button.opensTab, () =>
+                void latest.current.open(button.opensTab, () =>
                   fetchButtonAddress(orgSlug, module, button.id, press),
                 );
             },
           }
         : NONE,
-    [data, orgSlug, module, openComponent, queryClient],
+    [data, orgSlug, module],
   );
+  return [
+    buttons,
+    <>
+      {functions.dialog}
+      {kiosk.dialog}
+    </>,
+  ];
 }
 
 const PlacedButtonsContext = createContext<PlacedButtons>(NONE);

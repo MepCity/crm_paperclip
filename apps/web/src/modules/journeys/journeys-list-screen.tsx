@@ -10,6 +10,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
 import { createJourney, fetchJourneys } from "./api";
 import type { JourneyModule, JourneySummary } from "./types";
@@ -56,11 +57,11 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
       });
       setJourneys(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load journeys");
+      setError(messageOr(err, t("loadErrors.journeys.loadList")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, search, moduleFilter, statusFilter]);
+  }, [orgSlug, search, moduleFilter, statusFilter, t]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -98,7 +99,7 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
       setCreateDialogOpen(false);
       router.push(`/crm/${orgSlug}/settings/commandcenter/journey-builder/${created.id}`);
     } catch (err) {
-      setDialogError(err instanceof Error ? err.message : "Failed to create journey");
+      setDialogError(messageOr(err, t("loadErrors.journeys.create")));
     } finally {
       setCreating(false);
     }
