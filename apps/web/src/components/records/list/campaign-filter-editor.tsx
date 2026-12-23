@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useAllRecordPages, useViews } from "@/lib/api/client/hooks";
+import { useValueText } from "@/lib/api/client/value-text";
 
 export interface CampaignFilterEditorProps {
   value: CampaignFilterValue;
@@ -13,13 +14,6 @@ export interface CampaignFilterEditorProps {
   campaignOptions?: readonly MultiSelectOption[];
   className?: string;
 }
-
-const MEMBER_STATUS_OPTIONS: readonly MultiSelectOption[] = campaignMemberStatuses.map(
-  (status) => ({
-    id: status,
-    label: status,
-  }),
-);
 
 interface CampaignSelectProps {
   options: readonly MultiSelectOption[];
@@ -115,6 +109,7 @@ export function CampaignFilterEditor({
   className = "",
 }: CampaignFilterEditorProps) {
   const t = useUiTranslations();
+  const valueText = useValueText("Campaign_Members");
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
 
   const handleCampaignsChange = (nextIds: string[]) => {
@@ -162,7 +157,10 @@ export function CampaignFilterEditor({
         <MultiSelect
           label={t("records.utilities.memberStatus")}
           placeholder={t("recordUi.campaignFilter.selectMemberStatus")}
-          options={MEMBER_STATUS_OPTIONS}
+          options={campaignMemberStatuses.map((id) => ({
+            id,
+            label: valueText("Member_Status", id),
+          }))}
           value={value.memberStatuses ?? []}
           onChange={handleMemberStatusChange}
         />

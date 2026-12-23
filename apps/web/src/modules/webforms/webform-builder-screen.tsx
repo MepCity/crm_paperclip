@@ -778,7 +778,7 @@ export function WebformBuilderScreen({
                                 disabled={idx === 0}
                                 onClick={() => handleMoveField(idx, "up")}
                                 className="hover:text-foreground disabled:opacity-30 text-xs px-1"
-                                aria-label={`Move ${field.label} up`}
+                                aria-label={t("wizards.moveUp", { name: field.label })}
                               >
                                 ▲
                               </button>
@@ -787,7 +787,7 @@ export function WebformBuilderScreen({
                                 disabled={idx === fields.length - 1}
                                 onClick={() => handleMoveField(idx, "down")}
                                 className="hover:text-foreground disabled:opacity-30 text-xs px-1"
-                                aria-label={`Move ${field.label} down`}
+                                aria-label={t("wizards.moveDown", { name: field.label })}
                               >
                                 ▼
                               </button>

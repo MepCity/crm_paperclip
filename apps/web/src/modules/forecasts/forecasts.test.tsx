@@ -354,6 +354,7 @@ it("lists the deals behind a number without the fields that are hidden", () => {
               owner: "ada",
               ownerName: "Ada",
               stage: "Closed Won",
+              stageValue: "Closed Won",
               closingDate: "2026-11-02",
               category: "closed",
               value: 300,

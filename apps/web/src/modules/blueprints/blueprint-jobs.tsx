@@ -15,6 +15,7 @@ import { errorText } from "@/modules/approvals/error-text";
 import { FilterCaret, FilterMenu } from "@/modules/approvals/filter-menu";
 import { TransitionButton, useTransitions } from "./record-blueprint";
 import { type BlueprintJob, fetchBlueprintJobs, fetchBlueprintStatus } from "./run-api";
+import { useStateName } from "./state-name";
 
 const thCls = "px-3 h-[52px] whitespace-nowrap text-[15px] font-semibold text-text";
 const tdCls = "px-3 py-3 text-[15px]";
@@ -25,6 +26,7 @@ type Filter = keyof typeof NO_FILTERS;
 /** Records waiting for a transition, which can be taken from here without opening the record. */
 export function BlueprintJobs({ orgSlug, onMoved }: { orgSlug: string; onMoved: () => void }) {
   const t = useUiTranslations();
+  const stateName = useStateName();
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
   const users = useUsers().data ?? [];
@@ -78,7 +80,7 @@ export function BlueprintJobs({ orgSlug, onMoved }: { orgSlug: string; onMoved: 
   const all = jobs ?? [];
   const ownerName = (id: string | null) =>
     users.find(({ userId }) => userId === id)?.name ?? id ?? "";
-  const stateLabel = (job: BlueprintJob) => job.state.label || t("blueprints.noField");
+  const stateLabel = (job: BlueprintJob) => stateName(job, job.state);
   const choices = (label: string, entries: readonly (readonly [string, string])[]) => [
     { id: "", label },
     ...[...new Map(entries)]

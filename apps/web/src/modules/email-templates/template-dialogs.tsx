@@ -6,6 +6,7 @@ import { RadioGroup } from "@/components/ui/radio-group";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { accessName } from "@/i18n/access-names";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import {
@@ -106,7 +107,7 @@ export function ShareTemplateDialog({
     };
   }, [port, item.id]);
 
-  const roleName = (name: string) => t("modules.documents.roleName", { name });
+  const roleName = (name: string) => t("modules.documents.roleName", { name: accessName(name, t) });
   const taken = new Set(shares.map((share) => `${share.type}:${share.id}`));
   const options = [
     ...(targets?.users ?? []).map((user) => ({ ...user, type: "user" as const, text: user.name })),

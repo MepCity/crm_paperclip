@@ -234,7 +234,8 @@
     "emptyMessage": "Şimdi ekleyebilir ya da iletiyi olduğu gibi gönderebilirsiniz.",
     "sendAnyway": "Yine de gönder",
     "signature": "İmza",
-    "noSignature": "İmzasız"
+    "noSignature": "İmzasız",
+    "messagesIn": "{folder} iletileri"
   },
   "calendar": {
     "calendar": "Takvim",
@@ -909,7 +910,27 @@
     "useInterest": "Bir sonraki konuşmaya odaklanmak için ziyaretçi ilgisinden yararlanın.",
     "visitsIntro": "Ziyaretçi tanıtımı",
     "trackingFeatures": "Ziyaretçi takip özellikleri",
-    "visitDetail": "Ziyaret detayı"
+    "visitDetail": "Ziyaret detayı",
+    "artwork": {
+      "windowTitle": "Ziyaretçi Takibi",
+      "leadName": "Aday Adı",
+      "company": "Şirket",
+      "status": "Durum",
+      "contacted": "İletişimde",
+      "new": "Yeni",
+      "qualified": "Nitelikli",
+      "visitDetail": "Ziyaret Ayrıntısı",
+      "ipAddress": "IP Adresi:",
+      "currentPage": "Geçerli Sayfa:",
+      "timeSpent": "Geçen Süre:",
+      "referrer": "Yönlendiren:",
+      "leadScore": "Aday Puanı:",
+      "activity": "Ziyaretçi Etkinliği",
+      "liveChat": "Patricia ile Canlı Sohbet",
+      "question": "Merhaba! Fiyat konusunda yardımcı olayım mı?",
+      "answer": "Evet, kurumsal teklif istiyorum.",
+      "typeMessage": "Bir ileti yazın..."
+    }
   },
   "social": {
     "social": "Sosyal",

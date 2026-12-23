@@ -42,6 +42,7 @@ export const REFUSAL_TEXTS = {
   usedByViews: "Used by these views: {views}.",
   usedByValidationRule: 'Used by the validation rule of "{field}".',
   usedByLayoutRule: 'Used by the layout rule "{rule}".',
+  usedByLocking: "Used by a rule of the record locking configuration.",
   layoutRulePrimary: "A layout rule cannot depend on this field.",
   layoutRulePrimaryUnused: "Every condition has to use the field the rule depends on.",
   layoutRuleActions: "Choose what every condition shows or requires.",

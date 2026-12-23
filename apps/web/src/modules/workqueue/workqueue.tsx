@@ -31,6 +31,7 @@ import { MyQueues, rememberQueue, useMadeCounts } from "./my-queues";
 import {
   DEFAULT_WORKQUEUE_PERIOD,
   type NamedWorkqueuePeriod,
+  PERIOD_LABELS,
   WORKQUEUE_PERIODS,
   type WorkqueuePeriod,
   workqueuePeriodParam,
@@ -39,16 +40,6 @@ import { QueueIcon, QueueRow, useQueueLabel } from "./queue-row";
 import { PAGE_SIZE, type QueueData, type QueueId, queueDefinitions } from "./queues";
 import { isQueueSortable } from "./sort";
 
-const PERIOD_LABELS = {
-  "today-overdue": "modules.workqueue.todayOverdue",
-  today: "modules.workqueue.periods.today",
-  tomorrow: "modules.workqueue.periods.tomorrow",
-  overdue: "modules.workqueue.periods.overdue",
-  "this-week": "modules.workqueue.periods.thisWeek",
-  "next-week": "modules.workqueue.periods.nextWeek",
-  "this-month": "modules.workqueue.periods.thisMonth",
-  "next-month": "modules.workqueue.periods.nextMonth",
-} as const satisfies Record<NamedWorkqueuePeriod, MessageKey>;
 const SPECIFIC_DATE = "specific-date";
 
 /** The queue view on screen and everything around it. */

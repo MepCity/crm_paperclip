@@ -7,6 +7,7 @@ import { RelatedRecordsListError } from "@/components/records/detail/related-rec
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useValueText } from "@/lib/api/client/value-text";
 import { UiText } from "@/lib/records/ui-text";
 
 const LIST_PAGE_SIZE = 100;
@@ -45,6 +46,7 @@ export function ContactRolesCardBody({
   accountPath,
 }: ContactRolesCardBodyProps) {
   const t = useUiTranslations();
+  const roleText = useValueText("Contact_Roles");
   const [page, setPage] = useState(1);
   const filter = useMemo(() => contactRolesOfDeal(dealId), [dealId]);
   const roles = useRecordList(
@@ -163,7 +165,7 @@ export function ContactRolesCardBody({
                   {text(contact?.fields.Email)}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-text">
-                  {text(row.fields.Contact_Role)}
+                  {roleText("Contact_Role", row.fields.Contact_Role)}
                 </td>
               </tr>
             );

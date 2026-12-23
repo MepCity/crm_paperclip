@@ -1,0 +1,186 @@
+import type { OrgContext } from "@crm/core";
+import {
+  cloneProfile,
+  getProfile,
+  listProfiles,
+  putFieldPermissions,
+  updateProfile,
+} from "@crm/core/access";
+import type { HomeComponent } from "@crm/core/home-pages/model";
+import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { closeDb, createDb, type Database } from "@crm/db";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { HomeResult } from "@/modules/home/port";
+import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
+import { homeChoices } from "./home-choices";
+import { runHomeComponents } from "./home-components";
+import { getRecordService } from "./records";
+
+const place = { title: "", width: 6, height: 2 };
+const leads: HomeComponent = {
+  ...place,
+  id: "l",
+  kind: "view",
+  module: "Leads",
+  viewId: "all-leads",
+};
+const kpi: HomeComponent = {
+  ...place,
+  id: "k",
+  kind: "dashboard",
+  dashboardId: "org-overview",
+  componentId: "leadsThisMonth",
+};
+const report: HomeComponent = {
+  ...place,
+  id: "r",
+  kind: "report",
+  reportId: READY_MADE_REPORTS.find(({ input }) => input.module === "Leads")?.id ?? "",
+};
+
+/** The same page, looked at by people with different rights. */
+describe("components of a home page", () => {
+  let admin: OrgContext;
+  /** Sees only their own leads, and not their email. */
+  let limited: OrgContext;
+  /** Opens neither leads nor reports nor dashboards. */
+  let closed: OrgContext;
+  let privateView: string;
+
+  let db: Database;
+
+  beforeAll(async () => {
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    url.username = "crm_app";
+    url.password = "test-runtime";
+    // Dashboards and reports open their own restricted connection.
+    vi.stubEnv("CRM_DATABASE_URL", url.toString());
+    db = createDb(url.toString());
+    const repository = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
+    installRecordPersistence(
+      createRecordPersistence({
+        repository: async () => repository,
+        demoRecords: false,
+        firstUser: async (ctx) => ctx.userId,
+      }),
+    );
+    admin = (await createTestOrganization()).ctx;
+    const profiles = await listProfiles(admin);
+    const standard = profiles.find(({ kind }) => kind === "standard")?.id as string;
+    const hidden = await cloneProfile(admin, { sourceProfileId: standard, name: "No email" });
+    await putFieldPermissions(admin, {
+      profileId: hidden.id,
+      module: "Leads",
+      fields: [{ field: "Email", access: "hidden" }],
+    });
+    const none = await cloneProfile(admin, { sourceProfileId: standard, name: "Nothing" });
+    const { permissions } = await getProfile(admin, standard);
+    const module = permissions.modules.Leads;
+    if (!module) throw new Error("Leads permissions missing");
+    await updateProfile(admin, {
+      profileId: none.id,
+      permissions: {
+        ...permissions,
+        modules: {
+          ...permissions.modules,
+          Leads: { ...module, view: false, create: false, edit: false, delete: false },
+        },
+        features: {
+          ...permissions.features,
+          reports: { ...permissions.features.reports, view: false, manage: false, export: false },
+          analytics: {
+            ...permissions.features.analytics,
+            view: false,
+            manage: false,
+            export: false,
+          },
+        },
+      },
+    });
+    limited = (await addAccessTestMember(admin, { profile: hidden.id })).ctx;
+    closed = (await addAccessTestMember(admin, { profile: none.id })).ctx;
+    const create = (Owner: string, Last_Name: string) =>
+      getRecordService(admin).create("Leads", {
+        Last_Name,
+        Owner,
+        Company: "Home Co",
+        Email: `${Last_Name.toLowerCase()}@example.test`,
+      });
+    await create(admin.userId, "Boss");
+    await create(limited.userId, "Mine");
+    const view = await getRecordService(admin).createView?.("Leads", {
+      name: "Private",
+      columns: ["Last_Name"],
+      criteria: null,
+      sort: null,
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    if (!view) throw new Error("View missing");
+    privateView = view.id;
+  });
+  afterAll(async () => {
+    installRecordPersistence(undefined);
+    vi.unstubAllEnvs();
+    if (db) await closeDb(db);
+  });
+
+  const rows = (result: HomeResult | undefined) =>
+    result?.state === "records" ? result.table.rowCount : result;
+  const columns = (result: HomeResult | undefined) =>
+    result?.state === "records" ? result.table.columns.map(({ field }) => field?.apiName) : [];
+
+  it("counts and lists the records of whoever looks", async () => {
+    const all = await runHomeComponents(admin, [leads, kpi, report]);
+    expect(rows(all.l)).toBe(2);
+    expect(columns(all.l)).toContain("Email");
+    expect(all.k).toMatchObject({ state: "dashboard", result: { state: "ready" } });
+    const own = await runHomeComponents(limited, [leads, kpi]);
+    expect(rows(own.l)).toBe(1);
+    expect(columns(own.l)).not.toContain("Email");
+    const count = (result: HomeResult | undefined) =>
+      result?.state === "dashboard" && result.result.state === "ready" ? result.result.count : null;
+    expect([count(all.k), count(own.k)]).toEqual([2, 1]);
+  });
+
+  it("says nothing about what the person may not open", async () => {
+    const results = await runHomeComponents(closed, [leads, kpi, report]);
+    for (const id of ["l", "k", "r"])
+      expect(results[id], id).toEqual({ state: "unavailable", reason: "forbidden" });
+    const choices = await homeChoices(closed);
+    expect(choices.modules.map(({ apiName }) => apiName)).not.toContain("Leads");
+    expect([choices.dashboards, choices.reports]).toEqual([[], []]);
+  });
+
+  it("hides another person's private view, and other organizations' things", async () => {
+    const view: HomeComponent = { ...leads, viewId: privateView };
+    expect((await runHomeComponents(admin, [view])).l?.state).toBe("records");
+    const missing = { state: "unavailable", reason: "missing" };
+    expect((await runHomeComponents(limited, [view])).l).toEqual(missing);
+    const stranger = (await createTestOrganization()).ctx;
+    expect((await runHomeComponents(stranger, [view])).l).toEqual(missing);
+    const offered = (await homeChoices(limited)).modules.find(({ apiName }) => apiName === "Leads");
+    expect(offered?.views.some(({ id }) => id === privateView)).toBe(false);
+  });
+
+  it("keeps the other components when one is broken, and shows open activities", async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    await getRecordService(limited).create("Tasks", { Subject: "Call back", Due_Date: day });
+    const activities: HomeComponent = { ...place, id: "a", kind: "activities" };
+    const results = await runHomeComponents(limited, [
+      { ...kpi, dashboardId: "00000000-0000-4000-8000-000000000000" },
+      activities,
+      { ...place, id: "p", kind: "pipeline" },
+      { ...place, id: "t", kind: "text", html: "x" },
+    ]);
+    expect(results.k).toEqual({ state: "unavailable", reason: "missing" });
+    expect(results.a).toMatchObject({
+      state: "activities",
+      lists: [{ id: "tasks", table: { rowCount: 1 } }, { id: "meetings" }, { id: "calls" }],
+    });
+    expect(results.p).toMatchObject({ state: "dashboard", dashboardId: null });
+    expect(results.t).toBeUndefined();
+  });
+});

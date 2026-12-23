@@ -185,15 +185,15 @@ export function ChangeOwnerDialog({
           title={t("records.dialogs.selectUser")}
           searchLabel={t("records.list.searchUsers")}
           searchPlaceholder={t("records.list.searchUsers")}
-          selectedUserLabel="Selected User:"
-          selectColumnLabel="Select"
+          selectedUserLabel={t("work.selectUser.selected")}
+          selectColumnLabel={t("work.selectUser.select")}
           columnUserName={t("recordUi.list.userName")}
-          columnAvatarLabel="Avatar"
-          columnRole="Role"
-          columnEmail="Email"
-          columnProfile="Profile"
+          columnAvatarLabel={t("work.selectUser.avatar")}
+          columnRole={t("work.selectUser.role")}
+          columnEmail={t("work.selectUser.email")}
+          columnProfile={t("work.selectUser.profile")}
           cancelLabel={t("common.actions.cancel")}
-          doneLabel="Done"
+          doneLabel={t("work.selectUser.done")}
           users={toSelectUserRecords(users)}
           selectedId={ownerId ?? ""}
           onCancel={() => setPickerOpen(false)}

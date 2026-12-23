@@ -6,6 +6,7 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Form, SubmitButton } from "@/components/ui/form";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import type { InvitationActionState } from "./invitation-state";
@@ -97,7 +98,7 @@ function InviteMemberForm({
             items={[defaultChoice, ...accessOptions.profiles]}
             defaultSelectedKey="default"
           >
-            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+            {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
           </Select>
           <Select
             name="accessRoleId"
@@ -105,7 +106,7 @@ function InviteMemberForm({
             items={[defaultChoice, ...accessOptions.roles]}
             defaultSelectedKey="default"
           >
-            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+            {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
           </Select>
         </>
       ) : null}

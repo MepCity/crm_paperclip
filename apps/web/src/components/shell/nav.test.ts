@@ -247,6 +247,10 @@ describe("settingsNav", () => {
       "portals",
       "import-history",
       "export-history",
+      "data-backup",
+      "remove-sample-data",
+      "storage",
+      "admin-tools",
       "modules-and-fields",
       "translations",
       "pipelines",
@@ -260,6 +264,10 @@ describe("settingsNav", () => {
       "commandcenter",
       "google-extensions",
       "functions",
+      "variables",
+      "queries",
+      "connections",
+      "api",
     ]);
     const [general, members] = settingsNav;
     const calendarBooking = settingsNav.find((link) => link.id === "calendar-booking");
@@ -373,10 +381,25 @@ describe("settingsNav", () => {
 
   it("groups transfer history links and matches only their own settings page", () => {
     const historyLinks = settingsNav.filter((link) => link.group === "Data Administration");
-    expect(historyLinks.map((link) => link.label)).toEqual(["Import History", "Export History"]);
+    expect(historyLinks.map((link) => link.label)).toEqual([
+      "Import History",
+      "Export History",
+      "Data Backup",
+      "Remove Sample Data",
+      "Storage",
+      "Admin Tools",
+    ]);
 
+    const pages = [
+      "import-history",
+      "export-history",
+      "data-backup",
+      "remove-sample-data",
+      "storage",
+      "admintools",
+    ];
     for (const [index, link] of historyLinks.entries()) {
-      const page = index === 0 ? "import-history" : "export-history";
+      const page = pages[index];
       const path = `/crm/acme/settings/${page}`;
       expect(link.href("acme")).toBe(path);
       expect(link.match).toBe("exact");

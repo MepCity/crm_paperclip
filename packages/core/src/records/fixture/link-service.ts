@@ -15,7 +15,7 @@ interface Dependencies {
   /** Readable rows of a module as the caller sees them. */
   rows: (module: string, search: string | undefined) => Promise<readonly RecordData[]>;
   /** The locks every other write of the record respects. */
-  assertWritable: (record: RecordData) => void;
+  assertWritable: (module: string, record: RecordData) => void;
   assertUnlocked: (module: string, ids: readonly string[]) => Promise<void>;
   atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T | Promise<T>;
 }
@@ -56,7 +56,8 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
     for (const holderId of holders)
       access?.assert(relation.holder, deps.record(relation.holder, holderId).fields, "edit");
     const assertChangeable = () => {
-      for (const holderId of holders) deps.assertWritable(deps.record(relation.holder, holderId));
+      for (const holderId of holders)
+        deps.assertWritable(relation.holder, deps.record(relation.holder, holderId));
       if (own) for (const itemId of ids) deps.record(relation.item, itemId);
       else deps.record(relation.item, id);
     };

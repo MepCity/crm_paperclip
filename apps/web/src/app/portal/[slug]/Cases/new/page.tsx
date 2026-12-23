@@ -11,6 +11,7 @@ import {
   portalErrorMessage,
   portalFieldLabel,
   portalModuleLabel,
+  portalValueText,
 } from "@/modules/external-portal/portal-messages";
 import { PortalNotFound } from "@/modules/external-portal/portal-not-found";
 
@@ -145,9 +146,15 @@ export default function PortalNewCasePage() {
                 onChange={(e) => setPriority(e.target.value)}
                 className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
               >
-                <option value="Low">{t("publicPages.portal.newCase.priorityLow")}</option>
-                <option value="Medium">{t("publicPages.portal.newCase.priorityMedium")}</option>
-                <option value="High">{t("publicPages.portal.newCase.priorityHigh")}</option>
+                <option value="Low">
+                  {portalValueText(session?.valueNames, language, "Cases", "Priority", "Low")}
+                </option>
+                <option value="Medium">
+                  {portalValueText(session?.valueNames, language, "Cases", "Priority", "Medium")}
+                </option>
+                <option value="High">
+                  {portalValueText(session?.valueNames, language, "Cases", "Priority", "High")}
+                </option>
               </select>
             </div>
           )}

@@ -7,8 +7,6 @@ import {
   attachmentsHooks,
   attachmentUltimateParent,
   fixtureAttachmentLifecycle,
-  removeAttachmentIds,
-  removeAttachmentsForParents,
 } from "./hooks";
 
 const rec = (id: string, fields: RecordData["fields"]): RecordData => ({ id, fields });
@@ -148,38 +146,6 @@ describe("attachmentsHooks.afterWrite / readRecord", () => {
   });
 });
 
-describe("attachment removal", () => {
-  const seed = () =>
-    ctx({
-      Attachments: [
-        rec("f1", { $type: "file", $storage_key: "k1", Parent_Id: parentOf("Leads", "l1") }),
-        rec("f2", { $type: "file", Parent_Id: parentOf("Leads", "l1") }),
-        rec("k1", { $type: "link", Parent_Id: parentOf("Leads", "l1") }),
-        rec("o1", { $type: "file", $storage_key: "k9", Parent_Id: parentOf("Contacts", "l1") }),
-      ],
-    });
-  it("records cleanup intents for files only, de-duplicating ids", () => {
-    const c = seed();
-    removeAttachmentIds(["f1", "f1", "f2", "k1", "ghost"], c);
-    const s = c.stores.Attachments as FixtureModuleStore;
-    expect([...s.records.keys()]).toEqual(["o1"]);
-    expect(s.attachmentCleanupIntents).toEqual([
-      { attachmentId: "f1", storageKey: "k1" },
-      { attachmentId: "f2", storageKey: null },
-    ]);
-  });
-  it("is a no-op when Attachments is not registered", () => {
-    const c = ctx({ Leads: [] });
-    expect(() => removeAttachmentIds(["x"], c)).not.toThrow();
-    expect(() => removeAttachmentsForParents("Leads", ["l1"], c)).not.toThrow();
-  });
-  it("removes only children of the matching module and parent id", () => {
-    const c = seed();
-    removeAttachmentsForParents("Leads", ["l1"], c);
-    expect([...(c.stores.Attachments as FixtureModuleStore).records.keys()]).toEqual(["o1"]);
-  });
-});
-
 describe("fixtureAttachmentLifecycle", () => {
   const make = () =>
     ctx({
@@ -210,7 +176,10 @@ describe("fixtureAttachmentLifecycle", () => {
   });
   it("lists cloned intents and acknowledges them one by one", () => {
     const c = make();
-    removeAttachmentIds(["r", "p"], c);
+    (c.stores.Attachments as FixtureModuleStore).attachmentCleanupIntents = [
+      { attachmentId: "r", storageKey: null },
+      { attachmentId: "p", storageKey: null },
+    ];
     const l = fixtureAttachmentLifecycle(c);
     const intents = [...l.cleanupIntents()];
     expect(intents.map((i) => i.attachmentId)).toEqual(["r", "p"]);

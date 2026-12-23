@@ -230,6 +230,7 @@
       "share": "Paylaş",
       "printView": "Baskı Görünümü",
       "findAndMerge": "Bul ve Birleştir",
+      "lock": "Kilitle",
       "enrollInCadence": "Cadence’e Kaydet",
       "manageViews": "Görünümleri Yönet",
       "tags": "Etiketler",
@@ -248,6 +249,7 @@
       "manageWebforms": "Web Formlarını Yönet",
       "manageJourneys": "Journey’leri Yönet",
       "managePortals": "Portalları Yönet",
+      "manageTeamspace": "Teamspace Yönetimi",
       "dataManagement": "Veri Yönetimi"
     },
     "features": {
@@ -387,11 +389,14 @@
       "note_added": "Not eklendi",
       "attachment_added": "Ek eklendi",
       "attachment_deleted": "Ek silindi",
+      "locked": "Kilitlendi",
+      "unlocked": "Kilidi açıldı",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
       "password_reset": "Parola bağlantıyla sıfırlandı",
       "second_factor_enabled": "İki adımlı oturum açma açıldı",
       "second_factor_disabled": "İki adımlı oturum açma kapatıldı",
-      "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı"
+      "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı",
+      "downloaded": "İndirildi"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -409,7 +414,13 @@
       "modules_fields": "Modüller ve Alanlar",
       "validation_rules": "Doğrulama Kuralları",
       "layout_rules": "Düzen Kuralları",
+      "custom_links": "Bağlantılar",
+      "custom_buttons": "Düğmeler",
+      "record_locking": "Kayıt Kilitleme",
       "canvas": "Canvas",
+      "segmentation": "Segmentasyon",
+      "teamspaces": "Teamspace'ler",
+      "home_pages": "Ana Sayfalar",
       "web_tabs": "Web Sekmeleri",
       "kiosks": "Kiosklar",
       "translations": "Çeviriler",
@@ -432,10 +443,16 @@
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
+      "data_backup": "Veri Yedeklemesi",
+      "sample_data": "Örnek Veriler",
+      "admin_tools": "Yönetici Araçları",
       "functions": "İşlevler",
       "schedules": "Programlar",
       "security_policies": "Güvenlik İlkeleri",
-      "trusted_domains": "Güvenilir Alanlar"
+      "trusted_domains": "Güvenilir Alanlar",
+      "variables": "Değişkenler",
+      "queries": "Sorgular",
+      "connections": "Bağlantılar"
     }
   },
   "loginHistory": {
@@ -455,5 +472,11 @@
     "to": "Bitiş",
     "browserOn": "{system} üzerinde {browser}",
     "blocked": "Engellendi: adrese izin verilmiyor"
+  },
+  "builtInNames": {
+    "Administrator": "Yönetici",
+    "Standard": "Standart",
+    "CEO": "CEO",
+    "Manager": "Müdür"
   }
 }

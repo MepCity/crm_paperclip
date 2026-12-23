@@ -3,6 +3,7 @@
 import type { RuleRecipient } from "@crm/core/automation/model";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { controlClass } from "./controls";
 import type { EditorChoices } from "./types";
@@ -38,7 +39,7 @@ export function PeoplePicker<T extends RuleRecipient>({
     ...choices.users.map(({ id, name }) => ({ person: { kind: "user", id }, name })),
     ...choices.roles.map(({ id, name }) => ({
       person: { kind: "role", id },
-      name: t("automation.role", { name }),
+      name: t("automation.role", { name: accessName(name, t) }),
     })),
     ...choices.groups.map(({ id, name }) => ({
       person: { kind: "group", id },

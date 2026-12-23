@@ -15,6 +15,8 @@ export interface BlueprintUsage {
   id: string;
   name: string;
   module: string;
+  /** The field whose value is the state. */
+  field: string;
   enabled: boolean;
   /** Records that entered, counted again each time they do. */
   entered: number;
@@ -107,6 +109,7 @@ export function usageOf(
     id: blueprint.id,
     name: blueprint.name,
     module: blueprint.module,
+    field: blueprint.field,
     enabled: blueprint.enabled,
     ...counts,
     active: inside.length,

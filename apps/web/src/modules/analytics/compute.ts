@@ -334,9 +334,10 @@ async function computeComparator(
     field = { module: component.module, field: found };
     for (const value of comparison.values) columns.push({ key: value, name: null });
   } else {
-    const names = comparison.by === "users" ? options.ownerNames : (await options.roles?.())?.names;
+    const role = comparison.by === "roles";
+    const names = role ? (await options.roles?.())?.names : options.ownerNames;
     for (const value of comparison.values)
-      columns.push({ key: value, name: names?.get(value) ?? null });
+      columns.push({ key: value, name: names?.get(value) ?? null, ...(role ? { role } : {}) });
   }
   const lines = await Promise.all(
     component.rows.map(async (row): Promise<ComparedLine> => {

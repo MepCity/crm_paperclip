@@ -25,8 +25,10 @@ import { getMadeModules } from "@/lib/made-modules";
 import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { PreferenceProvider } from "@/lib/preferences";
 import { requireOrgContext, requireUser } from "@/lib/session";
+import { getTeamspaces } from "@/lib/teamspaces";
 import { getWebTabs } from "@/lib/web-tabs";
 import { getModuleScreens } from "@/modules/registry";
+import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { WebTabsProvider } from "@/modules/web-tabs/links-context";
 import { readableTranslations, shownTranslations } from "@/server/translations/names";
 import { createInvitationAction } from "./settings/members/actions";
@@ -76,6 +78,7 @@ export default async function OrganizationLayout({
     ),
   );
   const webTabs = await getWebTabs().links(org);
+  const teamspaces = await getTeamspaces().mine(org);
   const translations = readableTranslations(
     await shownTranslations(org, await requestLanguage()),
     snapshot,
@@ -100,18 +103,23 @@ export default async function OrganizationLayout({
             lookups={lookups}
           >
             <WebTabsProvider tabs={webTabs}>
-              <AppShell
-                orgSlug={orgSlug}
-                organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
-                user={{ id: user.id, name: user.name, email: user.email }}
-                inviteAction={boundInviteAction}
-                canInvite={canInvite}
-                feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
-              >
-                <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-                  {children}
-                </PreferenceProvider>
-              </AppShell>
+              <TeamspacesProvider value={teamspaces}>
+                <AppShell
+                  orgSlug={orgSlug}
+                  organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
+                  user={{ id: user.id, name: user.name, email: user.email }}
+                  inviteAction={boundInviteAction}
+                  canInvite={canInvite}
+                  feedsAccess={{
+                    view: admin || feedsFeature.view,
+                    post: admin || feedsFeature.post,
+                  }}
+                >
+                  <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+                    {children}
+                  </PreferenceProvider>
+                </AppShell>
+              </TeamspacesProvider>
             </WebTabsProvider>
           </MadeModulesProvider>
         </ModuleNamesProvider>

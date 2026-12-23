@@ -83,6 +83,10 @@ export type AccessSnapshot = {
   defaults: ReadonlyMap<string, AccessLevel>;
   /** Users whose role is a strict descendant of the viewer's role. */
   subordinateUserIds: ReadonlySet<string>;
+  /** Groups the viewer belongs to, directly or through a role or another group. */
+  groupIds?: ReadonlySet<string>;
+  /** Whether other roles report to the viewer's role, held by somebody or not. */
+  managesRoles?: boolean;
 };
 
 /** The permission payload sent to the browser (ADR 0017 §8). No record data. */
@@ -101,6 +105,8 @@ export type ClientModulePermissions = {
   print: boolean;
   enrollCadence: boolean;
   sendEmail: boolean;
+  /** Lock single records by hand. */
+  lock: boolean;
 };
 export type ClientPermissions = {
   profile: { id: string; name: string; kind: ProfileKind };
@@ -120,6 +126,7 @@ export type ClientPermissions = {
     manageJourneys: boolean;
     manageIntegrations: boolean;
     managePortals: boolean;
+    manageTeamspace: boolean;
   };
   onlyListSubordinates: boolean;
 };

@@ -66,7 +66,7 @@ export function RecordChoice({
   searchable = false,
   owner = false,
   prefix = false,
-  searchLabel = owner ? "Search Users" : "Search",
+  searchLabel: givenSearchLabel,
   disabled,
   required,
   errorMessage,
@@ -78,6 +78,8 @@ export function RecordChoice({
   inline = false,
 }: RecordChoiceProps) {
   const t = useUiTranslations();
+  const searchLabel =
+    givenSearchLabel ?? t(owner ? "work.selectUser.search" : "common.actions.search");
   const generatedId = useId();
   const id = controlId ?? generatedId;
   const [open, setOpen] = useState(defaultOpen && !disabled);
@@ -168,7 +170,7 @@ export function RecordChoice({
               >
                 {inline && value === null
                   ? t("common.none")
-                  : (selected?.label ?? value ?? "-None-")}
+                  : (selected?.label ?? value ?? t("records.form.multiselectNone"))}
               </span>
               <Icons.recordFormCaret
                 className="record-form-caret"
@@ -205,7 +207,9 @@ export function RecordChoice({
               {...((mutedEmpty || inline) && value === null ? { "data-part": "empty-value" } : {})}
             >
               {selected?.color && <ChoiceDot color={selected.color} />}
-              {inline && value === null ? t("common.none") : (selected?.label ?? value ?? "-None-")}
+              {inline && value === null
+                ? t("common.none")
+                : (selected?.label ?? value ?? t("records.form.multiselectNone"))}
             </span>
             <Icons.recordFormCaret
               className="record-form-caret"
@@ -220,7 +224,7 @@ export function RecordChoice({
           placement="bottom start"
           className={`record-choice-panel ${inline ? "record-inline-choice-panel" : ""} ${owner ? "record-owner-panel" : searchable ? "record-search-panel" : ""}`}
         >
-          <Dialog aria-label={`${label} options`} className="record-search-dialog">
+          <Dialog aria-label={t("common.optionsOf", { label })} className="record-search-dialog">
             {searchable && (
               <TextField className="record-panel-search" value={query} onChange={setQuery}>
                 <Label className="sr-only">{searchLabel}</Label>
@@ -240,7 +244,7 @@ export function RecordChoice({
             )}
             <ListBox
               ref={listRef}
-              aria-label={`${label} choices`}
+              aria-label={t("common.choices", { label })}
               items={filtered}
               selectionMode="single"
               selectedKeys={selectedId === undefined ? [] : [selectedId]}

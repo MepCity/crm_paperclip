@@ -43,6 +43,8 @@ export const apiKeys = {
     [...apiKeys.module(orgSlug, module), "summarize", serializeSummarizeQuery(query)] as const,
   record: (orgSlug: string, module: string, id: string) =>
     [...apiKeys.module(orgSlug, module), "record", id] as const,
+  deletePreview: (orgSlug: string, module: string, ids: readonly string[]) =>
+    [...apiKeys.module(orgSlug, module), "deletePreview", ids.join(",")] as const,
   duplicateGroups: (orgSlug: string, module: string, fields: readonly string[]) =>
     [...apiKeys.module(orgSlug, module), "duplicateGroups", fields.join(",")] as const,
 };
