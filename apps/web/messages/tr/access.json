@@ -422,7 +422,8 @@
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
       "functions": "İşlevler",
-      "schedules": "Programlar"
+      "schedules": "Programlar",
+      "client_scripts": "İstemci Komut Dosyaları"
     }
   },
   "loginHistory": {

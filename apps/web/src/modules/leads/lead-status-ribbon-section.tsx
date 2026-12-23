@@ -20,6 +20,8 @@ export type LeadStatusRibbonSectionProps = {
   onValueChange: (value: string | null | undefined) => void;
   /** The viewer may not change the record (record access, a lock or a pending approval), or the field. */
   readOnly?: boolean;
+  /** Asked before the change is saved; throws to refuse it. */
+  beforeSave?: (input: { Lead_Status: string | null }) => Promise<void>;
 };
 
 export function LeadStatusRibbonSection({
@@ -29,6 +31,7 @@ export function LeadStatusRibbonSection({
   value,
   onValueChange,
   readOnly = false,
+  beforeSave,
 }: LeadStatusRibbonSectionProps) {
   const update = useUpdateRecord(module);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -47,6 +50,7 @@ export function LeadStatusRibbonSection({
       onValueChange(next);
       setErrorMessage(null);
       try {
+        await beforeSave?.({ Lead_Status: next });
         await update.mutateAsync({ id: recordId, input: { Lead_Status: next } });
       } catch (error) {
         onValueChange(previous);
@@ -58,7 +62,7 @@ export function LeadStatusRibbonSection({
         onValueChange(undefined);
       }
     },
-    [onValueChange, readOnly, recordId, t, update, value],
+    [beforeSave, onValueChange, readOnly, recordId, t, update, value],
   );
 
   return (

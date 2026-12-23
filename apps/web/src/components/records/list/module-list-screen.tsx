@@ -53,6 +53,7 @@ import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
 import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
+import { useListScripts } from "@/modules/client-code/use-view-scripts";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -449,7 +450,9 @@ function ModuleListScreenLoaded({
     chosenView = null;
     changeViewState?.(routeViewId, { used: true });
   }, [routeViewId]);
-  const openView = (id: string) => {
+  const openView = async (id: string) => {
+    const name = shownViews.find((item) => item.id === id)?.name ?? "";
+    if (!(await scripts.mayOpen({ id, name }))) return;
     chosenView = { module: config.module, id };
     const params = new URLSearchParams();
     if (requestedPresentation) params.set("presentation", presentation);
@@ -713,6 +716,15 @@ function ModuleListScreenLoaded({
     orgSlug,
     viewId,
   ]);
+
+  const scripts = useListScripts({
+    orgSlug,
+    module: config.module,
+    userId: currentUserId,
+    view,
+    columns,
+    records: listQuery && !list.isPlaceholderData ? list.data?.records : undefined,
+  });
 
   /**
    * The list state for an action to build on. After a change the address is ahead of the last
@@ -1228,6 +1240,7 @@ function ModuleListScreenLoaded({
         viewId={viewId}
         {...viewActions.actions}
       />
+      {scripts.notices}
       {selectionActive && ["table", "board", "split", "sheet"].includes(presentation) ? (
         <SelectionBar
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}

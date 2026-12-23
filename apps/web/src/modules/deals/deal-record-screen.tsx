@@ -81,6 +81,7 @@ export function DealRecordScreen({
 
   const moduleRef = useRef<ModuleMetadata | null>(null);
   const recordRef = useRef<RecordData | null>(null);
+  const beforeSaveRef = useRef<RecordDetailSlotsContext["beforeSave"] | undefined>(undefined);
 
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [verifyValues, setVerifyValues] = useState<StageChangeFormValues | null>(null);
@@ -170,16 +171,20 @@ export function DealRecordScreen({
   );
 
   const buildDetailSlots = useCallback(
-    ({ module, record, orgSlug: slotOrgSlug, canChange }: RecordDetailSlotsContext) => {
+    ({ module, record, orgSlug: slotOrgSlug, canChange, beforeSave }: RecordDetailSlotsContext) => {
       const stageField = stageFieldDefinition(module);
       moduleRef.current = module;
       recordRef.current = record;
+      beforeSaveRef.current = beforeSave;
       return {
         overviewPrefix: stageField ? (
           <DealsStageOverview
             module={module}
             record={record}
-            saveRecord={saveRecord}
+            saveRecord={async (input) => {
+              await beforeSave(input);
+              await saveRecord(input);
+            }}
             isSaving={updateRecord.isPending}
             readOnly={!canChange(stageField)}
           />
@@ -223,7 +228,9 @@ export function DealRecordScreen({
           showReasonForLoss={verifyLost}
           onSubmit={async (values) => {
             try {
-              await persistDeal(stageChangeToRecordInput(values, verifyModule));
+              const input = stageChangeToRecordInput(values, verifyModule);
+              await beforeSaveRef.current?.(input);
+              await persistDeal(input);
             } catch (error) {
               throw mapStageChangeError(error);
             }

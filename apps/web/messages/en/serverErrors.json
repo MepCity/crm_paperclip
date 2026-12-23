@@ -427,6 +427,11 @@
     "kioskWebhookOff": "Nothing was sent: an administrator has to allow webhooks in the workflow rules first.",
     "kioskWebhookStatus": "The server answered {status}.",
     "kioskWebhookBlocked": "The webhook's address is on an internal network.",
-    "kioskWebhookSilent": "The webhook's server did not answer in time."
+    "kioskWebhookSilent": "The webhook's server did not answer in time.",
+    "clientScriptNotFound": "Client script not found.",
+    "clientScriptLimit": "You can have at most {max} client scripts.",
+    "clientScriptsPerPage": "At most {max} scripts can be on for one page.",
+    "clientCodeBusy": "Scripts and widgets asked for too much. Try again in a minute.",
+    "clientCodeOff": "This script or widget has been switched off."
   }
 }

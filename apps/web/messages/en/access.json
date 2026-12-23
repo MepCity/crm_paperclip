@@ -422,7 +422,8 @@
       "journeys": "Journeys",
       "recycle_bin": "Recycle Bin",
       "functions": "Functions",
-      "schedules": "Schedules"
+      "schedules": "Schedules",
+      "client_scripts": "Client Scripts"
     }
   },
   "loginHistory": {
