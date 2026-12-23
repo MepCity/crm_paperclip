@@ -26,11 +26,15 @@ export function createDiskExportFiles(root?: string): ExportFiles & {
   /** Removes what is older than any history, also of organizations that no longer exist. */
   sweep(now?: Date): Promise<void>;
 } {
-  const base = () => path.resolve(root ?? defaultExportsRoot());
+  const base = () => path.resolve(/* turbopackIgnore: true */ root ?? defaultExportsRoot());
   /** The dot keeps unfinished files out of a backup of the installation. */
   const place = (orgId: string, id: string, ending: string) => {
     if (!NAME.test(orgId) || !NAME.test(id)) throw new Error("Invalid name of an export file.");
-    return path.join(base(), orgId, (ending === PART ? "." : "") + id + ending);
+    return path.join(
+      /* turbopackIgnore: true */ base(),
+      orgId,
+      (ending === PART ? "." : "") + id + ending,
+    );
   };
   return {
     async create(orgId, id) {
