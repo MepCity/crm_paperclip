@@ -165,6 +165,10 @@
     "holidayDate": "Geçerli bir tarih girin.",
     "holidayTaken": "Bu gün zaten tatil.",
     "holidayLimit": "En fazla {max} tatil tutulabilir.",
+    "surplusPeriod": "Mali yılın bir dönemini seçin.",
+    "surplusOnce": "Bir mali yılda tek fazladan hafta olabilir.",
+    "surplusPast": "Bitmiş bir dönemin fazladan haftası değiştirilemez.",
+    "surplusFuture": "Henüz bitmemiş bir dönem seçin.",
     "grandTotalNegative": "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın."
   }
 }

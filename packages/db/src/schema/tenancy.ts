@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { FiscalYearSettings } from "../../../core/src/format/fiscal-year";
 import { users } from "./auth";
 
 const id = () => uuid("id").primaryKey().default(sql`uuidv7()`);
@@ -41,6 +42,10 @@ export const organizations = pgTable(
       .$type<{ id: string; date: string; name: string }[]>()
       .notNull()
       .default([]),
+    /** Null stands for the calendar year. */
+    fiscalYear: jsonb("fiscal_year").$type<FiscalYearSettings>(),
+    fiscalYearUpdatedBy: uuid("fiscal_year_updated_by"),
+    fiscalYearUpdatedAt: timestamp("fiscal_year_updated_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

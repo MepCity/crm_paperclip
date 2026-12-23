@@ -64,6 +64,12 @@
     "PREVIOUS_MONTH": "Previous month",
     "THIS_YEAR": "This year",
     "PREVIOUS_YEAR": "Previous year",
-    "NEXT_YEAR": "Next year"
+    "NEXT_YEAR": "Next year",
+    "CURRENT_FY": "Current fiscal year",
+    "PREVIOUS_FY": "Previous fiscal year",
+    "NEXT_FY": "Next fiscal year",
+    "CURRENT_FQ": "Current fiscal quarter",
+    "PREVIOUS_FQ": "Previous fiscal quarter",
+    "NEXT_FQ": "Next fiscal quarter"
   }
 }

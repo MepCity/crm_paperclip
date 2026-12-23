@@ -165,6 +165,10 @@
     "holidayDate": "Enter a valid date.",
     "holidayTaken": "This day is already a holiday.",
     "holidayLimit": "At most {max} holidays can be kept.",
+    "surplusPeriod": "Choose a period of the fiscal year.",
+    "surplusOnce": "A fiscal year can have one surplus week.",
+    "surplusPast": "The surplus week of a period that has ended cannot be changed.",
+    "surplusFuture": "Choose a period that has not ended yet.",
     "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment."
   }
 }

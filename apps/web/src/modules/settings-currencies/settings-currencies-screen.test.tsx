@@ -95,5 +95,8 @@ it("links the pages that exist and names the reason for the others", () => {
   expect(screen.getByRole("tab", { name: "Company Details" }).getAttribute("href")).toBe(
     "/crm/acme/settings/company-details",
   );
-  expect(screen.getByRole("tab", { name: "Fiscal Year" }).title).toContain("not available");
+  expect(screen.getByRole("tab", { name: "Fiscal Year" }).getAttribute("href")).toBe(
+    "/crm/acme/settings/fiscal-year",
+  );
+  expect(screen.getByRole("tab", { name: "Domain Mapping" }).title).toContain("not available");
 });

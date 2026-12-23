@@ -319,6 +319,7 @@ export const settingsNav: readonly NavLink[] = [
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/company-details`,
     alsoActive: (slug) => [
+      `/crm/${slug}/settings/fiscal-year`,
       `/crm/${slug}/settings/business-hours`,
       `/crm/${slug}/settings/holidays`,
     ],

@@ -6,6 +6,7 @@ export const AUDIT_AREAS = [
   "groups",
   "data_sharing",
   "company_details",
+  "fiscal_year",
   "business_hours",
   "holidays",
   "currencies",
