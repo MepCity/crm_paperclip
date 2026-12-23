@@ -6,6 +6,8 @@ import type { ProcessCondition } from "../approvals/types";
 import type { JobQueue } from "../jobs/types";
 import { createJourneysService } from "../journeys";
 import type { RecordData } from "../records/contract";
+import { isJsonObject } from "../records/json";
+import type { RuleAssignment } from "../records/thresholds";
 import { systemOrgContext } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import type { WebformAutomation } from "./ingestion";
@@ -65,15 +67,30 @@ export async function assignSubmissionOwner(
   settings: WebformSettings,
   fields: RecordData["fields"],
   automation: WebformAutomation | undefined,
-): Promise<{ ownerId: string; release(): Promise<void> }> {
+): Promise<{ ownerId: string; assignment?: RuleAssignment; release(): Promise<void> }> {
   const assigned =
     settings.ownerKind === "assignment_rule" && settings.ownerRef
       ? await automation?.assignOwner(form.organizationId, form.module, settings.ownerRef, fields)
       : null;
   return {
+    ...(assigned?.chosen
+      ? {
+          assignment: {
+            ...assigned.chosen,
+            channel: "webform" as const,
+            fallbackOwnerId: form.createdBy,
+          },
+        }
+      : {}),
     ownerId: assigned?.userId ?? (await resolveSubmissionOwner(tx, form, settings)),
     release: async () => assigned?.release(),
   };
+}
+
+/** Who really got the record: an assignment threshold can send it to the default assignee. */
+export function recordOwner({ fields: { Owner: owner } }: RecordData): string | null {
+  if (typeof owner === "string") return owner;
+  return isJsonObject(owner) && typeof owner.id === "string" ? owner.id : null;
 }
 
 /** Runs what automation deferred after the commit: a rule must not wait for its locks, nor undo it. */

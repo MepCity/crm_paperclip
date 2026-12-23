@@ -29,6 +29,7 @@ import {
 } from "./form-model";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
 import { validateRecordForm } from "./form-validation";
+import { OwnerThresholdNotice } from "./owner-threshold-notice";
 
 /** The layout's quick-create fields plus whatever else a save would be refused without. */
 export function quickCreateFields(metadata: ModuleMetadata): FieldDefinition[] {
@@ -196,6 +197,13 @@ export function QuickCreateDialog({
                     setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
                   }}
                 />
+                {field.dataType === "ownerlookup" && (
+                  <OwnerThresholdNotice
+                    module={module}
+                    ownerId={(values[field.apiName] as string | null) ?? null}
+                    users={users.data?.map(({ userId: id, name }) => ({ id, name }))}
+                  />
+                )}
                 {field.tooltip && <p className="mt-1 text-sm text-text-muted">{field.tooltip}</p>}
               </div>
             ))}

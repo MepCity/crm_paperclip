@@ -1,4 +1,5 @@
-import type { OrgContext } from "@crm/core";
+import { listMembers, type OrgContext } from "@crm/core";
+import { madeModuleNames } from "@crm/core/records/made";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { shareSubjects } from "@/lib/share-subjects";
@@ -18,10 +19,11 @@ export async function renderDashboard(ctx: OrgContext, id: string) {
   if (!view) return null;
   const editor = access.canManage
     ? {
+        people: (await listMembers(ctx)).map(({ userId, name }) => ({ id: userId, name })),
         folders: [...new Set(items.map((item) => item.folder).filter(Boolean))].sort(),
         subjects: await shareSubjects(ctx),
         reports: await reportSources(ctx),
-        modules: REPORT_MODULES.filter(access.canViewModule),
+        modules: [...REPORT_MODULES, ...(await madeModuleNames(ctx))].filter(access.canViewModule),
       }
     : null;
   return (

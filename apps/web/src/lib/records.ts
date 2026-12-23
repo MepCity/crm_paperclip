@@ -105,7 +105,11 @@ export function withUserNames(
   names: ReadonlyMap<string, string>,
 ): RecordHistoryEvent {
   const named = (value: unknown, fallback: string | null) =>
-    typeof value === "string" ? (names.get(value) ?? fallback) : fallback;
+    Array.isArray(value)
+      ? value.map((id) => names.get(String(id)) ?? String(id)).join(", ") || null
+      : typeof value === "string"
+        ? (names.get(value) ?? fallback)
+        : fallback;
   return {
     ...event,
     actor: { ...event.actor, name: names.get(event.actor.id) ?? event.actor.name },

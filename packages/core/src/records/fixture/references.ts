@@ -19,7 +19,7 @@ export interface FixtureReferenceModule {
 function resolveLinks(
   field: FieldDefinition,
   refs: readonly ModuleRecordReference[],
-  modules: ReadonlyMap<string, FixtureReferenceModule>,
+  modules: Pick<ReadonlyMap<string, FixtureReferenceModule>, "get">,
   options?: { requireRegisteredTargets?: boolean },
 ): FieldValue {
   const resolved = refs.flatMap(({ module, id }) => {
@@ -38,7 +38,7 @@ function resolveLinks(
 export function resolveRecordReferences(
   record: RecordData,
   fields: readonly FieldDefinition[],
-  modules: ReadonlyMap<string, FixtureReferenceModule>,
+  modules: Pick<ReadonlyMap<string, FixtureReferenceModule>, "get">,
   options?: { requireRegisteredTargets?: boolean },
 ): RecordData {
   const resolved = { ...record.fields };

@@ -1,4 +1,5 @@
 import {
+  type DashboardComparison,
   type DashboardComponent,
   type DashboardMeasure,
   type DashboardPeriod,
@@ -16,14 +17,36 @@ import {
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
 import { addDays, type FiscalYearSettings, zonedDay } from "@crm/core/format";
-import type { Criteria, RecordData } from "@crm/core/records";
+import type { Criteria } from "@crm/core/records";
+import type { FieldChanges } from "@crm/core/records/field-changes";
 import { amountOf, chartPoints } from "@/modules/reports/chart";
-import { periodStart } from "@/modules/reports/engine";
-import type { ChartPoint, ReportResult } from "@/modules/reports/port";
+import { nextPeriodStart, periodStart } from "@/modules/reports/engine";
+import type { ChartPoint, ReportGroupNode, ReportResult } from "@/modules/reports/port";
 import { executeReport, type ReportSource } from "@/modules/reports/record-port";
 import { HISTORY_PERIODS, periodsBefore } from "./anomaly";
-import { anomalyPoints, cohortTable } from "./comparisons";
-import type { ComponentResult, MeasureInfo, MonitorLine, RecordsRequest } from "./port";
+import { cohortTable, durationTable } from "./cohort";
+import { adds, anomalyPoints, divided, emptyAmount, ratioPoints, toPoints } from "./comparisons";
+import type {
+  AnomalySeries,
+  ComparedColumn,
+  ComparedLine,
+  ComponentResult,
+  MeasureInfo,
+  MonitorLine,
+  RecordsRequest,
+} from "./port";
+import {
+  allOf,
+  categoryField,
+  derivedDefinition,
+  elapsedField,
+  ROLE_FIELD,
+  roleField,
+  withDerived,
+} from "./sources";
+import { matchesStage, type StageVisit, stageVisits, summarizeStages, visitDays } from "./stages";
+
+export { sharedSource } from "./sources";
 
 export interface ComputeOptions {
   now: Date;
@@ -37,25 +60,26 @@ export interface ComputeOptions {
   /** Null when the report is gone. */
   report(id: string): Promise<Pick<ReportInput, "module" | "criteria" | "related"> | null>;
   userId?: string;
+  /** Names of the roles, and the role of every person. */
+  roles?(): Promise<{ names: ReadonlyMap<string, string>; of: ReadonlyMap<string, string> }>;
+  /** What the timelines know about one field, by record. */
+  changes?(module: string, field: string): Promise<ReadonlyMap<string, FieldChanges>>;
 }
 
 /** A component over a report also takes its related modules, so it counts the rows of the report. */
 type Related = Pick<ReportInput, "related">;
+type Measured = DashboardQuery & Related;
 
-const allOf = (...parts: (Criteria | null)[]): Criteria | null => {
-  const present = parts.filter((part) => part !== null);
-  return present.length > 1 ? { groupOperator: "and", group: present } : (present[0] ?? null);
-};
 const within = (field: string, range: DayRange | null): Criteria | null =>
   range && { field, comparator: "between", value: [range.from, range.to] };
 
 /** The report behind one number: the dashboard has no arithmetic or query of its own. */
 function reportOf(
-  query: DashboardQuery & Related,
+  query: Measured,
   range: DayRange | null,
   grouping: readonly ReportGroup[],
   columns: readonly string[] = [],
-  second?: DashboardMeasure,
+  others: readonly (DashboardMeasure | undefined)[] = [],
 ): ReportInput {
   return {
     name: "",
@@ -65,7 +89,7 @@ function reportOf(
     columns,
     criteria: allOf(query.criteria, within(query.dateField, range)),
     grouping,
-    aggregates: [query.measure, second].flatMap((measure) =>
+    aggregates: [query.measure, ...others].flatMap((measure) =>
       !measure || measure.function === "count" ? [] : [measure],
     ),
     sort: null,
@@ -94,70 +118,510 @@ function rangesOf(component: DashboardComponent, options: ComputeOptions) {
     : ranges;
 }
 
-/** Components of one dashboard often read the same records: each set is read once. */
-export function sharedSource(
-  service: ReportSource,
-  components: readonly DashboardComponent[],
-): ReportSource {
-  const fields = new Map<string, Set<string>>();
-  for (const item of components)
-    for (const query of item.type === "monitor" ? item.rows : [item]) {
-      const known = fields.get(query.module) ?? new Set<string>();
-      fields.set(query.module, known);
-      for (const group of [item.grouping, item.breakdown]) if (group) known.add(group.field);
-      for (const measure of [query.measure, item.second])
-        if (measure && measure.function !== "count") known.add(measure.field);
-    }
-  const reads = new Map<string, Promise<readonly RecordData[]>>();
-  const modules = new Map<string, ReturnType<ReportSource["getModule"]>>();
-  const getModule = (module: string) => {
-    const read = modules.get(module) ?? service.getModule(module);
-    modules.set(module, read);
-    return read;
-  };
-  return {
-    getModule,
-    getHomeCurrency: () => service.getHomeCurrency(),
-    readAll(module, query) {
-      // Fields no component is known to need, such as the links of a report's related modules.
-      const extra = query.fields.filter((name) => !fields.get(module)?.has(name)).sort();
-      const key = JSON.stringify([module, query.filters ?? null, extra]);
-      const read =
-        reads.get(key) ??
-        getModule(module).then((metadata) => {
-          const wanted = new Set([...(fields.get(module) ?? []), ...query.fields, "All_day"]);
-          return service.readAll(module, {
-            ...query,
-            fields: metadata.fields.map((f) => f.apiName).filter((name) => wanted.has(name)),
-          });
-        });
-      reads.set(key, read);
-      return read;
-    },
-  };
-}
-
-const measureInfo = (query: DashboardQuery, result: ReportResult): MeasureInfo => ({
+const measureInfo = (
+  query: Pick<DashboardQuery, "measure">,
+  result: ReportResult,
+): MeasureInfo => ({
   function: query.measure.function,
   field: query.measure.function === "count" ? null : (result.aggregates[0]?.field ?? null),
 });
 /** A dropped field or filter would turn the number into the answer to another question. */
 const isRestricted = (result: ReportResult) =>
   result.notes.includes("hiddenFields") || result.notes.includes("hiddenFilter");
+const moneyOf = (infos: readonly (MeasureInfo | undefined)[], result: ReportResult) =>
+  infos.some((info) => info?.field?.dataType === "currency") ? result.currency : null;
 
+/** An unusual week is a fiscal one; detectors store it as a plain week. */
+const fiscalWeeks = <T extends DashboardComponent>(component: T): T =>
+  component.type === "anomaly" && component.grouping?.unit === "week"
+    ? { ...component, grouping: { ...component.grouping, unit: "fiscal_week" } }
+    : component;
+/** Days of a changed fiscal year can fall into one period, which is then shown once. */
+const comparedStarts = (
+  { unit, values }: Extract<DashboardComparison, { by: "time" }>,
+  { fiscalYear }: ComputeOptions,
+) => [...new Set(values.map((value) => periodStart(value, unit, fiscalYear)))];
 /** Takes over module and conditions of the chosen report; null when it is gone. */
 async function withReport(
   component: DashboardComponent,
   options: ComputeOptions,
 ): Promise<(DashboardComponent & Related) | null> {
-  if (!component.reportId) return component;
+  if (!component.reportId) return fiscalWeeks(component);
   const report = await options.report(component.reportId);
   // A report moved to another module no longer fits the measure and grouping.
   if (!report || report.module !== component.module) return null;
   return {
-    ...component,
+    ...fiscalWeeks(component),
     criteria: allOf(report.criteria, component.criteria),
     ...(report.related ? { related: report.related } : {}),
+  };
+}
+
+/** Why a component has nothing to show; every other error is a failure. */
+class Unavailable extends Error {
+  constructor(readonly reason: Extract<ComponentResult, { state: "unavailable" }>["reason"]) {
+    super(reason);
+  }
+}
+
+type Run = (
+  query: Measured,
+  range: DayRange | null,
+  grouping?: readonly ReportGroup[],
+  others?: readonly (DashboardMeasure | undefined)[],
+  from?: ReportSource,
+) => Promise<ReportResult>;
+
+function runner(service: ReportSource, options: ComputeOptions): Run {
+  return (query, range, grouping = [], others = [], from = service) =>
+    executeReport(from, reportOf(query, range, grouping, [], others), {
+      now: () => options.now,
+      timeZone: options.timeZone,
+      fiscalYear: options.fiscalYear,
+      ownerNames: options.ownerNames,
+      limit: 0,
+      canViewModule: options.canViewModule,
+      ...(options.userId ? { userId: options.userId } : {}),
+    });
+}
+const usable = (result: ReportResult): ReportResult => {
+  if (isRestricted(result)) throw new Unavailable("restricted");
+  if (result.notes.includes("tooManyRows")) throw new Unavailable("failed");
+  return result;
+};
+
+/** The grouping of a component, with its categories merged, and a source that knows them. */
+async function grouped(service: ReportSource, component: DashboardComponent) {
+  const { grouping, categories, module } = component;
+  if (!grouping || !categories) return { grouping, source: service };
+  const { fields } = await service.getModule(module);
+  const field = fields.find((item) => item.apiName === grouping.field);
+  // Without the field the engine says that something is hidden.
+  if (!field) return { grouping, source: service };
+  const derived = categoryField(field, categories);
+  return {
+    grouping: { ...grouping, field: derived.definition.apiName },
+    source: withDerived(service, module, [derived]),
+  };
+}
+
+async function computeMonitor(
+  service: ReportSource,
+  component: DashboardComponent,
+  options: ComputeOptions,
+  current: DayRange | null,
+  run: Run,
+): Promise<ComponentResult> {
+  const range =
+    current ??
+    dashboardPeriodDays("last_3_months", zonedDay(options.now, options.timeZone)).current;
+  // A long period shows its last twelve months.
+  const months = monthsOf(range).slice(-12);
+  const first = months[0] ?? range.from;
+  const shown = { from: range.from > first ? range.from : first, to: range.to };
+  const results = await Promise.all(
+    component.rows.map((row) =>
+      options.canViewModule(row.module)
+        ? run(row, shown, [{ field: row.dateField, direction: "asc", unit: "month" }])
+        : null,
+    ),
+  );
+  const lines = component.rows.map((row, index): MonitorLine => {
+    const result = results[index];
+    const line = { title: row.title, module: row.module };
+    if (!result || isRestricted(result))
+      return {
+        ...line,
+        measure: { function: row.measure.function, field: null },
+        amounts: months.map(() => null),
+        hidden: true,
+      };
+    const byMonth = new Map(result.groups.map((group) => [group.key, group]));
+    return {
+      ...line,
+      hidden: false,
+      measure: measureInfo(row, result),
+      amounts: months.map((month) => {
+        const group = byMonth.get(month);
+        return group
+          ? amountOf(row.measure, group.count, group.aggregates)
+          : emptyAmount(row.measure);
+      }),
+    };
+  });
+  if (lines.every((line) => line.hidden)) throw new Unavailable("restricted");
+  return {
+    id: component.id,
+    state: "monitor",
+    months,
+    lines,
+    range: shown,
+    currency: await lineCurrency(service, lines),
+    ownerNames: {},
+  };
+}
+const lineCurrency = async (
+  service: ReportSource,
+  lines: readonly { hidden: boolean; measure: MeasureInfo }[],
+) =>
+  lines.some((line) => line.measure.field?.dataType === "currency")
+    ? (await service.getHomeCurrency()).isoCode
+    : null;
+
+/** How one line of a comparator is read: once with a grouping, or once per range of days. */
+async function comparedBy(
+  service: ReportSource,
+  component: DashboardComponent,
+  row: DashboardQuery,
+  options: ComputeOptions,
+  current: DayRange | null,
+): Promise<{ source: ReportSource; grouping: ReportGroup | null; range: DayRange | null }> {
+  const comparison = component.comparison;
+  const by = (field: string, source = service) => ({
+    source,
+    grouping: { field, direction: "asc" } as const,
+    range: current,
+  });
+  switch (comparison?.by) {
+    case "users":
+      return by("Owner");
+    case "roles": {
+      const roles = await options.roles?.();
+      return by(
+        ROLE_FIELD,
+        withDerived(service, row.module, [roleField(roles?.of ?? new Map<string, string>())]),
+      );
+    }
+    case "picklist":
+      return by(comparison.field);
+    case "time": {
+      const starts = comparedStarts(comparison, options).sort();
+      const last = starts.at(-1) as string;
+      return {
+        source: service,
+        grouping: { field: row.dateField, direction: "asc", unit: comparison.unit },
+        range: {
+          from: starts[0] as string,
+          to: addDays(nextPeriodStart(last, comparison.unit, options.fiscalYear), -1),
+        },
+      };
+    }
+    default:
+      return { source: service, grouping: null, range: null };
+  }
+}
+
+async function computeComparator(
+  service: ReportSource,
+  component: DashboardComponent,
+  options: ComputeOptions,
+  current: DayRange | null,
+  run: Run,
+): Promise<ComponentResult> {
+  const { comparison } = component;
+  if (!comparison) throw new Unavailable("failed");
+  const columns: ComparedColumn[] = [];
+  let field: Extract<ComponentResult, { state: "comparator" }>["field"] = null;
+  if (comparison.by === "custom")
+    for (const [index, range] of comparison.values.entries())
+      columns.push({ key: String(index), name: null, range });
+  else if (comparison.by === "time")
+    for (const key of comparedStarts(comparison, options)) columns.push({ key, name: null });
+  else if (comparison.by === "picklist") {
+    const { fields } = await service.getModule(component.module);
+    const found = fields.find((item) => item.apiName === comparison.field);
+    if (!found || !options.canViewModule(component.module)) throw new Unavailable("restricted");
+    field = { module: component.module, field: found };
+    for (const value of comparison.values) columns.push({ key: value, name: null });
+  } else {
+    const names = comparison.by === "users" ? options.ownerNames : (await options.roles?.())?.names;
+    for (const value of comparison.values)
+      columns.push({ key: value, name: names?.get(value) ?? null });
+  }
+  const lines = await Promise.all(
+    component.rows.map(async (row): Promise<ComparedLine> => {
+      const line = { title: row.title, module: row.module };
+      const hidden = {
+        ...line,
+        measure: { function: row.measure.function, field: null },
+        cells: columns.map(() => ({ count: 0, amount: null })),
+        hidden: true,
+      };
+      if (!options.canViewModule(row.module)) return hidden;
+      const plan = await comparedBy(service, component, row, options, current);
+      const results = await Promise.all(
+        plan.grouping
+          ? [run(row, plan.range, [plan.grouping], [], plan.source)]
+          : columns.map((column) => run(row, column.range ?? null)),
+      );
+      const [result] = results;
+      if (!result || results.some(isRestricted)) return hidden;
+      const byKey = new Map(result.groups.map((group) => [group.key, group]));
+      return {
+        ...line,
+        hidden: false,
+        measure: measureInfo(row, result),
+        cells: columns.map((column, index) => {
+          const whole = results[index];
+          const cell = plan.grouping
+            ? byKey.get(column.key)
+            : whole && { count: whole.rowCount, aggregates: whole.totals };
+          return cell
+            ? { count: cell.count, amount: amountOf(row.measure, cell.count, cell.aggregates) }
+            : { count: 0, amount: emptyAmount(row.measure) };
+        }),
+      };
+    }),
+  );
+  if (lines.every((line) => line.hidden)) throw new Unavailable("restricted");
+  return {
+    id: component.id,
+    state: "comparator",
+    by: comparison.by,
+    unit: comparison.by === "time" ? comparison.unit : null,
+    field,
+    columns,
+    lines,
+    range: comparison.by === "time" || comparison.by === "custom" ? null : current,
+    currency: await lineCurrency(service, lines),
+    ownerNames: {},
+  };
+}
+
+const CREATED = "Created_Time";
+/** The ways of every matching record this person may read through the values of a picklist. */
+async function readStages(
+  service: ReportSource,
+  component: DashboardComponent,
+  options: ComputeOptions,
+  range: DayRange | null,
+) {
+  const { stages, module } = component;
+  if (!stages) throw new Unavailable("failed");
+  const [{ fields }, changes, result] = await Promise.all([
+    service.getModule(module),
+    options.changes?.(module, stages.field),
+    executeReport(service, reportOf(component, range, [], [stages.field, CREATED]), {
+      now: () => options.now,
+      timeZone: options.timeZone,
+      fiscalYear: options.fiscalYear,
+      ownerNames: options.ownerNames,
+      limit: Number.MAX_SAFE_INTEGER,
+      canViewModule: options.canViewModule,
+      ...(options.userId ? { userId: options.userId } : {}),
+    }),
+  ]);
+  const field = fields.find((item) => item.apiName === stages.field);
+  if (isRestricted(result) || !field) throw new Unavailable("restricted");
+  const records = result.rows.map(({ id, values: [stage, created] }) => {
+    const known = changes?.get(id);
+    return {
+      id,
+      complete: known?.complete === true,
+      visits: stageVisits(
+        { id, stage: typeof stage === "string" ? stage : null, created: String(created) },
+        known,
+      ),
+    };
+  });
+  return { stages, field, records, offered: (field.picklist ?? []).map((o) => o.storedValue) };
+}
+
+const MAX_SERIES = 10;
+async function computeAnomaly(
+  component: DashboardComponent,
+  options: ComputeOptions,
+  current: DayRange | null,
+  run: Run,
+): Promise<ComponentResult> {
+  const { grouping, ratio, split, measure } = component;
+  const unit = grouping?.unit;
+  if (!grouping || !unit) throw new Unavailable("failed");
+  if (ratio && !options.canViewModule(ratio.module)) throw new Unavailable("forbidden");
+  const today = zonedDay(options.now, options.timeZone);
+  const before = current && {
+    from: periodsBefore(current.from, unit, HISTORY_PERIODS, options.fiscalYear),
+    to: addDays(current.from, -1),
+  };
+  const read = async (query: Measured, others: readonly ReportGroup[] = []) => {
+    const dates: ReportGroup = { field: query.dateField, direction: "asc", unit };
+    const [shown, history] = await Promise.all([
+      run(query, current, [...others, dates]),
+      before && run(query, before, [...others, dates]),
+    ]);
+    return { shown: usable(shown), history: history && usable(history) };
+  };
+  const base = await read(component);
+  const below = ratio && (await read(ratio));
+  const spec = {
+    unit,
+    fiscalYear: options.fiscalYear,
+    start: current?.from ?? null,
+    end: current && current.to < today ? current.to : today,
+    empty: emptyAmount(measure),
+    grows: adds(measure),
+    floor: measure.function === "count" ? 0 : null,
+  };
+  const pointsOf = (which: "shown" | "history") => {
+    const above = toPoints(measure, base[which]?.groups ?? []);
+    return below && ratio
+      ? ratioPoints(above, toPoints(ratio.measure, below[which]?.groups ?? []), {
+          above: emptyAmount(measure),
+          below: emptyAmount(ratio.measure),
+        })
+      : above;
+  };
+  const { points, bands, rest } = anomalyPoints(pointsOf("history"), pointsOf("shown"), {
+    ...spec,
+    // A ratio can fall again while its period runs.
+    ...(ratio ? { empty: null, grows: false } : {}),
+  });
+  const info = measureInfo(component, base.shown);
+  const total = amountOf(measure, base.shown.rowCount, base.shown.totals);
+  let series: {
+    split: NonNullable<ReportResult["grouping"][number]>;
+    list: AnomalySeries[];
+    hidden: number;
+  } | null = null;
+  let ownerNames: ReportResult["ownerNames"] = {};
+  if (split) {
+    const parts = await read(component, [split]);
+    const [by] = parts.shown.grouping;
+    if (!by) throw new Unavailable("restricted");
+    const earlier = new Map(parts.history?.groups.map((node) => [node.key, node.groups]));
+    const amount = (node: ReportGroupNode) =>
+      amountOf(measure, node.count, node.aggregates) ?? Number.NEGATIVE_INFINITY;
+    const kept = [...parts.shown.groups].sort((a, b) => amount(b) - amount(a)).slice(0, MAX_SERIES);
+    const list = kept.map((node): AnomalySeries => {
+      const own = anomalyPoints(
+        toPoints(measure, earlier.get(node.key) ?? []),
+        toPoints(measure, node.groups),
+        spec,
+      );
+      // Every line has the periods of the whole chart, also those before its first record.
+      const at = new Map(own.points.map((item, index) => [item.key, index]));
+      return {
+        key: node.key,
+        value: node.value,
+        points: points.map((item): ChartPoint => {
+          const index = at.get(item.key);
+          return (
+            (index === undefined ? undefined : own.points[index]) ?? {
+              key: item.key,
+              value: item.value,
+              count: 0,
+              amount: spec.empty,
+            }
+          );
+        }),
+        bands: points.map((item) => own.bands[at.get(item.key) ?? -1] ?? null),
+      };
+    });
+    series = { split: by, list, hidden: parts.shown.groups.length - kept.length };
+    const shown = new Set(list.map((item) => String(item.value)));
+    ownerNames = Object.fromEntries(
+      Object.entries(parts.shown.ownerNames).filter(([user]) => shown.has(user)),
+    );
+  }
+  return {
+    id: component.id,
+    state: "ready",
+    module: component.module,
+    measure: ratio ? { function: "count", field: null } : info,
+    grouping: base.shown.grouping[0] ?? null,
+    points,
+    count: base.shown.rowCount + (below?.shown.rowCount ?? 0),
+    amount:
+      below && ratio
+        ? divided(total, amountOf(ratio.measure, below.shown.rowCount, below.shown.totals))
+        : total,
+    rest,
+    bands,
+    ...(below && ratio
+      ? {
+          ratio: [
+            { module: component.module, measure: info },
+            { module: ratio.module, measure: measureInfo(ratio, below.shown) },
+          ],
+        }
+      : {}),
+    ...(series ? { split: series.split, series: series.list, hiddenSeries: series.hidden } : {}),
+    previous: null,
+    range: current,
+    currency: ratio ? null : moneyOf([info], base.shown),
+    ownerNames,
+  };
+}
+
+/** Both numbers and the further measures of a cohort over durations. */
+async function computeDurations(
+  service: ReportSource,
+  component: DashboardComponent & Related,
+  options: ComputeOptions,
+  current: DayRange | null,
+  run: Run,
+): Promise<ComponentResult> {
+  const { elapsed, against, metrics = [] } = component;
+  const { grouping, source } = await grouped(service, component);
+  if (!elapsed || !grouping) throw new Unavailable("failed");
+  const derived = elapsedField(elapsed, options.timeZone);
+  const timed = withDerived(source, component.module, [derived]);
+  const duration: ReportGroup = { field: derived.definition.apiName, direction: "asc" };
+  const queries = [component, ...(against ? [{ ...component, ...against }] : [])];
+  // Rows for everything one of the numbers counts, in the order of the grouping.
+  const sets = [component, ...(against ? [against] : []), ...metrics].map((q) => q.criteria);
+  const any: Criteria | null = sets.some((set) => set === null)
+    ? null
+    : sets.length > 1
+      ? { groupOperator: "or", group: sets as Criteria[] }
+      : (sets[0] ?? null);
+  const [every, cells, across, more] = await Promise.all([
+    run(
+      { ...component, criteria: any, measure: { function: "count" } },
+      current,
+      [grouping],
+      [],
+      source,
+    ),
+    Promise.all(queries.map((query) => run(query, current, [grouping, duration], [], timed))),
+    Promise.all(queries.map((query) => run(query, current, [duration], [], timed))),
+    Promise.all(
+      metrics.map((metric) => run({ ...component, ...metric }, current, [grouping], [], source)),
+    ),
+  ]);
+  for (const result of [every, ...cells, ...across, ...more]) usable(result);
+  const main = cells[0] as ReportResult;
+  const [by, column] = main.grouping;
+  if (!by || !column) throw new Unavailable("restricted");
+  const measure = measureInfo(component, main);
+  const second = against && cells[1] ? measureInfo(against, cells[1]) : undefined;
+  const infos = metrics.map((metric, index) => measureInfo(metric, more[index] as ReportResult));
+  const currency = [measure, second, ...infos].some((info) => info?.field?.dataType === "currency")
+    ? (await service.getHomeCurrency()).isoCode
+    : null;
+  return {
+    id: component.id,
+    state: "cohort",
+    module: component.module,
+    measure,
+    grouping: by,
+    breakdown: column,
+    ...durationTable(
+      {
+        every: every.groups,
+        cells: cells.map((result) => result.groups),
+        across: across.map((result) => result.groups),
+        metrics: more.map((result) => result.groups),
+      },
+      { ...component, elapsed, grouping, fiscalYear: options.fiscalYear },
+    ),
+    ...(second ? { against: second } : {}),
+    metrics: infos,
+    count: every.rowCount,
+    amount: amountOf(component.measure, main.rowCount, main.totals),
+    range: current,
+    currency,
+    ownerNames: every.ownerNames,
   };
 }
 
@@ -173,87 +637,44 @@ export async function computeComponent(
   try {
     const component = await withReport(stored, options);
     if (!component) return unavailable("reportMissing");
-    if (component.type !== "monitor" && !options.canViewModule(component.module))
-      return unavailable("forbidden");
+    const several = component.type === "monitor" || component.type === "comparator";
+    if (!several && !options.canViewModule(component.module)) return unavailable("forbidden");
     const { current, previous } = rangesOf(component, options);
-    const run = (
-      query: DashboardQuery & Related,
-      range: DayRange | null,
-      grouping: readonly ReportGroup[] = [],
-      second?: DashboardMeasure,
-    ) =>
-      executeReport(service, reportOf(query, range, grouping, [], second), {
-        now: () => options.now,
-        timeZone: options.timeZone,
-        fiscalYear: options.fiscalYear,
-        ownerNames: options.ownerNames,
-        limit: 0,
-        canViewModule: options.canViewModule,
-        ...(options.userId ? { userId: options.userId } : {}),
-      });
+    const run = runner(service, options);
 
-    if (component.type === "monitor") {
-      const range =
-        current ??
-        dashboardPeriodDays("last_3_months", zonedDay(options.now, options.timeZone)).current;
-      // A long period shows its last twelve months.
-      const months = monthsOf(range).slice(-12);
-      const first = months[0] ?? range.from;
-      const shown = { from: range.from > first ? range.from : first, to: range.to };
-      const results = await Promise.all(
-        component.rows.map((row) =>
-          options.canViewModule(row.module)
-            ? run(row, shown, [{ field: row.dateField, direction: "asc", unit: "month" }])
-            : null,
-        ),
+    if (component.type === "monitor")
+      return await computeMonitor(service, component, options, current, run);
+    if (component.type === "comparator")
+      return await computeComparator(service, component, options, current, run);
+    if (component.type === "stage") {
+      const { stages, field, records, offered } = await readStages(
+        service,
+        component,
+        options,
+        current,
       );
-      const lines = component.rows.map((row, index): MonitorLine => {
-        const result = results[index];
-        const line = { title: row.title, module: row.module };
-        if (!result || isRestricted(result))
-          return {
-            ...line,
-            measure: { function: row.measure.function, field: null },
-            amounts: months.map(() => null),
-            hidden: true,
-          };
-        const byMonth = new Map(result.groups.map((group) => [group.key, group]));
-        return {
-          ...line,
-          hidden: false,
-          measure: measureInfo(row, result),
-          amounts: months.map((month) => {
-            const group = byMonth.get(month);
-            return group
-              ? amountOf(row.measure, group.count, group.aggregates)
-              : row.measure.function === "count" || row.measure.function === "sum"
-                ? 0
-                : null;
-          }),
-        };
-      });
-      if (lines.every((line) => line.hidden)) return unavailable("restricted");
       return {
         id,
-        state: "monitor",
-        months,
-        lines,
-        range: shown,
-        currency: lines.some((line) => line.measure.field?.dataType === "currency")
-          ? (await service.getHomeCurrency()).isoCode
-          : null,
+        state: "stage",
+        module: component.module,
+        field,
+        summary: summarizeStages(records, offered, stages, options.now),
+        range: current,
+        currency: null,
         ownerNames: {},
       };
     }
+    if (component.type === "anomaly") return await computeAnomaly(component, options, current, run);
+    if (component.type === "cohort" && component.elapsed)
+      return await computeDurations(service, component, options, current, run);
 
-    const { grouping, breakdown, second } = component;
-    if (component.type === "cohort" && grouping && breakdown) {
+    const { breakdown, second, size } = component;
+    if (component.type === "cohort" && component.grouping && breakdown) {
       const [result, across] = await Promise.all([
-        run(component, current, [grouping, breakdown]),
+        run(component, current, [component.grouping, breakdown]),
         run(component, current, [breakdown]),
       ]);
-      if (isRestricted(result)) return unavailable("restricted");
-      if (result.notes.includes("tooManyRows")) return unavailable("failed");
+      usable(result);
       const [rowGrouping, columnGrouping] = result.grouping;
       if (!rowGrouping || !columnGrouping) return unavailable("restricted");
       const measure = measureInfo(component, result);
@@ -268,63 +689,43 @@ export async function computeComponent(
           measure: component.measure,
           order: component.order,
           limit: component.limit,
-          grouping,
+          grouping: component.grouping,
           breakdown,
           fiscalYear: options.fiscalYear,
         }),
         count: result.rowCount,
         amount: amountOf(component.measure, result.rowCount, result.totals),
         range: current,
-        currency: measure.field?.dataType === "currency" ? result.currency : null,
+        currency: moneyOf([measure], result),
         ownerNames: result.ownerNames,
       };
     }
+    const { grouping, source } = await grouped(service, component);
     const [result, before] = await Promise.all([
-      run(component, current, grouping ? [grouping] : [], second),
+      run(component, current, grouping ? [grouping] : [], [second, size], source),
       component.compare && previous ? run(component, previous) : null,
     ]);
-    if (isRestricted(result)) return unavailable("restricted");
-    if (result.notes.includes("tooManyRows")) return unavailable("failed");
-    const anomaly = component.type === "anomaly" && grouping?.unit ? grouping.unit : null;
-    const history =
-      anomaly && current
-        ? await run(
-            component,
-            {
-              from: periodsBefore(current.from, anomaly, HISTORY_PERIODS, options.fiscalYear),
-              to: addDays(current.from, -1),
-            },
-            [{ field: component.dateField, direction: "asc", unit: anomaly }],
-          )
-        : null;
-    const today = zonedDay(options.now, options.timeZone);
-    const { points, rest, bands } = anomaly
-      ? anomalyPoints(history?.groups ?? [], result.groups, {
-          measure: component.measure,
-          unit: anomaly,
-          start: current?.from ?? null,
-          end: current && current.to < today ? current.to : today,
-          fiscalYear: options.fiscalYear,
-        })
-      : {
-          // A group without records has no place between two measures.
-          ...chartPoints(
-            result.groups,
-            second ? { ...component, grouping: null } : component,
-            options.fiscalYear,
-          ),
-          bands: undefined,
-        };
+    usable(result);
+    const { points, rest } = chartPoints(
+      result.groups,
+      // A group without records has no place between two measures.
+      { ...component, grouping: second ? null : grouping },
+      options.fiscalYear,
+    );
     const byKey = new Map(result.groups.map((group) => [group.key, group]));
-    const beside = (point: ChartPoint) => byKey.get(point.key)?.aggregates ?? [];
-    const own = component.measure.function === "count" ? 0 : 1;
-    const horizontal = second && {
+    const beside = (measure: DashboardMeasure, skipped: number) => ({
       measure: {
-        function: second.function,
-        field: second.function === "count" ? null : (result.aggregates[own]?.field ?? null),
+        function: measure.function,
+        field: measure.function === "count" ? null : (result.aggregates[skipped]?.field ?? null),
       },
-      amounts: points.map((point) => amountOf(second, point.count, beside(point).slice(own))),
-    };
+      amounts: points.map((point) =>
+        amountOf(measure, point.count, (byKey.get(point.key)?.aggregates ?? []).slice(skipped)),
+      ),
+    });
+    const counted = (list: readonly (DashboardMeasure | undefined)[]) =>
+      list.filter((measure) => measure && measure.function !== "count").length;
+    const horizontal = second && beside(second, counted([component.measure]));
+    const sizes = size && beside(size, counted([component.measure, second]));
     const measure = measureInfo(component, result);
     const names = new Set(points.map((point) => String(point.value)));
     return {
@@ -338,7 +739,7 @@ export async function computeComponent(
       amount: amountOf(component.measure, result.rowCount, result.totals),
       rest,
       ...(horizontal ? { second: horizontal } : {}),
-      ...(bands ? { bands } : {}),
+      ...(sizes ? { size: sizes } : {}),
       previous:
         before && previous
           ? {
@@ -348,16 +749,13 @@ export async function computeComponent(
             }
           : null,
       range: current,
-      currency: [measure.field, horizontal?.measure.field].some(
-        (field) => field?.dataType === "currency",
-      )
-        ? result.currency
-        : null,
+      currency: moneyOf([measure, horizontal?.measure, sizes?.measure], result),
       ownerNames: Object.fromEntries(
         Object.entries(result.ownerNames).filter(([user]) => names.has(user)),
       ),
     };
   } catch (error) {
+    if (error instanceof Unavailable) return unavailable(error.reason);
     if (error instanceof ForbiddenError) return unavailable("forbidden");
     console.error("Dashboard component failed", error instanceof Error ? error.message : "");
     return unavailable("failed");
@@ -387,10 +785,112 @@ function nameField(module: string, visible: ReadonlySet<string>): string | undef
     Invoices: "Subject",
     Vendors: "Vendor_Name",
     Price_Books: "Price_Book_Name",
+    Services__s: "Service_Name",
+    Appointments__s: "Appointment_Name",
   }[module];
   return [own, ...NAME_FIELDS].find((field) => field && visible.has(field));
 }
 export const LISTED_RECORDS = 2000;
+
+const ENTERED_FIELD = "Stage_Entered_Time";
+const STAYED_FIELD = "Stage_Duration_Calendar_Days";
+/** One row per stay in a stage, so that the list has as many rows as the element counts. */
+async function stageRows(
+  service: ReportSource,
+  component: DashboardComponent,
+  request: RecordsRequest,
+  options: ComputeOptions,
+  range: DayRange | null,
+) {
+  const { stages, field, records, offered } = await readStages(service, component, options, range);
+  const targets = [...stages.won, ...stages.lost];
+  const wanted = (visit: StageVisit) =>
+    request.breakdown === "outside"
+      ? !visit.left && (visit.stage === null || ![...offered, ...targets].includes(visit.stage))
+      : (request.group === undefined || visit.stage === request.group) &&
+        matchesStage(visit, request.breakdown ?? undefined, stages, options.now);
+  const visits = new Map(records.map((item) => [item.id, item.visits.filter(wanted)]));
+  const derived = [
+    { ...derivedDefinition(ENTERED_FIELD, "Entered Stage On", "datetime") },
+    { ...derivedDefinition(STAYED_FIELD, "Stage Duration (Calendar Days)", "integer") },
+  ].map((definition) => ({
+    definition,
+    needs: [field.apiName, CREATED],
+    value: (record: { fields: Readonly<Record<string, unknown>> }) =>
+      (record.fields[definition.apiName] ?? null) as string | number | null,
+  }));
+  return {
+    columns: [field.apiName, ENTERED_FIELD, STAYED_FIELD],
+    source: withDerived(service, component.module, derived, (record) =>
+      (visits.get(record.id) ?? []).map((visit) => ({
+        ...record,
+        fields: {
+          ...record.fields,
+          [ENTERED_FIELD]: visit.entered,
+          [STAYED_FIELD]: Math.floor(visitDays(visit, options.now)),
+        },
+      })),
+    ),
+  };
+}
+
+/** The groups an element lies in, from the outermost one. */
+interface Place {
+  source: ReportSource;
+  range: DayRange | null;
+  grouping: readonly ReportGroup[];
+  path: readonly (string | null)[];
+  columns?: readonly string[];
+}
+async function placeOf(
+  service: ReportSource,
+  component: DashboardComponent,
+  query: DashboardQuery,
+  request: RecordsRequest,
+  options: ComputeOptions,
+): Promise<Place | null> {
+  const ranges = rangesOf(component, options);
+  const range = request.previous ? ranges.previous : ranges.current;
+  const { group } = request;
+  const all = { source: service, range, grouping: [], path: [] };
+  if (component.type === "stage")
+    return { ...all, ...(await stageRows(service, component, request, options, range)) };
+  if (component.type === "monitor")
+    return group === undefined
+      ? all
+      : {
+          ...all,
+          grouping: [{ field: query.dateField, direction: "asc", unit: "month" }],
+          path: [group],
+        };
+  if (component.type === "comparator") {
+    if (group === undefined || group === null) return null;
+    const { comparison } = component;
+    if (comparison?.by === "custom") {
+      const chosen = comparison.values[Number(group)];
+      return chosen ? { ...all, range: chosen } : null;
+    }
+    const plan = await comparedBy(service, component, query, options, range);
+    return plan.grouping && { ...plan, grouping: [plan.grouping], path: [group] };
+  }
+  if (group === undefined || !component.grouping) return all;
+  const merged = await grouped(service, component);
+  const by = merged.grouping as ReportGroup;
+  const one = { ...all, source: merged.source, grouping: [by], path: [group] };
+  if (request.breakdown === undefined) return one;
+  const path = [group, request.breakdown];
+  if (component.elapsed) {
+    const derived = elapsedField(component.elapsed, options.timeZone);
+    return {
+      ...one,
+      source: withDerived(merged.source, component.module, [derived]),
+      grouping: [by, { field: derived.definition.apiName, direction: "asc" }],
+      path,
+    };
+  }
+  const inner = component.breakdown ?? component.split;
+  return inner ? { ...one, grouping: [by, inner], path } : one;
+}
 
 /**
  * The records behind one element, found by running the same report with its rows: the list
@@ -404,24 +904,22 @@ export async function componentRecords(
 ): Promise<ReportResult | null> {
   const component = await withReport(stored, options);
   if (!component) return null;
-  const monitor = component.type === "monitor";
-  const query: (DashboardQuery & Related) | undefined = monitor
-    ? component.rows[request.row ?? 0]
-    : component;
+  const query: Measured | undefined =
+    component.type === "monitor" || component.type === "comparator"
+      ? component.rows[request.row ?? 0]
+      : component;
   if (!query || !reportModules(query).every(options.canViewModule)) return null;
-  const ranges = rangesOf(component, options);
-  const range = request.previous ? ranges.previous : ranges.current;
-  const { breakdown } = component;
-  const cell = breakdown && request.group !== undefined && request.breakdown !== undefined;
-  const grouping: readonly ReportGroup[] = monitor
-    ? [{ field: query.dateField, direction: "asc", unit: "month" }]
-    : request.group === undefined || !component.grouping
-      ? []
-      : cell
-        ? [component.grouping, breakdown]
-        : [component.grouping];
+  let place: Place | null;
+  try {
+    place = await placeOf(service, component, query, request, options);
+  } catch (error) {
+    if (error instanceof Unavailable) return null;
+    throw error;
+  }
+  if (!place) return null;
+  const { source, range, grouping, path } = place;
   const namesIn = async (module: string) =>
-    new Set((await service.getModule(module)).fields.map((f) => f.apiName));
+    new Set((await source.getModule(module)).fields.map((f) => f.apiName));
   const visible = await namesIn(query.module);
   const name = nameField(query.module, visible);
   // Rows of one record differ in their related record, so that one is named too.
@@ -436,13 +934,19 @@ export async function componentRecords(
         .map((field) => relatedPath(relationKey(relation), field));
     }),
   );
+  const { comparison, elapsed } = component;
   const columns = [
     ...new Set(
       [
         name,
+        ...(place.columns ?? []),
         component.grouping?.field,
-        breakdown?.field,
-        ...[query.measure, component.second].map((measure) =>
+        component.breakdown?.field,
+        component.split?.field,
+        elapsed?.from,
+        elapsed?.to,
+        comparison?.by === "picklist" ? comparison.field : undefined,
+        ...[query.measure, component.second, component.size].map((measure) =>
           !measure || measure.function === "count" ? undefined : measure.field,
         ),
         query.dateField,
@@ -452,7 +956,7 @@ export async function componentRecords(
         .concat(related.flat()),
     ),
   ];
-  const result = await executeReport(service, reportOf(query, range, grouping, columns), {
+  const result = await executeReport(source, reportOf(query, range, grouping, columns), {
     now: () => options.now,
     timeZone: options.timeZone,
     fiscalYear: options.fiscalYear,
@@ -462,15 +966,18 @@ export async function componentRecords(
     ...(options.userId ? { userId: options.userId } : {}),
   });
   if (isRestricted(result)) return null;
-  const row = result.groups.find((node) => node.key === request.group);
-  const group =
-    request.group === undefined
-      ? { start: 0, count: result.rowCount, aggregates: result.totals }
-      : ((cell ? row?.groups.find((node) => node.key === request.breakdown) : row) ?? {
-          start: 0,
-          count: 0,
-          aggregates: [],
-        });
+  const none = { start: 0, count: 0, aggregates: [] };
+  let group: Pick<ReportGroupNode, "start" | "count" | "aggregates"> = {
+    start: 0,
+    count: result.rowCount,
+    aggregates: result.totals,
+  };
+  let nodes = result.groups;
+  for (const key of path) {
+    const node = nodes.find((item) => item.key === key);
+    group = node ?? none;
+    nodes = node?.groups ?? [];
+  }
   return {
     ...result,
     rows: result.rows.slice(group.start, group.start + Math.min(group.count, LISTED_RECORDS)),

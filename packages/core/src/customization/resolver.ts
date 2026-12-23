@@ -9,6 +9,7 @@ import { isFileField, MAX_FILE_FIELDS, maxFilesOf } from "../records/files";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
+import { isMadeModule, withPlural } from "../records/made-modules";
 import { isMultiLookup, MAX_MULTI_LOOKUPS } from "../records/multi-lookup";
 import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import {
@@ -329,7 +330,6 @@ function assertMultiLookups(fields: readonly CustomizationField[], module: strin
     throw refusal("lookup", "Second lookup to its own module.", "multiLookupSelf");
 }
 
-/** Every subform has usable columns, and every fixed row a value for each given column. */
 /** Whether the field says how many files it holds, within what its type allows. */
 const uploadFits = (field: Pick<FieldDefinition, "dataType" | "upload">) =>
   isFileField(field)
@@ -350,6 +350,7 @@ function assertFileFields(fields: readonly CustomizationField[]): void {
       });
 }
 
+/** Every subform has usable columns, and every fixed row a value for each given column. */
 function assertSubforms(fields: readonly CustomizationField[], module: string): void {
   const subforms = fields.filter(isSubform);
   if (!subforms.length) return;
@@ -666,16 +667,24 @@ export function resolveEffectiveModule(
       enabled && baseline.engineCapabilities[key] === true,
     ]),
   );
+  const pluralLabel = overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel;
   return immutable({
     inheritsBaselineLayouts: overlay.layouts === undefined,
     apiName: baseline.apiName,
     singularLabel: overlay.moduleProperties?.singularLabel ?? baseline.singularLabel,
-    pluralLabel: overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel,
+    pluralLabel,
     baselineVersion: baseline.version,
     revision: overlay.revision,
     fields,
     layouts,
-    views,
+    // The views of the shared template carry the name this organization gave its module.
+    views: isMadeModule(baseline.apiName)
+      ? views.map((view) =>
+          view.systemDefined
+            ? { ...view, name: withPlural(view.name, baseline.apiName, pluralLabel) }
+            : view,
+        )
+      : views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
     validationRules: overlay.validationRules ?? [],

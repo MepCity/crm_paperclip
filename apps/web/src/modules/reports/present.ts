@@ -169,8 +169,11 @@ export function createReportPresenter(
         year: "numeric",
         timeZone: "UTC",
       }).format(new Date(`${node.key}T00:00:00Z`));
+    if (grouping.unit === "calendar_year") return node.key.slice(0, 4);
     const day = formatDate(node.key, format);
-    return grouping.unit === "week" ? t("reports.weekLabel", { day }) : day;
+    return grouping.unit === "week" || grouping.unit === "fiscal_week"
+      ? t("reports.weekLabel", { day })
+      : day;
   }
 
   const presenter = {

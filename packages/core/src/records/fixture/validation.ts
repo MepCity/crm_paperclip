@@ -124,7 +124,9 @@ export function validateInput(
       (!partial || present) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
-        ((["subform", "multiselectpicklist", "multiselectlookup"].includes(field.dataType) ||
+        ((["subform", "multiselectpicklist", "multiselectlookup", "ownerlookup"].includes(
+          field.dataType,
+        ) ||
           isFileField(field)) &&
           Array.isArray(value) &&
           value.length === 0))

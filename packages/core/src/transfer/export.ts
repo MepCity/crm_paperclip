@@ -153,6 +153,13 @@ export async function exportRecords(
       const all = (texts: readonly string[]) => texts.join(`${OPTION_SEPARATOR} `);
       return [all(refs.map((ref) => ref.name || ref.id)), all(refs.map((ref) => ref.id))];
     }
+    if (field.dataType === "ownerlookup" && Array.isArray(value)) {
+      const ids = value.map(String);
+      return [
+        ids.map((id) => actorNames.get(id) ?? id).join(OPTION_SEPARATOR),
+        ids.join(OPTION_SEPARATOR),
+      ];
+    }
     if (typeof value === "string")
       return [field.dataType === "ownerlookup" ? (actorNames.get(value) ?? value) : value, value];
     if (typeof value === "object" && "id" in value) {

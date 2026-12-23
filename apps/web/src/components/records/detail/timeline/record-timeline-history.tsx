@@ -8,6 +8,7 @@ import {
   type RecordHistoryQuery,
   type SubformRowChange,
 } from "@crm/core/records";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -57,6 +58,8 @@ const RECORD_LABEL_MODULES = new Set([
   "Purchase_Orders",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
 ]);
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");
@@ -78,9 +81,10 @@ export function historyEventToTimeline(
   t: Translate = englishTranslate,
 ): TimelineEvent {
   const module = event.subject.module;
-  const label = RECORD_LABEL_MODULES.has(module)
-    ? t(`metadata.modules.${module}.singular` as MessageKey)
-    : module;
+  const label =
+    RECORD_LABEL_MODULES.has(module) || isMadeModule(module)
+      ? t(`metadata.modules.${module}.singular` as MessageKey)
+      : module;
   const detail = (key: string) =>
     typeof event.payload?.[key] === "string" ? (event.payload[key] as string) : "";
   const name = event.subject.name ?? "";
@@ -88,7 +92,9 @@ export function historyEventToTimeline(
   const currency = event.changes.find((change) => change.apiName === CURRENCY_FIELD);
   const sideFormat = (side: "old" | "new") =>
     currency ? recordFormat(format, { [CURRENCY_FIELD]: String(currency[side] ?? "") }) : format;
-  const changeLines = event.changes.map((change) => ({
+  // The list of moves has its own table; its latest entry repeats the start, reason and note.
+  const shown = event.changes.filter(({ apiName }) => apiName !== "Reschedule_History");
+  const changeLines = shown.map((change) => ({
     key: change.apiName,
     text: change.rows
       ? rowsText(change.label, change.rows, t)

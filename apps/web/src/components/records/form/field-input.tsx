@@ -520,6 +520,25 @@ export function FieldInput({
         />
       );
     case "ownerlookup": {
+      if (field.acceptsJsonArray) {
+        const chosen = Array.isArray(value) ? value.map(String) : [];
+        const members = users.map(({ id, name }) => ({ id, label: name }));
+        for (const id of chosen)
+          if (!members.some((member) => member.id === id)) members.push({ id, label: id });
+        return (
+          <MultiSelect
+            id={controlId}
+            label={field.label}
+            showLabel={!hideLabel}
+            placeholder={t("records.form.multiselectNone")}
+            options={members}
+            value={chosen}
+            disabled={common.isDisabled}
+            errorMessage={errorMessage}
+            onChange={(next) => onChange(next.length === 0 ? null : next)}
+          />
+        );
+      }
       const ownerOptions = users.map((user) => ({
         value: user.id,
         label: user.name,

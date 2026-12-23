@@ -100,6 +100,13 @@ the required fields; forms, quick create and the record page use that result.
 - A field or section that a rule uses cannot be deleted. Limits: 10 rules, 25 conditions a rule,
   5 criteria a condition.
 
+## Modules made by administrators
+
+ADR 0025. `records/made-modules.ts` says what a made module is, `records/fixture/made` creates,
+arranges and deletes them. Their snapshot starts with their names, so renaming, fields, layouts and
+rules work as for any other module. `customLookups` lists the added lookup fields of the
+organization; every one gives the module it points to a related list.
+
 ## Storage
 
 Snapshots and their audit entries (who, which command, which targets, when; never values) are part

@@ -20,6 +20,7 @@ import {
   linkedRefs,
   subformRows,
 } from "@crm/core/records";
+import { parseDates } from "@crm/core/records/booking";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { translator } from "@/i18n/catalogs";
 import { amountCurrencyCode } from "./record-format";
@@ -42,6 +43,17 @@ export function valueText(
   if (field.dataType === "ownerlookup" && typeof value === "string") {
     return ownerNames[value] ?? value;
   }
+  // Several members, such as those who provide a service.
+  if (field.dataType === "ownerlookup" && Array.isArray(value))
+    return value.map((id) => ownerNames[String(id)] ?? String(id)).join(", ") || null;
+
+  // The days a service is offered on, kept as one text.
+  if (field.apiName === "Available_Dates" && typeof value === "string")
+    return parseDates(value)
+      .map((day) =>
+        options?.numericDates ? formatNumericDate(day, format) : formatDate(day, format),
+      )
+      .join(", ");
 
   if (field.dataType === "date" && typeof value === "string") {
     return options?.numericDates ? formatNumericDate(value, format) : formatDate(value, format);

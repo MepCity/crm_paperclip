@@ -1,6 +1,7 @@
 "use client";
 
 import type { ListView } from "@crm/core/records";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { useMemo } from "react";
 import { english, type MessageKey, type MessageValues } from "./catalogs";
 import { useUiTranslations } from "./client-provider";
@@ -14,11 +15,27 @@ const LABEL_GROUPS: readonly (readonly [string, Record<string, unknown>])[] = [
   ["modules.emails", english.modules.emails],
 ];
 
+/** The labels of a made module's screens, which carry its API name where a name belongs. */
+function madeLabel(label: string, t: (key: MessageKey, values?: MessageValues) => string) {
+  const [, before = "", module = "", many, after = ""] =
+    /^((?:Export|Import|Organize) )?(CustomModule\d+)(s)?( Details)?$/.exec(label) ?? [];
+  if (!isMadeModule(module)) return undefined;
+  if (before === "Export " || before === "Import ")
+    return t(
+      `records.transfer.${before === "Export " ? "export" : "import"}Item.${module}` as MessageKey,
+    );
+  const singular = t(`metadata.modules.${module}.singular` as MessageKey);
+  if (before && after) return t("records.chrome.organizeDetails", { module: singular });
+  return many ? t(`metadata.modules.${module}.plural` as MessageKey) : singular;
+}
+
 export function useRecordLabel() {
   const t = useUiTranslations();
   // Stable until the language changes, so it can sit in effect and memo dependencies.
   return useMemo(
     () => (label: string) => {
+      const made = madeLabel(label, t);
+      if (made) return made;
       const entry = Object.entries(english.records.chrome).find(([, value]) => value === label);
       if (entry) return t(`records.chrome.${entry[0]}` as MessageKey);
       const action = Object.entries(english.records.actions).find(([, value]) => value === label);
@@ -60,13 +77,26 @@ export function moduleSuffixLabel(suffix: string, recordLabel: (label: string) =
   return match?.[1] && match[2] ? `${match[1]}${recordLabel(match[2])}` : suffix;
 }
 
+/** The ready views of a made module are known by their id: their stored name follows a rename. */
+const MADE_VIEW = /^(all|my|all-locked)-custommodule\d+$/;
+const MADE_VIEW_NAMES = {
+  all: "allRecords",
+  my: "myRecords",
+  "all-locked": "allLockedRecords",
+} as const;
+
 export function builtInViewLabel(
-  view: Pick<ListView, "name" | "systemDefined" | "isDefault">,
+  view: Pick<ListView, "name" | "systemDefined" | "isDefault"> & { id?: string },
   plural: string,
   translatedPlural: string,
   t: (key: MessageKey, values?: MessageValues) => string,
 ): string {
   if (!view.systemDefined) return view.name;
+  const views = MADE_VIEW.exec(view.id ?? "")?.[1];
+  if (views)
+    return t(`records.chrome.${MADE_VIEW_NAMES[views as keyof typeof MADE_VIEW_NAMES]}`, {
+      module: translatedPlural,
+    });
   const names = {
     [`All ${plural}`]: "records.chrome.allRecords",
     [`My ${plural}`]: "records.chrome.myRecords",

@@ -5,6 +5,7 @@ import type { FieldDefinition, ModuleApiName, RecordId } from "@crm/core/records
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { FieldInput, type OwnerOption } from "@/components/records/form/field-input";
+import { OwnerThresholdNotice } from "@/components/records/form/owner-threshold-notice";
 import {
   SelectUserDialog,
   type SelectUserRecord,
@@ -140,6 +141,13 @@ export function ChangeOwnerDialog({
                 onOpenPicker={() => setPickerOpen(true)}
                 pickerLabel={t("records.list.openOwnerPicker")}
                 searchLabel={t("records.list.searchUsers")}
+              />
+              <OwnerThresholdNotice
+                module={module}
+                ownerId={ownerId}
+                recordId={recordIds.length === 1 ? recordIds[0] : undefined}
+                count={recordIds.length}
+                users={users}
               />
             </div>
             {generalError ? (

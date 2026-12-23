@@ -18,6 +18,7 @@ import {
   type PortalSelectResult,
   type PortalSelectRow,
 } from "../records/portal-select";
+import type { ChosenOwner } from "../records/thresholds";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -88,7 +89,7 @@ export interface PortalDataDeps {
     module: string,
     ruleId: string,
     fields: RecordInput,
-  ) => Promise<{ userId: string } | null>;
+  ) => Promise<{ userId: string; chosen?: ChosenOwner } | null>;
   schema?: InMemorySchemaCoordinator;
   now?: () => Date;
 }
@@ -431,12 +432,24 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
   ) => {
     const members = await listMemberIds(principal.orgId)();
     const owner = view.settings.caseOwner;
-    if (owner?.kind === "user" && members.includes(owner.userId)) return owner.userId;
+    if (owner?.kind === "user" && members.includes(owner.userId)) return { id: owner.userId };
     if (owner?.kind === "assignment_rule") {
       const assigned = await deps.assignOwner?.(principal.orgId, "Cases", owner.ruleId, input);
-      if (assigned && members.includes(assigned.userId)) return assigned.userId;
+      if (assigned && members.includes(assigned.userId))
+        return {
+          id: assigned.userId,
+          ...(assigned.chosen
+            ? {
+                assignment: {
+                  ...assigned.chosen,
+                  channel: "rule" as const,
+                  fallbackOwnerId: view.portalCreator,
+                },
+              }
+            : {}),
+        };
     }
-    return view.portalCreator;
+    return { id: view.portalCreator };
   };
 
   return {
@@ -503,10 +516,12 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
         if (m !== "Cases" || !config.actions.create) throw new NotFoundError("Not found.");
         assertKeys(input, editableColumns(m, config), portalServerSetFields(m));
         const records = recordsFor(principal, view);
-        const created = await records.create(m, {
-          ...(input as RecordInput),
-          Owner: await caseOwner(principal, view, input as RecordInput),
-        });
+        const { id: Owner, assignment } = await caseOwner(principal, view, input as RecordInput);
+        const created = await records.create(
+          m,
+          { ...(input as RecordInput), Owner },
+          assignment && { assignment },
+        );
         return { status: 201, data: { data: one(records, view, m, created.id) } };
       });
     },

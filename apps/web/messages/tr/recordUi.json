@@ -262,7 +262,8 @@
     "activityKinds": {
       "task": "görev",
       "meeting": "toplantı",
-      "call": "arama"
+      "call": "arama",
+      "appointment": "randevu"
     },
     "openActivityDue": "Açık {kind}, bitiş {date}",
     "openActivityAt": "Açık {kind}, {date}",

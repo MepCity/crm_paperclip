@@ -1,5 +1,6 @@
 "use client";
 
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { createContext, useContext } from "react";
 
 /** Lets Phone Call controls on a record detail open the Call create form for that record. */
@@ -17,3 +18,5 @@ export const ACTIVITY_PARENT_MODULES: readonly string[] = [
   "Quotes",
   "Invoices",
 ];
+export const createsActivities = (module: string): boolean =>
+  ACTIVITY_PARENT_MODULES.includes(module) || isMadeModule(module);

@@ -22,6 +22,7 @@ type Target = {
   record: string;
   quote: string;
   product: string;
+  service: string;
   enrollment: string;
   instance: string;
   cadence: string;
@@ -29,6 +30,8 @@ type Target = {
   /** Waits for the member's own decision; only the record it is merged into varies. */
   submission: string;
   template: string;
+  /** Somebody of the organization who could get the record. */
+  owner: string;
 };
 type Probe = {
   params?: (t: Target) => Record<string, string>;
@@ -43,6 +46,7 @@ const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 
 const record = (module: string) => (t: Target) => ({ module, recordId: t.record });
 const lead: Probe = { params: record("Leads") };
+const service = (t: Target) => ({ module: "Services__s", recordId: t.service });
 const instance = (t: Target) => ({ id: t.journey, instanceId: t.instance });
 
 const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" });
@@ -50,6 +54,10 @@ const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" 
 const transition = { blueprintId: "none", version: 1, transitionId: "none", from: "" };
 
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
+  "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
+  "v2.1/[module]/[recordId]/actions/permit_threshold": {
+    GET: { ...lead, query: (t) => ({ owner_id: t.owner }) },
+  },
   "v2.1/[module]/[recordId]/ad_attribution": {
     GET: lead,
     PUT: { ...lead, body: () => ({ utmSource: "probe" }) },
@@ -100,6 +108,21 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   },
   "v2.2/[module]/[recordId]/price_books": {
     GET: { params: (t) => ({ module: "Products", recordId: t.product }) },
+  },
+  "v2.2/[module]/[recordId]/actions/retire": {
+    POST: {
+      params: service,
+      body: () => ({ from: "2030-01-01T00:00:00Z", pending: "keep" }),
+    },
+  },
+  "v2.2/[module]/[recordId]/booking_times": {
+    GET: {
+      params: service,
+      query: () => ({ from: "2030-01-01T00:00:00Z", to: "2030-01-03T00:00:00Z" }),
+    },
+  },
+  "v2.2/[module]/[recordId]/pending_appointments": {
+    GET: { params: service, query: () => ({ from: "2030-01-01T00:00:00Z" }) },
   },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
@@ -177,31 +200,42 @@ describe("record routes apply record-level access", () => {
     record: "",
     quote: "",
     product: "",
+    service: "",
     enrollment: "",
     instance: "",
     cadence: "",
     journey: "",
     submission: "",
     template: "",
+    owner: "",
   };
   const missing: Target = {
     record: "999999999999999999",
     quote: "999999999999999999",
     product: "999999999999999999",
+    service: "999999999999999999",
     enrollment: "",
     instance: "",
     cadence: "",
     journey: "",
     submission: "",
     template: "",
+    owner: "",
   };
 
   beforeAll(async () => {
     org = await createTestOrganization();
+    hidden.owner = org.ctx.userId;
+    missing.owner = org.ctx.userId;
     const member = await addAccessTestMember(org.ctx, { profile: await powerfulProfile() });
     restricted = member.headers;
-    // Products are readable for everyone by default.
-    await putModuleDefaults(org.ctx, { defaults: [{ module: "Products", level: "private" }] });
+    // Products and services are readable for everyone by default.
+    await putModuleDefaults(org.ctx, {
+      defaults: [
+        { module: "Products", level: "private" },
+        { module: "Services__s", level: "private" },
+      ],
+    });
     const records = createFixtureRecordService(org.ctx);
     const product = await records.create("Products", { Product_Name: "Hidden" });
     const account = await records.create("Accounts", { Account_Name: "Hidden" });
@@ -213,6 +247,13 @@ describe("record routes apply record-level access", () => {
       ],
     });
     hidden.product = product.id;
+    hidden.service = (
+      await records.create("Services__s", {
+        Service_Name: "Hidden",
+        Members: [org.ctx.userId],
+        Price: 1,
+      })
+    ).id;
     hidden.quote = quote.id;
     const lead = await records.create("Leads", {
       Last_Name: "Hidden",

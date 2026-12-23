@@ -69,7 +69,9 @@
     "week": "Week",
     "month": "Month",
     "quarter": "Quarter",
-    "year": "Year"
+    "year": "Year",
+    "fiscal_week": "Fiscal week",
+    "calendar_year": "Calendar year"
   },
   "quarterLabel": "Q{quarter} {year}",
   "fiscalYearLabel": "FY {year}",

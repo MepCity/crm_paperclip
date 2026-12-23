@@ -1,5 +1,6 @@
 import { ValidationError } from "../errors";
 import { addDays, startOfZonedDay, zonedDay } from "../format";
+import { APPOINTMENTS } from "./booking";
 import type {
   ActivityFilterValue,
   ActivityKind,
@@ -8,11 +9,13 @@ import type {
   RecordData,
 } from "./contract";
 import { isJsonArray } from "./json";
+import { isMadeModule } from "./made-modules";
 
 export const activityRules: Readonly<Record<string, { kind: ActivityKind; dateField: string }>> = {
   Tasks: { kind: "task", dateField: "Due_Date" },
   Events: { kind: "meeting", dateField: "Start_DateTime" },
   Calls: { kind: "call", dateField: "Call_Start_Time" },
+  [APPOINTMENTS]: { kind: "appointment", dateField: "Appointment_Start_Time" },
 };
 export const activityParentModules = new Set([
   "Leads",
@@ -28,15 +31,19 @@ export const activityParentModules = new Set([
   "Vendors",
 ]);
 
+/** Whether tasks, meetings and calls can belong to a record of the module. */
+export const isActivityParent = (module: string): boolean =>
+  activityParentModules.has(module) || isMadeModule(module);
+
 /** Shared parent identity matching for activity reads and cascading deletion. */
 export function activityParentIds(module: ModuleApiName, record: RecordData): string[] {
-  return activityParentModules.has(module) ? activityLinkIds(module, record) : [];
+  return isActivityParent(module) ? activityLinkIds(module, record) : [];
 }
 
-/** The records of `module` an activity names in Who_Id / What_Id, whatever the module. */
+/** The records of `module` an activity names in Who_Id / What_Id or is made for, whatever the module. */
 export function activityLinkIds(module: ModuleApiName, record: RecordData): string[] {
   const ids = new Set<string>();
-  for (const field of ["Who_Id", "What_Id"]) {
+  for (const field of ["Who_Id", "What_Id", "Appointment_For"]) {
     const ref = record.fields[field];
     if (
       ref &&
@@ -89,6 +96,10 @@ export function activityState(
       ? "open"
       : "closed";
   }
+  if (module === APPOINTMENTS)
+    return ["Scheduled", "Overdue"].includes(String(record.fields.Status ?? ""))
+      ? "open"
+      : "closed";
   return "closed";
 }
 export function activityDate(module: ModuleApiName, record: RecordData): string | null {
@@ -159,7 +170,7 @@ export function matchesActivityFilter(
 export function selectActivitySummary(
   activities: readonly LinkedActivity[],
 ): ActivitySummary | undefined {
-  const priority = { task: 0, meeting: 1, call: 2 };
+  const priority = { task: 0, meeting: 1, call: 2, appointment: 3 };
   const time = (activity: LinkedActivity) =>
     activity.date === null ? Number.POSITIVE_INFINITY : Date.parse(activity.date);
   const selected = activities

@@ -15,5 +15,8 @@
    reach the existing not-found boundary. Register unfinished modules only when
    their screens are ready; Leads and Contacts are registered.
 
+Modules made by administrators are not in the registry: `modules/made/definition.ts` is the screen
+of all of them. Pickers add them with `useWithMadeModules`, server pages with `madeModuleNames`.
+
 The small Leads adapters preserve existing component-test entry points. Production
 routes use `ModuleRouteClient` and the shared clients directly.

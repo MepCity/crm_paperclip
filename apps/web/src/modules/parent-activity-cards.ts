@@ -1,3 +1,4 @@
+import type { MadeModuleName } from "@crm/core/records/made-modules";
 import { createElement } from "react";
 import { ParentActivitiesCardBody } from "@/components/records/detail/parent-activities-card-body";
 import type { RelatedListDefinition } from "./types";
@@ -16,7 +17,8 @@ export function parentActivitiesBody(
     | "Invoices"
     | "Sales_Orders"
     | "Purchase_Orders"
-    | "Vendors",
+    | "Vendors"
+    | MadeModuleName,
   variant: "open" | "closed",
 ): NonNullable<RelatedListDefinition["renderBody"]> {
   return ({ record, recordPath }) =>

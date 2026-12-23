@@ -1,5 +1,11 @@
 import type { OrgContext } from "../tenancy/types";
 import type { AutoNumberFormat } from "./auto-number-format";
+import type {
+  BookingPreferences,
+  BookingSettings,
+  BookingSlot,
+  BookingTimesQuery,
+} from "./booking";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
@@ -8,8 +14,10 @@ import type { LayoutRule } from "./layout-rules";
 import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
+import type { RecordRuleScore } from "./scoring";
 import type { SubformFormat } from "./subform";
 import type { TaxDefinition } from "./tax";
+import type { AssignmentPermit, RuleAssignment, ThresholdCalendar } from "./thresholds";
 import type { ValidationRule } from "./validation-rules";
 
 export type ModuleApiName = string;
@@ -331,7 +339,7 @@ export interface ListView {
 /** A view without what it filters, sorts and shows. */
 export type ListViewSummary = Omit<ListView, "columns" | "criteria" | "sort">;
 
-export type ActivityKind = "task" | "meeting" | "call";
+export type ActivityKind = "task" | "meeting" | "call" | "appointment";
 export type ActivityDueRange = "today" | "tomorrow" | "next_7_days" | "today_overdue";
 export type ActivityFilterValue =
   | { choice: "without_open_activity" | "overdue" | "without_any_activity" | "activity_done" }
@@ -370,6 +378,7 @@ export interface SystemFiltersValue {
 export type FieldCriterion = Extract<Criteria, { field: string }>;
 /** Wire name of a relation; `related-module-filters.ts` says which records it links. */
 export type RelatedFilterModule =
+  | "Appointments"
   | "Calls"
   | "Cases"
   | "Child_Campaigns"
@@ -471,6 +480,11 @@ export interface RecordWriteOptions {
   cloneFrom?: RecordId;
   /** The write takes over a reviewed web form submission; its history entry says so. */
   webformSubmission?: { formName: string };
+  /**
+   * An assignment rule chose the owner in this write, so the assignment thresholds of the module
+   * hold for it. Never taken from a request.
+   */
+  assignment?: RuleAssignment;
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;
@@ -581,6 +595,14 @@ export interface RecordService {
   /** Taxes of the organisation; every member reads them, `admin.manageCurrencies` changes them. */
   listTaxes?(): Promise<readonly TaxDefinition[]>;
   saveTaxes?(taxes: readonly TaxDefinition[]): Promise<readonly TaxDefinition[]>;
+  /** How appointments are booked, with the opening hours that apply. */
+  bookingSettings?(): Promise<BookingSettings>;
+  /** Needs `admin.moduleCustomization`. */
+  saveBookingPreferences?(preferences: BookingPreferences): Promise<BookingPreferences>;
+  /** Times a service can be booked at, without telling what keeps its members busy. */
+  bookingTimes?(serviceId: RecordId, query: BookingTimesQuery): Promise<readonly BookingSlot[]>;
+  /** Appointments of a service that start at or after `from` and are still to be held. */
+  pendingAppointments?(serviceId: RecordId, from: string): Promise<readonly RecordId[]>;
   deduplicate(
     module: ModuleApiName,
     fields: readonly string[],
@@ -592,6 +614,15 @@ export interface RecordService {
    * process wrote meanwhile. Adapters without durable storage just run it.
    */
   atomically?<T>(work: () => Promise<T>): Promise<T>;
+  /** The points each scoring rule gave the record, for a reader who may see its score. */
+  ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
+  /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
+  assignmentPermit?(
+    module: ModuleApiName,
+    ownerId: string,
+    calendar: ThresholdCalendar,
+    id?: RecordId,
+  ): Promise<AssignmentPermit>;
   getHomeCurrency(): Promise<CurrencyDefinition>;
   getModule(module: ModuleApiName): Promise<ModuleMetadata>;
   listViews(module: ModuleApiName): Promise<readonly ListView[]>;

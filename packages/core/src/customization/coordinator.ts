@@ -147,7 +147,11 @@ export class InMemorySchemaCoordinator {
   /** The rollups of the module and those of others that read its records have to stay right. */
   private assertRollups(orgId: string, module: string, after: EffectiveModuleDefinition): void {
     const definition = (name: string) =>
-      name === module ? after : this.metadata.hasModule(name) ? this.read(orgId, name) : undefined;
+      name === module
+        ? after
+        : this.metadata.organizationHas(orgId, name)
+          ? this.read(orgId, name)
+          : undefined;
     for (const parent of new Set([module, ...this.metadata.customizedModules(orgId)]))
       for (const field of definition(parent)?.fields ?? []) {
         const { rollup } = field;
