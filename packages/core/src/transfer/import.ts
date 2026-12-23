@@ -553,6 +553,8 @@ export async function importRows(
   job: ImportJob,
   locale: TransferLocale = englishLocale,
 ): Promise<string[]> {
+  // A service that is used for a second run must not answer with what the first one read.
+  definitions.delete(records);
   const actors = await deps.listActors(ctx);
   const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
   const calendar = await deps.thresholdCalendar?.(ctx);

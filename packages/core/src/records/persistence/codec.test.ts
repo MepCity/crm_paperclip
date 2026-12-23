@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { decodeValue, encodeValue } from "./codec";
+import { decodeValue, encodeSteps, encodeValue } from "./codec";
 
 const roundTrip = (value: unknown) => decodeValue(JSON.parse(encodeValue(value)));
 
@@ -32,6 +32,25 @@ it.each([
   expect(text).not.toContain("\\u0000");
   expect(text).not.toMatch(/\\ud[89a-f]/);
   expect(roundTrip({ value })).toStrictEqual({ value });
+});
+
+it("writes the same text in steps", () => {
+  const writes = Array.from({ length: 150 }, (_, i) => ({ id: String(i), at: new Date(i), n: -0 }));
+  for (const [value, pauses] of [
+    [{ id: "event", writes, deletions: [], left: undefined }, 150],
+    [{ $crm: "date", writes }, 0],
+    [{ "a\0": 1, writes }, 0],
+    [new Map([["writes", writes]]), 0],
+    [{ id: "1", fields: { Tag: null } }, 0],
+    [null, 0],
+  ] as const) {
+    const steps = encodeSteps(value);
+    let count = 0;
+    let step = steps.next();
+    for (; !step.done; step = steps.next()) count++;
+    expect(step.value).toBe(encodeValue(value));
+    expect(count).toBe(pauses);
+  }
 });
 
 it("refuses a value it could not restore", () => {

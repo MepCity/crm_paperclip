@@ -679,6 +679,41 @@ describe("several writes as one", () => {
     expect(found[0]?.total).toBe(20);
   });
 
+  it("shows an import to nobody before it is stored, and answers readers meanwhile", async () => {
+    const ctx = context();
+    await service(ctx).create("Leads", lead("Neighbour"));
+    // Every look at the clock ends a turn, so the import yields after each row.
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => {
+      now += 1_000;
+      return now;
+    });
+    try {
+      let done = false;
+      const job = runImport(
+        ctx,
+        Array.from({ length: 30 }, (_, index) => `Row ${index},X`),
+      ).finally(() => {
+        done = true;
+      });
+      const totals: number[] = [];
+      while (!done) {
+        const found = await service(ctx).search({ text: "Row ", modules: ["Leads"] });
+        if (!done) totals.push(found[0]?.total ?? 0);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      expect((await job).counts.created).toBe(30);
+      expect(totals.length).toBeGreaterThan(20);
+      // Nothing at first, then all of it at once: the commit is out before the job is answered.
+      expect(totals.filter((total) => total !== 0 && total !== 30)).toEqual([]);
+      expect(totals[0]).toBe(0);
+    } finally {
+      clock.mockRestore();
+    }
+    const stored = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(stored);
+  });
+
   it("undoes the whole unit when an observer refuses one of its writes", async () => {
     const ctx = context();
     await openRecordStore(ctx);
