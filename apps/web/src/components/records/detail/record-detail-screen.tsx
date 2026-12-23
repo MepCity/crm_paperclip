@@ -15,6 +15,7 @@ import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
+import { useCustomRelatedLists } from "@/components/records/detail/custom-related-lists";
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
@@ -94,7 +95,7 @@ import type {
 } from "@/modules/types";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
 import { InlineEditProvider } from "./inline-edit-context";
-import { ACTIVITY_PARENT_MODULES, RecordCallProvider } from "./record-call-context";
+import { createsActivities, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
 import {
   applyRelatedListLayout,
@@ -270,10 +271,14 @@ export function RecordDetailScreen({
   );
 
   const permissions = usePermissions();
+  const customLists = useCustomRelatedLists(orgSlug, definition, recordQuery.data);
   const rawRelatedLists = useMemo(() => {
-    if (recordQuery.data && buildRelatedLists) return buildRelatedLists(recordQuery.data);
-    return rules.relatedLists ?? [];
-  }, [buildRelatedLists, recordQuery.data, rules.relatedLists]);
+    const lists =
+      recordQuery.data && buildRelatedLists
+        ? buildRelatedLists(recordQuery.data)
+        : (rules.relatedLists ?? []);
+    return activityLayout ? lists : [...lists, ...customLists];
+  }, [activityLayout, buildRelatedLists, customLists, recordQuery.data, rules.relatedLists]);
   const linkCounts = useLinkCounts(
     moduleApiName,
     recordId,
@@ -555,7 +560,7 @@ export function RecordDetailScreen({
       <AllDayProvider value={record.fields.All_day === true}>
         <RecordCallProvider
           value={
-            ACTIVITY_PARENT_MODULES.includes(moduleApiName)
+            createsActivities(moduleApiName)
               ? () =>
                   openActivityCreate(
                     orgSlug,

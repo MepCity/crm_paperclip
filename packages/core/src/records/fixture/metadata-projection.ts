@@ -21,6 +21,7 @@ import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { renameCriteria } from "../validation-rules";
 import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
+import { bundleOf, hasModule, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
 import type { FixtureStore } from "./store";
@@ -30,7 +31,7 @@ export const fixtureMetadataBaselines = (): ModuleBaseline[] =>
   Object.keys(fixtureModules).map(moduleBaseline);
 
 function moduleBaseline(module: string): ModuleBaseline {
-  const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
+  const bundle = bundleOf(module);
   if (!bundle) throw new NotFoundError("Module not found.");
   const { metadata } = bundle;
   const ids = new Map(
@@ -150,6 +151,7 @@ const recordStateStorage: CustomizationStorage = {
     if (!readyStore(ctx, () => new Date())) await openRecordStore(ctx);
   },
   modules: (orgId) => loadedStore(orgId)?.customization ?? NO_OVERLAY,
+  exists: (orgId, module) => hasModule(loadedStore(orgId)?.made, module),
   replace(orgId, next) {
     const store = loadedStore(orgId);
     if (!store) throw new Error("Organization records are not open.");
@@ -189,9 +191,7 @@ export function recordSource(
     dependencies: () => ({
       complete: true,
       // Built-in code can depend on any baseline field.
-      fieldIds: (fixtureModules[module]?.metadata.fields ?? []).map((field) =>
-        fieldId(field.apiName),
-      ),
+      fieldIds: (bundleOf(module)?.metadata.fields ?? []).map((field) => fieldId(field.apiName)),
     }),
     // Columns and sorting live without a deleted field; a filter would silently match more.
     usedBy: (apiName) => [
@@ -211,7 +211,7 @@ export function fixtureSchemaCoordinator(): InMemorySchemaCoordinator {
     new InMemoryCustomizationAdapter(
       {
         version: BASELINE_VERSION,
-        has: (module) => Object.hasOwn(fixtureModules, module),
+        has: (module) => bundleOf(module) !== undefined,
         load: moduleBaseline,
       },
       recordStateStorage,
@@ -283,19 +283,20 @@ export async function readFixtureModuleProjection(
   module: string,
   port?: CustomizationPort,
 ): Promise<ModuleReadProjection> {
-  const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
+  const bundle = bundleOf(module);
   if (!bundle) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
   try {
     const effective = await (port ?? fixtureCustomizationPort()).readEffective(orgId, module);
     const baselineIds = new Set(
       bundle.metadata.fields.map((field) => baselineFieldId(field.apiName)),
     );
-    const fields = effective.fields
+    const active = effective.fields
       .filter((field) => field.lifecycle === "active")
       .map(({ lifecycle: _, ...field }) => ({
         ...field,
         custom: !baselineIds.has(field.id) && !isSystemFieldId(field.id),
       }));
+    const fields = withMadeParents(module, active, loadedStore(orgId)?.made);
     const apiNames = new Map(fields.map((field) => [field.id, field.apiName]));
     const apiName = (id: string) => {
       const name = apiNames.get(id);

@@ -7,6 +7,7 @@ import {
   type RecordHistoryEvent,
   type RecordHistoryQuery,
 } from "@crm/core/records";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -68,9 +69,10 @@ export function historyEventToTimeline(
   t: Translate = englishTranslate,
 ): TimelineEvent {
   const module = event.subject.module;
-  const label = RECORD_LABEL_MODULES.has(module)
-    ? t(`metadata.modules.${module}.singular` as MessageKey)
-    : module;
+  const label =
+    RECORD_LABEL_MODULES.has(module) || isMadeModule(module)
+      ? t(`metadata.modules.${module}.singular` as MessageKey)
+      : module;
   const detail = (key: string) =>
     typeof event.payload?.[key] === "string" ? (event.payload[key] as string) : "";
   const name = event.subject.name ?? "";

@@ -1,5 +1,6 @@
-import { ATTACHMENT_PARENT_MODULES } from "../attachments/modules";
-import { activityParentModules } from "./activities";
+import { isAttachmentParent } from "../attachments/modules";
+import { isActivityParent } from "./activities";
+import { isMadeModule } from "./made-modules";
 
 /** Modules whose reference metadata lists Notes as a related list. */
 export const notesParentModules = [
@@ -23,6 +24,10 @@ export const notesParentModules = [
   "Calls",
   "Products",
 ] as const;
+
+/** Whether a record of the module can have notes. */
+export const isNoteParent = (module: string): boolean =>
+  (notesParentModules as readonly string[]).includes(module) || isMadeModule(module);
 
 /** The reference field of each module whose links to a campaign go with the record. */
 export const CAMPAIGN_MEMBER_FIELDS: Readonly<Record<string, "Campaign" | "Lead" | "Contact">> = {
@@ -49,9 +54,9 @@ export type CascadeModule =
  */
 export function deletedWith(module: string): CascadeModule[] {
   return [
-    ...(activityParentModules.has(module) ? (["Activities"] as const) : []),
-    ...((notesParentModules as readonly string[]).includes(module) ? (["Notes"] as const) : []),
-    ...(ATTACHMENT_PARENT_MODULES.includes(module) ? (["Attachments"] as const) : []),
+    ...(isActivityParent(module) ? (["Activities"] as const) : []),
+    ...(isNoteParent(module) ? (["Notes"] as const) : []),
+    ...(isAttachmentParent(module) ? (["Attachments"] as const) : []),
     ...(CAMPAIGN_MEMBER_FIELDS[module] ? (["Campaign_Members"] as const) : []),
     ...(CONTACT_ROLE_FIELDS[module] ? (["Contact_Roles"] as const) : []),
   ];

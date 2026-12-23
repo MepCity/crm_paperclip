@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMadeModule } from "../records/made-modules";
 
 /**
  * Single list of permission keys (ADR 0017 §3). Only features this CRM ships;
@@ -31,11 +32,12 @@ export const OWNED_MODULES = [
 ] as const;
 /** Modules whose access follows their parent record (ADR 0017 §4.3 item 5). */
 export const CHILD_MODULES = ["Notes", "Attachments"] as const;
-export type ModuleApiName = (typeof OWNED_MODULES)[number];
+/** Modules an administrator made have an owner and rights of their own as well (ADR 0025). */
+export type ModuleApiName = (typeof OWNED_MODULES)[number] | `CustomModule${number}`;
 export const MODULE_API_NAMES: readonly string[] = OWNED_MODULES;
 
 export function isCatalogueModule(value: string): value is ModuleApiName {
-  return (MODULE_API_NAMES as readonly string[]).includes(value);
+  return MODULE_API_NAMES.includes(value) || isMadeModule(value);
 }
 
 /** The record store and the screens call Meetings "Events"; the catalogue uses "Meetings". */
@@ -67,7 +69,10 @@ export const MANAGED_SYSTEM_FIELDS: readonly string[] = [
   "Modified_Time",
 ];
 
-const moduleName = z.enum(OWNED_MODULES);
+const moduleName = z.custom<ModuleApiName>(
+  (value) => typeof value === "string" && isCatalogueModule(value),
+  "Unknown module.",
+);
 const moduleList = z.array(moduleName).refine((l) => new Set(l).size === l.length, "duplicate");
 
 const moduleActions = z.object({
@@ -129,15 +134,28 @@ const attachmentsFeature = z.object({
 
 export const profilePermissionsSchema = z.object({
   schemaVersion: z.union([z.literal(1), z.literal(2)]).default(SCHEMA_VERSION),
-  modules: z.object(
-    Object.fromEntries(
-      OWNED_MODULES.map((m) => [
-        m,
-        // Without a stored setting nothing is allowed; a migration (0060, 0090) copies one per profile.
-        ADDED_MODULES.includes(m) ? moduleActions.default(NO_ACTIONS) : moduleActions,
-      ]),
-    ) as unknown as Record<ModuleApiName, typeof moduleActions>,
-  ),
+  modules: z
+    .object(
+      Object.fromEntries(
+        OWNED_MODULES.map((m) => [
+          m,
+          // Without a stored setting nothing is allowed; a migration (0060, 0090) copies one per profile.
+          ADDED_MODULES.includes(m) ? moduleActions.default(NO_ACTIONS) : moduleActions,
+        ]),
+      ) as unknown as Record<(typeof OWNED_MODULES)[number], typeof moduleActions>,
+    )
+    .catchall(z.unknown())
+    .transform((modules, ctx): Record<ModuleApiName, z.infer<typeof moduleActions>> => {
+      const result: Record<string, z.infer<typeof moduleActions>> = {};
+      for (const [name, value] of Object.entries(modules)) {
+        // Unknown keys are dropped; the rights of a made module have to be complete.
+        if (!isCatalogueModule(name)) continue;
+        const actions = moduleActions.safeParse(value);
+        if (actions.success) result[name] = actions.data;
+        else ctx.addIssue({ code: "custom", message: "Invalid rights.", path: [name] });
+      }
+      return result as Record<ModuleApiName, z.infer<typeof moduleActions>>;
+    }),
   features: z.object({
     reports: reportsFeature,
     analytics: analyticsFeature,

@@ -286,6 +286,12 @@
     "rollupLimit": "A module can have at most {max} rollup summaries.",
     "rollupMisfit": "The rollup summary \"{field}\" does not fit the related module.",
     "rollupCriteria": "Complete the conditions of the rollup summary \"{field}\".",
-    "usedByRollup": "Used by the rollup summary \"{field}\" of {module}."
+    "usedByRollup": "Used by the rollup summary \"{field}\" of {module}.",
+    "moduleNameMissing": "Enter a name.",
+    "moduleNameTooLong": "Use at most {max} characters.",
+    "moduleNameCharacters": "Begin with a letter or a digit and use only letters, digits, spaces and _ - & ' ( ) . , /",
+    "moduleLimit": "An organization can have at most {max} modules of its own.",
+    "moduleProfileUnknown": "Choose profiles of this organization.",
+    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first."
   }
 }

@@ -1,5 +1,6 @@
 import type { Criteria, FieldValue, ModuleRecordReference, RecordData } from "@crm/core/records";
 import { APPOINTMENT_PARENTS } from "@crm/core/records/booking";
+import { isMadeModule } from "@crm/core/records/made-modules";
 
 export type ActivityKind = "task" | "meeting" | "call" | "appointment";
 export interface ParentActivityRow {
@@ -57,7 +58,7 @@ export function parentActivityCriteria(
   const field =
     parentModule === "Leads" || parentModule === "Contacts"
       ? "Who_Id"
-      : RELATED_TO_PARENTS.has(parentModule)
+      : RELATED_TO_PARENTS.has(parentModule) || isMadeModule(parentModule)
         ? "What_Id"
         : null;
   if (!field) return null;

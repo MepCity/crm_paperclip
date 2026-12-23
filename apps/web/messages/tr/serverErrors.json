@@ -286,6 +286,12 @@
     "rollupLimit": "Bir modülde en fazla {max} özet alan olabilir.",
     "rollupMisfit": "\"{field}\" özet alanı ilişkili modüle uymuyor.",
     "rollupCriteria": "\"{field}\" özet alanının koşullarını tamamlayın.",
-    "usedByRollup": "{module} modülünün \"{field}\" özet alanında kullanılıyor."
+    "usedByRollup": "{module} modülünün \"{field}\" özet alanında kullanılıyor.",
+    "moduleNameMissing": "Bir ad girin.",
+    "moduleNameTooLong": "En fazla {max} karakter kullanın.",
+    "moduleNameCharacters": "Harf veya rakamla başlayın; yalnızca harf, rakam, boşluk ve _ - & ' ( ) . , / kullanın.",
+    "moduleLimit": "Bir kuruluşun en fazla {max} özel modülü olabilir.",
+    "moduleProfileUnknown": "Bu kuruluşun profillerinden seçin.",
+    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın."
   }
 }

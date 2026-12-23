@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { childRecordLevel } from "../../access/evaluate";
-import { ATTACHMENT_PARENT_MODULES } from "../../attachments/modules";
-import { AUTOMATION_MODULES } from "../../automation/model";
+import { isAttachmentParent } from "../../attachments/modules";
+import { isAutomationModule } from "../../automation/model";
 import {
   type BlueprintEvent,
   type RecordChange,
@@ -37,9 +37,9 @@ import { projectMetadataForViewer, projectViewForViewer } from "../access-projec
 import {
   activityDate,
   activityParentIds,
-  activityParentModules,
   activityRules,
   activityState,
+  isActivityParent,
   type LinkedActivity,
   matchesActivityFilter,
   selectActivitySummary,
@@ -94,6 +94,7 @@ import {
   SYSTEM_FIELD_PREFIX,
 } from "../currencies";
 import type { ViewSharing } from "../custom-views";
+import { isNoteParent } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
@@ -109,7 +110,7 @@ import type { RecordLinkService } from "../record-links";
 import type { RecycleBinService } from "../recycle-bin";
 import {
   relatedFilterRelations,
-  relatedFilterRows,
+  relatedFilterRowsOf,
   relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
@@ -175,13 +176,13 @@ import { createFixtureKanbanViews } from "./kanban-views";
 import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
 import { lookupRelationHistory } from "./lookup-relation-history";
+import { hasModule, moduleBundleOf, moduleNamesOf, withMadeParents } from "./made/store";
 import {
   activeRules,
   fixtureSchemaCoordinator,
   readFixtureModuleProjection,
   recordSource,
 } from "./metadata-projection";
-import { notesParentModules } from "./notes/metadata";
 import { openRecordStore, readyStore, storedBookingCalendar } from "./open-store";
 import {
   DEFAULT_LIST_SORT,
@@ -193,7 +194,7 @@ import {
 } from "./query";
 import { deletionOf, fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
-import { type FixtureModuleBundle, fixtureModules } from "./registry";
+import type { FixtureModuleBundle } from "./registry";
 import {
   concealHiddenRefs,
   maskRestrictedRefs,
@@ -242,8 +243,6 @@ const stringFieldNames = (bundle: FixtureModuleBundle) =>
       .map((field) => field.apiName),
   );
 
-const isBlueprintModule = (module: string) =>
-  (AUTOMATION_MODULES as readonly string[]).includes(module);
 const hasDeleted = (store: FixtureModuleStore, id: string) =>
   store.deletedRecords?.has(id) ?? false;
 
@@ -591,10 +590,20 @@ function withStoredTaxes(
   );
 }
 
-function moduleBundle(module: string): FixtureModuleBundle {
-  const bundle = Object.hasOwn(fixtureModules, module) ? fixtureModules[module] : undefined;
-  if (!bundle) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
-  return bundle;
+const madeParentBundles = new WeakMap<RecordState["made"], Map<ModuleMetadata, EffectiveBundle>>();
+/** Notes, files and activities can belong to records of the organization's own modules. */
+function withOwnParents(bundle: EffectiveBundle, made: RecordState["made"]): EffectiveBundle {
+  const { metadata } = bundle;
+  if (!made.size) return bundle;
+  const known = madeParentBundles.get(made) ?? new Map<ModuleMetadata, EffectiveBundle>();
+  madeParentBundles.set(made, known);
+  const cached = known.get(metadata);
+  if (cached) return cached;
+  const fields = withMadeParents(metadata.apiName, metadata.fields, made);
+  const result =
+    fields === metadata.fields ? bundle : { ...bundle, metadata: { ...metadata, fields } };
+  known.set(metadata, result);
+  return result;
 }
 
 /** The adapter's full surface: the record port plus the facades sharing its state. */
@@ -783,7 +792,7 @@ export function createFixtureRecordService(
   const schema = state.schema ?? options?.schema ?? fixtureSchemaCoordinator();
   state.schema = schema;
   if (schema !== fixtureSchemaCoordinator())
-    for (const module of Object.keys(fixtureModules))
+    for (const module of moduleNamesOf(state.made))
       if (schema.metadata.hasModule(module))
         schema.register(
           ctx.orgId,
@@ -799,15 +808,22 @@ export function createFixtureRecordService(
   state.memberIds.add(ctx.userId);
 
   // Reads the current records at every call, so one map serves the whole service.
-  const referenceModules = new Map<string, FixtureReferenceModule>(
-    Object.entries(fixtureModules).map(([name, bundle]) => [
-      name,
-      {
-        displayNameField: bundle.displayNameField,
+  const registered = (module: string) => hasModule(state.made, module);
+  const moduleBundle = (module: string) => moduleBundleOf(state.made, module);
+  const referenceTargets = new Map<string, FixtureReferenceModule>();
+  const referenceModules = {
+    get(name: string): FixtureReferenceModule | undefined {
+      if (!registered(name)) return undefined;
+      const known = referenceTargets.get(name);
+      if (known) return known;
+      const target = {
+        displayNameField: moduleBundle(name).displayNameField,
         getRecord: (id: string) => state.modules.get(name)?.records.get(id),
-      },
-    ]),
-  );
+      };
+      referenceTargets.set(name, target);
+      return target;
+    },
+  };
 
   const moduleExists = (module: string) => {
     moduleBundle(module);
@@ -815,7 +831,7 @@ export function createFixtureRecordService(
   const taxList = () => state.taxes.get("list") ?? organisationTaxes;
   const bundleFor = (module: string): EffectiveBundle =>
     withTaxChoices(
-      effectiveBundle(moduleBundle(module), schema, ctx.orgId, module),
+      withOwnParents(effectiveBundle(moduleBundle(module), schema, ctx.orgId, module), state.made),
       state.taxes.get("list"),
     );
   const bookingPreferences = () => state.booking.get("preferences") ?? DEFAULT_BOOKING_PREFERENCES;
@@ -902,7 +918,7 @@ export function createFixtureRecordService(
       isJsonObject(parent) &&
       typeof parent.module === "string" &&
       typeof parent.id === "string" &&
-      Object.hasOwn(fixtureModules, parent.module) &&
+      registered(parent.module) &&
       moduleStore(parent.module).records.has(parent.id) &&
       options?.canReadRecord?.(parent.module, parent.id) !== false
     );
@@ -963,7 +979,7 @@ export function createFixtureRecordService(
   /** The loaded checker, for the synchronous read projection. */
   let reader: RecordAccessChecker | undefined;
   const hiddenTarget = (module: string, id: string, field?: string) => {
-    if (!Object.hasOwn(fixtureModules, module)) return false;
+    if (!registered(module)) return false;
     const target = moduleStore(module).records.get(id);
     // The connected-to list is stored unchecked, so to a restricted reader a missing record
     // has to look like a hidden one.
@@ -998,7 +1014,7 @@ export function createFixtureRecordService(
     canView: (module: string) => boolean,
   ): ReadonlySet<string> => {
     const hidden = hiddenOf(module);
-    if (!Object.hasOwn(fixtureModules, module)) return hidden;
+    if (!registered(module)) return hidden;
     const { fields } = bundleFor(module).metadata;
     const rollups = fields.filter(({ rollup }) => {
       if (!rollup) return false;
@@ -1406,7 +1422,9 @@ export function createFixtureRecordService(
   };
   const hookContext: FixtureHookContext = {
     moduleStore: hookModuleStore,
-    registeredModules: Object.keys(fixtureModules),
+    get registeredModules() {
+      return moduleNamesOf(state.made);
+    },
     timeZone,
     taxes: taxList,
     booking: () => ({
@@ -1445,6 +1463,7 @@ export function createFixtureRecordService(
     deletions: state.deletions,
     kanban: state.kanban,
     customization: state.customization,
+    made: state.made,
     views: state.views,
     currencies: state.currencies,
     links: state.links,
@@ -1583,10 +1602,10 @@ export function createFixtureRecordService(
   /** Activities the parent delete cascade removes with `roots` (activity-hooks.ts). */
   const cascadeChildren = (module: string, roots: readonly RecordData[]) => {
     const result = new Map<string, RecordData[]>();
-    if (!activityParentModules.has(module)) return result;
+    if (!isActivityParent(module)) return result;
     const rootIds = new Set(roots.map((record) => record.id));
     for (const activityModule of Object.keys(activityRules)) {
-      if (!Object.hasOwn(fixtureModules, activityModule)) continue;
+      if (!registered(activityModule)) continue;
       const store = state.modules.get(activityModule);
       const children = [...(store?.records.values() ?? [])].filter((record) =>
         activityParentIds(module, record).some((id) => rootIds.has(id)),
@@ -1704,9 +1723,9 @@ export function createFixtureRecordService(
   };
   const linkedActivities = (module: string, now: Date) => {
     const result = new Map<string, LinkedActivity[]>();
-    if (!activityParentModules.has(module)) return result;
+    if (!isActivityParent(module)) return result;
     for (const [activityModule, rule] of Object.entries(activityRules)) {
-      if (!Object.hasOwn(fixtureModules, activityModule)) continue;
+      if (!registered(activityModule)) continue;
       const { readRecord } = bundleFor(activityModule);
       for (const record of moduleStore(activityModule).records.values()) {
         const ids = activityParentIds(module, record);
@@ -1734,7 +1753,7 @@ export function createFixtureRecordService(
   const relatedModuleMatcher = async (module: string, rows: readonly RelatedModuleFilter[]) => {
     validateRelatedModules(rows);
     const offered = new Set(
-      relatedFilterRows[module]?.flatMap(({ relation }) => (relation ? [relation] : [])),
+      relatedFilterRowsOf(module).flatMap(({ relation }) => (relation ? [relation] : [])),
     );
     const acc = await accessFor();
     const now = clock();
@@ -1745,7 +1764,7 @@ export function createFixtureRecordService(
       (!acc || acc.visible(childModule, record.fields));
     const linked = rows.map((row) => {
       const relation = relatedFilterRelations[row.module];
-      if (!offered.has(row.module) || !Object.hasOwn(fixtureModules, relation.module))
+      if (!offered.has(row.module) || !registered(relation.module))
         throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
       const childFields = new Map(
         bundleFor(relation.module).metadata.fields.map((field) => [field.apiName, field]),
@@ -1857,9 +1876,9 @@ export function createFixtureRecordService(
         module,
         memberIds: options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds],
         relatedModules: [
-          ...((notesParentModules as readonly string[]).includes(module) ? ["Notes"] : []),
-          ...(ATTACHMENT_PARENT_MODULES.includes(module) ? ["Attachments"] : []),
-          ...(activityParentModules.has(module) ? Object.keys(activityRules) : []),
+          ...(isNoteParent(module) ? ["Notes"] : []),
+          ...(isAttachmentParent(module) ? ["Attachments"] : []),
+          ...(isActivityParent(module) ? Object.keys(activityRules) : []),
         ],
       });
     const systemFilters =
@@ -1879,7 +1898,7 @@ export function createFixtureRecordService(
     if (query.filters) validateCriteria(query.filters, fieldMap);
     if (query.activityFilter !== undefined) {
       validateActivityFilter(query.activityFilter);
-      if (!activityParentModules.has(module))
+      if (!isActivityParent(module))
         throw new ValidationError({ activityFilter: ["Choose a parent record module."] });
     }
     let campaignMembers: Set<string> | undefined;
@@ -2001,7 +2020,7 @@ export function createFixtureRecordService(
     const changes: RecordChange[] = [];
     for (const [module, current] of state.modules) {
       const prior = previous.get(module);
-      if (prior === current || !isBlueprintModule(module)) continue;
+      if (prior === current || !isAutomationModule(module)) continue;
       for (const id of new Set([...(prior?.records.keys() ?? []), ...current.records.keys()])) {
         const before = prior?.records.get(id);
         const after = current.records.get(id);
@@ -2044,7 +2063,7 @@ export function createFixtureRecordService(
       const result = write();
       for (const [module, current] of state.modules) {
         const prior = previous.get(module);
-        if (prior === current || !Object.hasOwn(fixtureModules, module)) continue;
+        if (prior === current || !registered(module)) continue;
         const { constrained } = bundleFor(module);
         if (!constrained.length) continue;
         for (const record of current.records.values()) {
@@ -2092,7 +2111,7 @@ export function createFixtureRecordService(
       const events = historyBatch(
         previous,
         state.modules,
-        Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
+        Object.fromEntries(moduleNamesOf(state.made).map((name) => [name, bundleFor(name)])),
         { ...operation, operationId },
         commit,
       );
@@ -2114,7 +2133,7 @@ export function createFixtureRecordService(
           previous,
           state.modules,
           events,
-          Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
+          Object.fromEntries(moduleNamesOf(state.made).map((name) => [name, bundleFor(name)])),
           commit,
           operationId,
           nextOrdinal(),
@@ -3098,9 +3117,7 @@ export function createFixtureRecordService(
         {
           rows: (module) => state.modules.get(module)?.records.values() ?? [],
           get: (module, id) =>
-            Object.hasOwn(fixtureModules, module)
-              ? state.modules.get(module)?.records.get(id)
-              : undefined,
+            registered(module) ? state.modules.get(module)?.records.get(id) : undefined,
           displayName: (module, record) => {
             const name = record.fields[bundleFor(module).displayNameField];
             return typeof name === "string" ? name : "";
@@ -3331,7 +3348,7 @@ export function createFixtureRecordService(
         (module, id) => {
           recordFor(module, id);
         },
-        (module) => Object.hasOwn(fixtureModules, module),
+        (module) => registered(module),
         {
           canReadRecord: (module, id) => {
             if (options?.canReadRecord?.(module, id) === false) return false;
@@ -3485,7 +3502,10 @@ export function createFixtureRecordService(
       const groups = [];
       const acc = await accessFor();
       for (const module of new Set(
-        query.modules ?? Object.keys(fixtureModules).filter((name) => !bundleFor(name).readOnly),
+        query.modules ??
+          moduleNamesOf(state.made).filter(
+            (name) => !bundleFor(name).readOnly && !state.made.get(name)?.hidden,
+          ),
       )) {
         const bundle = bundleFor(module);
         if (bundle.childModule) continue;

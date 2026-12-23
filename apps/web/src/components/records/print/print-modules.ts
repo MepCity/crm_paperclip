@@ -1,4 +1,5 @@
 import type { ModuleApiName } from "@crm/core/records";
+import { isMadeModule } from "@crm/core/records/made-modules";
 
 /**
  * Module 6 print page (interim rule, own layout: the reference print page could not be
@@ -34,9 +35,9 @@ export const PRINT_LIST_MODULES: readonly ModuleApiName[] = [
 ];
 
 export function supportsRecordPrint(module: ModuleApiName): boolean {
-  return PRINT_PREVIEW_MODULES.includes(module);
+  return PRINT_PREVIEW_MODULES.includes(module) || isMadeModule(module);
 }
 
 export function supportsListPrint(module: ModuleApiName): boolean {
-  return PRINT_LIST_MODULES.includes(module);
+  return PRINT_LIST_MODULES.includes(module) || isMadeModule(module);
 }

@@ -572,7 +572,7 @@ describe("validateMapping", () => {
       mapping: [{ column: 0, field: "Account_Name" }],
     });
     expect(validateMapping(accountMeta, "Accounts", defaultUpload, accountSettings)).toBe(
-      defaultMatch.Accounts,
+      defaultMatch("Accounts"),
     );
   });
 });

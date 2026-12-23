@@ -29,7 +29,7 @@ import type {
   RelatedListControlDefinition,
   RelatedListDefinition,
 } from "@/modules/types";
-import { ACTIVITY_PARENT_MODULES } from "./record-call-context";
+import { createsActivities } from "./record-call-context";
 export interface RelatedListCardProps {
   definition: RelatedListDefinition;
   context?: RelatedListBodyContext;
@@ -149,7 +149,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
       id === "open-activities" &&
       context?.record &&
       context.module &&
-      ACTIVITY_PARENT_MODULES.includes(context.module)
+      createsActivities(context.module)
     ) {
       return (
         <ActivityAddNew

@@ -1,3 +1,4 @@
+import { isMadeModule } from "@crm/core/records/made-modules";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { accountsScreenDefinition } from "./accounts/definition";
 import { appointmentsScreenDefinition } from "./appointments/definition";
@@ -8,6 +9,7 @@ import { contactsScreenDefinition } from "./contacts/definition";
 import { dealsScreenDefinition } from "./deals/definition";
 import { invoicesScreenDefinition } from "./invoices/definition";
 import { leadsScreenDefinition } from "./leads/definition";
+import { madeScreenDefinition } from "./made/definition";
 import { meetingsScreenDefinition } from "./meetings/definition";
 import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsScreenDefinition } from "./products/definition";
@@ -90,23 +92,32 @@ export const moduleScreens: readonly ModuleScreenDefinition[] = new Proxy(
   },
 );
 
+/**
+ * The screens a module's name stands for. A made module always has some: whether the organization
+ * has the module is a question for the server, which answers it before a page is drawn.
+ */
 export function resolveModuleScreen(
   tab: string,
-  definitions: readonly ModuleScreenDefinition[] = getModuleScreens(),
+  definitions?: readonly ModuleScreenDefinition[],
 ): ModuleScreenDefinition | undefined {
-  return definitions.find((definition) => definition.tab === tab);
+  if (!definitions && isMadeModule(tab)) return madeScreenDefinition(tab);
+  return (definitions ?? getModuleScreens()).find((definition) => definition.tab === tab);
 }
 
 export function resolveModuleScreenByApiName(
   apiName: string,
-  definitions: readonly ModuleScreenDefinition[] = getModuleScreens(),
+  definitions?: readonly ModuleScreenDefinition[],
 ): ModuleScreenDefinition | undefined {
-  return definitions.find((definition) => definition?.apiName === apiName);
+  if (!definitions && isMadeModule(apiName)) return madeScreenDefinition(apiName);
+  return (definitions ?? getModuleScreens()).find((definition) => definition?.apiName === apiName);
 }
 
 export function isModuleRegistered(
   moduleApiName: string,
-  definitions: readonly ModuleScreenDefinition[] = getModuleScreens(),
+  definitions?: readonly ModuleScreenDefinition[],
 ): boolean {
-  return definitions.some((definition) => definition?.apiName === moduleApiName);
+  if (!definitions && isMadeModule(moduleApiName)) return true;
+  return (definitions ?? getModuleScreens()).some(
+    (definition) => definition?.apiName === moduleApiName,
+  );
 }

@@ -7,9 +7,11 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
+import { useMadeModules } from "@/lib/made-modules-context";
 import {
   isNavLinkActive,
   isNavLinkAllowed,
+  madeModuleLink,
   type NavConfig,
   type NavLink,
   navLinkIconClassName,
@@ -72,6 +74,9 @@ export function Navigation({
   const permissions = usePermissions();
   const allowed = (links: readonly NavLink[]) =>
     links.filter((link) => isNavLinkAllowed(link, permissions));
+  const made = useMadeModules()
+    .filter((module) => !module.hidden)
+    .map(madeModuleLink);
   const topLinks = allowed(config.links);
   const sections = config.sections
     .map((section) => ({
@@ -79,7 +84,8 @@ export function Navigation({
       groups: section.groups
         .map((group) => ({ ...group, links: allowed(group.links) }))
         .filter((group) => group.links.length > 0),
-      links: section.links ? allowed(section.links) : section.links,
+      // The organization's own modules follow the built-in ones.
+      links: section.links ? allowed([...section.links, ...made]) : section.links,
     }))
     .filter((section) => section.groups.length > 0 || (section.links?.length ?? 0) > 0);
   return (

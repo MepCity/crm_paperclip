@@ -6,6 +6,8 @@ export type ModuleSummary = {
   lastModifiedAt: string | null;
   /** Present for a module whose names, fields and layout can be changed. */
   editor?: { module: string; revision: string };
+  /** Present for a module the organization made. */
+  made?: { hidden: boolean; profiles: readonly string[] };
 };
 
 /** The modules of the settings list, in menu order. */

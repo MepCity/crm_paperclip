@@ -8,9 +8,11 @@ import type { RecordData } from "../contract";
 import type { StoredCurrency } from "../currencies";
 import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
+import { bundleOf } from "../fixture/made/store";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
 import type { AssignmentTally } from "../fixture/thresholds";
+import type { MadeModule } from "../made-modules";
 import type { ScoringRule } from "../scoring";
 import type { TaxDefinition } from "../tax";
 import type { AssignmentThreshold } from "../thresholds";
@@ -92,6 +94,7 @@ function changedCollections(
     deletions,
     kanban,
     customization,
+    made,
     views,
     currencies,
     links,
@@ -114,10 +117,15 @@ function changedCollections(
       add(next.kind, module, previous[index]?.values ?? NONE, next.values);
     });
   }
+  // A module deleted for good takes its rows along.
+  for (const [module, store] of before?.modules ?? [])
+    if (!modules.has(module))
+      for (const old of moduleCollections(module, store)) add(old.kind, module, old.values, NONE);
   add("history", "", before?.history ?? NONE, history);
   add("deletion", "", before?.deletions ?? NONE, deletions);
   add("kanban", "", before?.kanban ?? NONE, kanban);
   add("customization", "", before?.customization ?? NONE, customization);
+  add("made_module", "", before?.made ?? NONE, made);
   add("view", "", before?.views ?? NONE, views);
   add("currency", "", before?.currencies ?? NONE, currencies);
   add("link", "", before?.links ?? NONE, links);
@@ -182,7 +190,7 @@ function referenceOrder(value: unknown): unknown {
 }
 function storedRecord(module: string, value: unknown): RecordData {
   const { id, fields } = value as RecordData;
-  const known = (fixtureModules[module]?.metadata.fields ?? [])
+  const known = (bundleOf(module)?.metadata.fields ?? [])
     .map((field) => field.apiName)
     .filter((name) => Object.hasOwn(fields, name));
   return {
@@ -211,6 +219,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     deletions: new Map(),
     kanban: new Map(),
     customization: new Map(),
+    made: new Map(),
     views: new Map(),
     currencies: new Map(),
     links: new Map(),
@@ -224,6 +233,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
+  const made = new Map<string, MadeModule>();
   const views = new Map<string, CustomView>();
   const taxes = new Map<string, readonly TaxDefinition[]>();
   const booking = new Map<string, BookingPreferences>();
@@ -239,6 +249,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "deletion") state.deletions.set(key, value as never);
     else if (kind === "kanban") state.kanban.set(key, value as never);
     else if (kind === "customization") customization.set(key, value as StoredCustomization);
+    else if (kind === "made_module") made.set(key, value as MadeModule);
     else if (kind === "view") views.set(key, value as CustomView);
     else if (kind === "currency") currencies.set(key, value as StoredCurrency);
     else if (kind === "link") state.links.set(key, value as never);
@@ -270,9 +281,16 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
       }
     }
   }
+  for (const [name, entry] of made)
+    if (!entry.deletedTime && !state.modules.has(name))
+      state.modules.set(name, {
+        records: new Map(),
+        nextId: bundleOf(name)?.initialNextId ?? 1n,
+      });
   return {
     ...state,
     customization,
+    made,
     views,
     currencies,
     taxes,

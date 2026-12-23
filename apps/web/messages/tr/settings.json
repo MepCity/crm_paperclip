@@ -531,8 +531,7 @@
     "taken": "Bu ad başka bir modülde kullanılıyor.",
     "restore": "Özgün adı kullan",
     "rename": "Yeniden adlandır",
-    "fixed": "Bu modül her zaman açıktır.",
-    "noCreate": "Yeni modül oluşturma bu CRM'de henüz yok."
+    "fixed": "Bu modül her zaman açıktır."
   },
   "signatures": {
     "title": "E-posta imzaları",
@@ -602,5 +601,63 @@
     "deletesTitle": "Öngörüler silinsin mi?",
     "deletes": "Bugünkü mali yıla göre kurulmuş {count, plural, one {# öngörü} other {# öngörü}}, bitmiş ve arşivlenmiş olanlar dahil, kalıcı olarak silinecek. Bu geri alınamaz.",
     "deletesConfirm": "Kaydet ve Sil"
+  },
+  "createModule": {
+    "title": "Modül Oluştur",
+    "kind": "Modül türü",
+    "organization": "Kuruluş Modülleri",
+    "organizationHelp": "Profili modülü kullanabilen tüm kullanıcılar için.",
+    "team": "Ekip Modülleri",
+    "teamHelp": "Bir kullanıcı grubu için, kendi ekip alanında.",
+    "teamUnavailable": "Bu CRM'de henüz yok.",
+    "next": "Sonraki",
+    "untitled": "Başlıksız",
+    "plural": "Çoğul Ad",
+    "singular": "Tekil Ad",
+    "saveAndClose": "Kaydet ve Kapat",
+    "profiles": "Modülü kullanabilecek profiller",
+    "profilesHelp": "Kayıtları görebilir, oluşturabilir, düzenleyebilir ve silebilirler. Bunu sonra profilde değiştirebilirsiniz. Veri paylaşımı açana kadar kayıtları yalnızca sahibi görür.",
+    "information": "{module} Bilgileri",
+    "fieldsHelp": "Her yeni modül bu alanlarla başlar. Kaydettikten sonra kendi alanlarınızı ekleyebilirsiniz.",
+    "required": "zorunlu",
+    "failed": "Modül oluşturulamadı. Yeniden deneyin.",
+    "fields": {
+      "name": "{module} Adı",
+      "email": "E-posta",
+      "createdBy": "Oluşturan",
+      "emailOptOut": "E-posta Gönderilmesin",
+      "owner": "Kayıt Sahibi",
+      "secondaryEmail": "İkincil E-posta",
+      "modifiedBy": "Değiştiren"
+    }
+  },
+  "madeModules": {
+    "shown": "{module} modülünü menüde göster",
+    "up": "{module} modülünü yukarı taşı",
+    "down": "{module} modülünü aşağı taşı",
+    "delete": "{module} modülünü sil",
+    "failed": "İşlem yapılamadı. Yeniden deneyin.",
+    "deleteTitle": "{module} kalıcı olarak silinsin mi?",
+    "loading": "Modüle ait olanlar aranıyor…",
+    "blocked": "Başka modüller bu modüle bağlıyken silinemez. Önce şu alanları kaldırın:",
+    "pointer": "{module}: {field}",
+    "warning": "Bu işlem geri alınamaz, Geri Dönüşüm Kutusu'ndan da geri getirilemez. Silinecekler:",
+    "understood": "Bunların tamamının kalıcı olarak silineceğini anladım.",
+    "confirm": "Kalıcı Olarak Sil",
+    "contents": {
+      "module": "modülün kendisi; alanları, düzenleri, kuralları ve izinleri",
+      "records": "{count} kayıt",
+      "deletedRecords": "{count} Geri Dönüşüm Kutusu'ndaki kayıt",
+      "activities": "{count} bu kayıtlara ait görev, toplantı ve çağrı",
+      "notes": "{count} not",
+      "attachments": "{count} ek",
+      "views": "{count} özel görünüm",
+      "workflowRules": "{count} iş akışı kuralı",
+      "assignmentRules": "{count} atama kuralı",
+      "blueprints": "{count} şema",
+      "approvalProcesses": "{count} onay ve inceleme süreci",
+      "reports": "{count} rapor",
+      "dashboardComponents": "{count} gösterge paneli bileşeni"
+    }
   }
 }

@@ -31,7 +31,7 @@ import {
   type TransferModule,
 } from "./types";
 
-export const defaultMatch: Record<TransferModule, string> = {
+const DEFAULT_MATCH: Readonly<Record<string, string>> = {
   Leads: "Email",
   Contacts: "Email",
   Accounts: "Account_Name",
@@ -53,6 +53,8 @@ export const defaultMatch: Record<TransferModule, string> = {
   Appointments__s: "id",
   Notes: "id",
 };
+/** Two records of a made module can share a name, so its records are recognized by their id. */
+export const defaultMatch = (module: TransferModule): string => DEFAULT_MATCH[module] ?? "id";
 const managed = new Set([
   "id",
   "Created_By",
@@ -205,7 +207,7 @@ export function matchFields(
     ...metadata.fields
       .filter(
         (field) =>
-          field.apiName !== "id" && (field.unique || field.apiName === defaultMatch[module]),
+          field.apiName !== "id" && (field.unique || field.apiName === defaultMatch(module)),
       )
       .map((field) => ({ field: field.apiName, label: locale.fieldLabel(module, field) })),
   ];
@@ -327,7 +329,7 @@ export function validateMapping(
     )
   )
     throw new AppError("mapping_missing_required", "Map required fields or provide defaults.");
-  const matchField = settings.matchField ?? defaultMatch[module];
+  const matchField = settings.matchField ?? defaultMatch(module);
   if (!matchFields(metadata, module).some((item) => item.field === matchField))
     throw new AppError("invalid_match_field", "Choose an allowed matching field.");
   if (settings.mode !== "add" && !seen.has(matchField))

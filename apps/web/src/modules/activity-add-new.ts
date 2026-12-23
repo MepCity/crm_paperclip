@@ -5,6 +5,7 @@ import type {
   RecordData,
 } from "@crm/core/records";
 import { APPOINTMENTS } from "@crm/core/records/booking";
+import { isMadeModule, MADE_NAME_FIELD } from "@crm/core/records/made-modules";
 import { english } from "@/i18n/catalogs";
 import { moduleCreatePath } from "@/lib/crm-paths";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
@@ -67,7 +68,9 @@ export function activityPrefillFields(
     case "Invoices":
       return { What_Id: ref(parentModule, parent.id, f.Subject) };
     default:
-      return {};
+      return isMadeModule(parentModule)
+        ? { What_Id: ref(parentModule, parent.id, f[MADE_NAME_FIELD]) }
+        : {};
   }
 }
 
