@@ -369,7 +369,7 @@ test("Yes, Leave Page navigates to cancel origin", async () => {
   await user.type(screen.getByRole("textbox", { name: "Company" }), "Draft");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "Yes, Leave Page" }));
-  expect(navigate).toHaveBeenCalledWith("origin");
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("origin"));
 });
 
 test("owner dropdown selection uses opaque user IDs in the create payload", async () => {
