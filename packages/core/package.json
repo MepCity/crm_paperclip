@@ -38,6 +38,8 @@
     "./records/tax": "./src/records/tax.ts",
     "./records/price-books": "./src/records/price-books.ts",
     "./records/campaigns": "./src/records/campaigns.ts",
+    "./records/summary-groups": "./src/records/summary-groups.ts",
+    "./records/note-parents": "./src/records/fixture/notes/metadata.ts",
     "./records/note-html": "./src/records/note-html.ts",
     "./records/delete-cascade": "./src/records/delete-cascade.ts",
     "./records/activities": "./src/records/activities.ts",

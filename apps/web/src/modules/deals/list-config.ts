@@ -85,7 +85,6 @@ export const dealsListPageConfig: ModuleListScreenConfig = {
       {
         id: "sheet",
         label: englishCrm("records.chrome.sheetView"),
-        laterModule: "P3",
         tableOnly: true,
       },
       {

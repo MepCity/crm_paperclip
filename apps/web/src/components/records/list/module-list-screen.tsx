@@ -1,5 +1,6 @@
 "use client";
 
+import type { WorkCalendar } from "@crm/core";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import type {
@@ -16,9 +17,12 @@ import type {
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
+import { notesParentModules } from "@crm/core/records/note-parents";
 import { IMPORT_MODULES, TRANSFER_MODULES } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
+import { ModuleBoard } from "@/components/records/board/module-board";
 import { RecordBoard, type RecordBoardProps } from "@/components/records/board/record-board";
 import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
 import { DeleteNote } from "@/components/records/delete-note";
@@ -47,6 +51,15 @@ import type { AppliedFilter } from "@/lib/records/filter-operators";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
+import { ChartView } from "../presentations/chart-view";
+import {
+  chosenPresentation,
+  LIST_PRESENTATIONS,
+  type ListPresentation,
+} from "../presentations/presentation";
+import { SheetView } from "../presentations/sheet-view";
+import { SplitView } from "../presentations/split-view";
+import { TimelineView } from "../presentations/timeline-view";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
@@ -85,6 +98,7 @@ import {
   moduleImportPath,
   moduleSubmissionsPath,
   moduleTagsPath,
+  notesImportPath,
   withSearchParams,
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
@@ -135,6 +149,15 @@ export interface ModuleListBoardProps {
     ListQuery,
     "activityFilter" | "campaignFilter" | "systemFilters" | "relatedModules"
   >;
+  /** The field that names a record. */
+  linkField: string;
+  createLabel: string;
+  createHref: string;
+  recordHref: (recordId: string) => string;
+  /** Ticked cards for the mass actions; omitted draws no checkboxes. */
+  selection?: { ids: readonly string[]; onChange: (ids: string[]) => void };
+  /** Leaves the board, when it has nothing to show and its settings are cancelled. */
+  onExit: () => void;
 }
 
 export interface ModuleZeroStateConfig {
@@ -149,7 +172,7 @@ export type ListMenuAction = Omit<MenuAction, "onAction"> & { tableOnly?: boolea
 
 export interface ModuleListScreenConfig {
   module: ModuleApiName;
-  defaultPresentation?: "table" | "board";
+  defaultPresentation?: ListPresentation;
   board?: (input: {
     records: readonly RecordData[];
     metadata: ModuleMetadata;
@@ -157,6 +180,7 @@ export interface ModuleListScreenConfig {
     ownerNames: Readonly<Record<string, string>>;
     format?: FormatOptions;
   }) => RecordBoardProps;
+  /** A board with rules of its own; other modules show the shared Kanban board. */
   boardComponent?: React.ComponentType<ModuleListBoardProps>;
   boardToolbar?: ReactNode;
   linkField: string;
@@ -180,8 +204,10 @@ export interface ModuleListScreenConfig {
   activityRibbon?: boolean;
   /** Interim: Search box in the view menu, filtering the view rows by name (Tasks). */
   viewMenuSearch?: boolean;
-  /** View type tile ids to draw (see `ViewTypeSwitcher`); omitted draws all six. */
-  viewTypeTileIds?: readonly string[];
+  /** Fields the Sheet presentation edits in place; omitted keeps the sheet read-only. */
+  inlineEditable?: (field: FieldDefinition) => boolean;
+  /** Presentations of the module (see `ViewTypeSwitcher`); omitted offers all six. */
+  presentations?: readonly ListPresentation[];
   /** Measured Actions menu width in px (Activities rows 38-39). */
   actionsMenuWidth?: number;
   /** Activities-only list look (MEP-590 difference table); other modules keep the shared look. */
@@ -253,6 +279,10 @@ export interface ModuleListScreenProps {
   viewId?: string;
   /** The signed-in user; a quick-create dialog uses it as the default Host. */
   currentUserId?: string;
+  /** Working week and holidays of the organization, for the Timeline presentation. */
+  workCalendar?: WorkCalendar;
+  /** The record page inside the list, for the Split presentation. */
+  renderRecord?: (recordId: string) => ReactNode;
 }
 
 function ListNotFound() {
@@ -281,6 +311,8 @@ export function ModuleListScreen({
   config,
   viewId: routeViewId,
   currentUserId,
+  workCalendar,
+  renderRecord,
 }: ModuleListScreenProps) {
   const viewsQuery = useViews(config.module);
   // Choosing another default must not move the list the user is reading.
@@ -299,7 +331,7 @@ export function ModuleListScreen({
 
   return (
     // biome-ignore format: preserve line numbers
-    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} />
+    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} renderRecord={renderRecord} />
   );
 }
 
@@ -310,6 +342,8 @@ function ModuleListScreenLoaded({
   routeViewId,
   viewId,
   currentUserId,
+  workCalendar,
+  renderRecord,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
@@ -338,12 +372,18 @@ function ModuleListScreenLoaded({
     [searchParams, shownPerPage],
   );
   const requestedPresentation = searchParams.get("presentation");
-  const hasBoard = Boolean(config.board || config.boardComponent);
-  const presentation = hasBoard
-    ? requestedPresentation === "table" || requestedPresentation === "board"
-      ? requestedPresentation
-      : (config.defaultPresentation ?? "table")
-    : "table";
+  const [savedPresentation, savePresentation] = usePreference(
+    `list.presentation.${config.module}`,
+    "",
+  );
+  const presentation = chosenPresentation({
+    requested: requestedPresentation,
+    saved: savedPresentation,
+    fallback: config.defaultPresentation ?? "table",
+    offered: config.presentations ?? LIST_PRESENTATIONS,
+  });
+  // The record open beside the list; another page, order or filter opens its own first one.
+  const openRecord = presentation === "split" ? searchParams.get("record") : null;
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // The address owns the applied filter, so reload, back and "back to list" restore it.
@@ -408,7 +448,7 @@ function ModuleListScreenLoaded({
   const openView = (id: string) => {
     chosenView = { module: config.module, id };
     const params = new URLSearchParams();
-    if (hasBoard && requestedPresentation) params.set("presentation", presentation);
+    if (requestedPresentation) params.set("presentation", presentation);
     router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
   };
   const [columnsOpen, setColumnsOpen] = useState(false);
@@ -483,9 +523,13 @@ function ModuleListScreenLoaded({
   const listQuery = useMemo(() => {
     if (columnApiNames.length === 0) return null;
     // Row presentation may need a field that is not a visible column.
-    const queryFields = config.allDayField
-      ? [...new Set([...columnApiNames, config.allDayField])]
-      : columnApiNames;
+    const queryFields = [
+      ...new Set([
+        ...columnApiNames,
+        ...(config.allDayField ? [config.allDayField] : []),
+        ...(presentation === "split" ? [config.linkField] : []),
+      ]),
+    ];
     const base = listQueryFromSearchState(viewId, queryFields, searchState, eligibleSortFields);
     return {
       ...base,
@@ -501,6 +545,8 @@ function ModuleListScreenLoaded({
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
+    config.linkField,
+    presentation,
     eligibleSortFields,
     listCriteria,
     searchState,
@@ -632,9 +678,10 @@ function ModuleListScreenLoaded({
   const listHrefForContext = useMemo(() => {
     if (!listBasePath) return null;
     const params = searchParamsFromListState(searchState);
-    if (hasBoard && requestedPresentation) params.set("presentation", presentation);
+    if (requestedPresentation) params.set("presentation", presentation);
+    if (openRecord) params.set("record", openRecord);
     return withSearchParams(listBasePath, params);
-  }, [listBasePath, searchState, hasBoard, requestedPresentation, presentation]);
+  }, [listBasePath, searchState, requestedPresentation, presentation, openRecord]);
 
   useEffect(() => {
     const pageData = list.data;
@@ -675,7 +722,7 @@ function ModuleListScreenLoaded({
     if (!listBasePath) return;
     chosenView = null;
     const params = searchParamsFromListState(next);
-    if (hasBoard && requestedPresentation) params.set("presentation", presentation);
+    if (requestedPresentation) params.set("presentation", presentation);
     const href = withSearchParams(listBasePath, params);
     // The page reads the address in the browser. Staying on it needs no server round trip, during
     // which the rows of the previous filter, sort or page would still be there to click.
@@ -781,6 +828,14 @@ function ModuleListScreenLoaded({
     setSelectedIds([]);
   }
 
+  function changePresentation(next: ListPresentation) {
+    const params = searchParamsFromListState(searchState);
+    params.set("presentation", next);
+    setSelectedIds([]);
+    savePresentation(next);
+    router.push(withSearchParams(listBasePath, params));
+  }
+
   const appliedSort = appliedSortFromState(searchState, eligibleSortFields);
   const emptyMessage = t("records.list.emptyModule", { plural: pluralLabel });
   const initialLoading =
@@ -827,7 +882,9 @@ function ModuleListScreenLoaded({
   const perPage = listPage.perPage;
 
   const pageRecordIds = new Set(records.map((record) => record.id));
-  const pageSelectedIds = selectedIds.filter((id) => pageRecordIds.has(id));
+  // A board shows records of every column, not of one page.
+  const pageSelectedIds =
+    presentation === "board" ? selectedIds : selectedIds.filter((id) => pageRecordIds.has(id));
   const selectionActive = pageSelectedIds.length > 0;
 
   function openDeleteDialog() {
@@ -842,7 +899,7 @@ function ModuleListScreenLoaded({
     try {
       await deleteRecords.mutateAsync(ids);
       setDeleteOpen(false);
-      const deletedAllOnPage = ids.length === records.length;
+      const deletedAllOnPage = presentation !== "board" && ids.length === records.length;
       clearSelection();
       if (deletedAllOnPage && page > 1) {
         navigate({ ...searchState, page: page - 1 });
@@ -884,6 +941,10 @@ function ModuleListScreenLoaded({
         ? config.paths.drafts(orgSlug, config.module)
         : moduleDraftsPath(orgSlug, config.module);
       router.push(href);
+      return;
+    }
+    if (action === "sheet") {
+      changePresentation("sheet");
       return;
     }
     if (action === "approve") {
@@ -933,12 +994,12 @@ function ModuleListScreenLoaded({
 
   const previousParams = searchParamsFromListState(previousState);
   const nextParams = searchParamsFromListState(nextState);
-  if (hasBoard && requestedPresentation) {
+  if (requestedPresentation) {
     previousParams.set("presentation", presentation);
     nextParams.set("presentation", presentation);
   }
   const boardProps =
-    presentation === "board" && config.board && moduleQuery.data
+    presentation === "board" && config.board && !config.boardComponent && moduleQuery.data
       ? config.board({
           records,
           metadata: moduleQuery.data,
@@ -947,9 +1008,22 @@ function ModuleListScreenLoaded({
           format: orgFormat,
         })
       : null;
+  const boardToolbar = config.boardToolbar ??
+    boardProps?.toolbar ?? <KanbanToolbar module={config.module} linkField={config.linkField} />;
+  const BoardComponent = config.boardComponent ?? ModuleBoard;
   const previousHref =
     page > 1 && listBasePath ? withSearchParams(listBasePath, previousParams) : null;
   const nextHref = moreRecords && listBasePath ? withSearchParams(listBasePath, nextParams) : null;
+
+  const footer = {
+    total,
+    page,
+    pageSize: perPage,
+    recordCount: records.length,
+    moreRecords,
+    previousHref,
+    nextHref,
+  };
 
   // ADR 0017 §8: hidden, not disabled. No provider (isolated tests) = nothing gated.
   const flags = permissions?.modules[config.module];
@@ -994,23 +1068,44 @@ function ModuleListScreenLoaded({
   const filterTitle = isStandardFilterTitle
     ? t("records.filter.filterBy", { plural: pluralLabel })
     : config.filterTitle;
-  const createItems: readonly MenuAction[] | undefined = importEnabled && allow.import
-    ? [
-        {
-          id: "import",
-          label: Object.hasOwn(
-            english.records.transfer.importItem,
-            config.pluralLabel.replaceAll(" ", "_"),
-          )
-            ? t(
-                `records.transfer.importItem.${config.pluralLabel.replaceAll(" ", "_")}` as MessageKey,
-              )
-            : t("records.transfer.title", { module: config.pluralLabel }),
-          onAction: () => router.push(moduleImportPath(orgSlug, config.module)),
-        },
-        ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
-      ]
-    : config.inventory?.createItems;
+  const importItemKey = config.pluralLabel.replaceAll(" ", "_");
+  const mayImport = importEnabled && allow.import;
+  // The reference puts the image row first; it is missing on Leads.
+  const createItems: readonly MenuAction[] = [
+    ...(allow.create && config.module !== "Leads"
+      ? [
+          {
+            id: "create-from-image",
+            label: t("records.chrome.createFromImage"),
+            unavailableReason: t("records.chrome.createFromImageUnavailable"),
+            onAction: () => {},
+          },
+        ]
+      : []),
+    ...(mayImport
+      ? [
+          {
+            id: "import",
+            label: Object.hasOwn(english.records.transfer.importItem, importItemKey)
+              ? t(`records.transfer.importItem.${importItemKey}` as MessageKey)
+              : t("records.transfer.title", { module: pluralLabel }),
+            onAction: () => router.push(moduleImportPath(orgSlug, config.module)),
+          },
+        ]
+      : []),
+    ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
+    ...(mayImport &&
+    (permissions?.features.notes.create ?? true) &&
+    (notesParentModules as readonly string[]).includes(config.module)
+      ? [
+          {
+            id: "import-notes",
+            label: t("records.transfer.importItem.Notes"),
+            onAction: () => router.push(notesImportPath(orgSlug, config.module)),
+          },
+        ]
+      : []),
+  ];
   const isLeads = config.module === "Leads";
   const isPerson = isLeads || config.module === "Contacts";
   const isActivity = ["Tasks", "Events", "Calls"].includes(config.module);
@@ -1090,7 +1185,7 @@ function ModuleListScreenLoaded({
         viewId={viewId}
         {...viewActions.actions}
       />
-      {selectionActive && presentation === "table" ? (
+      {selectionActive && ["table", "board", "split"].includes(presentation) ? (
         <SelectionBar
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
@@ -1100,19 +1195,10 @@ function ModuleListScreenLoaded({
         />
       ) : (
         <ListToolbar
-          viewTypeTileIds={config.viewTypeTileIds}
+          presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
-          presentation={hasBoard ? presentation : undefined}
-          onPresentationChange={
-            hasBoard
-              ? (next) => {
-                  const params = searchParamsFromListState(searchState);
-                  params.set("presentation", next);
-                  setSelectedIds([]);
-                  router.push(withSearchParams(listBasePath, params));
-                }
-              : undefined
-          }
+          presentation={presentation}
+          onPresentationChange={changePresentation}
           filterOpen={filterOpen}
           onFilterChange={(open) => {
             setFilterSelection(appliedItemIds());
@@ -1120,6 +1206,7 @@ function ModuleListScreenLoaded({
           }}
           onRefresh={presentation === "board" ? undefined : refreshView}
           fields={sortFields}
+          sortDisabled={presentation === "chart"}
           sort={appliedSort}
           onSortApply={(next: SortSpec | null) => {
             navigate({
@@ -1156,10 +1243,8 @@ function ModuleListScreenLoaded({
           }}
         />
       )}
-      {presentation === "board" && (config.boardToolbar || boardProps?.toolbar) ? (
-        <div className="module-list-board-toolbar">
-          {config.boardToolbar ?? boardProps?.toolbar}
-        </div>
+      {presentation === "board" ? (
+        <div className="module-list-board-toolbar">{boardToolbar}</div>
       ) : null}
       {quickCreateOpen
         ? config.quickCreate?.({
@@ -1284,7 +1369,11 @@ function ModuleListScreenLoaded({
           isOpen
           onClose={() => setColumnsOpen(false)}
           moduleLabel={pluralLabel}
-          allFields={moduleQuery.data.fields.filter((field) => field.views.view)}
+          allFields={adaptedFields.flatMap((field) =>
+            field.views.view
+              ? [field.apiName === config.linkField ? { ...field, label: linkFieldLabel } : field]
+              : [],
+          )}
           selectedColumns={columns.map((field) => field.apiName)}
           onSave={(names) => setSavedColumns(names.join(","))}
         />
@@ -1315,9 +1404,17 @@ function ModuleListScreenLoaded({
           />
         ) : null}
         <div className="module-list-table-host">
-          {presentation === "board" && config.boardComponent && moduleQuery.data ? (
-            <config.boardComponent
-              metadata={moduleQuery.data}
+          {boardProps ? (
+            <RecordBoard {...boardProps} toolbar={undefined} />
+          ) : presentation === "board" && moduleQuery.data ? (
+            <BoardComponent
+              metadata={{ ...moduleQuery.data, fields: adaptedFields }}
+              linkField={config.linkField}
+              createLabel={createLabel}
+              createHref={config.paths.create(orgSlug, config.module)}
+              recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
+              selection={{ ids: selectedIds, onChange: setSelectedIds }}
+              onExit={() => changePresentation("table")}
               orgSlug={orgSlug}
               ownerNames={ownerNames}
               viewId={viewId}
@@ -1332,14 +1429,71 @@ function ModuleListScreenLoaded({
                 ...(applied.related ? { relatedModules: applied.related } : {}),
               }}
             />
-          ) : boardProps ? (
-            <RecordBoard {...boardProps} toolbar={undefined} />
+          ) : presentation === "chart" ? (
+            <ChartView
+              module={config.module}
+              label={pluralLabel}
+              fields={adaptedFields}
+              query={countQuery}
+              ownerNames={ownerNames}
+            />
+          ) : presentation === "timeline" ? (
+            <TimelineView
+              module={config.module}
+              label={pluralLabel}
+              fields={adaptedFields}
+              query={listQuery}
+              linkField={config.linkField}
+              linkFieldLabel={linkFieldLabel}
+              recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
+              ownerNames={ownerNames}
+              workCalendar={workCalendar}
+              footer={footer}
+            />
           ) : config.emptyState && records.length === 0 && total === 0 && !hasActiveFilter && !searchParams.get("search") ? (
             <ModuleListEmptyState
               heading={catalogText(config.emptyState.heading)}
               text={catalogText(config.emptyState.text)}
               onCreate={() => router.push(config.paths.create(orgSlug, config.module))}
               onImport={() => router.push(moduleImportPath(orgSlug, config.module))}
+            />
+          ) : presentation === "sheet" ? (
+            <SheetView
+              // Another page, order or filter starts at its first cell.
+              key={searchParams.toString()}
+              module={config.module}
+              label={pluralLabel}
+              columns={columns}
+              records={records}
+              linkField={config.linkField}
+              linkFieldLabel={linkFieldLabel}
+              recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
+              inlineEditable={config.inlineEditable ?? (() => false)}
+              users={ownerOptions}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              emptyMessage={emptyMessage}
+              footer={footer}
+            />
+          ) : presentation === "split" ? (
+            <SplitView
+              label={pluralLabel}
+              columns={columns}
+              records={records}
+              linkField={config.linkField}
+              openId={openRecord}
+              onOpen={(id) => {
+                const params = new URLSearchParams(window.location.search);
+                params.set("record", id);
+                window.history.pushState(null, "", withSearchParams(listBasePath, params));
+              }}
+              renderRecord={(id) => renderRecord?.(id)}
+              selectedIds={pageSelectedIds}
+              onSelectedIdsChange={setSelectedIds}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              emptyMessage={emptyMessage}
+              footer={footer}
             />
           ) : (
             <RecordTable
@@ -1412,15 +1566,7 @@ function ModuleListScreenLoaded({
               }
               ownerNames={ownerNames}
               format={orgFormat}
-              footer={{
-                total,
-                page,
-                pageSize: perPage,
-                recordCount: records.length,
-                moreRecords,
-                previousHref,
-                nextHref,
-              }}
+              footer={footer}
             />
           )}
         </div>

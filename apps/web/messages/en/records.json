@@ -310,7 +310,9 @@
     "favoriteViews": "Favourites",
     "sharedWithMe": "Shared With Me",
     "otherUsersViews": "Other Users' Views",
-    "organizeDetails": "Organize {module} Details"
+    "organizeDetails": "Organize {module} Details",
+    "createFromImage": "Create from Image",
+    "createFromImageUnavailable": "Creating records from an image is not available."
   },
   "calls": {
     "schedule": "Schedule a call",
@@ -361,7 +363,14 @@
     "multiColor": "Multi Color",
     "grouping": "Board grouping",
     "settings": "Board settings",
-    "saved": "Kanban view saved"
+    "saved": "Kanban view saved",
+    "showMore": "Show more",
+    "unaccounted": "Unaccounted",
+    "collapse": "Collapse {column}",
+    "expand": "Expand {column}",
+    "noFields": "This module has no picklist field to categorize a board by.",
+    "noViews": "No Kanban view is shared with you. Ask someone who may manage views to create one.",
+    "moveFailed": "The record could not be moved."
   },
   "participants": {
     "none": "None",
@@ -733,7 +742,8 @@
       "Sales_Orders": "Import Sales Orders",
       "Purchase_Orders": "Import Purchase Orders",
       "Vendors": "Import Vendors",
-      "Price_Books": "Import Price Books"
+      "Price_Books": "Import Price Books",
+      "Notes": "Import Notes"
     },
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",
@@ -915,5 +925,43 @@
     "cancel": "Cancel",
     "noProductTaxes": "No taxes are associated with this product.",
     "chooseProduct": "Choose a product first."
+  },
+  "sheet": {
+    "editHint": "Double-click or press Enter to edit"
+  },
+  "chart": {
+    "label": "{module} chart",
+    "groupBy": "Group By",
+    "addGroup": "Add a grouping",
+    "measure": "Measure",
+    "addMeasure": "Add a measure",
+    "type": "Chart type",
+    "anyTime": "Any Time",
+    "noFields": "This module has no field to group a chart by."
+  },
+  "timelineView": {
+    "label": "{module} timeline",
+    "earlier": "Earlier",
+    "later": "Later",
+    "unit": "Length of a period",
+    "settings": "Timeline settings",
+    "start": "Start Date",
+    "end": "End Date",
+    "sameDates": "Choose two different dates.",
+    "visibility": "Date Visibility",
+    "allDays": "All Days",
+    "workingDays": "Working Days Only",
+    "colorBy": "Color By",
+    "defaultColors": "Default (completed, in progress, future)",
+    "fields": "Fields on the bar",
+    "field": "Field {number}",
+    "noEnd": "No end date",
+    "notShown": "Not shown on this page: {count} (no start date, or an end before it)",
+    "periodCounts": "On this page: {started} started, {ended} ended",
+    "empty": "No record on this page has the dates of the timeline.",
+    "jump": "Go to {name}, {day}",
+    "moveStart": "Change the start of {name}",
+    "moveEnd": "Change the end of {name}",
+    "moveFailed": "The dates could not be changed."
   }
 }

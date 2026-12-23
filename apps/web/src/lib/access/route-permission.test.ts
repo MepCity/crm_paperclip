@@ -1,6 +1,7 @@
 import {
   administratorPermissions,
   buildAccessSnapshot,
+  type ProfilePermissions,
   standardPermissions,
 } from "@crm/core/access";
 import { describe, expect, it } from "vitest";
@@ -44,6 +45,43 @@ describe("feeds feature permission", () => {
     expect(permissionAllows(denied, { feature: "feeds", action: "view" })).toBe(false);
     expect(permissionAllows(denied, { feature: "feeds", action: "post" })).toBe(false);
     expect(permissionAllows(snapshot("standard"), { feature: "feeds", action: "post" })).toBe(true);
+  });
+});
+
+describe("importing notes", () => {
+  const importNotes = { moduleList: "importModules", module: REQUEST_MODULE } as const;
+  const request = { params: { module: "Notes" } };
+  const allows = (change: (perms: ProfilePermissions) => void) => {
+    const perms = standardPermissions();
+    change(perms);
+    return permissionAllows({ ...snapshot("standard"), permissions: perms }, importNotes, request);
+  };
+  it("needs the notes feature and an import right", () => {
+    expect(
+      allows((perms) => {
+        perms.importModules = ["Leads"];
+      }),
+    ).toBe(true);
+    expect(
+      allows((perms) => {
+        perms.importModules = [];
+      }),
+    ).toBe(false);
+    expect(
+      allows((perms) => {
+        perms.importModules = ["Leads"];
+        perms.features.notes = { ...perms.features.notes, view: false };
+      }),
+    ).toBe(false);
+  });
+  it("offers no notes export", () => {
+    expect(
+      permissionAllows(
+        snapshot("standard"),
+        { moduleList: "exportModules", module: REQUEST_MODULE },
+        request,
+      ),
+    ).toBe(false);
   });
 });
 

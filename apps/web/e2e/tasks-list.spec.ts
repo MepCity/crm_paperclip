@@ -29,7 +29,7 @@ test("Tasks shell entry, single tab, view menu with search, columns and sorting"
   // TL-05 – TL-11: five view type tiles and the arrow, no Sheet tile
   const switcher = list.locator("[data-view-type-switcher]");
   await expect(switcher.getByRole("button")).toHaveCount(6);
-  await expect(switcher.getByRole("button", { name: "Grid presentation" })).toHaveCount(0);
+  await expect(switcher.getByRole("button", { name: "Sheet presentation" })).toHaveCount(0);
   await expect(switcher.getByRole("button", { name: "List presentation" })).toHaveAttribute(
     "data-active",
     "true",

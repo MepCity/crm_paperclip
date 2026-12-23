@@ -120,6 +120,11 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(within(dialog).getByRole("heading", { name: "New Custom View" })).toBeTruthy();
     expect(within(dialog).getByLabelText("Enter Custom View Name")).toBeTruthy();
     expect(within(dialog).getByTestId("sharing-section")).toBeTruthy(); // Admin sees sharing
+    const names = within(within(dialog).getByRole("list", { name: "Available columns" }))
+      .getAllByRole("listitem")
+      .map((row) => row.textContent ?? "");
+    expect(names.length).toBeGreaterThan(5);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
   });
 
   it("member can view and select shared custom views created on the server", async () => {

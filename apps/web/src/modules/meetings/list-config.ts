@@ -53,7 +53,7 @@ export const MEETINGS_SORT_FIELD_LABELS = [
  * View type tiles drawn for Meetings (ML-05 – ML-09): List, Kanban, Chart, two horizontal bars
  * (Cards presentation). Timeline and Sheet are absent; the down chevron is rendered trailing.
  */
-export const MEETINGS_VIEW_TYPE_TILE_IDS = ["list", "split", "chart", "cards"] as const;
+export const MEETINGS_PRESENTATIONS = ["table", "board", "chart", "split"] as const;
 
 export const meetingsListPageConfig: ModuleListScreenConfig = {
   module: "Events",
@@ -74,7 +74,7 @@ export const meetingsListPageConfig: ModuleListScreenConfig = {
   relatedToPictogram: true,
   allDayField: "All_day",
   viewMenuSearch: true,
-  viewTypeTileIds: MEETINGS_VIEW_TYPE_TILE_IDS,
+  presentations: MEETINGS_PRESENTATIONS,
   badgeColumn: false,
   inventory: {
     actions: [

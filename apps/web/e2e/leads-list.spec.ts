@@ -2119,7 +2119,7 @@ test.describe("Leads list page", () => {
     await expect(filter.locator("svg")).toHaveCSS("color", "rgb(97, 110, 136)");
 
     // View type switcher: seven controls on a 6 px gap, the first tile on the measured edge,
-    // the unimplemented presentations aria-disabled (Interim).
+    // the overflow arrow aria-disabled (its contents are unknown).
     const switcher = listPage.locator("[data-view-type-switcher]");
     await expect(switcher.locator("button")).toHaveCount(7);
     const listTile = requireBox(
@@ -2129,11 +2129,11 @@ test.describe("Leads list page", () => {
     expect(Math.abs(listTile.width - 26)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(listTile.x - 500)).toBeLessThanOrEqual(2);
     const splitTile = requireBox(
-      await listPage.getByRole("button", { name: "Split presentation" }).boundingBox(),
+      await listPage.getByRole("button", { name: "Kanban presentation" }).boundingBox(),
       "split tile",
     );
     expect(Math.abs(splitTile.x - (listTile.x + listTile.width + 6))).toBeLessThanOrEqual(0.5);
-    await expect(switcher.getByRole("button", { name: "Grid presentation" })).toHaveAttribute(
+    await expect(switcher.getByRole("button", { name: "More presentations" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );

@@ -310,7 +310,9 @@
     "favoriteViews": "Favoriler",
     "sharedWithMe": "Benimle Paylaşılanlar",
     "otherUsersViews": "Diğer Kullanıcıların Görünümleri",
-    "organizeDetails": "{module} Detaylarını Düzenle"
+    "organizeDetails": "{module} Detaylarını Düzenle",
+    "createFromImage": "Görüntüden Oluştur",
+    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor."
   },
   "calls": {
     "schedule": "Çağrı zamanla",
@@ -361,7 +363,14 @@
     "multiColor": "Çok Renk",
     "grouping": "Pano gruplandırması",
     "settings": "Pano ayarları",
-    "saved": "Kanban görünümü kaydedildi"
+    "saved": "Kanban görünümü kaydedildi",
+    "showMore": "Daha fazla göster",
+    "unaccounted": "Belirtilmemiş",
+    "collapse": "{column} sütununu daralt",
+    "expand": "{column} sütununu genişlet",
+    "noFields": "Bu modülde panoyu gruplandıracak bir seçim listesi alanı yok.",
+    "noViews": "Sizinle paylaşılmış bir Kanban görünümü yok. Görünüm yönetebilen birinden oluşturmasını isteyin.",
+    "moveFailed": "Kayıt taşınamadı."
   },
   "participants": {
     "none": "Hiçbiri",
@@ -733,7 +742,8 @@
       "Sales_Orders": "Satış Siparişlerini İçe Aktar",
       "Purchase_Orders": "Satın Alma Siparişlerini İçe Aktar",
       "Vendors": "Tedarikçileri İçe Aktar",
-      "Price_Books": "Fiyat Listelerini İçe Aktar"
+      "Price_Books": "Fiyat Listelerini İçe Aktar",
+      "Notes": "Notları İçe Aktar"
     },
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",
@@ -915,5 +925,43 @@
     "cancel": "İptal",
     "noProductTaxes": "Bu ürünle ilişkilendirilmiş hiçbir vergi yoktur.",
     "chooseProduct": "Önce bir ürün seçin."
+  },
+  "sheet": {
+    "editHint": "Düzenlemek için çift tıklayın veya Enter tuşuna basın"
+  },
+  "chart": {
+    "label": "{module} grafiği",
+    "groupBy": "Gruplandırma Ölçütü",
+    "addGroup": "Gruplandırma ekle",
+    "measure": "Ölçü",
+    "addMeasure": "Ölçü ekle",
+    "type": "Grafik türü",
+    "anyTime": "Herhangi Bir Zaman",
+    "noFields": "Bu modülde grafiği gruplandıracak bir alan yok."
+  },
+  "timelineView": {
+    "label": "{module} zaman çizelgesi",
+    "earlier": "Daha önce",
+    "later": "Daha sonra",
+    "unit": "Dönem uzunluğu",
+    "settings": "Zaman çizelgesi ayarları",
+    "start": "Başlangıç Tarihi",
+    "end": "Bitiş Tarihi",
+    "sameDates": "İki farklı tarih seçin.",
+    "visibility": "Tarih Görünürlüğü",
+    "allDays": "Tüm Günler",
+    "workingDays": "Yalnızca İş Günleri",
+    "colorBy": "Renklendirme Ölçütü",
+    "defaultColors": "Varsayılan (tamamlanan, süren, gelecek)",
+    "fields": "Çubuktaki alanlar",
+    "field": "{number}. alan",
+    "noEnd": "Bitiş tarihi yok",
+    "notShown": "Bu sayfada gösterilmeyen: {count} (başlangıç tarihi yok veya bitişi daha önce)",
+    "periodCounts": "Bu sayfada: {started} başladı, {ended} bitti",
+    "empty": "Bu sayfadaki hiçbir kayıtta zaman çizelgesinin tarihleri yok.",
+    "jump": "{name} kaydına git, {day}",
+    "moveStart": "{name} başlangıcını değiştir",
+    "moveEnd": "{name} bitişini değiştir",
+    "moveFailed": "Tarihler değiştirilemedi."
   }
 }

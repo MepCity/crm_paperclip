@@ -244,12 +244,11 @@
   },
   "viewTypes": {
     "list": "List presentation",
-    "split": "Split presentation",
-    "grid": "Grid presentation",
+    "kanban": "Kanban presentation",
+    "sheet": "Sheet presentation",
     "chart": "Chart presentation",
-    "connected": "Connected presentation",
-    "cards": "Cards presentation",
-    "board": "Board presentation",
+    "timeline": "Timeline presentation",
+    "split": "Split presentation",
     "more": "More presentations"
   },
   "list": {

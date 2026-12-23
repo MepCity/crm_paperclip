@@ -1,3 +1,4 @@
+import { getWorkCalendar } from "@crm/core";
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
@@ -152,6 +153,7 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
       currentUserId={context.userId}
       orgName={context.orgName}
       createPrefill={createPrefill}
+      workCalendar={kind === "list" ? await getWorkCalendar(context.orgId) : undefined}
     />
   );
   return (

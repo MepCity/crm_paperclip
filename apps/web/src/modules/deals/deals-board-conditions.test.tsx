@@ -35,6 +35,11 @@ test("related-module conditions reach the column counts and the cards", async ()
         viewId="all-deals"
         perPage={10}
         conditions={{ relatedModules }}
+        linkField="Deal_Name"
+        createLabel="Create Deal"
+        createHref="/create"
+        recordHref={(id) => `/record/${id}`}
+        onExit={() => {}}
       />
     </ApiProvider>,
   );

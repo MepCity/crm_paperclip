@@ -1,5 +1,6 @@
 "use client";
 
+import type { WorkCalendar } from "@crm/core";
 import { useMemo } from "react";
 import { readTagCatalogueAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { ModuleListScreen } from "@/components/records/list/module-list-screen";
@@ -13,6 +14,8 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { type TagCatalogClient, TagCatalogProvider } from "@/lib/records/tags";
+import { ConvertedLeadGate } from "./leads/converted-lead-gate";
+import { ModuleRecordDetail } from "./module-record-detail";
 import type { ModuleScreenDefinition } from "./types";
 
 export function ModuleListClient({
@@ -20,11 +23,13 @@ export function ModuleListClient({
   viewId,
   definition,
   currentUserId,
+  workCalendar,
 }: {
   orgSlug: string;
   viewId?: string;
   definition: ModuleScreenDefinition;
   currentUserId?: string;
+  workCalendar?: WorkCalendar;
 }) {
   const tagClient = useMemo<TagCatalogClient>(
     () => ({
@@ -46,6 +51,7 @@ export function ModuleListClient({
     return {
       ...listConfig,
       module: definition.apiName,
+      inlineEditable: definition.detail.inlineEditable,
       paths: {
         defaultList: (slug: string) => moduleListDefaultPath(slug, definition.tab),
         customList: (slug: string, _module: string, viewId: string) =>
@@ -81,6 +87,19 @@ export function ModuleListClient({
         config={config}
         viewId={viewId}
         currentUserId={currentUserId}
+        workCalendar={workCalendar}
+        renderRecord={(recordId) => {
+          const record = (
+            <ModuleRecordDetail definition={definition} orgSlug={orgSlug} recordId={recordId} />
+          );
+          return definition.apiName === "Leads" ? (
+            <ConvertedLeadGate orgSlug={orgSlug} leadId={recordId} stay>
+              {record}
+            </ConvertedLeadGate>
+          ) : (
+            record
+          );
+        }}
       />
     </TagCatalogProvider>
   );

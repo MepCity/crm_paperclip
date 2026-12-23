@@ -35,9 +35,10 @@ export interface SortPopoverProps {
   fields: readonly { apiName: string; label: string }[];
   sort: SortSpec | null;
   onApply: (sort: SortSpec | null) => void;
+  isDisabled?: boolean | undefined;
 }
 
-export function SortPopover({ fields, sort, onApply }: SortPopoverProps) {
+export function SortPopover({ fields, sort, onApply, isDisabled }: SortPopoverProps) {
   const t = useUiTranslations();
   const [open, setOpen] = useState(false);
   const [field, setField] = useState(sort?.field ?? "");
@@ -59,6 +60,7 @@ export function SortPopover({ fields, sort, onApply }: SortPopoverProps) {
         size="listToolbar"
         className="gap-1"
         data-part="sort"
+        isDisabled={isDisabled}
         aria-label={t("records.list.sort")}
       >
         <Icons.sort aria-hidden="true" className="h-4 w-4" />

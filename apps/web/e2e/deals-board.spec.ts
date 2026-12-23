@@ -20,7 +20,7 @@ test("Deals opens in board presentation by default with toolbar and view switche
   // DP-06: Board presentation active by default
   const switcher = list.locator("[data-view-type-switcher]");
   await expect(switcher).toBeVisible();
-  await expect(switcher.getByRole("button", { name: "Board presentation" })).toHaveAttribute(
+  await expect(switcher.getByRole("button", { name: "Kanban presentation" })).toHaveAttribute(
     "data-active",
     "true",
   );
@@ -469,7 +469,7 @@ test("View switcher transitions between Board and List presentation", async ({ p
   await expect(list.locator("[data-record-board]")).toHaveCount(0);
 
   // Switch back to Board presentation
-  await switcher.getByRole("button", { name: "Board presentation" }).click();
+  await switcher.getByRole("button", { name: "Kanban presentation" }).click();
   await expect(page).toHaveURL(/presentation=board/);
   await expect(list.locator("[data-record-board]")).toBeVisible();
   await expect(list.getByRole("table", { name: "Records" })).toHaveCount(0);

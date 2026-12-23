@@ -53,7 +53,7 @@ test("keeps the Deals Actions inventory in reference order and assigns later mod
   ]);
   expect(
     dealsListPageConfig.inventory?.actions.find((item) => item.id === "sheet")?.laterModule,
-  ).toBe("P3");
+  ).toBeUndefined();
   expect(
     dealsListPageConfig.inventory?.actions.find((item) => item.id === "tags")?.laterModule,
   ).toBeUndefined();

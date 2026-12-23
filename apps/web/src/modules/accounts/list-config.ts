@@ -84,7 +84,7 @@ export const accountsListPageConfig: ModuleListScreenConfig = {
       { id: "deduplicate", label: englishCrm("crm.list.deduplicateAccounts") },
       { id: "client-script", label: englishCrm("records.chrome.clientScript"), laterModule: "M11" },
       { id: "export", label: englishCrm("records.transfer.exportItem.Accounts") },
-      { id: "sheet", label: englishCrm("records.chrome.sheetView"), laterModule: "P3" },
+      { id: "sheet", label: englishCrm("records.chrome.sheetView") },
       {
         id: "print",
         label: englishCrm("records.chrome.printView"),

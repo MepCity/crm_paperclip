@@ -428,7 +428,7 @@ Save and New reset, the whole Edit Account form and the clone rule.
 | AL-02.10–AL-02.12 | Customization items in view menu: Dropdown toggle, New Custom View (M11), Manage Custom View (M11) | `view-tab-strip.test.tsx`. **AL-02.10: e2e "Accounts view menu: show custom views as Dropdown stays inert"** (item is inert; the strip never switches to a dropdown) |
 | AL-03, AL-64 | Filter toggle button, list refresh button | `accounts-list.spec.ts` |
 | AL-04 | Sort popover by Account Name and field dictionary labels | `accounts-list.spec.ts`, `list-config.test.ts` |
-| AL-05–AL-11 | Seven shared view type icons: List, Kanban, Sheet, Chart, Timeline, Two horizontal bars, Down chevron | Shared component tests. AL-06 – AL-11: drawn inert; only list presentation is active (interim rule) |
+| AL-05–AL-11 | Seven shared view type icons: List, Kanban, Sheet, Chart, Timeline, Two horizontal bars, Down chevron | Shared component tests. AL-06 – AL-10 open their presentation; AL-11 stays inert (contents unknown) |
 | AL-12, AL-13 | Create Account primary button; attached arrow dropdown (M6, inert) | `accounts-list.spec.ts` |
 | AL-14.1–AL-14.10 | 10 Actions menu items in reference order; Mass Update and Deduplicate Accounts dialogs open from Actions | `accounts-list.spec.ts`. Drafts opens the drafts page, Print View its submenu; same as Contacts |
 | AL-15, AL-16, AL-20–AL-25 | System defined filter rows including Locked, Record Action, Related Records Action, Touched Records, Untouched Records, and Cadences (P3); no Activities/Campaigns/Latest Email Status (L-17–L-19 absent) | `list-filters.test.ts`, `accounts-list.spec.ts`. AL-20 – AL-24: rows drawn disabled; open filter behaviour not observed (same as Contacts) |
@@ -605,7 +605,7 @@ Inventory is DP-05, DP-06, DP-70–DP-81, DD-L01–DD-L03.
 | Board drag & drop | Dragging card updates Stage. Moving into Closed Won / Closed Lost opens Verify Details dialog (`StageChangeDialog`: Amount, Closing Date, Stage, Reason for Loss for Lost). Save writes, Cancel rolls back. Service error rolls back card and shows danger toast | `deals-board.spec.ts`, `deals-board.tsx` |
 
 Interim rules:
-- Filter panel, views, and sort apply to board cards. Pagination, row selection, and selection bar are omitted in board presentation.
+- Filter panel, views, and sort apply to board cards. Columns load their cards page by page; ticked cards bring up the selection bar.
 - Column footer Create Deal sets session prefill and opens `/tab/Deals/create` with preselected Stage.
 - Dragging cards between open stages calls `update("Deals", id, { Stage })` immediately. Dragging into terminal stages (Closed Won, Closed Lost, Closed Lost to Competition) opens the Verify Details dialog.
 
@@ -661,7 +661,7 @@ Closing QA: MEP-453 (Deals form, record detail, stage transitions, earlier modul
 
 **Interim rules**
 
-- Stage board is the default presentation (`defaultPresentation: "board"`); view switcher toggles between board and table presentation.
+- Stage board is the default presentation (`defaultPresentation: "board"`); the view switcher offers all six presentations.
 - Stage board drag-and-drop between open stages updates Stage immediately; dragging into terminal stages (Closed Won, Closed Lost, Closed Lost to Competition) opens the Verify Details dialog.
 - Verify Details dialog on record detail and board verifies Amount, Closing Date, Stage, and Reason for Loss (for Closed Lost / Lost to Competition) with home currency symbol (`TL`).
 - Column footer `+ Create Deal` button on board sets session prefill (`writeRecordCreatePrefill`) and navigates to the create form with preselected Stage.
@@ -696,7 +696,7 @@ Inventory is SH-20, TL-01 – TL-66, TL-02.1 – TL-02.20, TL-14.1 – TL-14.6.
 | --- | --- | --- |
 | Shell entry | SH-19, SH-20 (Tasks is the first entry of the Activities group) | `tasks-list.spec.ts`, `definition.test.ts` |
 | View strip and menu | TL-01, TL-02, TL-02.1 – TL-02.20 (Search filters rows by name; interim) | `tasks-list.spec.ts`, `view-tab-strip.test.tsx` |
-| Toolbar | TL-03 – TL-13, TL-65 (no Sheet tile; Kanban and Timeline tiles inert; Import Tasks is now live) | `tasks-list.spec.ts`, `list-config.test.ts` |
+| Toolbar | TL-03 – TL-13, TL-65 (no Sheet tile; Import Tasks is now live) | `tasks-list.spec.ts`, `list-config.test.ts` |
 | Actions | TL-14, TL-14.1 – TL-14.6 (Export Tasks now opens the export dialog) | `tasks-list.spec.ts`, `list-config.test.ts` |
 | Filter panel | TL-15 – TL-26, TL-53 – TL-61, TL-66 (no Activities, Latest Email Status, Cadences, related-modules group) | `tasks-list.spec.ts`, `list-filters.test.ts` |
 | Table and footer | TL-33 – TL-42, TL-62 – TL-64, TL-48 – TL-51 (TL-33 `laterModule` M11) | `tasks-list.spec.ts` |
@@ -1089,7 +1089,7 @@ Closing QA 1/2 inventory result (MEP-852):
 | CL-02.6 | Defect | The dropdown choice closes without changing the view strip. The menu is also narrow enough to wrap its label to two lines, while `m7-list-views` shows one line. |
 | CL-02.7–CL-02.8 | Pass | M11 entries remain inert. |
 | CL-03–CL-05, CL-12, CL-15–CL-16, CL-21–CL-29, CL-31, CL-33–CL-40 | Pass for visible inventory and sampled behavior | Create route, sort, filter panel, Campaign Name/Status filters, alphabet, columns, empty text and total use the shared list flow. The reference has no populated Campaigns row. CL-32 is correctly inert as M11. |
-| CL-06–CL-11 | Defect | Five alternate presentation tiles and the overflow arrow are disabled; activation leaves the list unchanged despite their M7 inventory assignment. |
+| CL-06–CL-11 | Pass for CL-06–CL-10 | The five alternate presentations open; the overflow arrow (CL-11) stays disabled because its contents are unknown. |
 | CL-13 | Defect | The Create Campaign split arrow carries an inert M6 marker. Its reference menu contents were blocked by the capture guard, so only the M7 functionality threshold can be assessed. |
 | CL-14.1–CL-14.3, CL-14.5 | Pass for menu inventory and sampled behavior | Actions rows appear in reference order; the shared mass-update selection dialog and Drafts route are wired. |
 | CL-14.4, CL-14.7 | Pass | Manage Tags and Export Campaigns work. |
@@ -1194,8 +1194,8 @@ upper detail and earlier-module links were exercised in the local app at the
 reference capture's 1470×835 CSS viewport and 2× screenshot scale. The list
 and view/Actions menus were compared with `m7-list-base`, `m7-list-views` and
 `m7-list-actions`; the empty Leads/Contacts cards were compared with their CX
-captures. The gate is **not clean**: the CL-02.6 menu, CL-06–CL-11 presentations,
-CL-13 split arrow, CL-14.4/CL-14.7/CL-14.9 Actions entries, CL-17–CL-20 and
+captures. The gate is **not clean**: the CL-02.6 menu, CL-13 split
+arrow, CL-14.4/CL-14.7/CL-14.9 Actions entries, CL-17–CL-20 and
 CL-30 filters, populated selection-strip M6 controls, and both empty-card text
 positions need correction or a CTO gate decision. No correction task was opened
 from this QA slice. The Campaigns detail and CX-200–CX-205 picker/member behavior

@@ -22,7 +22,8 @@ export interface KanbanManageDialogProps {
   views: readonly KanbanView[];
   /** Label of a Categorize By field API name. */
   fieldLabel(apiName: string): string;
-  onCreate(): void;
+  /** Omitted for people who may not create views. */
+  onCreate?(): void;
   onClose(): void;
 }
 
@@ -50,9 +51,11 @@ function ManageContent({ views, fieldLabel, onCreate, onClose }: KanbanManageDia
             {t("records.kanban.manage")}
           </h2>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" onPress={onCreate}>
-              {t("records.kanban.create")}
-            </Button>
+            {onCreate ? (
+              <Button variant="secondary" onPress={onCreate}>
+                {t("records.kanban.create")}
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               aria-label={t("common.customViews.closeModal")}

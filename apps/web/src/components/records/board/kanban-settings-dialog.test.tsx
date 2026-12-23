@@ -72,6 +72,13 @@ it("fills controls, filters available fields and transfers fields in order", asy
   });
   expect(options.initial.name).toBe("STAGEVIEW");
 });
+it("lists the available fields by label", () => {
+  render(<KanbanSettingsDialog {...props({ initial: { ...props().initial, fields: [] } })} />);
+  const names = within(screen.getByRole("list", { name: "Available" }))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent?.trim());
+  expect(names).toEqual(["Amount", "Description", "Stage"]);
+});
 it("shows client and server field errors and a retryable unexpected error", async () => {
   const options = props({
     onSave: vi

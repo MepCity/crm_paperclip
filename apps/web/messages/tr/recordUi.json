@@ -244,12 +244,11 @@
   },
   "viewTypes": {
     "list": "Liste görünümü",
-    "split": "Bölünmüş görünüm",
-    "grid": "Izgara görünümü",
+    "kanban": "Kanban görünümü",
+    "sheet": "Çalışma sayfası görünümü",
     "chart": "Grafik görünümü",
-    "connected": "Bağlantılı görünüm",
-    "cards": "Kart görünümü",
-    "board": "Pano görünümü",
+    "timeline": "Zaman çizelgesi görünümü",
+    "split": "Bölünmüş görünüm",
     "more": "Diğer görünümler"
   },
   "list": {

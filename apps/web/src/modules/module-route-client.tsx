@@ -1,9 +1,9 @@
 "use client";
 
+import type { WorkCalendar } from "@crm/core";
 import type { FieldValue } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { DedupConflictRoute } from "@/components/records/deduplicate/dedup-conflict-route";
-import { RecordDetailScreen } from "@/components/records/detail/record-detail-screen";
 import { DraftsPage } from "@/components/records/drafts/drafts-page";
 import { MergeDuplicatesScreen } from "@/components/records/merge/merge-duplicates-screen";
 import { ListPrintScreen } from "@/components/records/print/list-print-screen";
@@ -12,17 +12,12 @@ import { SubmissionsPage } from "@/components/records/submissions/submissions-pa
 import { ManageTagsClient } from "@/components/records/tags/manage-tags-client";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { usePermissions } from "@/lib/access";
-import {
-  moduleListDefaultPath,
-  moduleRecordClonePath,
-  moduleRecordEditPath,
-  moduleRecordMergePath,
-  moduleRecordPath,
-} from "@/lib/crm-paths";
+import { moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
 import { ConvertedLeadGate } from "./leads/converted-lead-gate";
 import { LeadConvertScreen } from "./leads/lead-convert-screen";
 import { ModuleFormClient } from "./module-form-client";
 import { ModuleListClient } from "./module-list-client";
+import { ModuleRecordDetail } from "./module-record-detail";
 import { resolveModuleScreen } from "./registry";
 
 export type ModuleRouteKind =
@@ -68,6 +63,8 @@ interface ModuleRouteProps {
   currentUserId: string;
   orgName?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
+  /** Given to the list, whose timeline can leave the days off out. */
+  workCalendar?: WorkCalendar;
 }
 
 export function ModuleRouteClient(props: ModuleRouteProps) {
@@ -95,6 +92,7 @@ function ModuleRoute({
   currentUserId,
   orgName = "",
   createPrefill,
+  workCalendar,
 }: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
   if (!definition) throw new Error("Unknown module screen.");
@@ -140,6 +138,7 @@ function ModuleRoute({
         orgSlug={orgSlug}
         viewId={viewId}
         currentUserId={currentUserId}
+        workCalendar={workCalendar}
       />
     );
   if (kind === "print-list")
@@ -171,29 +170,8 @@ function ModuleRoute({
       />
     );
   }
-  if (kind === "detail" && recordId) {
-    const paths = {
-      defaultList: moduleListDefaultPath,
-      record: moduleRecordPath,
-      edit: moduleRecordEditPath,
-      clone: moduleRecordClonePath,
-      merge: moduleRecordMergePath,
-    };
-    const DetailScreen = definition.detail.Screen;
-    if (DetailScreen) {
-      return (
-        <DetailScreen orgSlug={orgSlug} recordId={recordId} paths={paths} definition={definition} />
-      );
-    }
-    return (
-      <RecordDetailScreen
-        definition={definition}
-        orgSlug={orgSlug}
-        recordId={recordId}
-        paths={paths}
-      />
-    );
-  }
+  if (kind === "detail" && recordId)
+    return <ModuleRecordDetail definition={definition} orgSlug={orgSlug} recordId={recordId} />;
   return (
     <ModuleFormClient
       definition={definition}

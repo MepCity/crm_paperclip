@@ -15,12 +15,13 @@ import {
 import { SplitButton, type SplitButtonProps } from "@/components/ui/split-button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
+import type { ListPresentation } from "../presentations/presentation";
 import { SortPopover, type SortPopoverProps } from "./sort-popover";
 import { ViewTypeSwitcher } from "./view-type-switcher";
 
 export interface ListToolbarProps {
-  presentation?: "table" | "board";
-  onPresentationChange?: (presentation: "table" | "board") => void;
+  presentation?: ListPresentation;
+  onPresentationChange?: (presentation: ListPresentation) => void;
   filterOpen: boolean;
   onFilterChange: (open: boolean) => void;
   /** Omitted: the refresh button is not drawn (stage board presentation). */
@@ -33,7 +34,10 @@ export interface ListToolbarProps {
   /** Profile has no create permission: the create control is not drawn. */
   hideCreate?: boolean;
   actions?: readonly MenuAction[];
-  viewTypeTileIds?: readonly string[];
+  /** Presentations of the module; omitted offers all of them. */
+  presentations?: readonly ListPresentation[];
+  /** A chart has no order of records. */
+  sortDisabled?: boolean;
   /** Measured Actions menu width in px; omitted keeps the shared width. */
   actionsMenuWidth?: number;
 }
@@ -51,7 +55,8 @@ export function ListToolbar({
   createControl,
   hideCreate,
   actions = [],
-  viewTypeTileIds,
+  presentations,
+  sortDisabled,
   actionsMenuWidth,
 }: ListToolbarProps) {
   const t = useUiTranslations();
@@ -76,12 +81,12 @@ export function ListToolbar({
           />
           {t("records.list.filter")}
         </Button>
-        <SortPopover fields={fields} sort={sort} onApply={onSortApply} />
+        <SortPopover fields={fields} sort={sort} onApply={onSortApply} isDisabled={sortDisabled} />
         <span className="ml-(--size-list-view-switcher-offset)">
           <ViewTypeSwitcher
             presentation={presentation}
             onPresentationChange={onPresentationChange}
-            tileIds={viewTypeTileIds}
+            offered={presentations}
           />
         </span>
         {onRefresh ? (

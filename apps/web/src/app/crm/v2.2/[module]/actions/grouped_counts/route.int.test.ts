@@ -46,6 +46,26 @@ describe("grouped counts endpoint and stage history reads", () => {
     });
     expect(await client.summarize("Deals", query)).toEqual(expected);
   });
+  it("groups dates by period with another function than a sum", async () => {
+    const query = {
+      viewId: "all-deals",
+      groupBy: "Closing_Date",
+      interval: "quarter" as const,
+      sum: "Amount",
+      aggregate: "max" as const,
+    };
+    const response = await POST(
+      request(
+        org,
+        "Deals",
+        "cvid=all-deals&group_by=Closing_Date&interval=quarter&sum=Amount&aggregate=max",
+      ),
+      { params: Promise.resolve({ module: "Deals" }) },
+    );
+    expect(await response.json()).toEqual({
+      groups: await getRecordService(org.ctx).summarize("Deals", query),
+    });
+  });
   it("reads history through the existing bulk endpoint with a deal filter", async () => {
     const records = getRecordService(org.ctx);
     const deal = await records.create("Deals", {
@@ -74,6 +94,8 @@ describe("grouped counts endpoint and stage history reads", () => {
       "cvid=all-deals&group_by=Amount",
       "cvid=all-deals&group_by=Unknown",
       "cvid=all-deals&group_by=Stage&sum=Deal_Name",
+      "cvid=all-deals&group_by=Closing_Date&interval=decade",
+      "cvid=all-deals&group_by=Stage&sum=Amount&aggregate=median",
     ]) {
       const response = await POST(request(org, "Deals", query), {
         params: Promise.resolve({ module: "Deals" }),

@@ -93,6 +93,14 @@ import {
 } from "../related-module-filters";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
+import {
+  canSummarizeAmount,
+  canSummarizeBy,
+  SUMMARY_AGGREGATES,
+  SUMMARY_INTERVALS,
+  summaryAmount,
+  summaryGroupKey,
+} from "../summary-groups";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
 import {
@@ -3237,39 +3245,53 @@ export function createFixtureRecordService(
     },
     async summarize(module, query) {
       assertWebformCanRead();
-      (await accessFor())?.assertCriteria(module, query.filters, undefined, query.groupBy);
+      const acc = await accessFor();
+      acc?.assertCriteria(module, query.filters, undefined, query.groupBy);
+      acc?.assertCriteria(module, undefined, undefined, query.sum);
       const metadata = bundleFor(module).metadata;
       const groupField = metadata.fields.find((field) => field.apiName === query.groupBy);
-      if (groupField?.dataType !== "picklist")
-        throw new ValidationError({ groupBy: ["Choose a known picklist field."] });
+      if (!groupField || !canSummarizeBy(groupField))
+        throw new ValidationError({ groupBy: ["Choose a known picklist, user or date field."] });
+      const interval = query.interval ?? "day";
+      if (!SUMMARY_INTERVALS.includes(interval))
+        throw new ValidationError({ interval: ["Choose a known period."] });
+      const aggregate = query.aggregate ?? "sum";
+      if (!SUMMARY_AGGREGATES.includes(aggregate))
+        throw new ValidationError({ aggregate: ["Choose a known function."] });
       const sumField = metadata.fields.find((field) => field.apiName === query.sum);
-      if (
-        query.sum !== undefined &&
-        (!sumField || !["currency", "integer", "double"].includes(sumField.dataType))
-      )
+      if (query.sum !== undefined && (!sumField || !canSummarizeAmount(sumField)))
         throw new ValidationError({ sum: ["Choose a known numeric field."] });
-      const rows = await matching(module, query);
-      const values: (string | null)[] = (groupField.picklist ?? []).map(
-        (option) => option.storedValue,
-      );
-      if (rows.some((row) => row.fields[query.groupBy] == null)) values.push(null);
-      return values.map((value) => {
-        const members = rows.filter((row) => (row.fields[query.groupBy] ?? null) === value);
+      const groups = new Map<string | null, RecordData[]>();
+      // Every option of a picklist is a group, also one no record has.
+      for (const option of groupField.dataType === "picklist" ? (groupField.picklist ?? []) : [])
+        groups.set(option.storedValue, []);
+      const fixed = groupField.dataType === "picklist";
+      const empty: RecordData[] = [];
+      for (const row of await matching(module, query)) {
+        const key = summaryGroupKey(groupField, row.fields[query.groupBy], interval, timeZone);
+        if (key === null) empty.push(row);
+        else if (groups.has(key)) groups.get(key)?.push(row);
+        else groups.set(key, [row]);
+      }
+      const ordered = [...groups];
+      if (!fixed) ordered.sort(([a], [b]) => (String(a) < String(b) ? -1 : 1));
+      if (empty.length) ordered.push([null, empty]);
+      return ordered.map(([value, members]) => {
+        const amount = !sumField
+          ? null
+          : summaryAmount(
+              members.flatMap((row) => {
+                const stored = row.fields[sumField.apiName];
+                if (stored === null || stored === undefined || stored === "") return [];
+                const number = Number(stored);
+                return [sumField.dataType === "currency" ? homeAmount(row.fields, number) : number];
+              }),
+              aggregate,
+            );
         return {
           value,
           count: members.length,
-          sum:
-            query.sum === undefined
-              ? null
-              : roundMoneyTwoDecimals(
-                  members.reduce((total, row) => {
-                    const value = Number(row.fields[query.sum as string] ?? 0);
-                    return (
-                      total +
-                      (sumField?.dataType === "currency" ? homeAmount(row.fields, value) : value)
-                    );
-                  }, 0),
-                ),
+          sum: amount === null ? null : roundMoneyTwoDecimals(amount),
         };
       });
     },
