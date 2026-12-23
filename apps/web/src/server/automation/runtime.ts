@@ -157,8 +157,9 @@ export function startAutomation(): Runtime {
     pollMs: POLL_MS,
     drainMs: 5_000,
     handlers: new HandlerRegistry(jobHandlers()),
-    onEvent: (event) => {
-      if (event !== "ownership_lost") console.error(`automation: ${event}`);
+    onEvent: (event, detail) => {
+      if (event !== "ownership_lost")
+        console.error(`automation: ${event}${detail ? ` ${detail}` : ""}`);
     },
   });
   worker.start();

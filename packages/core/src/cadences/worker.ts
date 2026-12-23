@@ -898,10 +898,7 @@ export function createCadenceStepHandler(deps: CadenceWorkerDeps) {
         }
       } catch (err) {
         if (err instanceof JobExecutionError) throw err;
-        throw new JobExecutionError({
-          code: "transient",
-          retryable: true,
-        });
+        throw new JobExecutionError({ code: "transient", retryable: true }, err);
       }
     },
   };
