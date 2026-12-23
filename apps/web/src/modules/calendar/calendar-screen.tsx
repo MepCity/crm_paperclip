@@ -274,21 +274,6 @@ export function CalendarScreen({
     return t("modules.calendar.saveFailed", { reason });
   };
 
-  /**
-   * Whether later occurrences exist, or undefined when that is unknown: then nobody would be
-   * asked about them, so the change stops with a message.
-   */
-  async function laterOccurrences(item: CalendarItem): Promise<boolean | undefined> {
-    if (!item.recurring) return false;
-    try {
-      const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId);
-      return Boolean(series?.upcoming);
-    } catch {
-      setNotice({ tone: "error", text: t("records.series.unknownChange") });
-      return undefined;
-    }
-  }
-
   /** Saves a move after checking nobody changed the record since it was drawn. */
   async function saveMove(
     item: CalendarItem,
@@ -352,12 +337,15 @@ export function CalendarScreen({
             end:
               change.end ?? shiftWall(item.end, wallMinute(change.start) - wallMinute(item.start)),
           };
-    const later = await laterOccurrences(item);
-    if (later === undefined) return;
-    if (later) {
-      setMoved((current) => ({ ...current, [item.id]: displayed }));
-      setSeriesQuestion({ action: "edit", item, patch });
-      return;
+    if (item.recurring) {
+      const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId).catch(
+        () => null,
+      );
+      if (series?.upcoming) {
+        setMoved((current) => ({ ...current, [item.id]: displayed }));
+        setSeriesQuestion({ action: "edit", item, patch });
+        return;
+      }
     }
     await saveMove(item, patch, "this", displayed);
   }
@@ -381,8 +369,17 @@ export function CalendarScreen({
   }
   async function askDelete(item: CalendarItem) {
     setOpened(null);
-    const later = await laterOccurrences(item);
-    if (later === undefined) return;
+    let later = false;
+    if (item.recurring) {
+      try {
+        const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId);
+        later = Boolean(series?.upcoming);
+      } catch {
+        // Without the answer nobody would be asked whether the later occurrences go too.
+        setNotice({ tone: "error", text: t("records.series.unknownChange") });
+        return;
+      }
+    }
     if (later) setSeriesQuestion({ action: "delete", item });
     else setDeleting(item);
   }
