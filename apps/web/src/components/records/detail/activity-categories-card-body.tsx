@@ -32,6 +32,11 @@ const categoryDefinitions = [
   { kind: "task", label: english.metadata.modules.Tasks.plural, Icon: Icons.task },
   { kind: "meeting", label: english.metadata.modules.Meetings.plural, Icon: Icons.calendar },
   { kind: "call", label: english.metadata.modules.Calls.plural, Icon: Icons.phone },
+  {
+    kind: "appointment",
+    label: english.metadata.modules.Appointments__s.plural,
+    Icon: Icons.clock,
+  },
 ] as const;
 
 export function ActivityCategoriesCardBody({
@@ -41,10 +46,16 @@ export function ActivityCategoriesCardBody({
   const recordLabel = useRecordLabel();
   const prefix = variant === "open" ? "Open" : "Closed";
 
+  // Records nobody books appointments for keep the three columns they had.
+  const shown = categoryDefinitions.filter(
+    ({ kind }) =>
+      kind !== "appointment" || categories.some((item) => item.kind === kind && item.count > 0),
+  );
+
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard focusable
     <div className="activity-categories-card-body" tabIndex={0}>
-      {categoryDefinitions.map(({ kind, label, Icon }) => {
+      {shown.map(({ kind, label, Icon }) => {
         const category = categories.find((item) => item.kind === kind);
         const count = category?.count ?? 0;
         const rows = category?.rows ?? [];

@@ -20,6 +20,8 @@ Scope: every server-side entry point that reads or writes CRM data, and the guar
 
 **Server actions / RSC.** `requireOrgContext(orgSlug)` / `requireUser()` from `apps/web/src/lib/session.ts` (cached per request; redirects to sign-in, `notFound()` for non-members).
 
+**`apps/web/src/proxy.ts`** guards nothing. For `/crm/…` pages it overwrites the request header `x-crm-requested-path` with the opened address, so that the redirect to sign-in can return there; `safeNextPath` and the organization in the path check it again.
+
 **Tenancy context (ADR 0012).** `withOrg(ctx, work)` (`packages/core/src/tenancy/index.ts:110`) opens a transaction and runs `select set_config('app.org_id', ctx.orgId, true)`; RLS policy `tenant_isolation` uses `public.current_org_id()` (`packages/db/migrations/0004_tenant_context_foundation.sql`) for runtime role `crm_app`. RLS tables today: `report_definitions`, `assignment_shells`, `organization_email_addresses` (migration 0006) and the six `chat_*` tables (0007). **CRM record data is not in the database**: `getRecordService(ctx)` (`apps/web/src/lib/records.ts:16`) returns `createFixtureRecordService` (`packages/core/src/records/fixture/index.ts:186`), an in-memory, per-organisation fixture. So record isolation relies on the service instance being created from `ctx`, not on RLS. Documents, mail, calendar, automation, customization and jobs are also in-memory services (`apps/web/src/server/*`, `packages/core/src/{automation,customization,jobs}/memory.ts`).
 
 **Worker.** `apps/worker/src/main.ts` registers mail send/sync handlers on an `InMemoryJobQueue`; each handler has `isCurrent(context)` (re-check tenant/connection/authorization, `apps/worker/src/worker.ts`) and jobs carry `organizationId`. No user identity/permission is carried by a job.
@@ -31,7 +33,7 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 ### 2.1 Auth / platform (4 route handlers)
 | Entry point | Op | Guard | Core call |
 |---|---|---|---|
-| `apps/web/src/app/api/auth/[...all]/route.ts` GET, POST | sign-in/up, session | none (this *is* auth); origin check on non-GET | `handleAuthRequest` |
+| `apps/web/src/app/api/auth/[...all]/route.ts` GET, POST | sign-in/up, session, password reset | none (this *is* auth); origin check on non-GET; attempts limited; no answer tells whether an account exists | `handleAuthRequest` |
 | `apps/web/src/app/api/health/route.ts` GET | health | none | `checkHealth` |
 | `apps/web/src/app/api/personal-settings/language/route.ts` GET, PUT | personal setting | session only (no org) | `persistLanguage` |
 | `apps/web/src/app/crm/v9/users/route.ts` GET | list members (user lookup) | S | `listMembers` |
@@ -113,6 +115,7 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 ### 2.10 Server actions (RSC, `"use server"`) — 14 exported actions + 2 inline
 | Symbol | Op | Guard |
 |---|---|---|
+| `apps/web/src/components/auth/language-action.ts` `chooseLanguageAction` | language cookie of signed-out pages | none; accepts only the two languages and reads or writes no account |
 | `apps/web/src/app/orgs/new/actions.ts` `createOrganizationAction` | create org | session only |
 | `apps/web/src/app/invite/[token]/actions.ts` `acceptInvitationAction` | accept invitation | session only + token |
 | `.../settings/members/actions.ts` `changeMemberRoleAction`, `removeMemberAction`, `createInvitationAction`, `revokeInvitationAction` | member admin | S + **A** (core) |

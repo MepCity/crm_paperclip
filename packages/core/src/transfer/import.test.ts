@@ -572,7 +572,7 @@ describe("validateMapping", () => {
       mapping: [{ column: 0, field: "Account_Name" }],
     });
     expect(validateMapping(accountMeta, "Accounts", defaultUpload, accountSettings)).toBe(
-      defaultMatch.Accounts,
+      defaultMatch("Accounts"),
     );
   });
 });
@@ -762,6 +762,75 @@ describe("importRows", () => {
     const matchField = validateMapping(metadata, "Price_Books", upload, settings);
     await importRows(ctx, records, deps, upload, settings, metadata, matchField, job);
     expect(job.counts).toEqual({ created: 1, updated: 0, skipped: 0, errors: 0 });
+  });
+
+  it("imports services and past appointments, and reports what cannot be booked", async () => {
+    const run = async (
+      module: "Services__s" | "Appointments__s",
+      fields: string[],
+      rows: string[][],
+    ) => {
+      const metadata = await records.getModule(module);
+      const upload: Upload = {
+        id: `u-${module}`,
+        userId: ctx.userId,
+        module,
+        fileName: "file.csv",
+        charset: "UTF-8",
+        headers: fields,
+        rows,
+        at: 0,
+      };
+      const settings: ImportSettings = {
+        mode: "add",
+        ignoreEmptyOnUpdate: false,
+        mapping: fields.map((field, column) => ({ column, field })),
+        defaults: [],
+      };
+      const job: ImportJob = {
+        id: `j-${module}`,
+        module,
+        fileName: "file.csv",
+        createdBy: { id: ctx.userId, name: "Example User" },
+        createdAt: "2026-01-01T00:00:00.000Z",
+        status: "completed",
+        counts: { created: 0, updated: 0, skipped: 0, errors: 0 },
+        undoable: false,
+        rows: [],
+      };
+      const matchField = validateMapping(metadata, module, upload, settings);
+      await importRows(ctx, records, deps, upload, settings, metadata, matchField, job);
+      return job.counts;
+    };
+    const contact = await records.create("Contacts", { Last_Name: "Booked Client" });
+    expect(
+      await run(
+        "Services__s",
+        ["Service_Name", "Duration", "Members", "Price"],
+        [
+          ["Imported service", "45", ctx.userId, "250"],
+          ["Nobody provides this", "45", "stranger", "250"],
+        ],
+      ),
+    ).toEqual({ created: 1, updated: 0, skipped: 0, errors: 1 });
+    const row = (name: string, start: string, status: string) => [
+      name,
+      contact.id,
+      "Imported service",
+      start,
+      status,
+    ];
+    expect(
+      await run(
+        "Appointments__s",
+        ["Appointment_Name", "Appointment_For", "Service_Name", "Appointment_Start_Time", "Status"],
+        [
+          row("Done", "2026-01-14T09:00:00Z", "Completed"),
+          row("Same time", "2026-01-15T09:00:00Z", "Scheduled"),
+          row("Same time again", "2026-01-15T09:00:00Z", "Scheduled"),
+        ],
+      ),
+    ).toEqual({ created: 2, updated: 0, skipped: 0, errors: 1 });
   });
 
   it("updates a Product by matching Product_Name", async () => {

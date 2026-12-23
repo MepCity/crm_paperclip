@@ -79,7 +79,7 @@ the module's research found, assigned to the module that delivers it.
 | M13 | Reports and analytics |
 | M14 | Home dashboard and work queue |
 | M15 | Visits and social |
-| P2 | Phase 2 (products, price books, quotes, orders, invoices, vendors, forecasts) |
+| P2 | Phase 2 (products, price books, quotes, orders, invoices, vendors, services, appointments, forecasts) |
 | P3 | Phase 3 (cadences, approval queue and every remaining area) |
 | — | Not in the module order yet; see "Rows without a module" |
 
@@ -329,7 +329,7 @@ landed after the MEP-355 walk and were verified in their own QA.
 - **Merge:** no note, attachment, or activity transfer and no email notification
   (each belongs to its module).
 - **Approve Contacts:** not observed in reference captures; opens the web form submissions
-  waiting for approval (ADR 0019 §3.7.1), as for Leads and Cases. Drafts opens the empty drafts page (nothing creates e-mail drafts yet). Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
+  waiting for approval (ADR 0019 §3.7.1), as for Leads and Cases. Drafts lists the user's half-filled wizards (P2-WZ-07). Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
 - **Shell:** only Home, Leads, Contacts, and Accounts; other tabs arrive with
   their modules.
 - **Database adapter** is not wired (ADR 0002 measurement pending); Contacts runs on
@@ -644,7 +644,7 @@ Closing QA: MEP-453 (Deals form, record detail, stage transitions, earlier modul
 - **Expected Revenue on form (DF-21):** read-only without a live client preview; the server computes `Amount × Probability / 100`, rounded to two decimals, after stage probability defaults, and returns the value after saving. Blank Amount yields `null`. This is an interim CTO rule because the exported metadata provides no formula. Seed, create, update, mass update and merge use the same Deals rule. CSV persistence is not implemented yet. Per Platform Lead decision MEP-673, client-supplied Expected_Revenue is rejected by shared read-only validation and stored values remain unchanged. Open gate question: this retains existing validation rather than the CTO wording requesting silent ignoring; confirm this interim difference at the module gate. Blank Probability follows existing stage-default rules; revenue uses the stored Probability.
 - **Amount information icon (DF-17):** drawn without a handler (unopened in reference capture).
 - **Advanced search stage chip (S-42):** chip renders stage label for display only; no interactive filtering.
-- **Kanban configuration and multi-pipeline:** Kanban settings window (DP-90–DP-93, DP-103), Manage Kanban Views window (DP-95, DP-111, DP-112) and the create-mode Share this with choice (DP-110) are done; Stage is the only Categorize By option and Mono Color the only Header Style (DP-94 pending). Gaps: Manage Kanban Views has no reordering or deleting (movements not observed), Selected users is drawn disabled (user picker not observed), and the multi-pipeline selector (DP-96) and pipeline management remain out of scope for Module 4.
+- **Kanban configuration and multi-pipeline:** Kanban settings window (DP-90–DP-93, DP-103), Manage Kanban Views window (DP-95, DP-111, DP-112) and the create-mode Share this with choice (DP-110) are done; Stage is the only Categorize By option and Mono Color the only Header Style (DP-94 pending). Gaps: Manage Kanban Views has no reordering or deleting (movements not observed), Selected users is drawn disabled (user picker not observed), and the multi-pipeline selector (DP-96) and pipeline management came later (M11-PL-01, M11-PL-03).
 - **Timeline history:** rows covered by the deals detail e2e "Timeline History shows a row after an inline edit" (MEP-1027).
 - **Lead conversion choices:** notes and files move to the contact; open and closed activities keep the
   contact and gain the deal, or the account without one; campaign memberships and email links move to
@@ -1606,7 +1606,7 @@ reference CRM (MEP-1353).
 | # | Surface | Closing QA result | Verification |
 | --- | --- | --- | --- |
 | M11-MF-01 | Tab strip: Modules, Web Tabs, Global Sets, Deal Management; Modules selected | Done | `m11r1-modules-base` MF-36–39; MEP-1349 |
-| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert | MF-40–42; MEP-1352 item 4 |
+| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert. Create New Module makes an organization module (ADR 0025); Team Modules are shown and disabled | MF-40–42; MEP-1352 item 4 |
 | M11-MF-03 | Table columns: Displayed In Tabs As, Module Name, Teamspace, Shared To, Last Modified, Status | Done | MF-43–73 |
 | M11-MF-04 | Module rows, including Workqueue between Home and Leads, with `1 Teamspaces` and a green status switch | Done. Workqueue was missing at closing QA and was added in MEP-1352 | MEP-1352 item 1 |
 | M11-MF-05 | Green status switch; information icon only beside the Leads and Contacts switches | Done. The icon was absent at closing QA | MEP-1352 item 2 |
@@ -1616,6 +1616,10 @@ reference CRM (MEP-1353).
 | M11-MF-09 | Validation Rules tab: explanation, Create New Validation Rule, columns Field Name, Validate Using, Executes On, Last Modified and Status, "No Rules Configured." | Done. The reference's rule editor was not observed; ours is one window with field, conditions, message and occasion | `validation-rules-screen.test.tsx`; `packages/core/src/customization/validation-rules.test.ts` |
 | M11-MF-10 | Layout Rules tab: explanation, New Layout Rule, columns Name, Primary Field, Last Modified and Status, "No Rules Configured."; Show Fields, Show Sections and Set Mandatory Fields; the "Mandatory fields form" window | Done. The rule editor of the reference was not observed; behaviour follows its public documentation | `layout-rules-screen.test.tsx`, `layout-rules-form.test.tsx`; `packages/core/src/customization/layout-rules.test.ts` |
 | M11-MF-11 | Security Control entries Audit Log and Login History; the pages themselves were not seen | Built from the names. Audit Log lists changes of settings (stored in `audit_log`, append-only) and, for the Administrator profile, changes of records (from the record history), newest first, with entity, action, user and period filters. Login History lists sign-ins of members with address, browser and result. Both need User Management. Guesses: columns, filters, permission, unlimited retention, failed sign-ins listed | `packages/core/src/audit-log`, `audit-log.int.test.ts`, `settings-security.test.tsx` |
+| M11-MF-12 | Map Dependency Fields tab: explanation, layout, Create Map Dependency, columns Parent Field, Child Field and Last Modified; the mapping grid with search, preview and the wide selector | Done. Forms offer only the mapped values and empty a value that no longer fits; the server refuses the rest. The delete confirmation and the mass update of a value that does not fit (the whole update is refused) were not observed | `map-dependency-screen.test.tsx`, `dependent-fields-form.test.tsx`; `packages/core/src/customization/field-dependencies.test.ts` |
+| M11-PL-01 | Pipelines settings page: empty state with three cards, Create Pipeline (name, layout, stages, default), order, edit, delete with a new stage for every stage in use | Done. The list and the delete window were not seen in the reference; order is changed with buttons | `pipelines-screen.test.tsx`, `pipeline-service.test.ts` |
+| M11-PL-02 | Stage-Probability Mapping: stage name, probability, record category, forecast category; add, rename, order, remove | Done. What a new probability does to stored deals is not documented: deals that follow their stage change, others stay | `pipelines-screen.test.tsx`, `pipeline-service.test.ts`, `service.int.test.ts` |
+| M11-PL-03 | Pipeline on deals: form, stage bar, board, conversion, blueprint | Done | `deals-board-conditions.test.tsx`, `deals-stage-utils.test.ts`, `deal-start.test.ts`, `setup.test.ts` |
 
 ### Company details and currencies
 
@@ -1892,3 +1896,19 @@ follows its public documentation. Rows marked "guess" were neither seen nor docu
 | P2-FC-06 | A member sees only their part of the hierarchy, a shared role included | Done | `service.int.test.ts` |
 | P2-FC-07 | An ended period keeps numbers, targets, hierarchy and deals | Done, within a minute of the end and at the latest when it is read | `service.int.test.ts` |
 | P2-FC-08 | Changing the model deletes open and archives completed forecasts; changing the days of the fiscal year deletes all | Done, each after a warning with the count | `service.int.test.ts`, `fiscal-year-screen.test.tsx` |
+
+## Phase 2 — Wizards
+
+Behaviour that was neither seen nor documented is marked "guess".
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-WZ-01 | Settings › Wizards: introduction, list with search, module and status filters, create dialog (blank, or made from all or chosen sections of the layout) | Done; every module has its one standard layout. Activity modules have no wizards (guess) | `modules/wizards/wizard-list.test.tsx` |
+| P2-WZ-02 | Canvas: screens as boxes, one line to the next screen, by mouse or keyboard; a first-visit guide | Done; the way is one line without branches (guess) | `wizard-builder.test.tsx`, `draft.test.ts` |
+| P2-WZ-03 | Screen: sections, one or two columns, fields once per wizard, at most 5 texts, step heading, tab order | Done. Record image, widget, query and custom button are shown but off | `packages/core/src/wizards/wizards.test.ts` |
+| P2-WZ-04 | Checks before saving: start, unreachable or circular screens, dead ends, a save button, mandatory fields asked before every save, vanished fields, unique name | Done | `wizards.test.ts`, `server/wizards.int.test.ts` |
+| P2-WZ-05 | Conditional rules: show fields, sections and texts, make mandatory, set a value, lock except for profiles; for create, edit or both | Done; a set value replaces the typed one while the condition holds (guess) | `wizards.test.ts`, `wizard-form.test.tsx` |
+| P2-WZ-06 | Buttons: link or save, visibility by profile and condition, shape and color, summary, message with field values | Done. E-mail and webhook follow a save through the workflow engine; actions on link buttons and custom actions are shown but off | `wizard-form.test.tsx`, `server/wizards.int.test.ts` |
+| P2-WZ-07 | Using it: choice beside the form title for create and edit, steps, back without loss, drafts under Actions › Drafts | Done. A draft belongs to one person, at most 100 each (guess); switching off or deleting a wizard deletes its drafts after a warning (guess) | `wizard-form.test.tsx`, `server/wizards.int.test.ts` |
+| P2-WZ-08 | Saving goes through the record service like the standard form; the server recomputes the rules and accepts only what the way to the button asks; one save per form | Done | `server/wizards.int.test.ts` |
+| P2-WZ-09 | Access per profile, default per profile for new records, copy (starts switched off), switch off, delete | Done; the defaults are a tab of the list (guess) | `wizard-list.test.tsx`, `server/wizards.int.test.ts` |

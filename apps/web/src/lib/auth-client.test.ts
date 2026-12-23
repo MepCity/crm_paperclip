@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { signIn, signOut, signUp } from "./auth-client";
+import { resetPassword, signIn, signOut, signUp } from "./auth-client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,11 +19,6 @@ describe("auth client", () => {
     ["PASSWORD_TOO_SHORT", "password", "Password must be at least 10 characters."],
     ["PASSWORD_TOO_LONG", "password", "Password must be at most 128 characters."],
     ["INVALID_EMAIL", "email", "Enter a valid email address."],
-    [
-      "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
-      "email",
-      "An account with this email already exists.",
-    ],
   ])("maps %s to a user-facing %s error", async (code, field, message) => {
     vi.stubGlobal(
       "fetch",
@@ -91,6 +86,41 @@ describe("auth client", () => {
     const wrong = await signIn(input);
     expect(unknown).toEqual(wrong);
     expect(wrong).toEqual({ ok: false, message: "Invalid email or password." });
+  });
+
+  it("words a refused sign-up without telling whether the account exists", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ code: "SIGN_UP_REFUSED" }, { status: 403 })),
+    );
+    const result = await signUp({ name: "Test", email: "a@b.test", password: "long-password" });
+    expect(result).toEqual({
+      ok: false,
+      message:
+        "An account could not be created with this email. Sign in if you already have one, or ask your administrator for an invitation.",
+    });
+  });
+
+  it("asks for patience on every kind of too many attempts", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ message: "Too many" }, { status: 429 })),
+    );
+    expect(await signIn({ email: "a@b.test", password: "x" })).toEqual({
+      ok: false,
+      message: "Too many attempts. Wait a few minutes and try again.",
+    });
+  });
+
+  it("marks a reset link that no longer works", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ code: "INVALID_TOKEN" }, { status: 400 })),
+    );
+    expect(await resetPassword({ token: "t", newPassword: "long-password" })).toMatchObject({
+      ok: false,
+      linkInvalid: true,
+    });
   });
 
   it("turns network failure into a result", async () => {

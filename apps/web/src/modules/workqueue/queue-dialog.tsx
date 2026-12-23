@@ -17,7 +17,8 @@ import { useModule, useUsers, useViews } from "@/lib/api/client/hooks";
 import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
-import { getModuleScreens, resolveModuleScreenByApiName } from "@/modules/registry";
+import { useModuleScreens } from "@/lib/made-modules-context";
+import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { QueueWindow, SaveButtons, useSaving } from "./queue-window";
 
 /** Makes or changes one queue: its name, its module and the list view it shows. */
@@ -50,7 +51,7 @@ export function QueueDialog({
   const metadata = useModule(module || "Leads");
   const users = useUsers();
 
-  const modules = getModuleScreens()
+  const modules = useModuleScreens()
     .filter((screen) => permissions?.modules[screen.apiName]?.view !== false)
     .map((screen) => ({
       id: screen.apiName,

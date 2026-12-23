@@ -31,8 +31,8 @@ measured teamspace offsets preserved when a section becomes available.
 
 ## Create Records menu
 
-`create-records.tsx` is the top-bar `+` control and its panel. Rows come only from
-`createRecordsNav` in `nav.ts`; a module joins by adding one `{ id, label, path }` row, and the
+`create-records.tsx` is the top-bar `+` control and its panel. Rows come from
+`createRecordsNav` in `nav.ts` and the modules the organization made; a module joins by adding one `{ id, label, path }` row, and the
 component holds no module name. Rows carry no icon on purpose: the spec measures the same 7 × 7 px
 plus glyph on every module row, so the glyph is drawn by the component, not stored per entry.
 `Lead` is the only Module 1 row and points at `/crm/<org>/tab/Leads/create`; that page arrives with

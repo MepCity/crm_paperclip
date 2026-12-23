@@ -14,6 +14,7 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   conversion_mapping: "modules_fields",
   validation_rules: "validation_rules",
   layout_rules: "layout_rules",
+  map_dependency: "map_dependency",
   tags: "tags",
   email_templates: "email_templates",
   webforms: "webforms",
@@ -60,7 +61,16 @@ type Request = {
   query: Readonly<Record<string, string>>;
 };
 
-const NAME_KEYS = ["name", "label", "field_label", "display_label", "title", "email", "api_name"];
+const NAME_KEYS = [
+  "name",
+  "label",
+  "field_label",
+  "display_label",
+  "title",
+  "email",
+  "plural_label",
+  "api_name",
+];
 
 /** The first text under one of `keys`, nearest to the top of a JSON value. */
 function find(value: unknown, keys: readonly string[]): string | null {

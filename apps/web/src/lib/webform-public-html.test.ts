@@ -118,6 +118,47 @@ it("leaves out a deleted field and takes several options of a multi-select", () 
   expect(html).not.toContain("-- Seçin --");
 });
 
+it("sends the mapping of a list only when its parent is on the form", () => {
+  const options = (...values: string[]) =>
+    values.map((value) => ({ storedValue: value, displayValue: value }));
+  const mapped = (...asked: string[]) =>
+    renderWebformHtml({
+      language: "en",
+      publicKey: "key",
+      formName: "Form",
+      token: "tok",
+      fields: asked.map((name) => ({
+        fieldApiName: name,
+        label: name,
+        required: false,
+        hidden: false,
+      })),
+      eligibleFields: [
+        {
+          apiName: "Region",
+          label: "Region",
+          dataType: "picklist",
+          required: false,
+          picklistOptions: options("North", "</script>"),
+        },
+        {
+          apiName: "Town",
+          label: "Town",
+          dataType: "picklist",
+          required: false,
+          picklistOptions: options("Samsun", "Adana"),
+          dependsOn: { parent: "Region", values: { "</script>": ["Samsun"] } },
+        },
+      ],
+      numberFormat,
+    });
+  const html = mapped("Region", "Town");
+  expect(html).toContain('"child":"Town","parent":"Region"');
+  // The values of a mapping cannot end the script they are written into.
+  expect(html).toContain('{"\\u003c/script>":["Samsun"]}');
+  expect(mapped("Town")).not.toContain("mappings");
+});
+
 describe("result pages", () => {
   it("words the default thank-you text in the visitor's language", () => {
     expect(renderThankYouHtml("Thank you for your submission.", "tr")).toContain(

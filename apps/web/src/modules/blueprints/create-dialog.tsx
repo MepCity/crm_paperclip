@@ -2,12 +2,15 @@
 
 import { AUTOMATION_MODULES, type AutomationModule } from "@crm/core/automation/model";
 import { type CreateBlueprintInput, isProcessField } from "@crm/core/blueprints/model";
+import type { FieldDefinition } from "@crm/core/records";
+import { PIPELINE_FIELD } from "@crm/core/records/pipelines";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { ConditionEditor } from "@/modules/automation-rules/condition-editor";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { type ConditionDraft, conditionCriteria } from "@/modules/automation-rules/draft";
@@ -16,6 +19,8 @@ import { createBlueprint, loadModuleChoices } from "./actions";
 import { Problem } from "./controls";
 import type { BlueprintResult } from "./types";
 
+const isPipelineField = ({ apiName, custom }: FieldDefinition) =>
+  apiName === PIPELINE_FIELD && !custom;
 const ALL: ConditionDraft = { all: true, rows: [], pattern: "" };
 
 /** Name, module, layout, field and criteria of a new blueprint; the editor opens next. */
@@ -32,17 +37,24 @@ export function CreateDialog({
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(AUTOMATION_MODULES);
   const [choices, setChoices] = useState(first);
   const [module, setModule] = useState<AutomationModule>(first.module);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [field, setField] = useState("");
+  const [pipeline, setPipeline] = useState("");
   const [criteria, setCriteria] = useState(ALL);
   const [continuous, setContinuous] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BlueprintResult<unknown> | null>(null);
   const loaded = choices.module === module;
   const fields = loaded ? choices.fields.filter(isProcessField) : [];
+  // The stages of deals belong to a pipeline once there are any.
+  const pipelineField =
+    loaded && module === "Deals" ? choices.fields.find(isPipelineField) : undefined;
+  const byPipeline = field === "Stage" && pipelineField !== undefined;
+  const home = String(pipelineField?.defaultValue ?? "");
 
   const failed = (): BlueprintResult<never> => ({ ok: false, message: t("common.error") });
   async function chooseModule(next: AutomationModule) {
@@ -62,6 +74,7 @@ export function CreateDialog({
       description,
       module,
       field,
+      ...(byPipeline ? { pipeline: pipeline || home } : {}),
       criteria: conditionCriteria(criteria),
       continuous,
     } as CreateBlueprintInput).catch(failed);
@@ -108,7 +121,7 @@ export function CreateDialog({
           <Choice
             label={t("blueprints.module")}
             value={module}
-            options={AUTOMATION_MODULES.map((id) => ({ id, label: display.getModulePlural(id) }))}
+            options={modules.map((id) => ({ id, label: display.getModulePlural(id) }))}
             onChange={(next) => void chooseModule(next)}
           />
           <Choice
@@ -129,6 +142,17 @@ export function CreateDialog({
             ]}
             onChange={setField}
           />
+          {byPipeline ? (
+            <Choice
+              label={t("settings.pipelines.choose")}
+              value={pipeline || home}
+              options={(pipelineField.picklist ?? []).map(({ storedValue, displayValue }) => ({
+                id: storedValue,
+                label: displayValue,
+              }))}
+              onChange={setPipeline}
+            />
+          ) : null}
         </div>
         <p className="text-sm text-text-muted">{t("blueprints.fieldHint")}</p>
         {loaded ? (

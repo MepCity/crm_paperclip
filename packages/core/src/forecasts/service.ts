@@ -48,6 +48,7 @@ import {
   ownerFigures,
   REVENUE_FIELDS,
   type RevenueField,
+  STAGE_FORECAST,
   stageCategory,
   type TargetStatus,
   YEARS_AHEAD,
@@ -81,6 +82,8 @@ export interface ForecastSource {
   ): Promise<readonly RecordData[]>;
   /** Code of the home currency. */
   currency(ctx: OrgContext): Promise<string>;
+  /** Writes forecast categories to the stages, the only place that keeps them. */
+  setStageCategories(ctx: OrgContext, categories: Readonly<Record<string, string>>): Promise<void>;
 }
 
 /** The numbers and the hierarchy of a forecast at the moment its period was over. */
@@ -134,6 +137,13 @@ export interface ForecastDealPage {
   /** Columns a profile hides are left empty and named here. */
   hidden: string[];
 }
+
+/** Every category, the custom ones as if they had a name. */
+const EVERY_CATEGORY = { custom_1: "Custom 1", custom_2: "Custom 2" };
+const stageNames = (stages: ForecastSettingsInput["stages"]) =>
+  Object.fromEntries(
+    Object.entries(stages).map(([stage, category]) => [stage, STAGE_FORECAST[category]]),
+  );
 
 const denied = () => new ForbiddenError(undefined, "permission_denied");
 const missing = () => new NotFoundError();
@@ -359,7 +369,7 @@ export function createForecastService({
   async function count(
     ctx: OrgContext,
     rows: readonly Row[],
-    settings: Pick<ForecastSettingsInput, "categories" | "stages">,
+    settings: Pick<ForecastSettingsInput, "categories">,
     calendar: { timeZone: string; fiscalYear: FiscalYearSettings },
   ): Promise<Map<string, ForecastDeal[]>> {
     const found = new Map<string, ForecastDeal[]>(rows.map((row) => [row.id, []]));
@@ -415,8 +425,20 @@ export function createForecastService({
     return found;
   }
 
+  /** Moves categories that earlier versions kept in the settings to the stages, once. */
+  async function adoptStages(ctx: OrgContext): Promise<void> {
+    const kept = await withOrg(ctx, async (tx) => (await readSettings(tx, ctx.orgId))?.stages);
+    if (!kept || !Object.keys(kept).length) return;
+    await source.setStageCategories(ctx, stageNames(kept));
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE forecast_settings SET stages = '{}'::jsonb
+        WHERE organization_id = ${ctx.orgId} AND stages = ${json(kept)}`),
+    );
+  }
+
   /** Keeps the numbers of every forecast whose last day has passed. */
   async function freezeDue(ctx: OrgContext): Promise<void> {
+    await adoptStages(ctx);
     const due = await withOrg(ctx, async (tx) => {
       const calendar = await readCalendar(tx, ctx.orgId, now());
       const { rows } = await tx.execute(sql`
@@ -663,12 +685,13 @@ export function createForecastService({
         INSERT INTO forecast_settings
           (organization_id, model, revenue_field, quantity, categories, stages, updated_by)
         VALUES (${ctx.orgId}, ${input.model}, ${input.revenueField}, ${input.quantity},
-          ${json(input.categories)}, ${json(input.stages)}, ${ctx.userId})
+          ${json(input.categories)}, '{}'::jsonb, ${ctx.userId})
         ON CONFLICT (organization_id) DO UPDATE SET model = excluded.model,
           revenue_field = excluded.revenue_field, quantity = excluded.quantity,
           categories = excluded.categories, stages = excluded.stages,
           updated_by = excluded.updated_by, updated_at = now()`);
     });
+    await source.setStageCategories(ctx, stageNames(input.stages));
   }
 
   async function manage<T>(
@@ -921,19 +944,28 @@ export function createForecastService({
   }
 
   /** Open deal stages with the category each has of its own. */
-  async function stages(ctx: OrgContext): Promise<{ value: string; category: OpenCategory }[]> {
+  async function stages(
+    ctx: OrgContext,
+  ): Promise<{ value: string; label: string; category: OpenCategory }[]> {
     const field = (await source.fields(ctx)).find((item) => item.apiName === "Stage");
     return (field?.picklist ?? []).flatMap((option) => {
-      const category = stageCategory({ categories: {}, stages: {} }, option);
+      const category = stageCategory({ categories: EVERY_CATEGORY }, option);
       return category === "closed" || category === "omitted"
         ? []
-        : [{ value: option.storedValue, category }];
+        : [{ value: option.storedValue, label: option.displayValue, category }];
     });
+  }
+
+  /** Names the organization gave to categories; a custom one exists once it is here. */
+  async function categories(ctx: OrgContext): Promise<ForecastSettingsInput["categories"]> {
+    await adoptStages(ctx);
+    return withOrg(ctx, async (tx) => (await readSettings(tx, ctx.orgId))?.categories ?? {});
   }
 
   return {
     overview: (ctx: OrgContext) => overview(ctx),
     stages,
+    categories,
     get,
     deals,
     previewSettings,

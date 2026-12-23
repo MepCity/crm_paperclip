@@ -18,8 +18,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { FilterSelect, HistoryFrame, PeriodFilter, useHistory } from "./history-parts";
@@ -30,6 +30,7 @@ export function AuditLogScreen({
   first,
   users,
   modules,
+  deletedModules,
   load,
 }: {
   orgSlug: string;
@@ -37,19 +38,22 @@ export function AuditLogScreen({
   users: readonly SecurityUser[];
   /** Modules whose records are listed; empty for a viewer who sees settings alone. */
   modules: readonly string[];
+  /** Names of modules that no longer exist, by API name. */
+  deletedModules?: Readonly<Record<string, string>>;
   load: LoadPage<AuditFilters, AuditEntry>;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
+  const display = useMetadataDisplayAdapter();
   const [filters, setFilters] = useState<AuditFilters>({});
   const history = useHistory(load, filters, first);
   const change = (next: AuditFilters) => setFilters((old) => ({ ...old, ...next }));
   const moduleName = useCallback(
     (module: string, form: "singular" | "plural") =>
-      Object.hasOwn(english.metadata.modules, module)
-        ? t(`metadata.modules.${module}.${form}` as MessageKey)
-        : module.replaceAll("_", " "),
-    [t],
+      form === "plural"
+        ? display.getModulePlural(module, deletedModules?.[module])
+        : display.getModuleSingular(module, deletedModules?.[module]),
+    [display, deletedModules],
   );
   const entityOf = ({ area, module }: AuditEntry) => {
     if (!area) return moduleName(module ?? "", "singular");

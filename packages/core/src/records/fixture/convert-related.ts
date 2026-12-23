@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { activityParentIds, activityRules } from "../activities";
+import { APPOINTMENTS } from "../booking";
 import type { FieldValue, ModuleRecordReference } from "../contract";
 import type { Tag } from "../tags";
 import { TAG_CATALOGUE_CAPACITY, tagNameKey } from "../tags/policy";
@@ -34,7 +35,9 @@ function moveActivities(leadId: string, targets: ConvertedTargets, ctx: FixtureH
         ...record.fields,
         ...(participants ? { Participants: participants } : {}),
       };
-      if (linked) {
+      if (linked && module === APPOINTMENTS)
+        fields.Appointment_For = reference("Contacts", targets.contact);
+      else if (linked) {
         const who = attachmentParent(record.fields.Who_Id);
         const what = attachmentParent(record.fields.What_Id);
         if (!who || who.module === "Leads") fields.Who_Id = reference("Contacts", targets.contact);

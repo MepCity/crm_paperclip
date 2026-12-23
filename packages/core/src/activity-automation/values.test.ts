@@ -141,3 +141,17 @@ describe("repeat values", () => {
     expect(parseRepeat(value)).toBeNull(),
   );
 });
+
+it("reminds the member of an appointment until it is completed or cancelled", () => {
+  const fields = (Status: string) => ({
+    Status,
+    Appointment_Start_Time: "2027-01-15T07:00:00.000Z",
+    Remind_At: [{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT30M" }],
+  });
+  const after = "2027-01-14T00:00:00Z";
+  expect(plan("Appointments__s", fields("Scheduled"), after)).toEqual([
+    ["owner-0", "2027-01-15T06:30:00.000Z", "POPUP"],
+  ]);
+  for (const status of ["Completed", "Cancelled"])
+    expect(plan("Appointments__s", fields(status), after)).toEqual([]);
+});

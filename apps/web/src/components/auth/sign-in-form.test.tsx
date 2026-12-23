@@ -133,7 +133,7 @@ test("submits from the keyboard", async () => {
 
   await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/"));
   expect(auth.signIn).toHaveBeenCalledWith(
-    { email: "user@example.test", password: "long-password" },
+    { email: "user@example.test", password: "long-password", rememberMe: true },
     expect.any(Function),
   );
 });
@@ -147,7 +147,7 @@ test("accepts the local username only when the server enables development login"
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   await waitFor(() =>
     expect(auth.signIn).toHaveBeenCalledWith(
-      { email: "admin", password: "admin" },
+      { email: "admin", password: "admin", rememberMe: true },
       expect.any(Function),
     ),
   );
@@ -160,4 +160,65 @@ test("rejects the local username in the normal sign-in form", async () => {
   await user.type(screen.getByLabelText("Password"), "admin");
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   expect(auth.signIn).not.toHaveBeenCalled();
+});
+
+test("moves to the first wrong field, and an error goes away while it is corrected", async () => {
+  const user = userEvent.setup();
+  render(<SignInForm next="/" />);
+  await user.type(screen.getByLabelText("Password"), "long-password");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+  const email = screen.getByRole("textbox", { name: "Email" });
+  expect(document.activeElement).toBe(email);
+  await user.type(email, "u");
+  expect(screen.queryByText("Enter your email.")).toBeNull();
+});
+
+test("a refusal returns to the password and does not mark a field", async () => {
+  const user = userEvent.setup();
+  auth.signIn.mockResolvedValue({ ok: false, message: "Invalid email or password." });
+  render(<SignInForm next="/" />);
+  await fillValid(user);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await screen.findByRole("alert");
+  expect(document.activeElement).toBe(screen.getByLabelText("Password"));
+  expect(document.querySelector("[aria-invalid]")).toBeNull();
+});
+
+test("says what happens without staying signed in, and sends the choice", async () => {
+  const user = userEvent.setup();
+  auth.signIn.mockResolvedValue({ ok: true } satisfies AuthResult);
+  render(<SignInForm next="/" />);
+  await fillValid(user);
+  await user.click(screen.getByRole("checkbox", { name: "Keep me signed in for 7 days" }));
+  const note = screen.getByText(/signed out when you close the browser/);
+  expect(
+    screen
+      .getByRole("checkbox", { name: "Keep me signed in for 7 days" })
+      .getAttribute("aria-describedby"),
+  ).toContain(note.id);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await waitFor(() =>
+    expect(auth.signIn).toHaveBeenCalledWith(
+      expect.objectContaining({ rememberMe: false }),
+      expect.any(Function),
+    ),
+  );
+});
+
+test("a shown password is hidden again when the form is sent", async () => {
+  const user = userEvent.setup();
+  auth.signIn.mockReturnValue(new Promise(() => {}));
+  render(<SignInForm next="/" />);
+  await fillValid(user);
+  await user.click(screen.getByRole("button", { name: "Show password" }));
+  const password = screen.getByLabelText("Password");
+  expect(password.getAttribute("type")).toBe("text");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await waitFor(() => expect(password.getAttribute("type")).toBe("password"));
+});
+
+test("a form sent before the scripts run posts, so no password reaches the address", () => {
+  render(<SignInForm next="/" />);
+  expect(screen.getByRole("form").getAttribute("method")).toBe("post");
 });

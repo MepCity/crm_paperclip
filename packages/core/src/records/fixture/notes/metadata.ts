@@ -1,7 +1,7 @@
 import type { ModuleMetadata } from "../../contract";
-import { notesParentModules } from "../../delete-cascade";
+import { isNoteParent, notesParentModules } from "../../delete-cascade";
 
-export { notesParentModules };
+export { isNoteParent, notesParentModules };
 
 /** Sanitized field export; se_module denotes a polymorphic lookup. */
 export const notesMetadataSource = {

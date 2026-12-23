@@ -12,7 +12,7 @@ export interface FixtureReferenceModule {
 export function resolveRecordReferences(
   record: RecordData,
   fields: readonly FieldDefinition[],
-  modules: ReadonlyMap<string, FixtureReferenceModule>,
+  modules: Pick<ReadonlyMap<string, FixtureReferenceModule>, "get">,
   options?: { requireRegisteredTargets?: boolean },
 ): RecordData {
   const resolved = { ...record.fields };

@@ -9,6 +9,7 @@ import {
 } from "@crm/core/records";
 import { activityRules } from "@crm/core/records/activities";
 import * as contracts from "@crm/core/records/contract-suite-module";
+import { servicesRecordServiceContractModule } from "@crm/core/records/contract-suite-services";
 import {
   fixtureCustomizationPort,
   fixtureMetadataBaselines,
@@ -99,7 +100,10 @@ async function call(
 }
 
 const screens = getModuleScreens();
-const moduleContracts = Object.values(contracts);
+const contractFor = (module: string, member: string) =>
+  [...Object.values(contracts), servicesRecordServiceContractModule(member)].find(
+    ({ apiName }) => apiName === module,
+  );
 const idFilter = (id: string) => ({
   filters: { field: { api_name: "id" }, comparator: "equal", value: id },
 });
@@ -124,7 +128,6 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
     let massField: string;
     let massValue: FieldValue;
     let query: Record<string, string>;
-    let minimal: contracts.RecordServiceContractModuleDefinition["buildMinimalValidInput"];
 
     beforeAll(async () => {
       a = await createTestOrganization();
@@ -134,10 +137,13 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
       actorB = { org: b.org, headers: b.admin.headers };
       serviceA = recordsAdapter.getRecordService(a.ctx);
       serviceB = recordsAdapter.getRecordService(b.ctx);
-      const contract = moduleContracts.find((candidate) => candidate.apiName === module);
-      if (!contract)
-        throw new Error(`Add a minimal-input contract for registered module ${module}`);
-      minimal = contract.buildMinimalValidInput;
+      const minimalFor = ({ ctx }: Organization) => {
+        const contract = contractFor(module, ctx.userId);
+        if (!contract)
+          throw new Error(`Add a minimal-input contract for registered module ${module}`);
+        return contract.buildMinimalValidInput;
+      };
+      const minimal = minimalFor(b);
       const metadata = await serviceA.getModule(module);
       // Call_Duration is a formatted mm:ss text field, so it cannot carry a marker.
       const text =
@@ -167,7 +173,7 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
       marker = `ForeignTenantMarker${module}`;
       local = await serviceA.create(
         module,
-        minimal({ [markerField]: `LocalTenantMarker${module}` }),
+        minimalFor(a)({ [markerField]: `LocalTenantMarker${module}` }),
       );
       // Fixture sequences start at the same ID in each tenant. Reserve the first B ID
       // so the foreign target cannot accidentally address A's own record.
@@ -355,6 +361,8 @@ describe.each(
     .filter(({ apiName }) => Object.hasOwn(activityRules, apiName))
     .map(({ apiName }) => ({ module: apiName })),
 )("HTTP activity parent isolation: $module", ({ module }) => {
+  // An appointment has one parent, the customer it is for; every other activity has two.
+  const names = module === "Appointments__s" ? ["Appointment_For"] : ["Who_Id", "What_Id"];
   it("rejects foreign Who/What parents on create and update while accepting local parents", async () => {
     const a = await createTestOrganization();
     const b = await createTestOrganization();
@@ -362,18 +370,16 @@ describe.each(
     const serviceA = recordsAdapter.getRecordService(a.ctx);
     const serviceB = recordsAdapter.getRecordService(b.ctx);
     const metadata = await serviceA.getModule(module);
-    const contract = moduleContracts.find((candidate) => candidate.apiName === module);
+    const contract = contractFor(module, a.ctx.userId);
     if (!contract) throw new Error(`Missing activity contract: ${module}`);
     const activity = await serviceA.create(module, contract.buildMinimalValidInput());
-    const parentFields = metadata.fields.filter((field) =>
-      ["Who_Id", "What_Id"].includes(field.apiName),
-    );
-    expect(parentFields).toHaveLength(2);
+    const parentFields = metadata.fields.filter((field) => names.includes(field.apiName));
+    expect(parentFields).toHaveLength(names.length);
     for (const field of parentFields) {
       const targetModule = lookupTargetModules(field).find((name) =>
         screens.some((screen) => screen.apiName === name),
       );
-      const target = moduleContracts.find((candidate) => candidate.apiName === targetModule);
+      const target = contractFor(targetModule ?? "", a.ctx.userId);
       if (!target) throw new Error(`Missing parent contract: ${field.apiName}`);
       const local = await serviceA.create(target.apiName, target.buildMinimalValidInput());
       await serviceB.create(target.apiName, target.buildMinimalValidInput());

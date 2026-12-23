@@ -6,8 +6,10 @@ import { createInterface } from "node:readline";
 import { createDb } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
+import type { AppError } from "../../../errors";
 import type { OrgContext } from "../../../tenancy/types";
 import { createFixtureRecordService, openRecordStore } from "../../fixture";
+import { MadeModuleService, madeStepsInDatabase } from "../../fixture/made";
 import { createRecordPersistence, installRecordPersistence } from "../index";
 import { realObserver } from "./observers";
 
@@ -22,7 +24,9 @@ export type CrashPoint =
   | "record-deleted"
   /** A quote is converted; the order and its stock change are not stored yet. */
   | "order-not-stored"
-  | "order-stored";
+  | "order-stored"
+  /** A made module is stored, the rights to it are not. */
+  | "module-stored";
 export interface WriterInput {
   ctx: OrgContext;
   url: string;
@@ -32,6 +36,8 @@ export interface WriterInput {
   remove?: string;
   /** Converts this quote to a sales order instead. */
   convert?: string;
+  /** Makes a module with this name for these profiles. */
+  module?: { singular: string; plural: string; profileIds: string[] };
 }
 
 const input = JSON.parse(process.argv[2] ?? "") as WriterInput;
@@ -59,6 +65,7 @@ installRecordPersistence(
         const stored = (kind: string, module: string) =>
           changes.upserts.some((row) => row.kind === kind && row.module === module);
         if (crash === "order-stored" && order) die();
+        if (crash === "module-stored" && stored("made_module", "")) die();
         if (crash === "record-stored" && stored("event", "")) die();
         if (crash === "journey-task-stored" && stored("record", "Tasks")) die();
         if (crash === "rule-change-stored" && byRule) die();
@@ -87,6 +94,15 @@ if (input.convert)
       input.convert,
       "Sales_Orders",
     ),
+  );
+if (input.module)
+  ids.push(
+    await new MadeModuleService(ctx, { steps: madeStepsInDatabase, builtInNames: new Map() })
+      .create(input.module)
+      .then(
+        (made) => made.apiName,
+        (error) => (error as AppError).messageKey ?? String(error),
+      ),
   );
 for (const name of names) {
   const record = await createFixtureRecordService(ctx, { writeObserver: realObserver(ctx) }).create(

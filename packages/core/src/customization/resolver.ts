@@ -5,9 +5,12 @@ import type { Criteria, FieldDefinition, ListView } from "../records/contract";
 import { isCalculated } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
+import { canDepend, parentChoices } from "../records/field-dependencies";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
+import { isMadeModule, withPlural } from "../records/made-modules";
+import { PIPELINE_FIELD_ID, STAGE_FIELD_ID } from "../records/pipelines";
 import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
 import {
@@ -23,6 +26,7 @@ import type {
   CustomizationField,
   CustomizationSnapshot,
   EffectiveModuleDefinition,
+  FieldDependencyDefinition,
   LayoutDefinition,
   ModuleBaseline,
   SavedViewDefinition,
@@ -248,6 +252,86 @@ function assertLayoutRules(
       }
     }
   }
+}
+
+/** Checks the mappings and leaves out options that no longer exist. */
+function resolvedDependencies(
+  dependencies: CustomizationSnapshot["fieldDependencies"] = [],
+  active: ReadonlyMap<string, CustomizationField>,
+  known: readonly CustomizationField[],
+  module: string,
+): readonly FieldDependencyDefinition[] {
+  unique(
+    dependencies.map((dependency) => dependency.id),
+    "dependency identity",
+  );
+  const parentOf = new Map<string, string>();
+  const resolved = dependencies.map((dependency) => {
+    const parent = active.get(dependency.parent);
+    const child = active.get(dependency.child);
+    const label = (id: string) => known.find((field) => field.id === id)?.label ?? id;
+    const names = { parent: label(dependency.parent), child: label(dependency.child) };
+    const retired = (id: string) => !active.has(id) && known.some((field) => field.id === id);
+    if (retired(dependency.parent) || retired(dependency.child))
+      throw refusal("customization", "Used by a dependency.", "usedByDependency", names);
+    if (
+      !parent ||
+      !child ||
+      parent === child ||
+      !canDepend(module, parent, "parent") ||
+      !canDepend(module, child, "child")
+    )
+      throw refusal("child", "Unusable fields.", "dependencyField");
+    if (parentOf.has(child.id))
+      throw refusal("child", "Already depends.", "dependencyTaken", names);
+    parentOf.set(child.id, parent.id);
+    const offered = new Set(child.picklist?.map((option) => option.storedValue));
+    const rows = new Set(parentChoices(parent).map((option) => option.storedValue));
+    return {
+      ...dependency,
+      values: Object.fromEntries(
+        Object.entries(dependency.values).flatMap(([value, mapped]) => {
+          const kept = mapped.filter((item) => offered.has(item));
+          return rows.has(value) && kept.length ? [[value, kept] as const] : [];
+        }),
+      ),
+    };
+  });
+  for (const start of parentOf.keys()) {
+    const seen = new Set<string>();
+    for (let id: string | undefined = start; id; id = parentOf.get(id)) {
+      if (seen.has(id)) throw refusal("child", "Circular.", "dependencyLoop");
+      seen.add(id);
+    }
+  }
+  return resolved;
+}
+
+/** Pipelines and the options of their field are written together; a mismatch is a broken write. */
+function assertPipelines(
+  pipelines: CustomizationSnapshot["pipelines"] = [],
+  active: ReadonlyMap<string, CustomizationField>,
+): void {
+  const field = active.get(PIPELINE_FIELD_ID);
+  if (!pipelines.length && !field) return;
+  const stages = new Set(active.get(STAGE_FIELD_ID)?.picklist?.map((option) => option.storedValue));
+  unique(
+    pipelines.map((pipeline) => pipeline.id),
+    "pipeline identity",
+  );
+  for (const pipeline of pipelines)
+    for (const stage of pipeline.stages)
+      if (!stages.has(stage))
+        throw refusal("stages", "Used by a pipeline.", "usedByPipeline", {
+          stage,
+          pipeline: pipeline.name,
+        });
+  if (
+    pipelines.filter((pipeline) => pipeline.isDefault).length !== 1 ||
+    field?.picklist?.map((option) => option.storedValue).join("\n") !==
+      pipelines.map((pipeline) => pipeline.storedValue).join("\n")
+  )
+    invalid("Pipelines do not match their field.");
 }
 
 function assertDefault(field: CustomizationField): void {
@@ -519,26 +603,43 @@ export function resolveEffectiveModule(
   }
   assertValidationRules(overlay.validationRules, active, allFields);
   assertLayoutRules(overlay.layoutRules, active, allFields, layouts[0]);
+  const fieldDependencies = resolvedDependencies(
+    overlay.fieldDependencies,
+    active,
+    allFields,
+    baseline.apiName,
+  );
+  assertPipelines(overlay.pipelines, active);
   const capabilities = Object.fromEntries(
     Object.entries(baseline.capabilities).map(([key, enabled]) => [
       key,
       enabled && baseline.engineCapabilities[key] === true,
     ]),
   );
+  const pluralLabel = overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel;
   return immutable({
     inheritsBaselineLayouts: overlay.layouts === undefined,
     apiName: baseline.apiName,
     singularLabel: overlay.moduleProperties?.singularLabel ?? baseline.singularLabel,
-    pluralLabel: overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel,
+    pluralLabel,
     baselineVersion: baseline.version,
     revision: overlay.revision,
     fields,
     layouts,
-    views,
+    // The views of the shared template carry the name this organization gave its module.
+    views: isMadeModule(baseline.apiName)
+      ? views.map((view) =>
+          view.systemDefined
+            ? { ...view, name: withPlural(view.name, baseline.apiName, pluralLabel) }
+            : view,
+        )
+      : views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
     validationRules: overlay.validationRules ?? [],
     layoutRules: overlay.layoutRules ?? [],
+    fieldDependencies,
+    pipelines: overlay.pipelines ?? [],
     capabilities,
   });
 }

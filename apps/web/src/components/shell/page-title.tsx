@@ -1,5 +1,6 @@
 "use client";
 
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { createContext, useContext, useEffect, useLayoutEffect } from "react";
 import { APP_NAME } from "@/app-info";
 import { english, type MessageKey } from "@/i18n/catalogs";
@@ -12,12 +13,13 @@ export const PageTitleContext = createContext<((title: string) => void) | null>(
 export function PageTitle({ title }: { title: string }) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
-  const module = Object.entries(english.metadata.modules).find(
-    ([, labels]) => labels.plural === title,
-  );
+  const made = title.replace(/s$/, "");
+  const module = isMadeModule(made)
+    ? [made]
+    : Object.entries(english.metadata.modules).find(([, labels]) => labels.plural === title);
   const shellKey = Object.entries(english.shell).find(([, label]) => label === title)?.[0];
   const displayTitle = module
-    ? adapter.getModulePlural(module[0], title)
+    ? adapter.getModulePlural(module[0] ?? title, title)
     : shellKey
       ? t(`shell.${shellKey}` as MessageKey)
       : title;

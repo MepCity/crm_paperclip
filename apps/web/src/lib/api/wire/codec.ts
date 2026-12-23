@@ -9,6 +9,7 @@ import type {
   CurrencyDefinition,
   CustomViewInput,
   FieldDefinition,
+  FieldDependency,
   FieldValue,
   LayoutRule,
   ListResult,
@@ -42,6 +43,7 @@ import type {
   WireCriteriaValue,
   WireCurrency,
   WireField,
+  WireFieldDependency,
   WireInfo,
   WireLayout,
   WireLayoutRule,
@@ -113,7 +115,7 @@ function encodeValue(
 }
 function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   if (value === null) return null;
-  if (field.dataType === "ownerlookup") {
+  if (field.dataType === "ownerlookup" && !field.acceptsJsonArray) {
     const ref = object(value, field.apiName);
     referenceKeys(ref, ["id", "name", "email"], field.apiName);
     return typeof ref.id === "string" ? ref.id : invalid(field.apiName);
@@ -168,7 +170,12 @@ export function encodeInput(
   for (const [name, value] of Object.entries(input)) {
     const field = metadata.fields.find((candidate) => candidate.apiName === name);
     if (!field) invalid(name, "Unknown field.");
-    if (field.dataType === "ownerlookup" && value !== null && typeof value !== "string")
+    if (
+      field.dataType === "ownerlookup" &&
+      !field.acceptsJsonArray &&
+      value !== null &&
+      typeof value !== "string"
+    )
       invalid(name, "Expected a user ID.");
     result[name] = encodeValue(field, value, []);
   }
@@ -445,11 +452,31 @@ export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): 
     ...(metadata.layoutRules?.length
       ? { layout_rules: metadata.layoutRules.map(encodeLayoutRule) }
       : {}),
+    ...(metadata.fieldDependencies?.length
+      ? { field_dependencies: metadata.fieldDependencies.map(encodeDependency) }
+      : {}),
   };
 }
 const encodeNames = (names: readonly string[]) => names.map((api_name) => ({ api_name }));
 const decodeNames = (fields: readonly { api_name: string }[]) =>
   fields.map((field) => field.api_name);
+const encodeDependency = (dependency: FieldDependency): WireFieldDependency => ({
+  parent: { api_name: dependency.parent },
+  child: { api_name: dependency.child },
+  values: Object.entries(dependency.values).map(([parent_value, child_values]) => ({
+    parent_value,
+    child_values: [...child_values],
+  })),
+  ...(dependency.ordered ? { ordered: true } : {}),
+});
+const decodeDependency = (dependency: WireFieldDependency): FieldDependency => ({
+  parent: dependency.parent.api_name,
+  child: dependency.child.api_name,
+  values: Object.fromEntries(
+    dependency.values.map(({ parent_value, child_values }) => [parent_value, child_values]),
+  ),
+  ...(dependency.ordered ? { ordered: true } : {}),
+});
 const encodeLayoutRule = (rule: LayoutRule): WireLayoutRule => ({
   id: rule.id,
   name: rule.name,
@@ -520,6 +547,9 @@ export function decodeModule(
       : {}),
     ...(layout.layout_rules?.length
       ? { layoutRules: layout.layout_rules.map(decodeLayoutRule) }
+      : {}),
+    ...(layout.field_dependencies?.length
+      ? { fieldDependencies: layout.field_dependencies.map(decodeDependency) }
       : {}),
   };
 }

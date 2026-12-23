@@ -4,6 +4,7 @@ import type { RecordData, RecordWriteOptions } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { validateCriteria } from "../records/fixture/query";
 import { assertUniqueFieldValues } from "../records/fixture/unique";
+import { PIPELINE_FIELD_ID } from "../records/pipelines";
 import { MAX_ROLLUP_CRITERIA, rollupFits } from "../records/rollup";
 import type { OrgContext } from "../tenancy/types";
 import type { InMemoryCustomizationAdapter } from "./memory";
@@ -48,7 +49,8 @@ function assertStoredValuesFit(
       if (rows.some((row) => valuesOf(row).some((v) => typeof v === "string" && v.length > limit)))
         refuse("Stored values are longer than this limit.", "storedTooLong");
     }
-    if (field.picklist && previous?.picklist !== field.picklist) {
+    // Deals closed in a pipeline that is deleted keep its name; the service moves the others.
+    if (field.picklist && previous?.picklist !== field.picklist && field.id !== PIPELINE_FIELD_ID) {
       const offered = new Set(field.picklist.map((option) => option.storedValue));
       // Values that never were options (imports, open lists) are not lost by this change.
       const dropped = new Set(
@@ -127,7 +129,11 @@ export class InMemorySchemaCoordinator {
   /** The rollups of the module and those of others that read its records have to stay right. */
   private assertRollups(orgId: string, module: string, after: EffectiveModuleDefinition): void {
     const definition = (name: string) =>
-      name === module ? after : this.metadata.hasModule(name) ? this.read(orgId, name) : undefined;
+      name === module
+        ? after
+        : this.metadata.organizationHas(orgId, name)
+          ? this.read(orgId, name)
+          : undefined;
     for (const parent of new Set([module, ...this.metadata.customizedModules(orgId)]))
       for (const field of definition(parent)?.fields ?? []) {
         const { rollup } = field;

@@ -302,12 +302,14 @@
     "kinds": {
       "meeting": "Toplantı",
       "call": "Arama",
-      "task": "Görev"
+      "task": "Görev",
+      "appointment": "Randevu"
     },
     "kindsPlural": {
       "meeting": "Toplantılar",
       "call": "Aramalar",
-      "task": "Görevler"
+      "task": "Görevler",
+      "appointment": "Randevular"
     },
     "activityTypes": "Etkinlik türleri",
     "itemLabel": "{kind}: {title}, {time}",

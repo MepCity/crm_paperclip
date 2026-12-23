@@ -15,6 +15,8 @@ export const AUDITED_MODULES = [
   "Products",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
   "Quotes",
   "Sales_Orders",
   "Purchase_Orders",

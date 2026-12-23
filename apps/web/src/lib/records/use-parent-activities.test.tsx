@@ -1,6 +1,7 @@
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { parentActivityCriteria } from "./parent-activities";
 import { useParentActivities, useParentActivityBadges } from "./use-parent-activities";
 
@@ -15,7 +16,8 @@ const noChildren = vi.hoisted(() => []);
 vi.mock("@/lib/api/client/hooks", () => api);
 
 const modules = ["Tasks", "Events", "Calls"] as const;
-type ActivityModule = (typeof modules)[number];
+const APPOINTMENTS = "Appointments__s";
+type ActivityModule = (typeof modules)[number] | typeof APPOINTMENTS;
 type QueryState<T> = { data: T | undefined; isLoading: boolean; isError: boolean };
 type View = { id: string; isDefault: boolean };
 const ready = <T,>(data: T): QueryState<T> => ({ data, isLoading: false, isError: false });
@@ -35,11 +37,13 @@ beforeEach(() => {
     Tasks: ready([{ id: "tasks-view", isDefault: true }]),
     Events: ready([{ id: "events-view", isDefault: true }]),
     Calls: ready([{ id: "calls-view", isDefault: true }]),
+    [APPOINTMENTS]: ready([{ id: "appointments-view", isDefault: true }]),
   };
   lists = {
     Tasks: ready({ records: [] }),
     Events: ready({ records: [] }),
     Calls: ready({ records: [] }),
+    [APPOINTMENTS]: ready({ records: [] }),
   };
   users = ready([{ userId: "user-1", name: "Fixture User" }]);
   api.useViews.mockImplementation((module: ActivityModule) => views[module]);
@@ -70,7 +74,7 @@ describe("useParentActivities queries", () => {
       }
       renderHook(() => useParentActivities(parentModule, "parent-1", recordPath));
       for (const module of modules) {
-        expect(api.useViews).toHaveBeenCalledWith(module);
+        expect(api.useViews).toHaveBeenCalledWith(module, { enabled: true });
         expect(api.useAllRecordPages).toHaveBeenCalledWith(
           module,
           {
@@ -142,6 +146,35 @@ describe("useParentActivities queries", () => {
   });
 });
 
+describe("useParentActivities appointments", () => {
+  it("counts the appointments of a customer by their state", () => {
+    lists[APPOINTMENTS] = ready({
+      records: ["Scheduled", "Overdue", "Completed", "Cancelled"].map((Status) =>
+        rec(Status, { Appointment_Name: Status, Status }),
+      ),
+    });
+    const { result } = show();
+    expect(result.current.open[3]?.rows.map((row) => row.id)).toEqual(["Scheduled", "Overdue"]);
+    expect(result.current.closed[3]?.count).toBe(2);
+    expect(result.current.open[3]?.rows[0]?.href).toBe("/tab/Appointments__s/Scheduled");
+  });
+
+  it("asks for none where nobody can book, and without permission to see them", () => {
+    renderHook(() => useParentActivities("Deals", "parent-1", recordPath));
+    expect(api.useViews).toHaveBeenCalledWith(APPOINTMENTS, { enabled: false });
+    api.useViews.mockClear();
+    const hidden = {
+      modules: { [APPOINTMENTS]: { view: false } },
+    } as unknown as ClientPermissions;
+    renderHook(() => useParentActivities("Contacts", "parent-1", recordPath), {
+      wrapper: ({ children }) => (
+        <PermissionsProvider permissions={hidden}>{children}</PermissionsProvider>
+      ),
+    });
+    expect(api.useViews).toHaveBeenCalledWith(APPOINTMENTS, { enabled: false });
+  });
+});
+
 describe("useParentActivities query states", () => {
   it("returns empty categories and settled flags when no records exist", () => {
     const { result } = show();
@@ -151,7 +184,11 @@ describe("useParentActivities query states", () => {
       openCount: 0,
       closedCount: 0,
     });
-    const empty = ["task", "meeting", "call"].map((kind) => ({ kind, count: 0, rows: [] }));
+    const empty = ["task", "meeting", "call", "appointment"].map((kind) => ({
+      kind,
+      count: 0,
+      rows: [],
+    }));
     expect(result.current.open).toEqual(empty);
     expect(result.current.closed).toEqual(empty);
   });
@@ -254,8 +291,8 @@ describe("useParentActivities rows and badges", () => {
       ],
     };
     const { result } = show();
-    expect(result.current.open.map((category) => category.count)).toEqual([1, 1, 2]);
-    expect(result.current.closed.map((category) => category.count)).toEqual([1, 1, 1]);
+    expect(result.current.open.map((category) => category.count)).toEqual([1, 1, 2, 0]);
+    expect(result.current.closed.map((category) => category.count)).toEqual([1, 1, 1, 0]);
     expect(result.current.openCount).toBe(4);
     expect(result.current.closedCount).toBe(3);
     for (const [categories, expected] of [

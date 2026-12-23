@@ -1,6 +1,6 @@
 "use client";
 
-import { isRuleWritable, type RuleAction, TASK_PARENT_FIELD } from "@crm/core/automation/model";
+import { isRuleWritable, type RuleAction, taskParentField } from "@crm/core/automation/model";
 import { useState } from "react";
 import { ValueInput } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
@@ -313,7 +313,7 @@ export function ActionList({
     (kind) =>
       only.includes(kind) &&
       (!deleting || AFTER_DELETE.includes(kind)) &&
-      (kind !== "create_task" || choices.module in TASK_PARENT_FIELD),
+      (kind !== "create_task" || taskParentField(choices.module) !== undefined),
   );
   return (
     <section aria-label={label} className="space-y-3">
