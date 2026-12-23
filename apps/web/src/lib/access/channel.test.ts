@@ -33,12 +33,10 @@ describe("fromProgram", () => {
     expect(fromProgram(request("none"))).toBe(true);
   });
 
-  it("tells nothing apart where browsers send no header", () => {
-    vi.stubEnv("APP_URL", "http://crm.internal");
-    expect(fromProgram(request())).toBe(false);
-    vi.stubEnv("APP_URL", "https://crm.example.test");
-    expect(fromProgram(request())).toBe(true);
-    vi.stubEnv("APP_URL", "http://localhost:3000");
-    expect(fromProgram(request())).toBe(true);
+  it("takes a request without the header for a program, whatever the address", () => {
+    for (const address of ["http://crm.internal", "https://crm.example.test", "http://localhost"]) {
+      vi.stubEnv("APP_URL", address);
+      expect(fromProgram(request())).toBe(true);
+    }
   });
 });

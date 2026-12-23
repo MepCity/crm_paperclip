@@ -1,5 +1,6 @@
 import { schema } from "@crm/db";
 import { and, eq, inArray } from "drizzle-orm";
+import { outgoingFields } from "../compliance/limits";
 import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import { withOrg } from "../tenancy";
 import { type ActivityAutomationDeps, TITLE_FIELDS } from "./reminders";
@@ -37,7 +38,9 @@ export function outboxReminderMail(
       to.flatMap(({ userId, address }) => (userId && emailOf.get(userId)) || address || []),
     );
     if (!from || addresses.size === 0) return "not_sent";
-    const title = record.fields[TITLE_FIELDS[module] ?? ""];
+    // The mail leaves the application: a title that may not is left out, the reminder still arrives.
+    const outgoing = await outgoingFields(ctx, module, record, "external");
+    const title = outgoing?.[TITLE_FIELDS[module] ?? ""];
     await createMailOutbox({ ...ctx, userId: owner }, options).compose({
       idempotencyKey,
       mailboxId: mailbox.id,

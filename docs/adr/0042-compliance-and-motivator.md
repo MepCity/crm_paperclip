@@ -17,8 +17,11 @@ describe both; what neither says is marked "guess" or "own addition".
 - Fields are marked per module as personal or sensitive. Three limits of the organization (exports,
   API, functions) withhold no marked fields, the sensitive ones or all. The server applies them, for
   administrators too.
-- The API limit governs programs. A request that does not come from our own pages counts as a
-  program (`channel.ts`). It is no barrier against a signed-in person who may read the field anyway.
+- The API limit governs programs. Every request that the browser does not mark as one of our own
+  pages (`Sec-Fetch-Site: same-origin`) counts as a program (`channel.ts`). Browsers leave the mark
+  out over plain HTTP, except on the same computer, so there the pages keep to the limit as well:
+  use HTTPS. A program that has somebody's session and forges the mark passes; it is no barrier
+  against a signed-in person who may read the field anyway.
 - A data backup stays complete: it is the copy of all records that the organization keeps.
 
 ### Bases, consent and requests
@@ -75,8 +78,8 @@ over a withheld field go with it. Not covered, on purpose or because it stays in
 | Data backup and backup of the installation | Complete by design; only administrators reach the first |
 | An export file made before the limit was set | It is finished; delete it from the export history |
 | Printing or copying a page, the forecast file | It holds what the person sees on the screen |
-| Mail merged and sent by a person | A person decides; the address is still checked |
-| Notifications, signals, search and audit log | Shown inside the application only, with the rights of the viewer |
+| Mail merged and sent by a person | A person decides; the address is checked when it is written and again when it leaves |
+| Notifications, signals, search and audit log | Shown inside the application only, with the rights of the viewer; the mail of a reminder leaves such a title out |
 | Portals | The visitor sees their own data |
 | Requests that a signed-in person makes from our pages | See the API limit above |
 

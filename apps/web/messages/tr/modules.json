@@ -239,6 +239,8 @@
     "loadMore": "Daha fazla yükle",
     "stateScheduled": "Zamanlandı",
     "stateSending": "Gönderiliyor…",
+    "stateStopped": "Gönderilmedi: uyumluluk",
+    "stateStoppedHelp": "Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor. İleti gönderilmedi.",
     "stateFailed": "Gönderilemedi",
     "stateUnknown": "Teslim durumu bilinmiyor",
     "stateUnknownHelp": "Bu ileti gönderilirken bağlantı koptu; ulaşmış da olabilir, ulaşmamış da. Kendiliğinden yeniden gönderilmez."

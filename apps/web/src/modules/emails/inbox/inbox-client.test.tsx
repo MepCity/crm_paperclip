@@ -241,3 +241,17 @@ test("says of a waiting message whether it is scheduled, was refused or may have
     expect(texts[index]).toContain(text);
   expect(screen.getByRole("note").textContent).toContain("not sent again");
 });
+
+test("says why the compliance settings kept a scheduled message back", async () => {
+  const row = inboxFixture.conversations[0];
+  if (!row) throw new Error("Missing fixture");
+  query.value = "folder=scheduled&message=stopped";
+  const load = vi.fn<InboxLoader>().mockResolvedValue({
+    connected: true,
+    conversations: [{ ...row, id: "stopped", folder: "scheduled", state: "stopped" }],
+  });
+  render(<InboxClient load={load} />);
+  const list = await screen.findByRole("list", { name: "Scheduled messages" });
+  expect(list.textContent).toContain("Not sent: compliance");
+  expect(screen.getByRole("note").textContent).toContain("allow no mail to this person");
+});

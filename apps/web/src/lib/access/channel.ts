@@ -10,14 +10,10 @@ export async function channelAccess(ctx: OrgContext, own?: WayOut): Promise<Acce
 
 /**
  * Whether a request came from a program and not from a page of the application. Browsers set the
- * header themselves and a page cannot forge it; a program that sends it anyway acts for the same
- * signed-in person, who sees the fields on the screen. So this keeps integrations to the rule and
- * is no barrier against that person. Over plain HTTP browsers leave the header out, except on this
- * computer; without it nothing can be told there, and the request counts as one of a page.
+ * header themselves and a page cannot forge it. Everything without it counts as a program; that
+ * includes the pages themselves where the application is open over plain HTTP on another computer,
+ * because browsers leave the header out there. A program that sends it on purpose acts for the
+ * same signed-in person, who sees the fields on the screen: it is no barrier against that person.
  */
-export function fromProgram(request: Request): boolean {
-  const site = request.headers.get("Sec-Fetch-Site");
-  if (site !== null) return site !== "same-origin";
-  const { protocol, hostname } = new URL(process.env.APP_URL ?? "http://unknown");
-  return protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
-}
+export const fromProgram = (request: Request): boolean =>
+  request.headers.get("Sec-Fetch-Site") !== "same-origin";

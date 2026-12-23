@@ -159,6 +159,8 @@ export function InboxScreen({
         return t("modules.emails.stateSending");
       case "failed":
         return t("modules.emails.stateFailed");
+      case "stopped":
+        return t("modules.emails.stateStopped");
       case "unknown":
         return t("modules.emails.stateUnknown");
     }
@@ -278,7 +280,7 @@ export function InboxScreen({
                           )}
                           {conversation.state && (
                             <span
-                              className={`shrink-0 text-xs ${conversation.state === "failed" || conversation.state === "unknown" ? "text-danger" : "text-text-muted"}`}
+                              className={`shrink-0 text-xs ${["failed", "stopped", "unknown"].includes(conversation.state) ? "text-danger" : "text-text-muted"}`}
                             >
                               {sendState(conversation.state)}
                             </span>
@@ -329,9 +331,13 @@ export function InboxScreen({
           {!loadState && selected ? (
             <article key={selected.id}>
               <h2 className="mb-4 break-words text-xl font-semibold">{selected.subject}</h2>
-              {selected.state === "unknown" && (
+              {(selected.state === "unknown" || selected.state === "stopped") && (
                 <p role="note" className="mb-4 text-sm text-danger">
-                  {t("modules.emails.stateUnknownHelp")}
+                  {t(
+                    selected.state === "stopped"
+                      ? "modules.emails.stateStoppedHelp"
+                      : "modules.emails.stateUnknownHelp",
+                  )}
                 </p>
               )}
               <div className="space-y-3">

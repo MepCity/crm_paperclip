@@ -2,13 +2,17 @@ import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { throughChannel, type WayOut } from "../access/channel";
 import { getAccessSnapshot } from "../access/context";
+import { outboxReminderMail } from "../activity-automation";
 import type { BlobStore } from "../attachments/blob-store";
 import type { CustomizationCommand } from "../customization/commands";
 import { CustomizationService } from "../customization/service";
 import { fieldBase } from "../customization/test-fields";
+import { InMemoryJobQueue } from "../jobs";
+import { createMailJobCatalog, createMailOutbox, createMailSendHandler } from "../mail/outbox";
+import { createInMemoryMailRepository } from "../mail/repository";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import {
@@ -129,6 +133,31 @@ async function setup(consent: ComplianceInput["consent"] = { ...OFF.consent, wit
   return { ctx, silent: silent.id, free: free.id };
 }
 
+/** A connected mailbox whose provider takes everything. */
+async function mail(ctx: OrgContext) {
+  const repository = createInMemoryMailRepository();
+  await repository.createMailbox({
+    organizationId: ctx.orgId,
+    id: "box",
+    ownerUserId: ctx.userId,
+    provider: "google",
+    status: "connected",
+    credentialRef: "ref",
+    lastSyncAt: null,
+    lastError: null,
+  });
+  const queue = new InMemoryJobQueue(createMailJobCatalog());
+  const send = vi.fn(async () => ({ status: "accepted" as const, providerMessageId: "1" }));
+  const options = {
+    repository,
+    queue,
+    sender: { send },
+    recordAddressLookup: { findByAddress: async () => [] },
+    canReadRecord: () => true,
+  };
+  return { repository, queue, send, options };
+}
+
 describe("a person without consent", () => {
   it.each<WayOut>(["api", "functions", "external", "export"])(
     "is left out of what leaves through %s, for administrators too",
@@ -222,6 +251,53 @@ describe("a person without consent", () => {
     await records(ctx).update("Calls", call.id, { Description: "Nobody's" });
   });
 
+  it("gets no waiting mail once the consent is withdrawn, and the message says why", async () => {
+    const { ctx, silent } = await setup(only("email"));
+    const consent = (status: "obtained" | "refused") =>
+      recordConsent(ctx, "Leads", silent, {
+        status,
+        method: "paper",
+        givenOn: "2026-01-02",
+        note: "",
+        channels: [],
+      });
+    const { repository, options, queue, send } = await mail(ctx);
+    const write = (idempotencyKey: string) =>
+      createMailOutbox(ctx, options).compose({
+        idempotencyKey,
+        mailboxId: "box",
+        from: { address: "me@example.test" },
+        to: [{ address: "silent@example.test" }],
+        subject: "Offer",
+      });
+    const deliver = async () => {
+      const [job] = await queue.claim({ workerId: "w", limit: 1, leaseMs: 60_000 });
+      if (!job) throw new Error("no job");
+      return createMailSendHandler(options).run({
+        organizationId: ctx.orgId,
+        job,
+        fence: { organizationId: ctx.orgId, jobId: job.id, leaseToken: job.leaseToken ?? "" },
+        signal: new AbortController().signal,
+        checkpoint: async () => {},
+      } as never);
+    };
+    const outcome = (id: string) => repository.findOutboxItem(ctx.orgId, id);
+    await expect(write("refused")).rejects.toMatchObject({ messageKey: "mailStopped" });
+    expect(await outcome("refused")).toBeUndefined();
+    await consent("obtained");
+    await write("first");
+    await deliver();
+    expect(await outcome("first")).toMatchObject({ status: "sent" });
+    await write("second");
+    await consent("refused");
+    await expect(deliver()).rejects.toMatchObject({ failure: { retryable: false } });
+    expect(await outcome("second")).toMatchObject({
+      status: "failed",
+      lastError: "processing_stopped",
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("gets no mail, and the refusal names the field of the message", async () => {
     const { ctx } = await setup(only("email"));
     const ask = (to: string[], cc: string[] = []) =>
@@ -278,12 +354,12 @@ describe("a person without consent", () => {
   });
 });
 
-/** Changes the fields of leads as the layout editor does. */
-async function edit(ctx: OrgContext, command: CustomizationCommand) {
+/** Changes the fields of a module as the layout editor does. */
+async function edit(ctx: OrgContext, command: CustomizationCommand, module = "Leads") {
   const port = fixtureCustomizationPort();
   await new CustomizationService(ctx, port, true).execute(
-    "Leads",
-    { expectedRevision: port.revision(ctx.orgId, "Leads"), command },
+    module,
+    { expectedRevision: port.revision(ctx.orgId, module), command },
     [command.type],
   );
 }
@@ -400,6 +476,28 @@ describe("health data", () => {
     await settings(ctx, { consent: { ...OFF.consent, without: "stop" } });
     await setBasis(ctx, "Leads", [id], "consent");
     expect(await outgoingFields(ctx, "Leads", record, "external")).toBeNull();
+  });
+
+  it("stays out of the mail of a reminder, which still arrives", async () => {
+    const { ctx } = await createTestOrganization();
+    const task = await records(ctx).create("Tasks", { Subject: "Insulin", Owner: ctx.userId });
+    const { fields } = await records(ctx).getModuleProjection("Tasks");
+    const fieldId = fields.find(({ apiName }) => apiName === "Subject")?.id as string;
+    await edit(ctx, { type: "field.patch", fieldId, properties: { health: true } }, "Tasks");
+    const { repository, options } = await mail(ctx);
+    const remind = (idempotencyKey: string) =>
+      outboxReminderMail(options)(ctx, {
+        module: "Tasks",
+        record: task,
+        to: [{ userId: ctx.userId, address: null }],
+        idempotencyKey,
+      });
+    expect(await remind("before")).toBe("queued");
+    await health(ctx, { enabled: true, thirdParty: true });
+    expect(await remind("after")).toBe("queued");
+    const subjectOf = async (id: string) =>
+      (await repository.findMessage(ctx.orgId, `${id}-draft`))?.subject;
+    expect([await subjectOf("before"), await subjectOf("after")]).toEqual(["Insulin", ""]);
   });
 
   it("is a mark that can be taken away, on fields that can hold it", async () => {
