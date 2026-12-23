@@ -9,6 +9,7 @@ import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { createWebformService } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { customButtons, customLinks } from "@/server/custom-actions/service";
 
 /**
  * Every API route that takes a record id (or the id of a row that belongs to one record) must
@@ -30,6 +31,9 @@ type Target = {
   /** Waits for the member's own decision; only the record it is merged into varies. */
   submission: string;
   template: string;
+  /** A link and a button the member may use. */
+  link: string;
+  button: string;
   /** Somebody of the organization who could get the record. */
   owner: string;
 };
@@ -55,6 +59,7 @@ const transition = { blueprintId: "none", version: 1, transitionId: "none", from
 
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
+  "v2.1/[module]/[recordId]/Segment__s": { GET: lead },
   "v2.1/[module]/[recordId]/actions/permit_threshold": {
     GET: { ...lead, query: (t) => ({ owner_id: t.owner }) },
   },
@@ -106,6 +111,11 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
     POST: { ...lead, body: () => transition },
     PUT: { ...lead, body: () => transition },
   },
+  "v2.2/[module]/[recordId]/locking_information": { GET: lead },
+  "v2.2/[module]/[recordId]/actions/lock": {
+    POST: { ...lead, body: () => ({ reason: "Probe" }) },
+  },
+  "v2.2/[module]/[recordId]/actions/unlock": { POST: lead },
   "v2.2/[module]/[recordId]/price_books": {
     GET: { params: (t) => ({ module: "Products", recordId: t.product }) },
   },
@@ -129,6 +139,20 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v9/[module]/[recordId]/timelines": { GET: lead },
   "v2.2/mail/conversations": {
     GET: { query: (t) => ({ module: "Leads", recordId: t.record }) },
+  },
+  "v2.2/settings/custom_links/[linkId]/open": {
+    POST: {
+      params: (t) => ({ linkId: t.link }),
+      query: () => ({ module: "Leads" }),
+      body: (t) => ({ record_id: t.record }),
+    },
+  },
+  "v2.2/settings/custom_buttons/[buttonId]/open": {
+    POST: {
+      params: (t) => ({ buttonId: t.button }),
+      query: () => ({ module: "Leads" }),
+      body: (t) => ({ record_ids: [t.record] }),
+    },
   },
   "v2.2/settings/email_templates/[templateId]/render": {
     POST: {
@@ -207,6 +231,8 @@ describe("record routes apply record-level access", () => {
     journey: "",
     submission: "",
     template: "",
+    link: "",
+    button: "",
     owner: "",
   };
   const missing: Target = {
@@ -220,6 +246,8 @@ describe("record routes apply record-level access", () => {
     journey: "",
     submission: "",
     template: "",
+    link: "",
+    button: "",
     owner: "",
   };
 
@@ -227,7 +255,8 @@ describe("record routes apply record-level access", () => {
     org = await createTestOrganization();
     hidden.owner = org.ctx.userId;
     missing.owner = org.ctx.userId;
-    const member = await addAccessTestMember(org.ctx, { profile: await powerfulProfile() });
+    const profileId = await powerfulProfile();
+    const member = await addAccessTestMember(org.ctx, { profile: profileId });
     restricted = member.headers;
     // Products and services are readable for everyone by default.
     await putModuleDefaults(org.ctx, {
@@ -266,11 +295,29 @@ describe("record routes apply record-level access", () => {
     const template = await templates.create({ module: "Leads", name: "Probe" });
     await templates.setSharing(template.id, { visibility: "public" });
     hidden.template = template.id;
+    const opened = {
+      name: "Probe",
+      description: "",
+      url: "https://example.com",
+      encoding: "UTF-8" as const,
+      profileIds: [profileId],
+    };
+    hidden.link = await customLinks().create(org.ctx, "Leads", opened);
+    hidden.button = await customButtons().create(org.ctx, "Leads", {
+      ...opened,
+      action: "url",
+      webTabId: null,
+      place: "mass",
+      layoutIds: [],
+      relatedList: null,
+    });
     Object.assign(missing, {
       submission: hidden.submission,
       cadence: hidden.cadence,
       journey: hidden.journey,
       template: hidden.template,
+      link: hidden.link,
+      button: hidden.button,
       enrollment: "00000000-0000-4000-8000-000000000000",
       instance: "00000000-0000-4000-8000-000000000000",
     });

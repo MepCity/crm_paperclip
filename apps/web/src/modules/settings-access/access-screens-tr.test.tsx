@@ -83,7 +83,7 @@ test("profiles list renders in Turkish", async () => {
 
 test("profile permissions render in Turkish", async () => {
   tr(<ProfileDetailScreen orgSlug="acme" profileId="p-std" />);
-  expect(await screen.findByRole("heading", { name: "Profil: Standard" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Profil: Standart" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Temel İzinler" })).toBeTruthy();
   expect(screen.getByRole("switch", { name: "Müşteri Adayları" })).toBeTruthy();
   expect(screen.getByRole("switch", { name: "Toplu Güncelle" })).toBeTruthy();

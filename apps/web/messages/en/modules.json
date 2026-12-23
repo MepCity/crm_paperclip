@@ -234,7 +234,8 @@
     "emptyMessage": "You can add them now or send the message as it is.",
     "sendAnyway": "Send anyway",
     "signature": "Signature",
-    "noSignature": "No signature"
+    "noSignature": "No signature",
+    "messagesIn": "{folder} messages"
   },
   "calendar": {
     "calendar": "Calendar",
@@ -909,7 +910,27 @@
     "useInterest": "Use visitor interest to focus on the next conversation.",
     "visitsIntro": "Visits introduction",
     "trackingFeatures": "Visitor tracking features",
-    "visitDetail": "Visit detail"
+    "visitDetail": "Visit detail",
+    "artwork": {
+      "windowTitle": "Visitor Tracking",
+      "leadName": "Lead Name",
+      "company": "Company",
+      "status": "Status",
+      "contacted": "Contacted",
+      "new": "New",
+      "qualified": "Qualified",
+      "visitDetail": "Visit Detail",
+      "ipAddress": "IP Address:",
+      "currentPage": "Current Page:",
+      "timeSpent": "Time Spent:",
+      "referrer": "Referrer:",
+      "leadScore": "Lead Score:",
+      "activity": "Visitor Activity",
+      "liveChat": "Live Chat with Patricia",
+      "question": "Hi! Can I help you with pricing?",
+      "answer": "Yes, I need an Enterprise quote.",
+      "typeMessage": "Type a message..."
+    }
   },
   "social": {
     "social": "Social",

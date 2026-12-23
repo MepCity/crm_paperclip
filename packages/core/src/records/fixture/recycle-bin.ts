@@ -16,9 +16,11 @@ import type { OrgContext } from "../../tenancy/types";
 import { containsText } from "../../text";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
+import { cascadeName } from "../delete-cascade";
 import type { RecycleBinEntry, RecycleBinQuery, RecycleBinService } from "../recycle-bin";
 import type { RecordSet } from "../write-observer";
 import { attachmentParent } from "./attachments/hooks";
+import { type CascadeRow, cascadeParents } from "./cascade";
 import type { FixtureHistoryOperation } from "./history-write";
 import type { FixtureModuleStore } from "./hooks";
 import { purgeLinks, type RecordLinks } from "./links";
@@ -54,56 +56,56 @@ interface Dependencies {
   awaitsApproval: (recordId: string) => boolean;
 }
 
-/** Move canonical rows into the deleted partition; the manifest contains references only. */
-export function retainDeletion(
-  deps: Pick<Dependencies, "modules" | "manifests" | "moduleStore" | "bundle" | "context" | "now">,
-  module: string,
-  record: RecordData,
-  operationId: string,
-  remove: () => void,
-): void {
-  const before = new Map(
-    [...deps.modules()].map(([name, store]) => [
-      name,
-      {
-        records: new Map(store.records),
-        tagLinks: store.tagLinks,
-        cleanup: store.attachmentCleanupIntents,
-      },
-    ]),
-  );
-  remove();
-  const graph: DeletionManifest["graph"][number][] = [];
-  for (const [name, previous] of before) {
-    const removed = [...previous.records.values()].filter(
-      (row) => !deps.modules().get(name)?.records.has(row.id),
-    );
-    if (!removed.length) continue;
-    const store = deps.moduleStore(name);
-    store.deletedRecords = new Map(store.deletedRecords);
-    store.deletedTagLinks = new Map(store.deletedTagLinks);
-    store.tagLinks = new Map(store.tagLinks);
-    for (const row of removed) {
-      store.deletedRecords.set(row.id, row);
-      const links = previous.tagLinks?.get(row.id);
-      if (links?.size) store.deletedTagLinks.set(row.id, new Set(links));
-      store.tagLinks.delete(row.id);
-      graph.push({ module: name, id: row.id });
+/** Gives the deleted partition of a module its own copies, once per write. */
+function stageDeleted(moduleStore: Dependencies["moduleStore"]) {
+  const staged = new Set<string>();
+  return (module: string) => {
+    const store = moduleStore(module);
+    if (!staged.has(module)) {
+      staged.add(module);
+      store.deletedRecords = new Map(store.deletedRecords);
+      store.deletedTagLinks = new Map(store.deletedTagLinks);
+      store.tagLinks = new Map(store.tagLinks);
     }
-    // Recoverable deletion must never schedule retained bytes for blob cleanup.
-    store.attachmentCleanupIntents = previous.cleanup;
-  }
-  const deletedAt = deps.now().toISOString();
-  const entry: RecycleBinEntry = {
-    id: randomUUID(),
-    module,
-    recordId: record.id,
-    name: String(record.fields[deps.bundle(module).displayNameField] ?? ""),
-    deletedBy: deps.context.userId,
-    deletedAt,
-    expiresAt: new Date(Date.parse(deletedAt) + 60 * 86_400_000).toISOString(),
+    return store as typeof store &
+      Required<Pick<typeof store, "deletedRecords" | "deletedTagLinks" | "tagLinks">>;
   };
-  deps.manifests().set(entry.id, { entry, operationId, graph });
+}
+
+/**
+ * Moves the rows of each tree into the deleted partition; the manifest of a tree contains
+ * references only and is named after its first row. Bytes of files stay until the purge.
+ */
+export function retainDeletions(
+  deps: Pick<Dependencies, "manifests" | "moduleStore" | "bundle" | "context" | "now">,
+  trees: readonly (readonly CascadeRow[])[],
+  operationId: string,
+): void {
+  const staged = stageDeleted(deps.moduleStore);
+  const deletedAt = deps.now().toISOString();
+  for (const tree of trees) {
+    const root = tree[0];
+    if (!root) continue;
+    for (const { module, record } of tree) {
+      const store = staged(module);
+      store.records.delete(record.id);
+      store.deletedRecords.set(record.id, record);
+      const links = store.tagLinks.get(record.id);
+      if (links?.size) store.deletedTagLinks.set(record.id, new Set(links));
+      store.tagLinks.delete(record.id);
+    }
+    const entry: RecycleBinEntry = {
+      id: randomUUID(),
+      module: root.module,
+      recordId: root.record.id,
+      name: String(root.record.fields[deps.bundle(root.module).displayNameField] ?? ""),
+      deletedBy: deps.context.userId,
+      deletedAt,
+      expiresAt: new Date(Date.parse(deletedAt) + 60 * 86_400_000).toISOString(),
+    };
+    const graph = tree.map(({ module, record }) => ({ module, id: record.id }));
+    deps.manifests().set(entry.id, { entry, operationId, graph });
+  }
 }
 
 /** The deletion a record left with, while it can still be restored. */
@@ -178,19 +180,23 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     if (!selected.length) return;
     return atomic({ module: selected[0]?.entry.module ?? "", mechanism: "purge" }, () => {
       const files: RecordData[] = [];
+      const staged = stageDeleted(moduleStore);
       for (const manifest of selected) {
         for (const ref of manifest.graph) {
-          const store = moduleStore(ref.module);
-          const row = store.deletedRecords?.get(ref.id);
+          const store = staged(ref.module);
+          const row = store.deletedRecords.get(ref.id);
           if (ref.module === "Attachments" && row?.fields.$type === "file") files.push(row);
-          store.deletedRecords = new Map(store.deletedRecords);
           store.deletedRecords.delete(ref.id);
-          store.deletedTagLinks = new Map(store.deletedTagLinks);
           store.deletedTagLinks.delete(ref.id);
         }
         manifests().delete(manifest.entry.id);
-        deps.links.set(purgeLinks(deps.links.get(), manifest.graph));
       }
+      deps.links.set(
+        purgeLinks(
+          deps.links.get(),
+          selected.flatMap((manifest) => manifest.graph),
+        ),
+      );
       const attachments = moduleStore("Attachments");
       const referenced = new Set(
         [...attachments.records.values(), ...(attachments.deletedRecords?.values() ?? [])].map(
@@ -227,6 +233,11 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         (query.deletedByContains !== undefined && typeof query.deletedByContains !== "string")
       )
         throw new ValidationError({ query: ["Choose valid search values."] });
+      const related = (id: string) =>
+        manifests()
+          .get(id)
+          ?.graph.slice(1)
+          .filter((ref) => cascadeName(ref.module) !== null).length ?? 0;
       const range = deletedOnRange(query.deletedOn, ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
       const actorContains = query.deletedByContains;
       const names = (await deps.userNames?.()) ?? new Map<string, string>();
@@ -248,7 +259,12 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       return structuredClone({
         entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => {
           const deletedByName = nameOf(entry.deletedBy);
-          return deletedByName === undefined ? entry : { ...entry, deletedByName };
+          const relatedCount = related(entry.id);
+          return {
+            ...entry,
+            ...(deletedByName === undefined ? {} : { deletedByName }),
+            ...(relatedCount ? { relatedCount } : {}),
+          };
         }),
         total: entries.length,
       });
@@ -278,8 +294,11 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       const current = selection(ids);
       const restoredIds = new Map<string, string[]>();
       for (const manifest of current)
-        for (const ref of manifest.graph)
-          restoredIds.set(ref.module, [...(restoredIds.get(ref.module) ?? []), ref.id]);
+        for (const ref of manifest.graph) {
+          const ids = restoredIds.get(ref.module);
+          if (ids) ids.push(ref.id);
+          else restoredIds.set(ref.module, [ref.id]);
+        }
       const operation = { module: current[0]?.entry.module ?? "", mechanism: "restore" };
       const sets = [...restoredIds].map(([module, ids]) => ({ module, ids }));
       await deps.restoring(operation, sets, () => {
@@ -297,16 +316,18 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         }
         // Stage every selected root first so dependent selected parents are available.
         for (const { module, record } of restored) {
-          deps.validate(module, record);
-          for (const [field, value] of Object.entries(record.fields)) {
-            const parent = attachmentParent(value);
-            if (
-              parent &&
-              deps.modules().get(parent.module)?.deletedRecords?.has(parent.id) &&
-              !deps.modules().get(parent.module)?.records.has(parent.id)
-            )
-              throw new ValidationError({ [field]: ["Restore the parent record first."] });
+          // Only a record that would have gone with its parent has to wait for it; any other link
+          // to a deleted record stays and shows again when that record returns.
+          for (const parent of cascadeParents(module, record, deps.modules().keys())) {
+            const target = deps.modules().get(parent.module);
+            if (target?.deletedRecords?.has(parent.id) && !target.records.has(parent.id))
+              throw new ValidationError({
+                [parent.field]: [
+                  errorText("restoreParentFirst", "Restore the parent record first."),
+                ],
+              });
           }
+          deps.validate(module, record);
         }
         for (const module of new Set(restored.map((row) => row.module))) {
           const store = moduleStore(module);
@@ -334,13 +355,12 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             }
           }
         }
+        const staged = stageDeleted(moduleStore);
         for (const { module, record } of restored) {
-          const store = moduleStore(module);
-          store.deletedRecords = new Map(store.deletedRecords);
+          const store = staged(module);
           store.deletedRecords.delete(record.id);
-          const tags = store.deletedTagLinks?.get(record.id);
-          if (tags?.size) store.tagLinks = new Map(store.tagLinks).set(record.id, new Set(tags));
-          store.deletedTagLinks = new Map(store.deletedTagLinks);
+          const tags = store.deletedTagLinks.get(record.id);
+          if (tags?.size) store.tagLinks.set(record.id, new Set(tags));
           store.deletedTagLinks.delete(record.id);
         }
         for (const manifest of current) manifests().delete(manifest.entry.id);

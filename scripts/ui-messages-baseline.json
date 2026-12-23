@@ -18,24 +18,6 @@
     "hash": "fead5343b72309b0"
   },
   {
-    "file": "apps/web/src/components/records/campaigns/add-to-campaigns-dialog.tsx",
-    "line": 121,
-    "column": 37,
-    "hash": "6e11774990b553e6"
-  },
-  {
-    "file": "apps/web/src/components/records/campaigns/campaign-memberships-card-body.tsx",
-    "line": 116,
-    "column": 37,
-    "hash": "6e11774990b553e6"
-  },
-  {
-    "file": "apps/web/src/components/records/form/field-input.tsx",
-    "line": 120,
-    "column": 27,
-    "hash": "6e11774990b553e6"
-  },
-  {
     "file": "apps/web/src/components/records/list/selection-tags-dialog.tsx",
     "line": 94,
     "column": 20,
@@ -43,14 +25,14 @@
   },
   {
     "file": "apps/web/src/components/records/tags/record-tags.tsx",
-    "line": 138,
-    "column": 24,
+    "line": 142,
+    "column": 26,
     "hash": "8db71ed28b0f2f14"
   },
   {
     "file": "apps/web/src/components/records/tags/record-tags.tsx",
-    "line": 203,
-    "column": 14,
+    "line": 209,
+    "column": 16,
     "hash": "8db71ed28b0f2f14"
   },
   {
@@ -163,7 +145,7 @@
   },
   {
     "file": "apps/web/src/modules/emails/compose/mail-compose.tsx",
-    "line": 463,
+    "line": 466,
     "column": 26,
     "hash": "8db71ed28b0f2f14"
   },

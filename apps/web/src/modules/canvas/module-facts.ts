@@ -128,7 +128,7 @@ export function useModuleFacts(module: string): ModuleFacts | null {
       const related = list.linkedModule ?? listModule(list.id);
       return related && permissions?.modules[related]?.view === false
         ? []
-        : [{ id: list.id, label: adapter.getRelatedListTitle(list.id, list.title) }];
+        : [{ id: list.id, label: recordLabel(adapter.getRelatedListTitle(list.id, list.title)) }];
     });
     for (const { module: holder, field, label, targets } of lookups)
       if (targets.includes(module))

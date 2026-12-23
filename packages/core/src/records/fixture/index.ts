@@ -17,10 +17,12 @@ import {
   type ErrorText,
   errorText,
   ForbiddenError,
+  isAppError,
   NotFoundError,
   RecordDeletedError,
   RecordLockedError,
   RecordLockedForApprovalError,
+  RecordsChangedError,
   ValidationError,
 } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
@@ -78,13 +80,14 @@ import type {
   RecordId,
   RecordInput,
   RecordReader,
+  RecordScanner,
   RecordService,
   RecordViewReader,
   RecordWriteOptions,
   RelatedModuleFilter,
   SortSpec,
 } from "../contract";
-import { isCalculated } from "../contract";
+import { isCalculated, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "../contract";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -94,13 +97,14 @@ import {
   SYSTEM_FIELD_PREFIX,
 } from "../currencies";
 import type { ViewSharing } from "../custom-views";
-import { isNoteParent } from "../delete-cascade";
+import { CASCADE_LIMIT, cascadeName, DEPENDENT_MODULES, isNoteParent } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
 import { settleDependencies } from "../field-dependencies";
 import { isFileField, type RecordFile } from "../files";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
+import { LOCK_FIELD, type RecordLockingService } from "../locking";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
@@ -121,6 +125,7 @@ import {
 import { rollupFields, rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
+import { SEGMENT_FIELDS } from "../segmentation";
 import { isSubform, subformColumns, subformRows } from "../subform";
 import {
   canSummarizeAmount,
@@ -152,10 +157,10 @@ import {
   attachmentParent,
   attachmentUltimateParent,
   fixtureAttachmentLifecycle,
-  removeAttachmentIds,
 } from "./attachments/hooks";
 import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
 import { referenceId } from "./campaigns/hooks";
+import { type CascadeRow, cascadeTrees, rowsByModule } from "./cascade";
 import { mergeComments } from "./comment-rules";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
@@ -181,6 +186,7 @@ import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
 import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
+import { fixtureRecordLocking, LOCK_MECHANISMS, type LockedWrite } from "./locking";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import { hasModule, moduleBundleOf, moduleNamesOf, withMadeParents } from "./made/store";
 import {
@@ -205,7 +211,7 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { deletionOf, fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
+import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import type { FixtureModuleBundle } from "./registry";
 import {
@@ -218,6 +224,7 @@ import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } fro
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { projectedScores, recordScores, SCORES_KEY, settleScores } from "./scoring";
+import { projectedSegment, SEGMENT_KEY, segmentOf, segmentSummary } from "./segmentation";
 import { type RecordState, undone } from "./store";
 import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
 import { relatedFilterHistory } from "./system-filter-history";
@@ -448,6 +455,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   uploadedFiles?: (ids: readonly string[]) => Promise<readonly RecordFile[]>;
   /** The organization's role ids; a view is shared only with roles that exist (P22 #5). */
   listRoleIds?: () => Promise<readonly string[]>;
+  /** The organization's profile ids; a lock can exempt only profiles that exist. */
+  listProfileIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
   /** Opening hours and absences; defaults to the installed application's, then to plain ones. */
@@ -570,6 +579,11 @@ const SCORE_ID = `${SYSTEM_FIELD_PREFIX}Score`;
 const hasScores = (bundle: EffectiveBundle) =>
   bundle.added.some((field) => "id" in field && field.id === SCORE_ID);
 
+/** Likewise from the segmentation service, with the first published segmentation. */
+const SEGMENT_ID = `${SYSTEM_FIELD_PREFIX}Segment__s`;
+const hasSegment = (bundle: EffectiveBundle) =>
+  bundle.added.some((field) => "id" in field && field.id === SEGMENT_ID);
+
 const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
 const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
 
@@ -648,6 +662,7 @@ export type FixtureRecordService = RecordService &
       | "convertQuoteToInvoice"
       | "convertDocument"
       | "conversionTargets"
+      | "previewDelete"
       | "priceBooksOf"
       | "listTaxes"
       | "saveTaxes"
@@ -656,6 +671,7 @@ export type FixtureRecordService = RecordService &
       | "bookingTimes"
       | "pendingAppointments"
       | "ruleScores"
+      | "recordSegment"
       | "assignmentPermit"
       | "atomically"
       | "createView"
@@ -665,6 +681,7 @@ export type FixtureRecordService = RecordService &
   > &
   ModuleMetadataReader &
   RecordReader &
+  RecordScanner &
   RecordViewReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
@@ -678,6 +695,7 @@ export type FixtureRecordService = RecordService &
     readonly tags: TagService;
     readonly links: RecordLinkService;
     readonly recycleBin: RecycleBinService;
+    readonly locking: RecordLockingService;
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
     readonly portalSelect: (query: PortalSelectQuery) => PortalSelectResult;
   };
@@ -705,6 +723,7 @@ const FIXTURE_SERVICE_SHAPE = {
   bookingTimes: "call",
   pendingAppointments: "call",
   ruleScores: "call",
+  recordSegment: "call",
   assignmentPermit: "call",
   merge: "call",
   findDuplicateGroups: "call",
@@ -725,6 +744,7 @@ const FIXTURE_SERVICE_SHAPE = {
   list: "call",
   readAll: "call",
   openView: "call",
+  scan: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -734,6 +754,7 @@ const FIXTURE_SERVICE_SHAPE = {
   preview: "call",
   massUpdate: "call",
   changeOwner: "call",
+  previewDelete: "call",
   delete: "call",
   portalSelect: "sync",
   attachmentLifecycle: "sync",
@@ -750,6 +771,7 @@ const FIXTURE_SERVICE_SHAPE = {
   ],
   links: ["list", "add", "remove"],
   recycleBin: ["list", "restore", "purge", "empty"],
+  locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
 export function createFixtureRecordService(
@@ -1264,17 +1286,26 @@ export function createFixtureRecordService(
     return record;
   };
   /**
-   * The record without the server's own marks and with the sum of what the scoring rules gave it.
+   * The record without the server's own marks, with the sum of what the scoring rules gave it and
+   * with its segment.
    * A record read before the commit ended takes its points from the stored one, unless only its
    * `own` are wanted.
    */
   const withScores = (module: string, record: RecordData, own = false): RecordData => {
     const bundle = bundleFor(module);
     const marked =
-      Object.hasOwn(record.fields, SCORES_KEY) || Object.hasOwn(record.fields, OVERFLOW_KEY);
+      Object.hasOwn(record.fields, SCORES_KEY) ||
+      Object.hasOwn(record.fields, OVERFLOW_KEY) ||
+      Object.hasOwn(record.fields, SEGMENT_KEY);
     const scores = hasScores(bundle);
-    if (!marked && !scores) return record;
-    const { [SCORES_KEY]: points, [OVERFLOW_KEY]: _waits, ...fields } = record.fields;
+    const segment = hasSegment(bundle);
+    if (!marked && !scores && !segment) return record;
+    const {
+      [SCORES_KEY]: points,
+      [OVERFLOW_KEY]: _waits,
+      [SEGMENT_KEY]: _segment,
+      ...fields
+    } = record.fields;
     const source =
       points === undefined && !own ? state.modules.get(module)?.records.get(record.id) : record;
     return {
@@ -1282,6 +1313,7 @@ export function createFixtureRecordService(
       fields: {
         ...fields,
         ...(scores ? projectedScores(module, source ?? record, state.scoringRules) : {}),
+        ...(segment ? projectedSegment(module, record, state.segmentations) : {}),
       },
     };
   };
@@ -1666,8 +1698,11 @@ export function createFixtureRecordService(
     currencies: state.currencies,
     links: state.links,
     taxes: state.taxes,
+    locking: state.locking,
+    locks: state.locks,
     booking: state.booking,
     scoringRules: state.scoringRules,
+    segmentations: state.segmentations,
     thresholds: state.thresholds,
     tallies: state.tallies,
     blueprints: state.blueprints,
@@ -1747,7 +1782,7 @@ export function createFixtureRecordService(
     kind,
     record: copy(withScores(module, record)),
     previous: previous && withScores(module, previous, true),
-    ...(options?.transition?.recordId === record.id && options.transition.module === module
+    ...(options?.transition && takesTransition(module, record.id)
       ? { transition: options.transition.event }
       : {}),
     label: String(record.fields[bundleFor(module).displayNameField] ?? ""),
@@ -1759,7 +1794,11 @@ export function createFixtureRecordService(
    */
   const rollback = ({ before, after: committed }: ObservedCommit) => {
     if (state.modules === committed.modules) {
-      const { modules, deletions, links, history, sequence, tallies } = undone(before, committed);
+      const { modules, deletions, links, locks, history, sequence, tallies } = undone(
+        before,
+        committed,
+      );
+      state.locks = locks;
       state.tallies = tallies;
       state.links = links;
       state.modules = modules;
@@ -1797,64 +1836,101 @@ export function createFixtureRecordService(
     });
   };
   const atomically = <T>(work: () => Promise<T>): Promise<T> => state.startUnit(work) ?? work();
-  /** Activities the parent delete cascade removes with `roots` (activity-hooks.ts). */
-  const cascadeChildren = (module: string, roots: readonly RecordData[]) => {
-    const result = new Map<string, RecordData[]>();
-    if (!isActivityParent(module)) return result;
-    const rootIds = new Set(roots.map((record) => record.id));
-    for (const activityModule of Object.keys(activityRules)) {
-      if (!registered(activityModule)) continue;
-      const store = state.modules.get(activityModule);
-      const children = [...(store?.records.values() ?? [])].filter((record) =>
-        activityParentIds(module, record).some((id) => rootIds.has(id)),
-      );
-      if (children.length) result.set(activityModule, children);
-    }
-    return result;
-  };
   /**
-   * The cascade deletes children, so it needs what deleting them directly needs: no write
+   * The cascade deletes related records, so it needs what deleting them directly needs: no write
    * lock, no open approval and the deleter's delete right on each one. Any refusal stops the
-   * whole delete before anything changes (MEP-1518).
+   * whole delete before anything changes (MEP-1518). Notes, files and other rows of a record
+   * follow the record itself.
    */
-  const assertCascadeDeletable = async (module: string, roots: readonly RecordData[]) => {
+  const assertCascadeDeletable = async (trees: readonly (readonly CascadeRow[])[]) => {
+    const related = rowsByModule(trees.map((tree) => tree.slice(1)));
+    let total = 0;
+    for (const rows of related.values()) total += rows.length;
+    if (total > CASCADE_LIMIT)
+      throw new ValidationError(
+        {
+          ids: [
+            errorText(
+              "cascadeLimit",
+              `${total} related records would be deleted too. One delete can take ${CASCADE_LIMIT} along; delete some of them first.`,
+              { count: String(total), limit: String(CASCADE_LIMIT) },
+            ),
+          ],
+        },
+        undefined,
+        "limit",
+      );
+    const own = [...related].filter(([name]) => !DEPENDENT_MODULES.has(name));
     const acc = await accessFor();
-    for (const [childModule, children] of cascadeChildren(module, roots)) {
-      for (const child of children) assertWritable(child, "delete");
-      if (acc) {
-        if (!acc.can(childModule, "delete"))
+    // Rights first: the refusals below may name a record, which only a reader of it may learn.
+    if (acc)
+      for (const [name, rows] of own)
+        if (
+          !acc.can(name, "delete") ||
+          rows.some(({ fields }) => acc.level(name, fields) !== "read_write_delete")
+        )
           throw new ForbiddenError(
-            "You cannot delete the related activities of this record.",
+            errorText(
+              "relatedNotDeletable",
+              "This record has related records that you are not allowed to delete.",
+            ),
             "permission_denied",
           );
-        for (const child of children) {
-          try {
-            acc.assert(childModule, child.fields, "delete");
-          } catch (error) {
-            if (!(error instanceof NotFoundError)) throw error;
-            throw new ForbiddenError(
-              "You cannot delete the related activities of this record.",
-              "permission_denied",
-            );
-          }
-        }
+    try {
+      for (const [name, rows] of own) {
+        for (const row of rows) assertRelatedWritable(name, row);
+        await assertUnlocked(
+          name,
+          rows.map((row) => row.id),
+          "delete",
+        );
       }
-      await assertUnlocked(
-        childModule,
-        children.map((child) => child.id),
-        "delete",
+    } catch (error) {
+      if (!(error instanceof RecordLockedForApprovalError)) throw error;
+      throw new RecordLockedForApprovalError(
+        errorText(
+          "relatedAwaitsApproval",
+          "A related record that would be deleted too is waiting for approval.",
+        ),
       );
     }
   };
-  const assertWritable = (record: RecordData, operation: "update" | "delete" = "update") => {
-    if (state.awaitsApproval(record.id)) throw new RecordLockedForApprovalError();
-    if (record.fields.Locked__s === true)
+  /** Everything that can refuse a delete once the member may delete the chosen records. */
+  const assertDeletable = async (
+    module: string,
+    ids: readonly string[],
+    trees: readonly (readonly CascadeRow[])[],
+  ) => {
+    for (const id of ids) assertWritable(module, recordFor(module, id), "delete");
+    await assertUnlocked(module, ids, "delete");
+    await assertCascadeDeletable(trees);
+  };
+  const assertRelatedWritable = (module: string, record: RecordData) => {
+    try {
+      assertWritable(module, record, "delete");
+    } catch (error) {
+      if (!(error instanceof RecordLockedError)) throw error;
+      const name = String(record.fields[bundleFor(module).displayNameField] ?? "");
       throw new RecordLockedError(
-        operation === "delete"
-          ? errorText("recordLockedDelete", "cannot delete record that is not approved yet")
-          : errorText("recordLocked", "Cannot update record that is not approved yet"),
+        errorText(
+          "relatedLocked",
+          `The related record "${name}" is locked and would be deleted too.`,
+          { name },
+        ),
       );
-    if (operation === "update" && record.fields.Converted__s === true)
+    }
+  };
+  /** `input` tells which fields an update writes; a lock can leave some of them open. */
+  const assertWritable = (
+    module: string,
+    record: RecordData,
+    operation: LockedWrite = "update",
+    input?: RecordInput,
+  ) => {
+    if (state.awaitsApproval(record.id)) throw new RecordLockedForApprovalError();
+    if (record.fields[LOCK_FIELD] === true)
+      recordLocking.assertWrite(module, record, operation, input);
+    if (operation !== "delete" && record.fields.Converted__s === true)
       throw new ConflictError(
         errorText("leadConverted", "This lead is converted and can no longer be changed."),
       );
@@ -2051,6 +2127,7 @@ export function createFixtureRecordService(
     state.currencies,
     state.booking,
     state.scoringRules,
+    state.segmentations,
     bundleFor(module).metadata,
     ...rollupsOf(bundleFor(module).metadata.fields).flatMap(({ rollup }) =>
       rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
@@ -2238,7 +2315,7 @@ export function createFixtureRecordService(
     );
   };
   const validateIds = (ids: readonly string[]) => {
-    if (ids.length < 1 || ids.length > 500)
+    if (ids.length < 1 || ids.length > MAX_SELECTED_RECORDS)
       throw new ValidationError(
         { ids: [errorText("selectionLimit", "Choose between 1 and 500 records.")] },
         undefined,
@@ -2290,6 +2367,8 @@ export function createFixtureRecordService(
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
+    const previousLocks = state.locks;
+    const previousLocking = state.locking;
     const previousTallies = state.tallies;
     const previousMembers = state.blueprintRecords;
     state.deletions = new Map(previousDeletions);
@@ -2386,7 +2465,7 @@ export function createFixtureRecordService(
         fieldsOf: (module: string) => bundleFor(module).metadata.fields,
         writable: (module: string) => moduleStore(module).records,
       };
-      // Before the blueprints, whose conditions may ask for a score.
+      // Before the locks and the blueprints, whose conditions may ask for a score.
       const known = state.history;
       settleScores({
         ...settling,
@@ -2398,7 +2477,28 @@ export function createFixtureRecordService(
         },
         rules: state.scoringRules,
       });
-      if (operation.mechanism !== "rollback")
+      // After the scores, which a locking rule may ask for.
+      const lockChanges = recordLocking.settle(
+        { modules: previous, locks: previousLocks },
+        operation.mechanism,
+      );
+      const lockOrdinal = nextOrdinal();
+      events.push(
+        ...lockChanges.map(({ module, id, kind, payload }, index) => ({
+          id: randomUUID(),
+          schemaVersion: 1 as const,
+          stream: { module, recordId: id },
+          subject: { module, recordId: id },
+          kind,
+          ...commit,
+          operationId,
+          ordinal: lockOrdinal + index,
+          mechanism: operation.mechanism,
+          changes: [],
+          payload: { ...payload },
+        })),
+      );
+      if (operation.mechanism !== "rollback" && !LOCK_MECHANISMS.has(operation.mechanism))
         for (const { module, recordId, payload } of settleBlueprints(previous, operation)) {
           const ref = { module, recordId };
           events.push({
@@ -2444,6 +2544,8 @@ export function createFixtureRecordService(
       state.modules = previous;
       state.deletions = previousDeletions;
       state.links = previousLinks;
+      state.locks = previousLocks;
+      state.locking = previousLocking;
       state.tallies = previousTallies;
       state.blueprintRecords = previousMembers;
       throw error;
@@ -2469,7 +2571,7 @@ export function createFixtureRecordService(
     },
     assertRecord(module, id, write) {
       const record = recordFor(module, id);
-      if (write) assertWritable(record);
+      if (write) assertWritable(module, record, "tags");
     },
     atomic: (module, write) => atomic({ module, mechanism: "tags" }, write),
   });
@@ -2487,10 +2589,39 @@ export function createFixtureRecordService(
     access: accessFor,
     assertModuleView,
     rows: (module, search) => matching(module, { viewId: "", search }, false),
-    assertWritable,
+    assertWritable: (module, record) => assertWritable(module, record, "link"),
     assertUnlocked: (module, ids) => assertUnlocked(module, ids, "update"),
     atomic,
   });
+  const recordLocking = fixtureRecordLocking({
+    ctx,
+    now: clock,
+    state,
+    moduleStore,
+    fields: (module) => bundleFor(module).metadata.fields,
+    managed: (module) => bundleFor(module).managedFields,
+    record: recordFor,
+    read: (module, record, now) => resolveRead(module, record, now, false),
+    runtime: (now) => ({ userId: ctx.userId, now, timeZone, fiscalYear }),
+    access: accessFor,
+    loaded: () => reader,
+    assertLevel: (module, id, operation) => assertRecordLevel(module, [id], operation),
+    unbound:
+      !followsRules ||
+      (options?.system === true && !isWebformActor && options.source !== "webform"),
+    member: followsRules && !options?.system && !isWebformActor && !portalActor,
+    profileIds: options?.listProfileIds,
+    atomic,
+  });
+  const takesTransition = (module: string, id: string) =>
+    options?.transition?.recordId === id && options.transition.module === module;
+  /** The record a write returned, with the lock that its commit set or took away. */
+  const withLock = (module: string, record: RecordData): RecordData => {
+    const locked = state.modules.get(module)?.records.get(record.id)?.fields[LOCK_FIELD];
+    return locked === undefined || locked === record.fields[LOCK_FIELD]
+      ? record
+      : { ...record, fields: { ...record.fields, [LOCK_FIELD]: locked } };
+  };
   const recycleDependencies = {
     context: ctx,
     now: clock,
@@ -2550,7 +2681,7 @@ export function createFixtureRecordService(
       if (!bundle.readOnly) assertModuleWritable(module);
       if (options?.canReadRecord?.(module, record.id) === false)
         throw new ValidationError({ permission: ["You cannot restore this record."] });
-      if (record.fields.Locked__s === true)
+      if (record.fields.Locked__s === true && !recordLocking.configured(module, record.id))
         throw new ValidationError({ Locked__s: ["The record is locked."] });
       // Restore honours the same per-record optional fields as create/update (e.g. planned calls).
       const writableFields = relaxRequired(bundle, record.fields).filter(
@@ -2570,7 +2701,9 @@ export function createFixtureRecordService(
         ),
         new Set(),
       );
-      validateReferences(module, liveLinks(module, record.fields));
+      // A record returns even when one it only links to is gone; a row of a record cannot.
+      if (DEPENDENT_MODULES.has(module))
+        validateReferences(module, liveLinks(module, record.fields));
       assertNoteParentVisible(module, record.fields);
       if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
       if (module === APPOINTMENTS && record.fields.Status !== "Cancelled")
@@ -2592,13 +2725,15 @@ export function createFixtureRecordService(
         // Resolve every target after asynchronous membership checks, before any write.
         const bundle = bundleFor(module);
         const records = [...new Set(ids)].map((id) => recordFor(module, id));
-        for (const record of records) assertWritable(record);
+        const inputOf = (record: RecordData) =>
+          typeof change === "function" ? change(record) : change;
+        for (const record of records) assertWritable(module, record, "update", inputOf(record));
         previous = observer ? records.map(copy) : [];
         const stamp = clock().toISOString();
         const moduleState = moduleStore(module);
         const overrides = new Map<string, Record<string, FieldValue>>();
         const updates = records.map((record) => {
-          const input = typeof change === "function" ? change(record) : change;
+          const input = inputOf(record);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
             ...input,
@@ -2853,8 +2988,7 @@ export function createFixtureRecordService(
         previous = copy(master);
         const group = [master, ...ids.map((id) => recordFor(module, id))];
         for (const record of group) {
-          assertWritable(record, "update");
-          assertWritable(record, "delete");
+          assertWritable(module, record, "merge");
         }
         duplicates = deletedSet(module, group.slice(1));
         const oldest = [...group].sort((a, b) =>
@@ -2943,10 +3077,12 @@ export function createFixtureRecordService(
         // Merged-away duplicates go to the recycle bin like a delete (MEP-1518).
         for (const duplicate of group.slice(1)) {
           moduleStore(module).records.set(duplicate.id, duplicate);
-          retainDeletion(recycleDependencies, module, duplicate, operationId, () => {
-            moduleStore(module).records.delete(duplicate.id);
-          });
         }
+        retainDeletions(
+          recycleDependencies,
+          group.slice(1).map((record) => [{ module, record }]),
+          operationId,
+        );
         bundle.afterWrite?.(recordFor(module, master.id), copy(master), hookContext);
         return copy(resolveRead(module, recordFor(module, master.id), clock(), false));
       },
@@ -3179,7 +3315,7 @@ export function createFixtureRecordService(
         const lead = recordFor("Leads", leadId);
         // Checked again without yielding: of two parallel requests only one gets past this.
         assertNotConverted(lead);
-        assertWritable(lead);
+        assertWritable("Leads", lead, "convert");
         const stamp = clock().toISOString();
         const created = lead.fields.Created_Time;
         const conversionDays =
@@ -3197,7 +3333,6 @@ export function createFixtureRecordService(
           let record: RecordData;
           if ("reuseId" in target) {
             const existing = recordFor(module, target.reuseId);
-            assertWritable(existing);
             // A reused contact keeps an account it already has.
             const newLinks = Object.fromEntries(
               Object.entries(links).filter(
@@ -3214,6 +3349,7 @@ export function createFixtureRecordService(
               lead,
               existing,
             );
+            assertWritable(module, existing, "update", normalized);
             const fields: Record<string, FieldValue> = {
               ...copy(existing.fields),
               ...normalized,
@@ -3536,6 +3672,15 @@ export function createFixtureRecordService(
         return copy(next);
       });
     },
+    locking: {
+      setup: (module) => recordLocking.setup(module),
+      configure: (module, input) => recordLocking.configure(module, input),
+      remove: (module) => recordLocking.remove(module),
+      info: (module, id) => recordLocking.info(module, id),
+      lock: (module, id, reason) => recordLocking.lock(module, id, reason),
+      unlock: (module, id) => recordLocking.unlock(module, id),
+      assertAllowed: (module, id, action) => recordLocking.assertAllowed(module, id, action),
+    },
     async bookingSettings() {
       assertWebformCanRead();
       const { timeZone, hours, holidays, businessAddress } = await readBookingCalendar(clock());
@@ -3734,6 +3879,12 @@ export function createFixtureRecordService(
             const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
             const readable = !historyAccess?.hiddenFields(module).has(displayNameField);
             return { ...(readable && typeof name === "string" ? { name } : {}), payload: null };
+          }
+          if (event.kind === "record_locked" || event.kind === "record_unlocked") {
+            const { source, rule, reason } = event.payload ?? {};
+            return {
+              payload: { source: source ?? null, rule: rule ?? null, reason: reason ?? null },
+            };
           }
           if (event.kind === "blueprint_action") {
             // The states are values of the field, so they are as hidden as it is.
@@ -3989,7 +4140,7 @@ export function createFixtureRecordService(
       const errors: Record<string, string[]> = {};
       if (!Number.isSafeInteger(query.page) || query.page < 1)
         errors.page = ["Choose a positive integer page."];
-      if (![10, 20, 30, 40, 50, 100].includes(query.perPage))
+      if (!(RECORD_PAGE_SIZES as readonly number[]).includes(query.perPage))
         errors.perPage = ["Choose a supported page size."];
       if (
         query.fields?.some(
@@ -4040,10 +4191,17 @@ export function createFixtureRecordService(
       assertCadenceCanAccess(module);
       const bundle = bundleFor(module);
       const acc = await accessFor();
-      const sort = viewFor(module, query.viewId, acc).sort ?? DEFAULT_LIST_SORT;
+      const { viewId } = query;
+      const sort =
+        (viewId === null ? undefined : viewFor(module, viewId, acc).sort) ?? DEFAULT_LIST_SORT;
       acc?.assertCriteria(module, undefined, sort);
       const now = clock();
-      const { read } = await listReader(module, query, true, now);
+      const { read } = await listReader(
+        module,
+        { ...query, viewId: viewId ?? "" },
+        viewId !== null,
+        now,
+      );
       const turn = turnTaker();
       const rows: RecordData[] = [];
       for (const record of storedInOrder(module)) {
@@ -4061,6 +4219,24 @@ export function createFixtureRecordService(
             yield record;
             const wait = turn();
             if (wait) await wait;
+          }
+        },
+      };
+    },
+    async scan(module, { ids } = {}) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      bundleFor(module);
+      assertModuleView(await accessFor(), module);
+      const { read } = await listReader(module, { viewId: "" }, false);
+      const { records } = moduleStore(module);
+      const wanted = ids ? [...ids] : [...records.keys()];
+      wanted.sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+      return {
+        *[Symbol.iterator]() {
+          for (const id of wanted) {
+            const stored = records.get(id);
+            yield (stored && read(stored)) ?? null;
           }
         },
       };
@@ -4177,6 +4353,24 @@ export function createFixtureRecordService(
       return recordScores(module, recordFor(module, id), state.scoringRules).map((score) =>
         people ? score : { ...score, touchPositive: 0, touchNegative: 0 },
       );
+    },
+    async recordSegment(module, id) {
+      const { fields } = await service.get(module, id);
+      const found = segmentOf(module, recordFor(module, id), state.segmentations);
+      if (!found || !SEGMENT_FIELDS.every((name) => Object.hasOwn(fields, name))) return null;
+      const { source, link, recencyField, monetaryField } = found.segmentation;
+      const acc = await accessFor();
+      const hidden = acc?.hiddenFields(source);
+      // The totals say something about each record behind them, so they need the right to all.
+      const open =
+        (!acc || acc.canView(source)) &&
+        ![link, recencyField, monetaryField].some((name) => hidden?.has(name)) &&
+        namedIn(source, link, module, id).every(
+          (row) =>
+            (!acc || acc.visible(source, row.fields)) &&
+            options?.canReadRecord?.(source, row.id) !== false,
+        );
+      return segmentSummary(found, open);
     },
     async assignmentPermit(module, ownerId, calendar, id) {
       assertWebformCanRead();
@@ -4329,7 +4523,7 @@ export function createFixtureRecordService(
           replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
-      const shown = () => shownRecord(module, created);
+      const shown = () => shownRecord(module, withLock(module, created));
       if (replayed) return writer ? writer.project(module, shown()) : shown();
       return writer ? writer.project(module, shown()) : shown();
     },
@@ -4423,7 +4617,8 @@ export function createFixtureRecordService(
         () => {
           // Membership resolution may yield; preserve intervening partial writes/deletes.
           const record = recordFor(module, id);
-          assertWritable(record);
+          if (takesTransition(module, id)) assertWritable(module, record, "transition");
+          else assertWritable(module, record, "update", normalized);
           previous = copy(record);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
@@ -4457,7 +4652,7 @@ export function createFixtureRecordService(
         options,
       );
       const viewer = await accessFor();
-      const shown = shownRecord(module, updatedRecord);
+      const shown = shownRecord(module, withLock(module, updatedRecord));
       return viewer ? viewer.project(module, shown) : shown;
     },
     async validateUpdate(module: string, input: RecordInput) {
@@ -4553,6 +4748,41 @@ export function createFixtureRecordService(
       writer?.assertWrite(module, input);
       await batchWithObserver(module, targets, input, "change_owner");
     },
+    async previewDelete(module, ids) {
+      assertWebformCanRead();
+      moduleExists(module);
+      validateIds(ids);
+      await assertRecordLevel(module, ids, "delete");
+      const targets = [...new Set(ids)];
+      const trees = cascadeTrees(
+        state.modules,
+        module,
+        targets.map((id) => recordFor(module, id)),
+      );
+      const related = rowsByModule(trees.map((tree) => tree.slice(1)));
+      const acc = await accessFor();
+      let refusal: ErrorText | undefined;
+      try {
+        await assertDeletable(module, targets, trees);
+      } catch (error) {
+        if (!isAppError(error)) throw error;
+        const [reason] = error instanceof ValidationError ? (error.fieldErrorTexts?.ids ?? []) : [];
+        refusal =
+          reason ??
+          errorText(error.messageKey ?? "forbidden", error.message, { ...error.messageValues });
+      }
+      return {
+        related: [...related]
+          .filter(([name]) => cascadeName(name) !== null)
+          .map(([name, rows]) => ({
+            module: name,
+            // What the member may not read is part of the refusal, never of a number.
+            count: rows.filter(({ fields }) => !acc || acc.visible(name, fields)).length,
+          }))
+          .filter(({ count }) => count > 0),
+        ...(refusal ? { refusal } : {}),
+      };
+    },
     async delete(module, ids) {
       assertWebformCanMutate();
       if (isCadenceActor || isJourneyActor)
@@ -4572,34 +4802,39 @@ export function createFixtureRecordService(
       }
       moduleExists(module);
       validateIds(ids);
-      const records = [...new Set(ids)].map((id) => recordFor(module, id));
-      for (const record of records) assertWritable(record, "delete");
-      await assertUnlocked(module, [...new Set(ids)], "delete");
-      await assertCascadeDeletable(module, records);
+      const targets = [...new Set(ids)];
+      const checked = cascadeTrees(
+        state.modules,
+        module,
+        targets.map((id) => recordFor(module, id)),
+      );
+      await assertDeletable(module, targets, checked);
+      const known = new Set(checked.flatMap((tree) => tree.map((row) => row.record.id)));
       const operationId = randomUUID();
       let deleted: RecordSet[] = [];
       const write = () => {
-        deleted = [
-          deletedSet(module, records),
-          ...[...cascadeChildren(module, records)].map(([childModule, children]) =>
-            deletedSet(childModule, children),
-          ),
-        ];
-        // Re-check the children's write lock after the asynchronous checks, without yielding.
-        for (const children of cascadeChildren(module, records).values())
-          for (const child of children) assertWritable(child, "delete");
-        for (const record of records) {
-          // A previous root in the same batch can already own a shared cascade.
-          const current = moduleStore(module).records.get(record.id);
-          if (!current) continue;
-          assertWritable(current, "delete");
-          retainDeletion(recycleDependencies, module, current, operationId, () => {
-            const moduleState = moduleStore(module);
-            if (module === "Attachments") removeAttachmentIds([record.id], hookContext);
-            moduleState.records.delete(record.id);
-            bundleFor(module).afterDelete?.([record.id], hookContext);
-          });
+        // Again without yielding: records may have changed, come or gone during the checks.
+        const trees = cascadeTrees(
+          state.modules,
+          module,
+          targets.map((id) => recordFor(module, id)),
+        );
+        const rows = rowsByModule(trees);
+        for (const [name, own] of rows) {
+          if (DEPENDENT_MODULES.has(name) && name !== module) continue;
+          if (own.some((record) => !known.has(record.id))) throw new RecordsChangedError();
+          for (const record of own) assertWritable(name, record, "delete");
         }
+        // The stage history of a deal is no module that anything could listen to.
+        deleted = [...rows]
+          .filter(([name]) => cascadeName(name) !== null)
+          .map(([name, own]) => deletedSet(name, own));
+        retainDeletions(recycleDependencies, trees, operationId);
+        for (const [name, own] of rows)
+          bundleFor(name).afterDelete?.(
+            own.map((record) => record.id),
+            hookContext,
+          );
       };
       await observedAtomic(
         { module, mechanism: "delete", operationId },

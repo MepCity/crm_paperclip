@@ -2,6 +2,7 @@ import { activityJobDefinitions } from "@crm/core/activity-automation";
 import { automationJobDefinitions } from "@crm/core/automation";
 import { cadenceJobDefinitions } from "@crm/core/cadences";
 import { circuitJobDefinitions } from "@crm/core/circuits";
+import { backupJobDefinitions } from "@crm/core/data-admin";
 import { functionJobDefinitions } from "@crm/core/functions";
 import { JobCatalog, PostgresJobQueue } from "@crm/core/jobs";
 import { journeyJobDefinitions } from "@crm/core/journeys";
@@ -14,6 +15,7 @@ export const jobCatalog = new JobCatalog([
   ...activityJobDefinitions,
   ...automationJobDefinitions,
   ...reportScheduleJobDefinitions,
+  ...backupJobDefinitions,
   ...functionJobDefinitions,
   ...circuitJobDefinitions,
 ]);

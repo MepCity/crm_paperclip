@@ -104,7 +104,7 @@ it("keeps two values with one translation apart", () => {
 it("offers the shipped Turkish names of picklist values as ready", () => {
   const ready = new Map(withReadyTexts(stored, "tr").map((name) => [name.key, name.ready]));
   expect(ready.get("PicklistValues.Tasks.Status.Not Started")).toBe("Başlamadı");
-  expect(ready.get("PicklistValues.Deals.Stage.Closed Won")).toBeUndefined();
+  expect(ready.get("PicklistValues.Deals.Stage.Closed Won")).toBe("Kazanıldı");
 });
 
 it("names a made module only to those who know it, in its translation", () => {

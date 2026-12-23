@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorkCalendar } from "@crm/core";
+import { MAX_BUTTON_RECORDS } from "@crm/core/custom-actions/limits";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import type {
@@ -17,6 +18,7 @@ import type {
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
+import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
 import { isTransferModule } from "@crm/core/transfer/types";
@@ -53,6 +55,11 @@ import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
 import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
+import {
+  ButtonRow,
+  PlacedButtonsProvider,
+  useCustomButtons,
+} from "@/modules/custom-actions/placed-buttons";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -349,6 +356,7 @@ function ModuleListScreenLoaded({
   const singularLabel = adapter.getModuleSingular(config.module, config.singularLabel);
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
   const orgFormat = useFormat();
+  const customButtons = useCustomButtons(orgSlug, config.module);
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
@@ -529,6 +537,8 @@ function ModuleListScreenLoaded({
     () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, applied.letter)]),
     [appliedCriteria, config.linkField, applied.letter],
   );
+  // Read for the mark of locked rows; it is no column.
+  const lockable = isLockable(moduleQuery.data?.fields ?? []);
   const dependencies = useMemo(() => {
     const names = new Set(moduleQuery.data?.fields.map(({ apiName }) => apiName));
     return moduleQuery.data?.fieldDependencies?.filter(({ parent }) => names.has(parent));
@@ -540,6 +550,7 @@ function ModuleListScreenLoaded({
       ...new Set([
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
+        ...(lockable ? [LOCK_FIELD] : []),
         // What the mass update may offer depends on these.
         ...(dependencies?.map(({ parent }) => parent) ?? []),
         ...(listCanvas.active ? [config.linkField, ...listCanvas.fields] : []),
@@ -560,6 +571,7 @@ function ModuleListScreenLoaded({
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
+    lockable,
     dependencies,
     config.linkField,
     listCanvas.active,
@@ -936,7 +948,7 @@ function ModuleListScreenLoaded({
   /** Module 6 interim print page: hands the current query over and opens the print route. */
   function openPrintDefaultView() {
     if (!listQuery) return;
-    writePrintListQuery(orgSlug, config.module, listQuery);
+    writePrintListQuery(orgSlug, config.module, { ...listQuery, fields: columnApiNames });
     router.push(moduleListPrintPath(orgSlug, config.module, viewId));
   }
 
@@ -1218,6 +1230,15 @@ function ModuleListScreenLoaded({
           setExportOpen(true);
         },
       },
+    ...customButtons.at("mass").map((button) => ({
+      id: button.id,
+      label: button.name,
+      unavailableReason:
+        pageSelectedIds.length > MAX_BUTTON_RECORDS
+          ? t("customActions.buttons.tooMany", { max: MAX_BUTTON_RECORDS })
+          : undefined,
+      onAction: () => customButtons.press(button, { recordIds: pageSelectedIds }),
+    })),
   ].filter((action): action is MenuAction => Boolean(action));
   return (
     <div
@@ -1248,6 +1269,13 @@ function ModuleListScreenLoaded({
           value={{ ...listCanvas, choose: (id) => changePresentation("table", id ?? "") }}
         >
         <ListToolbar
+          extraActions={
+            <ButtonRow
+              buttons={customButtons.at("list")}
+              size="listToolbar"
+              onPress={(button) => customButtons.press(button, { recordIds: [] })}
+            />
+          }
           presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
           presentation={presentation}
@@ -1419,7 +1447,7 @@ function ModuleListScreenLoaded({
           }}
           title={deleteTitle}
           message={deleteMessage}
-          details={<DeleteNote module={config.module} />}
+          details={<DeleteNote module={config.module} ids={pageSelectedIds} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"
@@ -1559,6 +1587,7 @@ function ModuleListScreenLoaded({
               footer={footer}
             />
           ) : (
+<PlacedButtonsProvider value={customButtons}>
             <RecordTable
               laterInventory={Boolean(config.inventory)}
               badgeColumn={config.badgeColumn}
@@ -1623,6 +1652,7 @@ function ModuleListScreenLoaded({
               format={orgFormat}
               footer={footer}
             />
+</PlacedButtonsProvider>
           )}
         </div>
       </div>

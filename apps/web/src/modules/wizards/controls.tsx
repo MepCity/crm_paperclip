@@ -1,6 +1,7 @@
 "use client";
 
 import type { FieldDefinition } from "@crm/core/records";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { Named } from "@/modules/automation-rules/types";
 import type { WizardResult } from "./types";
@@ -184,7 +185,7 @@ export function ProfileAccess({
       {value.length > 0 && (
         <Checklist
           legend={t("wizards.chosenProfiles")}
-          options={profiles}
+          options={accessNames(profiles, t)}
           value={value}
           onChange={(next) => {
             // An empty list would open it to everybody; the box above does that on purpose.

@@ -38,6 +38,15 @@ test("translates built-in view names and preserves user-created names", () => {
   ).toBe("Bana Ait Kişiler");
 });
 
+test("translates a starter view until somebody renames it", () => {
+  const t = translator("tr");
+  const view = { id: "junk-leads", systemDefined: false, isDefault: false };
+  const text = (name: string) =>
+    builtInViewLabel({ ...view, name }, "Leads", "Müşteri Adayları", t);
+  expect(text("Junk Leads")).toBe("Geçersiz Müşteri Adayları");
+  expect(text("Bad ones")).toBe("Bad ones");
+});
+
 test.each([
   ["Campaigns", "Kampanyalar", "My Active Campaigns", "Bana Ait Aktif Kampanyalar"],
   ["Campaigns", "Kampanyalar", "Unread Campaigns", "Görüntülenmemiş Kampanyalar"],

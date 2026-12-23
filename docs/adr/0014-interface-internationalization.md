@@ -180,10 +180,12 @@ stable IDs. Resolve presentation as:
    (Setup > Translations). It belongs to the name it was made for: after a rename it is
    no longer shown.
 2. Authorized organization-customized label, if present, verbatim in both languages.
-3. Catalog translation for the built-in ID, with English fallback. Picklist values have
-   one (`metadata.picklistValues`) only where the product's own rules set the value:
-   activities, services and appointments. Deal stages, lead sources and other values an
-   organization chooses stay as stored until it translates them.
+3. Catalog translation for the built-in ID, with English fallback. Every built-in picklist
+   value of every module has one (`metadata.picklistValues`; the address fields share
+   `metadata.countries`), and `picklist-names.test.ts` fails when a new value has none.
+   States and provinces are proper names and stay as they are. The first profiles, roles,
+   layout and pipeline have one too (`access.builtInNames`). A value somebody typed or
+   renamed is shown as typed.
 4. Existing effective metadata label for a custom/unknown ID.
 
 `apps/web/src/i18n/metadata-adapter.ts` with `name-translations.ts` is the one place that

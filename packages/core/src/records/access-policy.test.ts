@@ -112,6 +112,24 @@ describe("RecordAccessPolicy on the fixture record service (ADR 0017 §11.3)", (
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it("refuses to delete a record together with related records the member cannot delete", async () => {
+    const service = viewer(snapshotFor("viewer"));
+    const account = await service.create("Accounts", { Account_Name: "Mine" });
+    const Account_Name = { module: "Accounts", id: account.id };
+    const own = await service.create("Contacts", { Last_Name: "Mine", Account_Name });
+    const hidden = await owner.create("Contacts", { Last_Name: "Secret", Account_Name });
+    const preview = await service.previewDelete("Accounts", [account.id]);
+    // Neither the number nor the reason tells what the hidden record is.
+    expect(preview.related).toEqual([{ module: "Contacts", count: 1 }]);
+    expect(preview.refusal?.key).toBe("relatedNotDeletable");
+    expect(JSON.stringify(preview)).not.toContain("Secret");
+    await expect(service.delete("Accounts", [account.id])).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await service.get("Contacts", own.id)).id).toBe(own.id);
+    await owner.delete("Contacts", [hidden.id]);
+    await service.delete("Accounts", [account.id]);
+    await expect(service.get("Contacts", own.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it("leaves administrators unrestricted", async () => {
     const service = viewer(snapshotFor("someone", { admin: true }));
     expect(await service.count("Leads", { viewId: "all-leads" })).toBe(

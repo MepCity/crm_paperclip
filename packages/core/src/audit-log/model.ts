@@ -15,7 +15,13 @@ export const AUDIT_AREAS = [
   "modules_fields",
   "validation_rules",
   "layout_rules",
+  "custom_links",
+  "custom_buttons",
+  "record_locking",
   "canvas",
+  "home_pages",
+  "teamspaces",
+  "segmentation",
   "web_tabs",
   "kiosks",
   "translations",
@@ -36,6 +42,9 @@ export const AUDIT_AREAS = [
   "scoring_rules",
   "functions",
   "schedules",
+  "variables",
+  "queries",
+  "connections",
   "blueprints",
   "wizards",
   "cadences",
@@ -43,6 +52,9 @@ export const AUDIT_AREAS = [
   "review_processes",
   "journeys",
   "recycle_bin",
+  "data_backup",
+  "sample_data",
+  "admin_tools",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 
@@ -62,11 +74,14 @@ export const AUDIT_ACTIONS = [
   "note_added",
   "attachment_added",
   "attachment_deleted",
+  "locked",
+  "unlocked",
   "password_link_created",
   "password_reset",
   "run_started",
   "run_stopped",
   "run_continued",
+  "downloaded",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

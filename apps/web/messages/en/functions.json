@@ -86,12 +86,15 @@
   "module": "Module",
   "recordId": "Record ID",
   "help": "What the code can use",
-  "helpText": "The function sees nothing but its arguments and these names. It has no access to files, the network or other programs.",
+  "helpText": "The function sees nothing but its arguments and these names. It has no access to files or other programs, and reaches outside services only through connections.",
   "helpItems": {
     "get": "One record with all its fields",
     "search": "Records that match, 100 at most per page",
     "create": "Makes a record and gives it back",
     "update": "Changes fields of a record and gives it back",
+    "variable": "Reads a variable; an administrator's run can also change it",
+    "query": "Answers a stored query; at most 2,000 rows",
+    "invokeUrl": "Sends a request to an outside service through a connection",
     "log": "Writes a line to the log",
     "context": "Who runs it, the time, the time zone, the record"
   },
@@ -179,7 +182,8 @@
     "syntax": "the code cannot be read",
     "past": "this time has passed",
     "no_run": "with these times there would be no run",
-    "before_start": "the end is before the start"
+    "before_start": "the end is before the start",
+    "reenter": "type it again, because the hosts or the sign-in changed"
   },
   "chooseFunction": "Choose a function",
   "noFunctions": "No function of the category \"{category}\" exists yet.",

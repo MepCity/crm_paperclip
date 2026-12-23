@@ -5,11 +5,11 @@ import { type CrmTranslate, englishCrm } from "./crm-i18n";
 
 /** Interim: terminal groups are not on module metadata; matches observed board captures. */
 const LEADS_TERMINAL_STATUS_GROUPS: readonly {
-  categoryLabel: string;
+  category: "junk" | "notQualified";
   storedValues: readonly string[];
 }[] = [
-  { categoryLabel: "Junk", storedValues: ["Junk Lead"] },
-  { categoryLabel: "Not Qualified", storedValues: ["Not Qualified"] },
+  { category: "junk", storedValues: ["Junk Lead"] },
+  { category: "notQualified", storedValues: ["Not Qualified"] },
 ];
 
 export function buildLeadsStatusRibbonLabels(t: CrmTranslate): StatusRibbonProps["labels"] {
@@ -47,6 +47,7 @@ export function buildLeadStatusStages(
 
 export function buildLeadStatusTerminalGroups(
   stages: readonly PicklistOption[],
+  t: CrmTranslate = englishCrm,
 ): readonly PicklistGroup[] {
   const byValue = new Map(
     stages.filter((stage) => stage.value !== null).map((stage) => [stage.value, stage]),
@@ -56,6 +57,8 @@ export function buildLeadStatusTerminalGroups(
       const stage = byValue.get(stored);
       return stage ? [stage] : [];
     });
-    return options.length ? [{ label: group.categoryLabel, options }] : [];
+    return options.length
+      ? [{ label: t(`crm.leads.statusRibbon.${group.category}`), options }]
+      : [];
   });
 }

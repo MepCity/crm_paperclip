@@ -38,5 +38,12 @@
     "page": "Sayfa {page} / {count}",
     "breadcrumb": "İçerik haritası",
     "userType": "{label} kullanıcı türü"
+  },
+  "subjects": {
+    "Email": "E-posta",
+    "Call": "Arama",
+    "Meeting": "Toplantı",
+    "Send Letter": "Mektup Gönder",
+    "Product Demo": "Ürün Tanıtımı"
   }
 }

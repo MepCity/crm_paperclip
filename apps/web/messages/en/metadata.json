@@ -464,7 +464,12 @@
     "Negative_Score": "Negative Score",
     "Touch_Point_Score": "Touch Point Score",
     "Touch_Point_Positive_Score": "Positive Touch Point Score",
-    "Touch_Point_Negative_Score": "Negative Touch Point Score"
+    "Touch_Point_Negative_Score": "Negative Touch Point Score",
+    "Image": "Image",
+    "Segment__s": "Segment",
+    "Recency_Score__s": "Recency Score",
+    "Frequency_Score__s": "Frequency Score",
+    "Monetary_Score__s": "Monetary Score"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -640,7 +645,10 @@
     "myOverdueAppointments": "My Overdue Appointments",
     "completedAppointments": "Completed Appointments",
     "cancelledAppointments": "Cancelled Appointments",
-    "allLockedAppointments": "All Locked Appointments"
+    "allLockedAppointments": "All Locked Appointments",
+    "junkLeads": "Junk Leads",
+    "notQualifiedLeads": "Not Qualified Leads",
+    "openLeads": "Open Leads"
   },
   "picklistValues": {
     "Tasks": {
@@ -681,6 +689,26 @@
         "2 hrs": "2 hours before",
         "1 days": "1 day before",
         "2 days": "2 days before"
+      },
+      "Call_Purpose": {
+        "Prospecting": "Prospecting",
+        "Administrative": "Administrative",
+        "Negotiation": "Negotiation",
+        "Demo": "Demo",
+        "Project": "Project",
+        "Support": "Desk"
+      },
+      "Call_Result": {
+        "Interested": "Interested",
+        "Not interested": "Not interested",
+        "No response/Busy": "No response/Busy",
+        "Requested more info": "Requested more info",
+        "Requested call back": "Requested call back",
+        "Invalid number": "Invalid number"
+      },
+      "Scheduled_In_CRM": {
+        "False": "False",
+        "True": "True"
       }
     },
     "Events": {
@@ -720,6 +748,10 @@
         "Scheduled": "Scheduled",
         "Temporarily Unavailable": "Temporarily Unavailable",
         "Not in Use": "Not in Use"
+      },
+      "Tax": {
+        "Sales Tax": "Sales Tax - 0 %",
+        "Vat": "Vat - 0 %"
       }
     },
     "Appointments__s": {
@@ -741,6 +773,714 @@
         "By Customer": "By Customer",
         "By Team": "By Team"
       }
+    },
+    "Products": {
+      "Manufacturer": {
+        "AltvetPet Inc.": "AltvetPet Inc.",
+        "LexPon Inc.": "LexPon Inc.",
+        "MetBeat Corp.": "MetBeat Corp."
+      },
+      "Product_Category": {
+        "Hardware": "Hardware",
+        "Software": "Software",
+        "CRM Applications": "CRM Applications"
+      },
+      "Tax": {
+        "Sales Tax": "Sales Tax - 0 %",
+        "Vat": "Vat - 0 %"
+      },
+      "Usage_Unit": {
+        "Box": "Box",
+        "Carton": "Carton",
+        "Dozen": "Dozen",
+        "Each": "Each",
+        "Hours": "Hour(s)",
+        "Impressions": "Impressions",
+        "Lb": "Lb",
+        "M": "M",
+        "Pack": "Pack",
+        "Pages": "Pages",
+        "Pieces": "Pieces",
+        "Quantity": "Quantity",
+        "Reams": "Reams",
+        "Sheet": "Sheet",
+        "Spiral Binder": "Spiral Binder",
+        "Sq Ft": "Square Feet"
+      }
+    },
+    "Quotes": {
+      "Quote_Stage": {
+        "Draft": "Draft",
+        "Negotiation": "Negotiation",
+        "Delivered": "Delivered",
+        "On Hold": "On Hold",
+        "Confirmed": "Confirmed",
+        "Closed Won": "Closed Won",
+        "Closed Lost": "Closed Lost"
+      },
+      "Carrier": {
+        "FedEX": "FedEX",
+        "UPS": "UPS",
+        "USPS": "USPS",
+        "DHL": "DHL",
+        "BlueDart": "BlueDart"
+      },
+      "Header_Tax": {
+        "Sales Tax": "Sales Tax - 0 %",
+        "Vat": "Vat - 0 %"
+      }
+    },
+    "Sales_Orders": {
+      "Carrier": {
+        "FedEX": "FedEX",
+        "UPS": "UPS",
+        "USPS": "USPS",
+        "DHL": "DHL",
+        "BlueDart": "BlueDart"
+      },
+      "Status": {
+        "Created": "Created",
+        "Approved": "Approved",
+        "Delivered": "Delivered",
+        "Cancelled": "Cancelled"
+      },
+      "Header_Tax": {
+        "Sales Tax": "Sales Tax - 0 %",
+        "Vat": "Vat - 0 %"
+      }
+    },
+    "Purchase_Orders": {
+      "Carrier": {
+        "FedEX": "FedEX",
+        "UPS": "UPS",
+        "USPS": "USPS",
+        "DHL": "DHL",
+        "BlueDart": "BlueDart"
+      },
+      "Status": {
+        "Created": "Created",
+        "Approved": "Approved",
+        "Delivered": "Delivered",
+        "Cancelled": "Cancelled"
+      },
+      "Header_Tax": {
+        "Sales Tax": "Sales Tax - 0 %",
+        "Vat": "Vat - 0 %"
+      }
+    },
+    "Invoices": {
+      "Status": {
+        "Created": "Created",
+        "Approved": "Approved",
+        "Delivered": "Delivered",
+        "Cancelled": "Cancelled"
+      },
+      "Header_Tax": {
+        "Sales Tax": "Sales Tax - 0 %",
+        "Vat": "Vat - 0 %"
+      }
+    },
+    "Vendors": {
+      "GL_Account": {
+        "Sales-Software": "Sales-Software",
+        "Sales-Hardware": "Sales-Hardware",
+        "Rental-Income": "Rental Income",
+        "Interest-Income": "Interest Income",
+        "Sales-Software-Support": "Sales Software Support",
+        "Sales Other": "Sales Other",
+        "Interest Sales": "Interest Sales",
+        "Service-Hardware Labor": "Labor Hardware Service"
+      },
+      "Unsubscribed_Mode": {
+        "Consent form": "Consent form",
+        "Manual": "Manual",
+        "Unsubscribe link": "Unsubscribe link",
+        "Campaigns": "Campaigns"
+      }
+    },
+    "Price_Books": {
+      "Pricing_Model": {
+        "Flat": "Flat",
+        "Differential": "Differential"
+      }
+    },
+    "Solutions": {
+      "Status": {
+        "Draft": "Draft",
+        "Reviewed": "Reviewed",
+        "Duplicate": "Duplicate"
+      }
+    },
+    "Cases": {
+      "Status": {
+        "New": "New",
+        "Escalated": "Escalated",
+        "On Hold": "On Hold",
+        "Closed": "Closed"
+      },
+      "Priority": {
+        "High": "High",
+        "Medium": "Medium",
+        "Low": "Low"
+      },
+      "Type": {
+        "Problem": "Problem",
+        "Feature Request": "Feature Request",
+        "Question": "Question"
+      },
+      "Case_Reason": {
+        "User did not attend any training": "User did not attend any training",
+        "Complex functionality": "Complex functionality",
+        "Existing problem": "Existing problem",
+        "Instructions not clear": "Instructions not clear",
+        "New problem": "New problem"
+      },
+      "Case_Origin": {
+        "Email": "Email",
+        "Phone": "Phone",
+        "Web": "Web"
+      }
+    },
+    "Campaigns": {
+      "Type": {
+        "Conference": "Conference",
+        "Webinar": "Webinar",
+        "Trade Show": "Trade Show",
+        "Public Relations": "Public Relations",
+        "Partners": "Partners",
+        "Referral Program": "Referral Program",
+        "Advertisement": "Advertisement",
+        "Banner Ads": "Banner Ads",
+        "Direct mail": "Direct mail",
+        "Email": "Email",
+        "Telemarketing": "Telemarketing",
+        "Others": "Others"
+      },
+      "Status": {
+        "Planning": "Planning",
+        "Active": "Active",
+        "Inactive": "Inactive",
+        "Complete": "Complete"
+      }
+    },
+    "Campaign_Members": {
+      "Member_Status": {
+        "Planned": "Planned",
+        "Invited": "Invited",
+        "Sent": "Sent",
+        "Received": "Received",
+        "Opened": "Opened",
+        "Responded": "Responded",
+        "Bounced": "Bounced",
+        "Opted Out": "Opted Out"
+      }
+    },
+    "Contact_Roles": {
+      "Contact_Role": {
+        "Purchasing": "Purchasing",
+        "Technical Buyer": "Technical Buyer",
+        "Evaluator": "Evaluator",
+        "Executive Sponsor": "Executive Sponsor",
+        "Economic Decision Maker": "Economic Decision Maker",
+        "Developer/Evaluator": "Developer/Evaluator",
+        "Product Management": "Product Management"
+      }
+    },
+    "Leads": {
+      "Lead_Source": {
+        "Advertisement": "Advertisement",
+        "Cold Call": "Cold Call",
+        "Employee Referral": "Employee Referral",
+        "External Referral": "External Referral",
+        "OnlineStore": "Online Store",
+        "Twitter": "X (Twitter)",
+        "Facebook": "Facebook",
+        "Partner": "Partner",
+        "Public Relations": "Public Relations",
+        "Sales Mail Alias": "Sales Email Alias",
+        "Seminar Partner": "Seminar Partner",
+        "Seminar-Internal": "Internal Seminar",
+        "Trade Show": "Trade Show",
+        "Web Download": "Web Download",
+        "Web Research": "Web Research",
+        "Chat": "Chat"
+      },
+      "Lead_Status": {
+        "Attempted to Contact": "Attempted to Contact",
+        "Contact in Future": "Contact in Future",
+        "Contacted": "Contacted",
+        "Junk Lead": "Junk Lead",
+        "Lost Lead": "Lost Lead",
+        "Not Contacted": "Not Contacted",
+        "Pre-Qualified": "Pre-Qualified",
+        "Not Qualified": "Not Qualified"
+      },
+      "Industry": {
+        "ASP (Application Service Provider)": "ASP (Application Service Provider)",
+        "Data/Telecom OEM": "Data/Telecom OEM",
+        "ERP (Enterprise Resource Planning)": "ERP (Enterprise Resource Planning)",
+        "Government/Military": "Government/Military",
+        "Large Enterprise": "Large Enterprise",
+        "ManagementISV": "ManagementISV",
+        "MSP (Management Service Provider)": "MSP (Management Service Provider)",
+        "Network Equipment (Enterprise)": "Network Equipment Enterprise",
+        "Non-management ISV": "Non-management ISV",
+        "Optical Networking": "Optical Networking",
+        "Service Provider": "Service Provider",
+        "Small/Medium Enterprise": "Small/Medium Enterprise",
+        "Storage Equipment": "Storage Equipment",
+        "Storage Service Provider": "Storage Service Provider",
+        "Systems Integrator": "Systems Integrator",
+        "Wireless Industry": "Wireless Industry",
+        "ERP": "ERP",
+        "Management ISV": "Management ISV"
+      },
+      "Rating": {
+        "Acquired": "Acquired",
+        "Active": "Active",
+        "Market Failed": "Market Failed",
+        "Project Cancelled": "Project Cancelled",
+        "ShutDown": "Shut Down"
+      },
+      "Salutation": {
+        "Mr.": "Mr.",
+        "Mrs.": "Mrs.",
+        "Ms.": "Ms.",
+        "Dr.": "Dr.",
+        "Prof.": "Prof."
+      },
+      "Unsubscribed_Mode": {
+        "Consent form": "Consent form",
+        "Manual": "Manual",
+        "Unsubscribe link": "Unsubscribe link",
+        "Campaigns": "Campaigns"
+      },
+      "Enrich_Status__s": {
+        "Available": "Available",
+        "Enriched": "Enriched",
+        "Data not found": "Data not found"
+      }
+    },
+    "Accounts": {
+      "Rating": {
+        "Acquired": "Acquired",
+        "Active": "Active",
+        "Market Failed": "Market Failed",
+        "Project Cancelled": "Project Cancelled",
+        "ShutDown": "Shut Down"
+      },
+      "Account_Type": {
+        "Analyst": "Analyst",
+        "Competitor": "Competitor",
+        "Customer": "Customer",
+        "Distributor": "Distributor",
+        "Integrator": "Integrator",
+        "Investor": "Investor",
+        "Other": "Other",
+        "Partner": "Partner",
+        "Press": "Press",
+        "Prospect": "Prospect",
+        "Reseller": "Reseller",
+        "Supplier": "Supplier",
+        "Vendor": "Vendor"
+      },
+      "Ownership": {
+        "Other": "Other",
+        "Private": "Private",
+        "Public": "Public",
+        "Subsidiary": "Subsidiary",
+        "Partnership": "Partnership",
+        "Government": "Government",
+        "Privately Held": "Privately Held",
+        "Public Company": "Public Company"
+      },
+      "Industry": {
+        "ASP (Application Service Provider)": "ASP (Application Service Provider)",
+        "Data/Telecom OEM": "Data/Telecom OEM",
+        "ERP (Enterprise Resource Planning)": "ERP (Enterprise Resource Planning)",
+        "Government/Military": "Government/Military",
+        "Large Enterprise": "Large Enterprise",
+        "ManagementISV": "ManagementISV",
+        "MSP (Management Service Provider)": "MSP (Management Service Provider)",
+        "Network Equipment (Enterprise)": "Network Equipment Enterprise",
+        "Non-management ISV": "Non-management ISV",
+        "Optical Networking": "Optical Networking",
+        "Service Provider": "Service Provider",
+        "Small/Medium Enterprise": "Small/Medium Enterprise",
+        "Storage Equipment": "Storage Equipment",
+        "Storage Service Provider": "Storage Service Provider",
+        "Systems Integrator": "Systems Integrator",
+        "Wireless Industry": "Wireless Industry",
+        "Financial Services": "Financial Services",
+        "Education": "Education",
+        "Technology": "Technology",
+        "Real Estate": "Real Estate",
+        "Consulting": "Consulting",
+        "Communications": "Communications",
+        "Manufacturing": "Manufacturing"
+      },
+      "Enrich_Status__s": {
+        "Available": "Available",
+        "Enriched": "Enriched",
+        "Data not found": "Data not found"
+      }
+    },
+    "DealHistory": {
+      "Stage": {
+        "Qualification": "Qualification",
+        "Needs Analysis": "Needs Analysis",
+        "Value Proposition": "Value Proposition",
+        "Id. Decision Makers": "Identify Decision Makers",
+        "Proposal/Price Quote": "Proposal/Price Quote",
+        "Negotiation/Review": "Negotiation/Review",
+        "Closed Won": "Closed Won",
+        "Closed Lost": "Closed Lost",
+        "Closed Lost to Competition": "Closed Lost to Competition"
+      },
+      "Moved_To__s": {
+        "Qualification": "Qualification",
+        "Needs Analysis": "Needs Analysis",
+        "Value Proposition": "Value Proposition",
+        "Id. Decision Makers": "Identify Decision Makers",
+        "Proposal/Price Quote": "Proposal/Price Quote",
+        "Negotiation/Review": "Negotiation/Review",
+        "Closed Won": "Closed Won",
+        "Closed Lost": "Closed Lost",
+        "Closed Lost to Competition": "Closed Lost to Competition"
+      }
+    },
+    "Deals": {
+      "Stage": {
+        "Qualification": "Qualification",
+        "Needs Analysis": "Needs Analysis",
+        "Value Proposition": "Value Proposition",
+        "Id. Decision Makers": "Identify Decision Makers",
+        "Proposal/Price Quote": "Proposal/Price Quote",
+        "Negotiation/Review": "Negotiation/Review",
+        "Closed Won": "Closed Won",
+        "Closed Lost": "Closed Lost",
+        "Closed Lost to Competition": "Closed Lost to Competition"
+      },
+      "Type": {
+        "Existing Business": "Existing Business",
+        "New Business": "New Business"
+      },
+      "Lead_Source": {
+        "Advertisement": "Advertisement",
+        "Cold Call": "Cold Call",
+        "Employee Referral": "Employee Referral",
+        "External Referral": "External Referral",
+        "OnlineStore": "Online Store",
+        "Partner": "Partner",
+        "Public Relations": "Public Relations",
+        "Sales Mail Alias": "Sales Email Alias",
+        "Seminar Partner": "Seminar Partner",
+        "Seminar-Internal": "Internal Seminar",
+        "Trade Show": "Trade Show",
+        "Web Download": "Web Download",
+        "Web Research": "Web Research",
+        "Chat": "Chat"
+      },
+      "Reason_For_Loss__s": {
+        "Expectation Mismatch": "Expectation Mismatch",
+        "Price": "Price",
+        "Unqualified Customer": "Unqualified Customer",
+        "Lack of response": "Lack of response",
+        "Missed Follow Ups": "Missed Follow Ups",
+        "Wrong Target": "Wrong Target",
+        "Competition": "Competition",
+        "Future Interest": "Future Interest",
+        "Other": "Other"
+      }
+    },
+    "Contacts": {
+      "Lead_Source": {
+        "Advertisement": "Advertisement",
+        "Cold Call": "Cold Call",
+        "Employee Referral": "Employee Referral",
+        "External Referral": "External Referral",
+        "OnlineStore": "Online Store",
+        "Partner": "Partner",
+        "Twitter": "X (Twitter)",
+        "Facebook": "Facebook",
+        "Public Relations": "Public Relations",
+        "Sales Mail Alias": "Sales Email Alias",
+        "Seminar Partner": "Seminar Partner",
+        "Seminar-Internal": "Internal Seminar",
+        "Trade Show": "Trade Show",
+        "Web Download": "Web Download",
+        "Web Research": "Web Research",
+        "Web Cases": "Web Cases",
+        "Web Mail": "Web Mail",
+        "Chat": "Chat"
+      },
+      "Salutation": {
+        "Mr.": "Mr.",
+        "Mrs.": "Mrs.",
+        "Ms.": "Ms.",
+        "Dr.": "Dr.",
+        "Prof.": "Prof."
+      },
+      "Unsubscribed_Mode": {
+        "Consent form": "Consent form",
+        "Manual": "Manual",
+        "Unsubscribe link": "Unsubscribe link",
+        "Campaigns": "Campaigns"
+      },
+      "Enrich_Status__s": {
+        "Available": "Available",
+        "Enriched": "Enriched",
+        "Data not found": "Data not found"
+      }
     }
+  },
+  "countries": {
+    "Afghanistan": "Afghanistan",
+    "Aland Islands": "Aland Islands",
+    "Albania": "Albania",
+    "Algeria": "Algeria",
+    "American Samoa": "American Samoa",
+    "Andorra": "Andorra",
+    "Angola": "Angola",
+    "Anguilla": "Anguilla",
+    "Antarctica": "Antarctica",
+    "Antigua and Barbuda": "Antigua and Barbuda",
+    "Argentina": "Argentina",
+    "Armenia": "Armenia",
+    "Aruba": "Aruba",
+    "Australia": "Australia",
+    "Austria": "Austria",
+    "Azerbaijan": "Azerbaijan",
+    "Bahamas": "Bahamas",
+    "Bahrain": "Bahrain",
+    "Bangladesh": "Bangladesh",
+    "Barbados": "Barbados",
+    "Belarus": "Belarus",
+    "Belgium": "Belgium",
+    "Belize": "Belize",
+    "Benin": "Benin",
+    "Bermuda": "Bermuda",
+    "Bhutan": "Bhutan",
+    "Bolivia": "Bolivia",
+    "Bonaire, Sint Eustatius and Saba": "Bonaire, Sint Eustatius and Saba",
+    "Bosnia and Herzegovina": "Bosnia and Herzegovina",
+    "Botswana": "Botswana",
+    "Bouvet Island": "Bouvet Island",
+    "Brazil": "Brazil",
+    "British Indian Ocean Territory": "British Indian Ocean Territory",
+    "Brunei": "Brunei",
+    "Bulgaria": "Bulgaria",
+    "Burkina Faso": "Burkina Faso",
+    "Burundi": "Burundi",
+    "Cambodia": "Cambodia",
+    "Cameroon": "Cameroon",
+    "Canada": "Canada",
+    "Cape Verde": "Cape Verde",
+    "Cayman Islands": "Cayman Islands",
+    "Central African Republic": "Central African Republic",
+    "Chad": "Chad",
+    "Chile": "Chile",
+    "China": "China",
+    "Christmas Island": "Christmas Island",
+    "Cocos (Keeling) Islands": "Cocos (Keeling) Islands",
+    "Colombia": "Colombia",
+    "Comoros": "Comoros",
+    "Cook Islands": "Cook Islands",
+    "Costa Rica": "Costa Rica",
+    "Cote D'Ivoire (Ivory Coast)": "Cote D'Ivoire (Ivory Coast)",
+    "Croatia": "Croatia",
+    "Cuba": "Cuba",
+    "Curaçao": "Curaçao",
+    "Cyprus": "Cyprus",
+    "Czech Republic": "Czech Republic",
+    "Democratic Republic of the Congo": "Democratic Republic of the Congo",
+    "Denmark": "Denmark",
+    "Djibouti": "Djibouti",
+    "Dominica": "Dominica",
+    "Dominican Republic": "Dominican Republic",
+    "Ecuador": "Ecuador",
+    "Egypt": "Egypt",
+    "El Salvador": "El Salvador",
+    "Equatorial Guinea": "Equatorial Guinea",
+    "Eritrea": "Eritrea",
+    "Estonia": "Estonia",
+    "Eswatini": "Eswatini",
+    "Ethiopia": "Ethiopia",
+    "Falkland Islands": "Falkland Islands",
+    "Faroe Islands": "Faroe Islands",
+    "Fiji Islands": "Fiji Islands",
+    "Finland": "Finland",
+    "France": "France",
+    "French Guiana": "French Guiana",
+    "French Southern Territories": "French Southern Territories",
+    "Gabon": "Gabon",
+    "Gambia": "Gambia",
+    "Georgia": "Georgia",
+    "Germany": "Germany",
+    "Ghana": "Ghana",
+    "Gibraltar": "Gibraltar",
+    "Greece": "Greece",
+    "Greenland": "Greenland",
+    "Grenada": "Grenada",
+    "Guadeloupe": "Guadeloupe",
+    "Guam": "Guam",
+    "Guatemala": "Guatemala",
+    "Guernsey and Alderney": "Guernsey and Alderney",
+    "Guinea": "Guinea",
+    "Guinea-Bissau": "Guinea-Bissau",
+    "Guyana": "Guyana",
+    "Haiti": "Haiti",
+    "Heard Island and McDonald Islands": "Heard Island and McDonald Islands",
+    "Honduras": "Honduras",
+    "Hong Kong S.A.R.": "Hong Kong S.A.R.",
+    "Hungary": "Hungary",
+    "Iceland": "Iceland",
+    "India": "India",
+    "Indonesia": "Indonesia",
+    "Iran": "Iran",
+    "Iraq": "Iraq",
+    "Ireland": "Ireland",
+    "Isle of Man": "Isle of Man",
+    "Israel": "Israel",
+    "Italy": "Italy",
+    "Jamaica": "Jamaica",
+    "Japan": "Japan",
+    "Jersey": "Jersey",
+    "Jordan": "Jordan",
+    "Kazakhstan": "Kazakhstan",
+    "Kenya": "Kenya",
+    "Kiribati": "Kiribati",
+    "Kosovo": "Kosovo",
+    "Kuwait": "Kuwait",
+    "Kyrgyzstan": "Kyrgyzstan",
+    "Laos": "Laos",
+    "Latvia": "Latvia",
+    "Lebanon": "Lebanon",
+    "Lesotho": "Lesotho",
+    "Liberia": "Liberia",
+    "Libya": "Libya",
+    "Liechtenstein": "Liechtenstein",
+    "Lithuania": "Lithuania",
+    "Luxembourg": "Luxembourg",
+    "Macau S.A.R.": "Macau S.A.R.",
+    "Madagascar": "Madagascar",
+    "Malawi": "Malawi",
+    "Malaysia": "Malaysia",
+    "Maldives": "Maldives",
+    "Mali": "Mali",
+    "Malta": "Malta",
+    "Marshall Islands": "Marshall Islands",
+    "Martinique": "Martinique",
+    "Mauritania": "Mauritania",
+    "Mauritius": "Mauritius",
+    "Mayotte": "Mayotte",
+    "Mexico": "Mexico",
+    "Micronesia": "Micronesia",
+    "Moldova": "Moldova",
+    "Monaco": "Monaco",
+    "Mongolia": "Mongolia",
+    "Montenegro": "Montenegro",
+    "Montserrat": "Montserrat",
+    "Morocco": "Morocco",
+    "Mozambique": "Mozambique",
+    "Myanmar": "Myanmar",
+    "Namibia": "Namibia",
+    "Nauru": "Nauru",
+    "Nepal": "Nepal",
+    "Netherlands": "Netherlands",
+    "New Caledonia": "New Caledonia",
+    "New Zealand": "New Zealand",
+    "Nicaragua": "Nicaragua",
+    "Niger": "Niger",
+    "Nigeria": "Nigeria",
+    "Niue": "Niue",
+    "Norfolk Island": "Norfolk Island",
+    "North Korea": "North Korea",
+    "North Macedonia": "North Macedonia",
+    "Northern Mariana Islands": "Northern Mariana Islands",
+    "Norway": "Norway",
+    "Oman": "Oman",
+    "Pakistan": "Pakistan",
+    "Palau": "Palau",
+    "Palestine": "Palestine",
+    "Panama": "Panama",
+    "Papua New Guinea": "Papua New Guinea",
+    "Paraguay": "Paraguay",
+    "Peru": "Peru",
+    "Philippines": "Philippines",
+    "Pitcairn Island": "Pitcairn Island",
+    "Poland": "Poland",
+    "Portugal": "Portugal",
+    "Puerto Rico": "Puerto Rico",
+    "Qatar": "Qatar",
+    "Republic of the Congo": "Republic of the Congo",
+    "Reunion": "Reunion",
+    "Romania": "Romania",
+    "Russia": "Russia",
+    "Rwanda": "Rwanda",
+    "Saint Helena, Ascension and Tristan da Cunha": "Saint Helena, Ascension and Tristan da Cunha",
+    "Saint Kitts and Nevis": "Saint Kitts and Nevis",
+    "Saint Lucia": "Saint Lucia",
+    "Saint Pierre and Miquelon": "Saint Pierre and Miquelon",
+    "Saint Vincent and The Grenadines": "Saint Vincent and The Grenadines",
+    "Saint-Barthelemy": "Saint-Barthelemy",
+    "Saint-Martin (French part)": "Saint-Martin (French part)",
+    "Samoa": "Samoa",
+    "San Marino": "San Marino",
+    "Sao Tome and Principe": "Sao Tome and Principe",
+    "Saudi Arabia": "Saudi Arabia",
+    "Senegal": "Senegal",
+    "Serbia": "Serbia",
+    "Seychelles": "Seychelles",
+    "Sierra Leone": "Sierra Leone",
+    "Singapore": "Singapore",
+    "Sint Maarten (Dutch part)": "Sint Maarten (Dutch part)",
+    "Slovakia": "Slovakia",
+    "Slovenia": "Slovenia",
+    "Solomon Islands": "Solomon Islands",
+    "Somalia": "Somalia",
+    "South Africa": "South Africa",
+    "South Georgia": "South Georgia",
+    "South Korea": "South Korea",
+    "South Sudan": "South Sudan",
+    "Spain": "Spain",
+    "Sri Lanka": "Sri Lanka",
+    "Sudan": "Sudan",
+    "Suriname": "Suriname",
+    "Svalbard and Jan Mayen Islands": "Svalbard and Jan Mayen Islands",
+    "Sweden": "Sweden",
+    "Switzerland": "Switzerland",
+    "Syria": "Syria",
+    "Taiwan": "Taiwan",
+    "Tajikistan": "Tajikistan",
+    "Tanzania": "Tanzania",
+    "Thailand": "Thailand",
+    "Timor-Leste": "Timor-Leste",
+    "Togo": "Togo",
+    "Tokelau": "Tokelau",
+    "Tonga": "Tonga",
+    "Trinidad and Tobago": "Trinidad and Tobago",
+    "Tunisia": "Tunisia",
+    "Turkmenistan": "Turkmenistan",
+    "Turks and Caicos Islands": "Turks and Caicos Islands",
+    "Tuvalu": "Tuvalu",
+    "Türkiye": "Türkiye",
+    "Uganda": "Uganda",
+    "Ukraine": "Ukraine",
+    "United Arab Emirates": "United Arab Emirates",
+    "United Kingdom": "United Kingdom",
+    "United States": "United States",
+    "Uruguay": "Uruguay",
+    "Uzbekistan": "Uzbekistan",
+    "Vanuatu": "Vanuatu",
+    "Vatican City State (Holy See)": "Vatican City State (Holy See)",
+    "Venezuela": "Venezuela",
+    "Vietnam": "Vietnam",
+    "Virgin Islands (British)": "Virgin Islands (British)",
+    "Wallis and Futuna Islands": "Wallis and Futuna Islands",
+    "Western Sahara": "Western Sahara",
+    "Yemen": "Yemen",
+    "Zambia": "Zambia",
+    "Zimbabwe": "Zimbabwe"
   }
 }

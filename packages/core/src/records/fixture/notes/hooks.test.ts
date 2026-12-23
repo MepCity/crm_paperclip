@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "../../../errors";
 import type { FieldValue, RecordData } from "../../contract";
 import type { FixtureHookContext, FixtureModuleStore } from "../hooks";
-import { notesHooks, removeNotesForParents } from "./hooks";
+import { notesHooks } from "./hooks";
 import { notesParentModules } from "./metadata";
 
 function context(): FixtureHookContext {
@@ -87,29 +87,6 @@ describe("Notes parent and content rules", () => {
         previous,
       ),
     ).not.toThrow();
-  });
-});
-
-describe("Notes parent removal", () => {
-  it("removes only matching parents, including locked notes, without detaching", () => {
-    const ctx = context();
-    const notes = ctx.moduleStore("Notes").records;
-    for (const [id, module, parent] of [
-      ["one", "Leads", "parent"],
-      ["two", "Leads", "other"],
-      ["three", "Contacts", "parent"],
-      ["four", "Leads", "parent"],
-    ] as const) {
-      notes.set(id, { id, fields: { ...fields(module, parent), Locked__s: true } });
-    }
-    removeNotesForParents("Leads", ["parent", "missing"], ctx);
-    expect([...notes.keys()]).toEqual(["two", "three"]);
-    expect(notes.get("two")?.fields.Parent_Id).toEqual({ module: "Leads", id: "other" });
-    removeNotesForParents("Leads", ["parent"], ctx);
-    expect(notes.size).toBe(2);
-    removeNotesForParents("Leads", [], ctx);
-    removeNotesForParents("Leads", ["parent"], { ...ctx, registeredModules: [] });
-    expect(notes.size).toBe(2);
   });
 });
 

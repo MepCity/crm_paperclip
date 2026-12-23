@@ -1,5 +1,6 @@
 import { listMembers } from "@crm/core";
 import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
+import { callConnection } from "@crm/core/connections";
 import type { AppError } from "@crm/core/errors";
 import {
   type ButtonResult,
@@ -7,11 +8,16 @@ import {
   type FunctionChain,
   FunctionSchedules,
   Functions,
+  type FunctionTools,
 } from "@crm/core/functions";
 import type { OrgContext } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { setVariableValues, variableForCode } from "@crm/core/variables";
 import { resolveLanguage } from "@/i18n/resolve-language";
+import { noteSettings } from "@/server/audit-log/record";
 import { jobQueue } from "@/server/automation/queue";
+import { inWords } from "@/server/developer/problems";
+import { queryFromCode } from "@/server/developer/queries";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
@@ -35,6 +41,19 @@ export const personRecords = (ctx: OrgContext, { rootId, path }: FunctionChain) 
     ),
   });
 
+/** What code reaches besides records (ADR 0035). */
+const tools: FunctionTools = {
+  getVariable: variableForCode,
+  async setVariable(ctx, name, value) {
+    const saved = await inWords(setVariableValues(ctx, [{ key: name, value }]));
+    for (const { id, name: targetName } of saved)
+      await noteSettings(ctx, { area: "variables", action: "updated", targetId: id, targetName });
+    return variableForCode(ctx, name);
+  },
+  query: queryFromCode,
+  invokeUrl: (ctx, request) => callConnection(ctx, request),
+};
+
 /** The sentence and field messages the person who runs the code would see in a form. */
 export async function describeError(ctx: OrgContext, error: AppError) {
   const localizer = errorLocalizer(resolveLanguage(await readSavedLanguage(ctx.userId)));
@@ -56,6 +75,7 @@ function own() {
     const functions = new Functions({
       records: personRecords,
       jobQueue,
+      tools,
       describeError,
       onFinished: async (orgId, { ok, automation, circuitStepId }) => {
         if (circuitStepId) await getCircuits().engine.functionEnded(orgId, circuitStepId);

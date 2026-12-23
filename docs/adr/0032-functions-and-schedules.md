@@ -48,7 +48,8 @@ nothing can be left behind for somebody else.
    the package does not hold in this version (a test with 1 MB got 1.6 GB). Nothing the module
    imports opens a file or a connection.
 3. **The process.** `node --permission` with read access to the engine's own files only, and an empty
-   environment except the time zone. It holds no secret, no database address and no session.
+   environment except the time zone. It holds no secret, no database address and no session. Node
+   closes the network here only from version 25 on, so functions do not start on an older one.
 4. **The application.** It treats the process as hostile: every request is parsed and counted again,
    and lines over the limit end the run.
 

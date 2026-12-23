@@ -5,7 +5,7 @@ import PortalLoginPage from "@/app/portal/[slug]/login/page";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { PortalContext } from "./portal-context";
 import { portalLanguage } from "./portal-language";
-import { portalErrorMessage } from "./portal-messages";
+import { portalErrorMessage, portalValueText } from "./portal-messages";
 import { PortalShell } from "./portal-shell";
 import type { PortalSessionInfo } from "./types";
 
@@ -74,6 +74,14 @@ describe("portal language", () => {
     ).toBe("publicPages.portal.errors.invalidCredentials");
     expect(portalErrorMessage("boom", t as never, "fallback" as never)).toBe("fallback");
   });
+});
+
+it("names built-in list values in the portal language and keeps changed names", () => {
+  expect(portalValueText(undefined, "tr", "Cases", "Priority", "High")).toBe("Yüksek");
+  expect(portalValueText(undefined, "en", "Cases", "Priority", "High")).toBe("High");
+  const names = { Cases: { Priority: { High: "Urgent" } } };
+  expect(portalValueText(names, "tr", "Cases", "Priority", "High")).toBe("Urgent");
+  expect(portalValueText(undefined, "tr", "Cases", "Subject", "High")).toBe("High");
 });
 
 describe("portal in Turkish", () => {

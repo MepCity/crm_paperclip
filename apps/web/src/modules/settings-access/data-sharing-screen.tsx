@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMadeModules } from "@/lib/made-modules-context";
 import { createAccessClient } from "./api";
@@ -237,10 +238,10 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
     async (): Promise<Data> => ({
       defaults: await api.getModuleDefaults(),
       rules: await api.listSharingRules(),
-      roles: await api.listRoles(),
+      roles: accessNames(await api.listRoles(), t),
       groups: await api.listGroups(),
     }),
-    [api],
+    [api, t],
   );
   const [state, reload] = useLoad(load);
   const [tab, setTab] = useState<"defaults" | "rules">("defaults");

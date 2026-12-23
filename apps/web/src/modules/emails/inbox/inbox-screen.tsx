@@ -233,7 +233,7 @@ export function InboxScreen({
           ) : conversations.length === 0 ? (
             <EmptyState title={t("modules.emails.emptyFolder", { folder: folderLabel })} />
           ) : (
-            <ul aria-label={`${folderLabel} messages`}>
+            <ul aria-label={t("modules.emails.messagesIn", { folder: folderLabel })}>
               {conversations.map((conversation) => {
                 const latest = conversation.messages.at(-1);
                 if (!latest) return null;

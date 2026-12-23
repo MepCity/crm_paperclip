@@ -11,6 +11,7 @@ import {
   portalErrorMessage,
   portalFieldLabel,
   portalModuleLabel,
+  portalValueText,
 } from "@/modules/external-portal/portal-messages";
 import { PortalNotFound } from "@/modules/external-portal/portal-not-found";
 import type { PortalListPageInfo, PortalModule } from "@/modules/external-portal/types";
@@ -267,7 +268,15 @@ export default function PortalModuleListPage() {
                             ? "—"
                             : typeof val === "object"
                               ? JSON.stringify(val)
-                              : String(val);
+                              : typeof val === "string"
+                                ? portalValueText(
+                                    session?.valueNames,
+                                    language,
+                                    moduleParam,
+                                    col,
+                                    val,
+                                  )
+                                : String(val);
 
                         return (
                           <td key={col} className="px-4 py-3 text-[var(--color-text)]">

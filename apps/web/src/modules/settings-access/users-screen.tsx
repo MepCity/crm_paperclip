@@ -27,6 +27,7 @@ import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Select, SelectItem } from "@/components/ui/select";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type ActionState, initialActionState } from "@/lib/action";
 import { SettingsTabs } from "./settings-tabs";
@@ -125,7 +126,7 @@ export function UsersScreen({
   const allChecked = checkable.length > 0 && checkable.every((u) => checked.has(u.userId));
 
   const nameOf = (list: readonly { id: string; name: string }[], id: string | undefined) =>
-    list.find((item) => item.id === id)?.name ?? "";
+    accessName(list.find((item) => item.id === id)?.name ?? "", t);
 
   return (
     <section

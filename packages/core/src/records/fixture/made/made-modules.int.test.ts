@@ -124,6 +124,9 @@ describe("made modules in the database", () => {
       expect(admin.can(rights, closed.apiName, action)).toBe(false);
       expect(admin.can(rights, open.apiName, action)).toBe(true);
     }
+    // A profile that locks records does so in the new module as well.
+    expect(rights.permissions.tools.lock).toContain(open.apiName);
+    expect(rights.permissions.tools.lock).not.toContain(closed.apiName);
     // Records of others are private until somebody shares the module.
     const others = await records(fresh(ctx)).create(open.apiName, { Name: "Not theirs" });
     await expect(theirs.get(open.apiName, others.id)).rejects.toBeInstanceOf(NotFoundError);
@@ -232,6 +235,13 @@ describe("made modules in the database", () => {
         await tx.execute(sql`INSERT INTO report_definitions (organization_id, module, name,
           description, columns, idempotency_key, created_by, updated_by)
           VALUES (${ctx.orgId}, ${module}, 'Report', '', '[]', ${module}, 'x', 'x')`);
+        await tx.execute(sql`INSERT INTO custom_links (organization_id, module, name, url, encoding,
+          profile_ids, created_by, updated_by) VALUES (${ctx.orgId}, ${module}, 'Link',
+          'https://example.com', 'UTF-8', ARRAY[${ctx.userId}]::uuid[], ${ctx.userId}, ${ctx.userId})`);
+        await tx.execute(sql`INSERT INTO custom_buttons (organization_id, module, name, action, url,
+          encoding, place, profile_ids, created_by, updated_by) VALUES (${ctx.orgId}, ${module},
+          'Button', 'url', 'https://example.com', 'UTF-8', 'row', ARRAY[${ctx.userId}]::uuid[],
+          ${ctx.userId}, ${ctx.userId})`);
       }
       for (const module of [name, other.apiName])
         await tx.execute(sql`INSERT INTO wizards (organization_id, module, name, layout_id,
@@ -271,6 +281,10 @@ describe("made modules in the database", () => {
       const { rows } = await tx.execute(sql`SELECT
         (SELECT json_agg(module) FROM workflow_rules
           WHERE organization_id = ${ctx.orgId}) AS rules,
+        (SELECT json_agg(module) FROM custom_links
+          WHERE organization_id = ${ctx.orgId}) AS links,
+        (SELECT json_agg(module) FROM custom_buttons
+          WHERE organization_id = ${ctx.orgId}) AS buttons,
         (SELECT json_agg(module) FROM wizards
           WHERE organization_id = ${ctx.orgId}) AS wizards,
         (SELECT json_agg(module) FROM report_definitions
@@ -281,6 +295,8 @@ describe("made modules in the database", () => {
     });
     expect(left).toMatchObject({
       rules: [other.apiName],
+      links: [other.apiName],
+      buttons: [other.apiName],
       wizards: [other.apiName],
       reports: [other.apiName],
       parts: [{ id: "b" }],

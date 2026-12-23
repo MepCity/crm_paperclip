@@ -16,6 +16,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { Choice } from "@/modules/automation-rules/controls";
 import { ExecutionLog } from "@/modules/automation-rules/execution-log";
+import { useStateName } from "./state-name";
 
 const UNITS = [
   ["day", 86_400],
@@ -54,6 +55,7 @@ export function UsageReports({
   runs: readonly AutomationRun[];
 }) {
   const t = useUiTranslations();
+  const stateName = useStateName();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
   const [chosen, setChosen] = useState(
@@ -120,7 +122,7 @@ export function UsageReports({
               <TableBody columnCount={6} emptyMessage={t("blueprints.usage.nothing")}>
                 {one.states.map((state) => (
                   <TableRow key={state.value}>
-                    <TableCell>{state.label || t("blueprints.noField")}</TableCell>
+                    <TableCell>{stateName(one, state)}</TableCell>
                     <TableCell>{state.active}</TableCell>
                     <TableCell>{state.time?.count ?? 0}</TableCell>
                     <TableCell>{time(state.time)}</TableCell>

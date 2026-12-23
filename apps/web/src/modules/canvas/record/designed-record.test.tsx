@@ -38,7 +38,11 @@ function open(
     vi.fn(async (input: RequestInfo | URL) =>
       String(input).includes("/canvas/record/")
         ? Response.json({ design: definition && { id: "d1", name: "Design", definition } })
-        : new Response(null, { status: 404 }),
+        : String(input).includes("/custom_links?")
+          ? Response.json({
+              data: [{ id: "l1", name: "Route plan", description: "", opensTab: true }],
+            })
+          : new Response(null, { status: 404 }),
     ),
   );
   const records = createFixtureRecordService(ctx);
@@ -137,6 +141,19 @@ it("moves a placed button to the sheet and keeps the others in the header", asyn
   expect(edit).toHaveLength(1);
   expect(page.contains(edit[0] ?? null)).toBe(true);
   expect(screen.getByRole("button", { name: "More Options" })).toBeTruthy();
+});
+
+it("shows the links of the module once, with and without the design", async () => {
+  const user = userEvent.setup();
+  open(make([field("Phone")]));
+  await sheet();
+  expect(await screen.findAllByRole("button", { name: "Route plan" })).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Standard page" }));
+  await screen.findByRole("navigation", { name: "Related List" });
+  expect(await screen.findAllByRole("button", { name: "Route plan" })).toHaveLength(1);
+  // The choice is remembered; leave the design on for the next test.
+  await user.click(screen.getByRole("button", { name: "Designed page" }));
+  await sheet();
 });
 
 it("goes back to the standard page and stays there", async () => {

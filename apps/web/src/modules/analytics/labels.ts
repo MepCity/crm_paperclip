@@ -11,6 +11,7 @@ import type { ReportDateUnit } from "@crm/core/definitions";
 import { type FormatOptions, formatDate, formatNumber } from "@crm/core/format";
 import type { FieldDefinition } from "@crm/core/records";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
+import { accessName } from "@/i18n/access-names";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { createReportPresenter } from "@/modules/reports/present";
@@ -176,7 +177,8 @@ export function comparedName(
       display,
       format,
     ).group({ field: result.field.field, unit: null }, { key: column.key, value: column.key });
-  return column.name ?? t("dashboards.unknownPerson");
+  if (column.name === null) return t("dashboards.unknownPerson");
+  return column.role ? accessName(column.name, t) : column.name;
 }
 
 /** One digit is enough to compare two periods; null when there is nothing to compare with. */

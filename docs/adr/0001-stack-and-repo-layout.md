@@ -26,7 +26,7 @@ Constraints that shape the architecture:
 
 | Concern | Choice |
 | --- | --- |
-| Language / runtime | TypeScript (strict), Node.js 24 LTS |
+| Language / runtime | TypeScript (strict), Node.js 26 LTS |
 | Monorepo | pnpm workspaces (pnpm via Corepack), no task runner |
 | Web framework | Next.js 16 (App Router), React 19 |
 | Database | PostgreSQL 18, the only infrastructure dependency |
@@ -112,7 +112,7 @@ These rules are binding from the first CRM issue. The physical storage of record
 
 ### 7. Running locally
 
-Prerequisite: Node.js 24 with Corepack enabled. No Docker, no system PostgreSQL.
+Prerequisite: Node.js 26 with Corepack enabled. No Docker, no system PostgreSQL.
 
 | Command | What it does |
 | --- | --- |

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError } from "../../../errors";
 import type { FixtureModuleStore } from "../hooks";
-import { fixtureTagService, removeRecordTags } from ".";
+import { fixtureTagService } from ".";
 
 function adapter() {
   let store: FixtureModuleStore = { records: new Map(), nextId: 1n };
@@ -48,7 +48,7 @@ function adapter() {
 }
 
 describe("fixture tag adapter lifecycle and policy delegation", () => {
-  it("renames only the catalogue and physically drops links on record cleanup", async () => {
+  it("renames only the catalogue and keeps the links of its records", async () => {
     const test = adapter();
     const { service } = test;
     const tag = await service.createTag("Leads", { name: "Before" });
@@ -57,8 +57,6 @@ describe("fixture tag adapter lifecycle and policy delegation", () => {
     await service.renameTag("Leads", tag.id, "After");
     expect(test.store().tagLinks).toBe(links);
     expect((await service.listRecordTags("Leads", "record"))[0]?.name).toBe("After");
-    removeRecordTags(test.store(), ["record"]);
-    expect(test.store().tagLinks?.has("record")).toBe(false);
     expect(await service.listTags("Leads")).toHaveLength(1);
   });
 

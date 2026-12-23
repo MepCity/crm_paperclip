@@ -24,6 +24,8 @@ import { getCircuits } from "@/lib/circuits";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
 import { journeyDeps } from "@/lib/journeys";
 import { scoringRules } from "@/lib/scoring-rules";
+import { segmentations } from "@/lib/segmentations";
+import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
@@ -67,6 +69,7 @@ export const jobHandlers = (): JobHandler[] => [
   createSeriesHandler(activityAutomation),
   ...createAutomationHandlers(getAutomation()),
   createReportScheduleHandler({ jobQueue, isReportOpen }),
+  backups.handler(),
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
 ];
@@ -92,10 +95,15 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   void scoringRules(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: scoring stopped", error));
+  void segmentations(ctx)
+    .resume()
+    .catch((error: unknown) => console.error("automation: segmentation stopped", error));
   await runEach({
     // A forecast keeps the numbers of the moment its period ended.
     "forecast freeze": () => forecasts().freezeDue(ctx),
     redistribution: () => redistributeRecords(ctx),
+    "data backup": () => backups.runDue(orgId),
+    "backup cleanup": () => backups.clean(orgId),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);

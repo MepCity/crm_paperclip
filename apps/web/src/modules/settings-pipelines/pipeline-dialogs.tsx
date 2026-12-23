@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
+import { accessName } from "@/i18n/access-names";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { MoveButtons, moved, PipelineModal, StageMark, useChange, usePipelineText } from "./parts";
 import type { PipelineActions, PipelineRow, PipelineSettings } from "./port";
 
@@ -160,6 +162,7 @@ export function DeletePipelineDialog({
   onClose: () => void;
 }) {
   const text = usePipelineText();
+  const t = useUiTranslations();
   const { busy, error, run, clear } = useChange();
   const others = settings.pipelines.filter(({ id }) => id !== pipeline.id);
   const [to, setTo] = useState(others[0]?.id ?? "");
@@ -175,7 +178,7 @@ export function DeletePipelineDialog({
   const stages = Object.fromEntries(used.map(({ value }) => [value, stageFor(value)]));
   return (
     <PipelineModal
-      title={text("deleteTitle", { name: pipeline.name })}
+      title={text("deleteTitle", { name: accessName(pipeline.name, t) })}
       busy={busy}
       error={error}
       danger
@@ -213,7 +216,7 @@ export function DeletePipelineDialog({
             >
               {others.map(({ id, name }) => (
                 <option key={id} value={id}>
-                  {name}
+                  {accessName(name, t)}
                 </option>
               ))}
             </select>

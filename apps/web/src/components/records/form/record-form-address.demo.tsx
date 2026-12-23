@@ -1,8 +1,9 @@
 "use client";
 
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { dualAddressFormRules, dualAddressModuleMetadata } from "./dual-address-form-fixture";
@@ -41,18 +42,31 @@ function DemoApiProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** The demo has no server to ask for the buttons of its module. */
+function WithoutCustomButtons({ children }: { children: ReactNode }) {
+  const queries = useQueryClient();
+  useState(() => {
+    const key = ["custom-buttons", demoCtx.orgSlug];
+    queries.setQueryDefaults(key, { staleTime: Number.POSITIVE_INFINITY });
+    queries.setQueryData([...key, dualAddressModuleMetadata.apiName], []);
+  });
+  return children;
+}
+
 export default function RecordFormAddressDemo() {
   return (
     <DemoApiProvider>
-      <RecordFormScreen
-        config={{
-          module: dualAddressModuleMetadata.apiName,
-          rules: dualAddressFormRules,
-          paths: { detail: () => "#", create: "#", cancel: "#" },
-          navigate: () => undefined,
-        }}
-        currentUserId={demoCtx.userId}
-      />
+      <WithoutCustomButtons>
+        <RecordFormScreen
+          config={{
+            module: dualAddressModuleMetadata.apiName,
+            rules: dualAddressFormRules,
+            paths: { detail: () => "#", create: "#", cancel: "#" },
+            navigate: () => undefined,
+          }}
+          currentUserId={demoCtx.userId}
+        />
+      </WithoutCustomButtons>
     </DemoApiProvider>
   );
 }
