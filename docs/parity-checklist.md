@@ -1719,7 +1719,8 @@ administrators may also give ready-made reports one. Known gaps:
   is connected.
 - Per-message metrics (opened, clicked, bounced, replied, …) are not recorded.
   Ready-made outreach reports leave these columns empty and say so.
-- Records hold no currency of their own; amounts are in the home currency.
+- Rows show each amount in its own currency; groups, totals and charts are in the
+  home currency only.
 - Dashboards offer Anomaly Detector, Cohort and Quadrant. The evidence only names
   these, so their rules are our own reading: two standard deviations around the
   six periods before, two groupings against each other, and two measures split at
