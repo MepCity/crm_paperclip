@@ -54,6 +54,7 @@ import {
   LIST_PRESENTATIONS,
   type ListPresentation,
 } from "../presentations/presentation";
+import { SheetView } from "../presentations/sheet-view";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
@@ -198,6 +199,8 @@ export interface ModuleListScreenConfig {
   activityRibbon?: boolean;
   /** Interim: Search box in the view menu, filtering the view rows by name (Tasks). */
   viewMenuSearch?: boolean;
+  /** Fields the Sheet presentation edits in place; omitted keeps the sheet read-only. */
+  inlineEditable?: (field: FieldDefinition) => boolean;
   /** Presentations of the module (see `ViewTypeSwitcher`); omitted offers all six. */
   presentations?: readonly ListPresentation[];
   /** Measured Actions menu width in px (Activities rows 38-39). */
@@ -803,6 +806,14 @@ function ModuleListScreenLoaded({
     setSelectedIds([]);
   }
 
+  function changePresentation(next: ListPresentation) {
+    const params = searchParamsFromListState(searchState);
+    params.set("presentation", next);
+    setSelectedIds([]);
+    savePresentation(next);
+    router.push(withSearchParams(listBasePath, params));
+  }
+
   const appliedSort = appliedSortFromState(searchState, eligibleSortFields);
   const emptyMessage = t("records.list.emptyModule", { plural: pluralLabel });
   const initialLoading =
@@ -910,6 +921,10 @@ function ModuleListScreenLoaded({
       router.push(href);
       return;
     }
+    if (action === "sheet") {
+      changePresentation("sheet");
+      return;
+    }
     if (action === "approve") {
       router.push(moduleSubmissionsPath(orgSlug, config.module));
       return;
@@ -972,16 +987,19 @@ function ModuleListScreenLoaded({
   const boardToolbar = config.boardToolbar ??
     boardProps?.toolbar ?? <KanbanToolbar module={config.module} linkField={config.linkField} />;
   const BoardComponent = config.boardComponent ?? ModuleBoard;
-  function changePresentation(next: ListPresentation) {
-    const params = searchParamsFromListState(searchState);
-    params.set("presentation", next);
-    setSelectedIds([]);
-    savePresentation(next);
-    router.push(withSearchParams(listBasePath, params));
-  }
   const previousHref =
     page > 1 && listBasePath ? withSearchParams(listBasePath, previousParams) : null;
   const nextHref = moreRecords && listBasePath ? withSearchParams(listBasePath, nextParams) : null;
+
+  const footer = {
+    total,
+    page,
+    pageSize: perPage,
+    recordCount: records.length,
+    moreRecords,
+    previousHref,
+    nextHref,
+  };
 
   // ADR 0017 §8: hidden, not disabled. No provider (isolated tests) = nothing gated.
   const flags = permissions?.modules[config.module];
@@ -1392,6 +1410,24 @@ function ModuleListScreenLoaded({
               onCreate={() => router.push(config.paths.create(orgSlug, config.module))}
               onImport={() => router.push(moduleImportPath(orgSlug, config.module))}
             />
+          ) : presentation === "sheet" ? (
+            <SheetView
+              // Another page, order or filter starts at its first cell.
+              key={searchParams.toString()}
+              module={config.module}
+              label={pluralLabel}
+              columns={columns}
+              records={records}
+              linkField={config.linkField}
+              linkFieldLabel={linkFieldLabel}
+              recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
+              inlineEditable={config.inlineEditable ?? (() => false)}
+              users={ownerOptions}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              emptyMessage={emptyMessage}
+              footer={footer}
+            />
           ) : (
             <RecordTable
               laterInventory={Boolean(config.inventory)}
@@ -1463,15 +1499,7 @@ function ModuleListScreenLoaded({
               }
               ownerNames={ownerNames}
               format={orgFormat}
-              footer={{
-                total,
-                page,
-                pageSize: perPage,
-                recordCount: records.length,
-                moreRecords,
-                previousHref,
-                nextHref,
-              }}
+              footer={footer}
             />
           )}
         </div>

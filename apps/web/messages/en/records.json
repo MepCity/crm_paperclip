@@ -918,5 +918,8 @@
     "cancel": "Cancel",
     "noProductTaxes": "No taxes are associated with this product.",
     "chooseProduct": "Choose a product first."
+  },
+  "sheet": {
+    "editHint": "Double-click or press Enter to edit"
   }
 }

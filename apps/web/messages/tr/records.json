@@ -918,5 +918,8 @@
     "cancel": "İptal",
     "noProductTaxes": "Bu ürünle ilişkilendirilmiş hiçbir vergi yoktur.",
     "chooseProduct": "Önce bir ürün seçin."
+  },
+  "sheet": {
+    "editHint": "Düzenlemek için çift tıklayın veya Enter tuşuna basın"
   }
 }

@@ -46,6 +46,7 @@ export function ModuleListClient({
     return {
       ...listConfig,
       module: definition.apiName,
+      inlineEditable: definition.detail.inlineEditable,
       paths: {
         defaultList: (slug: string) => moduleListDefaultPath(slug, definition.tab),
         customList: (slug: string, _module: string, viewId: string) =>
