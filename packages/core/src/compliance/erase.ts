@@ -105,7 +105,7 @@ export interface EraseResult {
 }
 
 /**
- * Erases a person for good (ADR 0038). What lies beside the records goes first, so a failure in
+ * Erases a person for good (ADR 0042). What lies beside the records goes first, so a failure in
  * between leaves the person in place and the step can simply be repeated.
  */
 export async function erasePerson(

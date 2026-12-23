@@ -1,4 +1,4 @@
--- Takes an erased person out of everything beside the records themselves (ADR 0038). The
+-- Takes an erased person out of everything beside the records themselves (ADR 0042). The
 -- application may not change the audit log or the steps of an approval, so this runs as the owner,
 -- for the current organization only, and knows nothing but the records and the address it is given.
 CREATE FUNCTION compliance_forget(p_modules text[], p_ids text[], p_email text) RETURNS void

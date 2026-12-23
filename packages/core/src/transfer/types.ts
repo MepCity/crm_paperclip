@@ -215,7 +215,7 @@ export interface TransferDependencies {
   ) => Promise<{ userId: string; chosen?: ChosenOwner; release(): Promise<void> } | null>;
   /** How the organization counts its days and weeks; with it a row over a threshold is reported. */
   thresholdCalendar?: (ctx: OrgContext) => Promise<ThresholdCalendar>;
-  /** The addresses among these of people who were erased and must not come back (ADR 0038). */
+  /** The addresses among these of people who were erased and must not come back (ADR 0042). */
   erasedAddresses?: (ctx: OrgContext, emails: readonly string[]) => Promise<ReadonlySet<string>>;
   /** Active assignment rules the importing user may choose from. */
   assignmentRules?: (

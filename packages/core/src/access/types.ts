@@ -76,7 +76,7 @@ export type AccessSnapshot = {
   profileKind: ProfileKind;
   permissions: ProfilePermissions;
   fieldAccess: ReadonlyMap<string, ReadonlyMap<string, FieldAccessMode>>;
-  /** Fields that the way of reading leaves out for everybody, administrators too (ADR 0038). */
+  /** Fields that the way of reading leaves out for everybody, administrators too (ADR 0042). */
   withheld?: ReadonlyMap<string, ReadonlySet<string>>;
   roleId: string;
   /** module -> owner user id -> level the viewer gets on records that user owns. */

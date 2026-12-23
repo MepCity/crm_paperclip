@@ -1,5 +1,5 @@
 -- Names of an erased person that people typed into other records also stand in the audit log, which
--- nobody can correct (ADR 0038). The entries stay, without the name of the record.
+-- nobody can correct (ADR 0042). The entries stay, without the name of the record.
 CREATE FUNCTION compliance_forget_names(p_names text[]) RETURNS void
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$

@@ -1,5 +1,5 @@
 -- Personal data: which fields hold it, on what ground it is processed, consents and requests
--- (ADR 0038).
+-- (ADR 0042).
 CREATE TABLE compliance_settings (
   organization_id uuid PRIMARY KEY REFERENCES organizations (id) ON DELETE CASCADE,
   enabled boolean NOT NULL DEFAULT false,

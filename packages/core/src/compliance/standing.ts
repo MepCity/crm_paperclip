@@ -114,7 +114,7 @@ async function lockedAmong(
 }
 
 /**
- * The lock of the area on the ordinary way of every write (ADR 0038). It is one more observer
+ * The lock of the area on the ordinary way of every write (ADR 0042). It is one more observer
  * beside approvals and the locking rules of a module, so none of them has to know the others.
  */
 export const processingGuard = (ctx: OrgContext): RecordWriteObserver => ({

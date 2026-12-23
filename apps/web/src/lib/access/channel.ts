@@ -9,7 +9,7 @@ const shared = globalThis as { __crmChannel?: AsyncLocalStorage<Channel> };
 shared.__crmChannel ??= new AsyncLocalStorage<Channel>();
 const current = shared.__crmChannel;
 
-/** Runs `work` with its record reads on a way out that can carry fewer fields (ADR 0038). */
+/** Runs `work` with its record reads on a way out that can carry fewer fields (ADR 0042). */
 export const throughChannel = <T>(channel: Channel, work: () => Promise<T>): Promise<T> =>
   current.run(channel, work);
 
