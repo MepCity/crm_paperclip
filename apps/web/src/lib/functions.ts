@@ -21,11 +21,12 @@ import { queryFromCode } from "@/server/developer/queries";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
+import { getCircuits } from "./circuits";
 import { getCustomizationCoordinator } from "./customization";
 import { recordWriteObserver } from "./records";
 
 /** The records of one person, as in every other part of the application, for code they run. */
-const records = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
+export const personRecords = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
   createFixtureRecordService(ctx, {
     source: "function",
     schema: getCustomizationCoordinator(),
@@ -54,7 +55,7 @@ const tools: FunctionTools = {
 };
 
 /** The sentence and field messages the person who runs the code would see in a form. */
-async function describeError(ctx: OrgContext, error: AppError) {
+export async function describeError(ctx: OrgContext, error: AppError) {
   const localizer = errorLocalizer(resolveLanguage(await readSavedLanguage(ctx.userId)));
   return {
     message: localizer.message(error),
@@ -72,11 +73,12 @@ const shared = globalThis as {
 function own() {
   if (!shared.__crmFunctions) {
     const functions = new Functions({
-      records,
+      records: personRecords,
       jobQueue,
       tools,
       describeError,
-      onFinished: async (orgId, { ok, automation }) => {
+      onFinished: async (orgId, { ok, automation, circuitStepId }) => {
+        if (circuitStepId) await getCircuits().engine.functionEnded(orgId, circuitStepId);
         if (!ok && automation) await getAutomation().functionFailed(orgId, automation.runId);
       },
     });

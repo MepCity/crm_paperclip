@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  actionSchema,
+  actionItemSchema,
   automationModuleSchema,
   criteriaSchema,
   isRuleWritable,
@@ -77,7 +77,7 @@ export const transitionSchema = z.object({
     criteria: criteriaSchema.nullable(),
   }),
   during: z.array(duringItemSchema).max(BLUEPRINT_LIMITS.duringItems),
-  after: z.array(actionSchema).max(15),
+  after: z.array(actionItemSchema).max(15),
 });
 
 export const definitionSchema = z.object({

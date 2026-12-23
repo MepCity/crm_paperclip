@@ -21,6 +21,8 @@ it("holds the names of the modules an organization made, until it deletes them",
       access: async () => {},
       settingsUse: async () => ({
         workflowRules: 0,
+        savedActions: 0,
+        connectedWorkflows: 0,
         assignmentRules: 0,
         approvalProcesses: 0,
         wizards: 0,

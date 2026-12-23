@@ -1672,6 +1672,8 @@ ADR 0013 › Implementation says how, and what is not built. Functions (JavaScri
 schedules exist too; ADR 0032 says how they run and what is left out. ADR 0035 covers what their
 code reaches besides records: variables, stored queries and connections to outside services, and the
 page about the REST API.
+Saved actions, connected workflows and circuits were built from read-only looks and the public help
+pages; ADR 0038 says how they work and marks what was guessed.
 
 | # | Capability | Research evidence / disposition |
 | --- | --- | --- |

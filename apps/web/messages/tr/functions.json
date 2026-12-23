@@ -32,8 +32,8 @@
     "signals": "Sinyaller"
   },
   "categoryHint": {
-    "standalone": "Yalnızca düzenleyiciden çalışır.",
-    "automation": "İş akışı kurallarının eylemi olarak çalışır.",
+    "standalone": "Düzenleyiciden ve devrelerden çalışır.",
+    "automation": "İş akışı kurallarının eylemi olarak ve devrelerden çalışır.",
     "schedule": "Bir programın zamanlarında çalışır.",
     "button": "Biri özel bir düğmeye bastığında çalışır."
   },
@@ -126,7 +126,8 @@
     "never_ended": "Hiç gerçekleşmeyecek bir şeyi bekledi.",
     "no_access": "Adına çalıştığı kişi artık yönetici değil. Hiçbir şey çalıştırılmadı.",
     "interrupted": "Çalışma sırasında sunucu durdu. Önceden yapılan değişiklikler kalır; çalıştırma yinelenmez.",
-    "engine_error": "İşlev başlatılamadı."
+    "engine_error": "İşlev başlatılamadı.",
+    "cancelled": "Başlatan devre durdurulduğu için hiç çalışmadı."
   },
   "line": "Satır {line}",
   "took": "{ms} ms hesaplama",
@@ -145,7 +146,8 @@
     "test": "Düzenleyici",
     "schedule": "Program",
     "automation": "İş akışı kuralı",
-    "button": "Düğme"
+    "button": "Düğme",
+    "circuit": "Devre"
   },
   "runDetails": "Çalıştırma ayrıntıları",
   "startValues": "Başlangıç değerleri",
@@ -162,7 +164,7 @@
   "restoreTitle": "Sürüm {version} geri yüklensin mi?",
   "restoreText": "Kodu ve bağımsız değişkenleri en yeni sürüm olur. Aradaki sürümler saklanır. Kaydedilmemiş değişiklikler kaybolur.",
   "uses": "Kullanıldığı yerler",
-  "usesNone": "Hiçbir program, iş akışı kuralı veya düğme kullanmıyor.",
+  "usesNone": "Hiçbir program, iş akışı kuralı, kayıtlı eylem, devre veya düğme kullanmıyor.",
   "usesHint": "İşlev kullanıldığı sürece kategorisi değiştirilemez.",
   "failuresEmpty": "Başarısız çalıştırma yok.",
   "failuresIntro": "Tüm işlevlerin en yeni başarısız çalıştırmaları.",

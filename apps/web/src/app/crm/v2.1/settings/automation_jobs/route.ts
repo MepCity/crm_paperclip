@@ -1,4 +1,4 @@
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { jobOverview } from "@crm/core/jobs";
 import { apiRoute } from "@/lib/api/server";
 import { getRecordService } from "@/lib/records";
@@ -17,7 +17,7 @@ export const GET = apiRoute(
         await records.get(module, recordId);
         return { module, recordId };
       } catch (error) {
-        if (error instanceof NotFoundError) return null;
+        if (isAppError(error) && error.code === "not_found") return null;
         throw error;
       }
     }

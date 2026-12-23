@@ -30,6 +30,10 @@ test("module addresses redirect and unknown ones answer 404", async ({ page }) =
     "webforms",
     "workflow-rules",
     "assignment-rules",
+    "connected-workflow",
+    "circuits",
+    "circuits/runs",
+    "actions",
     "commandcenter/journey-builder",
   ])
     for (const id of ["nope", unknownId]) {

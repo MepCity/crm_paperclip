@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
+import type { CircuitStarter } from "../circuits/service";
 import { isAppError } from "../errors";
 import type { JobQueue } from "../jobs";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
@@ -12,16 +13,19 @@ import type {
   WriteOrigin,
 } from "../records/write-observer";
 import { outsideOrg, systemOrgContext } from "../tenancy";
-import type { OrgContext } from "../tenancy/types";
+import type { OrgContext, Transaction } from "../tenancy/types";
 import { allView } from "../transfer/import";
 import { type FunctionStarter, runAction, type StepResult } from "./actions";
+import { type ConnectedHost, followConnected } from "./connected/follow";
 import {
   automationTx,
   organizationFiscalYear,
   organizationWorkDays,
   organizationZone,
 } from "./database";
+import { resolveActions } from "./library";
 import {
+  type ActionItem,
   criteriaTree,
   type OffsetUnit,
   type RunAction,
@@ -44,6 +48,8 @@ export interface AutomationEngineOptions {
   webhook?: WebhookSender;
   /** Without it, actions that run a function fail. */
   functions?: FunctionStarter;
+  /** Without it, actions that start a circuit fail. */
+  circuits?: CircuitStarter;
   now?: () => Date;
   /** Zone of calendar days and times of day in rules; by default the organization's own. */
   timeZone?: (orgId: string) => Promise<string>;
@@ -75,8 +81,9 @@ const DECISION = "approval:";
 export const decidedIn = (path: readonly string[]): string[] =>
   path.flatMap((step) => (step.startsWith(DECISION) ? [step.slice(DECISION.length)] : []));
 
-/** Rule ids in a path; the other steps say what else had a part, as `<kind>:<id>`. */
-const ruleSteps = (path: readonly string[]) => path.filter((step) => !step.includes(":"));
+/** Rules and triggers of connected workflows; other steps only say what else had a part. */
+const turns = (path: readonly string[]) =>
+  path.filter((step) => !step.includes(":") || step.startsWith("trigger:"));
 
 /**
  * The origin of a write by a cadence, a journey or a repeat rule (`step`). `cause` is the origin
@@ -203,11 +210,63 @@ export class AutomationEngine {
   ): Promise<void> {
     const key = event.eventId ?? randomUUID();
     await this.startRules(ctx, event, key, chain, start);
+    // After the rules, as the reference orders them; before what follows a transition.
+    const connected = await followConnected(this.connectedHost(ctx), ctx.orgId, event, {
+      key,
+      userId: ctx.userId,
+      chain,
+    });
+    if (connected.length) {
+      if (start) start(() => this.runAll(ctx, connected));
+      else await this.runAll(ctx, connected);
+    }
     if (!event.transition?.actions.length) return;
     const stored = await this.storeTransition(ctx, event, event.transition, key, chain);
     if (!stored) return;
     if (start) start(() => this.runAll(ctx, [stored]));
     else await this.runAll(ctx, [stored]);
+  }
+
+  private connectedHost(ctx: OrgContext): ConnectedHost {
+    const records = this.options.records(ctx, null);
+    return {
+      now: () => this.now(),
+      fields: async (module) => (await records.getModule(module)).fields,
+      get: (module, id) => gone(records.get(module, id)),
+      matcher: async (module, userId) => {
+        const { fields } = await records.getModule(module);
+        const known = new Map(fields.map((field) => [field.apiName, field]));
+        const runtime = {
+          userId,
+          now: this.now(),
+          timeZone: await this.zone(ctx.orgId),
+          fiscalYear: await organizationFiscalYear(ctx.orgId),
+        };
+        return (record, criteria) => {
+          const tree = criteriaTree(criteria);
+          return !tree || matches(record, tree, runtime, known);
+        };
+      },
+      room: (tx, chain) => this.room(tx, ctx.orgId, chain),
+    };
+  }
+
+  /** How much a change and what followed it may still start; null when it is over the limit. */
+  private async room(
+    tx: Transaction,
+    orgId: string,
+    chain: Chain,
+  ): Promise<{ stopped: boolean } | null> {
+    const count = Number(
+      rowsOf(
+        await tx.execute(sql`SELECT count(*) AS count FROM automation_runs
+          WHERE organization_id = ${orgId} AND root_id = ${chain.rootId}`),
+      )[0]?.count,
+    );
+    if (count > MAX_RUNS_PER_CHANGE) return null;
+    return {
+      stopped: turns(chain.path).length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE,
+    };
   }
 
   /** The run of what follows a blueprint transition; null when this write already has it. */
@@ -218,9 +277,9 @@ export class AutomationEngine {
     key: string,
     chain: Chain,
   ): Promise<string | null> {
-    const actions = transition.actions.map((action) => ({ action, state: "pending" }));
     const path = [...chain.path, `blueprint:${transition.blueprintId}`];
     return automationTx(orgId, async (tx) => {
+      const actions = await resolveActions(tx, orgId, transition.actions);
       const [row] = rowsOf(
         await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, blueprint_id,
             rule_name, module, record_id, record_label, trigger, branch, status, actions,
@@ -430,16 +489,11 @@ export class AutomationEngine {
             AND trigger <> 'create' AND event_key NOT LIKE ${`${occurrence.key}%`} LIMIT 1`);
         if (earlier.rows.length) return [];
       }
-      const count = Number(
-        rowsOf(
-          await tx.execute(sql`SELECT count(*) AS count FROM automation_runs
-            WHERE organization_id = ${orgId} AND root_id = ${chain.rootId}`),
-        )[0]?.count,
-      );
-      if (count > MAX_RUNS_PER_CHANGE) return [];
-      const stopped = ruleSteps(chain.path).length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE;
+      const room = await this.room(tx, orgId, chain);
+      if (!room) return [];
+      const { stopped } = room;
       const insert = async (
-        actions: readonly RunAction["action"][],
+        items: readonly ActionItem[],
         scheduled: ScheduledActions | null,
       ): Promise<string | null> => {
         const due = scheduled ? await this.dueAt(orgId, scheduled, record, now) : null;
@@ -449,6 +503,7 @@ export class AutomationEngine {
           : scheduled && !due
             ? "date_empty"
             : null;
+        const actions = await resolveActions(tx, orgId, items);
         const inserted = rowsOf(
           await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, rule_id,
               rule_name, module, record_id, record_label, trigger, branch, status, reason, actions,
@@ -456,7 +511,7 @@ export class AutomationEngine {
             VALUES (${orgId}, ${scheduled ? `${occurrence.key}:${scheduled.id}` : occurrence.key},
               ${rule.id}, ${rule.name}, ${occurrence.module}, ${record.id}, ${occurrence.label},
               ${trigger}, ${branchIndex}, ${status}, ${reason},
-              ${JSON.stringify(actions.map((action) => ({ action, state: "pending" })))}::jsonb,
+              ${JSON.stringify(actions)}::jsonb,
               ${snapshot}::jsonb, ${scheduled?.id ?? null},
               ${due?.toISOString() ?? null}::timestamptz, ${occurrence.actorUserId || rule.updatedBy},
               ${chain.rootId}, ${JSON.stringify([...chain.path, rule.id])}::jsonb,
@@ -794,7 +849,8 @@ export class AutomationEngine {
         Object.assign(step, { state: "failed", reason: "interrupted" });
         continue;
       }
-      if (step.state !== "pending") continue;
+      const { action } = step;
+      if (step.state !== "pending" || action.kind === "saved") continue;
       let result: StepResult;
       try {
         const record = snapshot
@@ -805,7 +861,7 @@ export class AutomationEngine {
               ctx,
               run,
               index,
-              action: step.action,
+              action,
               record,
               deleted: snapshot !== null,
               records,
@@ -813,6 +869,7 @@ export class AutomationEngine {
               now: this.now(),
               webhook: this.options.webhook ?? sendWebhook,
               functions: this.options.functions,
+              circuits: this.options.circuits,
               beforeSend: () => {
                 step.state = "started";
                 return save();
