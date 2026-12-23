@@ -160,6 +160,8 @@ describe("shellNav", () => {
       "vendors",
       "cases",
       "my-jobs",
+      "services",
+      "appointments",
     ]);
   });
 
@@ -181,6 +183,7 @@ describe("shellNav", () => {
       "cases",
       "my-jobs",
       "services",
+      "appointments",
     ]);
   });
 
@@ -248,6 +251,7 @@ describe("settingsNav", () => {
       "translations",
       "workflow-rules",
       "assignment-rules",
+      "scoring-rules",
       "cadences",
       "approval-processes",
       "review-processes",

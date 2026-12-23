@@ -14,6 +14,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
+import { useMadeModules } from "@/lib/made-modules-context";
 import {
   type DraftOption,
   defaultValueField,
@@ -65,6 +66,7 @@ export function FieldDialog({
 }) {
   const t = useUiTranslations();
   const copy = useSettingsLabel();
+  const made = useMadeModules().map(({ apiName }) => apiName);
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
   const { timeZone } = useFormat();
@@ -204,11 +206,13 @@ export function FieldDialog({
                 onChange={(event) => set({ target: event.target.value })}
                 className={input}
               >
-                {Object.entries(SETTINGS_MODULES).map(([label, name]) => (
-                  <option key={name} value={name}>
-                    {copy(label)}
-                  </option>
-                ))}
+                {[...Object.entries(SETTINGS_MODULES), ...made.map((name) => [name, name])].map(
+                  ([label = "", name]) => (
+                    <option key={name} value={name}>
+                      {copy(label)}
+                    </option>
+                  ),
+                )}
               </select>
             </label>
           ) : null}

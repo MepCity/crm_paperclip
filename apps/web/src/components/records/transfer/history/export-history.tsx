@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { type ExportHistoryProps, reasonMessage, TRANSFER_MODULES } from "./types";
 
 export function ExportHistory({
@@ -28,11 +29,12 @@ export function ExportHistory({
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const [module, setModule] = useState<string>("all");
+  const modules = useWithMadeModules(TRANSFER_MODULES);
   if (loading) return <Skeleton variant="block" />;
 
   const items = [
     { id: "all", name: t("records.transfer.exportAll") },
-    ...TRANSFER_MODULES.map((m) => ({ id: m as string, name: moduleLabel(m) })),
+    ...modules.map((m) => ({ id: m as string, name: moduleLabel(m) })),
   ];
   const shown = module === "all" ? jobs : jobs.filter((j) => j.module === module);
 

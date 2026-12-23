@@ -1,5 +1,6 @@
 "use client";
 
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -20,7 +21,7 @@ export function useRecordApproval(
   module: string,
   recordId: string,
 ): RecordApprovalStatus | null {
-  const enabled = (PROCESS_MODULES as readonly string[]).includes(module);
+  const enabled = (PROCESS_MODULES as readonly string[]).includes(module) || isMadeModule(module);
   const query = useQuery({
     queryKey: recordApprovalKey(orgSlug, module, recordId),
     queryFn: () => fetchRecordApproval(orgSlug, module, recordId),

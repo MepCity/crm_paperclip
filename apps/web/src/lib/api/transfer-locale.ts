@@ -1,8 +1,12 @@
 import type { OrgContext, TransferLocale } from "@crm/core";
 import type { FieldDefinition } from "@crm/core/records";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
+import { openModules } from "@crm/core/records/made";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import type { NameTranslations } from "@crm/core/translations/model";
 import { english, type MessageKey, translator, turkish } from "@/i18n/catalogs";
-import { translatedField } from "@/i18n/name-translations";
+import { renamedModules } from "@/i18n/module-names";
+import { shownModuleNames, translatedField } from "@/i18n/name-translations";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { shownTranslations } from "@/server/translations/names";
@@ -161,5 +165,15 @@ export async function transferLocale(ctx: OrgContext): Promise<TransferLocale> {
   } catch {
     language = "en";
   }
-  return createTransferLocale(language, await shownTranslations(ctx, language));
+  const translations = await shownTranslations(ctx, language);
+  const locale = createTransferLocale(language, translations);
+  await openModules(ctx);
+  const names = renamedModules(fixtureCustomizationPort().moduleNames(ctx.orgId));
+  const own = shownModuleNames(names, translations);
+  return {
+    ...locale,
+    // Only the organization can name a module it made.
+    moduleLabel: (module) =>
+      (isMadeModule(module) && own?.[module]?.plural) || (locale.moduleLabel?.(module) ?? module),
+  };
 }

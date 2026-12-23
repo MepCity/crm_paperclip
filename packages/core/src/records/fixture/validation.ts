@@ -113,7 +113,7 @@ export function validateInput(
       (!partial || present) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
-        (["subform", "multiselectpicklist"].includes(field.dataType) &&
+        (["subform", "multiselectpicklist", "ownerlookup"].includes(field.dataType) &&
           Array.isArray(value) &&
           value.length === 0))
     ) {

@@ -2,6 +2,7 @@ import type { EffectiveModuleDefinition, ModuleBaseline } from "../customization
 import {
   fixtureCustomizationPort,
   fixtureMetadataBaselines,
+  madeMetadataBaselines,
 } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
 import { keyParts, nameKey, type TranslatableName } from "./model";
@@ -18,9 +19,7 @@ export type StoredName = Pick<TranslatableName, "key" | "source"> & {
     | { kind: "PicklistValues"; module: string; field: string; value: string }
   );
 
-let baselines: ReadonlyMap<string, ModuleBaseline> | undefined;
-const builtInModules = () =>
-  (baselines ??= new Map(fixtureMetadataBaselines().map((module) => [module.apiName, module])));
+let baselines: readonly ModuleBaseline[] | undefined;
 
 /** Every name of one module that can be translated, in the order a person reads them. */
 export function moduleNamesOf(
@@ -103,7 +102,9 @@ export async function organizationNames(
   await port.open(ctx.orgId);
   const names: StoredName[] = [];
   const retired = new Set<string>();
-  for (const [module, baseline] of builtInModules()) {
+  baselines ??= fixtureMetadataBaselines();
+  for (const baseline of [...baselines, ...madeMetadataBaselines(ctx.orgId)]) {
+    const module = baseline.apiName;
     names.push(...moduleNamesOf(port.readEffectiveSync(ctx.orgId, module), baseline));
     for (const { apiName } of port.retiredFields(ctx.orgId, module))
       retired.add(JSON.stringify([module, apiName]));

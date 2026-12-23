@@ -39,5 +39,7 @@ test("module support matches the board decision", () => {
     "Purchase_Orders",
     "Vendors",
     "Price_Books",
+    "Services__s",
+    "Appointments__s",
   ]);
 });

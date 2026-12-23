@@ -5,9 +5,9 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
-import { isAllowedSettingsModule } from "@/modules/settings-modules/fields-model";
 import { LayoutRulesScreen } from "@/modules/settings-modules/layout-rules-screen";
 import { loadRulesPage } from "@/modules/settings-modules/load-rules";
+import { requireSettingsModule } from "@/modules/settings-modules/require-module";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -18,8 +18,7 @@ export default async function LayoutRulesPage({
 }) {
   const { orgSlug, module } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
-  const name = decodeURIComponent(module);
-  if (!isAllowedSettingsModule(name)) notFound();
+  const name = await requireSettingsModule(ctx, module);
   if (!(await getCustomizationService(ctx).prepare()).capabilities(name).fields) notFound();
   const { effective, page, name: apiName } = await loadRulesPage(ctx, name);
   return (

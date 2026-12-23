@@ -1,4 +1,4 @@
-import { getWorkCalendar } from "@crm/core";
+import { getWorkCalendar, type OrgContext } from "@crm/core";
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
@@ -11,6 +11,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
 import { shownModuleNames } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
+import { requireOwnModule } from "@/lib/access/own-module";
 import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -33,10 +34,18 @@ type RouteProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export function requireModuleScreen(tab: string) {
+function requireModuleScreen(tab: string) {
   const definition = resolveModuleScreen(tab);
   if (!definition) notFound();
   return definition;
+}
+
+/** The context of the page and the screens of its module, which the organization must have. */
+export async function requireModulePage({ orgSlug, moduleTab }: ModuleRouteParams) {
+  const definition = requireModuleScreen(moduleTab);
+  const context = await requireOrgContext(orgSlug);
+  await requireOwnModule(context, definition.apiName);
+  return { definition, context };
 }
 
 /** Catalog key of a module page's tab title: the module's plural name. */
@@ -44,17 +53,23 @@ export function moduleTitleKey(apiName: string): MessageKey {
   return `metadata.modules.${apiName}.plural` as MessageKey;
 }
 
-export async function modulePageMetadata({ params }: RouteProps) {
-  const { moduleTab, orgSlug } = await params;
-  const definition = requireModuleScreen(moduleTab);
-  const org = await requireOrgContext(orgSlug);
+/** The plural the organization gave a module, or its translation; undefined while it has the built-in one. */
+export async function ownModulePlural(
+  org: OrgContext,
+  module: string,
+): Promise<string | undefined> {
   const customization = fixtureCustomizationPort();
   await customization.open(org.orgId);
-  const own = shownModuleNames(
+  return shownModuleNames(
     renamedModules(customization.moduleNames(org.orgId)),
     await shownTranslations(org, await requestLanguage()),
-  )?.[definition.apiName];
-  if (own?.plural) return { title: own.plural };
+  )?.[module]?.plural;
+}
+
+export async function modulePageMetadata({ params }: RouteProps) {
+  const { definition, context: org } = await requireModulePage(await params);
+  const own = await ownModulePlural(org, definition.apiName);
+  if (own) return { title: own };
   return titleMetadata(moduleTitleKey(definition.apiName), definition.pageTitle)();
 }
 
@@ -85,9 +100,9 @@ async function requireRecord(read: () => Promise<unknown>) {
 
 /** The view and record count a bare module address resolves to. */
 async function readModuleEntry(props: RouteProps) {
-  const { orgSlug, moduleTab } = await props.params;
-  const definition = requireModuleScreen(moduleTab);
-  const records = getRecordService(await requireOrgContext(orgSlug));
+  const { orgSlug } = await props.params;
+  const { definition, context } = await requireModulePage(await props.params);
+  const records = getRecordService(context);
   try {
     const views = await records.listViews(definition.apiName);
     const viewId = (views.find((view) => view.isDefault) ?? views[0])?.id;
@@ -127,7 +142,7 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
   if (kind === "print-list" && !supportsListPrint(definition.apiName)) notFound();
   const printViewId =
     kind === "print-list" && props.searchParams ? (await props.searchParams).viewId : undefined;
-  const context = await requireOrgContext(route.orgSlug);
+  const { context } = await requireModulePage(route);
   const { recordId, viewId } = route;
   if (recordId) {
     const deleted = await requireRecord(() =>

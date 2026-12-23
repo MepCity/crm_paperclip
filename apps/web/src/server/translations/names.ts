@@ -1,5 +1,13 @@
 import type { OrgContext } from "@crm/core";
 import {
+  type AccessSnapshot,
+  can,
+  catalogueNameOf,
+  fieldAccess,
+  isCatalogueModule,
+} from "@crm/core/access";
+import { isMadeModule } from "@crm/core/records/made-modules";
+import {
   arrangeTranslations,
   type NameCatalogue,
   type NameTranslations,
@@ -36,6 +44,11 @@ export function withReadyTexts(
         apiName: name.field,
         label: source,
         ...(name.custom ? { custom: true } : {}),
+      });
+    if (name.kind === "PicklistValues")
+      return display.getPicklistOptionLabel(name.module, name.field, {
+        storedValue: name.value,
+        displayValue: source,
       });
     return source;
   };
@@ -93,3 +106,38 @@ export const shownTranslations = cache(
     };
   },
 );
+
+/**
+ * The same translations without the names a person is not told: made modules other than `known`,
+ * and what is inside a module or field their profile hides.
+ */
+export async function readableTranslations(
+  ctx: OrgContext,
+  language: UiLanguage,
+  snapshot: AccessSnapshot,
+  known: ReadonlySet<string>,
+): Promise<NameTranslations | null> {
+  const names = await shownTranslations(ctx, language);
+  if (!names) return null;
+  const isKnown = (module: string) => !isMadeModule(module) || known.has(module);
+  const isOpen = (module: string) =>
+    isKnown(module) &&
+    (!isCatalogueModule(catalogueNameOf(module)) || can(snapshot, catalogueNameOf(module), "view"));
+  const only = <T>(tree: Readonly<Record<string, T>>, keep: (name: string) => boolean) =>
+    Object.fromEntries(Object.entries(tree).filter(([name]) => keep(name)));
+  const readable = <T>(tree: Readonly<Record<string, Readonly<Record<string, T>>>>) =>
+    Object.fromEntries(
+      Object.entries(only(tree, isOpen)).map(([module, fields]) => [
+        module,
+        only(fields, (field) => fieldAccess(snapshot, catalogueNameOf(module), field) !== "hidden"),
+      ]),
+    );
+  return {
+    ...names,
+    modules: only(names.modules, isKnown),
+    layouts: only(names.layouts, isOpen),
+    sections: only(names.sections, isOpen),
+    fields: readable(names.fields),
+    picklists: readable(names.picklists),
+  };
+}

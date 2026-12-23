@@ -6,6 +6,7 @@ import {
   readTagCatalogueAction,
   type TagCatalogueResult,
 } from "@/app/crm/[orgSlug]/tags/actions";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useStableTranslations } from "@/lib/records/use-stable-translations";
 import { ManageTagsPage } from "./manage-tags-page";
 
@@ -24,6 +25,7 @@ export function ManageTagsClient({
     null,
   );
   const t = useStableTranslations();
+  const display = useMetadataDisplayAdapter();
   const [error, setError] = useState<string | null>(null);
   const receive = useCallback((next: TagCatalogueResult) => {
     if (next.status === "error") {
@@ -55,7 +57,7 @@ export function ManageTagsClient({
   }, [orgSlug, module, receive, t]);
   return (
     <ManageTagsPage
-      moduleName={moduleName}
+      moduleName={display.getModulePlural(module, moduleName)}
       onBack={onBack}
       tags={result?.tags}
       tagsCapacity={result?.capacity ?? 100}

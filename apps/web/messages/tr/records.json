@@ -312,7 +312,9 @@
     "otherUsersViews": "Diğer Kullanıcıların Görünümleri",
     "organizeDetails": "{module} Detaylarını Düzenle",
     "createFromImage": "Görüntüden Oluştur",
-    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor."
+    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor.",
+    "openAppointments": "Açık Randevular",
+    "closedAppointments": "Kapalı Randevular"
   },
   "calls": {
     "schedule": "Çağrı zamanla",
@@ -686,6 +688,7 @@
       "permission_denied": "Yetki yok",
       "validation_rule": "Bir doğrulama kuralı satırı kabul etmedi",
       "value_cleared": "Değer alana uymadığı için boş bırakıldı",
+      "threshold_exceeded": "Kişi atama eşiğine ulaşmış",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
       "export_too_large": "Dışa aktarılacak kayıt çok fazla. Bir görünümde en çok 200.000, seçimde en çok 500 kayıt olabilir.",
       "field_not_allowed": "Seçilen alanlardan biri veya birkaçı dışa aktarma için kullanılamıyor.",
@@ -705,6 +708,7 @@
       "export_too_large": "Dışa aktarılacak kayıt çok fazla.",
       "field_not_allowed": "Seçilen alanlardan biri sizin için kullanılamıyor.",
       "value_cleared": "Değer bu alana uymadığı için alan boş bırakıldı.",
+      "threshold_exceeded": "Kişi bu modülde atama eşiğine ulaşmış. Kayıt yine de ona atandı.",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
       "unknown": "Satır işlenemedi."
     },
@@ -724,7 +728,9 @@
       "Sales_Orders": "Satış Siparişlerini Dışa Aktar",
       "Purchase_Orders": "Satın Alma Siparişlerini Dışa Aktar",
       "Vendors": "Tedarikçileri Dışa Aktar",
-      "Price_Books": "Fiyat Listelerini Dışa Aktar"
+      "Price_Books": "Fiyat Listelerini Dışa Aktar",
+      "Services__s": "Hizmetleri Dışa Aktar",
+      "Appointments__s": "Randevuları Dışa Aktar"
     },
     "importItem": {
       "Leads": "Müşteri Adaylarını İçe Aktar",
@@ -743,7 +749,9 @@
       "Purchase_Orders": "Satın Alma Siparişlerini İçe Aktar",
       "Vendors": "Tedarikçileri İçe Aktar",
       "Price_Books": "Fiyat Listelerini İçe Aktar",
-      "Notes": "Notları İçe Aktar"
+      "Notes": "Notları İçe Aktar",
+      "Services__s": "Hizmetleri İçe Aktar",
+      "Appointments__s": "Randevuları İçe Aktar"
     },
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",

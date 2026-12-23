@@ -40,6 +40,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const searchParams = Promise.resolve({});
+
 describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
   it("renders Fields page for Leads, Contacts, Accounts, and Deals from fixture metadata", async () => {
     const expectedFieldByModule: Record<string, string> = {
@@ -67,7 +69,7 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
       const button = screen.getByRole("button", { name: "Create and Edit Fields" });
       expect(button, mod).toHaveProperty("disabled", false);
       fields.unmount();
-      const layouts = render(await ModuleLayoutsPage({ params }));
+      const layouts = render(await ModuleLayoutsPage({ params, searchParams }));
       expect(screen.getByRole("button", { name: "Customize Layout" }), mod).toBeDefined();
       layouts.unmount();
     }
@@ -88,6 +90,7 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
     for (const mod of ["Leads", "Contacts", "Accounts", "Deals"]) {
       const pageEl = await ModuleLayoutsPage({
         params: Promise.resolve({ orgSlug: "test-org", module: mod }),
+        searchParams,
       });
       const { unmount } = render(pageEl);
       expect(screen.getByRole("heading", { name: mod })).toBeDefined();
@@ -101,6 +104,7 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
       await expect(
         ModuleLayoutsPage({
           params: Promise.resolve({ orgSlug: "test-org", module: mod }),
+          searchParams,
         }),
       ).rejects.toThrow("NEXT_NOT_FOUND");
       expect(notFoundMock).toHaveBeenCalled();

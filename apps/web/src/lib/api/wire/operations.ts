@@ -16,7 +16,10 @@ import type {
   ViewUserState,
   ViewUserStateChange,
 } from "@crm/core/records";
+import { checkedBookingPreferences, SERVICES } from "@crm/core/records/booking";
+import { retireService } from "@crm/core/records/retire-service";
 import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
+import type { ChosenOwner } from "@crm/core/records/thresholds";
 import {
   decodeActivityFilter,
   decodeCampaignFilter,
@@ -68,7 +71,7 @@ export type OperationDeps = {
     module: string,
     ruleId: string,
     fields: RecordInput,
-  ) => Promise<{ userId: string; release(): Promise<void> } | null>;
+  ) => Promise<{ userId: string; chosen?: ChosenOwner; release(): Promise<void> } | null>;
   /** Runs after a committed lead conversion (ad attribution copy, ADR 0019 §7). */
   afterLeadConvert?: (leadId: string, result: ConvertLeadResult) => Promise<void>;
 };
@@ -123,6 +126,12 @@ function createOptions(body: Record<string, unknown>): [] | [RecordWriteOptions]
   if (typeof source !== "string" || !/^[0-9]{1,32}$/.test(source)) invalid("clone_from");
   return [{ ...options, cloneFrom: source }];
 }
+/** An owner that an assignment rule chose keeps to the assignment thresholds. */
+const withAssignment = (
+  [options]: [] | [RecordWriteOptions],
+  chosen: ChosenOwner | undefined,
+): [] | [RecordWriteOptions] =>
+  chosen ? [{ ...options, assignment: { ...chosen, channel: "api" } }] : options ? [options] : [];
 function sourcesOf(value: unknown): Record<string, string> {
   const sources = object(value, "sources");
   if (Object.values(sources).some((id) => typeof id !== "string")) invalid("sources");
@@ -360,6 +369,68 @@ export const operations = {
       return ok(await records.priceBooksOf(recordIdOf(input)));
     },
   },
+  bookingSettings: {
+    method: "GET",
+    path: "/crm/v2.2/settings/booking",
+    async run({ records }) {
+      return ok({ booking: await records.bookingSettings?.() });
+    },
+  },
+  saveBookingSettings: {
+    method: "PUT",
+    path: "/crm/v2.2/settings/booking",
+    async run({ records }, input) {
+      const { preferences } = object(await bodyOf(input), "preferences");
+      if (!records.saveBookingPreferences) invalid("preferences");
+      return ok({
+        preferences: await records.saveBookingPreferences(checkedBookingPreferences(preferences)),
+      });
+    },
+  },
+  bookingTimes: {
+    method: "GET",
+    path: "/crm/v2.2/{module}/{recordId}/booking_times",
+    async run({ records }, input) {
+      if (moduleOf(input) !== SERVICES || !records.bookingTimes)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      return ok({
+        times: await records.bookingTimes(recordIdOf(input), {
+          from: input.query.from ?? "",
+          to: input.query.to ?? "",
+          exceptId: input.query.except,
+        }),
+      });
+    },
+  },
+  pendingAppointments: {
+    method: "GET",
+    path: "/crm/v2.2/{module}/{recordId}/pending_appointments",
+    async run({ records }, input) {
+      if (moduleOf(input) !== SERVICES || !records.pendingAppointments)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      return ok({
+        ids: await records.pendingAppointments(recordIdOf(input), input.query.from ?? ""),
+      });
+    },
+  },
+  retireService: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/{recordId}/actions/retire",
+    async run({ records }, input) {
+      if (moduleOf(input) !== SERVICES)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      const { from, pending, reason, note } = object(await bodyOf(input), "from");
+      const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+      if (pending !== "keep" && pending !== "cancel") invalid("pending");
+      const { cancelled } = await retireService(records, recordIdOf(input), {
+        from: text(from) ?? "",
+        pending,
+        reason: text(reason),
+        note: text(note),
+      });
+      return ok({ cancelled });
+    },
+  },
   taxes: {
     method: "GET",
     path: "/crm/v2.2/org/taxes",
@@ -580,7 +651,7 @@ export const operations = {
         .create(
           module,
           assigned ? { ...fields, Owner: assigned.userId } : fields,
-          ...createOptions(body),
+          ...withAssignment(createOptions(body), assigned?.chosen),
         )
         .catch(async (error: unknown) => {
           await assigned?.release();

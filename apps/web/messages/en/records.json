@@ -312,7 +312,9 @@
     "otherUsersViews": "Other Users' Views",
     "organizeDetails": "Organize {module} Details",
     "createFromImage": "Create from Image",
-    "createFromImageUnavailable": "Creating records from an image is not available."
+    "createFromImageUnavailable": "Creating records from an image is not available.",
+    "openAppointments": "Open Appointments",
+    "closedAppointments": "Closed Appointments"
   },
   "calls": {
     "schedule": "Schedule a call",
@@ -686,6 +688,7 @@
       "permission_denied": "No permission",
       "validation_rule": "A validation rule refused the row",
       "value_cleared": "Value does not fit the field and was left empty",
+      "threshold_exceeded": "The person has reached their assignment threshold",
       "owner_defaulted": "Owner not found; assigned to the importing user",
       "export_too_large": "Too many records to export. A view can have up to 200,000 records, a selection up to 500.",
       "field_not_allowed": "One or more selected fields are not available for export.",
@@ -705,6 +708,7 @@
       "export_too_large": "There are too many records to export.",
       "field_not_allowed": "A selected field is not available to you.",
       "value_cleared": "The value does not fit this field, so the field was left empty.",
+      "threshold_exceeded": "The person has reached their assignment threshold in this module. The record was still given to them.",
       "owner_defaulted": "Owner not found; assigned to the importing user",
       "unknown": "The row could not be processed."
     },
@@ -724,7 +728,9 @@
       "Sales_Orders": "Export Sales Orders",
       "Purchase_Orders": "Export Purchase Orders",
       "Vendors": "Export Vendors",
-      "Price_Books": "Export Price Books"
+      "Price_Books": "Export Price Books",
+      "Services__s": "Export Services",
+      "Appointments__s": "Export Appointments"
     },
     "importItem": {
       "Leads": "Import Leads",
@@ -743,7 +749,9 @@
       "Purchase_Orders": "Import Purchase Orders",
       "Vendors": "Import Vendors",
       "Price_Books": "Import Price Books",
-      "Notes": "Import Notes"
+      "Notes": "Import Notes",
+      "Services__s": "Import Services",
+      "Appointments__s": "Import Appointments"
     },
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",

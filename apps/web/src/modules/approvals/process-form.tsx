@@ -23,6 +23,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule } from "@/lib/api/client/hooks";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { fetchApproverOptions, fetchProcess, saveProcess } from "./api";
 import { ApproverPicker } from "./approver-picker";
 import { errorText } from "./error-text";
@@ -145,6 +146,7 @@ function ProcessForm({
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(PROCESS_MODULES);
   const router = useRouter();
   const [name, setName] = useState(process?.name ?? "");
   const [module, setModule] = useState<string>(process?.module ?? PROCESS_MODULES[0]);
@@ -323,7 +325,7 @@ function ProcessForm({
               onChange={(event) => changeModule(event.target.value)}
               className={wideControl}
             >
-              {[...new Set<string>([...PROCESS_MODULES, module])].map((id) => (
+              {[...new Set<string>([...modules, module])].map((id) => (
                 <option key={id} value={id}>
                   {display.getModulePlural(id)}
                 </option>

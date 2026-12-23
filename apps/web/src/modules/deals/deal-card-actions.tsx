@@ -31,7 +31,8 @@ export function DealCardActions({ orgSlug, deal }: { orgSlug: string; deal: Reco
       (path) => router.push(path),
       `${window.location.pathname}${window.location.search}`,
     );
-  const name = (module: ActivityModule) => t(`metadata.modules.${module}.singular`);
+  const name = (module: Exclude<ActivityModule, "Appointments">) =>
+    t(`metadata.modules.${module}.singular`);
   const dealName = String(deal.fields.Deal_Name ?? "");
   return (
     <footer className="record-board-card-actions">

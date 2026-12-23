@@ -3,17 +3,16 @@ import { rowsOf } from "../approvals/shared";
 import { isAppError } from "../errors";
 import { zonedDay } from "../format";
 import { getNotificationService } from "../notifications";
-import type { FieldValue, RecordData } from "../records/contract";
+import type { FieldValue, RecordData, RecordWriteOptions } from "../records/contract";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { pickOwner } from "./assignment";
 import { automationTx } from "./database";
 import {
   type AssignmentRecipient,
-  type AutomationModule,
   type RuleAction,
   type RuleRecipient,
   type RunAction,
-  TASK_PARENT_FIELD,
+  taskParentField,
 } from "./model";
 import { expandPeople, peopleNames } from "./people";
 import { mergeFields, type RuleRecordsFactory, sameFieldValue } from "./records";
@@ -47,13 +46,17 @@ const ownerOf = (record: RecordData): string | null => {
   return typeof owner === "string" && owner ? owner : null;
 };
 
-async function update(step: Step, input: Record<string, FieldValue>): Promise<StepResult> {
+async function update(
+  step: Step,
+  input: Record<string, FieldValue>,
+  options?: RecordWriteOptions,
+): Promise<StepResult> {
   const { records, run, record } = step;
   const changes = Object.entries(input).some(
     ([field, value]) => !sameFieldValue(record.fields[field], value),
   );
   if (!changes) return { state: "done", reason: "already_set" };
-  await records.update(run.module, record.id, input);
+  await records.update(run.module, record.id, input, options);
   return { state: "done" };
 }
 
@@ -86,7 +89,7 @@ async function createTask(
   action: Extract<RuleAction, { kind: "create_task" }>,
 ): Promise<StepResult> {
   const { records, run, record, deleted, timeZone, now } = step;
-  const parentField = deleted ? undefined : TASK_PARENT_FIELD[run.module as AutomationModule];
+  const parentField = deleted ? undefined : taskParentField(run.module);
   const due =
     action.dueInDays === null
       ? null
@@ -147,7 +150,11 @@ async function assignOwner(
   });
   if (!pick) return { state: "skipped", reason: "no_match" };
   try {
-    return await update(step, { Owner: pick.userId });
+    return await update(
+      step,
+      { Owner: pick.userId },
+      { assignment: { ...pick.chosen, channel: "workflow" } },
+    );
   } catch (error) {
     await pick.release();
     throw error;

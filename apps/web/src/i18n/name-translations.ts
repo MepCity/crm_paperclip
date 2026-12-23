@@ -1,4 +1,5 @@
 import type { FieldDefinition } from "@crm/core/records";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import type { NameTranslations } from "@crm/core/translations/model";
 import { english } from "./catalogs";
 import type { ModuleName, ModuleNames } from "./module-names";
@@ -18,7 +19,8 @@ const NOT_A_LIST = new Set(["overview", "timeline", "relatedList", "addLink", "w
 export const translatableRelatedLists = Object.entries(english.metadata.relatedLists).filter(
   ([key]) => !NOT_A_LIST.has(key),
 );
-export const isNamedModule = (module: string) => Object.hasOwn(builtIn, module);
+export const isNamedModule = (module: string) =>
+  Object.hasOwn(builtIn, module) || isMadeModule(module);
 
 const own = <T>(tree: Readonly<Record<string, T>> | undefined, name: string): T | undefined =>
   tree && Object.hasOwn(tree, name) ? tree[name] : undefined;

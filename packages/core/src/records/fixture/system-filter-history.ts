@@ -1,8 +1,16 @@
 import { activityParentIds, activityParentModules, activityRules } from "../activities";
 import type { RecordData } from "../contract";
 import type { HistoryEventKind, HistoryRef, RecordHistoryEvent } from "../history";
+import { isMadeModule } from "../made-modules";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
+
+/** Made modules an activity belongs to; the list of built-in parents cannot name them. */
+const madeParents = (...activities: readonly (RecordData | undefined)[]) =>
+  activities
+    .flatMap((activity) => [activity?.fields.Who_Id, activity?.fields.What_Id])
+    .flatMap((value) => attachmentParent(value)?.module ?? [])
+    .filter(isMadeModule);
 
 /** Stage related events in the same commit as records, without copying note bodies. */
 export function relatedFilterHistory(
@@ -76,7 +84,7 @@ export function relatedFilterHistory(
     if (!activityRules[event.subject.module]) continue;
     const old = before.get(event.subject.module)?.records.get(event.subject.recordId);
     const next = after.get(event.subject.module)?.records.get(event.subject.recordId);
-    for (const parentModule of activityParentModules) {
+    for (const parentModule of new Set([...activityParentModules, ...madeParents(old, next)])) {
       const oldIds = new Set(old ? activityParentIds(parentModule, old) : []);
       const nextIds = new Set(next ? activityParentIds(parentModule, next) : []);
       for (const id of new Set([...oldIds, ...nextIds])) {

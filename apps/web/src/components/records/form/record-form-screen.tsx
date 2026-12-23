@@ -5,7 +5,7 @@ import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@c
 import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Alert } from "@/components/ui/alert";
@@ -69,6 +69,7 @@ import {
   applySectionColumnOverrides,
   buildFormModel,
   defaultFormValues,
+  type FormInputProps,
   type FormMode,
   type FormRules,
   formFields,
@@ -86,6 +87,7 @@ import { FormRow, type FormRowColumn } from "./form-row";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
 import { FormSection } from "./form-section";
 import { validateRanges, validateRecordForm } from "./form-validation";
+import { OwnerThresholdNotice } from "./owner-threshold-notice";
 import { PriceRangesField, priceRangeErrors } from "./price-ranges-field";
 import { RECORD_FORM_COPY } from "./record-form-copy";
 import {
@@ -994,6 +996,19 @@ function LoadedRecordForm({
           }}
         />
       );
+    } else if (rules.inputs?.[field.apiName]) {
+      const Input = rules.inputs[field.apiName] as ComponentType<FormInputProps>;
+      input = (
+        <Input
+          id={id}
+          field={{ ...field, label }}
+          value={values[field.apiName] ?? null}
+          values={values}
+          onChange={(next) => change(field.apiName, next)}
+          errorMessage={errors[field.apiName]}
+          disabled={saving || field.readOnly}
+        />
+      );
     } else if (rules.durationFields?.includes(field.apiName)) {
       input = (
         <DurationInput
@@ -1063,6 +1078,19 @@ function LoadedRecordForm({
           }
         />
       );
+      if (field.apiName === rules.owner)
+        input = (
+          <div>
+            {input}
+            <OwnerThresholdNotice
+              module={config.module}
+              recordId={intent === "edit" ? sourceRecord?.id : undefined}
+              ownerId={textValue(values[rules.owner]) || null}
+              currentOwnerId={intent === "edit" ? textValue(baseline[rules.owner]) : null}
+              users={users}
+            />
+          </div>
+        );
     }
     return (
       <div
