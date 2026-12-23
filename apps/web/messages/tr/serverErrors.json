@@ -40,6 +40,8 @@
     "eraseChanged": "Bu kişiye ait kayıtlar bu sırada değişti. Pencereyi kapatıp yeniden açın.",
     "eraseBusy": "Kayıtlar şu anda kullanılıyor. Biraz sonra yeniden deneyin.",
     "mailStopped": "Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor.",
+    "mailLeft": "Bu ileti gönderiliyor veya gönderildi; artık değiştirilemez.",
+    "mailTimePassed": "Gelecekte bir zaman seçin.",
     "motivatorOff": "Motivator kapalı.",
     "motivatorInUse": "Hâlâ kullanılıyor: {names}.",
     "motivatorStarted": "Oyun başlamış veya bitmiş; bu artık yapılamaz.",

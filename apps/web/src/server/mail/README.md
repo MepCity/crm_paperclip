@@ -8,12 +8,17 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 | --- | --- | --- | --- |
 | GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]` |
 | POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, replacing `bodyRef` with required plain-text `body`; optional `bodyHtml` keeps the design | `{ id, status, scheduledAt }` |
+| PATCH | `/crm/v2.2/mail/messages` | `{ ids, unread?, starred? }`, at least one mark; all or none | `{ ids, unread?, starred? }` |
+| PUT | `/crm/v2.2/mail/messages/{id}/schedule` | `{ scheduledAt }`, in the future | `{ id, scheduledAt }` |
+| DELETE | `/crm/v2.2/mail/messages/{id}/schedule` | None; the message becomes a draft again | `{ draftId }` |
 | PATCH | `/crm/v2.2/mail/messages/{id}/sharing` | `{ shared: boolean }` | `{ id, shared }` |
 | POST | `/crm/v2.2/mail/messages/{id}/links` | `{ module, recordId }` | `{ id, module, recordId, linked: true }` |
 | DELETE | `/crm/v2.2/mail/messages/{id}/links` | `{ module, recordId }` | `{ id, module, recordId, linked: false }` |
 
 `id` identifies the message, never the queue job. `module` accepts `leads`,
-`contacts`, `accounts`, or `deals`. Both linking and unlinking require current record
+`contacts`, `accounts`, `deals`, `quotes`, or `invoices`. A message composed with `record` is linked
+to it at once if the sender may read the record. Marks and times are the owner's alone, and a
+message that is being sent or was sent answers 409. Both linking and unlinking require current record
 read access and message ownership; sharing also requires message ownership.
 There is no admin ownership bypass.
 
@@ -50,9 +55,10 @@ must be a file of the sender's own draft and is kept when the draft is discarded
 `GET /crm/v2.2/mail/conversations` accepts exactly one scope:
 
 - `folder=inbox|sent|drafts|scheduled` (existing folder list).
-- `module=Leads|Contacts|Accounts|Deals&recordId=<id>` (record list).
+- `module=Leads|Contacts|Accounts|Deals|Quotes|Invoices&recordId=<id>` (record list), and with
+  `folder=scheduled` only what waits there or was not sent.
 
-Incomplete record scope, unsupported module, blank/overlong record id, or a
+Incomplete record scope, unsupported module, blank/overlong record id, or another
 folder combined with record scope returns the shared 400 validation shape.
 Missing folder scope retains the existing `INVALID_FOLDER` response. A missing
 or unreadable target record returns 404, including when no mailbox is connected.
@@ -65,8 +71,9 @@ linked to that tenant/module/record and readable through the core mail service;
 private messages remain owner-only, including for admins. An unlinked message
 in a linked thread is excluded. Conversations sort newest first; messages within
 each conversation sort oldest first. A conversation spanning folders uses its
-newest included message's folder. Empty/disconnected responses match folder
-reads. No read state or record links are changed by these GETs.
+newest included message's folder. A record needs no mailbox of
+the reader, so its answer is always `connected`. `unread` and `starred` are given for own mail only;
+own mail has `shared`, mail of others `owner: { name, former }`. No read state or record links are changed by these GETs.
 
 The browser port exposes `fetchRecordConversations(module, recordId, fetchFn?)`
 and the organization-bound factory exposes the same operation. Both use the

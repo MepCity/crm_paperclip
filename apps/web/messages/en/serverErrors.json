@@ -40,6 +40,8 @@
     "eraseChanged": "The records of this person changed meanwhile. Close the window and open it again.",
     "eraseBusy": "The records are in use at the moment. Try again shortly.",
     "mailStopped": "The compliance settings allow no mail to this person.",
+    "mailLeft": "This message is being sent or has been sent; it cannot be changed.",
+    "mailTimePassed": "Choose a time in the future.",
     "motivatorOff": "Motivator is switched off.",
     "motivatorInUse": "Still in use: {names}.",
     "motivatorStarted": "The game has started or is over, so this is not possible any more.",
