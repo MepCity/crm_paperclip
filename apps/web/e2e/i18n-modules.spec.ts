@@ -169,7 +169,9 @@ test.describe("CRM modules Turkish localization", () => {
     await page.getByRole("button", { name: "Başlayın", exact: true }).click();
     await expect(page.getByRole("button", { name: "Kişiler kuyruğu ekle" })).toBeVisible();
     await page.getByRole("button", { name: "Kuyruğu özelleştir" }).click();
-    await expect(page.getByRole("status")).toHaveText("Kuyruk yönetimi kullanılamıyor.");
+    const customize = page.getByRole("dialog", { name: /^Kuyrukları özelleştir/ });
+    await expect(customize).toBeVisible();
+    await customize.getByRole("button", { name: "İptal" }).click();
     await expect(page.getByText("Bu işlem kullanılamıyor.", { exact: true })).toBeHidden();
 
     // An unknown visit is a real 404 inside the shell, in the user's language.

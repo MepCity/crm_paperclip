@@ -165,6 +165,16 @@
     "holidayDate": "Geçerli bir tarih girin.",
     "holidayTaken": "Bu gün zaten tatil.",
     "holidayLimit": "En fazla {max} tatil tutulabilir.",
-    "grandTotalNegative": "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın."
+    "grandTotalNegative": "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın.",
+    "queueViewNotFound": "Bu kuyruk görünümü artık yok.",
+    "queueViewChanged": "Bu kuyruk görünümü bu arada değiştirildi. Sayfayı yenileyip yeniden deneyin.",
+    "queueNameMissing": "Bir ad girin.",
+    "queueHomeShared": "Benim İş Kuyruğu kişiseldir.",
+    "queueReadyMade": "Hazır kuyruklar Benim İş Kuyruğu görünümüne aittir.",
+    "queueLimit": "Bir kuyruk görünümünde en çok {max} kuyruk olabilir.",
+    "queueRepeated": "Her kuyruk bir kez yer alabilir.",
+    "queueViewLimit": "En çok {max} kuyruk görünümünüz olabilir.",
+    "queueSharingUnknown": "Kuyruk görünümünü yalnızca bu kuruluşun kullanıcıları ve rolleriyle paylaşın.",
+    "queueViewUnknown": "Açabildiğiniz bir modül ve liste görünümü seçin."
   }
 }

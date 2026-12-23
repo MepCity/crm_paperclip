@@ -36,7 +36,7 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 | `apps/web/src/app/api/personal-settings/language/route.ts` GET, PUT | personal setting | session only (no org) | `persistLanguage` |
 | `apps/web/src/app/crm/v9/users/route.ts` GET | list members (user lookup) | S | `listMembers` |
 
-### 2.2 Records (modules: leads, contacts, accounts, deals, tasks, meetings, calls, campaigns, cases, solutions, products, quotes, invoices, notes…) — 22 handlers / 31 method bindings
+### 2.2 Records (modules: leads, contacts, accounts, deals, tasks, meetings, calls, campaigns, cases, solutions, products, quotes, invoices, notes…) — 26 handlers / 36 method bindings
 All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]` param is a path segment, so one handler serves every module.
 | Entry point (under `apps/web/src/app/crm/`) | Op | Guard | Service call |
 |---|---|---|---|
@@ -57,6 +57,7 @@ All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]
 | `v9/[module]/[recordId]/timelines` GET | timeline / history | S | `getRecordHistoryService` (`apps/web/src/lib/records.ts:25`) |
 | `v9/settings/custom_views` GET, POST; `[viewId]` GET, PATCH, DELETE | list/create/update/delete shared views | S (create/patch/delete are **not** admin-checked server-side) | `records.getView…` |
 | `v9/settings/kanban_views` GET, POST; `[viewId]` GET, PUT | kanban views | S | `records.*Kanban*` |
+| `v2.2/work_queues` POST; `[viewId]` PUT, DELETE; `[viewId]/counts` GET; `preferences` PUT | own and shared work queue views, their counts, personal choices | S + owner or administrator to change, `manageViews` to share; private views of others answer 404 | `apps/web/src/server/work-queues.ts`; rows and counts go through the viewer's own `records.list`/`count`, after the module's `view` permission |
 
 ### 2.3 Tags and recycle bin — 8 handlers
 `tagsBinRoute` builds `createFixtureRecordService(ctx)` per call (`apps/web/src/server/tags-bin/route.ts:31`). All S only.

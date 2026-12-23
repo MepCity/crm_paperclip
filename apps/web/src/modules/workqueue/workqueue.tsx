@@ -1,10 +1,15 @@
 "use client";
 
 import { zonedDay } from "@crm/core/format";
+import type { SortSpec } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
-import { Workflow } from "lucide-react";
+import {
+  HOME_QUEUE_VIEW,
+  type WorkQueuePreferences,
+  type WorkQueueView,
+} from "@crm/core/work-queues/types";
 import { useRouter } from "next/navigation";
-import { type Ref, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { CellValue } from "@/components/records/list/cell-value";
 import { RecordTableFooter } from "@/components/records/list/record-table-footer";
 import { Button } from "@/components/ui/button";
@@ -16,8 +21,13 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { recordFormat } from "@/lib/records/record-format";
+import { resolveModuleScreenByApiName } from "@/modules/registry";
 import "./workqueue.css";
 import { DateField } from "@/components/records/form/field-input";
+import { ACTIVITY_SECTION, type MissingChoice, queueRows, workqueueHref } from "./layout";
+import type { MadeQueueData } from "./made-queues";
+import { MyQueues, rememberQueue, useMadeCounts } from "./my-queues";
 import {
   DEFAULT_WORKQUEUE_PERIOD,
   type NamedWorkqueuePeriod,
@@ -25,7 +35,9 @@ import {
   type WorkqueuePeriod,
   workqueuePeriodParam,
 } from "./periods";
+import { QueueIcon, QueueRow, useQueueLabel } from "./queue-row";
 import { PAGE_SIZE, type QueueData, type QueueId, queueDefinitions } from "./queues";
+import { isQueueSortable } from "./sort";
 
 const PERIOD_LABELS = {
   "today-overdue": "modules.workqueue.todayOverdue",
@@ -39,6 +51,30 @@ const PERIOD_LABELS = {
 } as const satisfies Record<NamedWorkqueuePeriod, MessageKey>;
 const SPECIFIC_DATE = "specific-date";
 
+/** The queue view on screen and everything around it. */
+export interface WorkqueueLayout {
+  view: WorkQueueView;
+  /** In the reader's own order. */
+  views: readonly WorkQueueView[];
+  preferences: Pick<WorkQueuePreferences, "hiddenViews" | "hiddenQueues">;
+  /** The choice that could not be opened, because it is gone or no longer shared. */
+  missing?: MissingChoice;
+}
+const HOME: WorkQueueView = {
+  id: HOME_QUEUE_VIEW,
+  name: "",
+  sharing: { access: "only_me", userIds: [], roleIds: [] },
+  queues: [],
+  revision: 0,
+  createdBy: "",
+  editable: true,
+};
+const HOME_LAYOUT: WorkqueueLayout = {
+  view: HOME,
+  views: [HOME],
+  preferences: { hiddenViews: [], hiddenQueues: [] },
+};
+
 export function Workqueue({
   accessDenied = false,
   orgSlug,
@@ -48,6 +84,10 @@ export function Workqueue({
   page,
   queue = "tasks",
   period = DEFAULT_WORKQUEUE_PERIOD,
+  sort,
+  layout = HOME_LAYOUT,
+  made,
+  ownerNames = { [user.id]: user.name },
   showWelcome = false,
   onWelcomeDismissed,
 }: {
@@ -60,9 +100,15 @@ export function Workqueue({
   counts?: Partial<Record<QueueId, number | null>>;
   page: number;
   /** The queue named by the address, so that a reload and the back button keep it. */
-  queue?: QueueId;
+  queue?: string;
   /** The activity period named by the address; it filters the Tasks, Meetings and Calls queues. */
   period?: WorkqueuePeriod;
+  /** The order named by the address; the list view's own order when absent. */
+  sort?: SortSpec;
+  layout?: WorkqueueLayout;
+  /** The opened queue when somebody made it. */
+  made?: MadeQueueData;
+  ownerNames?: Readonly<Record<string, string>>;
   /** True until this user has dismissed the welcome once, in any browser. */
   showWelcome?: boolean;
   onWelcomeDismissed?: () => Promise<void>;
@@ -72,8 +118,9 @@ export function Workqueue({
   const orgFormat = useFormat();
   const today = zonedDay(new Date(), orgFormat.timeZone);
   const router = useRouter();
-  const [selected, setSelected] = useState<QueueId>(queue);
+  const [selected, setSelected] = useState(queue);
   useEffect(() => setSelected(queue), [queue]);
+  const { view } = layout;
   const selectedQueueRef = useRef<HTMLButtonElement>(null);
   const [welcome, setWelcome] = useState(showWelcome);
   const [notice, setNotice] = useState<string | null>(null);
@@ -82,8 +129,32 @@ export function Workqueue({
     setNotice(t("modules.workqueue.unavailableNotice", { what }));
   const [pending, startTransition] = useTransition();
   const welcomeTitleId = useId();
-  const definition = queueDefinitions.find((queue) => queue.id === selected) ?? queueDefinitions[0];
-  const data = queues.find((queue) => queue.id === selected);
+  const queueLabel = useQueueLabel();
+  const [refreshes, setRefreshes] = useState(0);
+  const openedMade = made && { id: made.id, count: "problem" in made ? null : made.count };
+  const madeCounts = useMadeCounts(
+    orgSlug,
+    view,
+    layout.preferences.hiddenQueues,
+    openedMade,
+    refreshes,
+  );
+  const madeQueue = queueRows(view).find((row) => row.id === selected)?.made;
+  const ready = queueDefinitions.find((queue) => queue.id === selected) ?? queueDefinitions[0];
+  const definition = madeQueue
+    ? {
+        module: madeQueue.module,
+        linkField: resolveModuleScreenByApiName(madeQueue.module)?.list.linkField ?? "",
+      }
+    : ready;
+  const title = madeQueue?.name ?? queueLabel(ready);
+  const loadedMade = made && !("problem" in made) && made.id === selected ? made : undefined;
+  const problem = made && "problem" in made && made.id === selected ? made.problem : undefined;
+  const data = madeQueue ? loadedMade : queues.find((queue) => queue.id === selected);
+  // The first column opens the record in a view that leaves out the name of the record.
+  const linkField = data?.columns.some((field) => field.apiName === definition.linkField)
+    ? definition.linkField
+    : data?.columns[0]?.apiName;
   const valueKeys = {
     "Not Started": "modules.workqueue.values.notStarted",
     Deferred: "modules.workqueue.values.deferred",
@@ -117,7 +188,8 @@ export function Workqueue({
     }) ?? [];
   const base = `/crm/${orgSlug}/workqueue`;
   const periodParam = workqueuePeriodParam(period);
-  const periodQuery = periodParam === DEFAULT_WORKQUEUE_PERIOD ? "" : `&period=${periodParam}`;
+  const href = (queue: string, change: { period?: string; sort?: SortSpec; page?: number } = {}) =>
+    workqueueHref(base, { view: view.id, queue, period: periodParam, ...change });
   const periodKey = typeof period === "string" ? period : SPECIFIC_DATE;
   const periodLabel =
     typeof period === "string"
@@ -130,6 +202,9 @@ export function Workqueue({
           year: "numeric",
           timeZone: "UTC",
         })}`;
+  const pageHref = (page: number) => href(selected, { page, ...(sort ? { sort } : {}) });
+  const readyCount = (id: QueueId) =>
+    queues.find((queue) => queue.id === id)?.count ?? counts[id] ?? 0;
   const [pickingDate, setPickingDate] = useState(false);
   const [specificDate, setSpecificDate] = useState(
     typeof period === "string" ? today : period.date,
@@ -138,21 +213,37 @@ export function Workqueue({
     setPickingDate(false);
     const param = workqueuePeriodParam(next);
     // A new period starts again on page 1; the address keeps it for reload and Back.
+    startTransition(() => router.push(href(selected, { period: param }), { scroll: false }));
+  }
+  function sortBy(field: string) {
+    const applied = data?.result.sort;
+    const order = applied?.field === field && applied.order === "asc" ? "desc" : "asc";
     startTransition(() =>
-      router.push(
-        `${base}?queue=${selected}${param === DEFAULT_WORKQUEUE_PERIOD ? "" : `&period=${param}`}`,
-        { scroll: false },
-      ),
+      router.replace(href(selected, { sort: { field, order } }), { scroll: false }),
     );
   }
-  function select(id: QueueId) {
+  /** Opens a queue view, on the named queue or its first one. */
+  function openView(id: string, queue?: string) {
+    const target = layout.views.find((item) => item.id === id);
+    const first = target && id !== HOME_QUEUE_VIEW ? queueRows(target)[0]?.id : undefined;
+    const next = queue ?? first ?? "tasks";
+    rememberQueue(orgSlug, id, next);
+    const address = workqueueHref(base, { view: id, queue: next, period: periodParam });
+    startTransition(() => {
+      router.replace(address, { scroll: false });
+      // The same address again: what it shows has changed.
+      if (address === `${window.location.pathname}${window.location.search}`) router.refresh();
+    });
+  }
+  function select(id: string) {
     setSelected(id);
-    const href = `${base}?queue=${id}${periodQuery}`;
+    rememberQueue(orgSlug, view.id, id);
+    const address = href(id);
     // A queue already loaded on page 1 only changes the address, at once, so that a reload right
     // after the choice opens it; any other queue is read when chosen.
     if (page === 1 && queues.some((loaded) => loaded.id === id))
-      window.history.replaceState(null, "", href);
-    else startTransition(() => router.replace(href, { scroll: false }));
+      window.history.replaceState(null, "", address);
+    else startTransition(() => router.replace(address, { scroll: false }));
   }
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg text-text">
@@ -236,15 +327,19 @@ export function Workqueue({
               </Button>
             </form>
           )}
-          <QueueButtons
-            section="My Open Activity"
-            queues={queues}
-            counts={counts}
-            selected={selected}
-            onSelect={select}
-            selectedRef={selectedQueueRef}
-            t={t}
-          />
+          {queueDefinitions
+            .filter((item) => item.section === ACTIVITY_SECTION)
+            .map((item) => (
+              <QueueRow
+                key={item.id}
+                label={queueLabel(item)}
+                module={item.module}
+                count={readyCount(item.id)}
+                selected={selected === item.id}
+                buttonRef={selectedQueueRef}
+                onSelect={() => select(item.id)}
+              />
+            ))}
           <h2 className="workqueue-divider mb-2 mt-5 font-semibold">
             {t("modules.workqueue.myJobs")}
           </h2>
@@ -254,77 +349,57 @@ export function Workqueue({
             className="workqueue-row"
             onPress={() => unavailable(t("modules.workqueue.jobs"))}
           >
-            <QueueIcon id="blueprint" />
+            <QueueIcon module="blueprint" />
             <span className="workqueue-label">{t("modules.workqueue.blueprint")}</span>
             <span className="workqueue-count">0</span>
           </Button>
-          <div className="workqueue-divider mt-5 flex items-center justify-between">
-            <h2 className="font-semibold">{t("modules.workqueue.myWorkqueue")}</h2>
-            <div>
-              <Button
-                variant="ghost"
-                aria-label={t("modules.workqueue.customizeQueue")}
-                aria-describedby={unavailableDescId}
-                size="sm"
-                onPress={() => unavailable(t("modules.workqueue.queueManagement"))}
-              >
-                <Icons.settings aria-hidden className="size-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                aria-label={t("modules.workqueue.suggestedQueue")}
-                aria-describedby={unavailableDescId}
-                size="sm"
-                onPress={() => unavailable(t("modules.workqueue.queueCreation"))}
-              >
-                <Icons.plus aria-hidden className="size-4" />
-              </Button>
-            </div>
-          </div>
-          {(["Leads", "Contacts", "Deals", "Campaigns"] as const).map((section) => {
-            const sectionLabel =
-              section === "Leads"
-                ? t("shell.leads")
-                : section === "Contacts"
-                  ? t("shell.contacts")
-                  : section === "Deals"
-                    ? t("shell.deals")
-                    : t("shell.campaigns");
-            return (
-              <section key={section} className="mt-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">{sectionLabel}</h3>
-                  <Button
-                    variant="ghost"
-                    aria-label={t("modules.workqueue.addSectionQueue", { section: sectionLabel })}
-                    aria-describedby={unavailableDescId}
-                    size="sm"
-                    onPress={() => unavailable(t("modules.workqueue.queueCreation"))}
-                  >
-                    <Icons.plus aria-hidden className="size-4" />
-                  </Button>
-                </div>
-                <QueueButtons
-                  section={section}
-                  queues={queues}
-                  counts={counts}
-                  selected={selected}
-                  onSelect={select}
-                  selectedRef={selectedQueueRef}
-                  t={t}
-                />
-              </section>
-            );
-          })}
+          <MyQueues
+            // A window left open does not carry over to another queue view.
+            key={view.id}
+            orgSlug={orgSlug}
+            {...layout}
+            ownerNames={ownerNames}
+            counts={{
+              ...Object.fromEntries(queueDefinitions.map(({ id }) => [id, readyCount(id)])),
+              ...madeCounts,
+            }}
+            selected={selected}
+            selectedRef={selectedQueueRef}
+            onSelect={select}
+            onOpenView={openView}
+            onNotice={setNotice}
+          />
         </aside>
         <section
           aria-label={t("modules.workqueue.queueRegion", {
-            queue: getQueueLabel(definition.id, t),
+            queue: title,
           })}
           aria-busy={pending}
           className="workqueue-table flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
         >
-          {accessDenied ? (
+          {layout.missing ? (
+            <p role="status" className="border-b border-border px-5 py-2 text-sm text-text-muted">
+              {t(
+                layout.missing === "view"
+                  ? "modules.workqueue.queues.viewGone"
+                  : "modules.workqueue.queues.queueGone",
+              )}
+            </p>
+          ) : null}
+          {problem === "view" ? (
+            <div
+              role="alert"
+              className="flex flex-1 flex-col items-center justify-center bg-bg p-12 text-center"
+            >
+              <Icons.warning aria-hidden className="mb-8 size-28 text-accent-orange" />
+              <h2 className="max-w-2xl text-xl font-semibold">
+                {t("modules.workqueue.queues.listViewGoneTitle")}
+              </h2>
+              <p className="mt-5 max-w-2xl text-text-muted">
+                {t("modules.workqueue.queues.listViewGone")}
+              </p>
+            </div>
+          ) : accessDenied || problem === "module" ? (
             <div
               role="alert"
               className="flex flex-1 flex-col items-center justify-center bg-bg p-12 text-center"
@@ -340,13 +415,16 @@ export function Workqueue({
           ) : (
             <>
               <header className="flex items-center gap-2 border-b border-border px-5 py-4">
-                <h2 className="text-xl font-semibold">{getQueueLabel(definition.id, t)}</h2>
+                <h2 className="text-xl font-semibold">{title}</h2>
                 <Button
                   variant="ghost"
                   size="sm"
                   aria-label={t("modules.workqueue.refreshQueue")}
                   isDisabled={pending}
-                  onPress={() => startTransition(() => router.refresh())}
+                  onPress={() => {
+                    setRefreshes((times) => times + 1);
+                    startTransition(() => router.refresh());
+                  }}
                 >
                   <Icons.refresh aria-hidden className="size-4" />
                 </Button>
@@ -383,16 +461,37 @@ export function Workqueue({
                 </p>
               )}
               <div className="min-h-0 flex-1 overflow-auto">
-                <table className="w-full border-collapse text-left text-md">
+                <table
+                  className={`w-full border-collapse text-left text-md ${madeQueue ? "workqueue-made" : ""}`}
+                  // Every column of a wide list view stays readable; the table scrolls sideways.
+                  style={columns.length > 6 ? { minWidth: `${columns.length * 10}rem` } : undefined}
+                >
                   <thead>
                     <tr>
                       {columns.map((field) => (
                         <th
                           key={field.apiName}
                           scope="col"
+                          aria-sort={
+                            data?.result.sort.field !== field.apiName
+                              ? undefined
+                              : data.result.sort.order === "asc"
+                                ? "ascending"
+                                : "descending"
+                          }
                           className="whitespace-nowrap border-b-2 border-panel-border px-5 py-3 font-normal"
                         >
-                          {field.label}
+                          {isQueueSortable(field) ? (
+                            <button
+                              type="button"
+                              className="workqueue-sort"
+                              onClick={() => sortBy(field.apiName)}
+                            >
+                              {field.label}
+                            </button>
+                          ) : (
+                            field.label
+                          )}
                           {field.apiName === definition.linkField && (
                             <Button
                               variant="ghost"
@@ -439,19 +538,13 @@ export function Workqueue({
                                 field={field}
                                 value={record.fields[field.apiName] ?? null}
                                 href={
-                                  field.apiName === definition.linkField
-                                    ? moduleRecordPath(
-                                        orgSlug,
-                                        definition.module === "Events"
-                                          ? "Meetings"
-                                          : definition.module,
-                                        record.id,
-                                      )
+                                  field.apiName === linkField
+                                    ? moduleRecordPath(orgSlug, definition.module, record.id)
                                     : undefined
                                 }
                                 orgSlug={orgSlug}
-                                ownerNames={{ [user.id]: user.name }}
-                                format={orgFormat}
+                                ownerNames={ownerNames}
+                                format={recordFormat(orgFormat, record.fields)}
                                 dateOnly={isAllDayValue(record, field.apiName)}
                               />
                             )}
@@ -473,14 +566,8 @@ export function Workqueue({
                   pageSize={PAGE_SIZE}
                   recordCount={data.result.records.length}
                   moreRecords={data.result.moreRecords}
-                  previousHref={
-                    page > 1 ? `${base}?queue=${selected}${periodQuery}&page=${page - 1}` : null
-                  }
-                  nextHref={
-                    data.result.moreRecords
-                      ? `${base}?queue=${selected}${periodQuery}&page=${page + 1}`
-                      : null
-                  }
+                  previousHref={page > 1 ? pageHref(page - 1) : null}
+                  nextHref={data.result.moreRecords ? pageHref(page + 1) : null}
                 />
               )}
             </>
@@ -555,84 +642,6 @@ export function Workqueue({
   );
 }
 
-function getQueueLabel(
-  id: string,
-  t?: (key: MessageKey, values?: MessageValues) => string,
-): string {
-  if (!t) {
-    const found = queueDefinitions.find((q) => q.id === id);
-    return found?.label ?? id;
-  }
-  switch (id) {
-    case "tasks":
-      return t("modules.workqueue.tasks");
-    case "meetings":
-      return t("modules.workqueue.meetings");
-    case "calls":
-      return t("modules.workqueue.calls");
-    case "leads":
-      return t("modules.workqueue.myLeads");
-    case "recent-leads":
-      return t("modules.workqueue.recentLeads");
-    case "contacts":
-      return t("modules.workqueue.myContacts");
-    case "recent-contacts":
-      return t("modules.workqueue.recentContacts");
-    case "deals":
-      return t("modules.workqueue.myDeals");
-    case "closing-deals":
-      return t("modules.workqueue.closingDeals");
-    case "campaigns":
-      return t("modules.workqueue.myCampaigns");
-    default:
-      return id;
-  }
-}
-
-function QueueButtons({
-  section,
-  queues,
-  counts,
-  selected,
-  onSelect,
-  selectedRef,
-  t,
-}: {
-  section: string;
-  queues: readonly QueueData[];
-  counts: Partial<Record<QueueId, number | null>>;
-  selected: QueueId;
-  onSelect: (id: QueueId) => void;
-  selectedRef?: Ref<HTMLButtonElement>;
-  t?: (key: MessageKey, values?: MessageValues) => string;
-}) {
-  return queueDefinitions
-    .filter((queue) => queue.section === section)
-    .map((queue) => {
-      const isSelected = selected === queue.id;
-      const loaded = queues.find((data) => data.id === queue.id)?.count;
-      const count = loaded ?? counts[queue.id] ?? 0;
-      const label = t ? getQueueLabel(queue.id, t) : queue.label;
-      return (
-        <Button
-          key={queue.id}
-          ref={isSelected ? selectedRef : undefined}
-          variant="ghost"
-          aria-label={`${label} ${count}`}
-          aria-pressed={isSelected}
-          onPress={() => onSelect(queue.id)}
-          className="workqueue-row"
-        >
-          <QueueIcon id={queue.id} />
-          <span className="workqueue-label" title={label}>
-            {label}
-          </span>
-          <span className="workqueue-count">{count}</span>
-        </Button>
-      );
-    });
-}
-
 /** `today` is the reader's day (`YYYY-MM-DD`). Calendar-day arithmetic avoids daylight-saving changes in relative lateness. */
 export function overdueLabel(
   value: unknown,
@@ -644,24 +653,4 @@ export function overdueLabel(
   if (days <= 0) return null;
   if (t) return t("modules.workqueue.lateByDays", { count: days });
   return `Late by ${days} ${days === 1 ? "day" : "days"}`;
-}
-
-function QueueIcon({ id }: { id: QueueId | "blueprint" }) {
-  const [Glyph, color] =
-    id === "tasks"
-      ? ([Icons.checkSquare, "#ee9b9b"] as const)
-      : id === "meetings"
-        ? ([Icons.calendar, "#c392cf"] as const)
-        : id === "calls"
-          ? ([Icons.phone, "#91c9df"] as const)
-          : id === "blueprint"
-            ? ([Workflow, "#91c9df"] as const)
-            : id.includes("leads")
-              ? ([Icons.target, "#edc774"] as const)
-              : id.includes("contacts")
-                ? ([Icons.bookUser, "#8dd1c1"] as const)
-                : id.includes("deals")
-                  ? ([Icons.wallet, "#efa3ae"] as const)
-                  : ([Icons.megaphone, "#c392cf"] as const);
-  return <Glyph aria-hidden strokeWidth={1.5} className="workqueue-icon" style={{ fill: color }} />;
 }

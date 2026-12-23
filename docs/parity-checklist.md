@@ -1782,6 +1782,7 @@ reference interaction; R1 entry evidence and safety boundaries remain unchanged.
 | HW-R2-01 | Home page model and catalogue | D1/D4/D5; HD01–HD17 | U1 partly; actual page list, formulas and most empties unknown; default-page documentation conflict retained |
 | HW-R2-02 | Home Open Activities | D2; HD13 field matrix and four timeline choices | Phased availability; not Workqueue options; preference controls never operated |
 | HW-R2-03 | Workqueue functional candidates | D3; WD01–WD10 | U4 partly; exhaustive periods, sort, row geometry and empty results unresolved |
+| HW-R2-06 | Queues made by users (WD05–WD07) | Done: a queue is a module plus a list view; queue views are ordered, hidden, shared and deleted, at most 15 queues each; read with the viewer's rights | Suggested queues, the look of the queue view chooser and exact sharing rules unobserved; Filter, other users' queues and job queues still unavailable |
 | HW-R2-04 | Research limits | U1/U4 partly; U2/U3/U5/U6 still open | Welcome, blocked preference PUT and runtime completeness unresolved; no re-entry or guard changes |
 | HW-R2-05 | Fixture proposals | H-F1/H-F2/W-F1/W-F2; reuse shell/list/record components | Research approval and bounded implementation scope required; no code, Phase 2 or module-gate claim |
 

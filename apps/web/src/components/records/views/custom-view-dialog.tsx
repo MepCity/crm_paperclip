@@ -10,7 +10,6 @@ import {
   type ViewSharing,
 } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
-import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import {
@@ -21,8 +20,6 @@ import {
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { MultiSelect } from "@/components/ui/multi-select";
-import { RadioGroup } from "@/components/ui/radio-group";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -30,6 +27,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import { PatternEditor } from "./pattern-editor";
+import { SharingFields } from "./sharing-fields";
 import "./custom-view-dialog.css";
 
 export type CustomViewMode = "create" | "edit" | "clone";
@@ -42,6 +40,8 @@ export interface CustomViewDialogProps {
   fields: readonly FieldDefinition[];
   /** Columns a new view starts with: those of the view the list shows now. */
   initialColumns?: readonly string[];
+  /** Whom a new view is shared with until the user changes it; nobody when absent. */
+  initialSharing?: ViewSharing;
   users: readonly ValueUser[];
   onSaved: (view: ListView) => void;
   onDelete?: () => void;
@@ -59,6 +59,7 @@ export function CustomViewDialog({
   view,
   fields,
   initialColumns,
+  initialSharing,
   users,
   onSaved,
   onDelete,
@@ -97,18 +98,12 @@ export function CustomViewDialog({
   const [sharing, setSharing] = useState<ViewSharing>(
     mode === "edit" && view?.details
       ? view.details.sharing
-      : { access: "only_me", userIds: [], roleIds: [] },
+      : (initialSharing ?? { access: "only_me", userIds: [], roleIds: [] }),
   );
   const [columnSearch, setColumnSearch] = useState("");
   const [patternOpen, setPatternOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const subjects = useQuery({
-    queryKey: ["view-share-subjects", module],
-    queryFn: async () => (await service.listViewShareSubjects?.()) ?? { users: [], roles: [] },
-    enabled: sharing.access === "selected",
-  });
 
   const available = columnFields
     .filter(
@@ -371,50 +366,7 @@ export function CustomViewDialog({
             </div>
           </div>
 
-          <div className="custom-view-section" data-testid="sharing-section">
-            <span className="custom-view-section-title">
-              {t("common.customViews.shareWithPrompt")}
-            </span>
-            <RadioGroup
-              label={t("common.customViews.shareWithLabel")}
-              orientation="horizontal"
-              value={sharing.access}
-              onChange={(access) =>
-                setSharing({ ...sharing, access: access as ViewSharing["access"] })
-              }
-              isDisabled={pending}
-              options={[
-                { value: "only_me", label: t("common.customViews.onlyMe") },
-                { value: "everyone", label: t("common.customViews.everyone") },
-                { value: "selected", label: t("common.customViews.selectedUsers") },
-              ]}
-            />
-            {sharing.access === "selected" ? (
-              <div className="flex flex-wrap gap-4">
-                <MultiSelect
-                  variant="users"
-                  label={t("common.customViews.users")}
-                  placeholder={t("common.customViews.chooseUsers")}
-                  options={(subjects.data?.users ?? []).map(({ id, name }) => ({
-                    id,
-                    label: name,
-                  }))}
-                  value={sharing.userIds}
-                  onChange={(userIds) => setSharing({ ...sharing, userIds })}
-                />
-                <MultiSelect
-                  label={t("common.customViews.roles")}
-                  placeholder={t("common.customViews.chooseRoles")}
-                  options={(subjects.data?.roles ?? []).map(({ id, name }) => ({
-                    id,
-                    label: name,
-                  }))}
-                  value={sharing.roleIds}
-                  onChange={(roleIds) => setSharing({ ...sharing, roleIds })}
-                />
-              </div>
-            ) : null}
-          </div>
+          <SharingFields sharing={sharing} onChange={setSharing} disabled={pending} />
         </div>
 
         <footer className="custom-view-footer">

@@ -82,16 +82,7 @@ it("dismisses the welcome for good and switches queues without a write", async (
   expect(replace).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Refresh queue" }));
   expect(refresh).toHaveBeenCalledOnce();
-  for (const name of [
-    "Filter",
-    "View Settings",
-    "Alphabet filter",
-    "Help",
-    "Select users",
-    "Customize queue",
-    "Suggested queue",
-    "Add Leads queue",
-  ]) {
+  for (const name of ["Filter", "View Settings", "Alphabet filter", "Help", "Select users"]) {
     const btn = screen.getByRole("button", { name });
     expect(describedBy(btn)).toBe("This action is unavailable.");
     expect(document.getElementById(btn.getAttribute("aria-describedby") ?? "")?.hidden).toBe(true);
