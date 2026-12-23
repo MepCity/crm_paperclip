@@ -33,6 +33,12 @@ type ListDataRequestSpec = {
 };
 
 const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
+  // The client scripts an administrator made for the list.
+  {
+    method: "GET",
+    path: /^\/crm\/v2\.2\/client_code\/scripts$/,
+    queryNames: ["module", "page"],
+  },
   { method: "GET", path: /^\/crm\/v2\.2\/settings\/modules\/Leads$/, queryNames: [] },
   { method: "GET", path: /^\/crm\/v2\.2\/settings\/fields$/, queryNames: ["module"] },
   { method: "GET", path: /^\/crm\/v2\.1\/settings\/layouts$/, queryNames: ["module"] },
