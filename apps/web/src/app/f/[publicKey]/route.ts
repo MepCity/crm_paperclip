@@ -4,11 +4,9 @@ import {
   createRenderToken,
   generateChallenge,
   getClientIp,
-  getEligibleFieldsForModule,
   type OrgContext,
   recordVisit,
   resolvePublicForm,
-  systemOrgContext,
   type Transaction,
   withOrg,
 } from "@crm/core";
@@ -20,6 +18,7 @@ import {
   renderRateLimitHtml,
   renderWebformHtml,
 } from "@/lib/webform-public-html";
+import { publicFormFields } from "@/server/public-form-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -114,11 +113,7 @@ export const GET = exemptRoute(
       publicKey,
       formName: resolved.form.name,
       token,
-      fields: resolved.version.fields,
-      eligibleFields: await getEligibleFieldsForModule(
-        systemOrgContext(resolved.form.organizationId),
-        resolved.form.module,
-      ),
+      ...(await publicFormFields(resolved.form, resolved.version.fields, language)),
       buttonLabel: resolved.version.settings.buttonLabel,
       captureAttribution: resolved.version.settings.captureAttribution,
       challengeSvg,

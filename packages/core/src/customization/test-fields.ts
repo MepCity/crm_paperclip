@@ -165,3 +165,23 @@ export async function retireTestField(
     [command.type],
   );
 }
+
+/** Makes one list follow another the way the settings do. */
+export async function mapTestFields(
+  ctx: OrgContext,
+  module: string,
+  [parent, child]: readonly [string, string],
+  values: Record<string, string[]>,
+): Promise<void> {
+  const { fields, revision } = await createFixtureRecordService(ctx).getModuleProjection(module);
+  const idOf = (apiName: string) => fields.find((field) => field.apiName === apiName)?.id ?? "";
+  const command = {
+    type: "fieldDependency.save",
+    rule: { parent: idOf(parent), child: idOf(child), values },
+  } as const;
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    module,
+    { expectedRevision: revision, command },
+    [command.type],
+  );
+}
