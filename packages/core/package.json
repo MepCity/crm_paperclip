@@ -35,6 +35,8 @@
     "./automation/pattern": "./src/automation/pattern.ts",
     "./blueprints": "./src/blueprints/index.ts",
     "./blueprints/model": "./src/blueprints/model.ts",
+    "./kiosks": "./src/kiosks/index.ts",
+    "./kiosks/model": "./src/kiosks/model.ts",
     "./attachments": "./src/attachments/index.ts",
     "./attachments/modules": "./src/attachments/modules.ts",
     "./records": "./src/records/index.ts",
