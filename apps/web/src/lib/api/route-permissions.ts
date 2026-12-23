@@ -31,12 +31,16 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   },
   "POST /crm/v2.2/{module}/actions/duplicate_groups": record("view"),
   "POST /crm/v2.2/{module}/actions/merge": tool("findAndMerge", "edit"),
-  "POST /crm/v2.2/{module}/{recordId}/actions/convert": {
-    allOf: [
-      { moduleList: "convert", module: M },
-      { module: "Leads", action: "edit" },
-    ],
-  },
+  // The profile's convert tool is about leads; a quote becomes an invoice the member may create.
+  "POST /crm/v2.2/{module}/{recordId}/actions/convert": ({ params }) =>
+    params?.module === "Quotes"
+      ? { allOf: [record("view"), { module: "Invoices", action: "create" }] }
+      : {
+          allOf: [
+            { moduleList: "convert", module: M },
+            { module: "Leads", action: "edit" },
+          ],
+        },
   "POST /crm/v2.2/{module}/actions/deduplicate": tool("findAndMerge", "edit"),
   "GET /crm/v2.2/org/currencies": { memberOnly: "Currency list is read by every record form." },
   "GET /crm/v2.2/settings/modules/{module}": {

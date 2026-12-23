@@ -88,6 +88,7 @@ import type {
 } from "@/modules/types";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
 import { InlineEditProvider } from "./inline-edit-context";
+import { mayConvert } from "./may-convert";
 import { ACTIVITY_PARENT_MODULES, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
 import {
@@ -461,7 +462,7 @@ export function RecordDetailScreen({
     (approval?.canDelete ?? true);
   const canCreate = moduleFlags?.create ?? true;
   const canChangeOwner = (moduleFlags?.changeOwner ?? true) && canEdit;
-  const canConvert = (moduleFlags?.convert ?? true) && canEdit;
+  const canConvert = mayConvert(moduleApiName, permissions?.modules) && canEdit;
   const canMerge = (moduleFlags?.merge ?? true) && canEdit;
   const canPrint = moduleFlags?.print ?? true;
   const canEnrollCadence =
