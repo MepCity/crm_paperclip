@@ -13,6 +13,7 @@ import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
+import { loadWizardDrafts, loadWizardUse } from "@/server/wizards";
 import { resolveCreatePrefillParams } from "./create-prefill-params";
 import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
 import { resolveModuleScreen } from "./registry";
@@ -145,6 +146,11 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
           await props.searchParams,
         )
       : undefined;
+  const query = (await props.searchParams) ?? {};
+  const wizards =
+    kind === "create" || kind === "edit"
+      ? await loadWizardUse(context, definition.apiName, recordId, query)
+      : undefined;
   const client = (
     <ModuleRouteClient
       {...route}
@@ -153,6 +159,8 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
       currentUserId={context.userId}
       orgName={context.orgName}
       createPrefill={createPrefill}
+      wizards={wizards}
+      drafts={kind === "drafts" ? await loadWizardDrafts(context, definition.apiName) : undefined}
       workCalendar={kind === "list" ? await getWorkCalendar(context.orgId) : undefined}
     />
   );
