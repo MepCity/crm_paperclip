@@ -10,7 +10,10 @@ export interface TransferQuery {
 }
 export interface TransferEntry<Job> {
   job: Job;
-  /** It is stored as running, but its process has not been heard of for too long. */
+  /**
+   * It is stored as running, but its process has not been heard of for too long. An import that
+   * was ended for that reason stays silent if it has a result: its records may come after all.
+   */
   silent: boolean;
 }
 
@@ -119,7 +122,7 @@ export function createMemoryTransferStore(): TransferStore {
     Date.parse(job.createdAt) > since.getTime() &&
     (userId === undefined || job.createdBy.id === userId);
   const shown = <Job extends ImportJob | ExportJob>(
-    entry: { job: Job; until: number },
+    entry: { job: Job; until: number; result?: unknown },
     { now }: TransferQuery,
   ): TransferEntry<Job> => {
     const busy = entry.until > now.getTime();
@@ -128,7 +131,9 @@ export function createMemoryTransferStore(): TransferStore {
         ...copy(entry.job),
         ...("undoable" in entry.job ? { undoable: entry.job.undoable && !busy } : {}),
       },
-      silent: entry.job.status === "running" && !busy,
+      silent:
+        (entry.job.status === "running" && !busy) ||
+        (entry.job.code === "interrupted" && entry.result !== undefined),
     };
   };
   const newest = <Entry extends { job: { createdAt: string } }>(entries: Map<string, Entry>) =>
