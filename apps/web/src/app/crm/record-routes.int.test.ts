@@ -29,6 +29,8 @@ type Target = {
   /** Waits for the member's own decision; only the record it is merged into varies. */
   submission: string;
   template: string;
+  /** Somebody of the organization who could get the record. */
+  owner: string;
 };
 type Probe = {
   params?: (t: Target) => Record<string, string>;
@@ -48,6 +50,10 @@ const instance = (t: Target) => ({ id: t.journey, instanceId: t.instance });
 const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" });
 
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
+  "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
+  "v2.1/[module]/[recordId]/actions/permit_threshold": {
+    GET: { ...lead, query: (t) => ({ owner_id: t.owner }) },
+  },
   "v2.1/[module]/[recordId]/ad_attribution": {
     GET: lead,
     PUT: { ...lead, body: () => ({ utmSource: "probe" }) },
@@ -173,6 +179,7 @@ describe("record routes apply record-level access", () => {
     journey: "",
     submission: "",
     template: "",
+    owner: "",
   };
   const missing: Target = {
     record: "999999999999999999",
@@ -184,10 +191,13 @@ describe("record routes apply record-level access", () => {
     journey: "",
     submission: "",
     template: "",
+    owner: "",
   };
 
   beforeAll(async () => {
     org = await createTestOrganization();
+    hidden.owner = org.ctx.userId;
+    missing.owner = org.ctx.userId;
     const member = await addAccessTestMember(org.ctx, { profile: await powerfulProfile() });
     restricted = member.headers;
     // Products are readable for everyone by default.

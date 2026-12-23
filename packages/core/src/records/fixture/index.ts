@@ -3426,7 +3426,8 @@ export function createFixtureRecordService(
       assertCadenceCanAccess(module);
       const acc = await accessFor();
       assertModuleView(acc, module);
-      if (id !== undefined) await assertRecordLevel(module, [id], "read");
+      // A missing record and one the reader may not see get the same answer.
+      if (id !== undefined) await service.get(module, id);
       const free = {
         allow: true,
         remaining: null,
