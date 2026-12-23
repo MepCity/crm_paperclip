@@ -13,6 +13,7 @@ import { isMadeModule } from "@crm/core/records/made-modules";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
+import { actorName } from "@/i18n/access-names";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type MetadataDisplayAdapter, useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -187,10 +188,7 @@ export function historyEventToTimeline(
     at: event.occurredAt,
     kind: event.kind,
     title: titles[event.kind],
-    actorName:
-      event.actor.id === "system" && event.actor.name === "System"
-        ? t("approvals.system")
-        : event.actor.name,
+    actorName: actorName(event.actor, t),
     actorId: event.actor.id,
     moduleId: Object.keys(MODULE_NAMES).find((key) => MODULE_NAMES[key] === event.subject.module),
     body:
