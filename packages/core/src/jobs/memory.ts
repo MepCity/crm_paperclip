@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  DATABASE_RETRY_MS,
   type EnqueueJob,
   type Job,
   type JobCatalog,
@@ -176,6 +177,16 @@ export class InMemoryJobQueue implements JobQueue {
   }
   private applyFailure(row: Job, failure: JobFailure) {
     const now = this.clock();
+    if (failure.code === "database_unavailable") {
+      row.attempts -= 1;
+      row.status = "queued";
+      row.runAt = now + DATABASE_RETRY_MS;
+      row.lastErrorCode = failure.code;
+      row.lastErrorAt = now;
+      row.updatedAt = now;
+      this.clearLease(row);
+      return;
+    }
     const retry =
       failure.retryable && failure.code !== "delivery_unknown" && row.attempts < row.maxAttempts;
     const runAt = retry

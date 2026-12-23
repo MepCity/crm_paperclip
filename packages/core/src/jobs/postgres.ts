@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import { getDb } from "../database";
 import { systemOrgContext, withOrg } from "../tenancy";
 import {
+  DATABASE_RETRY_MS,
   type EnqueueJob,
   type Job,
   type JobCatalog,
@@ -238,6 +239,16 @@ export class PostgresJobQueue implements JobQueue {
     const failure = safeFailure(new JobExecutionError(input));
     return this.change(fence, (row) => {
       const error = { lastErrorCode: failure.code, lastErrorAt: this.at() };
+      if (failure.code === "database_unavailable")
+        return {
+          status: "queued",
+          attempts: row.attempts - 1,
+          runAt: new Date((this.clock?.() ?? Date.now()) + DATABASE_RETRY_MS),
+          lockedBy: null,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          ...error,
+        };
       if (!failure.retryable || row.attempts >= row.maxAttempts)
         return { ...this.finished("failed"), ...error };
       const now = this.clock?.() ?? Date.now();

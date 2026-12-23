@@ -76,8 +76,8 @@ export const scheduleDate = (queue: JobQueue, orgId: string, ruleId: string, due
 async function retried(work: () => Promise<void>): Promise<void> {
   try {
     await work();
-  } catch {
-    throw new JobExecutionError({ code: "transient", retryable: true });
+  } catch (error) {
+    throw new JobExecutionError({ code: "transient", retryable: true }, error);
   }
 }
 

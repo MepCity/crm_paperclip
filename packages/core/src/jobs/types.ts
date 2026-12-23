@@ -10,6 +10,8 @@ const safeCode = z.enum([
   "permanent",
   "delivery_unknown",
   "lease_expired",
+  /** The database was away or behind the code: kept for later, and no attempt is used up. */
+  "database_unavailable",
   "handler_missing",
   "internal",
   "connection_cancelled",
@@ -103,10 +105,16 @@ export class JobContractError extends Error {
   }
 }
 export class JobExecutionError extends Error {
-  constructor(readonly failure: JobFailure) {
-    super("Job execution failed");
+  /** `cause` tells the worker whether the database was at fault; it is never stored. */
+  constructor(
+    readonly failure: JobFailure,
+    cause?: unknown,
+  ) {
+    super("Job execution failed", { cause });
   }
 }
+/** How long a job waits after the database failed it. */
+export const DATABASE_RETRY_MS = 30_000;
 export function safeFailure(error: unknown): JobFailure {
   if (error instanceof JobExecutionError) {
     const result = z
@@ -120,7 +128,9 @@ export function safeFailure(error: unknown): JobFailure {
       const { code, retryable, retryAfter } = result.data;
       return {
         code,
-        retryable: retryable && ["transient", "rate_limited", "lease_expired"].includes(code),
+        retryable:
+          retryable &&
+          ["transient", "rate_limited", "lease_expired", "database_unavailable"].includes(code),
         ...(retryAfter === undefined ? {} : { retryAfter }),
       };
     }

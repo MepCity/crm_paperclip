@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
 import type { CircuitStarter } from "../circuits/service";
+import { isDatabaseFailure } from "../database-failure";
 import { isAppError } from "../errors";
 import type { JobQueue } from "../jobs";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
@@ -894,6 +895,8 @@ export class AutomationEngine {
         Object.assign(step, outcome);
         await save(also);
       } catch (error) {
+        // The run stays open and is taken up again; the step did not fail on its own.
+        if (isDatabaseFailure(error)) throw error;
         // The record is safe already: note the failure and go on with the next action.
         Object.assign(step, failureOf(error));
         await save();

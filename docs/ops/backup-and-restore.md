@@ -96,7 +96,7 @@ The command builds the database under another name, with the migrations of the a
 and compares it with the backup: rows and content of every table, sequences, migration level, foreign
 keys, owners, rights and row level security. It copies the files and reads them back. Only then do
 both take their place, so a restore that fails changes nothing. Newer migrations run at the first
-start.
+start of `pnpm dev`; for a built application run `pnpm db:migrate` first ([updating.md](updating.md)).
 
 It refuses
 

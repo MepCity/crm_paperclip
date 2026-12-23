@@ -1358,7 +1358,7 @@ export function createJourneyTransitionHandler(deps: JourneysWorkerDeps) {
         }
       } catch (err) {
         if (err instanceof JobExecutionError) throw err;
-        throw new JobExecutionError({ code: "transient", retryable: true });
+        throw new JobExecutionError({ code: "transient", retryable: true }, err);
       }
     },
   };
@@ -1428,7 +1428,7 @@ export function createJourneyActionHandler(deps: JourneysWorkerDeps) {
         }
       } catch (err) {
         if (err instanceof JobExecutionError) throw err;
-        throw new JobExecutionError({ code: "transient", retryable: true });
+        throw new JobExecutionError({ code: "transient", retryable: true }, err);
       }
     },
   };

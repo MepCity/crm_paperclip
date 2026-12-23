@@ -443,6 +443,16 @@ export async function assertRuntimeCatalog(
   for (const table of catalog.rows) {
     const name = `public.${pgIdentifier(table.relname)}`;
     const contract = contracts.get(table.relname);
+    // The migration level is read at every start (0258); names and file hashes, never written.
+    if (!contract && table.relname === "crm_migrations") {
+      const writes = await client.query(
+        `select has_any_column_privilege(current_user,$1,'INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(current_user,$1,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed`,
+        [name],
+      );
+      if (writes.rows[0]?.allowed) unsafe();
+      continue;
+    }
     if (!contract) {
       // Identity roots are explicitly classified; every new tenant table must be registered.
       if (table.tenant_column && !identityTables.has(table.relname)) unsafe();
