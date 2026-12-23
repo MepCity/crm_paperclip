@@ -98,6 +98,9 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "connections",
   "api",
   "segmentation",
+  "security-policies",
+  "support-access",
+  "trusted-domain",
 ];
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */

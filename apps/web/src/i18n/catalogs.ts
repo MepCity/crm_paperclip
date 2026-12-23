@@ -29,6 +29,7 @@ import recordToolsEn from "../../messages/en/recordTools.json" with { type: "jso
 import recordUiEn from "../../messages/en/recordUi.json" with { type: "json" };
 import reportsEn from "../../messages/en/reports.json" with { type: "json" };
 import scoringEn from "../../messages/en/scoring.json" with { type: "json" };
+import securityEn from "../../messages/en/security.json" with { type: "json" };
 import segmentationEn from "../../messages/en/segmentation.json" with { type: "json" };
 import serverErrorsEn from "../../messages/en/serverErrors.json" with { type: "json" };
 import settingsEn from "../../messages/en/settings.json" with { type: "json" };
@@ -69,6 +70,7 @@ import recordToolsTr from "../../messages/tr/recordTools.json" with { type: "jso
 import recordUiTr from "../../messages/tr/recordUi.json" with { type: "json" };
 import reportsTr from "../../messages/tr/reports.json" with { type: "json" };
 import scoringTr from "../../messages/tr/scoring.json" with { type: "json" };
+import securityTr from "../../messages/tr/security.json" with { type: "json" };
 import segmentationTr from "../../messages/tr/segmentation.json" with { type: "json" };
 import serverErrorsTr from "../../messages/tr/serverErrors.json" with { type: "json" };
 import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
@@ -117,6 +119,7 @@ export const english = {
   thresholds: thresholdsEn,
   kiosks: kiosksEn,
   clientCode: clientCodeEn,
+  security: securityEn,
   audience: audienceEn,
   homePages: homePagesEn,
   segmentation: segmentationEn,
@@ -159,6 +162,7 @@ export const turkish = {
   thresholds: thresholdsTr,
   kiosks: kiosksTr,
   clientCode: clientCodeTr,
+  security: securityTr,
   audience: audienceTr,
   homePages: homePagesTr,
   segmentation: segmentationTr,

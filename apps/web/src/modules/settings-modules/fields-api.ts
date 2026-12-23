@@ -53,6 +53,27 @@ export async function sendFieldCommand(
   }
 }
 
+export interface FieldUse {
+  kind: string;
+  /** Empty for an assignment threshold: `module` names it. */
+  name: string;
+  module?: string;
+}
+/** What uses the field; null when the server gave no answer. */
+export async function loadFieldUses(
+  orgSlug: string,
+  module: string,
+  fieldId: string,
+): Promise<FieldUse[] | null> {
+  try {
+    const query = new URLSearchParams({ module, id: fieldId });
+    const res = await fetch(`${PATHS.fields}/uses?${query}`, { headers: { "X-CRM-ORG": orgSlug } });
+    return res.ok ? ((await res.json()) as { uses: FieldUse[] }).uses : null;
+  } catch {
+    return null;
+  }
+}
+
 function shortestColumn(columns: readonly (readonly string[])[]): number {
   let best = 0;
   columns.forEach((column, i) => {

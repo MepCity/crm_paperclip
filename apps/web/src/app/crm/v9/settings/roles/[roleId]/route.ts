@@ -8,7 +8,12 @@ export const GET = accessRoute(async ({ ctx, params }) => ({
 }));
 
 export const PUT = accessRoute(async ({ ctx, params, request }) => {
-  const body = await jsonBody(request);
+  const body = await jsonBody(request, [
+    "name",
+    "parent_role_id",
+    "share_with_peers",
+    "description",
+  ]);
   return {
     role: await access.updateRole(ctx, {
       roleId: params.roleId as string,

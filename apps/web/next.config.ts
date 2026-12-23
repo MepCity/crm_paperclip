@@ -11,6 +11,8 @@ const config: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   turbopack: { root: monorepoRoot },
   devIndicators: false,
+  // The development server would print the arguments of every action: keys, tokens, invitations.
+  logging: { serverFunctions: false },
   /**
    * No upgrade reminders: they would rewrite the tracked AGENTS.md on every `next dev` and look
    * up advisories during builds. Dependency updates go through the repository's own review.

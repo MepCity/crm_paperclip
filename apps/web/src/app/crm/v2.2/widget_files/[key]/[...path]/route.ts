@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 export const GET = exemptRoute(
   "public",
   "A frame without an origin sends no cookie; the signed key names the session, checked each time.",
-  async (_request: Request, context: { params: Promise<{ key: string; path: string[] }> }) => {
+  async (request: Request, context: { params: Promise<{ key: string; path: string[] }> }) => {
     const { key, path } = await context.params;
-    const file = await getWidgets().file(key, path.join("/"));
+    const file = await getWidgets().file(request.headers, key, path.join("/"));
     const origin = appOrigin();
     const own = `${origin}/crm/v2.2/widget_files/${key}/`;
     const from = [own, ...(file?.hosts ?? [])].join(" ");

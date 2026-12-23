@@ -24,7 +24,13 @@ function sweep(now: number): void {
   for (const [key, entry] of hits) if (entry.resetAt <= now) hits.delete(key);
 }
 
-export type AuthThrottleKind = "sign-in" | "sign-up" | "reset-request" | "reset";
+export type AuthThrottleKind =
+  | "sign-in"
+  | "sign-up"
+  | "reset-request"
+  | "reset"
+  | "second-factor"
+  | "password";
 
 /** Returns false when this attempt exceeds a bucket. */
 export function checkAuthThrottle(

@@ -310,12 +310,12 @@ describe("widgets", () => {
     const key = (of: string, org = admin.orgId, version = 1) =>
       widgetKey({ session: of, org, widget: id, version });
     const own = key(await session(admin.userId, later));
-    const page = await widgets.file(own, "app/index.html");
+    const page = await widgets.file(new Headers(), own, "app/index.html");
     expect(page?.type).toBe("text/html; charset=utf-8");
     expect(Buffer.from(page?.bytes ?? []).toString()).toBe("<p>1</p>");
-    expect(await widgets.file(own, "app/../app/index.html")).toBeNull();
-    expect(await widgets.file(own, "other.html")).toBeNull();
-    expect(await widgets.file("x.y", "app/index.html")).toBeNull();
+    expect(await widgets.file(new Headers(), own, "app/../app/index.html")).toBeNull();
+    expect(await widgets.file(new Headers(), own, "other.html")).toBeNull();
+    expect(await widgets.file(new Headers(), "x.y", "app/index.html")).toBeNull();
     const refused = [
       key(await session(admin.userId, new Date(Date.now() - 1000))),
       key(crypto.randomUUID()),
@@ -323,12 +323,13 @@ describe("widgets", () => {
       key(await session(other.userId, later), other.orgId),
       key(await session(admin.userId, later), admin.orgId, 9),
     ];
-    for (const bad of refused) expect(await widgets.file(bad, "app/index.html")).toBeNull();
+    for (const bad of refused)
+      expect(await widgets.file(new Headers(), bad, "app/index.html")).toBeNull();
     await setClientCodeEnabled(admin, false);
-    expect(await widgets.file(own, "app/index.html")).toBeNull();
+    expect(await widgets.file(new Headers(), own, "app/index.html")).toBeNull();
     await setClientCodeEnabled(admin, true);
     await widgets.setActive(admin, id, false);
-    expect(await widgets.file(own, "app/index.html")).toBeNull();
+    expect(await widgets.file(new Headers(), own, "app/index.html")).toBeNull();
   });
 
   it("stays while a web tab shows it", async () => {

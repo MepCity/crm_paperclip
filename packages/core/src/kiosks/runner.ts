@@ -75,7 +75,7 @@ const recordRef = z.object({
   module: z.string().min(1).max(100),
   recordId: z.string().min(1).max(100),
 });
-const startSchema = z.object({
+const startSchema = z.strictObject({
   from: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("place"), id: z.uuid() }),
     z.object({ kind: z.literal("blueprint"), kiosk: z.uuid() }),
@@ -89,7 +89,7 @@ const startSchema = z.object({
 export type StartKioskInput = z.input<typeof startSchema>;
 
 const fieldValue: z.ZodType<FieldValue> = z.json() as never;
-const answerSchema = z.object({
+const answerSchema = z.strictObject({
   step: z.number().int().min(0),
   /** The button pressed; a form has none. */
   button: z.string().max(64).nullable().default(null),

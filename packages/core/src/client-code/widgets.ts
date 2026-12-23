@@ -1,10 +1,15 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { iso, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
-import { sessionUserId } from "../auth";
-import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
+import {
+  ConflictError,
+  errorText,
+  isEntryRefusal,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
 import { parseInput, requireFunctionAdmin, stale } from "../functions/service";
-import { memberContext, type OrgContext, withOrg } from "../tenancy";
+import { type OrgContext, sessionContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { foldCase } from "../text";
 import { derivePurposeKey } from "../webforms/tokens";
@@ -332,14 +337,17 @@ export class Widgets {
    * says who asks; whether they still may is looked up every time. Null whatever the reason.
    */
   async file(
+    headers: Headers,
     text: string,
     path: string,
   ): Promise<{ bytes: Uint8Array; type: string; hosts: readonly string[] } | null> {
     const key = readWidgetKey(text);
     const type = widgetFileType(path);
     if (!key || !type) return null;
-    const userId = await sessionUserId(key.session);
-    const ctx = userId && (await memberContext(key.org, userId));
+    const ctx = await sessionContext(headers, key.session, key.org).catch((error) => {
+      if (isEntryRefusal(error)) return null;
+      throw error;
+    });
     if (!ctx || !(await clientCodeEnabled(ctx))) return null;
     return withOrg(ctx, async (tx) => {
       const [row] = rowsOf(

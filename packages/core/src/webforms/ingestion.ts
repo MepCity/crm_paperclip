@@ -14,6 +14,7 @@ import {
 } from "../format";
 import type { JobQueue } from "../jobs/types";
 import type { ActorRef, FieldDefinition, FieldValue, RecordData } from "../records/contract";
+import { settleDependencies } from "../records/field-dependencies";
 import { createFixtureRecordService } from "../records/fixture";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
@@ -674,7 +675,9 @@ async function ingest(
     }
 
     // 5. Input allowlist, hidden-field defaults and validation (§3.4)
-    const { fields: fieldDefs } = await createFixtureRecordService(ctx).getModule(form.module);
+    const { fields: fieldDefs, fieldDependencies = [] } = await createFixtureRecordService(
+      ctx,
+    ).getModule(form.module);
     const fieldDefMap = new Map(fieldDefs.map((f) => [f.apiName, f]));
     // A field deleted after the form was published is no longer asked for or stored.
     const formFields = activeVersion.fields.filter((f) => fieldDefMap.has(f.fieldApiName));
@@ -778,6 +781,36 @@ async function ingest(
         timeZone,
       );
       sanitizedRecordInput[field.fieldApiName] = "value" in read ? read.value : defaultValue;
+    }
+
+    // 3) Lists that follow another list. The record would refuse the pair too, but only after an
+    // approval or a confirmed address, when the visitor can no longer correct it.
+    const chosen = sanitizedRecordInput as Record<string, FieldValue>;
+    const { misfits } = settleDependencies(
+      fieldDependencies,
+      {
+        ...Object.fromEntries(
+          fieldDefs.flatMap(({ apiName, defaultValue }) =>
+            defaultValue === undefined ? [] : [[apiName, defaultValue]],
+          ),
+        ),
+        ...chosen,
+      },
+      undefined,
+      chosen,
+    );
+    for (const { child } of misfits) {
+      const field = visibleFields.find(({ fieldApiName }) => fieldApiName === child);
+      // The form's own default gives way to what the visitor chose.
+      if (!field) delete sanitizedRecordInput[child];
+      else {
+        const stockLabel = fieldDefMap.get(child)?.label;
+        fail(child, `${field.label} ${PROBLEM_TEXTS.picklist}`, {
+          code: "picklist",
+          label: field.label,
+          ...(stockLabel === undefined ? {} : { stockLabel }),
+        });
+      }
     }
 
     // Return 422 if required fields missing or typed validations failed

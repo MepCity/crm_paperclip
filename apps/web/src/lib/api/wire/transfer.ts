@@ -9,6 +9,7 @@ import type {
 } from "@crm/core";
 import { AppError } from "@crm/core/errors";
 import { canImport } from "@crm/core/transfer/types";
+import { onlyKeys } from "../only-keys";
 import { invalid, object } from "./codec";
 
 export { TRANSFER_MODULES } from "@crm/core/transfer/types";
@@ -49,11 +50,14 @@ function moduleOf(input: TransferInput): TransferModule {
 }
 const idOf = (input: TransferInput, key: string) => input.params[key] || invalid(key);
 
-async function jsonBody(input: TransferInput): Promise<Record<string, unknown>> {
+async function jsonBody(
+  input: TransferInput,
+  keys: readonly string[],
+): Promise<Record<string, unknown>> {
   const text = await input.request.text();
   if (!text) return invalid("data", "Send a JSON body.");
   try {
-    return object(JSON.parse(text), "data");
+    return onlyKeys(object(JSON.parse(text), "data"), keys);
   } catch (error) {
     if (error instanceof AppError) throw error;
     return invalid("data", "Send valid JSON.");
@@ -130,7 +134,9 @@ function strings(value: unknown, key: string): string[] {
 }
 
 function decodeSettings(value: unknown): ImportSettings {
-  const body = object(value, "settings");
+  const body = onlyKeys(object(value, "settings"), [
+    ...["mode", "matchField", "ignoreEmptyOnUpdate", "assignmentRuleId", "mapping", "defaults"],
+  ]);
   if (body.mode !== "add" && body.mode !== "update" && body.mode !== "both") invalid("mode");
   if (body.matchField !== undefined && typeof body.matchField !== "string") invalid("matchField");
   if (typeof body.ignoreEmptyOnUpdate !== "boolean") invalid("ignoreEmptyOnUpdate");
@@ -139,7 +145,7 @@ function decodeSettings(value: unknown): ImportSettings {
   if (!Array.isArray(body.mapping)) invalid("mapping");
   if (!Array.isArray(body.defaults)) invalid("defaults");
   const mapping = (body.mapping as unknown[]).map((item) => {
-    const entry = object(item, "mapping");
+    const entry = onlyKeys(object(item, "mapping"), ["column", "field", "replaceEmptyWith"]);
     if (!Number.isSafeInteger(entry.column) || (entry.column as number) < 0) invalid("mapping");
     if (entry.field !== null && typeof entry.field !== "string") invalid("mapping");
     if (entry.replaceEmptyWith !== undefined && typeof entry.replaceEmptyWith !== "string")
@@ -153,7 +159,7 @@ function decodeSettings(value: unknown): ImportSettings {
     };
   });
   const defaults = (body.defaults as unknown[]).map((item) => {
-    const entry = object(item, "defaults");
+    const entry = onlyKeys(object(item, "defaults"), ["field", "value"]);
     if (typeof entry.field !== "string" || typeof entry.value !== "string") invalid("defaults");
     return { field: entry.field as string, value: entry.value as string };
   });
@@ -173,7 +179,7 @@ function decodeExport(module: TransferModule, body: Record<string, unknown>): Ex
   let decoded: ExportRequest["fields"];
   if (fields === "all") decoded = "all";
   else {
-    const spec = object(fields, "fields");
+    const spec = onlyKeys(object(fields, "fields"), ["include", "exclude"]);
     if (spec.include !== undefined && spec.exclude === undefined)
       decoded = { include: strings(spec.include, "fields") };
     else if (spec.exclude !== undefined && spec.include === undefined)
@@ -243,7 +249,7 @@ export const transferOperations = {
     path: "/crm/v2.2/{module}/actions/import",
     async run(service, input) {
       const module = moduleOf(input);
-      const body = await jsonBody(input);
+      const body = await jsonBody(input, ["uploadId", "settings"]);
       if (typeof body.uploadId !== "string" || !body.uploadId) invalid("uploadId");
       return service.runImport(
         input.ctx,
@@ -258,7 +264,10 @@ export const transferOperations = {
     path: "/crm/v2.2/{module}/actions/export",
     async run(service, input) {
       const module = moduleOf(input);
-      return service.runExport(input.ctx, decodeExport(module, await jsonBody(input)));
+      return service.runExport(
+        input.ctx,
+        decodeExport(module, await jsonBody(input, ["viewId", "ids", "fields"])),
+      );
     },
   },
   sampleCsv: {

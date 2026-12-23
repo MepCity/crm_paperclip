@@ -99,7 +99,8 @@ archive claims are not believed.
 **Files of a widget** are served under an address with a key in it, because a frame without an
 origin sends no cookies. The key is signed, names the session, the widget and its version, and ends
 after an hour. Every request looks up again whether that session is alive, the person is a member,
-the widget is on and the master switch is on. Signing out closes the address.
+the widget is on and the master switch is on. The
+session rules and allowed addresses of ADR 0037 hold here as for every other page. Signing out closes the address.
 
 Each response carries `Content-Security-Policy: sandbox allow-scripts allow-forms` with the widget's
 own folder and the few lines of the interface as the only sources. So a widget page has no origin even when somebody opens its address in

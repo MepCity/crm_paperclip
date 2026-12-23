@@ -8,7 +8,7 @@ export const GET = accessRoute(async ({ ctx, params }) => ({
 }));
 
 export const PUT = accessRoute(async ({ ctx, params, request }) => {
-  const body = await jsonBody(request);
+  const body = await jsonBody(request, ["name", "description", "permissions"]);
   return {
     profile: await access.updateProfile(ctx, {
       profileId: params.profileId as string,
