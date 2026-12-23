@@ -334,16 +334,36 @@ export async function undoTranslationImport(
   });
 }
 
-/** What a member sees: the translations into this language, or null when they are not in use. */
+/** The translations a process read last, each with the version of the row it came from. */
+const lastRead = new Map<string, { version: string; names: StoredTranslations }>();
+const MAX_LAST_READ = 20;
+
+/**
+ * What a member sees: the translations into this language, or null when they are not in use.
+ * Every page asks for them and there can be tens of thousands, so an unchanged row is not read
+ * again and gives the same object; the row itself says whether another process changed it.
+ */
 export function readNameTranslations(
   ctx: OrgContext,
   language: string,
 ): Promise<StoredTranslations | null> {
   return withOrg(ctx, async (tx) => {
-    const { rows } = await tx.execute(sql`
-      SELECT l.names FROM translation_languages l
+    const row = sql`
+      FROM translation_languages l
       JOIN translation_settings s ON s.organization_id = l.organization_id AND s.enabled
-      WHERE l.organization_id = ${ctx.orgId} AND l.language = ${language} AND l.active`);
-    return (rows[0]?.names as StoredTranslations | undefined) ?? null;
+      WHERE l.organization_id = ${ctx.orgId} AND l.language = ${language} AND l.active`;
+    const found = await tx.execute(sql`SELECT l.xmin::text AS version ${row}`);
+    if (!found.rows[0]) return null;
+    const key = `${ctx.orgId} ${language}`;
+    const known = lastRead.get(key);
+    if (known?.version === found.rows[0].version) return known.names;
+    const { rows } = await tx.execute(sql`SELECT l.xmin::text AS version, l.names ${row}`);
+    if (!rows[0]) return null;
+    const names = rows[0].names as StoredTranslations;
+    lastRead.delete(key);
+    lastRead.set(key, { version: String(rows[0].version), names });
+    const [oldest] = lastRead.keys();
+    if (lastRead.size > MAX_LAST_READ && oldest) lastRead.delete(oldest);
+    return names;
   });
 }

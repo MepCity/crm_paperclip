@@ -152,3 +152,12 @@ it("is for administrators, and apart for each organization", async () => {
   expect(await readNameTranslations(other, "tr")).toEqual({});
   await expect(undoTranslationImport(other, id)).rejects.toMatchObject({ code: "not_found" });
 });
+
+it("reads an unchanged language once, and a changed one again", async () => {
+  const ctx = await setup();
+  await load(ctx, line(COLOUR, "Renk"));
+  const first = await readNameTranslations(ctx, "tr");
+  expect(await readNameTranslations(ctx, "tr")).toBe(first);
+  await load(ctx, line(COLOUR, "Boya"));
+  expect(await readNameTranslations(ctx, "tr")).toEqual({ [COLOUR]: ["Colour", "Boya"] });
+});
