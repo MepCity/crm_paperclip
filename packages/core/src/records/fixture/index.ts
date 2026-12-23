@@ -121,6 +121,7 @@ import {
 import { rollupFields, rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
+import { SEGMENT_FIELDS } from "../segmentation";
 import { isSubform, subformColumns, subformRows } from "../subform";
 import {
   canSummarizeAmount,
@@ -218,6 +219,7 @@ import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } fro
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { projectedScores, recordScores, SCORES_KEY, settleScores } from "./scoring";
+import { projectedSegment, SEGMENT_KEY, segmentOf, segmentSummary } from "./segmentation";
 import { type RecordState, undone } from "./store";
 import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
 import { relatedFilterHistory } from "./system-filter-history";
@@ -570,6 +572,11 @@ const SCORE_ID = `${SYSTEM_FIELD_PREFIX}Score`;
 const hasScores = (bundle: EffectiveBundle) =>
   bundle.added.some((field) => "id" in field && field.id === SCORE_ID);
 
+/** Likewise from the segmentation service, with the first published segmentation. */
+const SEGMENT_ID = `${SYSTEM_FIELD_PREFIX}Segment__s`;
+const hasSegment = (bundle: EffectiveBundle) =>
+  bundle.added.some((field) => "id" in field && field.id === SEGMENT_ID);
+
 const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
 const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
 
@@ -656,6 +663,7 @@ export type FixtureRecordService = RecordService &
       | "bookingTimes"
       | "pendingAppointments"
       | "ruleScores"
+      | "recordSegment"
       | "assignmentPermit"
       | "atomically"
       | "createView"
@@ -700,6 +708,7 @@ const FIXTURE_SERVICE_SHAPE = {
   bookingTimes: "call",
   pendingAppointments: "call",
   ruleScores: "call",
+  recordSegment: "call",
   assignmentPermit: "call",
   merge: "call",
   findDuplicateGroups: "call",
@@ -1258,17 +1267,26 @@ export function createFixtureRecordService(
     return record;
   };
   /**
-   * The record without the server's own marks and with the sum of what the scoring rules gave it.
+   * The record without the server's own marks, with the sum of what the scoring rules gave it and
+   * with its segment.
    * A record read before the commit ended takes its points from the stored one, unless only its
    * `own` are wanted.
    */
   const withScores = (module: string, record: RecordData, own = false): RecordData => {
     const bundle = bundleFor(module);
     const marked =
-      Object.hasOwn(record.fields, SCORES_KEY) || Object.hasOwn(record.fields, OVERFLOW_KEY);
+      Object.hasOwn(record.fields, SCORES_KEY) ||
+      Object.hasOwn(record.fields, OVERFLOW_KEY) ||
+      Object.hasOwn(record.fields, SEGMENT_KEY);
     const scores = hasScores(bundle);
-    if (!marked && !scores) return record;
-    const { [SCORES_KEY]: points, [OVERFLOW_KEY]: _waits, ...fields } = record.fields;
+    const segment = hasSegment(bundle);
+    if (!marked && !scores && !segment) return record;
+    const {
+      [SCORES_KEY]: points,
+      [OVERFLOW_KEY]: _waits,
+      [SEGMENT_KEY]: _segment,
+      ...fields
+    } = record.fields;
     const source =
       points === undefined && !own ? state.modules.get(module)?.records.get(record.id) : record;
     return {
@@ -1276,6 +1294,7 @@ export function createFixtureRecordService(
       fields: {
         ...fields,
         ...(scores ? projectedScores(module, source ?? record, state.scoringRules) : {}),
+        ...(segment ? projectedSegment(module, record, state.segmentations) : {}),
       },
     };
   };
@@ -1662,6 +1681,7 @@ export function createFixtureRecordService(
     taxes: state.taxes,
     booking: state.booking,
     scoringRules: state.scoringRules,
+    segmentations: state.segmentations,
     thresholds: state.thresholds,
     tallies: state.tallies,
     blueprints: state.blueprints,
@@ -2045,6 +2065,7 @@ export function createFixtureRecordService(
     state.currencies,
     state.booking,
     state.scoringRules,
+    state.segmentations,
     bundleFor(module).metadata,
     ...rollupsOf(bundleFor(module).metadata.fields).flatMap(({ rollup }) =>
       rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
@@ -4171,6 +4192,24 @@ export function createFixtureRecordService(
       return recordScores(module, recordFor(module, id), state.scoringRules).map((score) =>
         people ? score : { ...score, touchPositive: 0, touchNegative: 0 },
       );
+    },
+    async recordSegment(module, id) {
+      const { fields } = await service.get(module, id);
+      const found = segmentOf(module, recordFor(module, id), state.segmentations);
+      if (!found || !SEGMENT_FIELDS.every((name) => Object.hasOwn(fields, name))) return null;
+      const { source, link, recencyField, monetaryField } = found.segmentation;
+      const acc = await accessFor();
+      const hidden = acc?.hiddenFields(source);
+      // The totals say something about each record behind them, so they need the right to all.
+      const open =
+        (!acc || acc.canView(source)) &&
+        ![link, recencyField, monetaryField].some((name) => hidden?.has(name)) &&
+        namedIn(source, link, module, id).every(
+          (row) =>
+            (!acc || acc.visible(source, row.fields)) &&
+            options?.canReadRecord?.(source, row.id) !== false,
+        );
+      return segmentSummary(found, open);
     },
     async assignmentPermit(module, ownerId, calendar, id) {
       assertWebformCanRead();

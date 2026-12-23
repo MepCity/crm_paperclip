@@ -14,6 +14,7 @@ import type { RecordState } from "../fixture/store";
 import type { AssignmentTally } from "../fixture/thresholds";
 import type { MadeModule } from "../made-modules";
 import type { ScoringRule } from "../scoring";
+import type { Segmentation } from "../segmentation";
 import type { TaxDefinition } from "../tax";
 import type { AssignmentThreshold } from "../thresholds";
 import { decodeValue, encodeValue } from "./codec";
@@ -101,6 +102,7 @@ function changedCollections(
     taxes,
     booking,
     scoringRules,
+    segmentations,
     thresholds,
     tallies,
     blueprints,
@@ -132,6 +134,7 @@ function changedCollections(
   add("tax", "", before?.taxes ?? NONE, taxes);
   add("booking", "", before?.booking ?? NONE, booking);
   add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
+  add("segmentation", "", before?.segmentations ?? NONE, segmentations);
   add("threshold", "", before?.thresholds ?? NONE, thresholds);
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
   add("blueprint", "", before?.blueprints ?? NONE, blueprints);
@@ -226,6 +229,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     taxes: new Map(),
     booking: new Map(),
     scoringRules: new Map(),
+    segmentations: new Map(),
     thresholds: new Map(),
     tallies: new Map(),
     blueprints: new Map(),
@@ -239,6 +243,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const booking = new Map<string, BookingPreferences>();
   const currencies = new Map<string, StoredCurrency>();
   const scoringRules = new Map<string, ScoringRule>();
+  const segmentations = new Map<string, Segmentation>();
   const thresholds = new Map<string, AssignmentThreshold>();
   const tallies = new Map<string, AssignmentTally>();
   const blueprints = new Map<string, StoredBlueprint>();
@@ -256,6 +261,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
     else if (kind === "booking") booking.set(key, value as BookingPreferences);
     else if (kind === "scoring_rule") scoringRules.set(key, value as ScoringRule);
+    else if (kind === "segmentation") segmentations.set(key, value as Segmentation);
     else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
     else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
     else if (kind === "blueprint") blueprints.set(key, value as StoredBlueprint);
@@ -296,6 +302,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     taxes,
     booking,
     scoringRules,
+    segmentations,
     thresholds,
     tallies,
     // Organizations from before blueprints get the samples too; a stored one wins.

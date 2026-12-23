@@ -52,6 +52,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     taxes: new Map(),
     booking: new Map(),
     scoringRules: new Map(),
+    segmentations: new Map(),
     thresholds: new Map(),
     tallies: new Map(),
     blueprints: withSamples(),

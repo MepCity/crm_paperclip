@@ -9,6 +9,7 @@ import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
 import type { MadeModule } from "../made-modules";
 import type { ScoringRule } from "../scoring";
+import type { Segmentation } from "../segmentation";
 import type { TaxDefinition } from "../tax";
 import type { AssignmentThreshold } from "../thresholds";
 import type {
@@ -66,6 +67,7 @@ export interface RecordState {
   /** How appointments are booked, under the key `preferences`; no entry means the defaults. */
   booking: ReadonlyMap<string, BookingPreferences>;
   scoringRules: ReadonlyMap<string, ScoringRule>;
+  segmentations: ReadonlyMap<string, Segmentation>;
   thresholds: ReadonlyMap<string, AssignmentThreshold>;
   /** What people with a threshold were given lately, by module and person. */
   tallies: Tallies;
@@ -239,6 +241,12 @@ export class FixtureStore {
   }
   set scoringRules(value) {
     this.current.scoringRules = value;
+  }
+  get segmentations() {
+    return this.current.segmentations;
+  }
+  set segmentations(value) {
+    this.current.segmentations = value;
   }
   get thresholds() {
     return this.current.thresholds;

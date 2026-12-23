@@ -70,7 +70,7 @@ type ProfilePermissions = {
     userManagement: boolean;            // users, roles, profiles, groups, data sharing
     moduleCustomization: boolean;       // fields, layouts, modules (ADR 0011)
     manageCurrencies: boolean; customizeHome: boolean; manageAutomation: boolean;
-    manageTemplates: boolean; emailSettings: boolean; dataManagement: boolean; // recycle bin purge, import history of others
+    manageTemplates: boolean; manageTeamspace: boolean; emailSettings: boolean; dataManagement: boolean; // recycle bin purge, import history of others
     viewAllRecords: ModuleApiName[]; modifyAllRecords: ModuleApiName[];
   };
 };

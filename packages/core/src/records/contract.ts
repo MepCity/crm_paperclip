@@ -16,6 +16,7 @@ import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
 import type { RecordRuleScore } from "./scoring";
+import type { RecordSegment } from "./segmentation";
 import type { SubformFormat } from "./subform";
 import type { TaxDefinition } from "./tax";
 import type { AssignmentPermit, RuleAssignment, ThresholdCalendar } from "./thresholds";
@@ -632,6 +633,8 @@ export interface RecordService {
   atomically?<T>(work: () => Promise<T>): Promise<T>;
   /** The points each scoring rule gave the record, for a reader who may see its score. */
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
+  /** The segment of the record, for a reader who may see its fields. */
+  recordSegment?(module: ModuleApiName, id: RecordId): Promise<RecordSegment | null>;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
   assignmentPermit?(
     module: ModuleApiName,

@@ -59,6 +59,8 @@
     "./records/made": "./src/records/fixture/made/index.ts",
     "./records/currency-service": "./src/records/fixture/currency-service.ts",
     "./records/scoring": "./src/records/scoring.ts",
+    "./records/segmentation": "./src/records/segmentation.ts",
+    "./records/segmentation-service": "./src/records/fixture/segmentation-service.ts",
     "./records/scoring-service": "./src/records/fixture/scoring-service.ts",
     "./records/thresholds": "./src/records/thresholds.ts",
     "./records/threshold-service": "./src/records/fixture/threshold-service.ts",
