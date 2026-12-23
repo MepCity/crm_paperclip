@@ -1,0 +1,24 @@
+import type { OrgContext } from "@crm/core";
+import {
+  getAccessSnapshot,
+  groupsWithTerritory,
+  listMemberRoles,
+  listRoles,
+} from "@crm/core/access";
+import { TerritoryService } from "@crm/core/records/territory-service";
+import { getCustomizationCoordinator } from "./customization";
+
+/** `roleName` gives the names that territories made from roles get. */
+export const territories = (
+  ctx: OrgContext,
+  roleName: (name: string) => string = (name) => name,
+): TerritoryService =>
+  new TerritoryService(ctx, {
+    access: getAccessSnapshot,
+    schema: getCustomizationCoordinator(),
+    people: async () => {
+      const [members, roles] = await Promise.all([listMemberRoles(ctx), listRoles(ctx)]);
+      return { members, roles: roles.map((role) => ({ ...role, name: roleName(role.name) })) };
+    },
+    groupsWith: (id) => groupsWithTerritory(ctx, id),
+  });

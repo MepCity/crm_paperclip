@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { fieldAccess, getAccessSnapshot } from "../access";
 import { can } from "../access/evaluate";
+import { loadTerritories } from "../access/store";
 import {
   ConflictError,
   errorText,
@@ -22,6 +23,7 @@ import type { Criteria, FieldDefinition, RecordData } from "../records/contract"
 import { criteriaRows } from "../records/criteria-pattern";
 import { homeAmount } from "../records/currencies";
 import { matches, validateCriteria } from "../records/fixture/query";
+import { TERRITORY_FIELD, territoryTree } from "../records/territories";
 import { requireCurrentAdmin, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
@@ -30,6 +32,7 @@ import {
   type ForecastCategory,
   type ForecastDeal,
   type ForecastEffect,
+  type ForecastHierarchy,
   type ForecastInput,
   type ForecastMeasure,
   type ForecastModel,
@@ -56,6 +59,7 @@ import {
 } from "./model";
 import {
   COMPANY_NODE,
+  dealRow,
   FORMER_NODE,
   type ForecastNode,
   type ForecastPeople,
@@ -63,6 +67,7 @@ import {
   findNode,
   forecastNodes,
   forecastTree,
+  memberOf,
   roleNode,
   userNode,
   visibleForecast,
@@ -97,6 +102,7 @@ interface Row {
   id: string;
   name: string;
   model: ForecastModel;
+  hierarchy: ForecastHierarchy;
   measure: ForecastMeasure;
   revenueField: RevenueField | null;
   unit: ForecastUnit;
@@ -121,6 +127,8 @@ export interface Forecast extends Omit<Row, "snapshot" | "archived"> {
 export interface ForecastOverview {
   settings: ForecastSettings | null;
   forecasts: Forecast[];
+  /** Whether forecasts can be made by territory. */
+  byTerritory: boolean;
   /** Whether the viewer may make, change and delete forecasts. */
   manages: boolean;
   /** The hierarchy of today, as far as the viewer may see it. */
@@ -155,6 +163,12 @@ const nameTaken = () =>
   new ValidationError({
     name: [errorText("forecastName", "This period already has a forecast with this name.")],
   });
+const noTerritories = () =>
+  new ValidationError({
+    hierarchy: [
+      errorText("forecastTerritories", "Switch territory management on and add a territory first."),
+    ],
+  });
 const changedMeanwhile = () =>
   new ConflictError(
     errorText("forecastEffect", "The forecasts have changed in the meantime. Check again."),
@@ -164,13 +178,17 @@ const categoryName = z.string().trim().min(1).max(50);
 const openCategory = z.enum(OPEN_CATEGORIES);
 const settingsInput = z.strictObject({
   model: z.enum(["top_down", "bottom_up"]),
+  hierarchy: z.enum(["roles", "territories"]).default("roles"),
   revenueField: z.enum(REVENUE_FIELDS).nullable(),
   quantity: z.boolean(),
   categories: z.partialRecord(openCategory, categoryName),
   stages: z.record(z.string().min(1).max(200), openCategory),
 });
 const amount = z.number().min(0).max(MAX_TARGET).nullable();
-const targetInput = z.record(z.string().regex(/^(company|(role|user):[0-9a-f-]{36})$/), amount);
+const targetInput = z.record(
+  z.string().regex(/^(company|(role|user):[0-9a-f-]{36}|user:[0-9a-f-]{36}@[0-9a-f-]{36})$/),
+  amount,
+);
 const forecastInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
   measure: z.enum(["revenue", "quantity"]),
@@ -190,6 +208,7 @@ async function readSettings(tx: Transaction, orgId: string): Promise<ForecastSet
   return row
     ? {
         model: row.model as ForecastModel,
+        hierarchy: row.hierarchy as ForecastHierarchy,
         revenueField: row.revenue_field as RevenueField | null,
         quantity: row.quantity === true,
         categories: row.categories as ForecastSettings["categories"],
@@ -202,7 +221,7 @@ async function readSettings(tx: Transaction, orgId: string): Promise<ForecastSet
 
 async function readForecasts(tx: Transaction, orgId: string, id?: string): Promise<Row[]> {
   const { rows } = await tx.execute(sql`
-    SELECT id, name, model, measure, revenue_field, unit, fiscal_year, number,
+    SELECT id, name, model, hierarchy, measure, revenue_field, unit, fiscal_year, number,
       from_day::text AS from_day, to_day::text AS to_day, criteria, targets_locked,
       archived_at IS NOT NULL AS archived, snapshot
     FROM forecasts WHERE organization_id = ${orgId} ${id ? sql`AND id = ${id}` : sql``}
@@ -211,6 +230,7 @@ async function readForecasts(tx: Transaction, orgId: string, id?: string): Promi
     id: String(row.id),
     name: String(row.name),
     model: row.model as ForecastModel,
+    hierarchy: row.hierarchy as ForecastHierarchy,
     measure: row.measure as ForecastMeasure,
     revenueField: row.revenue_field as RevenueField | null,
     unit: row.unit as ForecastUnit,
@@ -245,6 +265,8 @@ async function readTargets(tx: Transaction, orgId: string): Promise<Map<string, 
 
 interface Hierarchy extends ForecastPeople {
   roles: readonly { id: string; name: string; parentId: string | null; shares: boolean }[];
+  /** The same people by territory; null while territory management is off. */
+  byTerritory: ForecastPeople | null;
 }
 async function readPeople(tx: Transaction, orgId: string): Promise<Hierarchy> {
   const roles = await tx.execute(sql`
@@ -253,7 +275,25 @@ async function readPeople(tx: Transaction, orgId: string): Promise<Hierarchy> {
   const users = await tx.execute(sql`
     SELECT u.id, u.name, a.role_id FROM member_access a JOIN users u ON u.id = a.user_id
     WHERE a.organization_id = ${orgId} ORDER BY lower(u.name), u.id`);
+  const names = users.rows.map((row) => ({ id: String(row.id), name: String(row.name) }));
+  const territories = await loadTerritories(tx, orgId);
+  const byName = new Map(names.map(({ id, name }) => [id, name]));
   return {
+    byTerritory: territories.length
+      ? {
+          territories: true,
+          names,
+          roles: territoryTree(territories).map(({ node: { id, name, parentId } }) => ({
+            ...{ id, name, parentId },
+          })),
+          users: territories.flatMap(({ id, managerId, memberIds }) =>
+            [...new Set([...(managerId ? [managerId] : []), ...memberIds])].flatMap((userId) => {
+              const name = byName.get(userId);
+              return name === undefined ? [] : [{ id: memberOf(userId, id), name, roleId: id }];
+            }),
+          ),
+        }
+      : null,
     roles: roles.rows.map((row) => ({
       id: String(row.id),
       name: String(row.name),
@@ -281,6 +321,13 @@ async function readCalendar(tx: Transaction, orgId: string, now: Date) {
     fiscalYear: (row.fiscal_year as FiscalYearSettings | null) ?? CALENDAR_FISCAL_YEAR,
   };
 }
+
+/** The hierarchy a forecast is made by; null for one by territory while there are none. */
+const peopleOf = (
+  people: Hierarchy,
+  hierarchy: ForecastHierarchy | undefined,
+): ForecastPeople | null =>
+  hierarchy === "territories" ? people.byTerritory : { roles: people.roles, users: people.users };
 
 const newId = () => crypto.randomUUID();
 const json = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
@@ -313,6 +360,7 @@ function settingsEffect(
       !row.archived &&
       before &&
       (before.model !== after.model ||
+        row.hierarchy !== (after.hierarchy ?? "roles") ||
         (row.measure === "quantity" ? !after.quantity : row.revenueField !== after.revenueField)),
   );
   return {
@@ -357,9 +405,16 @@ export function createForecastService({
       wholeRole,
       company: administrator || (wholeRole && roots.length === 1 && roots[0]?.id === access.roleId),
     };
+    /** By territory the managers see their branch; everything is for administrators only. */
+    const byTerritory: ForecastViewer = {
+      ...viewer,
+      company: administrator,
+      territories: access.managedTerritoryIds ?? new Set(),
+    };
     const sees = (field: string) => administrator || fieldAccess(access, DEALS, field) !== "hidden";
     return {
-      viewer,
+      viewer: (hierarchy: ForecastHierarchy | undefined) =>
+        hierarchy === "territories" ? byTerritory : viewer,
       sees,
       // The numbers would tell what a hidden field holds that the forecast is limited by.
       seesForecast: ({ revenueField, criteria }: Pick<Row, "revenueField" | "criteria">) =>
@@ -390,6 +445,7 @@ export function createForecastService({
     );
     const wanted = new Set([
       ...DEAL_FIELDS,
+      ...(rows.some((row) => row.hierarchy === "territories") ? [TERRITORY_FIELD] : []),
       ...rows.flatMap((row) => [
         ...(row.revenueField ? [row.revenueField] : []),
         ...criteriaRows(row.criteria).map((item) => item.field),
@@ -413,6 +469,9 @@ export function createForecastService({
           id: deal.id,
           name: String(deal.fields.Deal_Name ?? ""),
           owner: ownerId(deal.fields.Owner),
+          ...(row.hierarchy === "territories"
+            ? { territory: territoryOf(deal.fields[TERRITORY_FIELD]) }
+            : {}),
           stage: stages.get(stage)?.displayValue ?? stage,
           stageValue: stage,
           closingDate,
@@ -467,14 +526,19 @@ export function createForecastService({
     await withOrg(ctx, async (tx) => {
       for (const row of due.rows) {
         const own = deals.get(row.id) ?? [];
+        // Territories that were switched off meanwhile leave everything without one.
+        const people = peopleOf(due.people, row.hierarchy) ?? {
+          ...{ territories: true, roles: [], users: [] },
+          names: due.people.users.map(({ id, name }) => ({ id, name })),
+        };
         const snapshot: Snapshot = {
           currency,
           categories: due.settings.categories,
           people: {
-            roles: due.people.roles.map(({ id, name, parentId }) => ({ id, name, parentId })),
-            users: due.people.users,
+            ...people,
+            roles: people.roles.map(({ id, name, parentId }) => ({ id, name, parentId })),
           },
-          figures: ownerFigures(own),
+          figures: ownerFigures(own, dealRow(people)),
         };
         await tx.execute(sql`
           UPDATE forecasts SET frozen_at = ${now().toISOString()}::timestamptz,
@@ -498,20 +562,23 @@ export function createForecastService({
   async function overview(ctx: OrgContext, id?: string): Promise<ForecastOverview> {
     const { calendar, settings, people, rows, targets } = await load(ctx, id);
     const { viewer, seesForecast } = await viewerOf(ctx, people);
-    const shown = settings ? rows.filter(seesForecast) : [];
+    const shown = settings
+      ? rows.filter((row) => seesForecast(row) && peopleOf(people, row.hierarchy) !== null)
+      : [];
     const live = shown.filter((row) => !row.snapshot);
     const [deals, currency] = await Promise.all([
       settings ? count(ctx, live, settings, calendar) : new Map<string, ForecastDeal[]>(),
       source.currency(ctx),
     ]);
     const forecasts = shown.map(({ snapshot, archived, ...row }): Forecast => {
+      const current = peopleOf(people, row.hierarchy) ?? people;
       const tree = forecastTree({
-        people: snapshot?.people ?? people,
-        figures: snapshot?.figures ?? ownerFigures(deals.get(row.id) ?? []),
+        people: snapshot?.people ?? current,
+        figures: snapshot?.figures ?? ownerFigures(deals.get(row.id) ?? [], dealRow(current)),
         targets: targets.get(row.id) ?? {},
         model: row.model,
       });
-      const visible = visibleForecast(tree, viewer, row.model);
+      const visible = visibleForecast(tree, viewer(row.hierarchy), row.model);
       return {
         ...row,
         state: archived
@@ -528,14 +595,19 @@ export function createForecastService({
       };
     });
     const model = settings?.model ?? "top_down";
+    const hierarchy = people.byTerritory ? settings?.hierarchy : "roles";
     return {
-      settings,
+      settings: settings && { ...settings, hierarchy: hierarchy ?? "roles" },
       forecasts,
-      manages: viewer.company,
+      byTerritory: people.byTerritory !== null,
+      manages: viewer(hierarchy).company,
       currency,
       hierarchy: visibleForecast(
-        forecastTree({ people, figures: {}, targets: {}, model }),
-        viewer,
+        forecastTree({
+          people: peopleOf(people, hierarchy) ?? people,
+          ...{ figures: {}, targets: {}, model },
+        }),
+        viewer(hierarchy),
         model,
       ),
       today: calendar.today,
@@ -575,17 +647,17 @@ export function createForecastService({
           return (stored[0]?.snapshot_deals ?? []) as ForecastDeal[];
         })
       : ((await count(ctx, [row], settings, calendar)).get(row.id) ?? []);
-    const names = new Map(
-      (row.snapshot?.people ?? people).users.map((user) => [user.id, user.name]),
-    );
+    const counted = row.snapshot?.people ?? peopleOf(people, row.hierarchy) ?? people;
+    const names = new Map((counted.names ?? counted.users).map((user) => [user.id, user.name]));
+    const rowOf = dealRow(counted);
     const below = [...forecastNodes(node)];
-    const owners = new Set(
-      below.flatMap((item) => (item.kind === "user" ? [item.id.slice("user:".length)] : [])),
+    const shownRows = new Set(
+      below.map((item) => (item.kind === "user" ? item.id.slice("user:".length) : item.id)),
     );
-    const former = below.some((item) => item.id === FORMER_NODE);
+    const former = shownRows.has(FORMER_NODE);
     const chosen = all.filter(
       (deal) =>
-        (owners.has(deal.owner) || (former && !names.has(deal.owner))) &&
+        (shownRows.has(rowOf(deal)) || (former && !names.has(deal.owner))) &&
         (query.category === undefined ||
           (query.category === "open"
             ? (OPEN_CATEGORIES as readonly string[]).includes(deal.category)
@@ -636,6 +708,11 @@ export function createForecastService({
     value: ForecastSettingsInput,
   ): Promise<ForecastSettingsInput> {
     const input = parseInput(settingsInput, value);
+    if (
+      input.hierarchy === "territories" &&
+      !(await withOrg(ctx, (tx) => loadTerritories(tx, ctx.orgId))).length
+    )
+      throw noTerritories();
     if (!input.revenueField && !input.quantity)
       throw new ValidationError({
         measure: [errorText("forecastMeasure", "Choose at least one forecast type.")],
@@ -688,11 +765,11 @@ export function createForecastService({
           WHERE organization_id = ${ctx.orgId} AND id IN (${listOf(archived)})`);
       await tx.execute(sql`
         INSERT INTO forecast_settings
-          (organization_id, model, revenue_field, quantity, categories, stages, updated_by)
-        VALUES (${ctx.orgId}, ${input.model}, ${input.revenueField}, ${input.quantity},
+          (organization_id, model, hierarchy, revenue_field, quantity, categories, stages, updated_by)
+        VALUES (${ctx.orgId}, ${input.model}, ${input.hierarchy}, ${input.revenueField}, ${input.quantity},
           ${json(input.categories)}, '{}'::jsonb, ${ctx.userId})
         ON CONFLICT (organization_id) DO UPDATE SET model = excluded.model,
-          revenue_field = excluded.revenue_field, quantity = excluded.quantity,
+          hierarchy = excluded.hierarchy, revenue_field = excluded.revenue_field, quantity = excluded.quantity,
           categories = excluded.categories, stages = excluded.stages,
           updated_by = excluded.updated_by, updated_at = now()`);
     });
@@ -706,7 +783,8 @@ export function createForecastService({
     await freezeDue(ctx);
     const people = await withOrg(ctx, (tx) => readPeople(tx, ctx.orgId));
     const { viewer } = await viewerOf(ctx, people);
-    if (!viewer.company) throw denied();
+    const settings = await withOrg(ctx, (tx) => readSettings(tx, ctx.orgId));
+    if (!viewer(people.byTerritory ? settings?.hierarchy : "roles").company) throw denied();
     return withOrg(ctx, (tx) => work(tx, people));
   }
 
@@ -789,15 +867,17 @@ export function createForecastService({
           undefined,
           "limit",
         );
-      const nodes = targetNodes(people, settings.model);
+      const counted = peopleOf(people, settings.hierarchy);
+      if (!counted) throw noTerritories();
+      const nodes = targetNodes(counted, settings.model);
       checkTargets(input.targets, (node) => nodes.has(node), input.measure);
       const created = newId();
       try {
         await tx.execute(sql`
-          INSERT INTO forecasts (organization_id, id, name, model, measure, revenue_field, unit,
-            fiscal_year, number, from_day, to_day, criteria, created_by)
-          VALUES (${ctx.orgId}, ${created}, ${input.name}, ${settings.model}, ${input.measure},
-            ${revenueField}, ${input.unit}, ${input.year}, ${input.number}, ${from}::date,
+          INSERT INTO forecasts (organization_id, id, name, model, hierarchy, measure, revenue_field,
+            unit, fiscal_year, number, from_day, to_day, criteria, created_by)
+          VALUES (${ctx.orgId}, ${created}, ${input.name}, ${settings.model}, ${settings.hierarchy},
+            ${input.measure}, ${revenueField}, ${input.unit}, ${input.year}, ${input.number}, ${from}::date,
             ${to}::date, ${input.criteria ? json(input.criteria) : null}, ${ctx.userId})`);
       } catch (error) {
         throw isUnique(error) ? nameTaken() : error;
@@ -909,11 +989,16 @@ export function createForecastService({
   }
 
   /** Bottom-up: a person proposes their own target; it counts once somebody above approves it. */
-  async function proposeTarget(ctx: OrgContext, id: string, value: number): Promise<void> {
+  async function proposeTarget(
+    ctx: OrgContext,
+    id: string,
+    value: number,
+    /** Which of their own rows, where they have one per territory. */
+    own: string = userNode(ctx.userId),
+  ): Promise<void> {
     const proposed = parseInput(z.number().min(0).max(MAX_TARGET), value);
     const { forecast } = await get(ctx, id);
-    const own = userNode(ctx.userId);
-    if (forecast.model !== "bottom_up" || !findNode(forecast.tree, own)) throw denied();
+    if (forecast.model !== "bottom_up" || !findNode(forecast.tree, own)?.own) throw denied();
     checkTargets({ [own]: proposed }, () => true, forecast.measure);
     await withOrg(ctx, async (tx) => {
       const row = await openForecast(tx, ctx, id);
@@ -945,6 +1030,16 @@ export function createForecastService({
         amount: input.approve ? target.proposed : target.amount,
         status: input.approve ? "approved" : "rejected",
       });
+    });
+  }
+
+  /** What is left when territory management is switched off: forecasts by role. */
+  async function endTerritories(ctx: OrgContext): Promise<void> {
+    await withOrg(ctx, async (tx) => {
+      await tx.execute(sql`DELETE FROM forecasts
+        WHERE organization_id = ${ctx.orgId} AND hierarchy = 'territories'`);
+      await tx.execute(sql`UPDATE forecast_settings SET hierarchy = 'roles'
+        WHERE organization_id = ${ctx.orgId} AND hierarchy = 'territories'`);
     });
   }
 
@@ -982,6 +1077,7 @@ export function createForecastService({
     setLocked,
     proposeTarget,
     decideTarget,
+    endTerritories,
     freezeDue,
   };
 }
@@ -989,6 +1085,9 @@ export type ForecastService = ReturnType<typeof createForecastService>;
 
 const ownerId = (value: unknown): string =>
   value && typeof value === "object" && "id" in value ? String(value.id) : String(value ?? "");
+
+const territoryOf = (value: unknown): string | null =>
+  Array.isArray(value) && value.length ? String(value[0]) : null;
 
 const readOnly = (node: ForecastNode): ForecastNode => ({
   ...node,
@@ -998,11 +1097,14 @@ const readOnly = (node: ForecastNode): ForecastNode => ({
 });
 
 /** Rows that can have a target of their own today. */
-function targetNodes(people: Hierarchy, model: ForecastModel): Set<string> {
+function targetNodes(people: ForecastPeople, model: ForecastModel): Set<string> {
   const users = people.users.map((user) => userNode(user.id));
   if (model === "bottom_up") return new Set(users);
   const roots = people.roles.filter((role) => !role.parentId);
   // The only top role is the company itself.
-  const roles = roots.length === 1 ? people.roles.filter((role) => role.parentId) : people.roles;
+  const roles =
+    roots.length === 1 && !people.territories
+      ? people.roles.filter((role) => role.parentId)
+      : people.roles;
   return new Set([COMPANY_NODE, ...roles.map((role) => roleNode(role.id)), ...users]);
 }

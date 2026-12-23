@@ -20,6 +20,7 @@ import type { RecordRuleScore } from "./scoring";
 import type { RecordSegment } from "./segmentation";
 import type { SubformFormat } from "./subform";
 import type { TaxDefinition } from "./tax";
+import type { RecordTerritoryService } from "./territories";
 import type { AssignmentPermit, RuleAssignment, ThresholdCalendar } from "./thresholds";
 import type { ValidationRule } from "./validation-rules";
 
@@ -662,6 +663,8 @@ export interface RecordService {
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
   /** The segment of the record, for a reader who may see its fields. */
   recordSegment?(module: ModuleApiName, id: RecordId): Promise<RecordSegment | null>;
+  /** The territories of records while the organization uses them (ADR 0040). */
+  readonly territories?: RecordTerritoryService;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
   assignmentPermit?(
     module: ModuleApiName,

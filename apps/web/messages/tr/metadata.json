@@ -473,7 +473,8 @@
     "Quantity": "Miktar",
     "From_Range": "Başlangıç Miktarı",
     "To_Range": "Bitiş Miktarı",
-    "Net_Total": "Net Toplam"
+    "Net_Total": "Net Toplam",
+    "Territories": "Bölgeler"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",

@@ -33,7 +33,7 @@ export function performerOf(data: AccessData): Performer {
   const below = snapshot.subordinateUserIds;
   const groups = [...new Set(data.groupMembers.map(({ groupId }) => groupId))].map((id) => ({
     id,
-    users: resolveGroupUsers(id, data.groupMembers, data.roles, usersByRole),
+    users: resolveGroupUsers(id, data.groupMembers, data.roles, usersByRole, data.territories),
   }));
   const groupsOf = (test: (userId: string) => boolean) =>
     new Set(groups.filter(({ users }) => [...users].some(test)).map(({ id }) => id));

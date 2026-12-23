@@ -35,6 +35,8 @@ export interface ConfigurationProps {
   /** Open stages with the category each has of its own. */
   stages: readonly { value: string; label: string; category: OpenCategory }[];
   fiscal: { settings: FiscalYearSettings; updatedBy: string | null };
+  /** Whether there are territories to forecast by. */
+  byTerritory: boolean;
   actions: Pick<ForecastActions, "previewSettings" | "saveSettings">;
 }
 
@@ -45,6 +47,7 @@ export function ConfigurationDialog({
   settings,
   stages,
   fiscal,
+  byTerritory,
   actions,
   onClose,
 }: ConfigurationProps & { onClose(): void }) {
@@ -57,12 +60,20 @@ export function ConfigurationDialog({
     settings
       ? {
           model: settings.model,
+          hierarchy: settings.hierarchy ?? "roles",
           revenueField: settings.revenueField,
           quantity: settings.quantity,
           categories: settings.categories,
           stages: settings.stages,
         }
-      : { model: "top_down", revenueField: null, quantity: false, categories: {}, stages: {} },
+      : {
+          model: "top_down",
+          hierarchy: "roles",
+          revenueField: null,
+          quantity: false,
+          categories: {},
+          stages: {},
+        },
   );
   const [effect, setEffect] = useState<ForecastEffect | null>(null);
   const { pending, failure, run, clear } = useForecastAction();
@@ -141,10 +152,18 @@ export function ConfigurationDialog({
           <RadioGroup
             label={t("forecasts.hierarchy")}
             orientation="horizontal"
-            value="roles"
+            description={byTerritory ? undefined : t("forecasts.noTerritories")}
+            value={draft.hierarchy ?? "roles"}
+            onChange={(hierarchy) =>
+              update({ hierarchy: hierarchy === "territories" ? "territories" : "roles" })
+            }
             options={[
               { value: "roles", label: t("forecasts.roles") },
-              { value: "territory", label: t("forecasts.territory"), isDisabled: true },
+              {
+                value: "territories",
+                label: t("forecasts.territory"),
+                isDisabled: !byTerritory,
+              },
             ]}
           />
           <fieldset className="space-y-2">
