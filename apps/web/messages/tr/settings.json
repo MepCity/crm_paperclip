@@ -248,7 +248,8 @@
       "autonumber": "Otomatik Numara",
       "formula": "Formül",
       "radio": "Radyo Düğmesi",
-      "rollup": "Özet Alan"
+      "rollup": "Özet Alan",
+      "multiselectlookup": "Çoklu Kayıt Bağlantısı"
     },
     "section": "Bölüm",
     "required": "Zorunlu",
@@ -289,7 +290,8 @@
       "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir.",
       "rollupModule": "İlişkili bir modül seçin.",
       "rollupField": "Özetlenecek alanı seçin.",
-      "rollupCriteria": "Koşulları tamamlayın."
+      "rollupCriteria": "Koşulları tamamlayın.",
+      "relatedLabel": "Bağlanan modüldeki alan etiketini girin."
     },
     "refresh": "Yenile",
     "editField": "{field} alanını düzenle",
@@ -373,7 +375,8 @@
     "rollupField": "Özetlenecek alan",
     "rollupCriteria": "Yalnızca uyan kayıtlar",
     "rollupNested": "Bu koşullar API ile yazılmış ve olduğu gibi kalır.",
-    "rollupHelp": "Her kullanıcı, görebildiği ilişkili kayıtların sonucunu görür."
+    "rollupHelp": "Her kullanıcı, görebildiği ilişkili kayıtların sonucunu görür.",
+    "relatedLabel": "Bağlanan modüldeki alan etiketi"
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",

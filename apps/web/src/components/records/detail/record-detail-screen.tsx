@@ -85,6 +85,7 @@ import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
+import { linkedFieldList } from "@/modules/linked-records-list";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import type {
   HeaderConfirmRequest,
@@ -267,13 +268,35 @@ export function RecordDetailScreen({
 
   const permissions = usePermissions();
   const rawRelatedLists = useMemo(() => {
-    if (recordQuery.data && buildRelatedLists) return buildRelatedLists(recordQuery.data);
-    return rules.relatedLists ?? [];
-  }, [buildRelatedLists, recordQuery.data, rules.relatedLists]);
+    const own =
+      recordQuery.data && buildRelatedLists
+        ? buildRelatedLists(recordQuery.data)
+        : (rules.relatedLists ?? []);
+    const linked = moduleQuery.data?.linkedLists ?? [];
+    return linked.length
+      ? [
+          ...own,
+          ...linked.map((list, index) =>
+            linkedFieldList(
+              moduleApiName,
+              list,
+              own.length + index,
+              resolveModuleScreenByApiName(list.module)?.list.linkField ?? "id",
+            ),
+          ),
+        ]
+      : own;
+  }, [
+    buildRelatedLists,
+    moduleApiName,
+    moduleQuery.data?.linkedLists,
+    recordQuery.data,
+    rules.relatedLists,
+  ]);
   const linkCounts = useLinkCounts(
     moduleApiName,
     recordId,
-    rawRelatedLists.flatMap(({ linkedModule }) => linkedModule ?? []),
+    rawRelatedLists.flatMap(({ linkedList, linkedModule }) => linkedList ?? linkedModule ?? []),
   );
   const usedLists = useUsedLists(
     moduleApiName,
@@ -302,8 +325,10 @@ export function RecordDetailScreen({
         ...item,
         upperControls,
         railAction,
-        ...(item.linkedModule ? { countBadge: linkCounts[item.linkedModule] || undefined } : {}),
-        title: adapter.getRelatedListTitle(item.id, item.title),
+        ...(item.linkedModule
+          ? { countBadge: linkCounts[item.linkedList ?? item.linkedModule] || undefined }
+          : {}),
+        title: item.typedTitle ? item.title : adapter.getRelatedListTitle(item.id, item.title),
       };
     });
   }, [adapter, linkCounts, permissions, rawRelatedLists, usedKey]);

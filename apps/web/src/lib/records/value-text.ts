@@ -13,7 +13,10 @@ import {
   type FieldValue,
   type HistoryChange,
   isCommentList,
+  isMultiLookup,
+  linkedRefs,
 } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { translator } from "@/i18n/catalogs";
 import { amountCurrencyCode } from "./record-format";
 
@@ -62,6 +65,13 @@ export function valueText(
         return option?.displayValue ?? String(item);
       })
       .join(", ");
+  }
+
+  if (isMultiLookup(field)) {
+    const names = linkedRefs(value).map((ref) =>
+      isRestrictedId(ref.id) && format.language === "tr" ? "Erişim yok" : ref.name || ref.id,
+    );
+    return names.length ? names.join(", ") : null;
   }
 
   if (field.dataType === "currency" && typeof value === "number") {

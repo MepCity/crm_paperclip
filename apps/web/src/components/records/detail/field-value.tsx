@@ -8,6 +8,7 @@ import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
+import { linkedNames } from "../linked-names";
 import { ColoredOption, coloredOptions } from "../picklist-color";
 import { useDayOnly } from "./all-day-context";
 import { CommentList } from "./comment-list";
@@ -84,6 +85,9 @@ export function FieldValueView({
 
   const colored = coloredOptions(field, value);
   if (colored) return <span className="detail-field-value">{colored}</span>;
+
+  const linked = linkedNames(field, value, format, effectiveOrgSlug);
+  if (linked) return <span className="detail-field-value">{linked}</span>;
 
   const rendered = formatFieldValue(field, value, ownerNames, format, {
     auditTimestamp,

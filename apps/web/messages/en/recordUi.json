@@ -288,7 +288,10 @@
     "openLookup": "Open {label} lookup",
     "dateOf": "{label} date",
     "timeOf": "{label} time",
-    "currencyExpression": "Enter an arithmetic expression to calculate the amount automatically."
+    "currencyExpression": "Enter an arithmetic expression to calculate the amount automatically.",
+    "addLinks": "Add {label}",
+    "removeLink": "Remove {name}",
+    "noAccess": "No access"
   },
   "picker": {
     "choose": "Choose {module}",

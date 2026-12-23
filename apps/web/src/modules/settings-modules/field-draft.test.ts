@@ -20,6 +20,7 @@ const drafted = (kind: (typeof FIELD_KINDS)[number]) => ({
   ...withKind(newDraft("s", "Products"), kind),
   label: "Bölge",
   options: choices,
+  relatedLabel: "Linked",
   expression: "1 + 2",
   rollup: { ...newDraft("s", "").rollup, module: "Deals", field: "Account_Name" },
 });
@@ -98,6 +99,20 @@ describe("field draft", () => {
     expect(radio).toMatchObject({ dataType: "picklist", radio: { style: "radio", show: "all" } });
     expect(changesOf({ ...draftOf(radio, "s"), radioStyle: "group" }, radio)).toEqual({
       radio: { style: "group", show: "all" },
+    });
+  });
+
+  it("asks a multi-select lookup for its list title in the other module", () => {
+    const draft = { ...drafted("multiselectlookup"), target: "Accounts", relatedLabel: " " };
+    expect(draftError(draft, [])).toEqual({ key: "settings.fieldEditor.errors.relatedLabel" });
+    const linked = stored({ ...draft, relatedLabel: " Partner of " });
+    expect(linked).toMatchObject({
+      ...{ dataType: "multiselectlookup", acceptsJsonArray: true, massUpdate: false },
+      ...{ lookup: { module: "Accounts" }, relatedLabel: "Partner of" },
+    });
+    expect(changesOf(draftOf(linked, "s"), linked)).toEqual({});
+    expect(changesOf({ ...draftOf(linked, "s"), relatedLabel: "Deals" }, linked)).toEqual({
+      relatedLabel: "Deals",
     });
   });
 

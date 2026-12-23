@@ -57,6 +57,13 @@ const samples: Record<string, [FieldValue, string]> = {
   Grade: ["gold", "gold label"],
   Choices: [["x", "z"], "x label, z label"],
   Product: [{ module: "Products", id: "1", name: "Boiler" }, "Boiler"],
+  Partners: [
+    [
+      { module: "Accounts", id: "1", name: "Alpha" },
+      { module: "Accounts", id: "restricted:1", name: "No access" },
+    ],
+    "Alpha, Erişim yok",
+  ],
   Engineer: ["user", "Ayşe"],
   Number: ["K-7/26", "K-7/26"],
   Total: [5003, "₺5.003,00"],
@@ -137,14 +144,16 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
         },
         module.fields,
       );
-      // A set of choices has no order.
+      // A set of choices or records has no order.
       expect(
         missing(
           sorts.map((sort) => sort.apiName),
-          ["Choices"],
+          ["Choices", "Partners"],
         ),
       ).toEqual([]);
-      expect(missing(names(massUpdateFieldsInLayoutOrder(module)), GIVEN)).toEqual([]);
+      expect(missing(names(massUpdateFieldsInLayoutOrder(module)), [...GIVEN, "Partners"])).toEqual(
+        [],
+      );
       if (definition.merge)
         expect(
           missing(names(resolveMergeCriterionFields(definition.merge, module.fields)), [
@@ -152,14 +161,15 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
             "Choices",
             "Engineer",
             "Moment",
+            "Partners",
           ]),
         ).toEqual([]);
     });
 
     it("reach reports, dashboards, rules and approvals", () => {
       const used = added.filter((field) => isReportGroupable(field) || isReportNumber(field));
-      expect(missing(names(used), ["Memo", "Choices"])).toEqual([]);
-      expect(missing(names(added.filter(isRuleWritable)), GIVEN)).toEqual([]);
+      expect(missing(names(used), ["Memo", "Choices", "Partners"])).toEqual([]);
+      expect(missing(names(added.filter(isRuleWritable)), [...GIVEN, "Partners"])).toEqual([]);
     });
   },
 );

@@ -289,6 +289,7 @@ export function encodeField(
             ...(field.lookup.modules
               ? { modules: field.lookup.modules.map((api_name) => ({ api_name })) }
               : {}),
+            ...(field.relatedLabel ? { related_label: field.relatedLabel } : {}),
           },
         }),
   };
@@ -414,6 +415,7 @@ export function decodeField(field: WireField): FieldDefinition {
               ? { modules: field.lookup.modules.map((module) => module.api_name) }
               : {}),
           },
+          ...(field.lookup.related_label ? { relatedLabel: field.lookup.related_label } : {}),
         }),
   };
 }
@@ -423,6 +425,7 @@ export function encodeModule(metadata: ModuleMetadata): WireModule {
     singular_label: metadata.singularLabel,
     plural_label: metadata.pluralLabel,
     business_card_fields: metadata.businessCardFields.map((api_name) => ({ api_name })),
+    ...(metadata.linkedLists?.length ? { linked_lists: metadata.linkedLists } : {}),
   };
 }
 export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): WireLayout {
@@ -498,6 +501,7 @@ export function decodeModule(
   layout: WireLayout,
 ): ModuleMetadata {
   return {
+    ...(module.linked_lists?.length ? { linkedLists: module.linked_lists } : {}),
     apiName: module.api_name,
     singularLabel: module.singular_label,
     pluralLabel: module.plural_label,

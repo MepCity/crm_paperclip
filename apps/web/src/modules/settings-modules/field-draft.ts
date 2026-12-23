@@ -51,6 +51,7 @@ export const FIELD_KINDS = [
   "multiselectpicklist",
   "radio",
   "lookup",
+  "multiselectlookup",
   "ownerlookup",
   "autonumber",
   "formula",
@@ -99,6 +100,8 @@ export type FieldDraft = {
   tooltip: string;
   options: DraftOption[];
   target: string;
+  /** Title of the list on the pages of the linked records. */
+  relatedLabel: string;
   prefix: string;
   start: string;
   suffix: string;
@@ -125,6 +128,9 @@ const DECIMALS: Partial<Record<FieldKind, number>> = {
   rollup: 2,
 };
 const CHOICES: ReadonlySet<FieldKind> = new Set(["picklist", "multiselectpicklist", "radio"]);
+const LINKS: ReadonlySet<FieldKind> = new Set(["lookup", "multiselectlookup", "ownerlookup"]);
+/** Their value is a list. */
+const LISTS: ReadonlySet<FieldKind> = new Set(["multiselectpicklist", "multiselectlookup"]);
 
 let optionKeys = 0;
 export const newOption = (label = "", existing?: PicklistOption): DraftOption => ({
@@ -157,12 +163,13 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     options: CHOICES.has(kind) && !stage,
     radio: kind === "radio",
     stageOptions: stage,
-    target: kind === "lookup",
+    target: kind === "lookup" || kind === "multiselectlookup",
+    relatedLabel: kind === "multiselectlookup",
     autoNumber: kind === "autonumber",
     formula: kind === "formula",
     rollup: kind === "rollup",
     quickCreate: !given,
-    defaultValue: !given && !stage && kind !== "lookup" && kind !== "ownerlookup",
+    defaultValue: !given && !stage && !LINKS.has(kind),
     onCreation: kind === "date" || kind === "datetime",
   };
 }
@@ -181,6 +188,7 @@ export function newDraft(section: string, target: string): FieldDraft {
     tooltip: "",
     options: [newOption(), newOption()],
     target,
+    relatedLabel: "",
     prefix: "",
     start: "1",
     suffix: "",
@@ -229,6 +237,7 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
     tooltip: field.tooltip ?? "",
     options: (field.picklist ?? []).map((option) => newOption(option.displayValue, option)),
     target: field.lookup?.module ?? "",
+    relatedLabel: field.relatedLabel ?? "",
     prefix: field.autoNumber?.prefix ?? "",
     start: String(field.autoNumber?.start ?? 1),
     suffix: field.autoNumber?.suffix ?? "",
@@ -415,6 +424,8 @@ export function draftError(
     if (new Set(names).size !== names.length || new Set(stored).size !== stored.length)
       return { key: "settings.fieldEditor.errors.optionExists" };
   }
+  if (settings.relatedLabel && !draft.relatedLabel.trim())
+    return { key: "settings.fieldEditor.errors.relatedLabel" };
   if (settings.radio && draft.options.length > MAX_RADIO_OPTIONS)
     return { key: "settings.fieldEditor.errors.radioLimit", values: { max: MAX_RADIO_OPTIONS } };
   if (settings.formula) return formulaError(draft, others, module);
@@ -467,6 +478,7 @@ function propertiesOf(draft: FieldDraft) {
     ...(settings.formula ? { formula: formulaFormat(draft) } : {}),
     ...(settings.rollup ? { rollup: rollupFormat(draft) } : {}),
     ...(settings.options ? { picklist: picklistOf(draft) } : {}),
+    ...(settings.relatedLabel ? { relatedLabel: draft.relatedLabel.trim() } : {}),
     ...(settings.radio ? { radio: { style: draft.radioStyle, show: draft.radioShow } } : {}),
     ...(settings.autoNumber
       ? { autoNumber: { prefix: draft.prefix, start: Number(draft.start), suffix: draft.suffix } }
@@ -486,12 +498,12 @@ export function fieldOf(draft: FieldDraft, taken: Iterable<string>) {
     apiName: apiNameFromLabel(draft.label, taken),
     dataType: DATA_TYPE(draft),
     unique: false,
-    massUpdate: settingsOf(draft.kind).quickCreate,
+    massUpdate: settingsOf(draft.kind).quickCreate && draft.kind !== "multiselectlookup",
     views: { ...VIEWS, quickCreate: settingsOf(draft.kind).quickCreate && draft.quickCreate },
     ...propertiesOf(draft),
     ...(draft.kind === "percent" ? { percent: true as const } : {}),
-    ...(draft.kind === "multiselectpicklist" ? { acceptsJsonArray: true } : {}),
-    ...(draft.kind === "lookup" ? { lookup: { module: draft.target } } : {}),
+    ...(LISTS.has(draft.kind) ? { acceptsJsonArray: true } : {}),
+    ...(settingsOf(draft.kind).target ? { lookup: { module: draft.target } } : {}),
   };
 }
 

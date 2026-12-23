@@ -808,6 +808,34 @@ describe("named reference wire contract", () => {
     expect(decodeField(encoded)).toEqual(definition);
   });
 
+  it("carries a multi-select lookup, its records and the lists it makes", () => {
+    const definition: FieldDefinition = {
+      ...{ apiName: "Partners", label: "Partners", dataType: "multiselectlookup" },
+      ...{ required: false, readOnly: false, massUpdate: false, unique: false },
+      ...{ acceptsJsonArray: true, lookup: { module: "Accounts" }, relatedLabel: "Partner of" },
+      views: { view: true, create: true, edit: true, quickCreate: false },
+    };
+    const encoded = json(encodeField(definition));
+    expect(encoded).toMatchObject({
+      data_type: "multiselectlookup",
+      lookup: { module: { api_name: "Accounts" }, related_label: "Partner of" },
+    });
+    expect(decodeField(encoded)).toEqual(definition);
+    const metadata: ModuleMetadata = {
+      ...{ apiName: "Deals", singularLabel: "Deal", pluralLabel: "Deals" },
+      ...{ businessCardFields: [], layout: [], fields: [definition] },
+      linkedLists: [{ module: "Leads", field: "Interest", label: "Interested leads" }],
+    };
+    const wire = json(encodeModule(metadata));
+    expect(decodeModule(wire, [encoded], json(encodeLayout(metadata))).linkedLists).toEqual(
+      metadata.linkedLists,
+    );
+    const fields = { Partners: [{ module: "Accounts", id: "1", name: "Alpha" }] };
+    const row = json(encodeRecord({ id: "9", fields }, metadata));
+    expect(row).toEqual({ id: "9", ...fields });
+    expect(decodeInput({ Partners: fields.Partners }, metadata)).toEqual(fields);
+  });
+
   it("publishes and round-trips date metadata", () => {
     const definition = field("Birthday", "date");
     expect(encodeField(definition).data_type).toBe("date");

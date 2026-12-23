@@ -1,5 +1,10 @@
 import { type FormatOptions, formatRecordAuditDateTime } from "@crm/core/format";
-import type { FieldDefinition, FieldValue, ModuleRecordReference } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  isMultiLookup,
+  type ModuleRecordReference,
+} from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
@@ -25,7 +30,7 @@ export function isFieldValueEmpty(field: FieldDefinition, value: FieldValue): bo
   if (value === null || value === "") return true;
   if (field.dataType === "boolean" && value === false) return true;
   if (field.dataType === "picklist" && typeof value === "string" && value === "") return true;
-  if (field.dataType === "multiselectpicklist") {
+  if (field.dataType === "multiselectpicklist" || isMultiLookup(field)) {
     if (!Array.isArray(value) || value.length === 0) return true;
     return false;
   }

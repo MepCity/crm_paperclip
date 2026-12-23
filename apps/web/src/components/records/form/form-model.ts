@@ -109,13 +109,15 @@ export function numberEntry(value: FieldValue | undefined): number | string | nu
   return typeof value === "string" && value !== "" ? value : numberValue(value);
 }
 
+const LISTS: ReadonlySet<string> = new Set(["multiselectpicklist", "multiselectlookup"]);
+
 export function normalizeFormValue(
   field: FieldDefinition,
   value: FieldValue | undefined,
 ): FieldValue {
   if (value === undefined || value === "" || (field.dataType === "picklist" && value === "-None-"))
     return null;
-  if (field.dataType === "multiselectpicklist" && Array.isArray(value) && value.length === 0) {
+  if (LISTS.has(field.dataType) && Array.isArray(value) && value.length === 0) {
     return null;
   }
   // A `bigint` value is digit text from the service to the payload: a JavaScript number would round

@@ -101,7 +101,15 @@ export function FieldDialog({
     </label>
   );
   const entry = (
-    name: "label" | "tooltip" | "maxLength" | "decimals" | "prefix" | "start" | "suffix",
+    name:
+      | "label"
+      | "relatedLabel"
+      | "tooltip"
+      | "maxLength"
+      | "decimals"
+      | "prefix"
+      | "start"
+      | "suffix",
     limit?: number,
     numeric = false,
   ) => (
@@ -212,6 +220,7 @@ export function FieldDialog({
               </select>
             </label>
           ) : null}
+          {settings.relatedLabel ? entry("relatedLabel", 100) : null}
           {settings.maxLength ? entry("maxLength", 5, true) : null}
           {settings.decimals ? entry("decimals", 1, true) : null}
           {settings.autoNumber ? (

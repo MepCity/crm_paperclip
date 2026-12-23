@@ -288,7 +288,10 @@
     "openLookup": "{label} aramasını aç",
     "dateOf": "{label} tarih",
     "timeOf": "{label} saat",
-    "currencyExpression": "Tutarı otomatik olarak hesaplamak için bir aritmetik ifade girin."
+    "currencyExpression": "Tutarı otomatik olarak hesaplamak için bir aritmetik ifade girin.",
+    "addLinks": "{label} ekle",
+    "removeLink": "{name} bağlantısını kaldır",
+    "noAccess": "Erişim yok"
   },
   "picker": {
     "choose": "{module} Seçin",

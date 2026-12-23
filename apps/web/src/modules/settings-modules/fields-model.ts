@@ -140,6 +140,7 @@ export const TYPE_LABELS: Record<FieldDataType, string> = {
   multi_module_lookup: "Multi-module Lookup",
   subform: "Subform",
   multiselectpicklist: "Multi-select Pick List",
+  multiselectlookup: "Multi-Select Lookup",
 };
 
 export function fieldRowsFromMetadata(meta: ModuleMetadata): FieldRow[] {

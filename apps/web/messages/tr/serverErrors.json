@@ -226,6 +226,11 @@
     "rollupLimit": "Bir modülde en fazla {max} özet alan olabilir.",
     "rollupMisfit": "\"{field}\" özet alanı ilişkili modüle uymuyor.",
     "rollupCriteria": "\"{field}\" özet alanının koşullarını tamamlayın.",
-    "usedByRollup": "{module} modülünün \"{field}\" özet alanında kullanılıyor."
+    "usedByRollup": "{module} modülünün \"{field}\" özet alanında kullanılıyor.",
+    "multiLookupLimit": "Bir modülde en fazla {max} çoklu kayıt bağlantısı olabilir.",
+    "multiLookupSelf": "Yalnızca bir çoklu kayıt bağlantısı kendi modülünü gösterebilir.",
+    "linkedToItself": "Bir kayıt kendisine bağlanamaz.",
+    "linkedOtherWay": "Bu kayıtlar zaten ters yönde bağlı.",
+    "linkLimit": "En fazla {max} kayıt seçin."
   }
 }

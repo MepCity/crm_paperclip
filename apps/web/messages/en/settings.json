@@ -248,7 +248,8 @@
       "autonumber": "Auto Number",
       "formula": "Formula",
       "radio": "Radio",
-      "rollup": "Rollup Summary"
+      "rollup": "Rollup Summary",
+      "multiselectlookup": "Multi-Select Lookup"
     },
     "section": "Section",
     "required": "Required",
@@ -289,7 +290,8 @@
       "radioLimit": "A radio field can have at most {max} options.",
       "rollupModule": "Choose a related module.",
       "rollupField": "Choose the field to sum up.",
-      "rollupCriteria": "Complete the conditions."
+      "rollupCriteria": "Complete the conditions.",
+      "relatedLabel": "Enter the field label for the linked module."
     },
     "refresh": "Refresh",
     "editField": "Edit {field}",
@@ -373,7 +375,8 @@
     "rollupField": "Field to sum up",
     "rollupCriteria": "Only records that match",
     "rollupNested": "These conditions were made with the API and stay as they are.",
-    "rollupHelp": "Each user sees the result of the related records that they may see."
+    "rollupHelp": "Each user sees the result of the related records that they may see.",
+    "relatedLabel": "Field label in the linked module"
   },
   "layoutEditor": {
     "back": "Back to Layouts",

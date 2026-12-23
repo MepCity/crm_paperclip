@@ -58,13 +58,20 @@ export type WireField = {
     forecast_category?: { name: string };
     deal_category?: string;
   }[];
-  lookup?: { module: { api_name: string }; modules?: readonly { api_name: string }[] };
+  lookup?: {
+    module: { api_name: string };
+    modules?: readonly { api_name: string }[];
+    /** Multi-select lookups: the title of their list on the page of a linked record. */
+    related_label?: string;
+  };
 };
 export type WireModule = {
   api_name: string;
   singular_label: string;
   plural_label: string;
   business_card_fields: readonly { api_name: string }[];
+  /** Lists that multi-select lookups of other modules add to a record page. */
+  linked_lists?: readonly { module: string; field: string; label: string }[];
 };
 export type WireValidationRule = {
   id: string;

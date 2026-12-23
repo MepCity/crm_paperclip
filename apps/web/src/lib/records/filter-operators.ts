@@ -221,6 +221,7 @@ export const filterOperators = {
   textarea: typedText,
   autonumber: typedText,
   multiselectpicklist: multiChoice,
+  multiselectlookup: catalog.lookup as FilterOperatorDefinition,
 };
 export type FilterFieldType = keyof typeof filterOperators;
 

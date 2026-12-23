@@ -89,6 +89,7 @@ export const isKeptValue = (field: FieldDefinition, row: Pick<CriteriaRow, "valu
 export function comparatorsFor(field: FieldDefinition): readonly Comparator[] {
   if (field.dataType === "multiselectpicklist" && field.acceptsJsonArray)
     return ["equal", "not_equal", ...EMPTINESS];
+  if (field.dataType === "multiselectlookup") return ["equal", "not_equal", ...EMPTINESS];
   if (field.apiName === "Tag" || field.acceptsJsonArray) return [];
   if (field.dataType === "autonumber" || TEXT.includes(field.dataType))
     return [
@@ -192,7 +193,7 @@ function filled(field: FieldDefinition, value: CriteriaValue): boolean {
   if (isDayField(field)) return typeof value === "string" && isCalendarDate(value);
   if (field.dataType === "boolean") return typeof value === "boolean";
   if (field.dataType === "multiselectpicklist") return Array.isArray(value) && value.length > 0;
-  if (field.dataType === "lookup")
+  if (field.dataType === "lookup" || field.dataType === "multiselectlookup")
     return typeof value === "object" && value !== null && "id" in value;
   return typeof value === "string" && value.trim() !== "";
 }
