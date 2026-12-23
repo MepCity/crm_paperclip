@@ -18,7 +18,7 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 `id` identifies the message, never the queue job. `module` accepts `leads`,
 `contacts`, `accounts`, `deals`, `quotes`, or `invoices`. A message composed with `record` is linked
 to it at once if the sender may read the record. Marks and times are the owner's alone, and a
-message that is being sent or was sent answers 409. Both linking and unlinking require current record
+message that is being sent or was sent answers 400 (conflict). Both linking and unlinking require current record
 read access and message ownership; sharing also requires message ownership.
 There is no admin ownership bypass.
 

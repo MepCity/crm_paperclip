@@ -364,7 +364,9 @@ describe("mail write HTTP routes", () => {
     expect((await state.repository.read(actor.orgId)).outbox).toMatchObject([
       { status: "cancelled" },
     ]);
-    expect((await at("2098-01-01T00:00:00.000Z")).status).toBe(409);
+    const late = await at("2098-01-01T00:00:00.000Z");
+    expect(late.status).toBe(400);
+    expect(JSON.stringify(await late.json())).toContain("it cannot be changed");
   });
 
   it("rejects invalid sharing and link shapes", async () => {
