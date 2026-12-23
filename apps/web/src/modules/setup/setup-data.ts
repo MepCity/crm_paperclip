@@ -266,7 +266,7 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "circuits", disabled: true },
       { id: "functions", href: (slug) => `/crm/${slug}/settings/functions` },
       { id: "widgets", disabled: true },
-      { id: "data-model", disabled: true },
+      { id: "data-model", href: (slug) => `/crm/${slug}/settings/data-model` },
       { id: "ui-builder", disabled: true },
       { id: "queries", href: (slug) => `/crm/${slug}/settings/queries` },
       { id: "client-script", disabled: true },

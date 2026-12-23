@@ -76,6 +76,7 @@
     "./records/campaigns": "./src/records/campaigns.ts",
     "./records/summary-groups": "./src/records/summary-groups.ts",
     "./records/note-parents": "./src/records/fixture/notes/metadata.ts",
+    "./records/record-links": "./src/records/record-links.ts",
     "./records/note-html": "./src/records/note-html.ts",
     "./records/delete-cascade": "./src/records/delete-cascade.ts",
     "./records/access-policy": "./src/records/access-policy.ts",

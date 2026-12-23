@@ -14,6 +14,7 @@ import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import customActionsEn from "../../messages/en/customActions.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import dataAdminEn from "../../messages/en/dataAdmin.json" with { type: "json" };
+import dataModelEn from "../../messages/en/dataModel.json" with { type: "json" };
 import developerEn from "../../messages/en/developer.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
@@ -53,6 +54,7 @@ import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import customActionsTr from "../../messages/tr/customActions.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import dataAdminTr from "../../messages/tr/dataAdmin.json" with { type: "json" };
+import dataModelTr from "../../messages/tr/dataModel.json" with { type: "json" };
 import developerTr from "../../messages/tr/developer.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
@@ -85,6 +87,7 @@ export const english = {
   reports: reportsEn,
   settings: settingsEn,
   functions: functionsEn,
+  dataModel: dataModelEn,
   developer: developerEn,
   metadata: metadataEn,
   records: recordsEn,
@@ -126,6 +129,7 @@ export const turkish = {
   reports: reportsTr,
   settings: settingsTr,
   functions: functionsTr,
+  dataModel: dataModelTr,
   developer: developerTr,
   metadata: metadataTr,
   records: recordsTr,

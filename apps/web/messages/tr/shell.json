@@ -68,6 +68,7 @@
   "schedules": "Programlar",
   "functions": "İşlevler",
   "variables": "Değişkenler",
+  "data-model": "Veri Modeli",
   "queries": "Sorgular",
   "connections": "Bağlantılar",
   "api": "API'ler ve SDK'lar",

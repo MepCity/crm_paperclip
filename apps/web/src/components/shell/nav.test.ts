@@ -265,6 +265,7 @@ describe("settingsNav", () => {
       "google-extensions",
       "functions",
       "variables",
+      "data-model",
       "queries",
       "connections",
       "api",

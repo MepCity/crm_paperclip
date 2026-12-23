@@ -68,6 +68,7 @@
   "schedules": "Schedules",
   "functions": "Functions",
   "variables": "Variables",
+  "data-model": "Data Model",
   "queries": "Queries",
   "connections": "Connections",
   "api": "APIs & SDKs",
