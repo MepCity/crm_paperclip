@@ -117,6 +117,7 @@ export {
   type SubformFormat,
   type SubformRow,
   type SubformRowChange,
+  shownRows,
   subformColumns,
   subformRows,
 } from "./subform";

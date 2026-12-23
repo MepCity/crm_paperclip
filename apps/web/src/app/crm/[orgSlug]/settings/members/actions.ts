@@ -2,17 +2,20 @@
 
 import {
   changeMemberRole,
+  createAdminResetToken,
   createInvitation,
   listMembers,
   type OrgContext,
   type OrgRole,
   parseEnv,
+  passwordResetLink,
   removeMember,
   revokeInvitation,
 } from "@crm/core";
 import { isAppError } from "@crm/core/errors";
 import { revalidatePath } from "next/cache";
 import type { InvitationActionState } from "@/components/members/invitation-state";
+import type { ResetLinkState } from "@/components/members/reset-password-button";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
@@ -133,4 +136,24 @@ export async function revokeInvitationAction(
   }
   revalidateMembers(orgSlug);
   return { status: "success" };
+}
+
+/** The answer is the only place the link ever appears; the service writes the audit entry. */
+export async function createPasswordResetLinkAction(
+  orgSlug: string,
+  userId: string,
+): Promise<ResetLinkState> {
+  const org = await requireOrgContext(orgSlug);
+  try {
+    await requireActionPermission(org, { admin: "userManagement" });
+    const { token } = await createAdminResetToken(org, { userId });
+    return {
+      status: "success",
+      resetUrl: passwordResetLink(parseEnv(process.env).APP_URL, token),
+    };
+  } catch (error) {
+    const state = await actionErrorState(error);
+    if (state.status !== "error") throw new Error("Expected an error state");
+    return { status: "error", message: state.message };
+  }
 }

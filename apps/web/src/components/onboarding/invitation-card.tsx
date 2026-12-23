@@ -10,10 +10,7 @@ import { type ActionState, initialActionState } from "@/lib/action";
 type AcceptAction = (previous: ActionState, formData: FormData) => Promise<ActionState>;
 
 export type InvitationCardState =
-  | { kind: "invalid" }
-  | { kind: "expired" }
-  | { kind: "revoked" }
-  | { kind: "accepted" }
+  | { kind: "invalid" | "expired" | "revoked" | "accepted"; signedIn: boolean }
   | {
       kind: "signed-out";
       organizationName: string;
@@ -25,6 +22,7 @@ export type InvitationCardState =
   | { kind: "mismatch"; email: string };
 
 const CLOSED_COPY = {
+  invalid: "app.invite.invalid",
   expired: "app.invite.expired",
   revoked: "app.invite.revoked",
   accepted: "app.invite.accepted",
@@ -32,12 +30,22 @@ const CLOSED_COPY = {
 
 export function InvitationCard({ state }: { state: InvitationCardState }) {
   const t = useUiTranslations();
-  if (state.kind === "invalid") {
-    return <p className="text-sm text-text">{t("app.invite.invalid")}</p>;
-  }
-
-  if (state.kind === "expired" || state.kind === "revoked" || state.kind === "accepted") {
-    return <p className="text-sm text-text">{t(CLOSED_COPY[state.kind])}</p>;
+  if ("signedIn" in state) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-text">{t(CLOSED_COPY[state.kind])}</p>
+        {state.kind === "accepted" ? null : (
+          <p className="text-sm text-text-muted">{t("app.invite.askAgain")}</p>
+        )}
+        <div>
+          {state.signedIn ? (
+            <Link href="/">{t("app.invite.openCrm")}</Link>
+          ) : (
+            <Link href="/sign-in">{t("app.invite.signIn")}</Link>
+          )}
+        </div>
+      </div>
+    );
   }
 
   if (state.kind === "signed-out") {

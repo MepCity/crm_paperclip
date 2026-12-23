@@ -69,6 +69,13 @@ export interface BlueprintRunnerOptions {
   /** Records as the process sees them, whoever asks. */
   system(ctx: OrgContext): TransitionRecords;
   performer?(ctx: OrgContext): Promise<Performer>;
+  /** Names of the kiosks, and whether this member finished them on the record since a moment. */
+  kiosks?(
+    ctx: OrgContext,
+    ids: readonly string[],
+    record: { module: string; recordId: string },
+    since: string,
+  ): Promise<ReadonlyMap<string, { name: string; finished: boolean }>>;
   now?: () => Date;
 }
 
@@ -102,7 +109,8 @@ export type FormItem =
       /** The value comes from the draft and is not on the record yet. */
       drafted?: true;
     }
-  | Exclude<DuringItem, { kind: "field" }>;
+  | (Extract<DuringItem, { kind: "kiosk" }> & { name: string; finished: boolean })
+  | Exclude<DuringItem, { kind: "field" | "kiosk" }>;
 
 export interface OfferedTransition {
   id: string;
@@ -240,6 +248,7 @@ export class BlueprintRunner {
       ]),
     );
     const timeZone = ctx.timeZone ?? "UTC";
+    const kiosks = await this.kiosks(ctx, offered, { module, recordId }, membership.since);
     const form = (transition: BlueprintTransition): FormItem[] => {
       const draft = membership.drafts?.[transition.id];
       return transition.during.flatMap((item): FormItem[] => {
@@ -247,6 +256,10 @@ export class BlueprintRunner {
           return [
             { ...item, text: mergeFields(item.text, record.fields, timeZone, [...own.values()]) },
           ];
+        if (item.kind === "kiosk") {
+          const kiosk = kiosks.get(item.kiosk);
+          return [{ ...item, name: kiosk?.name ?? "", finished: kiosk?.finished ?? false }];
+        }
         if (item.kind !== "field") return [item];
         if (!fields.has(item.field)) return [];
         const { id, required } = item;
@@ -292,6 +305,33 @@ export class BlueprintRunner {
         };
       }),
     };
+  }
+
+  private async kiosks(
+    ctx: OrgContext,
+    transitions: readonly BlueprintTransition[],
+    record: { module: string; recordId: string },
+    since: string,
+  ): Promise<ReadonlyMap<string, { name: string; finished: boolean }>> {
+    const ids = transitions.flatMap(({ during }) =>
+      during.flatMap((item) => (item.kind === "kiosk" ? [item.kiosk] : [])),
+    );
+    if (!ids.length || !this.options.kiosks) return new Map();
+    return this.options.kiosks(ctx, [...new Set(ids)], record, since);
+  }
+
+  /** Whether a transition the member may take on this record now asks for the kiosk. */
+  async asksForKiosk(
+    ctx: OrgContext,
+    { module, recordId }: { module: string; recordId: string },
+    kioskId: string,
+  ): Promise<boolean> {
+    const standing = await this.standing(ctx, module, recordId);
+    return Boolean(
+      standing?.offered.some(({ during }) =>
+        during.some((item) => item.kind === "kiosk" && item.kiosk === kioskId),
+      ),
+    );
   }
 
   private labels(field: FieldDefinition | undefined) {
@@ -388,6 +428,7 @@ export class BlueprintRunner {
     const { process, performer } = standing;
     const { blueprint, membership } = process;
     const attachments = await this.attached(ctx, input, membership.since);
+    const kiosks = await this.kiosks(ctx, [transition], input, membership.since);
     const service = this.options.records(ctx, {
       access: this.raised(standing, module),
       transition: {
@@ -398,7 +439,12 @@ export class BlueprintRunner {
         transitionId: transition.id,
         from: input.from,
         allowed: ({ before }, record) => mayTake(performer, before.owners, ownerOf(record)),
-        submission: { note: input.note, ticked: input.ticked, attachments },
+        submission: {
+          note: input.note,
+          ticked: input.ticked,
+          attachments,
+          kiosks: [...kiosks].flatMap(([id, { finished }]) => (finished ? [id] : [])),
+        },
         event: {
           blueprintId: blueprint.id,
           blueprintName: blueprint.name,

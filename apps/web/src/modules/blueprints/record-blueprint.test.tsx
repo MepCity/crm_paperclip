@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { startKiosk } from "@/modules/kiosks/run-api";
 import { taskField } from "@/modules/tasks/test-metadata";
 import { render } from "@/test/render";
 import { BlueprintJobs } from "./blueprint-jobs";
@@ -27,6 +28,7 @@ vi.mock("@/lib/api/client/hooks", () => ({
     },
   }),
 }));
+vi.mock("@/modules/kiosks/run-api", () => ({ startKiosk: vi.fn() }));
 vi.mock("./run-api", () => ({
   fetchBlueprintStatus: vi.fn(),
   fetchBlueprintJobs: vi.fn(),
@@ -226,4 +228,29 @@ it("filters the waiting records and tells when one has moved on", async () => {
   vi.mocked(api.sendTransition).mockResolvedValue(null);
   await user.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(moved).toHaveBeenCalledOnce());
+});
+
+it("asks for a kiosk and goes on once it was finished", async () => {
+  vi.mocked(startKiosk).mockResolvedValue({
+    run: { status: "finished", test: false, page: null, links: [], log: [], failure: null },
+  } as never);
+  vi.mocked(api.sendTransition).mockResolvedValue(null);
+  const item = { kind: "kiosk", id: "k", kiosk: "k1", name: "Size", required: true } as const;
+  strip(status({ transitions: [transition({ form: [{ ...item, finished: false }] })] }));
+  await userEvent.click(screen.getByRole("button", { name: "Start" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Start" }));
+  await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+  expect(dialog.getByText(/kiosk/i, { selector: "[role=alert]" })).toBeTruthy();
+  expect(api.sendTransition).not.toHaveBeenCalled();
+  await userEvent.click(dialog.getByRole("button", { name: "Open Size" }));
+  expect(startKiosk).toHaveBeenCalledWith("org", {
+    from: { kind: "blueprint", kiosk: "k1" },
+    record: { module: "Tasks", recordId: "r1" },
+    fresh: false,
+  });
+  const run = within(await screen.findByRole("dialog", { name: "Size" }));
+  await userEvent.click(run.getByRole("button", { name: "Close" }));
+  expect(await dialog.findByText("Completed")).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.sendTransition).toHaveBeenCalledOnce());
 });

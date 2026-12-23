@@ -1,0 +1,78 @@
+{
+  "title": "Web Sekmeleri",
+  "intro": "Başka bir sitenin sayfasını CRM menüsünden açın. Her biri benzersiz adlı en fazla {max} sekme oluşturabilirsiniz.",
+  "new": "Yeni Sekme",
+  "count": "{count} / {max} sekme",
+  "full": "{max} sekme sınırına ulaşıldı. Yenisini eklemek için birini silin.",
+  "empty": "Henüz web sekmesi yok.",
+  "name": "Sekme Adı",
+  "link": "Bağlantı",
+  "source": "Kaynak",
+  "folder": "Menüdeki Yeri",
+  "access": "Kimler Açabilir",
+  "modified": "Son Değişiklik",
+  "actions": "İşlemler",
+  "editNamed": "{name} sekmesini düzenle",
+  "openNamed": "{name} sekmesini aç",
+  "deleteNamed": "{name} sekmesini sil",
+  "administratorOnly": "Yalnızca yöneticiler",
+  "unknownPerson": "Eski üye",
+  "deleteTitle": "Bu web sekmesi silinsin mi?",
+  "deleteText": "\"{name}\" herkesin menüsünden kalkar. Sitenin kendisi etkilenmez.",
+  "create": "Web Sekmesi Oluştur",
+  "edit": "Web Sekmesini Düzenle",
+  "sources": {
+    "link": "Bağlantı",
+    "widget": "Pencere Öğesi",
+    "component": "Bileşen"
+  },
+  "sourceNote": "Pencere öğeleri ve bileşenler henüz kullanılamıyor: bu CRM'de onları kuracak bir yer yok. Yalnızca bağlantılar çalışır.",
+  "linkHint": "Adres http:// veya https:// ile başlar. Bazı siteler başka bir sayfanın içinde gösterilmeye izin vermez; sekme o zaman siteyi yeni bir tarayıcı sekmesinde açmayı önerir.",
+  "parameters": "Parametreleri ekle",
+  "parametersHint": "Biri sekmeyi açtığında adrese değerler ekler. Herkes yalnızca kendi bilgilerini gönderir. Bu bilgileri site ve siteyi işleten kişiler okuyabilir.",
+  "parameterName": "{number}. parametrenin adı",
+  "parameterValue": "{number}. parametrenin değeri",
+  "customValue": "{number}. parametrenin sabit değeri",
+  "choose": "--Hiçbiri--",
+  "custom": "Sabit değer",
+  "customHint": "Sabit değeri sekmeyi açan herkes görebilir. Buraya parola veya anahtar yazmayın.",
+  "addParameter": "Parametre ekle",
+  "removeParameter": "{number}. parametreyi kaldır",
+  "preview": "Adres Önizlemesi",
+  "previewHint": "Kendi bilgilerinizle.",
+  "values": {
+    "user": {
+      "id": "Kullanıcı: Kimlik",
+      "name": "Kullanıcı: Ad",
+      "email": "Kullanıcı: E-posta",
+      "role": "Kullanıcı: Rol",
+      "profile": "Kullanıcı: Profil",
+      "timeZone": "Kullanıcı: Saat Dilimi"
+    },
+    "organization": {
+      "id": "Kuruluş: Kimlik",
+      "name": "Kuruluş: Ad",
+      "timeZone": "Kuruluş: Saat Dilimi"
+    }
+  },
+  "accessHint": "Yöneticiler her sekmeyi açar.",
+  "folders": {
+    "root": "Klasörlerin altında"
+  },
+  "problem": {
+    "name": "En fazla {max} karakterlik bir ad girin.",
+    "url": "http:// veya https:// ile başlayan, kullanıcı adı ya da parola içermeyen bir adres girin.",
+    "parameterName": "Parametre adı boş olamaz; boşluk, =, &, # ve ? içeremez.",
+    "parameterValue": "Her parametre için bir değer seçin.",
+    "parameterRepeated": "Her parametre adı yalnızca bir kez kullanılabilir."
+  },
+  "frame": "{name} (başka bir site)",
+  "openOutside": "Yeni tarayıcı sekmesinde aç",
+  "notOurs": "Bu sayfa {host} sitesine aittir. CRM verilerinize erişemez.",
+  "blank": "Sayfa boş kalırsa veya oturum açılamazsa yeni bir tarayıcı sekmesinde açın.",
+  "refusedTitle": "Bu site burada gösterilemiyor",
+  "refused": "{host}, başka bir sayfanın içinde gösterilmeye izin vermiyor. Yeni bir tarayıcı sekmesinde açabilirsiniz.",
+  "mixed": "Bu CRM güvenli bağlantıyla açılıyor, {host} ise http kullanıyor. Tarayıcılar böyle bir sayfayı burada göstermez. Yeni bir tarayıcı sekmesinde açabilirsiniz.",
+  "checking": "Siteye soruluyor…",
+  "openShort": "Aç"
+}

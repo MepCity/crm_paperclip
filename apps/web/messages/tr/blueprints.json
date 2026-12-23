@@ -73,7 +73,8 @@
     "common": "birden fazla durumdan başlaması için ortak geçiş yapın",
     "repeated": "alan iki kez isteniyor",
     "assignment_rule": "var olan bir atama kuralı seçin",
-    "attachment": "bu modül ek kabul etmez"
+    "attachment": "bu modül ek kabul etmez",
+    "kiosk": "açık olan ve modüle uyan bir kiosk seçin"
   },
   "copy": "Kopyala",
   "back": "Şemalara dön",
@@ -128,7 +129,8 @@
     "message": "Mesaj",
     "note": "Not",
     "attachment": "Dosya eki",
-    "checklist": "Kontrol listesi"
+    "checklist": "Kontrol listesi",
+    "kiosk": "Kiosk adımı"
   },
   "itemNumber": "{count}. öğe",
   "itemUp": "{count}. öğeyi yukarı taşı",
@@ -200,5 +202,7 @@
     "transitions": "Geçiş sayıları",
     "times": "Yapılma sayısı",
     "nothing": "Henüz gösterilecek bir şey yok"
-  }
+  },
+  "chooseKiosk": "Kiosk seçin",
+  "noKiosks": "Bu modül için açık bir kiosk yok."
 }

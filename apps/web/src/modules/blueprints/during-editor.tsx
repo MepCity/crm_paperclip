@@ -11,8 +11,14 @@ import { conditionDraft, newKey } from "@/modules/automation-rules/draft";
 import type { EditorChoices } from "@/modules/automation-rules/types";
 import type { DuringDraft } from "./draft";
 
-const KINDS = ["field", "message", "note", "attachment", "checklist"] as const;
+const KINDS = ["field", "message", "note", "attachment", "checklist", "kiosk"] as const;
 type Kind = (typeof KINDS)[number];
+/** A kiosk that is switched on; one with a module opens only on its records. */
+export interface KioskChoice {
+  id: string;
+  name: string;
+  module: string | null;
+}
 const MERGE_EXAMPLE = { example: "$" + "{Last_Name}" };
 
 function newItem(kind: Kind): DuringDraft {
@@ -24,6 +30,8 @@ function newItem(kind: Kind): DuringDraft {
       return { kind, id, text: "" };
     case "checklist":
       return { kind, id, title: "", required: true, options: [{ id: newKey(), label: "" }] };
+    case "kiosk":
+      return { kind, id, kiosk: "", required: true };
     default:
       return { kind, id, required: true };
   }
@@ -34,11 +42,13 @@ export function DuringEditor({
   choices,
   processField,
   items,
+  kiosks,
   onChange,
 }: {
   choices: EditorChoices;
   processField: string;
   items: readonly DuringDraft[];
+  kiosks: readonly KioskChoice[];
   onChange: (items: DuringDraft[]) => void;
 }) {
   const t = useUiTranslations();
@@ -209,6 +219,26 @@ export function DuringEditor({
             {required(item)}
           </>
         );
+      case "kiosk": {
+        const usable = kiosks.filter(({ module }) => !module || module === choices.module);
+        return (
+          <>
+            <Choice
+              label={t("blueprints.item.kiosk")}
+              value={usable.some(({ id }) => id === item.kiosk) ? item.kiosk : ""}
+              options={[
+                { id: "", label: t("blueprints.chooseKiosk") },
+                ...usable.map(({ id, name }) => ({ id, label: name })),
+              ]}
+              onChange={(kiosk) => replace({ ...item, kiosk })}
+            />
+            {!usable.length && (
+              <p className="text-sm text-text-muted">{t("blueprints.noKiosks")}</p>
+            )}
+            {required(item)}
+          </>
+        );
+      }
       default:
         return required(item);
     }

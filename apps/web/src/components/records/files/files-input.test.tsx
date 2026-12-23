@@ -40,10 +40,10 @@ function Input({ of, start = null }: { of: FieldDefinition; start?: FieldValue }
   current = value;
   return <FilesInput id="files" field={of} value={value} onChange={setValue} />;
 }
-const show = (children: React.ReactNode, recordId?: string) =>
+const show = (children: React.ReactNode, recordId?: string, draftId?: string) =>
   render(
     <ApiProvider orgSlug="acme" service={{} as ClientRecordService}>
-      <RecordFilesProvider module="Deals" recordId={recordId}>
+      <RecordFilesProvider module="Deals" recordId={recordId} draftId={draftId}>
         {children}
       </RecordFilesProvider>
     </ApiProvider>,
@@ -139,4 +139,27 @@ test("shows the pictures of a record, opens one large and downloads other files"
   await user.click(screen.getByRole("button", { name: "Download f1.pdf" }));
   await waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
   expect(fetched.mock.calls[1]?.[0]).toBe("/crm/v2.2/Deals/77/files/f1");
+});
+
+test("reads a file that only a draft holds from the draft", async () => {
+  const fetched = vi.fn(async (path: string) =>
+    path.includes("/drafts/") ? new Response("bytes") : new Response("{}", { status: 404 }),
+  );
+  vi.stubGlobal("fetch", fetched);
+  const user = userEvent.setup();
+  const input = <Input of={field("fileupload", 2)} start={[stored("f1")]} />;
+  const paths = () => fetched.mock.calls.map(([path]) => path);
+  show(input, undefined, "d1");
+  await user.click(screen.getByRole("button", { name: "Download f1.pdf" }));
+  await waitFor(() => expect(paths()).toEqual(["/crm/v2.2/wizards/drafts/d1/files/f1"]));
+  cleanup();
+  fetched.mockClear();
+  show(input, "77", "d1");
+  await user.click(screen.getByRole("button", { name: "Download f1.pdf" }));
+  await waitFor(() =>
+    expect(paths()).toEqual([
+      "/crm/v2.2/Deals/77/files/f1",
+      "/crm/v2.2/wizards/drafts/d1/files/f1",
+    ]),
+  );
 });

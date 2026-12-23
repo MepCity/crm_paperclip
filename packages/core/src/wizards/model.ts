@@ -5,6 +5,7 @@ import {
   criteriaSchema,
   fieldUpdateValueSchema,
 } from "../automation/model";
+import { isMadeModule, type MadeModuleName } from "../records/made-modules";
 
 /**
  * A wizard splits the long form of a module into screens joined by buttons. Its definition says
@@ -26,9 +27,10 @@ export const WIZARD_LIMITS = {
 export const WIZARD_MODULES = AUTOMATION_MODULES.filter(
   (module) => !["Tasks", "Events", "Calls"].includes(module),
 );
-export type WizardModule = (typeof WIZARD_MODULES)[number];
+export type WizardModule = (typeof WIZARD_MODULES)[number] | MadeModuleName;
+/** Whether a module can have wizards; that the organization has it, its record service says. */
 export const isWizardModule = (module: string): module is WizardModule =>
-  (WIZARD_MODULES as readonly string[]).includes(module);
+  (WIZARD_MODULES as readonly string[]).includes(module) || isMadeModule(module);
 
 const id = z.string().min(1).max(64);
 const fieldName = z.string().min(1).max(100);
@@ -36,6 +38,27 @@ const title = (max: number) => z.string().trim().max(max);
 const place = z.number().finite().min(0).max(20_000);
 const ids = z.array(id).max(200);
 const names = z.array(fieldName).max(200);
+
+/** A condition can also ask for a linked record, or for the person who fills the wizard in. */
+const conditionRow = criteriaSchema.shape.rows.element;
+const conditionSchema = criteriaSchema.extend({
+  rows: z
+    .array(
+      conditionRow.extend({
+        value: z.union([
+          conditionRow.shape.value,
+          z.strictObject({
+            id: z.string().min(1).max(64),
+            module: z.string().min(1).max(100),
+            name: z.string().max(1000).optional(),
+          }),
+          z.strictObject({ token: z.literal("CURRENTUSER") }),
+        ]),
+      }),
+    )
+    .min(1)
+    .max(25),
+});
 
 const itemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("field"), id, field: fieldName }),
@@ -64,7 +87,7 @@ const buttonSchema = z.strictObject({
     profiles: ids,
     mode: z.enum(["show", "hide", "disable"]),
     /** When the button is hidden or disabled. */
-    criteria: criteriaSchema.nullable(),
+    criteria: conditionSchema.nullable(),
   }),
   style: z.strictObject({
     shape: z.enum(["normal", "curved", "round"]),
@@ -77,7 +100,7 @@ const buttonSchema = z.strictObject({
 const ruleSchema = z.strictObject({
   id,
   on: z.enum(["create_or_edit", "create", "edit"]),
-  criteria: criteriaSchema,
+  criteria: conditionSchema,
   /** Hidden unless a rule that names them is met. */
   showFields: names,
   showSections: ids,

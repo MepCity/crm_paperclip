@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { titleMetadata } from "@/lib/page-language";
 import { loadWizardChoices } from "@/modules/wizards/load";
 import { WizardBuilder } from "@/modules/wizards/wizard-builder";
@@ -31,13 +32,15 @@ export default async function WizardPage({
   return (
     <>
       <PageTitle title={t("shell.settings")} />
-      <WizardBuilder
-        key={wizard.id}
-        orgSlug={orgSlug}
-        wizard={wizard}
-        draft={{ name, module, layoutId, profiles, definition }}
-        choices={choices}
-      />
+      <ApiProvider orgSlug={orgSlug}>
+        <WizardBuilder
+          key={wizard.id}
+          orgSlug={orgSlug}
+          wizard={wizard}
+          draft={{ name, module, layoutId, profiles, definition }}
+          choices={choices}
+        />
+      </ApiProvider>
     </>
   );
 }
