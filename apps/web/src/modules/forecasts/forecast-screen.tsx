@@ -73,7 +73,14 @@ export function ForecastScreen({
   const unsaved = useUnsavedChanges(editing && touched);
   const editable =
     !closed && !forecast.locked && [...forecastNodes(tree)].some((node) => node.editable);
-  const own = [...forecastNodes(tree)].find((node) => node.own);
+  const proposing = model === "bottom_up" && !closed;
+  // One row, or one in every territory the person is in.
+  const parents = proposing
+    ? [...forecastNodes(tree)].flatMap((parent) =>
+        parent.children.flatMap((node) => (node.own && !node.editable ? [{ node, parent }] : [])),
+      )
+    : [];
+  const own = proposing && tree.own && !tree.editable ? [{ node: tree, parent: null }] : parents;
   const list = moduleTabPath(orgSlug, "Forecasts");
   const path = `${list}/${id}`;
   const title = labels.title(forecast);
@@ -188,17 +195,22 @@ export function ForecastScreen({
             </div>
           ))}
         </dl>
-        {own && !own.editable && model === "bottom_up" && !closed && (
+        {own.map(({ node, parent }) => (
           <Proposal
             // A new answer of the superior starts from what is stored.
-            key={JSON.stringify(own.target)}
-            node={own}
+            key={node.id + JSON.stringify(node.target)}
+            node={node}
+            territory={
+              own.length > 1 && parent && forecast.hierarchy === "territories"
+                ? labels.node(parent)
+                : null
+            }
             locked={forecast.locked}
             labels={labels}
             forecast={forecast}
             propose={actions.propose}
           />
-        )}
+        ))}
         <form
           className="rounded-lg border border-border bg-surface"
           onSubmit={(event) => {
@@ -208,6 +220,7 @@ export function ForecastScreen({
         >
           <HierarchyTable
             root={root}
+            hierarchy={forecast.hierarchy}
             measure={measure}
             currency={currency}
             categories={categories}
@@ -340,12 +353,15 @@ function Decision({
 
 function Proposal({
   node,
+  territory,
   forecast,
   locked,
   labels,
   propose,
 }: {
   node: ForecastNode;
+  /** Named where the person has more than one target. */
+  territory: string | null;
   forecast: Forecast;
   locked: boolean;
   labels: ForecastLabels;
@@ -359,11 +375,15 @@ function Proposal({
       className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (typeof value === "number") void run(() => propose(forecast.id, value));
+        if (typeof value === "number") void run(() => propose(forecast.id, value, node.id));
       }}
     >
       <DecimalField
-        label={t("forecasts.propose")}
+        label={
+          territory === null
+            ? t("forecasts.propose")
+            : t("forecasts.proposeFor", { name: territory })
+        }
         value={value}
         minValue={0}
         maxValue={MAX_TARGET}
@@ -514,7 +534,7 @@ function csv(root: ForecastNode, forecast: Forecast, labels: ForecastLabels): st
   const open = openCategories(forecast.categories);
   return serializeCsv(
     [
-      t("forecasts.row"),
+      t(forecast.hierarchy === "territories" ? "forecasts.territoryRow" : "forecasts.row"),
       t("forecasts.target"),
       t("forecasts.achieved"),
       t("forecasts.gap"),

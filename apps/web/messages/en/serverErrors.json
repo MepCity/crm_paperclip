@@ -307,6 +307,7 @@
     "forecastLimit": "At most {max} forecasts can be open.",
     "forecastClosed": "The period is over, so this forecast cannot be changed.",
     "forecastLocked": "The targets of this forecast are locked.",
+    "forecastTerritories": "Switch territory management on and add a territory first.",
     "forecastProposal": "The proposal has changed in the meantime.",
     "addressScheme": "The address must start with http://, https://, mailto: or tel:.",
     "addressHost": "A field may not complete the name of the website. Write the website out, or use one field for all of it.",

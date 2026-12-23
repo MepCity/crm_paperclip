@@ -24,6 +24,7 @@
   "hierarchy": "Hierarchy based on",
   "roles": "Roles",
   "territory": "Territory",
+  "noTerritories": "Territory management is off or has no territories yet.",
   "enable": "Enable forecast types",
   "measure": {
     "revenue": "Deal Revenue",
@@ -81,6 +82,8 @@
   "company": "Company",
   "former": "Former members",
   "scope": "My hierarchy",
+  "others": "People outside the territory",
+  "unassigned": "Without a territory",
   "state": {
     "upcoming": "Upcoming",
     "active": "Active",
@@ -95,6 +98,7 @@
   "gapPercent": "Gap %",
   "open": "Open Deals",
   "row": "Role or user",
+  "territoryRow": "Territory or user",
   "count": "{count, plural, one {# deal} other {# deals}}",
   "mismatch": "The targets below add up to {split}, not to {target}.",
   "mismatchTitle": "Targets do not match",
@@ -108,6 +112,7 @@
   "unlock": "Unlock Targets",
   "exportCsv": "Export CSV",
   "propose": "My Target",
+  "proposeFor": "My target in {name}",
   "submit": "Submit",
   "proposed": "Proposed: {value}",
   "status": {

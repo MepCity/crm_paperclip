@@ -307,6 +307,7 @@
     "forecastLimit": "En fazla {max} öngörü açık olabilir.",
     "forecastClosed": "Dönem bittiği için bu öngörü değiştirilemez.",
     "forecastLocked": "Bu öngörünün hedefleri kilitli.",
+    "forecastTerritories": "Önce bölge yönetimini açıp bir bölge ekleyin.",
     "forecastProposal": "Öneri bu arada değişti.",
     "addressScheme": "Adres http://, https://, mailto: ya da tel: ile başlamalıdır.",
     "addressHost": "Bir alan web sitesinin adını tamamlayamaz. Siteyi tam yazın ya da tamamı için tek alan kullanın.",

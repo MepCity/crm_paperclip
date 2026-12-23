@@ -194,7 +194,7 @@ function resolveSubject(
 }
 
 /**
- * What territories give the viewer (ADR 0038): everybody in one its permission, its manager at
+ * What territories give the viewer (ADR 0040): everybody in one its permission, its manager at
  * least read and write, and the people of the territories above it read. The manager above runs a
  * territory without one.
  */

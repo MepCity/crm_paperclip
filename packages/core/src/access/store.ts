@@ -69,13 +69,13 @@ export class SnapshotCache {
 
 export const snapshotCache = new SnapshotCache();
 
-/** The territories of an organization that uses them (ADR 0038), from its record store. */
+/** The territories of an organization that uses them (ADR 0040), from its record store. */
 export async function loadTerritories(
   tx: Transaction,
   orgId: string,
-): Promise<AccessTerritoryRow[]> {
+): Promise<(AccessTerritoryRow & { name: string })[]> {
   const result = await tx.execute(
-    sql`SELECT t.entry_key AS id, t.data->>'parentId' AS parent_id,
+    sql`SELECT t.entry_key AS id, t.data->>'name' AS name, t.data->>'parentId' AS parent_id,
           t.data->>'managerId' AS manager_id, t.data->'memberIds' AS member_ids,
           t.data->>'permission' AS permission
         FROM record_store_entries t
@@ -86,6 +86,7 @@ export async function loadTerritories(
   );
   return (result as unknown as { rows: Record<string, unknown>[] }).rows.map((row) => ({
     id: String(row.id),
+    name: String(row.name),
     parentId: row.parent_id === null ? null : String(row.parent_id),
     managerId: row.manager_id === null ? null : String(row.manager_id),
     memberIds: (row.member_ids as string[] | null) ?? [],

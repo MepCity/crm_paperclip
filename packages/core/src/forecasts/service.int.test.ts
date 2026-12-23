@@ -18,7 +18,17 @@ import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import type { ForecastInput, ForecastSettingsInput } from "./model";
 import { createForecastService, type ForecastSource } from "./service";
-import { COMPANY_NODE, FORMER_NODE, findNode, forecastNodes, userNode } from "./tree";
+import {
+  COMPANY_NODE,
+  FORMER_NODE,
+  findNode,
+  forecastNodes,
+  memberOf,
+  othersNode,
+  roleNode,
+  UNASSIGNED_NODE,
+  userNode,
+} from "./tree";
 
 const SETTINGS: ForecastSettingsInput = {
   model: "top_down",
@@ -479,4 +489,94 @@ it("moves stage categories kept by an earlier version to the stages, once", asyn
   expect(await category()).toBe("committed");
   // The stage is the only place from now on.
   expect((await service.overview(admin)).settings?.stages).toEqual({});
+});
+
+it("forecasts by territory: rows, what managers and members see, and the end of it", async () => {
+  const { admin, boss, one, two, add, clock, service, figures } = await setup();
+  const byTerritory = { ...SETTINGS, model: "bottom_up", hierarchy: "territories" } as const;
+  await expect(service.saveSettings(admin, byTerritory)).rejects.toMatchObject({
+    fieldErrors: { hierarchy: [expect.any(String)] },
+  });
+  const [world, north, south] = [randomUUID(), randomUUID(), randomUUID()];
+  const store = (kind: string, key: string, data: unknown) =>
+    withOrg(admin, (tx) =>
+      tx.execute(sql`INSERT INTO record_store_entries
+          (organization_id, kind, module, entry_key, data, created_revision, created_ordinal)
+        VALUES (${admin.orgId}, ${kind}, '', ${key}, ${JSON.stringify(data)}::jsonb, 1, 1)
+        ON CONFLICT (organization_id, kind, module, entry_key) DO UPDATE SET data = excluded.data`),
+    );
+  await withOrg(admin, (tx) =>
+    tx.execute(sql`INSERT INTO record_store_heads (organization_id, revision) VALUES (${admin.orgId}, 1)
+      ON CONFLICT DO NOTHING`),
+  );
+  const territory = (id: string, name: string, over: object) =>
+    store("territory", id, {
+      ...{ id, name, parentId: null, managerId: null, memberIds: [], permission: "read" },
+      ...over,
+    });
+  await store("territory_settings", "settings", { active: true });
+  await territory(world, "World", {});
+  await territory(north, "North", {
+    ...{ parentId: world, managerId: boss.userId, memberIds: [one.userId] },
+  });
+  await territory(south, "South", { parentId: world, memberIds: [one.userId, two.userId] });
+  await service.saveSettings(admin, byTerritory);
+  const at = (id: string) => ({ Territories: [id] });
+  add(one.userId, 10, at(north));
+  add(one.userId, 20, at(south));
+  add(two.userId, 40, at(north));
+  add(two.userId, 80);
+  const id = await service.create(admin, MAY);
+  const closed = async (ctx: OrgContext, node: string) =>
+    findNode(await figures(ctx, id), node)?.figures.closed?.value;
+  expect(await closed(admin, COMPANY_NODE)).toBe(150);
+  expect(await closed(admin, roleNode(world))).toBe(70);
+  expect(await closed(admin, roleNode(north))).toBe(50);
+  expect(await closed(admin, userNode(memberOf(one.userId, north)))).toBe(10);
+  expect(await closed(admin, othersNode(north))).toBe(40);
+  expect(await closed(admin, UNASSIGNED_NODE)).toBe(80);
+
+  // The manager sees the branch and nothing beside it; members their own rows.
+  const branch = await figures(boss, id);
+  expect(branch.id).toBe(roleNode(north));
+  expect(branch.editable).toBe(false);
+  expect([...forecastNodes(await figures(one, id))].map((node) => node.id).slice(1)).toEqual([
+    userNode(memberOf(one.userId, north)),
+    userNode(memberOf(one.userId, south)),
+  ]);
+  const page = { page: 1, pageSize: 10 };
+  expect((await service.deals(boss, id, { node: roleNode(north), ...page })).count).toBe(2);
+  await expect(service.deals(boss, id, { node: roleNode(south), ...page })).rejects.toMatchObject({
+    code: "not_found",
+  });
+  await expect(service.deals(one, id, { node: roleNode(north), ...page })).rejects.toMatchObject({
+    code: "not_found",
+  });
+  await expect(service.create(boss, { ...MAY, name: "Other" })).rejects.toMatchObject({
+    code: "permission_denied",
+  });
+
+  // A target in one territory, answered by its manager only.
+  const mine = userNode(memberOf(one.userId, north));
+  await service.proposeTarget(one, id, 500, mine);
+  await expect(
+    service.proposeTarget(one, id, 5, userNode(memberOf(two.userId, south))),
+  ).rejects.toMatchObject({ code: "permission_denied" });
+  const answer = { node: mine, approve: true, proposed: 500 };
+  await expect(service.decideTarget(two, id, answer)).rejects.toMatchObject({
+    code: "permission_denied",
+  });
+  await service.decideTarget(boss, id, answer);
+  expect((await figures(boss, id)).target.amount).toBe(500);
+
+  // A closed period keeps its rows, also when somebody has left the territory.
+  clock.now = new Date("2026-06-02T09:00:00Z");
+  await service.freezeDue(admin);
+  await territory(north, "North", { parentId: world, managerId: boss.userId });
+  expect(await closed(admin, mine)).toBe(10);
+
+  await store("territory_settings", "settings", { active: false });
+  expect((await service.overview(admin)).forecasts).toEqual([]);
+  await service.endTerritories(admin);
+  expect((await service.overview(admin)).settings?.hierarchy).toBe("roles");
 });

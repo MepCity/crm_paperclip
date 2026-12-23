@@ -103,7 +103,7 @@ export type AccessSnapshot = {
   groupIds?: ReadonlySet<string>;
   /** Whether other roles report to the viewer's role, held by somebody or not. */
   managesRoles?: boolean;
-  /** Territory id -> level on the records in it (ADR 0038); without an entry it gives nothing. */
+  /** Territory id -> level on the records in it (ADR 0040); without an entry it gives nothing. */
   territoryLevels?: ReadonlyMap<string, AccessLevel>;
   /** Territories whose records the viewer may put in and take out by hand. */
   managedTerritoryIds?: ReadonlySet<string>;

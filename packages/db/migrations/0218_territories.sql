@@ -1,4 +1,4 @@
--- Territories live in the record store beside the records they are assigned to (ADR 0038). They
+-- Territories live in the record store beside the records they are assigned to (ADR 0040). They
 -- decide who may see a record, so every change of them raises the organization's access version in
 -- the same transaction: no snapshot built before the change is used after it.
 CREATE FUNCTION public.raise_access_version_for_territories() RETURNS trigger

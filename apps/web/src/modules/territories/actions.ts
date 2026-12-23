@@ -12,6 +12,7 @@ import { pageTranslations } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { territories } from "@/lib/territories";
 import { noteSettings } from "@/server/audit-log/record";
+import { forecasts } from "@/server/forecasts/service";
 
 export type SaveResult =
   | Exclude<ActionState, { status: "success" }>
@@ -59,6 +60,8 @@ export async function switchTerritories(orgSlug: string, active: boolean): Promi
   await requireActionPermission(ctx, { admin: "userManagement" });
   return change(ctx, active === true ? "activated" : "deactivated", async (service) => {
     await service.activate(active === true);
+    // The structure stays; forecasts made by it end with it.
+    if (active !== true) await forecasts().endTerritories(ctx);
     return null;
   });
 }
