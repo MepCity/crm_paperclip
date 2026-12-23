@@ -56,6 +56,5 @@ export type * from "./tags";
 export type { TaxDefinition } from "./tax";
 export { findTax, newOrganisationTaxes, organisationTaxes, taxLabel } from "./tax";
 export type { RuleOccasion, ValidationRule } from "./validation-rules";
-export { RULE_OCCASIONS } from "./validation-rules";
 export { coordinateRange } from "./value-rules";
 export type * from "./write-observer";
