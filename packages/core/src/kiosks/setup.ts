@@ -356,19 +356,26 @@ export class KioskSetup {
 
   /**
    * For custom buttons: notes that the button `buttonId` opens the kiosk, so the kiosk cannot be
-   * switched off or deleted under it. Who sees the button is the button's own business.
+   * switched off or deleted under it. Who sees the button is the button's own business. One that
+   * stands `onRecords` takes over from a place the kiosk itself had there.
    */
   async placeButton(
     ctx: OrgContext,
     id: string,
-    button: { id: string; title: string },
+    button: { id: string; title: string; onRecords?: boolean },
   ): Promise<KioskPlace> {
     const kiosk = await this.get(ctx, id);
-    return this.addPlace(ctx, kiosk, {
-      kind: "button",
-      target: button.id,
-      title: button.title,
-      profileIds: [],
+    return withOrg(ctx, async (tx) => {
+      const place = await this.addPlace(ctx, kiosk, {
+        kind: "button",
+        target: button.id,
+        title: button.title,
+        profileIds: [],
+      });
+      if (button.onRecords)
+        await tx.execute(sql`DELETE FROM kiosk_places WHERE organization_id = ${ctx.orgId}
+          AND kiosk_id = ${id} AND kind = 'record'`);
+      return place;
     });
   }
 

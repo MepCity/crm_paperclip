@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_BUTTON_NAME } from "@crm/core/custom-actions/limits";
 import type { Kiosk, KioskPlace } from "@crm/core/kiosks/model";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,9 @@ export function PlacesPanel({
   const [places, setPlaces] = useState(first);
   const kind = kiosk.module ? "record" : "home";
   const place = places.find((item) => item.kind === kind);
-  const [title, setTitle] = useState(place?.title ?? kiosk.name);
+  // On a record page it is a custom button, whose name is shorter.
+  const longest = kiosk.module ? MAX_BUTTON_NAME : 100;
+  const [title, setTitle] = useState(place?.title ?? kiosk.name.slice(0, longest));
   const [profileIds, setProfileIds] = useState<readonly string[]>(
     place?.profileIds ?? profiles.map(({ id }) => id),
   );
@@ -59,7 +62,7 @@ export function PlacesPanel({
           <Labeled label={t("kiosks.placeTitle")}>
             <input
               className={controlClass}
-              maxLength={100}
+              maxLength={longest}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />

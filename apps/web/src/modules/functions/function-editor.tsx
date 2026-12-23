@@ -28,6 +28,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { Named } from "@/modules/automation-rules/types";
+import { buttonsPath } from "@/modules/custom-actions/buttons-screen";
 import {
   loadFunctionRuns,
   loadFunctionVersion,
@@ -337,13 +338,17 @@ export function FunctionEditor({
             <h3 className="text-lg font-semibold text-text">{t("functions.uses")}</h3>
             {uses.length ? (
               <ul className="space-y-1">
-                {uses.map(({ kind, id, name }) => (
+                {uses.map(({ kind, id, name, module }) => (
                   <li key={`${kind}:${id}`}>
                     <span className="text-text-muted">
-                      {t(`functions.sources.${kind === "schedule" ? "schedule" : "automation"}`)}:{" "}
+                      {t(`functions.sources.${kind === "workflow" ? "automation" : kind}`)}:{" "}
                     </span>
                     <Link
-                      href={`${settings}/${kind === "schedule" ? "schedules" : "workflow-rules"}/${id}`}
+                      href={
+                        kind === "button"
+                          ? `${buttonsPath(orgSlug, module ?? "")}/${id}`
+                          : `${settings}/${kind === "schedule" ? "schedules" : "workflow-rules"}/${id}`
+                      }
                     >
                       {name}
                     </Link>

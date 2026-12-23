@@ -483,7 +483,7 @@
     "functionNotFound": "Function not found.",
     "functionRunNotFound": "Run not found.",
     "functionSyntax": "Line {line}: {message}",
-    "functionInUse": "A schedule or a workflow rule runs this function. Remove it there first.",
+    "functionInUse": "A schedule, a workflow rule or a button runs this function. Remove it there first.",
     "functionsBusy": "Other functions are running right now. Try again shortly.",
     "functionChanged": "Somebody else changed this in the meantime. Reload the page.",
     "scheduleNotFound": "Schedule not found.",
@@ -552,6 +552,12 @@
     "passwordResetOwner": "Nobody else can reset the password of the organization owner.",
     "passwordResetHigher": "This person has more rights than you.",
     "passwordResetElsewhere": "This account is also used outside this organization, so its password cannot be reset from here.",
-    "passwordResetTooMany": "Too many reset links were created. Try again in an hour."
+    "passwordResetTooMany": "Too many reset links were created. Try again in an hour.",
+    "buttonKiosk": "This kiosk is switched off or does not exist any more.",
+    "buttonKioskModule": "This kiosk works on records of another module.",
+    "buttonKioskPlace": "This kiosk works on one record, so its button cannot stand here.",
+    "buttonFunctionAdmin": "Only administrators can choose what function a button runs.",
+    "buttonFunction": "This function does not exist any more.",
+    "buttonFunctionArguments": "A value does not fit the function. Check where its arguments come from."
   }
 }

@@ -483,7 +483,7 @@
     "functionNotFound": "İşlev bulunamadı.",
     "functionRunNotFound": "Çalıştırma bulunamadı.",
     "functionSyntax": "Satır {line}: {message}",
-    "functionInUse": "Bir program veya iş akışı kuralı bu işlevi çalıştırıyor. Önce oradan kaldırın.",
+    "functionInUse": "Bir program, iş akışı kuralı veya düğme bu işlevi çalıştırıyor. Önce oradan kaldırın.",
     "functionsBusy": "Şu anda başka işlevler çalışıyor. Biraz sonra yeniden deneyin.",
     "functionChanged": "Bu sırada başka biri bunu değiştirdi. Sayfayı yenileyin.",
     "scheduleNotFound": "Program bulunamadı.",
@@ -552,6 +552,12 @@
     "passwordResetOwner": "Kuruluş sahibinin parolasını başka kimse sıfırlayamaz.",
     "passwordResetHigher": "Bu kişinin yetkileri sizinkilerden fazla.",
     "passwordResetElsewhere": "Bu hesap bu kuruluşun dışında da kullanıldığı için parolası buradan sıfırlanamaz.",
-    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin."
+    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin.",
+    "buttonKiosk": "Bu kiosk kapalı veya artık yok.",
+    "buttonKioskModule": "Bu kiosk başka bir modülün kayıtlarıyla çalışır.",
+    "buttonKioskPlace": "Bu kiosk tek bir kayıtla çalışır, bu yüzden düğmesi burada duramaz.",
+    "buttonFunctionAdmin": "Bir düğmenin hangi işlevi çalıştıracağını yalnızca yöneticiler seçebilir.",
+    "buttonFunction": "Bu işlev artık yok.",
+    "buttonFunctionArguments": "Bir değer işleve uymuyor. Bağımsız değişkenlerin nereden geldiğini denetleyin."
   }
 }

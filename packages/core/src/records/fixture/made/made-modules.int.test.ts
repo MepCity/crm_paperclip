@@ -242,6 +242,13 @@ describe("made modules in the database", () => {
           encoding, place, profile_ids, created_by, updated_by) VALUES (${ctx.orgId}, ${module},
           'Button', 'url', 'https://example.com', 'UTF-8', 'row', ARRAY[${ctx.userId}]::uuid[],
           ${ctx.userId}, ${ctx.userId})`);
+        await tx.execute(sql`WITH kiosk AS (
+            INSERT INTO kiosks (organization_id, name, name_key, api_name, created_by, updated_by)
+            VALUES (${ctx.orgId}, ${module}, ${module}, ${module}, 'x', 'x') RETURNING id)
+          INSERT INTO kiosk_places (organization_id, kiosk_id, kind, target, title, created_by)
+          SELECT ${ctx.orgId}, kiosk.id, 'button', b.id::text, ${module}, 'x'
+          FROM kiosk, custom_buttons b
+          WHERE b.organization_id = ${ctx.orgId} AND b.module = ${module}`);
       }
       for (const module of [name, other.apiName])
         await tx.execute(sql`INSERT INTO wizards (organization_id, module, name, layout_id,
@@ -283,6 +290,8 @@ describe("made modules in the database", () => {
           WHERE organization_id = ${ctx.orgId}) AS links,
         (SELECT json_agg(module) FROM custom_buttons
           WHERE organization_id = ${ctx.orgId}) AS buttons,
+        (SELECT json_agg(title) FROM kiosk_places
+          WHERE organization_id = ${ctx.orgId}) AS places,
         (SELECT json_agg(module) FROM wizards
           WHERE organization_id = ${ctx.orgId}) AS wizards,
         (SELECT json_agg(module) FROM report_definitions
@@ -295,6 +304,7 @@ describe("made modules in the database", () => {
       rules: [other.apiName],
       links: [other.apiName],
       buttons: [other.apiName],
+      places: [other.apiName],
       wizards: [other.apiName],
       reports: [other.apiName],
       parts: [{ id: "b" }],

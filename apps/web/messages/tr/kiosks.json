@@ -229,7 +229,7 @@
     "round": "tur"
   },
   "places": "Açıldığı Yer",
-  "recordPlace": "Bu kiosk, modülünün kayıt sayfasından açılır.",
+  "recordPlace": "Bu kiosk, modülünün kayıt sayfasından özel bir düğme olarak açılır. Modül ayarlarındaki Düğmeler bölümünde görünen düğmeyle aynıdır.",
   "homePlace": "Bu kiosk ana sayfadan açılır.",
   "otherPlaces": "Bir Blueprint geçişi de bunu isteyebilir; orada, Sırasında adımında seçin.",
   "placeTitle": "Oradaki başlık",

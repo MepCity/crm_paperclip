@@ -1,7 +1,12 @@
 "use client";
 
 import type { ButtonPlace, CustomButton, CustomButtonInput } from "@crm/core/custom-actions";
-import { LAYOUT_PLACES, MAX_BUTTON_RECORDS } from "@crm/core/custom-actions/limits";
+import {
+  LAYOUT_PLACES,
+  MAX_BUTTON_NAME,
+  MAX_BUTTON_RECORDS,
+  RECORD_PLACES,
+} from "@crm/core/custom-actions/limits";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
@@ -17,6 +22,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { ModuleFrame } from "@/modules/settings-modules/module-frame";
 import { AddressField } from "./address-field";
+import { ButtonFunction, fittingArguments } from "./button-function";
 import { buttonsPath } from "./buttons-screen";
 import { EncodingChoice, Labelled, livingProfiles, ProfileChoice } from "./form-parts";
 import type { ButtonSettingsData, SaveButton } from "./port";
@@ -25,7 +31,12 @@ import { useActionForm } from "./use-action-form";
 
 const ACTIONS = ["function", "widget", "url", "webTab", "clientScript", "kiosk", "prompt"] as const;
 /** The others exist in the list only: nothing here can start them from a button. */
-const WORKING: readonly string[] = ["url", "webTab"] satisfies CustomButtonInput["action"][];
+const WORKING: readonly string[] = [
+  "url",
+  "webTab",
+  "function",
+  "kiosk",
+] satisfies CustomButtonInput["action"][];
 const PAGES = ["record", "list", "related", "wizard"] as const;
 type Page = (typeof PAGES)[number];
 /** Places of a page to choose from; a related list has only one. */
@@ -67,6 +78,12 @@ export function ButtonForm({
     webTabId: data.webTabs.some(({ id }) => id === button?.webTabId)
       ? (button?.webTabId ?? null)
       : null,
+    functionId:
+      !data.functions || data.functions.some(({ id }) => id === button?.functionId)
+        ? (button?.functionId ?? null)
+        : null,
+    functionArguments: button?.functionArguments ?? [],
+    kioskId: button?.kioskId ?? null,
     encoding: button?.encoding ?? "UTF-8",
     layoutIds: (button?.layoutIds ?? []).filter((id) => data.layouts.some((l) => l.id === id)),
     relatedList: button?.relatedList ?? null,
@@ -76,11 +93,21 @@ export function ButtonForm({
   const [changed] = useChanged({ action, page, place, input });
   const unsaved = useUnsavedChanges(changed);
   const onLayout = place !== null && LAYOUT_PLACES.includes(place);
+  // A kiosk with a module opens on one of its records.
+  const kiosks = data.kiosks.filter(
+    (kiosk) => !kiosk.module || (place !== null && RECORD_PLACES.includes(place)),
+  );
+  const target = {
+    url: input.url.trim(),
+    webTab: input.webTabId,
+    function: input.functionId,
+    kiosk: kiosks.some(({ id }) => id === input.kioskId),
+  };
   const complete = Boolean(
     action &&
       place &&
       input.name.trim() &&
-      (action === "webTab" ? input.webTabId : input.url.trim()) &&
+      target[action] &&
       input.profileIds.length &&
       (!onLayout || input.layoutIds.length) &&
       (place !== "related" || input.relatedList),
@@ -94,8 +121,10 @@ export function ButtonForm({
         onSubmit={async (event) => {
           event.preventDefault();
           if (!complete || !action || !place) return;
+          const functionArguments = fittingArguments(input, place, data.functions);
           const stored = button && { id: button.id, revision: button.revision };
-          if (!(await form.run(() => save(stored, { ...input, action, place })))) return;
+          if (!(await form.run(() => save(stored, { ...input, functionArguments, action, place }))))
+            return;
           await unsaved.settle();
           back();
         }}
@@ -114,7 +143,7 @@ export function ButtonForm({
         <Labelled label={`${t("customActions.buttons.name")} *`} error={form.errorOf("name")}>
           <input
             className={controlClass}
-            maxLength={30}
+            maxLength={MAX_BUTTON_NAME}
             value={input.name}
             onChange={(event) => change({ name: event.target.value })}
           />
@@ -142,7 +171,10 @@ export function ButtonForm({
           options={ACTIONS.map((name) => ({
             value: name,
             label: t(`customActions.buttons.actions.${name}`),
-            isDisabled: !WORKING.includes(name),
+            isDisabled:
+              !WORKING.includes(name) ||
+              // Only administrators connect functions.
+              (name === "function" && !data.functions && button?.action !== "function"),
           }))}
         />
         {action ? (
@@ -201,6 +233,42 @@ export function ButtonForm({
                 </select>
               </Labelled>
             ) : null}
+            {action === "function" ? (
+              <ButtonFunction
+                module={module}
+                place={place}
+                data={data}
+                call={input}
+                error={form.errorOf("functionId")}
+                onChange={change}
+              />
+            ) : null}
+            {action === "kiosk" ? (
+              <Labelled
+                label={`${t("customActions.buttons.kiosk")} *`}
+                error={form.errorOf("kioskId")}
+              >
+                <select
+                  className={controlClass}
+                  value={kiosks.some(({ id }) => id === input.kioskId) ? (input.kioskId ?? "") : ""}
+                  onChange={(event) => change({ kioskId: event.target.value || null })}
+                >
+                  <option value="">{t("customActions.chooseProfiles")}</option>
+                  {kiosks.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-sm text-text-muted">
+                  {t(
+                    data.kiosks.length
+                      ? "customActions.buttons.kioskNote"
+                      : "customActions.buttons.kioskNone",
+                  )}
+                </span>
+              </Labelled>
+            ) : null}
             {action === "webTab" ? (
               <Labelled
                 label={`${t("customActions.buttons.webTab")} *`}
@@ -226,7 +294,8 @@ export function ButtonForm({
                   )}
                 </span>
               </Labelled>
-            ) : (
+            ) : null}
+            {action === "url" ? (
               <fieldset className="space-y-4">
                 <legend className="mb-2 text-md font-semibold text-text">
                   {t("customActions.buttons.urlSection")}
@@ -244,7 +313,7 @@ export function ButtonForm({
                   onChange={(encoding) => change({ encoding })}
                 />
               </fieldset>
-            )}
+            ) : null}
             {onLayout ? (
               <MultiSelect
                 showLabel
