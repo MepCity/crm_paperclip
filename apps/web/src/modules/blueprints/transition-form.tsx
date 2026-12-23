@@ -267,14 +267,19 @@ export function TransitionForm({
       );
     if (item.kind === "attachment")
       return (
-        <div key={item.id}>
-          <label className="block text-sm font-semibold text-text">
+        <div key={item.id} className="text-sm text-text">
+          <p className="font-semibold">
             {t("blueprints.run.attachment")}
             {star}
+          </p>
+          {/* The browser's own control would speak the language of the browser. */}
+          <label className="mt-1 inline-block cursor-pointer rounded-md border border-control-border px-3 py-2 focus-within:ring-2 focus-within:ring-focus-ring">
+            {t("blueprints.run.chooseFiles")}
             <input
               type="file"
               multiple
-              className="mt-1 block w-full text-sm font-normal"
+              className="sr-only"
+              aria-label={`${t("blueprints.run.attachment")}: ${t("blueprints.run.chooseFiles")}`}
               aria-invalid={Boolean(errors[place])}
               onChange={(event) => {
                 setFiles([...(event.target.files ?? [])]);
@@ -282,6 +287,9 @@ export function TransitionForm({
               }}
             />
           </label>
+          {files.length > 0 && (
+            <span className="ml-3">{files.map((file) => file.name).join(", ")}</span>
+          )}
           {error(place)}
         </div>
       );
