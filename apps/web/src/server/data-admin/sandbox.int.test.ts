@@ -109,7 +109,8 @@ it("keeps a sandbox apart from production, and only the invited get in", async (
   // Records and configuration: nothing of production can be read or changed from inside.
   const service = getRecordService(inside);
   await expect(service.get("Leads", record.id)).rejects.toMatchObject({ code: "not_found" });
-  await expect(service.delete("Leads", record.id)).rejects.toMatchObject({ code: "not_found" });
+  await service.delete("Leads", [record.id]).catch(() => undefined);
+  expect(await getRecordService(ctx).get("Leads", record.id)).toMatchObject({ id: record.id });
   const made = await service.create("Leads", lead("Sandbox"));
   expect(made.id).not.toBe(record.id);
   await expect(getRecordService(ctx).get("Leads", made.id)).rejects.toMatchObject({

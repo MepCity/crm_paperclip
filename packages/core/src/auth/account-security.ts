@@ -55,9 +55,7 @@ async function noteAccountChange(user: SessionUser, action: AuditAction): Promis
     .select({ id: schema.memberships.organizationId })
     .from(schema.memberships)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
-    .where(
-      and(eq(schema.memberships.userId, user.id), isNull(schema.organizations.sandboxOf)),
-    );
+    .where(and(eq(schema.memberships.userId, user.id), isNull(schema.organizations.sandboxOf)));
   for (const { id } of orgs)
     await recordSettingChanges(systemOrgContext(id, user.id), [
       { area: "users", action, targetId: user.id, targetName: user.name || user.email },

@@ -736,7 +736,27 @@
     "trustedDomainNotFound": "Domain not found.",
     "trustedDomainAdministratorsOnly": "Only administrators can see and change trusted domains.",
     "trustedDomainTooMany": "There can be at most {count} trusted domains.",
-    "trustedDomainTaken": "This domain is already listed."
+    "trustedDomainTaken": "This domain is already listed.",
+    "sandboxNotFound": "This sandbox no longer exists.",
+    "sandboxStale": "The sandbox was changed in the meantime. Open it again.",
+    "sandboxAddressTaken": "This address is already in use.",
+    "sandboxNameTaken": "A sandbox with this name already exists.",
+    "sandboxUserUnknown": "Choose members of this organization.",
+    "sandboxUserWithoutPlace": "The sandbox does not have the profile or role of one of these users. Rebuild it first.",
+    "sandboxModules": "Choose at least one module.",
+    "sandboxAddress": "Use lower-case letters, numbers and single hyphens. The whole address can have 40 characters.",
+    "sandboxLimit": "There can be two sandboxes at a time. Delete one first.",
+    "sandboxNothingChosen": "Choose at least one change.",
+    "sandboxNoteLength": "The note is too long.",
+    "changeSetOutdated": "The changes are no longer the ones you saw. Look at the list again.",
+    "changeSetNeeds": "“{name}” has to be deployed too.",
+    "changeSetObstacle": "“{name}” cannot be deployed.",
+    "changeSetConflict": "“{name}” was changed in production as well.",
+    "sandboxOnly": "This cannot be done inside a sandbox. Go back to production.",
+    "configurationChanged": "The setup was changed in the meantime. Look at the list again.",
+    "configurationNameTaken": "“{name}” cannot be taken over: something with this name or place already exists.",
+    "configurationItemRefused": "“{name}” cannot be taken over because something else still depends on it or is missing.",
+    "configurationItemInvalid": "“{name}” cannot be taken over: {reason}"
   },
   "0": "The file of this export is not kept any more."
 }

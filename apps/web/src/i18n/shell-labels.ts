@@ -58,6 +58,8 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   "remove-sample-data": "remove-sample-data",
   storage: "storage",
   "admin-tools": "admin-tools",
+  sandbox: "sandbox",
+  "copy-customization": "copy-customization",
   "modules-and-fields": "modules-and-fields",
   translations: "translations",
   pipelines: "pipelines",

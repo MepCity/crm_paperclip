@@ -20,6 +20,7 @@ import { OrganizationSwitcher, type ShellOrganization } from "./organization-swi
 import { PageTitleContext } from "./page-title";
 import { RecentItemsButton } from "./recent-items";
 import { RemindersWindow } from "./reminders-window";
+import { SandboxStrip, type SandboxStripProps } from "./sandbox-strip";
 import { type ShellUser, UserMenu } from "./user-menu";
 
 export function AppShell({
@@ -31,6 +32,7 @@ export function AppShell({
   canInvite = false,
   feedsAccess = { view: true, post: true },
   motivator = false,
+  sandbox = null,
 }: {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
@@ -44,6 +46,8 @@ export function AppShell({
   feedsAccess?: { view: boolean; post: boolean };
   /** Whether the organization has Motivator switched on. */
   motivator?: boolean;
+  /** Set inside a sandbox: its strip stands above every page. */
+  sandbox?: SandboxStripProps | null;
 }) {
   const withFeeds = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
   const navConfig = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
@@ -155,6 +159,7 @@ export function AppShell({
           )}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
+          {sandbox && <SandboxStrip {...sandbox} />}
           <header className="relative flex h-(--size-topbar-height) shrink-0 items-center justify-between gap-2 border-b border-topbar-border bg-topbar-surface px-(--size-topbar-title-inset)">
             <div className="flex min-w-0 items-center gap-2">
               {isSettings ? (

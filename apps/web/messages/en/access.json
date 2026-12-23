@@ -476,7 +476,10 @@
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
       "ui_components": "UI Builder",
-      "signals": "Signals"
+      "signals": "Signals",
+      "sandbox": "Sandbox",
+      "sandbox_deployment": "Sandbox Deployment",
+      "copy_customization": "Copy Customization"
     }
   },
   "loginHistory": {

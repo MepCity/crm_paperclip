@@ -184,6 +184,8 @@
   "storage": "Storage",
   "remove-sample-data": "Remove Sample Data",
   "admin-tools": "Admin Tools",
+  "sandbox": "Sandbox",
+  "copy-customization": "Copy Customization",
   "compliance": "Compliance Settings",
   "motivator": "Motivator"
 }

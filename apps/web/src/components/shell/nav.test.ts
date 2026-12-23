@@ -254,6 +254,7 @@ describe("settingsNav", () => {
       "remove-sample-data",
       "storage",
       "admin-tools",
+      "sandbox",
       "modules-and-fields",
       "translations",
       "pipelines",
@@ -395,6 +396,7 @@ describe("settingsNav", () => {
       "Remove Sample Data",
       "Storage",
       "Admin Tools",
+      "Sandbox",
     ]);
 
     const pages = [

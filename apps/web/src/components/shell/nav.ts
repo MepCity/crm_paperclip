@@ -516,6 +516,14 @@ export const settingsNav: readonly NavLink[] = [
     group: "Data Administration",
   },
   {
+    id: "sandbox",
+    label: english.shell.sandbox,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/sandbox`,
+    match: "prefix",
+    group: "Data Administration",
+  },
+  {
     id: "modules-and-fields",
     label: english.shell["modules-and-fields"],
     icon: Icons.settings,

@@ -18,7 +18,7 @@ import { moduleNamesOf } from "../records/fixture/made/store";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { forgetRecordStore, loadedStore, openRecordStore } from "../records/fixture/open-store";
 import type { ModuleNamePair } from "../records/made-modules";
-import { withOrg } from "../tenancy";
+import { memberContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { slugInput } from "../tenancy/validation";
 import { type CopyPlan, destroyCopy, makeCopy, pagesOf } from "./build";
@@ -68,9 +68,10 @@ export interface Deployment {
 }
 
 /** Sandboxes are managed in production, by people whose profile allows it. */
+const isManager = async (ctx: OrgContext): Promise<boolean> =>
+  !ctx.sandboxOf && (await adminPermitted(ctx, "manageSandbox", getAccessSnapshot));
 async function assertManager(ctx: OrgContext): Promise<void> {
-  if (ctx.sandboxOf || !(await adminPermitted(ctx, "manageSandbox", getAccessSnapshot)))
-    throw new ForbiddenError(undefined, "permission_denied");
+  if (!(await isManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
 }
 
 type Row = Record<string, unknown>;
@@ -253,6 +254,26 @@ export async function enterableSandboxes(
       .filter(({ active, userIds }) => active && userIds.includes(ctx.userId))
       .map(({ name, slug }) => ({ name, slug })),
   );
+}
+
+export interface WayOut {
+  /** Address of the production organization. */
+  slug: string;
+  /** The sandbox whose change set the person may open there. */
+  changeSet: string | null;
+}
+/** Where a sandbox leads back to; null outside a sandbox. */
+export async function sandboxWayOut(ctx: OrgContext): Promise<WayOut | null> {
+  const production = ctx.sandboxOf ? await memberContext(ctx.sandboxOf, ctx.userId) : null;
+  if (!production) return null;
+  const sandbox = (await isManager(production))
+    ? await withOrg(production, async (tx) =>
+        (await stored(drizzleQuery(tx), production.orgId)).find(
+          ({ copyId }) => copyId === ctx.orgId,
+        ),
+      )
+    : undefined;
+  return { slug: production.orgSlug, changeSet: sandbox?.id ?? null };
 }
 
 export interface SandboxChoices {
