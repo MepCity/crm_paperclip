@@ -3,6 +3,7 @@ import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@c
 import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import { withSamples } from "../../blueprints/samples";
 import type { StoredCustomization } from "../../customization/memory";
+import type { BookingPreferences } from "../booking";
 import type { RecordData } from "../contract";
 import type { StoredCurrency } from "../currencies";
 import type { CustomView } from "../fixture/custom-views";
@@ -95,6 +96,7 @@ function changedCollections(
     currencies,
     links,
     taxes,
+    booking,
     scoringRules,
     thresholds,
     tallies,
@@ -120,6 +122,7 @@ function changedCollections(
   add("currency", "", before?.currencies ?? NONE, currencies);
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
+  add("booking", "", before?.booking ?? NONE, booking);
   add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
   add("threshold", "", before?.thresholds ?? NONE, thresholds);
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
@@ -212,6 +215,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     currencies: new Map(),
     links: new Map(),
     taxes: new Map(),
+    booking: new Map(),
     scoringRules: new Map(),
     thresholds: new Map(),
     tallies: new Map(),
@@ -222,6 +226,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const customization = new Map<string, StoredCustomization>();
   const views = new Map<string, CustomView>();
   const taxes = new Map<string, readonly TaxDefinition[]>();
+  const booking = new Map<string, BookingPreferences>();
   const currencies = new Map<string, StoredCurrency>();
   const scoringRules = new Map<string, ScoringRule>();
   const thresholds = new Map<string, AssignmentThreshold>();
@@ -238,6 +243,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "currency") currencies.set(key, value as StoredCurrency);
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
+    else if (kind === "booking") booking.set(key, value as BookingPreferences);
     else if (kind === "scoring_rule") scoringRules.set(key, value as ScoringRule);
     else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
     else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
@@ -270,6 +276,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     views,
     currencies,
     taxes,
+    booking,
     scoringRules,
     thresholds,
     tallies,

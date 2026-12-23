@@ -7,6 +7,7 @@ import {
   RecordStoreUnknownOutcomeError,
 } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
+import { readBookingCalendar } from "../../calendar/booking-calendar";
 import { RecordsChangedError } from "../../errors";
 import { systemOrgContext } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
@@ -52,6 +53,7 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
     return winner;
   };
   return {
+    bookingCalendar: readBookingCalendar,
     async open(ctx, now) {
       const opened = await openStored(ctx, now);
       let revision = opened.revision;

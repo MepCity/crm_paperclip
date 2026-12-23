@@ -56,6 +56,8 @@ const RECORD_LABEL_MODULES = new Set([
   "Purchase_Orders",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
 ]);
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");
@@ -76,7 +78,9 @@ export function historyEventToTimeline(
   const currency = event.changes.find((change) => change.apiName === CURRENCY_FIELD);
   const sideFormat = (side: "old" | "new") =>
     currency ? recordFormat(format, { [CURRENCY_FIELD]: String(currency[side] ?? "") }) : format;
-  const changeLines = event.changes.map((change) => ({
+  // The list of moves has its own table; its latest entry repeats the start, reason and note.
+  const shown = event.changes.filter(({ apiName }) => apiName !== "Reschedule_History");
+  const changeLines = shown.map((change) => ({
     key: change.apiName,
     text: t("recordUi.history.changed", {
       field: change.label,

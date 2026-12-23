@@ -1,6 +1,7 @@
 "use client";
 
 import type { ModuleApiName, RecordData } from "@crm/core/records";
+import { APPOINTMENT_PARENTS, APPOINTMENTS } from "@crm/core/records/booking";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,10 +17,11 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
+import { type RecordAccess, recordAllows, useModulePermission, usePermissions } from "@/lib/access";
 import {
   ACTIVITY_ADD_NEW_ENTRIES,
   type ActivityModule,
+  APPOINTMENT_ENTRY,
   openActivityCreate,
 } from "@/modules/activity-add-new";
 import type {
@@ -48,13 +50,18 @@ function ActivityAddNew({
 }) {
   const router = useRouter();
   const adapter = useMetadataDisplayAdapter();
+  const mayBook = useModulePermission(APPOINTMENTS, "create");
+  const entries =
+    mayBook && (APPOINTMENT_PARENTS as readonly string[]).includes(module)
+      ? [...ACTIVITY_ADD_NEW_ENTRIES, APPOINTMENT_ENTRY]
+      : ACTIVITY_ADD_NEW_ENTRIES;
   const open = (activity: ActivityModule) =>
     openActivityCreate(orgSlug, activity, module, record, (path) => router.push(path), returnTo);
   return (
     <SplitButton
       label={label}
       onPress={() => open("Tasks")}
-      items={ACTIVITY_ADD_NEW_ENTRIES.map((entry) => ({
+      items={entries.map((entry) => ({
         id: `add-new-${entry.module}`,
         label: adapter.getModuleSingular(entry.module, entry.label),
         onAction: () => open(entry.module),

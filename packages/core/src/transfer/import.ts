@@ -49,6 +49,8 @@ export const defaultMatch: Record<TransferModule, string> = {
   Invoices: "Subject",
   Vendors: "Vendor_Name",
   Price_Books: "Price_Book_Name",
+  Services__s: "Service_Name",
+  Appointments__s: "id",
   Notes: "id",
 };
 const managed = new Set([
@@ -72,7 +74,13 @@ const activityModule = (module: TransferModule) => ["Tasks", "Events", "Calls"].
 
 /** The field whose target module `$se_module` names: what a note or an activity belongs to. */
 const parentField = (module: TransferModule) =>
-  module === "Notes" ? "Parent_Id" : activityModule(module) ? "What_Id" : undefined;
+  module === "Notes"
+    ? "Parent_Id"
+    : module === "Appointments__s"
+      ? "Appointment_For"
+      : activityModule(module)
+        ? "What_Id"
+        : undefined;
 
 /** The CSV discriminator narrows the parent field; it is never stored as a record field. */
 export function importMetadata(metadata: ModuleMetadata, module: TransferModule): ModuleMetadata {
@@ -381,6 +389,15 @@ async function convert(
   if (field.dataType === "bigint" && !field.acceptsJsonArray) {
     if (!/^-?\d+$/.test(raw.trim())) throw new RowError("invalid_value", field.apiName);
     return raw.trim();
+  }
+  if (field.dataType === "ownerlookup" && field.acceptsJsonArray) {
+    const ids: string[] = [];
+    for (const one of raw.split(";").map((item) => item.trim()))
+      if (one)
+        ids.push(
+          String(await convert({ ...field, acceptsJsonArray: false }, one, records, actors)),
+        );
+    return ids;
   }
   if (field.dataType === "ownerlookup") {
     const byId = actors.filter((actor) => actor.id === raw);

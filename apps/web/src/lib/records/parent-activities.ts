@@ -1,6 +1,7 @@
 import type { Criteria, FieldValue, ModuleRecordReference, RecordData } from "@crm/core/records";
+import { APPOINTMENT_PARENTS } from "@crm/core/records/booking";
 
-export type ActivityKind = "task" | "meeting" | "call";
+export type ActivityKind = "task" | "meeting" | "call" | "appointment";
 export interface ParentActivityRow {
   id: string;
   subject: string;
@@ -21,7 +22,7 @@ export interface ParentActivityCategory {
 
 export type ActivityVariant = "open" | "closed";
 
-const KINDS: readonly ActivityKind[] = ["task", "meeting", "call"];
+const KINDS: readonly ActivityKind[] = ["task", "meeting", "call", "appointment"];
 
 /** Rows whose lookup points at any of the records; the API takes one reference per condition. */
 export function referenceCriteria(
@@ -63,6 +64,13 @@ export function parentActivityCriteria(
   return referenceCriteria(field, [{ module: parentModule, id: parentId }, ...children]);
 }
 
+/** The appointments of a customer; other records have none. */
+export function parentAppointmentCriteria(module: string, id: string): Criteria | null {
+  return (APPOINTMENT_PARENTS as readonly string[]).includes(module)
+    ? referenceCriteria("Appointment_For", [{ module, id }])
+    : null;
+}
+
 export interface BuildParentActivityCategoriesInput {
   records: Readonly<Record<ActivityKind, readonly RecordData[]>>;
   variant: ActivityVariant;
@@ -85,10 +93,15 @@ function text(value: FieldValue | undefined): string | null {
   return null;
 }
 
+const START_FIELD = {
+  task: "Due_Date",
+  meeting: "Start_DateTime",
+  call: "Call_Start_Time",
+  appointment: "Appointment_Start_Time",
+} as const satisfies Record<ActivityKind, string>;
+
 function sortDate(kind: ActivityKind, record: RecordData): string | null {
-  const apiName =
-    kind === "task" ? "Due_Date" : kind === "meeting" ? "Start_DateTime" : "Call_Start_Time";
-  return text(record.fields[apiName]);
+  return text(record.fields[START_FIELD[kind]]);
 }
 
 function dateText(
@@ -100,7 +113,7 @@ function dateText(
   if (!start) return null;
   if (kind === "task") return input.formatDate(start);
   if (kind === "call") return input.formatDateTime(start);
-  const end = text(record.fields.End_DateTime);
+  const end = text(record.fields[kind === "appointment" ? "Appointment_End_Time" : "End_DateTime"]);
   if (record.fields.All_day === true) {
     // The stored day, without a clock: it reads the same in every zone.
     const first = input.formatDate(start.slice(0, 10));
@@ -137,6 +150,9 @@ function detailPairs(
       const closed = text(record.fields.Closed_Time);
       pairs.push([label("Closed_Time"), closed ? input.formatDateTime(closed) : null]);
     }
+  } else if (kind === "appointment") {
+    pairs.push([label("Service_Name"), text(record.fields.Service_Name)]);
+    pairs.push([label("Status"), text(record.fields.Status)]);
   } else if (kind === "call") {
     pairs.push([label("Call_Type"), text(record.fields.Call_Type)]);
   }
@@ -160,7 +176,8 @@ export function buildParentActivityCategories(
         const cmp = a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
         return cmp * dir || a.index - b.index;
       });
-    const subjectField = kind === "meeting" ? "Event_Title" : "Subject";
+    const subjectField =
+      kind === "meeting" ? "Event_Title" : kind === "appointment" ? "Appointment_Name" : "Subject";
     const rows = sorted.map(
       ({ record }): ParentActivityRow => ({
         id: record.id,

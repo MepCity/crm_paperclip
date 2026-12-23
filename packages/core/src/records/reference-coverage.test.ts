@@ -41,6 +41,9 @@ const as = (userId: string) =>
 const COVERED: Record<string, string> = {
   "Accounts.Parent_Account": "Accounts",
   "Accounts.Connected_To__s": "Leads",
+  "Appointments__s.Appointment_For": "Leads",
+  "Appointments__s.Contact_Name": "Contacts",
+  "Appointments__s.Service_Name": "Services__s",
   "Attachments.Parent_Id": "Leads",
   "Calls.Who_Id": "Leads",
   "Calls.What_Id": "Accounts",
@@ -108,6 +111,7 @@ const NAMES: Record<string, RecordInput> = {
   Products: { Product_Name: "P" },
   Vendors: { Vendor_Name: "V" },
   Quotes: { Subject: "Q" },
+  Services__s: { Service_Name: "S", Members: ["bob"], Price: 1 },
   Sales_Orders: { Subject: "S" },
 };
 
@@ -115,6 +119,7 @@ const NAMES: Record<string, RecordInput> = {
 const linked = (module: string, input: RecordInput, ids: Record<string, string>): RecordInput => {
   // Every product needs a name of its own (unique field).
   if (module === "Products") return { ...input, Product_Name: `P ${randomUUID()}` };
+  if (module === "Services__s") return { ...input, Service_Name: `S ${randomUUID()}` };
   if (!["Deals", "Quotes", "Sales_Orders"].includes(module)) return input;
   const owned = { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") };
   if (module === "Deals") return owned;
@@ -148,6 +153,12 @@ function base(module: string, own: Record<string, string>): RecordInput {
   const lead = ref("Leads", own.Leads ?? "");
   const when = "2027-01-05T10:00:00Z";
   const rest: Record<string, RecordInput> = {
+    Appointments__s: {
+      Appointment_Name: "A",
+      Appointment_For: account,
+      Service_Name: ref("Services__s", own.Services__s ?? ""),
+      Appointment_Start_Time: when,
+    },
     Attachments: { File_Name: "f.txt", Size: "1", Parent_Id: lead },
     Calls: {
       Subject: "S",

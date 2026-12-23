@@ -17,6 +17,8 @@ export const ATTACHMENT_CARD_MODULES = [
   "Invoices",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
   "Products",
   "Tasks",
   "Events",

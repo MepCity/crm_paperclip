@@ -18,6 +18,8 @@ export function notesCardBody(
     | "Purchase_Orders"
     | "Vendors"
     | "Price_Books"
+    | "Services__s"
+    | "Appointments__s"
     | "Products"
     | "Tasks"
     | "Events"

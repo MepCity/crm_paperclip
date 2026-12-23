@@ -16,6 +16,8 @@ export const notesParentModules = [
   "Invoices",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
   "Tasks",
   "Events",
   "Calls",

@@ -113,7 +113,7 @@ function encodeValue(
 }
 function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   if (value === null) return null;
-  if (field.dataType === "ownerlookup") {
+  if (field.dataType === "ownerlookup" && !field.acceptsJsonArray) {
     const ref = object(value, field.apiName);
     referenceKeys(ref, ["id", "name", "email"], field.apiName);
     return typeof ref.id === "string" ? ref.id : invalid(field.apiName);
@@ -168,7 +168,12 @@ export function encodeInput(
   for (const [name, value] of Object.entries(input)) {
     const field = metadata.fields.find((candidate) => candidate.apiName === name);
     if (!field) invalid(name, "Unknown field.");
-    if (field.dataType === "ownerlookup" && value !== null && typeof value !== "string")
+    if (
+      field.dataType === "ownerlookup" &&
+      !field.acceptsJsonArray &&
+      value !== null &&
+      typeof value !== "string"
+    )
       invalid(name, "Expected a user ID.");
     result[name] = encodeValue(field, value, []);
   }

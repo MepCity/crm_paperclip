@@ -4,6 +4,9 @@ import { accountsMetadata } from "./accounts/metadata";
 import { fullName as accountsFullName, generateFixtureAccounts } from "./accounts/seed";
 import { accountsViews } from "./accounts/views";
 import { activityDeleteHook } from "./activity-hooks";
+import { appointmentsMetadata, appointmentsViews } from "./appointments/metadata";
+import { appointmentsHooks } from "./appointments/rules";
+import { fullName as appointmentsFullName, generateFixtureAppointments } from "./appointments/seed";
 import { attachmentsHooks, removeAttachmentsForParents } from "./attachments/hooks";
 import { attachmentsMetadata } from "./attachments/metadata";
 import { generateFixtureAttachments } from "./attachments/seed";
@@ -71,6 +74,9 @@ import { generateFixtureSalesOrders, fullName as salesOrdersFullName } from "./s
 import { orderDemand } from "./sales-orders/stock";
 import { salesOrdersViews } from "./sales-orders/views";
 import { generateFixtureLeads, fullName as leadsFullName } from "./seed";
+import { servicesMetadata, servicesViews } from "./services/metadata";
+import { servicesHooks } from "./services/rules";
+import { generateFixtureServices, fullName as servicesFullName } from "./services/seed";
 import { solutionsMetadata } from "./solutions/metadata";
 import { generateFixtureSolutions, fullName as solutionsFullName } from "./solutions/seed";
 import { solutionsViews } from "./solutions/views";
@@ -249,6 +255,40 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp, input) => ({
       Locked__s: false,
       Active: input?.Active ?? true,
+      Created_Time: stamp,
+      Modified_Time: stamp,
+    }),
+  },
+  Services__s: {
+    ...servicesHooks,
+    afterDelete: parentDeleteHook("Services__s", servicesHooks.afterDelete),
+    transferMergedRecords: parentMergeHook("Services__s"),
+    metadata: servicesMetadata,
+    views: servicesViews,
+    displayNameField: "Service_Name",
+    fullName: servicesFullName,
+    generateSeed: generateFixtureServices,
+    managedFields: recordManaged,
+    searchFields: ["Service_Name", "Description"],
+    initialNextId: 421000000000000000n,
+    createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+  },
+  Appointments__s: {
+    ...appointmentsHooks,
+    afterDelete: parentDeleteHook("Appointments__s"),
+    transferMergedRecords: parentMergeHook("Appointments__s"),
+    metadata: appointmentsMetadata,
+    views: appointmentsViews,
+    displayNameField: "Appointment_Name",
+    fullName: appointmentsFullName,
+    generateSeed: generateFixtureAppointments,
+    managedFields: recordManaged,
+    searchFields: ["Appointment_Name", "Additional_Information"],
+    initialNextId: 431000000000000000n,
+    createDefaults: (stamp) => ({
+      Locked__s: false,
+      Rescheduled_Count: 0,
+      Reschedule_History: [],
       Created_Time: stamp,
       Modified_Time: stamp,
     }),

@@ -302,12 +302,14 @@
     "kinds": {
       "meeting": "Meeting",
       "call": "Call",
-      "task": "Task"
+      "task": "Task",
+      "appointment": "Appointment"
     },
     "kindsPlural": {
       "meeting": "Meetings",
       "call": "Calls",
-      "task": "Tasks"
+      "task": "Tasks",
+      "appointment": "Appointments"
     },
     "activityTypes": "Activity types",
     "itemLabel": "{kind}: {title}, {time}",

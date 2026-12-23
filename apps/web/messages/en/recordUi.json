@@ -262,7 +262,8 @@
     "activityKinds": {
       "task": "task",
       "meeting": "meeting",
-      "call": "call"
+      "call": "call",
+      "appointment": "appointment"
     },
     "openActivityDue": "Open {kind}, due {date}",
     "openActivityAt": "Open {kind}, {date}",

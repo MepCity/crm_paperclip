@@ -189,6 +189,9 @@
     "unitedStates": "United States",
     "kilometers": "Kilometers (km)",
     "salutationFirstLast": "Salutation First Name Last Name",
+    "services": "Services",
+    "appointments": "Appointments",
+    "modulePreferences": "Preferences",
     "radio": "Radio",
     "formula": "Formula",
     "rollupSummary": "Rollup Summary"

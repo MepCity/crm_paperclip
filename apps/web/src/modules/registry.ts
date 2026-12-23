@@ -1,5 +1,6 @@
 import type { ModuleKey } from "@/components/ui/later-module";
 import { accountsScreenDefinition } from "./accounts/definition";
+import { appointmentsScreenDefinition } from "./appointments/definition";
 import { callsScreenDefinition } from "./calls/definition";
 import { campaignsScreenDefinition } from "./campaigns/definition";
 import { casesScreenDefinition } from "./cases/definition";
@@ -13,6 +14,7 @@ import { productsScreenDefinition } from "./products/definition";
 import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
 import { quotesScreenDefinition } from "./quotes/definition";
 import { salesOrdersScreenDefinition } from "./sales-orders/definition";
+import { servicesScreenDefinition } from "./services/definition";
 import { solutionsScreenDefinition } from "./solutions/definition";
 import { tasksScreenDefinition } from "./tasks/definition";
 import type { ModuleScreenDefinition } from "./types";
@@ -34,6 +36,8 @@ export const MODULE_LATER_KEYS: Readonly<Record<string, ModuleKey>> = {
   Vendors: "P2",
   Products: "P2",
   Price_Books: "P2",
+  Services__s: "P2",
+  Appointments__s: "P2",
   Quotes: "P2",
   Sales_Orders: "P2",
   Purchase_Orders: "P2",
@@ -67,6 +71,8 @@ export function getModuleScreens(): readonly ModuleScreenDefinition[] {
       invoicesScreenDefinition,
       vendorsScreenDefinition(),
       priceBooksScreenDefinition(),
+      servicesScreenDefinition(),
+      appointmentsScreenDefinition(),
     ];
   }
   return cachedModuleScreens;

@@ -25,7 +25,13 @@ import { buildInventoryDetailSections, inventoryBusinessCard } from "./detail-se
 import { buildInventoryFilterGroups } from "./filters";
 import { inventoryRail } from "./related-lists";
 
-type InventoryModule = "Sales_Orders" | "Purchase_Orders" | "Vendors" | "Price_Books";
+type InventoryModule =
+  | "Sales_Orders"
+  | "Purchase_Orders"
+  | "Vendors"
+  | "Price_Books"
+  | "Services__s"
+  | "Appointments__s";
 type HeaderCommands = NonNullable<ModuleScreenDefinition["detail"]["buildHeaderCommands"]>;
 
 /** Never typed into a form: the service writes them, or another control owns them. */
@@ -70,6 +76,11 @@ export interface InventoryScreen {
   businessCard: readonly string[];
   subforms?: Readonly<Record<string, (record: RecordData, title: string) => DetailSection>>;
   headerCommands?: HeaderCommands;
+  /** Fields that only make sense together, or that have a window of their own. */
+  notInline?: readonly string[];
+  /** Sections after those of the layout. */
+  extraSections?: (record: RecordData) => DetailSection[];
+  quickCreate?: ModuleScreenDefinition["list"]["quickCreate"];
   relatedLists: readonly RelatedListDefinition[];
 }
 
@@ -106,6 +117,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
       emptyState: screen.empty,
       badgeColumn: false,
       cellCurrencyCode: CURRENCY,
+      ...(screen.quickCreate ? { quickCreate: screen.quickCreate } : {}),
       inventory: {
         actions: [
           ...(screen.massActions
@@ -149,11 +161,14 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
       recordNavigation: true,
       ...(screen.headerCommands ? { buildHeaderCommands: screen.headerCommands } : {}),
       businessCard: inventoryBusinessCard(screen.businessCard),
-      sections: (module: ModuleMetadata, record: RecordData) =>
-        buildInventoryDetailSections(module, record, screen.subforms),
+      sections: (module: ModuleMetadata, record: RecordData) => [
+        ...buildInventoryDetailSections(module, record, screen.subforms),
+        ...(screen.extraSections?.(record) ?? []),
+      ],
       inlineEditable: (field: FieldDefinition) =>
         field.dataType !== "subform" &&
         !NOT_INLINE.includes(field.apiName) &&
+        !screen.notInline?.includes(field.apiName) &&
         isLeadInlineEditable(field),
       lastUpdate: formatLeadsLastUpdateLabel,
       lastUpdatePlacement: "tab-row",

@@ -174,6 +174,8 @@ function RecordLoadingShell({ definition }: { definition: ModuleScreenDefinition
   );
 }
 
+const APPOINTMENT_ACTIONS = ["complete", "reschedule", "cancel"] as const;
+
 export function RecordDetailScreen({
   orgSlug,
   recordId,
@@ -205,6 +207,7 @@ export function RecordDetailScreen({
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [headerConfirm, setHeaderConfirm] = useState<HeaderConfirmRequest | null>(null);
+  const [headerDialog, setHeaderDialog] = useState<((close: () => void) => ReactNode) | null>(null);
   const [headerConfirmBusy, setHeaderConfirmBusy] = useState(false);
   const [headerConfirmError, setHeaderConfirmError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -508,7 +511,12 @@ export function RecordDetailScreen({
   const canSendEmail = moduleFlags?.sendEmail ?? true;
   const showTimeline = permissions ? permissions.tools.recordTimeline : true;
   const hiddenActionIds = new Set<string>([
-    ...(canEdit ? [] : ["edit"]),
+    ...(canEdit ? [] : ["edit", "service-state"]),
+    ...APPOINTMENT_ACTIONS.flatMap((action) =>
+      canEdit && permissions?.features.appointments?.[action] !== false
+        ? []
+        : [`appointment-${action}`],
+    ),
     ...(canDelete ? [] : ["delete"]),
     ...(canCreate ? [] : ["clone"]),
     ...(canChangeOwner ? [] : ["change-owner"]),
@@ -818,6 +826,10 @@ export function RecordDetailScreen({
           recordIds={[recordId]}
         />
       ) : null}
+      {headerDialog?.(() => {
+        setHeaderDialog(null);
+        void recordQuery.refetch();
+      })}
       {composeOpen ? (
         <RecordCompose
           record={{ module: moduleApiName, id: recordId }}
@@ -862,6 +874,7 @@ export function RecordDetailScreen({
                     setHeaderConfirmError(null);
                     setHeaderConfirm(request);
                   },
+                  dialog: (content) => setHeaderDialog(() => content),
                   convertTo: (target) => convertDocument.mutateAsync(target),
                   convertTargets,
                   findRecords: recordService

@@ -4,6 +4,7 @@ import type { InMemorySchemaCoordinator } from "../../customization/coordinator"
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
+import type { BookingPreferences } from "../booking";
 import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
 import type { ScoringRule } from "../scoring";
@@ -59,6 +60,8 @@ export interface RecordState {
   links: RecordLinks;
   /** The tax list under the key `list`; no entry means the default list of `records/tax.ts`. */
   taxes: ReadonlyMap<string, readonly TaxDefinition[]>;
+  /** How appointments are booked, under the key `preferences`; no entry means the defaults. */
+  booking: ReadonlyMap<string, BookingPreferences>;
   scoringRules: ReadonlyMap<string, ScoringRule>;
   thresholds: ReadonlyMap<string, AssignmentThreshold>;
   /** What people with a threshold were given lately, by module and person. */
@@ -215,6 +218,12 @@ export class FixtureStore {
   }
   set taxes(value) {
     this.current.taxes = value;
+  }
+  get booking() {
+    return this.current.booking;
+  }
+  set booking(value) {
+    this.current.booking = value;
   }
   get scoringRules() {
     return this.current.scoringRules;

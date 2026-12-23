@@ -4,6 +4,7 @@ import {
   type ActivityKind,
   buildParentActivityCategories,
   parentActivityCriteria,
+  parentAppointmentCriteria,
 } from "./parent-activities";
 
 const rec = (id: string, fields: RecordData["fields"]): RecordData =>
@@ -20,7 +21,7 @@ const base = {
   ownerName: (v: unknown) => (v && typeof v === "object" && "name" in v ? String(v.name) : null),
   fieldLabel: (_k: ActivityKind, a: string) => `L:${a}`,
 };
-const empty = { task: [], meeting: [], call: [] };
+const empty = { task: [], meeting: [], call: [], appointment: [] };
 
 describe("parentActivityCriteria", () => {
   it("uses Who_Id for Leads and Contacts", () => {
@@ -72,13 +73,44 @@ describe("parentActivityCriteria", () => {
 });
 
 describe("buildParentActivityCategories", () => {
-  it("returns three empty categories for empty input", () => {
+  it("returns an empty category per kind for empty input", () => {
     const out = buildParentActivityCategories({ ...base, records: empty, variant: "open" });
     expect(out.map((c) => [c.kind, c.count, c.rows.length])).toEqual([
       ["task", 0, 0],
       ["meeting", 0, 0],
       ["call", 0, 0],
+      ["appointment", 0, 0],
     ]);
+  });
+
+  it("shows the appointments of a customer with their service and span", () => {
+    expect(parentAppointmentCriteria("Contacts", "7")).toEqual({
+      field: "Appointment_For",
+      comparator: "equal",
+      value: { module: "Contacts", id: "7" },
+    });
+    expect(parentAppointmentCriteria("Deals", "7")).toBeNull();
+    const records = {
+      ...empty,
+      appointment: [
+        rec("5", {
+          Appointment_Name: "Visit",
+          Appointment_Start_Time: "2026-02-03T11:00:00Z",
+          Appointment_End_Time: "2026-02-03T12:00:00Z",
+          Service_Name: { module: "Services__s", id: "s1", name: "Consulting" },
+          Status: "Scheduled",
+        }),
+      ],
+    };
+    const rows = buildParentActivityCategories({ ...base, records, variant: "open" })[3]?.rows;
+    expect(rows?.[0]).toMatchObject({
+      subject: "Visit",
+      dateText: "2026-02-03 11:00 – 12:00",
+      details: [
+        { label: "L:Service_Name", value: "Consulting" },
+        { label: "L:Status", value: "Scheduled" },
+      ],
+    });
   });
 
   it("maps task fields, splits open/closed, skips empty pairs", () => {
