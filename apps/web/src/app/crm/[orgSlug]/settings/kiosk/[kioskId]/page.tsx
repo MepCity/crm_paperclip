@@ -1,0 +1,57 @@
+import { listMembers } from "@crm/core";
+import { profileChoices } from "@crm/core/access";
+import { NotFoundError } from "@crm/core/errors";
+import { emptyKiosk, kioskModules } from "@crm/core/kiosks/model";
+import { notFound } from "next/navigation";
+import { PageTitle } from "@/components/shell/page-title";
+import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { ApiProvider } from "@/lib/api/client/provider";
+import { getKioskSetup } from "@/lib/kiosks";
+import { titleMetadata } from "@/lib/page-language";
+import { getRecordService } from "@/lib/records";
+import { shellPageTitle } from "@/lib/shell-page-title";
+import { KioskEditor } from "@/modules/kiosks/kiosk-editor";
+
+export const generateMetadata = titleMetadata("kiosks.title");
+
+export default async function KioskPage({
+  params,
+}: {
+  params: Promise<{ orgSlug: string; kioskId: string }>;
+}) {
+  const { orgSlug, kioskId } = await params;
+  const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
+  const setup = getKioskSetup();
+  const kiosk = await setup.get(ctx, kioskId).catch((error: unknown) => {
+    if (error instanceof NotFoundError) notFound();
+    throw error;
+  });
+  const records = getRecordService(ctx);
+  const modules = kioskModules(kiosk.draft ?? kiosk.published ?? emptyKiosk(), kiosk.module);
+  const [places, members, profiles, fields] = await Promise.all([
+    setup.places(ctx, kioskId),
+    listMembers(ctx),
+    profileChoices(ctx),
+    Promise.all(
+      modules.map(async (name) => [name, (await records.getModule(name)).fields] as const),
+    ),
+  ]);
+  return (
+    <>
+      <PageTitle title={shellPageTitle.settings} />
+      <ApiProvider key={orgSlug} orgSlug={orgSlug}>
+        <KioskEditor
+          key={kiosk.id}
+          orgSlug={orgSlug}
+          kiosk={kiosk}
+          places={places}
+          fields={Object.fromEntries(fields)}
+          users={members.map(({ userId, name, email }) => ({ id: userId, name: name || email }))}
+          profiles={profiles
+            .filter(({ kind }) => kind !== "administrator")
+            .map(({ id, name }) => ({ id, name }))}
+        />
+      </ApiProvider>
+    </>
+  );
+}

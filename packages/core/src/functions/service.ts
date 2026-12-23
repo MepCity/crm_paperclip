@@ -1,0 +1,873 @@
+import { type SQL, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { getAccessSnapshot } from "../access/context";
+import { iso, isoOrNull, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
+import { peopleNames } from "../automation/people";
+import {
+  type AppError,
+  ConflictError,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
+import { zonedDay } from "../format";
+import { type JobQueue, jobKey } from "../jobs";
+import { memberContext, systemOrgContext, withOrg } from "../tenancy";
+import type { OrgContext, Transaction } from "../tenancy/types";
+import {
+  type FunctionCategory,
+  type FunctionCode,
+  type FunctionInput,
+  type FunctionRun,
+  type FunctionRunReason,
+  type FunctionRunStatus,
+  type FunctionRunSummary,
+  type FunctionSummary,
+  type FunctionUse,
+  type FunctionVersion,
+  functionCodeSchema,
+  functionInputSchema,
+  type RunSource,
+  type StoredFunction,
+} from "./model";
+import { type ErrorForCode, type FunctionRecords, recordGate } from "./records";
+import { type CodeOutcome, runCode } from "./sandbox";
+import { argumentValues, secretMask, UnusableValueError } from "./values";
+
+export const FUNCTION_RUN_JOB_KIND = "function_run";
+/** Versions kept of one function, and days a run stays in the history. */
+const KEEP_VERSIONS = 100;
+const KEEP_DAYS = 90;
+/** Processes at once for people who wait, and for work in the background. */
+const INTERACTIVE = 2;
+const BACKGROUND = 2;
+/** No run takes this long: one that is still "running" was left by a stopped server. */
+const LOST_MS = 2 * 60_000;
+const BUSY_MS = 2_000;
+
+/** The rules and functions that led to a run (ADR 0013). */
+export interface FunctionChain {
+  rootId: string | null;
+  path: readonly string[];
+}
+export interface FunctionsOptions {
+  /**
+   * The ordinary record service of `ctx`. `chain` is what its writes tell the rules, so that a
+   * function cannot start itself again.
+   */
+  records: (ctx: OrgContext, chain: FunctionChain) => FunctionRecords;
+  jobQueue: JobQueue;
+  /** An expected error in the person's language. */
+  describeError?: (ctx: OrgContext, error: AppError) => Promise<ErrorForCode>;
+  /** Tells whoever started a background run how it ended. */
+  onFinished?: (orgId: string, run: FinishedRun) => Promise<void>;
+  now?: () => Date;
+  /** Replaced by tests. */
+  runCode?: typeof runCode;
+}
+export interface FinishedRun {
+  id: string;
+  functionId: string;
+  ok: boolean;
+  reason: FunctionRunReason | null;
+  automation: { runId: string; step: number } | null;
+}
+export interface QueuedRun {
+  functionId: string;
+  source: Extract<RunSource, "schedule" | "automation">;
+  userId: string;
+  values: Record<string, unknown>;
+  chain?: FunctionChain;
+  record?: { module: string; id: string };
+  schedule?: { id: string; due: Date };
+  automation?: { runId: string; step: number };
+}
+
+export const STEP = "function:";
+export const parseInput = <T extends z.ZodType>(schema: T, input: unknown): z.infer<T> => {
+  const result = schema.safeParse(input);
+  if (result.success) return result.data;
+  const errors: Record<string, string[]> = {};
+  for (const issue of result.error.issues) {
+    const known = ["required", "reserved", "duplicate", "too_long", "type"].includes(issue.message);
+    const code = known ? issue.message : issue.code === "too_big" ? "too_long" : "invalid";
+    const field = issue.path.join(".");
+    errors[field] = [...(errors[field] ?? []), code];
+  }
+  throw new ValidationError(errors);
+};
+
+const functionRow = (row: Row): StoredFunction => ({
+  id: String(row.id),
+  name: String(row.name),
+  apiName: String(row.api_name),
+  description: String(row.description),
+  category: row.category as FunctionCategory,
+  code: String(row.code),
+  arguments: row.arguments as StoredFunction["arguments"],
+  version: Number(row.version),
+  revision: Number(row.revision),
+  createdAt: iso(row.created_at),
+  createdBy: String(row.created_by),
+  updatedAt: iso(row.updated_at),
+  updatedBy: String(row.updated_by),
+});
+const runRow = (row: Row): FunctionRunSummary => ({
+  id: String(row.id),
+  functionId: String(row.function_id),
+  functionName: String(row.function_name ?? ""),
+  version: row.version === null ? null : Number(row.version),
+  source: row.source as RunSource,
+  scheduleId: row.schedule_id ? String(row.schedule_id) : null,
+  scheduleName: row.schedule_name ? String(row.schedule_name) : null,
+  status: row.status as FunctionRunStatus,
+  reason: (row.reason as FunctionRunReason | null) ?? null,
+  message: row.message === null ? null : String(row.message),
+  line: row.line === null ? null : Number(row.line),
+  userId: String(row.user_id),
+  record: row.record_id ? { module: String(row.record_module), id: String(row.record_id) } : null,
+  createdAt: iso(row.created_at),
+  finishedAt: isoOrNull(row.finished_at),
+  computeMs: row.compute_ms === null ? null : Number(row.compute_ms),
+});
+export const lastRunOf = (row: Row) =>
+  row.last_at ? { at: iso(row.last_at), status: row.last_status as FunctionRunStatus } : null;
+
+interface Claimed {
+  id: string;
+  fn: Pick<StoredFunction, "id" | "name" | "code" | "arguments">;
+  source: RunSource;
+  userId: string;
+  values: Record<string, unknown>;
+  chain: FunctionChain;
+  record: { module: string; id: string } | null;
+  automation: FinishedRun["automation"];
+}
+
+/** Whether this person may write and run functions: administrators only. */
+export async function isFunctionAdmin(ctx: OrgContext): Promise<boolean> {
+  return (await getAccessSnapshot(ctx)).profileKind === "administrator";
+}
+export async function requireFunctionAdmin(ctx: OrgContext): Promise<void> {
+  if (!(await isFunctionAdmin(ctx))) throw new ForbiddenError();
+}
+
+/** Functions people write: storing, versions and every way of running them (ADR 0032). */
+export class Functions {
+  private interactive = 0;
+  /** Organizations with a function in the background right now. */
+  private readonly background = new Set<string>();
+  /** Runs of this process, which are not lost however long they take. */
+  private readonly running = new Set<string>();
+
+  constructor(private readonly options: FunctionsOptions) {}
+
+  private now(): Date {
+    return this.options.now?.() ?? new Date();
+  }
+
+  private async managed<T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): Promise<T> {
+    await requireFunctionAdmin(ctx);
+    try {
+      return await withOrg(ctx, work);
+    } catch (error) {
+      if (pgCode(error) === "23505") throw new ValidationError({ apiName: ["taken"] });
+      throw error;
+    }
+  }
+
+  private async row(tx: Transaction, orgId: string, id: string, lock = sql``): Promise<Row> {
+    const [row] = isUuid(id)
+      ? rowsOf(
+          await tx.execute(
+            sql`SELECT * FROM functions WHERE organization_id = ${orgId} AND id = ${id} ${lock}`,
+          ),
+        )
+      : [];
+    if (!row) throw new NotFoundError(errorText("functionNotFound", "Function not found."));
+    return row;
+  }
+
+  list(ctx: OrgContext): Promise<FunctionSummary[]> {
+    return this.managed(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT f.*, r.created_at AS last_at, r.status AS last_status,
+            EXISTS (SELECT 1 FROM function_schedules s
+              WHERE s.organization_id = f.organization_id AND s.function_id = f.id)
+            OR EXISTS (SELECT 1 FROM workflow_rules w WHERE w.organization_id = f.organization_id
+              AND ${namesFunction(sql`f.id`)}) AS used
+          FROM functions f LEFT JOIN LATERAL (
+            SELECT created_at, status FROM function_runs
+            WHERE organization_id = f.organization_id AND function_id = f.id
+            ORDER BY created_at DESC LIMIT 1) r ON true
+          WHERE f.organization_id = ${ctx.orgId} ORDER BY lower(f.name), f.id`),
+      ).map((row) => {
+        const { code: _code, arguments: _arguments, ...summary } = functionRow(row);
+        return { ...summary, lastRun: lastRunOf(row), used: row.used === true };
+      }),
+    );
+  }
+
+  get(ctx: OrgContext, id: string): Promise<StoredFunction> {
+    return this.managed(ctx, async (tx) => functionRow(await this.row(tx, ctx.orgId, id)));
+  }
+
+  /** Functions of one category with their arguments, for whoever builds something that runs them. */
+  choices(
+    ctx: OrgContext,
+    category: FunctionCategory,
+  ): Promise<Pick<StoredFunction, "id" | "name" | "arguments">[]> {
+    return this.managed(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT id, name, arguments FROM functions
+          WHERE organization_id = ${ctx.orgId} AND category = ${category} ORDER BY lower(name), id`),
+      ).map((row) => ({
+        id: String(row.id),
+        name: String(row.name),
+        arguments: row.arguments as StoredFunction["arguments"],
+      })),
+    );
+  }
+
+  /** A function that rules may run, for the engine. */
+  async forRules(
+    orgId: string,
+    id: string,
+  ): Promise<Pick<StoredFunction, "name" | "arguments"> | null> {
+    const row = await withOrg(systemOrgContext(orgId), (tx) => this.row(tx, orgId, id)).catch(
+      (error) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      },
+    );
+    return row?.category === "automation" ? functionRow(row) : null;
+  }
+
+  async create(ctx: OrgContext, raw: unknown): Promise<StoredFunction> {
+    const input = parseInput(functionInputSchema, raw);
+    return this.managed(ctx, async (tx) => {
+      const [row] = rowsOf(
+        await tx.execute(sql`INSERT INTO functions (organization_id, name, api_name, description,
+            category, created_by, updated_by)
+          VALUES (${ctx.orgId}, ${input.name}, ${input.apiName}, ${input.description},
+            ${input.category}, ${ctx.userId}, ${ctx.userId}) RETURNING *`),
+      );
+      const created = functionRow(row as Row);
+      await this.storeVersion(tx, ctx, created, null);
+      return created;
+    });
+  }
+
+  /** Changes the name, description or category. */
+  async rename(
+    ctx: OrgContext,
+    id: string,
+    raw: unknown,
+    revision: number,
+  ): Promise<StoredFunction> {
+    const input: FunctionInput = parseInput(functionInputSchema, raw);
+    return this.managed(ctx, async (tx) => {
+      const current = functionRow(await this.row(tx, ctx.orgId, id, sql`FOR UPDATE`));
+      if (current.revision !== revision) throw stale();
+      if (current.category !== input.category && (await this.usesIn(tx, ctx.orgId, id)).length)
+        throw new ValidationError({ category: ["in_use"] });
+      const [row] = rowsOf(
+        await tx.execute(sql`UPDATE functions SET name = ${input.name}, api_name = ${input.apiName},
+            description = ${input.description}, category = ${input.category},
+            revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
+          WHERE organization_id = ${ctx.orgId} AND id = ${id} RETURNING *`),
+      );
+      return functionRow(row as Row);
+    });
+  }
+
+  /** Stores the code; a change makes a new version. Refuses code that cannot be read. */
+  async save(
+    ctx: OrgContext,
+    id: string,
+    raw: unknown,
+    revision: number,
+    restoredFrom: number | null = null,
+  ): Promise<StoredFunction> {
+    const input = parseInput(functionCodeSchema, raw);
+    await requireFunctionAdmin(ctx);
+    const checked = await this.run({ ...this.taskOf(ctx, input, {}), checkOnly: true });
+    if (!checked.ok) {
+      if (checked.reason !== "syntax_error") throw new ValidationError({ code: [checked.reason] });
+      throw new ValidationError(
+        { code: ["syntax"] },
+        errorText("functionSyntax", `Line ${checked.line ?? 1}: ${checked.message ?? ""}`, {
+          line: checked.line ?? 1,
+          message: checked.message ?? "",
+        }),
+      );
+    }
+    return this.managed(ctx, async (tx) => {
+      const current = functionRow(await this.row(tx, ctx.orgId, id, sql`FOR UPDATE`));
+      if (current.revision !== revision) throw stale();
+      if (sameCode(current, input)) return current;
+      const [row] = rowsOf(
+        await tx.execute(sql`UPDATE functions SET code = ${input.code.replaceAll("\0", "")},
+            arguments = ${JSON.stringify(input.arguments)}::jsonb, version = version + 1,
+            revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
+          WHERE organization_id = ${ctx.orgId} AND id = ${id} RETURNING *`),
+      );
+      const saved = functionRow(row as Row);
+      await this.storeVersion(tx, ctx, saved, restoredFrom);
+      return saved;
+    });
+  }
+
+  private async storeVersion(
+    tx: Transaction,
+    ctx: OrgContext,
+    fn: StoredFunction,
+    restoredFrom: number | null,
+  ) {
+    await tx.execute(sql`INSERT INTO function_versions (organization_id, function_id, version, code,
+        arguments, restored_from, saved_by)
+      VALUES (${ctx.orgId}, ${fn.id}, ${fn.version}, ${fn.code},
+        ${JSON.stringify(fn.arguments)}::jsonb, ${restoredFrom}, ${ctx.userId})`);
+    await tx.execute(sql`DELETE FROM function_versions WHERE organization_id = ${ctx.orgId}
+      AND function_id = ${fn.id} AND version <= ${fn.version - KEEP_VERSIONS}`);
+  }
+
+  versions(ctx: OrgContext, id: string): Promise<FunctionVersion[]> {
+    return this.managed(ctx, async (tx) => {
+      await this.row(tx, ctx.orgId, id);
+      return rowsOf(
+        await tx.execute(sql`SELECT version, saved_at, saved_by, restored_from FROM function_versions
+          WHERE organization_id = ${ctx.orgId} AND function_id = ${id} ORDER BY version DESC`),
+      ).map((row) => ({
+        version: Number(row.version),
+        savedAt: iso(row.saved_at),
+        savedBy: String(row.saved_by),
+        restoredFrom: row.restored_from === null ? null : Number(row.restored_from),
+      }));
+    });
+  }
+
+  version(ctx: OrgContext, id: string, version: number): Promise<FunctionCode> {
+    return this.managed(ctx, async (tx) => {
+      await this.row(tx, ctx.orgId, id);
+      const [row] = Number.isSafeInteger(version)
+        ? rowsOf(
+            await tx.execute(sql`SELECT code, arguments FROM function_versions
+              WHERE organization_id = ${ctx.orgId} AND function_id = ${id} AND version = ${version}`),
+          )
+        : [];
+      if (!row) throw new NotFoundError(errorText("functionNotFound", "Function not found."));
+      return { code: String(row.code), arguments: row.arguments as FunctionCode["arguments"] };
+    });
+  }
+
+  /** Makes an earlier version the newest one; nothing in between is lost. */
+  async restore(
+    ctx: OrgContext,
+    id: string,
+    version: number,
+    revision: number,
+  ): Promise<StoredFunction> {
+    return this.save(ctx, id, await this.version(ctx, id, version), revision, version);
+  }
+
+  private async usesIn(tx: Transaction, orgId: string, id: string): Promise<FunctionUse[]> {
+    return rowsOf(
+      await tx.execute(sql`SELECT 'schedule' AS kind, id, name FROM function_schedules
+          WHERE organization_id = ${orgId} AND function_id = ${id}
+        UNION ALL SELECT 'workflow', id, name FROM workflow_rules
+          WHERE organization_id = ${orgId} AND ${namesFunction(sql`${id}::uuid`)}
+        ORDER BY 1, 3`),
+    ).map((row) => ({
+      kind: row.kind as FunctionUse["kind"],
+      id: String(row.id),
+      name: String(row.name),
+    }));
+  }
+
+  uses(ctx: OrgContext, id: string): Promise<FunctionUse[]> {
+    return this.managed(ctx, async (tx) => {
+      await this.row(tx, ctx.orgId, id);
+      return this.usesIn(tx, ctx.orgId, id);
+    });
+  }
+
+  /** Deletes a function with its versions and runs, unless something still runs it. */
+  async remove(ctx: OrgContext, id: string): Promise<void> {
+    await this.managed(ctx, async (tx) => {
+      await this.row(tx, ctx.orgId, id, sql`FOR UPDATE`);
+      if ((await this.usesIn(tx, ctx.orgId, id)).length)
+        throw new ConflictError(
+          errorText(
+            "functionInUse",
+            "A schedule or a workflow rule runs this function. Remove it there first.",
+          ),
+        );
+      await tx.execute(
+        sql`DELETE FROM functions WHERE organization_id = ${ctx.orgId} AND id = ${id}`,
+      );
+    });
+  }
+
+  // Runs ----------------------------------------------------------------------------------------
+
+  /** The newest runs, without what they logged and gave back. */
+  runs(
+    ctx: OrgContext,
+    filter: { functionId?: string; scheduleId?: string; scheduled?: true; failed?: true } = {},
+    limit = 50,
+  ): Promise<FunctionRunSummary[]> {
+    const { functionId, scheduleId } = filter;
+    if ([functionId, scheduleId].some((id) => id !== undefined && !isUuid(id)))
+      return Promise.resolve([]);
+    return this.managed(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`${SELECT_RUNS} WHERE r.organization_id = ${ctx.orgId}
+          ${functionId ? sql`AND r.function_id = ${functionId}` : sql``}
+          ${scheduleId ? sql`AND r.schedule_id = ${scheduleId}` : sql``}
+          ${filter.scheduled ? sql`AND r.schedule_id IS NOT NULL` : sql``}
+          ${filter.failed ? sql`AND r.status = 'failed'` : sql``}
+          ORDER BY r.created_at DESC, r.id LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
+      ).map(runRow),
+    );
+  }
+
+  getRun(ctx: OrgContext, id: string): Promise<FunctionRun> {
+    return this.managed(ctx, (tx) => this.readRun(tx, ctx.orgId, id));
+  }
+
+  private async readRun(tx: Transaction, orgId: string, id: string): Promise<FunctionRun> {
+    const [row] = isUuid(id)
+      ? rowsOf(
+          await tx.execute(sql`${SELECT_RUNS} WHERE r.organization_id = ${orgId} AND r.id = ${id}`),
+        )
+      : [];
+    if (!row) throw new NotFoundError(errorText("functionRunNotFound", "Run not found."));
+    return {
+      ...runRow(row),
+      arguments: row.arguments as Record<string, unknown>,
+      log: row.log as string[],
+      result: row.result,
+      calls: Number(row.calls),
+      writes: Number(row.writes),
+    };
+  }
+
+  /**
+   * Runs the code in the editor, saved or not, with the rights of the person who asks. What it
+   * writes is written: there is no trial copy of the records.
+   */
+  async test(
+    ctx: OrgContext,
+    id: string,
+    raw: unknown,
+    given: Readonly<Record<string, unknown>>,
+  ): Promise<FunctionRun> {
+    const input = parseInput(functionCodeSchema, raw);
+    const saved = await this.get(ctx, id);
+    return this.runNow(ctx, {
+      fn: { ...saved, ...input },
+      version: sameCode(saved, input) ? saved.version : null,
+      source: "test",
+      given,
+    });
+  }
+
+  /**
+   * The one way in for a button: runs a function of the category "button" at once, for the person
+   * who presses it and with this person's rights. The caller checks that the button may be used.
+   */
+  async runForButton(
+    ctx: OrgContext,
+    { functionId, record, values = {} }: ButtonRun,
+  ): Promise<ButtonResult> {
+    const fn = await withOrg(ctx, async (tx) =>
+      functionRow(await this.row(tx, ctx.orgId, functionId)),
+    );
+    if (fn.category !== "button") throw new ValidationError({ functionId: ["category"] });
+    const run = await this.runNow(ctx, {
+      fn,
+      version: fn.version,
+      source: "button",
+      given: values,
+      record,
+    });
+    // The log and the code's own words are for administrators, in the history.
+    return { runId: run.id, ok: run.status === "done", reason: run.reason, result: run.result };
+  }
+
+  private async runNow(
+    ctx: OrgContext,
+    {
+      fn,
+      version,
+      source,
+      given,
+      record,
+    }: {
+      fn: StoredFunction;
+      version: number | null;
+      source: "test" | "button";
+      given: Readonly<Record<string, unknown>>;
+      record?: { module: string; id: string };
+    },
+  ): Promise<FunctionRun> {
+    const { values, wrong } = argumentValues(fn.arguments, given);
+    if (wrong.length)
+      throw new ValidationError(Object.fromEntries(wrong.map((n) => [`values.${n}`, ["type"]])));
+    return this.interactively(async () => {
+      const [row] = await withOrg(ctx, async (tx) =>
+        rowsOf(
+          await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, version,
+              source, status, user_id, arguments, record_module, record_id, created_at, started_at)
+            VALUES (${ctx.orgId}, ${fn.id}, ${version}, ${source}, 'running', ${ctx.userId},
+              ${JSON.stringify(this.shown(values))}::jsonb, ${record?.module ?? null},
+              ${record?.id ?? null}, ${this.now().toISOString()}, ${this.now().toISOString()})
+            RETURNING id`),
+        ),
+      );
+      const id = String(row?.id);
+      await this.execute(ctx.orgId, {
+        id,
+        fn,
+        source,
+        userId: ctx.userId,
+        values,
+        chain: { rootId: null, path: [] },
+        record: record ?? null,
+        automation: null,
+      });
+      return withOrg(ctx, (tx) => this.readRun(tx, ctx.orgId, id));
+    });
+  }
+
+  private shown(values: Record<string, unknown>): Record<string, unknown> {
+    try {
+      return secretMask(values).arguments();
+    } catch (error) {
+      if (error instanceof UnusableValueError) throw new ValidationError({ values: ["invalid"] });
+      throw error;
+    }
+  }
+
+  private async interactively<T>(work: () => Promise<T>): Promise<T> {
+    if (this.interactive >= INTERACTIVE)
+      throw new ConflictError(
+        errorText("functionsBusy", "Other functions are running right now. Try again shortly."),
+      );
+    this.interactive++;
+    try {
+      return await work();
+    } finally {
+      this.interactive--;
+    }
+  }
+
+  /**
+   * Stores a run that begins later, together with whatever else `tx` stores. False when this time
+   * or step has its run already.
+   */
+  async enqueue(tx: Transaction, orgId: string, run: QueuedRun): Promise<boolean> {
+    const [row] = rowsOf(
+      await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, source, status,
+          user_id, input, arguments, schedule_id, due_at, automation_run_id, automation_step,
+          record_module, record_id, root_id, path, created_at)
+        VALUES (${orgId}, ${run.functionId}, ${run.source}, 'queued', ${run.userId},
+          ${JSON.stringify(run.values)}::jsonb, ${JSON.stringify(this.shown(run.values))}::jsonb,
+          ${run.schedule?.id ?? null}, ${run.schedule?.due.toISOString() ?? null},
+          ${run.automation?.runId ?? null}, ${run.automation?.step ?? null},
+          ${run.record?.module ?? null}, ${run.record?.id ?? null}, ${run.chain?.rootId ?? null},
+          ${JSON.stringify(run.chain?.path ?? [])}::jsonb, ${this.now().toISOString()})
+        ON CONFLICT DO NOTHING RETURNING id`),
+    );
+    if (!row) return false;
+    await this.queueJob(orgId, String(row.id), this.now().getTime());
+    return true;
+  }
+
+  /** One waiting job per run and time; a finished one of the same key does not stand in the way. */
+  private async queueJob(orgId: string, runId: string, at: number): Promise<void> {
+    for (let again = 0; ; again++) {
+      const job = await this.options.jobQueue.enqueue(
+        { organizationId: orgId },
+        {
+          kind: FUNCTION_RUN_JOB_KIND,
+          payloadVersion: 1,
+          payload: { runId },
+          idempotencyKey: jobKey("function-run", runId, String(at), String(again)),
+          runAt: at,
+        },
+      );
+      if (job.status === "queued" || job.status === "running") return;
+    }
+  }
+
+  /** The worker's side: does a queued run once, or later when others are running. */
+  async runQueued(orgId: string, runId: string, signal?: AbortSignal): Promise<void> {
+    if (!isUuid(runId)) return;
+    if (this.background.has(orgId) || this.background.size >= BACKGROUND)
+      return withOrg(systemOrgContext(orgId), () =>
+        this.queueJob(orgId, runId, this.now().getTime() + BUSY_MS),
+      );
+    this.background.add(orgId);
+    try {
+      const run = await this.claim(orgId, runId);
+      if (run) await this.execute(orgId, run, signal);
+    } finally {
+      this.background.delete(orgId);
+    }
+  }
+
+  private claim(orgId: string, runId: string): Promise<Claimed | null> {
+    return withOrg(systemOrgContext(orgId), async (tx) => {
+      const [row] = rowsOf(
+        await tx.execute(sql`SELECT r.*, f.name, f.code, f.arguments AS definitions,
+            f.version AS current
+          FROM function_runs r JOIN functions f
+            ON f.organization_id = r.organization_id AND f.id = r.function_id
+          WHERE r.organization_id = ${orgId} AND r.id = ${runId} AND r.status = 'queued'
+          FOR UPDATE OF r`),
+      );
+      if (!row) return null;
+      await tx.execute(sql`UPDATE function_runs SET status = 'running', input = NULL,
+          version = ${row.current}, started_at = ${this.now().toISOString()}
+        WHERE organization_id = ${orgId} AND id = ${runId}`);
+      const definitions = row.definitions as StoredFunction["arguments"];
+      const given = (row.input ?? {}) as Record<string, unknown>;
+      // An argument may have changed its type since the run was stored: then its default counts.
+      const { wrong } = argumentValues(definitions, given);
+      for (const name of wrong) delete given[name];
+      return {
+        id: runId,
+        fn: {
+          id: String(row.function_id),
+          name: String(row.name),
+          code: String(row.code),
+          arguments: definitions,
+        },
+        source: row.source as RunSource,
+        userId: String(row.user_id),
+        values: argumentValues(definitions, given).values,
+        chain: {
+          rootId: row.root_id === null ? null : String(row.root_id),
+          path: row.path as string[],
+        },
+        record: row.record_id
+          ? { module: String(row.record_module), id: String(row.record_id) }
+          : null,
+        automation: row.automation_run_id
+          ? { runId: String(row.automation_run_id), step: Number(row.automation_step) }
+          : null,
+      };
+    });
+  }
+
+  private run(task: Parameters<typeof runCode>[0]): Promise<CodeOutcome> {
+    return (this.options.runCode ?? runCode)(task);
+  }
+
+  private taskOf(
+    ctx: OrgContext,
+    fn: Pick<StoredFunction, "code" | "arguments">,
+    values: Readonly<Record<string, unknown>>,
+  ) {
+    const names = fn.arguments.map(({ name }) => name);
+    return {
+      code: fn.code,
+      names,
+      values: names.map((name) => values[name] ?? null),
+      context: {},
+      timeZone: ctx.orgTimeZone ?? ctx.timeZone ?? "UTC",
+      call: async () => "{}",
+    };
+  }
+
+  /** The person a run belongs to as they are now; null when they may not run it any more. */
+  private async person(orgId: string, { userId, source }: Claimed): Promise<OrgContext | null> {
+    const ctx = await memberContext(orgId, userId);
+    if (!ctx) return null;
+    return source === "button" || (await isFunctionAdmin(ctx)) ? ctx : null;
+  }
+
+  private async execute(orgId: string, run: Claimed, signal?: AbortSignal): Promise<void> {
+    this.running.add(run.id);
+    const used = { calls: 0, writes: 0 };
+    let outcome: CodeOutcome = { ok: false, reason: "engine_error", log: [], computeMs: 0 };
+    try {
+      const ctx = await this.person(orgId, run);
+      if (!ctx) outcome = { ok: false, reason: "no_access", log: [], computeMs: 0 };
+      else {
+        const gate = recordGate({
+          person: () => this.person(orgId, run),
+          // A run of its own starts a new chain with every write; one that a rule started stays
+          // in the chain of that rule. Either way the function has one turn in it.
+          records: (person) =>
+            this.options.records(person, {
+              rootId: run.chain.rootId,
+              path: [...run.chain.path, `${STEP}${run.fn.id}`],
+            }),
+          describeError: this.options.describeError ?? (async (_ctx, { message }) => ({ message })),
+        });
+        const names = await withOrg(ctx, (tx) => peopleNames(tx, [ctx.userId]));
+        const task = this.taskOf(ctx, run.fn, run.values);
+        const now = this.now();
+        outcome = await this.run({
+          ...task,
+          context: {
+            user: { id: ctx.userId, name: names.get(ctx.userId) ?? "" },
+            organization: { id: orgId, name: ctx.orgName },
+            timeZone: task.timeZone,
+            now: now.toISOString(),
+            today: zonedDay(now, task.timeZone),
+            source: run.source,
+            record: run.record,
+          },
+          call: gate.call,
+          signal,
+        });
+        Object.assign(used, gate.used);
+      }
+    } catch (error) {
+      console.error("A function could not be run", error);
+    } finally {
+      this.running.delete(run.id);
+    }
+    await this.finish(orgId, run, outcome, used);
+  }
+
+  private async finish(
+    orgId: string,
+    run: Claimed,
+    outcome: CodeOutcome,
+    used: { calls: number; writes: number },
+  ): Promise<void> {
+    const mask = secretMask(run.values);
+    let ended = outcome;
+    let result: string | null = null;
+    if (ended.ok)
+      try {
+        result = JSON.stringify(mask.value(ended.value));
+      } catch (error) {
+        if (!(error instanceof UnusableValueError)) throw error;
+        ended = { ...ended, ok: false, reason: "output_limit" };
+      }
+    const message = ended.ok ? null : (ended.message ?? null);
+    const [changed] = await withOrg(systemOrgContext(orgId), async (tx) =>
+      rowsOf(
+        await tx.execute(sql`UPDATE function_runs SET status = ${ended.ok ? "done" : "failed"},
+            reason = ${ended.ok ? null : ended.reason},
+            message = ${message === null ? null : String(mask.value(message)).slice(0, 4_000)},
+            line = ${ended.ok ? null : (ended.line ?? null)},
+            log = ${JSON.stringify(mask.value(ended.log))}::jsonb, result = ${result}::jsonb,
+            compute_ms = ${Math.min(ended.computeMs, 2 ** 31 - 1)}, calls = ${used.calls},
+            writes = ${used.writes}, finished_at = ${this.now().toISOString()}
+          WHERE organization_id = ${orgId} AND id = ${run.id} AND status = 'running' RETURNING id`),
+      ),
+    );
+    if (changed) await this.report(orgId, run, ended.ok ? null : ended.reason);
+  }
+
+  private async report(
+    orgId: string,
+    run: Pick<Claimed, "id" | "fn" | "automation">,
+    reason: FunctionRunReason | null,
+  ): Promise<void> {
+    try {
+      await this.options.onFinished?.(orgId, {
+        id: run.id,
+        functionId: run.fn.id,
+        ok: reason === null,
+        reason,
+        automation: run.automation,
+      });
+    } catch (error) {
+      console.error("The end of a function run was not passed on", error);
+    }
+  }
+
+  /** Shows on the run that it was cut off. What it wrote before that stays; it is not repeated. */
+  async interrupted(orgId: string, runId: string): Promise<void> {
+    if (!isUuid(runId) || this.running.has(runId)) return;
+    const [row] = await withOrg(systemOrgContext(orgId), async (tx) =>
+      rowsOf(
+        await tx.execute(sql`UPDATE function_runs SET status = 'failed', reason = 'interrupted',
+            input = NULL, finished_at = ${this.now().toISOString()}
+          WHERE organization_id = ${orgId} AND id = ${runId} AND status IN ('queued', 'running')
+          RETURNING *`),
+      ),
+    );
+    if (row)
+      await this.report(
+        orgId,
+        {
+          id: runId,
+          fn: { id: String(row.function_id) } as Claimed["fn"],
+          automation: row.automation_run_id
+            ? { runId: String(row.automation_run_id), step: Number(row.automation_step) }
+            : null,
+        },
+        "interrupted",
+      );
+  }
+
+  /** Repairs what a stopped server left: runs without a job and runs that were cut off. */
+  async recover(orgId: string): Promise<void> {
+    const before = new Date(this.now().getTime() - LOST_MS).toISOString();
+    const rows = await withOrg(systemOrgContext(orgId), async (tx) => {
+      await tx.execute(sql`DELETE FROM function_runs WHERE organization_id = ${orgId}
+        AND finished_at < ${new Date(this.now().getTime() - KEEP_DAYS * 86_400_000).toISOString()}`);
+      return rowsOf(
+        await tx.execute(sql`SELECT id, status FROM function_runs WHERE organization_id = ${orgId}
+          AND ((status = 'running' AND started_at < ${before})
+            OR (status = 'queued' AND created_at < ${before}
+              AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.organization_id = ${orgId}
+                AND j.kind = ${FUNCTION_RUN_JOB_KIND} AND j.status IN ('queued', 'running')
+                AND j.payload->>'runId' = function_runs.id::text)))
+          ORDER BY created_at LIMIT 500`),
+      );
+    });
+    for (const { id, status } of rows)
+      if (status === "running") await this.interrupted(orgId, String(id));
+      else
+        await withOrg(systemOrgContext(orgId), () =>
+          this.queueJob(orgId, String(id), this.now().getTime()),
+        );
+  }
+}
+
+export interface ButtonRun {
+  functionId: string;
+  /** The record whose page the button is on. */
+  record?: { module: string; id: string };
+  /** Values by argument name; the others start with their defaults. */
+  values?: Record<string, unknown>;
+}
+export interface ButtonResult {
+  runId: string;
+  ok: boolean;
+  reason: FunctionRunReason | null;
+  /** What the function gave back. */
+  result: unknown;
+}
+
+const SELECT_RUNS = sql`SELECT r.*, f.name AS function_name, s.name AS schedule_name
+  FROM function_runs r
+  JOIN functions f ON f.organization_id = r.organization_id AND f.id = r.function_id
+  LEFT JOIN function_schedules s
+    ON s.organization_id = r.organization_id AND s.id = r.schedule_id`;
+
+/** Whether the branches of a workflow rule name this function anywhere. */
+const namesFunction = (id: SQL) => sql`jsonb_path_exists(branches,
+  '$.**.functionId ? (@ == $id)', jsonb_build_object('id', ${id}::text))`;
+
+const sameCode = (a: FunctionCode, b: FunctionCode) =>
+  a.code === b.code && JSON.stringify(normal(a)) === JSON.stringify(normal(b));
+/** The database may return keys in another order. */
+const normal = ({ arguments: list }: FunctionCode) =>
+  list.map(({ name, type, value }) => [name, type, value]);
+
+export const stale = () =>
+  new ConflictError(
+    errorText("functionChanged", "Somebody else changed this in the meantime. Reload the page."),
+  );

@@ -84,9 +84,13 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "google-extensions": "manageIntegrations",
 };
 
+/** Pages that no permission of a profile opens to anybody but administrators. */
+const ADMINISTRATOR_PAGES: readonly string[] = ["functions", "schedules"];
+
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
+  if (ADMINISTRATOR_PAGES.includes(id)) return permissions.profile.kind === "administrator";
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
   if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
@@ -99,6 +103,7 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
 /** Hidden, not disabled: a link without permission is not rendered. No payload = everything shown. */
 export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
+  if (ADMINISTRATOR_PAGES.includes(link.id)) return permissions.profile.kind === "administrator";
   if (link.module && permissions.modules[link.module]?.view === false) return false;
   if (link.group && link.id === "translations") return isSettingsPageAllowed(link.id, permissions);
   const adminKey = settingsAdminKey[link.id];
@@ -430,6 +435,7 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["modules-and-fields"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/modules`,
+    alsoActive: (slug) => [`/crm/${slug}/settings/web-tabs`],
     match: "exact",
     group: "Customization",
   },
@@ -455,6 +461,14 @@ export const settingsNav: readonly NavLink[] = [
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/workflow-rules`,
     activePrefix: (slug) => `/crm/${slug}/settings/workflow-rules`,
+    match: "prefix",
+    group: "Automation",
+  },
+  {
+    id: "schedules",
+    label: english.shell.schedules,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/schedules`,
     match: "prefix",
     group: "Automation",
   },
@@ -523,6 +537,14 @@ export const settingsNav: readonly NavLink[] = [
     activePrefix: (slug) => `/crm/${slug}/settings/extensions/google`,
     match: "prefix",
     group: "Marketplace",
+  },
+  {
+    id: "functions",
+    label: english.shell.functions,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/functions`,
+    match: "prefix",
+    group: "Developer Hub",
   },
 ];
 

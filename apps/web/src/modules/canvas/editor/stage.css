@@ -1,0 +1,129 @@
+.ce-scroller {
+  overflow: auto;
+  min-width: 0;
+  padding: 22px;
+  background: #11141c;
+}
+.ce-stage {
+  position: relative;
+  max-width: 1500px;
+  margin: 0 auto;
+  outline: none;
+  cursor: default;
+  user-select: none;
+}
+.ce-stage:not([data-preview]) {
+  touch-action: none;
+}
+.ce-stage:focus-visible {
+  box-shadow: 0 0 0 2px var(--ce-accent);
+}
+.ce-sheet {
+  min-height: 60vh;
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.ce-sheet .ce-page {
+  min-height: 60vh;
+  border-radius: 6px;
+}
+.ce-sheet[data-empty] .ce-page {
+  outline: 2px dashed #98a2b8;
+  outline-offset: -10px;
+}
+.ce-sheet .canvas-row {
+  pointer-events: auto;
+}
+.ce-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: #56607a;
+  font-size: 15px;
+  pointer-events: none;
+}
+/* The pointer means the part, never what the part would do. */
+.ce-stage .canvas-leaf > *,
+.ce-stage .canvas-section-title {
+  pointer-events: none;
+}
+.ce-stage[data-preview] .canvas-section-title {
+  pointer-events: auto;
+}
+.ce-stage:not([data-preview])
+  :is(
+    .canvas-body,
+    .canvas-box,
+    .canvas-grid,
+    .canvas-table,
+    .canvas-tab-panel,
+    .canvas-cell
+  ):empty {
+  min-width: 90px;
+  min-height: 46px;
+  border: 1px dashed #98a2b8;
+  border-radius: 5px;
+  background: rgb(84 100 242 / 0.05);
+}
+.ce-stage [data-part-hidden] {
+  opacity: 0.4;
+}
+.ce-marks {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+.ce-frame {
+  position: absolute;
+  border: 1px solid #8b97ff;
+}
+.ce-frame[data-kind="selected"] {
+  border: 2px solid #4f46e5;
+}
+.ce-frame > span {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  overflow: hidden;
+  max-width: 220px;
+  padding: 1px 7px;
+  border-radius: 3px 3px 0 0;
+  background: #4f46e5;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ce-frame > span[data-below] {
+  top: 0;
+  bottom: auto;
+  border-radius: 0 0 3px;
+}
+.ce-frame[data-kind="hovered"] > span {
+  display: none;
+}
+.ce-drop {
+  position: absolute;
+  border-radius: 2px;
+  background: #4f46e5;
+}
+.ce-drop[data-frame] {
+  border: 2px dashed #4f46e5;
+  background: rgb(84 100 242 / 0.14);
+}
+.ce-ghost {
+  position: fixed;
+  z-index: 60;
+  padding: 5px 11px;
+  border-radius: 6px;
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}

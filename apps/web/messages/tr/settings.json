@@ -180,6 +180,7 @@
     "customization": "Özelleştirme",
     "automation": "Otomasyon",
     "processManagement": "İşlem Yönetimi",
+    "developerHub": "Geliştirici Merkezi",
     "orgId": "Kuruluş Kimliği",
     "percent": "Yüzde",
     "multiSelectPickList": "Çoklu Seçim Listesi",
@@ -852,6 +853,7 @@
       "assignmentRules": "{count} atama kuralı",
       "blueprints": "{count} şema",
       "approvalProcesses": "{count} onay ve inceleme süreci",
+      "wizards": "Taslaklarıyla birlikte {count} sihirbaz",
       "reports": "{count} rapor",
       "dashboardComponents": "{count} gösterge paneli bileşeni"
     }

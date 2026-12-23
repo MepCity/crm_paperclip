@@ -4,6 +4,7 @@ import { PageTitle } from "@/components/shell/page-title";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { titleMetadata } from "@/lib/page-language";
 import { loadWizardChoices } from "@/modules/wizards/load";
 import { WizardBuilder } from "@/modules/wizards/wizard-builder";
@@ -50,18 +51,20 @@ export default async function CreateWizardPage({
   return (
     <>
       <PageTitle title={t("shell.settings")} />
-      <WizardBuilder
-        orgSlug={orgSlug}
-        wizard={null}
-        draft={{
-          name: name.slice(0, WIZARD_LIMITS.name),
-          module,
-          layoutId: choices.form.layoutId,
-          profiles: [],
-          definition,
-        }}
-        choices={choices}
-      />
+      <ApiProvider orgSlug={orgSlug}>
+        <WizardBuilder
+          orgSlug={orgSlug}
+          wizard={null}
+          draft={{
+            name: name.slice(0, WIZARD_LIMITS.name),
+            module,
+            layoutId: choices.form.layoutId,
+            profiles: [],
+            definition,
+          }}
+          choices={choices}
+        />
+      </ApiProvider>
     </>
   );
 }

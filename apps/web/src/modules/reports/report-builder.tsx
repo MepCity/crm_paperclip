@@ -46,6 +46,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { useOffered } from "@/lib/made-modules-context";
 import type { ReportRelationInfo, ReportResult } from "./port";
 import { relationLabel } from "./present";
 import type { ReportBuilderActions } from "./report-actions";
@@ -230,8 +231,10 @@ export function ReportBuilder({
           : EMPTY_CRITERIA,
     });
   }
+  const offered = useOffered();
   const freeOptions = options.filter(
     (option) =>
+      offered(option.module) &&
       !draft.related.some((relation) => relationKey(relation) === relationKey(option)) &&
       draft.related.filter(
         (relation) => (relation.type === "parent") === (option.type === "parent"),
@@ -443,7 +446,7 @@ export function ReportBuilder({
           </div>
         </aside>
         <div className="space-y-6 rounded border border-border bg-surface p-5">
-          {options.length > 0 && (
+          {(draft.related.length > 0 || freeOptions.length > 0) && (
             <>
               <h2 className="font-semibold">{t("reports.builder.related")}</h2>
               <p className="text-text-muted">{t("reports.builder.relatedHint")}</p>

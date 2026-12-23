@@ -100,5 +100,7 @@ export function newAction(kind: RuleAction["kind"]): RuleAction {
       return { kind, recipients: [{ kind: "record_owner" }], subject: "", body: "" };
     case "webhook":
       return { kind, method: "POST", url: "", fields: [] };
+    case "function":
+      return { kind, functionId: "", arguments: [] };
   }
 }

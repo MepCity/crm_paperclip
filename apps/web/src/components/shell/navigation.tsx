@@ -1,5 +1,6 @@
 "use client";
 
+import { WEB_TAB_FOLDERS } from "@crm/core/web-tabs/model";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -8,6 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
 import { useMadeModules } from "@/lib/made-modules-context";
+import { useWebTabLinks } from "@/modules/web-tabs/links-context";
 import {
   isNavLinkActive,
   isNavLinkAllowed,
@@ -77,15 +79,24 @@ export function Navigation({
   const made = useMadeModules()
     .filter((module) => !module.hidden)
     .map(madeModuleLink);
+  const webTabs = useWebTabLinks();
   const topLinks = allowed(config.links);
   const sections = config.sections
     .map((section) => ({
       ...section,
       groups: section.groups
-        .map((group) => ({ ...group, links: allowed(group.links) }))
+        .map((group) => ({
+          ...group,
+          links: [
+            ...allowed(group.links),
+            ...WEB_TAB_FOLDERS.flatMap((folder) => (folder === group.id ? webTabs(folder) : [])),
+          ],
+        }))
         .filter((group) => group.links.length > 0),
-      // The organization's own modules follow the built-in ones.
-      links: section.links ? allowed([...section.links, ...made]) : section.links,
+      // The organization's own modules follow the built-in ones, and its web tabs come last.
+      links: section.links
+        ? [...allowed([...section.links, ...made]), ...webTabs("root")]
+        : section.links,
     }))
     .filter((section) => section.groups.length > 0 || (section.links?.length ?? 0) > 0);
   return (

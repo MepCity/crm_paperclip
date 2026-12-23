@@ -136,6 +136,14 @@ export const customViewTableContracts: readonly TableContract[] = [
   { name: "custom_view_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 
+/** Designs of record pages and lists. */
+export const canvasTableContracts: readonly TableContract[] = [
+  "canvas_designs",
+  "canvas_versions",
+  "canvas_assignments",
+  "canvas_ready",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** What each user opened last (bottom bar "Recent Items"). */
 export const recentItemTableContracts: readonly TableContract[] = [
   { name: "recent_items", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -157,6 +165,14 @@ export const splitViewTableContracts: readonly TableContract[] = [
 export const reportScheduleTableContracts: readonly TableContract[] = [
   { name: "report_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "report_schedule_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+/** Functions people write and their schedules (migrations 0145 and 0146). */
+export const functionTableContracts: readonly TableContract[] = [
+  { name: "functions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "function_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "function_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Changes of settings and sign-ins; append-only for the application. */
@@ -194,6 +210,7 @@ const identityTables = new Set([
   "memberships",
   "invitations",
   "public_endpoint_keys",
+  "password_reset_links",
 ]);
 
 function unsafe(): never {
@@ -207,6 +224,15 @@ export const forecastTableContracts: readonly TableContract[] = [
   { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const webTabTableContracts: readonly TableContract[] = [
+  { name: "web_tabs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const kioskTableContracts: readonly TableContract[] = [
+  "kiosks",
+  "kiosk_places",
+  "kiosk_runs",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 export const wizardTableContracts: readonly TableContract[] = [
   { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "wizard_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -278,10 +304,14 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...customViewTableContracts,
     ...recentItemTableContracts,
+    ...canvasTableContracts,
     ...workQueueTableContracts,
     ...splitViewTableContracts,
     ...reportScheduleTableContracts,
+    ...functionTableContracts,
     ...forecastTableContracts,
+    ...webTabTableContracts,
+    ...kioskTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
     ...securityTableContracts,

@@ -83,6 +83,7 @@ export function wizardFormFields(
     (field) =>
       known.has(field.apiName) &&
       field.dataType === "subform" &&
+      !field.subform &&
       field.apiName !== PRICE_RANGES_FIELD,
   );
   if (lines) accompany(lines.apiName, [...LINE_ITEM_HEADER_FIELDS, ...LINE_ITEM_EXTRA_FIELDS]);
