@@ -106,7 +106,7 @@ export function UnavailableDialog({
     span.allDay ? dayValue(addDays(span.end.slice(0, 10), -1)) : instant(span.end),
   );
   const [comments, setComments] = useState("");
-  const [error, setError] = useState<"invalidRange" | "saveFailed" | null>(null);
+  const [problem, setProblem] = useState<"invalidRange" | "saveFailed" | null>(null);
   const [busy, setBusy] = useState(false);
 
   const changeAllDay = (next: boolean) => {
@@ -125,11 +125,11 @@ export function UnavailableDialog({
     const startsAt = from && (allDay ? instant(`${from.slice(0, 10)}T00:00`) : from);
     const endsAt = to && (allDay ? instant(`${addDays(to.slice(0, 10), 1)}T00:00`) : to);
     if (!startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) {
-      setError("invalidRange");
+      setProblem("invalidRange");
       return;
     }
     setBusy(true);
-    setError(null);
+    setProblem(null);
     try {
       await apiFetch(orgSlug, PATH, {
         method: "POST",
@@ -138,7 +138,7 @@ export function UnavailableDialog({
       onSaved();
       onClose();
     } catch {
-      setError("saveFailed");
+      setProblem("saveFailed");
       setBusy(false);
     }
   }
@@ -188,9 +188,9 @@ export function UnavailableDialog({
           maxLength={2000}
           onChange={setComments}
         />
-        {error ? (
+        {problem ? (
           <p role="alert" className="text-md text-danger">
-            {t(`modules.calendar.unavailability.${error}`)}
+            {t(`modules.calendar.unavailability.${problem}`)}
           </p>
         ) : null}
         <div className="flex justify-end gap-3">
