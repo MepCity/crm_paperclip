@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { listOrganizationIds, systemOrgContext } from "@crm/core";
+import { listOrganizationIds, organizationSystemContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import {
   createReminderHandler,
@@ -66,7 +66,7 @@ export const jobHandlers = (): JobHandler[] => [
  * members of cadence views, and removes old finished jobs. Every part can be repeated safely.
  */
 async function reconcile(orgId: string, deep: boolean): Promise<void> {
-  const ctx = systemOrgContext(orgId);
+  const ctx = await organizationSystemContext(orgId);
   await sweepDueEnrollments(ctx, { deps: cadenceDeps });
   await sweepDueJourneyActions(ctx, { deps: journeyDeps });
   await sweepAudienceCustomViews(ctx, {

@@ -162,7 +162,7 @@ assigned to M2 moved to "Module 2 — Contacts".
 | Connected Records card | Unresolved: its use in our organization is unknown | `record-detail.md` › Related-list structure and use |
 | Recycle Bin: deleted records are kept 60 days, can be restored, and are removed for good only by an administrator | M6, with the other data administration tools; keeping deleted records is decided in ADR 0002 | `leads-write-behaviour.md` › A1 |
 | Mass Update, Mass Transfer and Mass Delete tool pages with a criteria step (list Actions menu) | M11, with view criteria editing | `leads-write-behaviour.md` › A4–A6 |
-| Filter panel: owner operators by role and by group; date operators by fiscal year and fiscal quarter | Unresolved: they need roles, groups and a fiscal-year setting, which the module order does not name | `list-views.md` › Filter operators by field type |
+| Filter panel: owner operators by role and by group; date operators by fiscal year and fiscal quarter | Fiscal operators done, from Company Details › Fiscal Year. Role and group operators unresolved | `list-views.md` › Filter operators by field type |
 | Mass actions on every record of a view; progress indicator of a running mass action | Unresolved: availability depends on the edition | `leads-write-behaviour.md` › A3 |
 
 ### Module 1 gate

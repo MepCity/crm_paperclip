@@ -200,6 +200,32 @@ describe("dashboard numbers", () => {
     expect(lowest.points.map((point) => point.amount)).toEqual([5, null, null, 7]);
   });
 
+  it("reads this quarter and the quarters of a time axis from the fiscal year", async () => {
+    const { deal, service, options } = setup();
+    for (const day of ["2025-10-31", "2025-11-01", "2026-02-01", "2026-04-30", "2026-05-01"])
+      await deal(day, { Closing_Date: day });
+    const fiscalYear = { kind: "standard", startMonth: 2, yearName: "start" } as const;
+    const component: DashboardComponent = { ...base, dateField: "Closing_Date" };
+    const quarter = await computeComponent(
+      service,
+      { ...component, type: "kpi", period: "this_quarter", compare: true },
+      { ...options, fiscalYear },
+    );
+    expect(quarter).toMatchObject({ count: 2, previous: { count: 1 } });
+    const axis = await computeComponent(
+      service,
+      { ...component, grouping: { field: "Closing_Date", direction: "asc", unit: "quarter" } },
+      { ...options, fiscalYear },
+    );
+    // The quarter without a deal between the first and the second one is kept.
+    expect(outline(axis as ReadyResult)).toEqual([
+      ["2025-08-01", 1, 1],
+      ["2025-11-01", 1, 1],
+      ["2026-02-01", 2, 2],
+      ["2026-05-01", 1, 1],
+    ]);
+  });
+
   it("follows the conditions of a stored report and notices when it is gone", async () => {
     const { deal, run, ready } = setup();
     await deal("a", { Amount: 5, Stage: "Closed Won" });

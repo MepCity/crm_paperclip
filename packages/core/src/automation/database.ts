@@ -1,7 +1,7 @@
 import { createDb, type Database, poolSettingsFromEnv } from "@crm/db";
 import { sql } from "drizzle-orm";
 import { parseEnv } from "../env";
-import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, type FiscalYearSettings } from "../format";
 import { joinOrgTransaction, outsideOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { DEFAULT_WORK_DAYS, type WorkDays } from "./time";
@@ -23,6 +23,16 @@ export function organizationZone(orgId: string): Promise<string> {
   return automationTx(orgId, async (tx) => {
     const { rows } = await tx.execute(sql`SELECT time_zone FROM organizations WHERE id = ${orgId}`);
     return String(rows[0]?.time_zone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
+  });
+}
+
+/** Undefined while the fiscal year is the calendar year. */
+export function organizationFiscalYear(orgId: string): Promise<FiscalYearSettings | undefined> {
+  return automationTx(orgId, async (tx) => {
+    const { rows } = await tx.execute(
+      sql`SELECT fiscal_year FROM organizations WHERE id = ${orgId}`,
+    );
+    return (rows[0]?.fiscal_year ?? undefined) as FiscalYearSettings | undefined;
   });
 }
 

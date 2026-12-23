@@ -677,6 +677,7 @@ export function createFixtureRecordService(
 
   const clock = () => options?.now?.() ?? new Date();
   const timeZone = ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+  const { fiscalYear } = ctx;
   const store = readyStore(ctx, clock);
   if (!store)
     return deferredService(FIXTURE_SERVICE_SHAPE, async () => {
@@ -927,7 +928,7 @@ export function createFixtureRecordService(
       validationRules,
       resolveRead(module, after, now, false),
       before && resolveRead(module, before, now, false),
-      { userId: ctx.userId, now, timeZone },
+      { userId: ctx.userId, now, timeZone, fiscalYear },
       new Map(fields.map((field) => [field.apiName, field])),
     );
     if (!broken.length) return;
@@ -956,7 +957,7 @@ export function createFixtureRecordService(
       layoutRules,
       resolveRead(module, after, now, false),
       before && resolveRead(module, before, now, false),
-      { userId: ctx.userId, now, timeZone },
+      { userId: ctx.userId, now, timeZone, fiscalYear },
       new Map(fields.map((field) => [field.apiName, field])),
     ).filter(
       (name) =>
@@ -1424,7 +1425,7 @@ export function createFixtureRecordService(
     );
     const acc = await accessFor();
     const now = clock();
-    const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const readable = (childModule: string, record: RecordData | undefined) =>
       record !== undefined &&
       options?.canReadRecord?.(childModule, record.id) !== false &&
@@ -1595,7 +1596,7 @@ export function createFixtureRecordService(
       ? await relatedModuleMatcher(module, query.relatedModules)
       : undefined;
     const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
-    const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const hiddenFields = acc?.hiddenFields(module);
     // A search that found records by a hidden value would tell what the value is.
     const searched = listSearchMatcher(
@@ -2607,7 +2608,7 @@ export function createFixtureRecordService(
         query.filters,
         new Map([...projected].filter(([name]) => query.columns.includes(name))),
       );
-    const runtime = { userId: ctx.userId, now: clock(), timeZone };
+    const runtime = { userId: ctx.userId, now: clock(), timeZone, fiscalYear };
     return copy(
       evaluatePortalSelect(
         {

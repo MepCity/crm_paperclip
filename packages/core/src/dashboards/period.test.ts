@@ -42,3 +42,14 @@ it("handles leap years and lists the months a range touches", () => {
     "2026-02-01",
   ]);
 });
+
+it("takes quarters and years from the fiscal year, months from the calendar", () => {
+  const fiscal = { kind: "standard", startMonth: 2, yearName: "start" } as const;
+  const days = (period: DashboardPeriod) => {
+    const { current, previous } = dashboardPeriodDays(period, "2026-03-01", fiscal);
+    return [current, previous].map(({ from, to }) => `${from}..${to}`);
+  };
+  expect(days("this_quarter")).toEqual(["2026-02-01..2026-04-30", "2025-11-01..2026-01-31"]);
+  expect(days("previous_year")).toEqual(["2025-02-01..2026-01-31", "2024-02-01..2025-01-31"]);
+  expect(days("this_month")[0]).toBe("2026-03-01..2026-03-31");
+});

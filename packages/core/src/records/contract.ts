@@ -216,7 +216,13 @@ export type CriteriaPeriod =
   | "PREVIOUS_MONTH"
   | "THIS_YEAR"
   | "PREVIOUS_YEAR"
-  | "NEXT_YEAR";
+  | "NEXT_YEAR"
+  | "CURRENT_FY"
+  | "PREVIOUS_FY"
+  | "NEXT_FY"
+  | "CURRENT_FQ"
+  | "PREVIOUS_FQ"
+  | "NEXT_FQ";
 
 /** A `${…}` value of a view definition; the adapter resolves it when the query runs. */
 export type CriteriaToken =

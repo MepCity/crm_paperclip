@@ -332,3 +332,38 @@ it("a stage category matches every stage of that category", () => {
   expect(hits("Closed Won")).toEqual(["Closed Won"]);
   expect(hits("Closed Lost")).toEqual(["Closed Lost"]);
 });
+
+describe("fiscal periods", () => {
+  const fiscalYear = { kind: "standard", startMonth: 4, yearName: "end" } as const;
+  const inside = (name: string, day: string, runtimeOf: object = { fiscalYear }) =>
+    matches(
+      record("Created_Time", `${day}T12:00:00.000Z`),
+      {
+        field: "Created_Time",
+        comparator: "equal",
+        value: { token: "PERIOD", name: name as "CURRENT_FY" },
+      },
+      { ...runtime, ...runtimeOf },
+    );
+  it.each([
+    ["CURRENT_FY", "2025-04-01", "2026-03-31"],
+    ["PREVIOUS_FY", "2024-04-01", "2025-03-31"],
+    ["NEXT_FY", "2026-04-01", "2027-03-31"],
+    ["CURRENT_FQ", "2026-01-01", "2026-03-31"],
+    ["PREVIOUS_FQ", "2025-10-01", "2025-12-31"],
+    ["NEXT_FQ", "2026-04-01", "2026-06-30"],
+  ])("%s covers %s to %s", (name, from, to) => {
+    const beside = (day: string, by: number) =>
+      new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10);
+    expect([beside(from, -1), from, to, beside(to, 1)].map((day) => inside(name, day))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+  it("is the calendar year until one is chosen", () => {
+    expect(inside("CURRENT_FY", "2026-01-01", {})).toBe(true);
+    expect(inside("CURRENT_FY", "2025-12-31", {})).toBe(false);
+  });
+});

@@ -2,7 +2,9 @@ import type { ReportAggregateFunction } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import { splitPath } from "@crm/core/definitions/report-relations";
 import {
+  CALENDAR_FISCAL_YEAR,
   type FormatOptions,
+  fiscalSpanOf,
   formatCurrency,
   formatDate,
   formatNumberInput,
@@ -14,6 +16,7 @@ import { serializeXlsx, XLSX_MIME, type XlsxCell, type XlsxRow } from "@crm/core
 import { formatFieldValue } from "@/components/records/field-format";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { fiscalSpanLabel } from "@/lib/fiscal-labels";
 import { valueText } from "@/lib/records/value-text";
 import type {
   ReportColumn,
@@ -154,10 +157,10 @@ export function createReportPresenter(
   ): string {
     if (node.key === null) return t("reports.emptyGroup");
     if (!grouping.unit) return cell(grouping.field, node.value) || node.key;
-    const [year = "", month = "1"] = node.key.split("-");
-    if (grouping.unit === "year") return year;
-    if (grouping.unit === "quarter")
-      return t("reports.quarterLabel", { quarter: Math.ceil(Number(month) / 3), year });
+    if (grouping.unit === "year" || grouping.unit === "quarter") {
+      const fiscal = format.fiscalYear ?? CALENDAR_FISCAL_YEAR;
+      return fiscalSpanLabel(fiscalSpanOf(fiscal, grouping.unit, node.key), fiscal, t);
+    }
     if (grouping.unit === "month")
       return new Intl.DateTimeFormat(display.language === "tr" ? "tr-TR" : "en-US", {
         month: "long",

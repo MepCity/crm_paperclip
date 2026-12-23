@@ -1,4 +1,10 @@
-import { addDays } from "../format";
+import {
+  addDays,
+  CALENDAR_FISCAL_YEAR,
+  type FiscalYearSettings,
+  fiscalSpanOf,
+  shiftFiscalSpan,
+} from "../format";
 import type { DashboardPeriod } from "./types";
 
 /** First and last calendar day of a period. */
@@ -21,18 +27,26 @@ function months(today: string, offset: number, count: number): DayRange {
 
 /**
  * The days of a period and of the one before it. Named periods are whole calendar periods;
- * weeks start on Monday, as in filters and reports.
+ * weeks start on Monday, as in filters and reports. Quarters and years are fiscal ones.
  */
 export function dashboardPeriodDays(
   period: DashboardPeriod,
   /** The current calendar day in the reader's time zone. */
   today: string,
+  fiscalYear: FiscalYearSettings = CALENDAR_FISCAL_YEAR,
 ): { current: DayRange; previous: DayRange } {
-  const month = Number(today.slice(5, 7)) - 1;
   const byMonths = (offset: number, count: number) => ({
     current: months(today, offset, count),
     previous: months(today, offset - count, count),
   });
+  const byFiscal = (unit: "quarter" | "year", offset: number) => {
+    const span = shiftFiscalSpan(fiscalYear, fiscalSpanOf(fiscalYear, unit, today), offset);
+    const before = shiftFiscalSpan(fiscalYear, span, -1);
+    return {
+      current: { from: span.from, to: span.to },
+      previous: { from: before.from, to: before.to },
+    };
+  };
   const byDays = (from: string, to: string) => {
     const length = daysBetween(from, to) + 1;
     return {
@@ -58,13 +72,13 @@ export function dashboardPeriodDays(
     case "last_3_months":
       return byMonths(-3, 3);
     case "this_quarter":
-      return byMonths(-(month % 3), 3);
+      return byFiscal("quarter", 0);
     case "previous_quarter":
-      return byMonths(-(month % 3) - 3, 3);
+      return byFiscal("quarter", -1);
     case "this_year":
-      return byMonths(-month, 12);
+      return byFiscal("year", 0);
     case "previous_year":
-      return byMonths(-month - 12, 12);
+      return byFiscal("year", -1);
     case "last_7_days":
       return byDays(addDays(today, -6), today);
     case "last_30_days":
