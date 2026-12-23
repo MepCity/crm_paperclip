@@ -29,7 +29,17 @@
     "field_not_allowed": "This field is not allowed here.",
     "not_undoable": "This import cannot be undone.",
     "mail_not_connected": "No mail account is connected.",
-    "internal": "Something went wrong."
+    "internal": "Something went wrong.",
+    "complianceChanged": "Somebody else changed these settings. Reload the page.",
+    "complianceOff": "Compliance is not switched on for this module.",
+    "processingStopped": "This record is locked for processing under the compliance settings.",
+    "consentFuture": "The date cannot be in the future.",
+    "requestTypes": "Choose at least one kind of request.",
+    "requestOpen": "There is already an open request of this kind.",
+    "requestNotFound": "The request was not found.",
+    "eraseChanged": "The records of this person changed meanwhile. Close the window and open it again.",
+    "eraseBusy": "The records are in use at the moment. Try again shortly.",
+    "mailStopped": "The compliance settings allow no mail to this person."
   },
   "field": {
     "invalid": "This value is not valid."

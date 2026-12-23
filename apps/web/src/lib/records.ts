@@ -4,6 +4,8 @@ import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
+import { processingGuard } from "@crm/core/compliance";
+import type { Channel } from "@crm/core/compliance/model";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -30,6 +32,7 @@ import {
 } from "@crm/core/records/write-observer";
 import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
+import { channelAccess } from "./access/channel";
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
 import { getCadences } from "./cadences";
@@ -47,9 +50,10 @@ export function recordWriteObserver(
   rules: { background?: boolean } = {},
 ): RecordWriteObserver {
   const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
-  if (origin?.kind === "rules") return automation;
+  if (origin?.kind === "rules") return combineWriteObservers(processingGuard(ctx), automation);
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
+    processingGuard(ctx),
     getApprovals().writeObserver(ctx, decided),
     getJourneys().writeObserver(ctx, origin),
     portalContactDeleteObserver(ctx),
@@ -66,6 +70,7 @@ export function getRecordService(
     source,
     layoutRules,
     blueprint,
+    channel,
     ...rules
   }: {
     background?: boolean;
@@ -73,6 +78,8 @@ export function getRecordService(
     layoutRules?: boolean;
     /** Set while a member takes a transition: the write it allows and the access it lends. */
     blueprint?: TransitionRecordsOptions;
+    /** The way out the records are read for, which can carry fewer fields. */
+    channel?: Channel;
   } = {},
 ): RecordService & ModuleMetadataReader & RecordReader & RecordScanner & RecordViewReader {
   return createFixtureRecordService(ctx, {
@@ -80,7 +87,7 @@ export function getRecordService(
     ...(layoutRules === undefined ? {} : { layoutRules }),
     ...(blueprint?.transition ? { transition: blueprint.transition } : {}),
     schema: getCustomizationCoordinator(),
-    access: async () => blueprint?.access ?? getAccessSnapshot(ctx),
+    access: async () => blueprint?.access ?? channelAccess(ctx, channel),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
@@ -130,7 +137,7 @@ export function withUserNames(
 export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
   const records = createFixtureRecordHistoryService(ctx, {
     schema: getCustomizationCoordinator(),
-    access: () => getAccessSnapshot(ctx),
+    access: () => channelAccess(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
   const history = withApprovalEvents(ctx, records);

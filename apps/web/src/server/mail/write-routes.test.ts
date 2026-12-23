@@ -7,6 +7,13 @@ const actor = {
   userId: "user-example",
   role: "admin" as const,
 };
+const { addressesWithoutMail } = vi.hoisted(() => ({
+  addressesWithoutMail: vi.fn(async (): Promise<string[]> => []),
+}));
+vi.mock("@crm/core/compliance", async (original) => ({
+  ...(await original<typeof import("@crm/core/compliance")>()),
+  addressesWithoutMail,
+}));
 vi.mock("@crm/core", async (original) => ({
   ...(await original<typeof import("@crm/core")>()),
   getSession: vi.fn(async () => ({ user: { id: actor.userId } })),
@@ -208,6 +215,15 @@ describe("mail write HTTP routes", () => {
     });
     expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
     expect(state.bodies.size).toBe(0);
+  });
+  it("sends nothing to somebody the compliance settings keep mail from", async () => {
+    addressesWithoutMail.mockResolvedValueOnce(["recipient@example.test"]);
+    const response = await call();
+    expect(response.status).toBe(400);
+    expect((await response.json()).details.fields).toEqual({
+      to: ["The compliance settings allow no mail to this person."],
+    });
+    expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
   });
   it("fails closed without a configured test recipient", async () => {
     vi.stubEnv("MAIL_TEST_RECIPIENT", "");

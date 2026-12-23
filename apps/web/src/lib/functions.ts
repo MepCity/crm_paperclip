@@ -1,5 +1,5 @@
 import { listMembers } from "@crm/core";
-import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
+import { listRoleNames } from "@crm/core/access";
 import { callConnection } from "@crm/core/connections";
 import type { AppError } from "@crm/core/errors";
 import {
@@ -19,6 +19,7 @@ import { jobQueue } from "@/server/automation/queue";
 import { inWords } from "@/server/developer/problems";
 import { queryFromCode } from "@/server/developer/queries";
 import { readSavedLanguage } from "@/server/personal-settings/language";
+import { channelAccess, throughChannel } from "./access/channel";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
 import { getCustomizationCoordinator } from "./customization";
@@ -29,7 +30,7 @@ const records = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
   createFixtureRecordService(ctx, {
     source: "function",
     schema: getCustomizationCoordinator(),
-    access: () => getAccessSnapshot(ctx),
+    access: () => channelAccess(ctx, "functions"),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     writeObserver: recordWriteObserver(
@@ -49,7 +50,7 @@ const tools: FunctionTools = {
       await noteSettings(ctx, { area: "variables", action: "updated", targetId: id, targetName });
     return variableForCode(ctx, name);
   },
-  query: queryFromCode,
+  query: (...args) => throughChannel("functions", () => queryFromCode(...args)),
   invokeUrl: (ctx, request) => callConnection(ctx, request),
 };
 
