@@ -5,6 +5,7 @@ import { mergeToken } from "@crm/core/mail/merge";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { expect, it } from "vitest";
 import { getRecordService } from "@/lib/records";
+import { getWebTabs } from "@/lib/web-tabs";
 import { customButtons, layoutsOf } from "./service";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
@@ -52,6 +53,7 @@ it("fills the address from the form or the records, as far as the reader may see
       description: "",
       action: "url",
       url: `https://example.com/?${names.map((n) => `${n}=${mergeToken("Deals", n)}`).join("&")}`,
+      webTabId: null,
       encoding: "UTF-8",
       place,
       layoutIds,
@@ -97,4 +99,37 @@ it("fills the address from the form or the records, as far as the reader may see
   expect((await press(mass, { record_ids: "all" })).status).toBe(400);
   // The administrator's profile was not chosen.
   expect((await press(mass, { record_ids: [first.id] }, org.admin.headers)).status).toBe(404);
+});
+
+it("shows the button of a web tab to the profiles of that tab", async () => {
+  const org = await createTestOrganization();
+  const profiles = (await listProfiles(org.ctx)).map(({ id }) => id);
+  const member = await addAccessTestMember(org.ctx, {});
+  const tab = { name: "Intranet", url: "https://example.com/", parameters: [], folder: "root" };
+  const closed = await getWebTabs().create(org.ctx, { ...tab, profileIds: [] });
+  const make = (webTabId: string) =>
+    customButtons().create(org.ctx, "Leads", {
+      name: "Intranet",
+      description: "",
+      action: "webTab",
+      url: "",
+      webTabId,
+      encoding: "UTF-8",
+      place: "row",
+      layoutIds: [],
+      relatedList: null,
+      profileIds: profiles,
+    });
+  await make(closed.id);
+  const seen = async (ctx: typeof org.ctx) =>
+    (await customButtons().offered(ctx, "Leads")).map(({ webTabId }) => webTabId);
+  expect(await seen(org.ctx)).toEqual([closed.id]);
+  expect(await seen(member.ctx)).toEqual([]);
+  await getWebTabs().update(org.ctx, closed.id, 1, { ...tab, profileIds: profiles });
+  expect(await seen(member.ctx)).toEqual([closed.id]);
+  await getWebTabs().remove(org.ctx, closed.id);
+  expect(await seen(org.ctx)).toEqual([]);
+  const other = await createTestOrganization();
+  const foreign = await getWebTabs().create(other.ctx, { ...tab, profileIds: [] });
+  await expect(make(foreign.id)).rejects.toMatchObject({ code: "validation" });
 });

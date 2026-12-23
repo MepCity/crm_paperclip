@@ -4,10 +4,13 @@ import { listProfiles } from "../access";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import { type ButtonSource, type CustomButtonInput, createCustomButtonService } from "./buttons";
 
+const TAB = "00000000-0000-4000-8000-000000000001";
 let layouts = new Set(["standard"]);
+let webTabs = { all: new Set([TAB]), own: new Set([TAB]) };
 const source: ButtonSource = {
   fields: async () => new Set(["id", "City"]),
   layouts: async () => layouts,
+  webTabs: async (_ctx, which) => webTabs[which],
   values: async (_ctx, _module, target) =>
     "recordIds" in target
       ? target.recordIds.map((id) => new Map([["id", id]]))
@@ -25,6 +28,7 @@ async function setup() {
     description: "",
     action: "url",
     url: "https://example.com/?id=${Leads.id}",
+    webTabId: null,
     encoding: "UTF-8",
     place: "row",
     layoutIds: [],
@@ -82,6 +86,8 @@ it("refuses incomplete places, unsafe addresses and more than fifty buttons", as
   await refused({ place: "related" }, "relatedList");
   await refused({ place: "wizard" as "row" }, "place");
   await refused({ action: "function" as "url" }, "action");
+  await refused({ action: "webTab" }, "webTabId");
+  await refused({ action: "webTab", webTabId: "00000000-0000-4000-8000-000000000002" }, "webTabId");
   await refused({ profileIds: [] }, "profileIds");
   const results = await Promise.allSettled(
     Array.from({ length: 53 }, (_, n) => service.create(admin, "Leads", button({ name: `B${n}` }))),
@@ -109,6 +115,7 @@ it("belongs to its profiles, its layouts, its organization and to customizers", 
       description: "",
       place: "details",
       relatedList: null,
+      webTabId: null,
       opensTab: true,
     },
   ]);
@@ -162,4 +169,31 @@ it("takes as many records as its place allows", async () => {
   await expect(open(edit, { recordId: null, form: {} })).rejects.toMatchObject(invalid);
   await expect(open(edit, { recordIds: ["1"] })).rejects.toMatchObject(invalid);
   expect(await open(list, { recordIds: [] })).toBe("https://example.com/all");
+});
+
+it("offers a web tab only to people who may open it, and keeps a button whose tab is gone", async () => {
+  const { admin, member, button } = await setup();
+  const id = await service.create(
+    admin,
+    "Leads",
+    button({ action: "webTab", webTabId: TAB, url: "javascript:alert(1)", place: "list" }),
+  );
+  const [stored] = await service.list(admin, "Leads");
+  expect(stored).toMatchObject({ action: "webTab", webTabId: TAB, url: "", place: "list" });
+  expect(await service.offered(member, "Leads")).toMatchObject([{ id, webTabId: TAB }]);
+  await expect(service.open(member, "Leads", id, { recordIds: [] })).rejects.toMatchObject({
+    code: "not_found",
+  });
+  const before = webTabs;
+  try {
+    webTabs = { all: before.all, own: new Set() };
+    expect(await service.offered(member, "Leads")).toEqual([]);
+    webTabs = { all: new Set(), own: new Set() };
+    expect(await service.list(admin, "Leads")).toHaveLength(1);
+  } finally {
+    webTabs = before;
+  }
+  // Back to an address: the tab is forgotten.
+  await service.update(admin, "Leads", id, 1, button({ webTabId: TAB }));
+  expect((await service.list(admin, "Leads"))[0]).toMatchObject({ action: "url", webTabId: null });
 });

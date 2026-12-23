@@ -27,6 +27,7 @@ const data: ButtonSettingsData = {
   profiles: [{ id: "p1", name: "Administrator" }],
   names: { u1: "Ada" },
   layouts: [{ id: "standard", label: "Standard" }],
+  webTabs: [{ id: "w1", name: "Intranet" }],
 };
 const button: CustomButton = {
   id: "b1",
@@ -35,6 +36,7 @@ const button: CustomButton = {
   description: "",
   action: "url",
   url: "https://example.com",
+  webTabId: null,
   encoding: "UTF-8",
   place: "related",
   layoutIds: [],
@@ -50,6 +52,7 @@ const offered = (id: string, extra: Partial<OfferedButton> = {}): OfferedButton 
   description: "",
   place: "row",
   relatedList: null,
+  webTabId: null,
   opensTab: true,
   ...extra,
 });
@@ -69,7 +72,7 @@ it("asks step by step and saves once everything is there", async () => {
   form(null);
   const submit = () => screen.getByRole("button", { name: "Save" });
   await user.type(screen.getByLabelText("Button Name *"), "Track");
-  for (const name of ["Function", "Open a Widget", "Open a Web Tab", "Client Script", "Kiosk"])
+  for (const name of ["Function", "Open a Widget", "Client Script", "Kiosk"])
     expect(screen.getByRole("radio", { name })).toHaveProperty("disabled", true);
   expect(screen.queryByRole("radio", { name: "In Record" })).toBeNull();
   await user.click(screen.getByRole("radio", { name: "Invoke a URL" }));
@@ -94,6 +97,7 @@ it("asks step by step and saves once everything is there", async () => {
     description: "",
     action: "url",
     url: `https://example.com/?q=${"$"}{Leads.Company}`,
+    webTabId: null,
     encoding: "UTF-8",
     place: "details",
     layoutIds: ["standard"],
@@ -202,4 +206,45 @@ it("asks the server for the address of what is on the screen", async () => {
     recordId: null,
     form: { City: "Rize" },
   });
+});
+
+it("opens a web tab beside the page, and asks for another when it was deleted", async () => {
+  const user = userEvent.setup();
+  const tab: Partial<CustomButton> = {
+    action: "webTab",
+    url: "",
+    place: "list",
+    relatedList: null,
+  };
+  const { unmount } = form({ ...button, ...tab, webTabId: "gone" });
+  const submit = () => screen.getByRole("button", { name: "Save" });
+  expect(submit()).toHaveProperty("disabled", true);
+  expect(screen.queryByLabelText("URL *")).toBeNull();
+  await user.selectOptions(screen.getByRole("combobox"), "Intranet");
+  await user.click(submit());
+  expect(save.mock.calls[0]?.[1]).toMatchObject({ action: "webTab", webTabId: "w1" });
+  unmount();
+
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  vi.mocked(api.fetchButtons).mockResolvedValue([
+    offered("1", { place: "create", webTabId: "w1" }),
+  ]);
+  function Page() {
+    const buttons = useCustomButtons("acme", "Leads");
+    return (
+      <ButtonRow
+        buttons={buttons.at("create")}
+        onPress={(b) => buttons.press(b, { recordId: null, form: {} })}
+      />
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Page />
+    </QueryClientProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Button 1" }));
+  expect(open).toHaveBeenCalledWith("/crm/acme/tab/WebTabs/w1", "_blank", "noopener");
+  expect(api.fetchButtonAddress).not.toHaveBeenCalled();
+  open.mockRestore();
 });

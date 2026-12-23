@@ -72,7 +72,11 @@
       "kiosk": "Bilgi Ekranı (Kiosk)",
       "prompt": "Yürütme İstemi"
     },
-    "actionsNote": "Yalnızca “Bir URL'yi Çağır” seçilebilir. Bu CRM'in işlevleri iş akışı kurallarından ve zamanlamalardan çalışır, henüz düğmelerden çalışmaz. Pencere öğesi, web sekmesi, istemci komut dosyası, kiosk ve yürütme istemi burada yoktur.",
+    "actionsNote": "“Bir URL'yi Çağır” ve “Bir Web Sekmesi Aç” seçilebilir. Bu CRM'in işlevleri ve kioskları henüz bu düğmelerden başlatılamaz. Pencere öğesi, istemci komut dosyası ve yürütme istemi burada yoktur.",
+    "webTab": "Web Sekmesi",
+    "webTabGone": "silinmiş web sekmesi",
+    "webTabNote": "Yeni bir tarayıcı sekmesinde açılır. Düğmeyi yalnızca profili web sekmesini açabilen kişiler görür.",
+    "webTabNone": "Henüz web sekmesi yok. Modüller ve Alanlar altındaki Web Sekmeleri bölümünden oluşturun.",
     "page": "Sayfa Seç",
     "position": "Pozisyon Seç",
     "pages": {

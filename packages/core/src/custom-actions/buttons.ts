@@ -36,14 +36,17 @@ import {
 export interface ButtonSource extends ActionSource {
   /** Ids of the layouts the module has now. */
   layouts(ctx: OrgContext, module: string): Promise<ReadonlySet<string>>;
+  /** Ids of all web tabs, for the settings, or of those the reader may open. */
+  webTabs(ctx: OrgContext, which: "all" | "own"): Promise<ReadonlySet<string>>;
 }
 
 export interface CustomButtonInput {
   name: string;
   description: string;
-  /** Functions, widgets, web tabs, client scripts and kiosks do not exist here. */
-  action: "url";
+  action: "url" | "webTab";
+  /** Empty for a button that opens a web tab, which has an address of its own. */
   url: string;
+  webTabId: string | null;
   encoding: AddressEncoding;
   place: ButtonPlace;
   /** Only for the places on a record. */
@@ -64,6 +67,8 @@ export interface OfferedButton {
   description: string;
   place: ButtonPlace;
   relatedList: string | null;
+  /** The web tab it opens; null for a button whose address the server fills in on each click. */
+  webTabId: string | null;
   /** False when a mail or phone program takes over instead of a new tab. */
   opensTab: boolean;
 }
@@ -77,6 +82,7 @@ const buttonInput = z.strictObject({
   description: z.string().trim().max(250),
   action: z.literal("url"),
   url: addressInput,
+  webTabId: z.any().transform(() => null),
   encoding: encodingInput,
   place: z.enum(BUTTON_PLACES),
   layoutIds: z.array(z.string().min(1).max(200)).max(200),
@@ -85,6 +91,13 @@ const buttonInput = z.strictObject({
     .regex(/^[\w-]{1,100}$/)
     .nullable(),
   profileIds: profilesInput,
+});
+/** What belongs to an address is dropped when the button opens a web tab. */
+const webTabInput = buttonInput.extend({
+  action: z.literal("webTab"),
+  url: z.any().transform(() => ""),
+  encoding: z.any().transform((): AddressEncoding => "UTF-8"),
+  webTabId: z.uuid(),
 });
 const recordId = z.string().min(1).max(100);
 const formValue = z.union([
@@ -121,8 +134,9 @@ async function read(tx: Transaction, orgId: string, module: string): Promise<Cus
     module: String(row.module),
     name: String(row.name),
     description: String(row.description),
-    action: "url",
+    action: row.action as CustomButton["action"],
     url: String(row.url),
+    webTabId: row.web_tab_id === null ? null : String(row.web_tab_id),
     encoding: row.encoding as AddressEncoding,
     place: row.place as ButtonPlace,
     layoutIds: row.layouts as string[],
@@ -151,8 +165,11 @@ async function checked(
   module: string,
   input: CustomButtonInput,
 ) {
-  const button = parseInput(buttonInput, input);
-  await checkAddress(source, ctx, module, button.url);
+  const button =
+    input.action === "webTab" ? parseInput(webTabInput, input) : parseInput(buttonInput, input);
+  if (button.action === "url") await checkAddress(source, ctx, module, button.url);
+  else if (!(await source.webTabs(ctx, "all")).has(button.webTabId))
+    throw invalid("webTabId", "buttonWebTab", "This web tab does not exist any more.");
   const onLayout = LAYOUT_PLACES.includes(button.place);
   if (onLayout) {
     const known = await source.layouts(ctx, module);
@@ -204,11 +221,17 @@ export function createCustomButtonService(source: ButtonSource) {
     const buttons = (await withOrg(ctx, (tx) => read(tx, ctx.orgId, module))).filter((button) =>
       button.profileIds.includes(profileId),
     );
-    if (!buttons.some(({ place }) => LAYOUT_PLACES.includes(place))) return buttons;
-    const layouts = await source.layouts(ctx, module);
+    const none: ReadonlySet<string> = new Set();
+    const [layouts, tabs] = await Promise.all([
+      buttons.some(({ place }) => LAYOUT_PLACES.includes(place))
+        ? source.layouts(ctx, module)
+        : none,
+      buttons.some(({ webTabId }) => webTabId) ? source.webTabs(ctx, "own") : none,
+    ]);
     return buttons.filter(
-      (button) =>
-        !LAYOUT_PLACES.includes(button.place) || button.layoutIds.some((id) => layouts.has(id)),
+      ({ place, layoutIds, webTabId }) =>
+        (!LAYOUT_PLACES.includes(place) || layoutIds.some((id) => layouts.has(id))) &&
+        (webTabId === null || tabs.has(webTabId)),
     );
   };
   return {
@@ -234,9 +257,9 @@ export function createCustomButtonService(source: ButtonSource) {
         }
         const { rows } = await tx.execute(sql`
           INSERT INTO custom_buttons (organization_id, module, name, description, action, url,
-            encoding, place, layout_ids, related_list, profile_ids, created_by, updated_by)
+            web_tab_id, encoding, place, layout_ids, related_list, profile_ids, created_by, updated_by)
           VALUES (${ctx.orgId}, ${module}, ${button.name}, ${button.description},
-            ${button.action}, ${button.url}, ${button.encoding}, ${button.place},
+            ${button.action}, ${button.url}, ${button.webTabId}, ${button.encoding}, ${button.place},
             ${textArray(button.layoutIds)}, ${button.relatedList},
             ${uuidArray(button.profileIds)}, ${ctx.userId}, ${ctx.userId})
           RETURNING id`);
@@ -261,7 +284,8 @@ export function createCustomButtonService(source: ButtonSource) {
         await checkProfiles(tx, ctx.orgId, button.profileIds);
         const { rowCount } = await tx.execute(sql`
           UPDATE custom_buttons SET name = ${button.name}, description = ${button.description},
-            action = ${button.action}, url = ${button.url}, encoding = ${button.encoding},
+            action = ${button.action}, url = ${button.url},
+            web_tab_id = ${button.webTabId}, encoding = ${button.encoding},
             place = ${button.place}, layout_ids = ${textArray(button.layoutIds)},
             related_list = ${button.relatedList},
             profile_ids = ${uuidArray(button.profileIds)}, updated_by = ${ctx.userId},
@@ -298,6 +322,7 @@ export function createCustomButtonService(source: ButtonSource) {
         description: button.description,
         place: button.place,
         relatedList: button.relatedList,
+        webTabId: button.webTabId,
         opensTab: opensTab(button.url),
       }));
     },
@@ -305,7 +330,8 @@ export function createCustomButtonService(source: ButtonSource) {
     /** The address of a button for what was on the screen. */
     async open(ctx: OrgContext, module: string, id: string, press: ButtonPress): Promise<string> {
       const button = (await usable(ctx, module)).find((row) => row.id === id);
-      if (!button) throw missing();
+      // A web tab fills in its own address when it is opened.
+      if (!button || button.webTabId) throw missing();
       const target = targetOf(button.place, parseInput(pressInput, press));
       return resolveAddress(source, ctx, module, button, target);
     },

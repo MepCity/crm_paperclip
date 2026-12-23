@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { moduleTabPath } from "@/lib/crm-paths";
 import { fetchButtonAddress, fetchButtons } from "./api";
 import { useOpener } from "./use-opener";
 
@@ -45,10 +46,19 @@ export function useCustomButtons(orgSlug: string | null | undefined, module: str
                   button.place === place &&
                   (relatedList === undefined || button.relatedList === relatedList),
               ),
-            press: (button, press) =>
-              void latest.current(button.opensTab, () =>
-                fetchButtonAddress(orgSlug, module, button.id, press),
-              ),
+            press: (button, press) => {
+              // A page of its own beside this one, so that a form keeps what was typed.
+              if (button.webTabId)
+                window.open(
+                  moduleTabPath(orgSlug, "WebTabs", button.webTabId),
+                  "_blank",
+                  "noopener",
+                );
+              else
+                void latest.current(button.opensTab, () =>
+                  fetchButtonAddress(orgSlug, module, button.id, press),
+                );
+            },
           }
         : NONE,
     [data, orgSlug, module],

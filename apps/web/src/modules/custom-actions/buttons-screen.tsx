@@ -45,6 +45,13 @@ export function ButtonsScreen({
     return list ? `${name}: ${list}` : name;
   };
 
+  const actionOf = ({ action, webTabId }: CustomButton) => {
+    const name = t(`customActions.buttons.actions.${action}`);
+    if (action !== "webTab") return name;
+    const tab = data.webTabs.find(({ id }) => id === webTabId)?.name;
+    return `${name}: ${tab ?? t("customActions.buttons.webTabGone")}`;
+  };
+
   return (
     <ModuleFrame orgSlug={orgSlug} module={module} page="buttons">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
@@ -71,7 +78,7 @@ export function ButtonsScreen({
             name: button.name,
             cells: [
               button.description,
-              t(`customActions.buttons.actions.${button.action}`),
+              actionOf(button),
               placeOf(button),
               <ProfileNames key="profiles" data={data} ids={button.profileIds} />,
               <LastModified

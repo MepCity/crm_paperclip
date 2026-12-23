@@ -300,6 +300,7 @@ describe("record routes apply record-level access", () => {
     hidden.button = await customButtons().create(org.ctx, "Leads", {
       ...opened,
       action: "url",
+      webTabId: null,
       place: "mass",
       layoutIds: [],
       relatedList: null,

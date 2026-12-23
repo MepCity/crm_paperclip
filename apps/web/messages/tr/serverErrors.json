@@ -299,6 +299,7 @@
     "customLinkLimit": "Bir modülde en çok {max} bağlantı olabilir.",
     "buttonLimit": "Bir modülde en çok {max} düğme olabilir.",
     "buttonLayout": "Bu modülün en az bir düzenini seçin.",
+    "buttonWebTab": "Bu web sekmesi artık yok.",
     "buttonRelatedList": "Bir ilgili liste seçin.",
     "buttonNoRecord": "Kullanım menüsündeki bir düğme hiçbir kayda ait değildir, bu yüzden adresinde alan bulunamaz.",
     "buttonRecord": "Bu düğme için bir kayıt gerekir.",

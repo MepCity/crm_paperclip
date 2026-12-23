@@ -76,6 +76,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0111_split_views.sql",
       "0125_custom_links.sql",
       "0126_custom_buttons.sql",
+      "0127_button_web_tabs.sql",
       "0130_translations.sql",
       "0135_canvas.sql",
       "0140_wizards.sql",

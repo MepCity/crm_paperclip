@@ -72,7 +72,11 @@
       "kiosk": "Kiosk",
       "prompt": "Execution Prompt"
     },
-    "actionsNote": "Only “Invoke a URL” can be chosen. Functions of this CRM run from workflow rules and schedules, not yet from buttons. Widgets, web tabs, client scripts, kiosks and execution prompts do not exist here.",
+    "actionsNote": "“Invoke a URL” and “Open a Web Tab” can be chosen. Functions and kiosks of this CRM do not start from these buttons yet. Widgets, client scripts and execution prompts do not exist here.",
+    "webTab": "Web Tab",
+    "webTabGone": "deleted web tab",
+    "webTabNote": "Opens in a new browser tab. Only people whose profile may open the web tab see the button.",
+    "webTabNone": "There are no web tabs yet. Create one under Modules and Fields, Web Tabs.",
     "page": "Select Page",
     "position": "Select Position",
     "pages": {

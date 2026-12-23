@@ -24,6 +24,8 @@ import { useRelatedListChoices } from "./related-list-choices";
 import { useActionForm } from "./use-action-form";
 
 const ACTIONS = ["function", "widget", "url", "webTab", "clientScript", "kiosk", "prompt"] as const;
+/** The others exist in the list only: nothing here can start them from a button. */
+const WORKING: readonly string[] = ["url", "webTab"] satisfies CustomButtonInput["action"][];
 const PAGES = ["record", "list", "related", "wizard"] as const;
 type Page = (typeof PAGES)[number];
 /** Places of a page to choose from; a related list has only one. */
@@ -54,13 +56,17 @@ export function ButtonForm({
   const form = useActionForm();
   const relatedLists = useRelatedListChoices(module);
   const [withDescription, setWithDescription] = useState(Boolean(button?.description));
-  const [action, setAction] = useState<"url" | null>(button?.action ?? null);
+  const [action, setAction] = useState<CustomButtonInput["action"] | null>(button?.action ?? null);
   const [page, setPage] = useState<Page | null>(button ? pageOf(button.place) : null);
   const [place, setPlace] = useState<ButtonPlace | null>(button?.place ?? null);
   const [input, setInput] = useState<Omit<CustomButtonInput, "action" | "place">>(() => ({
     name: button?.name ?? "",
     description: button?.description ?? "",
     url: button?.url ?? "",
+    // A tab deleted since then has to be chosen anew.
+    webTabId: data.webTabs.some(({ id }) => id === button?.webTabId)
+      ? (button?.webTabId ?? null)
+      : null,
     encoding: button?.encoding ?? "UTF-8",
     layoutIds: (button?.layoutIds ?? []).filter((id) => data.layouts.some((l) => l.id === id)),
     relatedList: button?.relatedList ?? null,
@@ -74,7 +80,7 @@ export function ButtonForm({
     action &&
       place &&
       input.name.trim() &&
-      input.url.trim() &&
+      (action === "webTab" ? input.webTabId : input.url.trim()) &&
       input.profileIds.length &&
       (!onLayout || input.layoutIds.length) &&
       (place !== "related" || input.relatedList),
@@ -132,11 +138,11 @@ export function ButtonForm({
           label={`${t("customActions.buttons.defineAction")} *`}
           description={t("customActions.buttons.actionsNote")}
           value={action}
-          onChange={() => setAction("url")}
+          onChange={(next) => setAction(next as CustomButtonInput["action"])}
           options={ACTIONS.map((name) => ({
             value: name,
             label: t(`customActions.buttons.actions.${name}`),
-            isDisabled: name !== "url",
+            isDisabled: !WORKING.includes(name),
           }))}
         />
         {action ? (
@@ -171,9 +177,11 @@ export function ButtonForm({
         ) : null}
         {place ? (
           <>
-            <p className="text-sm text-text-muted">
-              {t(`customActions.buttons.placeNotes.${place}`, { max: MAX_BUTTON_RECORDS })}
-            </p>
+            {action === "url" ? (
+              <p className="text-sm text-text-muted">
+                {t(`customActions.buttons.placeNotes.${place}`, { max: MAX_BUTTON_RECORDS })}
+              </p>
+            ) : null}
             {place === "related" ? (
               <Labelled
                 label={`${t("customActions.buttons.relatedList")} *`}
@@ -193,23 +201,50 @@ export function ButtonForm({
                 </select>
               </Labelled>
             ) : null}
-            <fieldset className="space-y-4">
-              <legend className="mb-2 text-md font-semibold text-text">
-                {t("customActions.buttons.urlSection")}
-              </legend>
-              <AddressField
-                module={module}
-                fields={place === "list" ? undefined : data.fields}
-                value={input.url}
-                error={form.errorOf("url")}
-                onChange={(url) => change({ url })}
-              />
-              <EncodingChoice
-                label={t("customActions.encoding")}
-                value={input.encoding}
-                onChange={(encoding) => change({ encoding })}
-              />
-            </fieldset>
+            {action === "webTab" ? (
+              <Labelled
+                label={`${t("customActions.buttons.webTab")} *`}
+                error={form.errorOf("webTabId")}
+              >
+                <select
+                  className={controlClass}
+                  value={input.webTabId ?? ""}
+                  onChange={(event) => change({ webTabId: event.target.value || null })}
+                >
+                  <option value="">{t("customActions.chooseProfiles")}</option>
+                  {data.webTabs.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-sm text-text-muted">
+                  {t(
+                    data.webTabs.length
+                      ? "customActions.buttons.webTabNote"
+                      : "customActions.buttons.webTabNone",
+                  )}
+                </span>
+              </Labelled>
+            ) : (
+              <fieldset className="space-y-4">
+                <legend className="mb-2 text-md font-semibold text-text">
+                  {t("customActions.buttons.urlSection")}
+                </legend>
+                <AddressField
+                  module={module}
+                  fields={place === "list" ? undefined : data.fields}
+                  value={input.url}
+                  error={form.errorOf("url")}
+                  onChange={(url) => change({ url })}
+                />
+                <EncodingChoice
+                  label={t("customActions.encoding")}
+                  value={input.encoding}
+                  onChange={(encoding) => change({ encoding })}
+                />
+              </fieldset>
+            )}
             {onLayout ? (
               <MultiSelect
                 showLabel

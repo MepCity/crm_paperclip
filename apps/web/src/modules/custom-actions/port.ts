@@ -22,6 +22,7 @@ export interface LinkActions {
 
 export interface ButtonSettingsData extends ActionSettingsData {
   layouts: readonly { id: string; label: string }[];
+  webTabs: readonly { id: string; name: string }[];
 }
 
 export type SaveButton = (stored: StoredAction, input: CustomButtonInput) => Promise<ActionResult>;

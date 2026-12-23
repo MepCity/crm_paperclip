@@ -299,6 +299,7 @@
     "customLinkLimit": "A module can have at most {max} links.",
     "buttonLimit": "A module can have at most {max} buttons.",
     "buttonLayout": "Select at least one layout of this module.",
+    "buttonWebTab": "This web tab does not exist any more.",
     "buttonRelatedList": "Select a related list.",
     "buttonNoRecord": "A button of the utility menu belongs to no record, so its address cannot contain fields.",
     "buttonRecord": "This button needs a record.",
