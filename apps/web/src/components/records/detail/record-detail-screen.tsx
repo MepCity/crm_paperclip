@@ -86,6 +86,12 @@ import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
+import {
+  PlacedButtonsProvider,
+  splitButtons,
+  useCustomButtons,
+} from "@/modules/custom-actions/placed-buttons";
+import { RecordLinks } from "@/modules/custom-actions/record-links";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
@@ -231,6 +237,8 @@ export function RecordDetailScreen({
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
+  const customButtons = useCustomButtons(orgSlug, moduleApiName);
+  const detailButtons = splitButtons(customButtons.at("details"));
   const canvas = useRecordCanvas(orgSlug, moduleApiName);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
@@ -607,6 +615,10 @@ export function RecordDetailScreen({
       paths.record(orgSlug, targetModule, id),
   };
   const designed = Boolean(canvas.design) && !canvas.standard;
+  // A page without the list of related lists, designed ones too, shows the links as a card.
+  const linksCard = (
+    <RecordLinks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} place="card" />
+  );
   const overview = (
     <RecordFilesProvider module={moduleApiName} recordId={record.id}>
       <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
@@ -666,46 +678,50 @@ export function RecordDetailScreen({
               module={moduleApiName}
               recordId={recordId}
             >
-              <DesignedCards
-                canvas={canvas}
-                record={shownRecord}
-                fields={(adaptedModule ?? module).fields.filter(
-                  ({ apiName }) => !hidden.has(apiName),
-                )}
-                businessFields={businessFields}
-                sections={detailSections}
-                relatedLists={relatedLists}
-                relatedContext={relatedContext}
-                ownerNames={ownerNames}
-                format={orgFormat}
-                blocks={{ status: statusBar, card: businessCard, scores: ruleScores }}
-              >
-                {detailSlots?.overviewPrefix}
-                {businessCard}
-                {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-                {detailSlots?.contactSummary ??
-                  (rules.linkedContactSummary && linkedContactSummaryPath ? (
-                    <AccountsLinkedContactSummary
-                      accountRecord={displayRecord}
-                      contactRecordPath={linkedContactSummaryPath}
-                    />
-                  ) : null)}
-                <DetailsCard
+              <PlacedButtonsProvider value={customButtons}>
+                <DesignedCards
+                  canvas={canvas}
+                  record={shownRecord}
+                  fields={(adaptedModule ?? module).fields.filter(
+                    ({ apiName }) => !hidden.has(apiName),
+                  )}
+                  businessFields={businessFields}
                   sections={detailSections}
+                  relatedLists={relatedLists}
+                  relatedContext={relatedContext}
                   ownerNames={ownerNames}
                   format={orgFormat}
-                  railLayout={railVisible ? "shown" : "hidden"}
-                  activity={activityLayout}
-                />
-                {ruleScores}
-                {hasRelatedLists ? (
-                  <RelatedCardsContainer
-                    relatedLists={shownRelatedLists}
-                    onAddRelatedList={() => setOrganizeOpen(true)}
-                    context={relatedContext}
+                  blocks={{ status: statusBar, card: businessCard, scores: ruleScores }}
+                >
+                  {detailSlots?.overviewPrefix}
+                  {businessCard}
+                  {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+                  {detailSlots?.contactSummary ??
+                    (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                      <AccountsLinkedContactSummary
+                        accountRecord={displayRecord}
+                        contactRecordPath={linkedContactSummaryPath}
+                      />
+                    ) : null)}
+                  <DetailsCard
+                    sections={detailSections}
+                    ownerNames={ownerNames}
+                    format={orgFormat}
+                    railLayout={railVisible ? "shown" : "hidden"}
+                    activity={activityLayout}
                   />
-                ) : null}
-              </DesignedCards>
+                  {ruleScores}
+                  {hasRelatedLists && !activityLayout ? null : linksCard}
+                  {hasRelatedLists ? (
+                    <RelatedCardsContainer
+                      relatedLists={shownRelatedLists}
+                      onAddRelatedList={() => setOrganizeOpen(true)}
+                      context={relatedContext}
+                    />
+                  ) : null}
+                </DesignedCards>
+              </PlacedButtonsProvider>
+              {canvas.design && !canvas.standard ? linksCard : null}
             </InlineEditProvider>
           </RecordCallProvider>
         </AllDayProvider>
@@ -779,21 +795,13 @@ export function RecordDetailScreen({
         {t("records.detail.addRelatedList")}
       </button>
       {detailSlots?.relatedRailAfterFooter}
-      {railChrome?.linksGroup ? (
-        <>
-          <h3 className="px-(--size-record-rail-text-inset) pt-2 text-sm font-semibold text-text-muted">
-            {adapter.getRelatedListTitle("links", railChrome.linksGroup.title)}
-          </h3>
-          <Link
-            href={`#${railChrome.linksGroup.addLink.id}`}
-            variant="body"
-            laterModule={railChrome.linksGroup.addLink.moduleKey}
-            className="flex items-center h-(--size-menu-item-height) px-(--size-record-rail-text-inset) text-md font-normal text-primary hover:underline"
-          >
-            {adapter.getRelatedListTitle("addLink", railChrome.linksGroup.addLink.label)}
-          </Link>
-        </>
-      ) : null}
+      <RecordLinks
+        orgSlug={orgSlug}
+        module={moduleApiName}
+        recordId={recordId}
+        place="rail"
+        offerAdd={Boolean(railChrome?.linksGroup)}
+      />
     </div>
   ) : undefined;
 
@@ -976,7 +984,14 @@ export function RecordDetailScreen({
                   ...command,
                   label,
                 };
-              })}
+              })
+              .concat(
+                detailButtons.shown.map((button) => ({
+                  id: button.id,
+                  label: button.name,
+                  onPress: () => customButtons.press(button, { recordIds: [recordId] }),
+                })),
+              )}
             menuGroups={[...moreMenuGroups, ...(followGroup ? [followGroup] : [])]
               .map((group) => ({
                 ...group,
@@ -990,7 +1005,19 @@ export function RecordDetailScreen({
                   label: recordLabel(item.label),
                   ...(item.id === "send-email" ? { onAction: () => setComposeOpen(true) } : {}),
                 })),
-              }))}
+              }))
+              .concat(
+                detailButtons.rest.length
+                  ? {
+                      id: "custom-buttons",
+                      items: detailButtons.rest.map((button) => ({
+                        id: button.id,
+                        label: button.name,
+                        onAction: () => customButtons.press(button, { recordIds: [recordId] }),
+                      })),
+                    }
+                  : [],
+              )}
             moreLabel={t("records.actions.moreOptions")}
             previousLabel={t("records.detail.previousRecord")}
             nextLabel={t("records.detail.nextRecord")}

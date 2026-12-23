@@ -233,6 +233,11 @@ export const forecastTableContracts: readonly TableContract[] = [
   { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const customActionTableContracts: readonly TableContract[] = [
+  { name: "custom_links", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "custom_buttons", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 export const webTabTableContracts: readonly TableContract[] = [
   { name: "web_tabs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
@@ -327,6 +332,7 @@ export async function assertRuntimeCatalog(
     ...functionTableContracts,
     ...developerTableContracts,
     ...forecastTableContracts,
+    ...customActionTableContracts,
     ...webTabTableContracts,
     ...kioskTableContracts,
     ...wizardTableContracts,

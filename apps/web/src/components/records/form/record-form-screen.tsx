@@ -41,6 +41,7 @@ import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
+import { ButtonRow, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
 import { useWizardApi } from "@/modules/wizards/use-wizard-api";
 import { useWizardForm } from "@/modules/wizards/use-wizard-form";
 import {
@@ -284,6 +285,8 @@ function LoadedRecordForm({
   const orgSlug = useOptionalOrgSlug();
   const editedId = intent === "edit" ? sourceRecord?.id : undefined;
   const blueprint = useRecordBlueprint(orgSlug, config.module, editedId);
+  // Buttons in wizards are a place of their own, which this CRM does not offer.
+  const customButtons = useCustomButtons(config.wizards?.wizard ? null : orgSlug, config.module);
   const rules = useMemo(() => {
     const resolved = resolveFormRules(config.rules, { mode, metadata, record: sourceRecord });
     return blueprint
@@ -1450,6 +1453,22 @@ function LoadedRecordForm({
         }
         title={title}
         formAriaLabel={title}
+        extraActions={
+          <ButtonRow
+            buttons={customButtons.at(intent === "edit" ? "edit" : "create")}
+            size="formAction"
+            isDisabled={saving}
+            onPress={(button) =>
+              customButtons.press(button, {
+                recordId: editedId ?? null,
+                form: formPayload(
+                  fields.filter((field) => !isHidden(field.apiName)),
+                  values,
+                ),
+              })
+            }
+          />
+        }
         titleAccessory={
           <>
             {config.inventoryChrome ? <RecordFormEditPageLayoutLink /> : null}

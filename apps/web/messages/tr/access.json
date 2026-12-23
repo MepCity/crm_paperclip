@@ -407,6 +407,8 @@
       "modules_fields": "Modüller ve Alanlar",
       "validation_rules": "Doğrulama Kuralları",
       "layout_rules": "Düzen Kuralları",
+      "custom_links": "Bağlantılar",
+      "custom_buttons": "Düğmeler",
       "canvas": "Canvas",
       "web_tabs": "Web Sekmeleri",
       "kiosks": "Kiosklar",

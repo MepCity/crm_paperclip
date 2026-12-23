@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorkCalendar } from "@crm/core";
+import { MAX_BUTTON_RECORDS } from "@crm/core/custom-actions/limits";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import type {
@@ -53,6 +54,11 @@ import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
 import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
+import {
+  ButtonRow,
+  PlacedButtonsProvider,
+  useCustomButtons,
+} from "@/modules/custom-actions/placed-buttons";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -349,6 +355,7 @@ function ModuleListScreenLoaded({
   const singularLabel = adapter.getModuleSingular(config.module, config.singularLabel);
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
   const orgFormat = useFormat();
+  const customButtons = useCustomButtons(orgSlug, config.module);
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
@@ -1218,6 +1225,15 @@ function ModuleListScreenLoaded({
           setExportOpen(true);
         },
       },
+    ...customButtons.at("mass").map((button) => ({
+      id: button.id,
+      label: button.name,
+      unavailableReason:
+        pageSelectedIds.length > MAX_BUTTON_RECORDS
+          ? t("customActions.buttons.tooMany", { max: MAX_BUTTON_RECORDS })
+          : undefined,
+      onAction: () => customButtons.press(button, { recordIds: pageSelectedIds }),
+    })),
   ].filter((action): action is MenuAction => Boolean(action));
   return (
     <div
@@ -1248,6 +1264,13 @@ function ModuleListScreenLoaded({
           value={{ ...listCanvas, choose: (id) => changePresentation("table", id ?? "") }}
         >
         <ListToolbar
+          extraActions={
+            <ButtonRow
+              buttons={customButtons.at("list")}
+              size="listToolbar"
+              onPress={(button) => customButtons.press(button, { recordIds: [] })}
+            />
+          }
           presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
           presentation={presentation}
@@ -1559,6 +1582,7 @@ function ModuleListScreenLoaded({
               footer={footer}
             />
           ) : (
+<PlacedButtonsProvider value={customButtons}>
             <RecordTable
               laterInventory={Boolean(config.inventory)}
               badgeColumn={config.badgeColumn}
@@ -1623,6 +1647,7 @@ function ModuleListScreenLoaded({
               format={orgFormat}
               footer={footer}
             />
+</PlacedButtonsProvider>
           )}
         </div>
       </div>

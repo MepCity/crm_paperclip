@@ -60,7 +60,15 @@ describe("interface language and catalogs", () => {
       ...["Alarm", "Twitter", "Google", "Google Ads", "Google Chat", "Microsoft", "Facebook"],
       ...["LinkedIn", "TikTok", "QuickBooks", "Motivator", "Kiosk Studio", "Canvas", "Teamspace"],
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
-      ...["Custom AI Studio", "CEO", "Journey Builder", "PathFinder", "BCC Dropbox", "Verdana⌄"],
+      ...[
+        "Custom AI Studio",
+        "CEO",
+        "Journey Builder",
+        "PathFinder",
+        "BCC Dropbox",
+        "Verdana⌄",
+        "Unicode",
+      ],
       ...["Audit Information", "Invited By", "Confirmed Time"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);

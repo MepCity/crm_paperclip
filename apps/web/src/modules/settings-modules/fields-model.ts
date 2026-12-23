@@ -111,7 +111,9 @@ export type ModulePage =
   | "validation-rules"
   | "fields"
   | "map-dependency"
-  | "preferences";
+  | "preferences"
+  | "custom-link"
+  | "buttons";
 
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
@@ -121,8 +123,8 @@ export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
   { name: "Fields", page: "fields" },
   { name: "Record Locking Configuration" },
   { name: "Map Dependency Fields", page: "map-dependency" },
-  { name: "Links" },
-  { name: "Buttons" },
+  { name: "Links", page: "custom-link" },
+  { name: "Buttons", page: "buttons" },
   { name: "Summary" },
 ];
 

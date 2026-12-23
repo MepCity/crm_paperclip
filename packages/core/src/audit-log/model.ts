@@ -15,6 +15,8 @@ export const AUDIT_AREAS = [
   "modules_fields",
   "validation_rules",
   "layout_rules",
+  "custom_links",
+  "custom_buttons",
   "canvas",
   "web_tabs",
   "kiosks",

@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./custom-actions": "./src/custom-actions/index.ts",
+    "./custom-actions/address": "./src/custom-actions/address.ts",
+    "./custom-actions/limits": "./src/custom-actions/limits.ts",
     "./customization": "./src/customization/index.ts",
     "./customization/field-types": "./src/customization/field-types.ts",
     "./customization/test-fields": "./src/customization/test-fields.ts",

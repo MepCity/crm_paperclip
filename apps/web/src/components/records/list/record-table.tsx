@@ -18,6 +18,7 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type RecordAccess, recordAllows, useModulePermission } from "@/lib/access";
 import { recordFormat } from "@/lib/records/record-format";
+import { usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import { PhoneCallButton } from "../phone-call-button";
 import { RowActionsMenu } from "../row-actions-menu";
 import { ActivityRibbon } from "./activity-ribbon";
@@ -147,6 +148,7 @@ export function RecordTable({
   const t = useUiTranslations();
   const empty = records.length === 0;
   const canEdit = useModulePermission(module, "edit");
+  const hasRowButtons = usePlacedButtons().at("row").length > 0;
   const toolsFor = (record: RecordData & { $access?: RecordAccess }) =>
     canEdit && recordAllows(record.$access, "edit")
       ? rowTools
@@ -278,7 +280,13 @@ export function RecordTable({
                 <tr
                   key={record.id}
                   data-part="row"
-                  className={laterInventory ? "group/row hover:bg-surface-selected" : undefined}
+                  className={
+                    laterInventory
+                      ? "group/row hover:bg-surface-selected"
+                      : hasRowButtons
+                        ? "group/row"
+                        : undefined
+                  }
                 >
                   <td
                     data-part="leading"
@@ -336,6 +344,17 @@ export function RecordTable({
                             </Button>
                           ),
                         )}
+                      </div>
+                    ) : null}
+                    {hasRowButtons && !(laterInventory && rowTools.includes("ellipsis")) ? (
+                      <div className="flex pt-(--size-list-checkbox-offset) opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
+                        <RowActionsMenu
+                          buttonsOnly
+                          module={module}
+                          record={record}
+                          label={t("recordUi.list.recordActions")}
+                          recordHref={rowHref(record)}
+                        />
                       </div>
                     ) : null}
                   </td>
