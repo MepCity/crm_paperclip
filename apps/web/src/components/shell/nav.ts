@@ -86,7 +86,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
 };
 
 /** Pages that no permission of a profile opens to anybody but administrators. */
-const ADMINISTRATOR_PAGES: readonly string[] = ["functions", "schedules"];
+const ADMINISTRATOR_PAGES: readonly string[] = ["functions", "schedules", "segmentation"];
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {

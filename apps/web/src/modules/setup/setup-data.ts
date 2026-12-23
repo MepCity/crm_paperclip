@@ -208,7 +208,7 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "commandcenter",
         href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
       },
-      { id: "segmentation", disabled: true },
+      { id: "segmentation", href: (slug) => `/crm/${slug}/settings/segmentation` },
     ],
   },
   {
