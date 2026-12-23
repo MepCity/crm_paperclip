@@ -5,7 +5,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { type Charset, type CsvDelimiter, codeMessage, MAX_FILE_BYTES } from "./types";
+import {
+  type Charset,
+  type CsvDelimiter,
+  codeMessage,
+  fileTypes,
+  MAX_FILE_BYTES,
+  type TransferModule,
+} from "./types";
 
 const CHARSETS: readonly { id: Charset; name: string }[] = [
   { id: "UTF-8", name: "UTF-8" },
@@ -21,12 +28,18 @@ const DELIMITER_KEYS = {
 } as const;
 
 export interface UploadStepProps {
+  module: TransferModule;
   file: File | null;
   charset: Charset;
   delimiter?: CsvDelimiter | "auto";
   onDelimiterChange?(delimiter: CsvDelimiter | "auto"): void;
   error: string | null;
   sampleCsvUrl: string;
+  sampleXlsxUrl?: string | undefined;
+  /** The sheets of the chosen spreadsheet, once it was read. */
+  sheets?: readonly string[] | undefined;
+  sheet?: string | undefined;
+  onSheetChange?(sheet: string): void;
   disabled?: boolean;
   onFileChange(file: File | null): void;
   onCharsetChange(charset: Charset): void;
@@ -37,14 +50,22 @@ export function UploadStep(props: UploadStepProps) {
   const { file, charset, error, sampleCsvUrl, disabled, onFileChange, onCharsetChange, onError } =
     props;
   const t = useUiTranslations();
+  const types = fileTypes(props.module);
+  const vcf = types.includes(".vcf");
+  const ending = file?.name.toLowerCase().split(".").pop();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
   function accept(candidate: File | undefined) {
     if (!candidate) return;
-    if (!candidate.name.toLowerCase().endsWith(".csv")) {
+    const name = candidate.name.toLowerCase();
+    if (!types.some((type) => name.endsWith(type))) {
       onFileChange(null);
-      onError(t("records.transfer.onlyCsv"));
+      onError(
+        name.endsWith(".xls")
+          ? (codeMessage("old_spreadsheet", t) ?? null)
+          : t(vcf ? "records.transfer.onlyTypesVcf" : "records.transfer.onlyTypes"),
+      );
       return;
     }
     if (candidate.size > MAX_FILE_BYTES) {
@@ -96,7 +117,9 @@ export function UploadStep(props: UploadStepProps) {
             </div>
           ) : (
             <>
-              <p className="text-sm text-text-muted">{t("records.transfer.dragDrop")}</p>
+              <p className="text-sm text-text-muted">
+                {t(vcf ? "records.transfer.dragDropVcf" : "records.transfer.dragDrop")}
+              </p>
               <Button
                 variant="secondary"
                 isDisabled={disabled}
@@ -109,7 +132,7 @@ export function UploadStep(props: UploadStepProps) {
           <input
             ref={input}
             type="file"
-            accept=".csv"
+            accept={types.join(",")}
             hidden
             data-testid="csv-input"
             onChange={(e) => {
@@ -123,31 +146,59 @@ export function UploadStep(props: UploadStepProps) {
             {error}
           </p>
         ) : null}
-        <Link href={sampleCsvUrl} variant="text" download prefetch={false}>
-          {t("records.transfer.sampleCsv")}
-        </Link>
+        <div className="flex gap-6">
+          <Link href={sampleCsvUrl} variant="text" download prefetch={false}>
+            {t("records.transfer.sampleCsv")}
+          </Link>
+          {props.sampleXlsxUrl ? (
+            <Link href={props.sampleXlsxUrl} variant="text" download prefetch={false}>
+              {t("records.transfer.sampleXlsx")}
+            </Link>
+          ) : null}
+        </div>
       </section>
-      <Select
-        label={t("records.transfer.charset")}
-        items={CHARSETS}
-        selectedKey={charset}
-        isDisabled={disabled}
-        onSelectionChange={(key) => onCharsetChange(String(key) as Charset)}
-      >
-        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-      </Select>
-      <Select
-        label={t("records.transfer.delimiter")}
-        items={(Object.keys(DELIMITER_KEYS) as (keyof typeof DELIMITER_KEYS)[]).map((id) => ({
-          id,
-          name: t(DELIMITER_KEYS[id]),
-        }))}
-        selectedKey={props.delimiter ?? "auto"}
-        isDisabled={disabled}
-        onSelectionChange={(key) => props.onDelimiterChange?.(String(key) as CsvDelimiter | "auto")}
-      >
-        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-      </Select>
+      {props.sheets && props.sheets.length > 1 ? (
+        <Select
+          label={t("records.transfer.sheet")}
+          description={t("records.transfer.sheetHint", { count: props.sheets.length })}
+          items={props.sheets.map((name, id) => ({ id, name }))}
+          selectedKey={props.sheets.indexOf(props.sheet ?? "")}
+          isDisabled={disabled}
+          onSelectionChange={(key) => {
+            const name = props.sheets?.[Number(key)];
+            if (name !== undefined) props.onSheetChange?.(name);
+          }}
+        >
+          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+        </Select>
+      ) : null}
+      {ending === "xlsx" ? null : (
+        <Select
+          label={t("records.transfer.charset")}
+          items={CHARSETS}
+          selectedKey={charset}
+          isDisabled={disabled}
+          onSelectionChange={(key) => onCharsetChange(String(key) as Charset)}
+        >
+          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+        </Select>
+      )}
+      {ending === "xlsx" || ending === "vcf" ? null : (
+        <Select
+          label={t("records.transfer.delimiter")}
+          items={(Object.keys(DELIMITER_KEYS) as (keyof typeof DELIMITER_KEYS)[]).map((id) => ({
+            id,
+            name: t(DELIMITER_KEYS[id]),
+          }))}
+          selectedKey={props.delimiter ?? "auto"}
+          isDisabled={disabled}
+          onSelectionChange={(key) =>
+            props.onDelimiterChange?.(String(key) as CsvDelimiter | "auto")
+          }
+        >
+          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+        </Select>
+      )}
       <Checkbox label={t("records.transfer.notifyEmail")} laterModule="M10" isSelected={false} />
     </div>
   );

@@ -1,3 +1,5 @@
+import { uniqueHeaders } from "./source-table";
+
 export type Charset = "UTF-8" | "ISO-8859-1" | "ISO-8859-9" | "WINDOWS-1254";
 /** Column separators a spreadsheet writes: comma, or semicolon and tab where comma is decimal. */
 export type CsvDelimiter = "," | ";" | "\t";
@@ -22,7 +24,7 @@ export class CsvError extends Error {
   }
 }
 
-const MAX_CONSECUTIVE_BLANK_ROWS = 10;
+export const MAX_CONSECUTIVE_BLANK_ROWS = 10;
 
 /** Turkish single-byte files (Excel "CSV" on a Turkish system) decode through the WHATWG labels. */
 const SINGLE_BYTE_LABELS: Partial<Record<Charset, string>> = {
@@ -30,7 +32,7 @@ const SINGLE_BYTE_LABELS: Partial<Record<Charset, string>> = {
   "WINDOWS-1254": "windows-1254",
 };
 
-function decode(bytes: Uint8Array, charset: Charset): string {
+export function decodeText(bytes: Uint8Array, charset: Charset): string {
   let text: string;
   const label = SINGLE_BYTE_LABELS[charset];
   if (label) {
@@ -77,7 +79,7 @@ export function parseCsv(
   bytes: Uint8Array,
   opts: { charset: Charset; maxColumns: number; maxRows: number; delimiter?: CsvDelimiter },
 ): { headers: string[]; rows: string[][]; delimiter: CsvDelimiter } {
-  const text = decode(bytes, opts.charset);
+  const text = decodeText(bytes, opts.charset);
   if (text.trim() === "") throw new CsvError("empty_file");
   const sep = opts.delimiter ?? detectDelimiter(text);
 
@@ -99,15 +101,7 @@ export function parseCsv(
     if (!headers) {
       const trimmed = row.map((c) => c.trim());
       if (trimmed.some((c) => c === "")) throw new CsvError("no_header", line);
-      // Repeated names (the reference CRM repeats some) get " (2)", " (3)", ...
-      const used = new Set<string>();
-      for (const [index, name] of trimmed.entries()) {
-        let candidate = name;
-        for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${name} (${n})`;
-        used.add(candidate.toLowerCase());
-        trimmed[index] = candidate;
-      }
-      headers = trimmed;
+      headers = uniqueHeaders(trimmed);
       return;
     }
     if (row.length > headers.length) throw new CsvError("malformed_csv", line);

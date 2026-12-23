@@ -28,7 +28,9 @@ export function getTransferService(): TransferService {
       getRecordService(ctx, {
         background: true,
         layoutRules: false,
-        ...(way ? { channel: way } : {}),
+        ...(way === "export" ? { channel: way } : {}),
+        ...(way === "import" || way === "quiet_import" ? { source: "import" } : {}),
+        ...(way === "quiet_import" ? { automation: false } : {}),
       }),
     assignOwner,
     erasedAddresses,

@@ -1431,6 +1431,91 @@ describe("history beyond the process", () => {
     expect((await s.again.undoImport(s.ctx, job.id)).status).toBe("undone");
   });
 
+  describe("when the database fails", () => {
+    const refused = () => Object.assign(new Error("shutting down"), { code: "57P01" });
+    const lost = () =>
+      Object.assign(new Error("lost"), {
+        name: "RecordStoreUnknownOutcomeError",
+        cause: refused(),
+      });
+    /** The records as PostgreSQL keeps them: a mark says whether the rows were stored. */
+    function failing(change: Partial<TransferStore> = {}) {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const s = restartable(change);
+      const marks = { stored: false };
+      s.records.unitStored = async () => marks.stored;
+      s.records.markUnit = async () => {};
+      const unit = (work: (run: () => Promise<unknown>) => Promise<never>) => {
+        s.records.atomically = ((run: () => Promise<unknown>) => work(run)) as never;
+      };
+      return { ...s, marks, unit };
+    }
+    const settings: ImportSettings = {
+      mode: "add",
+      ignoreEmptyOnUpdate: false,
+      mapping: [{ field: "Last_Name", column: 0 }],
+      defaults: [],
+    };
+
+    it("says to try again and takes the same file again", async () => {
+      const s = failing();
+      const { uploadId } = await s.preview("Contacts", ["Last_Name"], [["One"]]);
+      s.unit(async () => {
+        throw refused();
+      });
+      await expect(
+        s.service.runImport(s.ctx, "Contacts", uploadId, settings),
+      ).rejects.toMatchObject({ code: "database_unavailable" });
+      expect(await s.again.listImports(s.ctx)).toMatchObject([
+        { status: "failed", code: "stopped" },
+      ]);
+      s.records.atomically = (run) => run();
+      const job = await s.service.runImport(s.ctx, "Contacts", uploadId, settings);
+      expect(job.counts.created).toBe(1);
+    });
+
+    it("answers with the import when only the answer of the commit was lost", async () => {
+      const s = failing();
+      s.unit(async (run) => {
+        await run();
+        s.marks.stored = true;
+        throw lost();
+      });
+      const job = await s.run("Contacts", [{ Last_Name: "One" }]);
+      expect(job).toMatchObject({ status: "completed", counts: { created: 1 } });
+      expect(await s.again.listImports(s.ctx)).toMatchObject([{ status: "completed" }]);
+    });
+
+    it("never calls an import failed whose commit arrives late", async () => {
+      const s = failing();
+      s.unit(async (run) => {
+        await run();
+        throw lost();
+      });
+      await expect(s.run("Contacts", [{ Last_Name: "One" }])).rejects.toMatchObject({
+        code: "import_unconfirmed",
+      });
+      expect(await s.again.listImports(s.ctx)).toMatchObject([{ status: "running" }]);
+      s.marks.stored = true;
+      s.pass(TRANSFER_LEASE_MS);
+      expect(await s.again.listImports(s.ctx)).toMatchObject([{ status: "completed" }]);
+    });
+
+    it("says to try again also when the end of an export cannot be stored", async () => {
+      const s = failing({
+        completeExport: () => Promise.reject(refused()),
+        failExport: () => Promise.reject(refused()),
+      });
+      await expect(
+        s.service.runExport(s.ctx, { module: "Contacts", ids: [], fields: "all" }),
+      ).rejects.toMatchObject({ code: "database_unavailable" });
+      s.pass(TRANSFER_LEASE_MS);
+      expect(await s.again.listExports(s.ctx)).toMatchObject([
+        { status: "failed", code: "interrupted" },
+      ]);
+    });
+  });
+
   it("keeps an undo possible when it breaks off", async () => {
     const s = restartable();
     const job = await s.run("Contacts", [{ Last_Name: "One" }]);

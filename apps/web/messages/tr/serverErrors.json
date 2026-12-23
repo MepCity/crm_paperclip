@@ -15,11 +15,19 @@
     "too_many_columns": "Dosyada çok fazla sütun var.",
     "too_many_rows": "Dosyada çok fazla satır var.",
     "malformed_csv": "Dosya geçerli bir CSV dosyası değil.",
+    "malformed_xlsx": "Dosya geçerli bir XLSX dosyası değil.",
+    "old_spreadsheet": "Eski .xls dosyaları ve parolalı dosyalar okunamaz. Dosyayı parolasız olarak .xlsx biçiminde kaydedin.",
+    "unpacked_too_large": "Dosya açıldığında çok fazla veri içeriyor.",
+    "sheet_not_found": "Dosyada bu adda bir sayfa yok. Dosyayı yeniden seçin.",
+    "malformed_vcf": "Dosya geçerli bir VCF dosyası değil.",
+    "unsupported_file": "Bu dosya türü bu modüle aktarılamaz.",
     "empty_file": "Dosya boş.",
     "no_header": "Dosyada başlık satırı yok.",
     "duplicate_header": "Dosyada yinelenen sütun başlıkları var.",
     "bad_encoding": "Dosyanın karakter kodlaması okunamadı.",
     "upload_expired": "Devam etmek için dosyayı yeniden yükleyin.",
+    "database_unavailable": "Veritabanına ulaşılamadı. Hiçbir şey değiştirilmedi. Biraz sonra yeniden deneyin.",
+    "import_unconfirmed": "Kayıtlar saklanırken bağlantı koptu. Dosyayı yeniden içe aktarmadan önce bir dakika sonra içe aktarma geçmişine bakın.",
     "mapping_duplicate_field": "Bir alan birden fazla kez eşlendi.",
     "mapping_missing_required": "Tüm zorunlu alanları eşleyin.",
     "mapping_system_field": "Yazılabilir alanlar seçin.",
@@ -739,6 +747,7 @@
     "motivatorInUse": "Hâlâ kullanılıyor: {names}.",
     "motivatorStarted": "Oyun başlamış veya bitmiş; bu artık yapılamaz.",
     "motivatorNotRunning": "Oyun şu anda sürmüyor.",
-    "exportFileGone": "Bu dışa aktarmanın dosyası artık saklanmıyor."
+    "exportFileGone": "Bu dışa aktarmanın dosyası artık saklanmıyor.",
+    "importRowsGone": "Bu içe aktarmanın satırları artık saklanmıyor."
   }
 }
