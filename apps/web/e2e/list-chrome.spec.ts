@@ -96,9 +96,10 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
     expect(Math.abs(b.width - w), `${name} ink width`).toBeLessThanOrEqual(0.5);
     expect(Math.abs(b.height - h), `${name} ink height`).toBeLessThanOrEqual(0.5);
   }
-  for (const name of ["Sheet presentation", "More presentations"]) {
-    await expect(chrome.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
-  }
+  await expect(chrome.getByRole("button", { name: "More presentations" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   await expect(chrome.getByRole("button", { name: "Sheet presentation" })).toHaveCSS(
     "color",
     "rgb(97, 110, 136)",

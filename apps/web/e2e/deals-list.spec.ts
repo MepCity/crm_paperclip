@@ -27,10 +27,6 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
     "data-active",
     "true",
   );
-  await expect(switcher.getByRole("button", { name: "Sheet presentation" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
   await expect(switcher.getByRole("button", { name: "More presentations" })).toHaveAttribute(
     "aria-disabled",
     "true",

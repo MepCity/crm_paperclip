@@ -231,6 +231,22 @@ Also:
   selection was not observed; the header box is checked only when every row on
   the page is selected.
 
+# Presentations
+
+`components/records/presentations/` holds the other ways a list shows its records. All of
+them get the view, filters and conditions of the list; none has a query of its own kind.
+The choice is in the address (`presentation=table|board|sheet|chart|timeline|split`) and is
+remembered per person and module (`chosenPresentation`).
+
+- `SheetView`: the page of the list as a grid. Arrow keys walk the cells; a double click,
+  Enter or F2 edits a field the record page edits in place, and each cell is saved alone.
+- `ChartView`: `summarize` over all matching records, by a picklist, user, yes/no or date
+  field, drawn by the chart components of the dashboards. Sort is disabled.
+- `TimelineView`: the page of the list as bars between two dates. Dragging a bar or its
+  ends, or the arrow keys on an end, changes the dates the reader may edit. Settings need
+  the "manage views" permission and are kept per person.
+- `SplitView`: the page of the list with the open record (`record=` in the address) beside it.
+
 # Record list presentation components
 
 These components compose UI primitives without fetching data. Core imports are type-only.
@@ -413,10 +429,10 @@ Visual layout (View Settings popover; Data and trailing column widths), Actions
   `create` takes the `SplitButton` props. `actions` takes `MenuAction[]` from the menu
   primitive (`id`, `label`, `onAction`, optional `isDisabled`). No Actions button is
   rendered for an empty collection.
-- `ViewTypeSwitcher()`: presentation switcher row consisting of six view-type tiles and
-  a trailing overflow chevron. All glyphs are original outline drawings (`fill="none"`,
-  `stroke="currentColor"`). The active list presentation is highlighted in primary colors
-  while the unselected tiles appear in `--color-text-muted`.
+- `ViewTypeSwitcher({ presentation, onPresentationChange, offered? })`: one tile per
+  presentation (List, Kanban, Sheet, Chart, Timeline, Split) and a trailing overflow
+  chevron, which stays disabled because its contents were never observed. `offered` leaves
+  out what a module does not have. The glyphs are original outline drawings.
 - `SelectionBar({ selectedCount, onClear, onDelete, onMassUpdate?, actions? })`: replaces
   the toolbar while `selectedCount > 0`. Shows the measured toolbar height, a count
   (`1 Record Selected` / `3 Records Selected`), a `Clear` text control, `Delete`, an
