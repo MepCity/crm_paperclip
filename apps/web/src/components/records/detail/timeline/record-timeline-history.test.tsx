@@ -2,6 +2,8 @@ import type { RecordHistoryEvent, RecordHistoryPage } from "@crm/core/records";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { translator } from "@/i18n/catalogs";
+import { createMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUpdateRecord } from "@/lib/api/client/hooks";
 import { createHttpRecordService } from "@/lib/api/client/http-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -318,4 +320,37 @@ it("names the steps of a blueprint and filters by them", async () => {
   renderHistory();
   expect(await screen.findByText("Call: New → Contacted (Follow up)")).toBeTruthy();
   expect(screen.getByText("✓ Before the call: Read the notes")).toBeTruthy();
+});
+
+it("names fields, list values and process states in the language of the reader", () => {
+  const t = translator("tr");
+  const display = createMetadataDisplayAdapter(t, "tr");
+  const subject = { module: "Leads", recordId: "record" };
+  const title = (extra: Partial<RecordHistoryEvent>) =>
+    historyEventToTimeline(event("one", { subject, ...extra }), DEFAULT_FORMAT, t, display).title;
+  const status = {
+    apiName: "Lead_Status",
+    label: "Lead Status",
+    dataType: "picklist" as const,
+    old: "Contacted",
+    new: "Junk Lead",
+    oldDisplay: "Contacted",
+  };
+  expect(title({ changes: [{ ...status, newDisplay: "Junk Lead" }] })).toMatch(
+    /İletişim Kuruldu.*Geçersiz Müşteri Adayı/,
+  );
+  expect(title({ changes: [{ ...status, newDisplay: "No good" }] })).toContain("No good");
+  const payload = {
+    action: "transition",
+    blueprint: "Follow up",
+    transition: "Call",
+    field: "Lead_Status",
+    from: "",
+    fromLabel: "-None-",
+    to: "Contacted",
+    toLabel: "Contacted",
+  };
+  expect(title({ kind: "blueprint_action", changes: [], payload })).toBe(
+    "Call: -Yok- → İletişim Kuruldu (Follow up)",
+  );
 });

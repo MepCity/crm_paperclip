@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
 import { profileDescription } from "./profile-description";
@@ -88,7 +89,7 @@ export function CloneProfileDialog({
               selectedKey={source}
               onSelectionChange={(key) => setSource(String(key))}
             >
-              {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+              {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
             </Select>
             <Button type="submit" isPending={busy}>
               {t("access.profiles.createProfile")}
@@ -130,7 +131,9 @@ export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
   return (
     <Screen state={state} title={t("access.profiles.title")}>
       {(profiles) => {
-        const shown = profiles.filter((p) => foldCase(p.name).includes(foldCase(search.trim())));
+        const shown = profiles.filter((p) =>
+          foldCase(accessName(p.name, t)).includes(foldCase(search.trim())),
+        );
         return (
           <>
             <HelpText>{t("access.profiles.help")}</HelpText>
@@ -168,7 +171,7 @@ export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
                       <TableRow key={profile.id}>
                         <TableCell>
                           <Link href={`/crm/${orgSlug}/settings/profiles/${profile.id}`}>
-                            {profile.name}
+                            {accessName(profile.name, t)}
                           </Link>
                         </TableCell>
                         <TableCell>

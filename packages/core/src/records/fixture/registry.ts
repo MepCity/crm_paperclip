@@ -1,21 +1,19 @@
 import type { FieldValue, ListView, ModuleMetadata, RecordData, RecordInput } from "../contract";
-import { CAMPAIGN_MEMBER_FIELDS, CONTACT_ROLE_FIELDS } from "../delete-cascade";
 import { MADE_NAME_FIELD, madeModuleNumber } from "../made-modules";
 import { accountsMetadata } from "./accounts/metadata";
 import { fullName as accountsFullName, generateFixtureAccounts } from "./accounts/seed";
 import { accountsViews } from "./accounts/views";
-import { activityDeleteHook } from "./activity-hooks";
 import { appointmentsMetadata, appointmentsViews } from "./appointments/metadata";
 import { appointmentsHooks } from "./appointments/rules";
 import { fullName as appointmentsFullName, generateFixtureAppointments } from "./appointments/seed";
-import { attachmentsHooks, removeAttachmentsForParents } from "./attachments/hooks";
+import { attachmentsHooks } from "./attachments/hooks";
 import { attachmentsMetadata } from "./attachments/metadata";
 import { generateFixtureAttachments } from "./attachments/seed";
 import { callsHooks } from "./calls/hooks";
 import { callsMetadata } from "./calls/metadata";
 import { fullName as callsFullName, generateFixtureCalls } from "./calls/seed";
 import { callsViews } from "./calls/views";
-import { campaignMembersHooks, removeCampaignMembersFor } from "./campaign-members/hooks";
+import { campaignMembersHooks } from "./campaign-members/hooks";
 import { campaignMembersMetadata } from "./campaign-members/metadata";
 import { generateFixtureCampaignMembers } from "./campaign-members/seed";
 import { campaignsHooks } from "./campaigns/hooks";
@@ -26,11 +24,7 @@ import { casesMetadata } from "./cases/metadata";
 import { fullName as casesFullName, generateFixtureCases } from "./cases/seed";
 import { casesViews } from "./cases/views";
 import { applyCommentRules } from "./comment-rules";
-import {
-  contactRolesHooks,
-  removeContactRolesFor,
-  transferContactRolesToMaster,
-} from "./contact-roles/hooks";
+import { contactRolesHooks, transferContactRolesToMaster } from "./contact-roles/hooks";
 import { contactRolesMetadata } from "./contact-roles/metadata";
 import { contactRolesIdBase, generateFixtureContactRoles } from "./contact-roles/seed";
 import { contactsMetadata } from "./contacts/metadata";
@@ -52,7 +46,7 @@ import { invoicesViews } from "./invoices/views";
 import { lineItemIgnoredFields, lineItemRules } from "./line-item-rules";
 import { madeMetadata, madeViews } from "./made/template";
 import { leadsMetadata } from "./metadata";
-import { notesHooks, removeNotesForParents, transferNotesToMaster } from "./notes/hooks";
+import { notesHooks, transferNotesToMaster } from "./notes/hooks";
 import { notesMetadata } from "./notes/metadata";
 import { generateFixtureNotes } from "./notes/seed";
 import { priceBooksMetadata } from "./price-books/metadata";
@@ -82,7 +76,6 @@ import { generateFixtureServices, fullName as servicesFullName } from "./service
 import { solutionsMetadata } from "./solutions/metadata";
 import { generateFixtureSolutions, fullName as solutionsFullName } from "./solutions/seed";
 import { solutionsViews } from "./solutions/views";
-import { removeRecordTags } from "./tags";
 import { tasksHooks } from "./tasks/hooks";
 import { tasksMetadata } from "./tasks/metadata";
 import { generateFixtureTasks, fullName as tasksFullName } from "./tasks/seed";
@@ -135,18 +128,6 @@ const contactsManaged = new Set([
 
 const recordManaged = new Set([...contactsManaged].filter((field) => field !== "Full_Name"));
 
-function parentDeleteHook(module: string, existing?: FixtureModuleHooks["afterDelete"]) {
-  return activityDeleteHook(module, (ids, ctx) => {
-    existing?.(ids, ctx);
-    const memberField = CAMPAIGN_MEMBER_FIELDS[module];
-    if (memberField) removeCampaignMembersFor(memberField, ids, ctx);
-    removeAttachmentsForParents(module, ids, ctx);
-    removeNotesForParents(module, ids, ctx);
-    const roleField = CONTACT_ROLE_FIELDS[module];
-    if (roleField) removeContactRolesFor(roleField, ids, ctx);
-  });
-}
-
 function parentMergeHook(module: string): NonNullable<FixtureModuleHooks["transferMergedRecords"]> {
   return (ids, masterId, ctx) => {
     transferNotesToMaster(module, ids, masterId, ctx);
@@ -168,7 +149,6 @@ const documentBundle = (
   ...(numberField ? { autoNumberField: numberField } : {}),
   ignoredInputFields: lineItemIgnoredFields,
   applyRules: lineItemRules(itemsField, module),
-  afterDelete: parentDeleteHook(module),
   transferMergedRecords: parentMergeHook(module),
   displayNameField: "Subject",
   managedFields: new Set([...recordManaged, ...(numberField ? [numberField] : [])]),
@@ -179,7 +159,6 @@ const documentBundle = (
 
 const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   Products: {
-    afterDelete: parentDeleteHook("Products"),
     transferMergedRecords: parentMergeHook("Products"),
     metadata: productsMetadata,
     views: productsViews,
@@ -230,7 +209,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     generateSeed: generateFixtureInvoices,
   }),
   Vendors: {
-    afterDelete: parentDeleteHook("Vendors"),
     transferMergedRecords: parentMergeHook("Vendors"),
     metadata: vendorsMetadata,
     views: vendorsViews,
@@ -244,7 +222,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Price_Books: {
     applyRules: priceBookRules,
-    afterDelete: parentDeleteHook("Price_Books"),
     transferMergedRecords: parentMergeHook("Price_Books"),
     metadata: priceBooksMetadata,
     views: priceBooksViews,
@@ -263,7 +240,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Services__s: {
     ...servicesHooks,
-    afterDelete: parentDeleteHook("Services__s", servicesHooks.afterDelete),
     transferMergedRecords: parentMergeHook("Services__s"),
     metadata: servicesMetadata,
     views: servicesViews,
@@ -277,7 +253,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Appointments__s: {
     ...appointmentsHooks,
-    afterDelete: parentDeleteHook("Appointments__s"),
     transferMergedRecords: parentMergeHook("Appointments__s"),
     metadata: appointmentsMetadata,
     views: appointmentsViews,
@@ -298,7 +273,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   Solutions: {
     applyRules: applyCommentRules,
     autoNumberField: "Solution_Number",
-    afterDelete: parentDeleteHook("Solutions"),
     transferMergedRecords: parentMergeHook("Solutions"),
     metadata: solutionsMetadata,
     views: solutionsViews,
@@ -316,7 +290,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   Cases: {
     applyRules: applyCommentRules,
     autoNumberField: "Case_Number",
-    afterDelete: parentDeleteHook("Cases"),
     transferMergedRecords: parentMergeHook("Cases"),
     metadata: casesMetadata,
     views: casesViews,
@@ -333,7 +306,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
 
   Campaigns: {
     ...campaignsHooks,
-    afterDelete: parentDeleteHook("Campaigns"),
     metadata: campaignsMetadata,
     views: campaignsViews,
     displayNameField: "Campaign_Name",
@@ -449,7 +421,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp) => ({ Created_Time: stamp, Modified_Time: stamp }),
   },
   Events: {
-    afterDelete: parentDeleteHook("Events"),
     ...eventsHooks,
     metadata: eventsMetadata,
     views: eventsViews,
@@ -462,7 +433,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp) => ({ Created_Time: stamp, Modified_Time: stamp }),
   },
   Calls: {
-    afterDelete: parentDeleteHook("Calls"),
     ...callsHooks,
     metadata: callsMetadata,
     views: callsViews,
@@ -475,7 +445,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp) => ({ CTI_Entry: false, Created_Time: stamp, Modified_Time: stamp }),
   },
   Tasks: {
-    afterDelete: parentDeleteHook("Tasks"),
     ...tasksHooks,
     metadata: tasksMetadata,
     views: tasksViews,
@@ -489,7 +458,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Leads: {
     transferMergedRecords: parentMergeHook("Leads"),
-    afterDelete: parentDeleteHook("Leads"),
     metadata: leadsMetadata,
     views: leadsViews,
     displayNameField: "Full_Name",
@@ -507,7 +475,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Accounts: {
     transferMergedRecords: parentMergeHook("Accounts"),
-    afterDelete: parentDeleteHook("Accounts"),
     metadata: accountsMetadata,
     views: accountsViews,
     displayNameField: "Account_Name",
@@ -534,7 +501,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   Deals: {
     ...dealsHooks,
     transferMergedRecords: parentMergeHook("Deals"),
-    afterDelete: parentDeleteHook("Deals", dealsHooks.afterDelete),
     metadata: dealsMetadata,
     views: dealsViews,
     displayNameField: "Deal_Name",
@@ -547,7 +513,6 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Contacts: {
     transferMergedRecords: parentMergeHook("Contacts"),
-    afterDelete: parentDeleteHook("Contacts"),
     metadata: contactsMetadata,
     views: contactsViews,
     displayNameField: "Full_Name",
@@ -565,7 +530,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
 };
 
 /** Tags and comments are lists; tag support follows metadata, including modules added later. */
-function withTagSupport(module: string, bundle: FixtureModuleBundle): FixtureModuleBundle {
+function withTagSupport(bundle: FixtureModuleBundle): FixtureModuleBundle {
   if (!bundle.metadata.fields.some((field) => field.apiName === "Tag")) return bundle;
   return {
     ...bundle,
@@ -577,16 +542,12 @@ function withTagSupport(module: string, bundle: FixtureModuleBundle): FixtureMod
           : field,
       ),
     },
-    afterDelete(ids, ctx) {
-      bundle.afterDelete?.(ids, ctx);
-      removeRecordTags(ctx.moduleStore(module), ids);
-    },
   };
 }
 
 /** The modules defined in code. Which modules an organization has is a question for its store. */
 export const fixtureModules: Readonly<Record<string, FixtureModuleBundle>> = Object.fromEntries(
-  Object.entries(moduleBundles).map(([module, bundle]) => [module, withTagSupport(module, bundle)]),
+  Object.entries(moduleBundles).map(([module, bundle]) => [module, withTagSupport(bundle)]),
 );
 
 const madeBundles = new Map<string, FixtureModuleBundle>();
@@ -594,8 +555,7 @@ const madeBundles = new Map<string, FixtureModuleBundle>();
 export function madeBundle(module: string): FixtureModuleBundle {
   const known = madeBundles.get(module);
   if (known) return known;
-  const bundle = withTagSupport(module, {
-    afterDelete: parentDeleteHook(module),
+  const bundle = withTagSupport({
     transferMergedRecords: parentMergeHook(module),
     metadata: madeMetadata(module),
     views: madeViews(module),

@@ -4,6 +4,7 @@ import "./record-input.css";
 import { parseDate } from "@internationalized/date";
 import { useEffect, useId, useRef, useState } from "react";
 import { Calendar, FieldError, Input, Label, Popover, TextField } from "react-aria-components";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useDateMask } from "@/lib/records/use-date-mask";
 import { CalendarContent } from "./date-picker";
 import type { TextFieldProps } from "./text-field";
@@ -18,6 +19,7 @@ export function TextCalendarField({
   placeholder,
   ...props
 }: TextFieldProps) {
+  const t = useUiTranslations();
   const mask = useDateMask();
   const input = useRef<HTMLInputElement>(null);
   const calendarId = useId();
@@ -110,7 +112,7 @@ export function TextCalendarField({
         <section
           id={calendarId}
           role="dialog"
-          aria-label={`${label} calendar`}
+          aria-label={t("common.calendarOf", { label })}
           className="p-3 outline-none"
         >
           <Calendar

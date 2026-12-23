@@ -63,14 +63,14 @@ type ProfilePermissions = {
   exportModules: ModuleApiName[];       // Export
   email: { send: ModuleApiName[]; mass: ModuleApiName[]; delete: ModuleApiName[] };
   tools: {                               // each a module list unless noted
-    massUpdate; massDelete; changeOwner; massTransfer; convert; share; printView; findAndMerge;
+    massUpdate; massDelete; changeOwner; massTransfer; convert; share; printView; findAndMerge; lock;
     manageViews: boolean; tags: boolean; recordTimeline: boolean; onlyListSubordinates: boolean;
   };
   admin: {                               // administrator-level permissions
     userManagement: boolean;            // users, roles, profiles, groups, data sharing
     moduleCustomization: boolean;       // fields, layouts, modules (ADR 0011)
     manageCurrencies: boolean; customizeHome: boolean; manageAutomation: boolean;
-    manageTemplates: boolean; emailSettings: boolean; dataManagement: boolean; // recycle bin purge, import history of others
+    manageTemplates: boolean; manageTeamspace: boolean; emailSettings: boolean; dataManagement: boolean; // recycle bin purge, import history of others
     viewAllRecords: ModuleApiName[]; modifyAllRecords: ModuleApiName[];
   };
 };

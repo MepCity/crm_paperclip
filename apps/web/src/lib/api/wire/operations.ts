@@ -45,6 +45,7 @@ import {
 import { customViewOperations, withUserStates } from "./custom-views";
 import { customizationOperations } from "./customization";
 import { kanbanViewOperations } from "./kanban-views";
+import { MAX_SEARCH_LENGTH } from "./limits";
 import { bodyOf } from "./request-body";
 import type { WireMember } from "./types";
 
@@ -139,8 +140,6 @@ function sourcesOf(value: unknown): Record<string, string> {
 }
 const isConvertible = (module: string): module is ConvertibleModule =>
   module === "Quotes" || module === "Sales_Orders";
-// Match the existing long-text field limit without narrowing searches to short labels.
-export const MAX_SEARCH_LENGTH = 2000;
 async function restrictions(
   input: OperationRequest,
 ): Promise<
@@ -687,6 +686,14 @@ export const operations = {
       const body = object((await bodyOf(input)) ?? {}, "data");
       await records.delete(moduleOf(input), ids, ...writeOptions(body));
       return ok(encodeWriteResult(ids, "record deleted"));
+    },
+  },
+  deletePreview: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/actions/delete_preview",
+    async run({ records }, input) {
+      const ids = idsOf(object(await bodyOf(input), "ids"));
+      return ok((await records.previewDelete?.(moduleOf(input), ids)) ?? { related: [] });
     },
   },
   massDelete: {

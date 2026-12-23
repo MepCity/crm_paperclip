@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import { CampaignFilterEditor } from "./campaign-filter-editor";
 
+vi.mock("@/lib/api/client/value-text", () => ({
+  useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
+}));
+
 afterEach(cleanup);
 
 const mockCampaignOptions = [

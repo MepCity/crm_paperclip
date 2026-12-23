@@ -117,7 +117,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | 21 | Edit Lead form | `record-detail.md` › Create and edit forms | — |
 | 22 | Save validation (required and format messages, focus) and the unsaved-changes dialog on Cancel | `record-detail.md` › Create and edit forms, Flows; `leads-write-behaviour.md` › A10 | Look of server errors on the form. |
 | 23 | Save and Save and New results | `record-detail.md` › Flows; `leads-write-behaviour.md` › A7 | Destination and message after a successful save. |
-| 24 | Delete Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A1 | The confirmation names the record and the related records deleted with it, then the page returns to the list, as measured. The reference also deletes the contacts, deals, quotes, orders, invoices and cases of an account; ours keeps them. |
+| 24 | Delete Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A1 | The confirmation names the record and the related records deleted with it and counts them, then the page returns to the list, as measured. An account takes its contacts, deals, quotes, orders, invoices and cases along (ADR 0007, "Related records"). The count is ours. |
 | 25 | Clone Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A2 | Look of the clone form, the fields it leaves out and where the page goes after Save. |
 | 26 | Lead schema: fields, types, required fields, limits, picklists | `leads-fields-and-layout.md` › Fields, Picklists | Country and State offer the same lists as the Contacts address fields. |
 | 27 | Field permissions of the two profiles applied to list, detail and forms | `leads-fields-and-layout.md` › Field permissions by profile | Whether the shell differs by profile. Not delivered yet: one profile exists until profile-based field permissions arrive with the database adapter (ADR 0002). |
@@ -134,7 +134,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | Emails card, Send Email, Drafts, Mass Email, Mail Merge, unsubscribe handling; calendar shortcut in the top bar | M10 | `leads.md` › Actions; `app-shell.md` › Actions |
 | View authoring and sharing (Edit, Pin, Clone, Close and Delete View sit in the menu on the open view's tab; favourites in Manage Custom View), Manage Columns, Reset Column Size, view types other than the table | M11 | `list-views.md` › Actions |
 | Column header menu entries Pin Column, Hide Column and Filter by | M11 | `list-views.md` › Filters / views / sorting / search |
-| Customize Business Card, Organize Lead Details, Add Related List, Links and Add Link, custom record page, Create Button, layout and validation rules, dependent picklist authoring, layout editor and field permission administration; Settings entry | M11 | `leads.md` › Actions; `leads-fields-and-layout.md` › Layout |
+| Customize Business Card, Organize Lead Details, Add Related List, custom record page, layout and validation rules, dependent picklist authoring, layout editor and field permission administration; Settings entry | M11 | `leads.md` › Actions; `leads-fields-and-layout.md` › Layout |
 | Assignment Rules, Run Macro | M12 | `leads.md` › Actions |
 | Filter panel: system defined filters and filters by related module | with the module that owns the data (activities M5, notes M6, campaigns M7, email M10, cadences P3) | `list-views.md` › Filters / views / sorting / search |
 | Filter panel: email operators for blocked addresses | M10 | `list-views.md` › Filter operators by field type |
@@ -1616,7 +1616,10 @@ reference CRM (MEP-1353).
 | M11-MF-09 | Validation Rules tab: explanation, Create New Validation Rule, columns Field Name, Validate Using, Executes On, Last Modified and Status, "No Rules Configured." | Done. The reference's rule editor was not observed; ours is one window with field, conditions, message and occasion | `validation-rules-screen.test.tsx`; `packages/core/src/customization/validation-rules.test.ts` |
 | M11-MF-10 | Layout Rules tab: explanation, New Layout Rule, columns Name, Primary Field, Last Modified and Status, "No Rules Configured."; Show Fields, Show Sections and Set Mandatory Fields; the "Mandatory fields form" window | Done. The rule editor of the reference was not observed; behaviour follows its public documentation | `layout-rules-screen.test.tsx`, `layout-rules-form.test.tsx`; `packages/core/src/customization/layout-rules.test.ts` |
 | M11-MF-11 | Security Control entries Audit Log and Login History; the pages themselves were not seen | Built from the names. Audit Log lists changes of settings (stored in `audit_log`, append-only) and, for the Administrator profile, changes of records (from the record history), newest first, with entity, action, user and period filters. Login History lists sign-ins of members with address, browser and result. Both need User Management. Guesses: columns, filters, permission, unlimited retention, failed sign-ins listed | `packages/core/src/audit-log`, `audit-log.int.test.ts`, `settings-security.test.tsx` |
+| M11-MF-13 | Record Locking Configuration tab: explanation, Configure Now, one configuration per module with Manually, Automatically, profiles, restricted actions and fields allowed to be edited; leaving changes behind asks first | Done. The rule window, the configured page and the locked record were not observed; they follow the public documentation. Meetings, Calls and Campaigns have no lock field, so their tab is off | `locking-screen.test.tsx`, `record-lock.test.tsx`, `record-locking.int.test.ts`; `packages/core/src/records/fixture/locking.test.ts` |
 | M11-MF-12 | Map Dependency Fields tab: explanation, layout, Create Map Dependency, columns Parent Field, Child Field and Last Modified; the mapping grid with search, preview and the wide selector | Done. Forms offer only the mapped values and empty a value that no longer fits; the server refuses the rest. The delete confirmation and the mass update of a value that does not fit (the whole update is refused) were not observed | `map-dependency-screen.test.tsx`, `dependent-fields-form.test.tsx`; `packages/core/src/customization/field-dependencies.test.ts` |
+| M11-MF-13 | Links tab: explanation, Create New Link, columns Link Name, Description, Allowed Profiles and Last Modified, "No Links found."; window with name (50), description (250), URL (3000) with the `#` field list, encoding, locked "Expose to CRM users" and profiles; at most 10 links a module; shown on the record page | Done. Guessed: the permission is module customization; people's names, choices and linked records are written as shown, numbers and dates as stored; hidden fields stay empty; UTF-16 is big-endian without a byte order mark and a character the encoding lacks becomes `?` | `modules/custom-actions/links.test.tsx`; `custom-actions/address.test.ts`; `custom-actions/links.int.test.ts`; `custom-links.int.test.ts` |
+| M11-MF-14 | Buttons tab: explanation, Create New Button and no table while empty; form with name (30), description, action, page, position, URL, encoding, layouts and profiles; at most 50 buttons a module; places create/clone, edit, details, utility menu, each record, mass action menu and related list | "Invoke a URL" and "Open a Web Tab" are done in every place; a web tab opens in a new browser tab and its button is shown only to people who may open that tab. Function, widget, client script, kiosk and execution prompt are shown but disabled: functions and kiosks do not start from buttons yet and this CRM has none of the others; the wizard place is disabled too, and create buttons are left out while a wizard is open. Guessed: the columns of the filled list; a mass button takes at most 100 records and joins their values with commas; a row button stands in the menu of the table row; the administrator chooses the related list, whose button takes the values of the open record | `modules/custom-actions/buttons.test.tsx`; `custom-actions/buttons.int.test.ts`; `custom-buttons.int.test.ts` |
 | M11-PL-01 | Pipelines settings page: empty state with three cards, Create Pipeline (name, layout, stages, default), order, edit, delete with a new stage for every stage in use | Done. The list and the delete window were not seen in the reference; order is changed with buttons | `pipelines-screen.test.tsx`, `pipeline-service.test.ts` |
 | M11-PL-02 | Stage-Probability Mapping: stage name, probability, record category, forecast category; add, rename, order, remove | Done. What a new probability does to stored deals is not documented: deals that follow their stage change, others stay | `pipelines-screen.test.tsx`, `pipeline-service.test.ts`, `service.int.test.ts` |
 | M11-PL-03 | Pipeline on deals: form, stage bar, board, conversion, blueprint | Done | `deals-board-conditions.test.tsx`, `deals-stage-utils.test.ts`, `deal-start.test.ts`, `setup.test.ts` |
@@ -1666,7 +1669,9 @@ the documentation-based continuation; R3 certifies no unseen visual parity or
 implementation completion. Earlier R1/R2 gap rows below remain historical evidence.
 Workflow and assignment rules can now be built, act on records and keep an execution log;
 ADR 0013 › Implementation says how, and what is not built. Functions (JavaScript only) and
-schedules exist too; ADR 0032 says how they run and what is left out.
+schedules exist too; ADR 0032 says how they run and what is left out. ADR 0035 covers what their
+code reaches besides records: variables, stored queries and connections to outside services, and the
+page about the REST API.
 
 | # | Capability | Research evidence / disposition |
 | --- | --- | --- |
@@ -1925,4 +1930,30 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-TR-02 | Import in one write; a bad, huge or foreign file changes nothing and names the line | Done. Text or zip, at most 20 MB, 255 characters a name | `packages/core/src/translations/file.test.ts` |
 | P2-TR-03 | Import history of 60 days, with undo | Done. Undo keeps what a later import changed (guess) | `service.int.test.ts` |
 | P2-TR-04 | Translated names of modules, layouts, sections, fields, picklist values and related lists | Done through one adapter, made modules included; stored values, rules and the API keep the original | `server/translations/names.test.ts`, `i18n/picklist-names.test.ts` |
-| P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also public web forms, portals and e-mail merge | Left out | none |
+| P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also list values in public web forms, portals and e-mail merge | Done in both languages; web forms and portals follow the visitor, a merged message the person who writes it. They cannot be changed on the Translations page, and a portal does not use the translations made there | `i18n/record-labels.test.ts`, `detail/timeline/record-timeline-history.test.tsx`, `external-portal/portal-i18n.test.tsx` |
+
+## Phase 2 — Data administration
+
+| ID | Behaviour | State | Evidence |
+|---|---|---|---|
+| P2-DA-01 | Data backup now or on a schedule, download for 7 days, log | Done for the Administrator profile: CSV of every module plus files, in parts of 1 GB. A notification instead of an e-mail; the start hour is a guess | `server/data-admin/backups.int.test.ts`, `data-admin/backup-schedule.test.ts` |
+| P2-DA-02 | Storage of data, files and e-mail, by module and by user | Done. Junk and untouched records, limits and purchase are left out | `data-admin/stored-records.int.test.ts` |
+| P2-DA-03 | Remove sample data | Done, stricter than the reference: changed or used sample records stay; count and confirmation | `data-admin/stored-records.int.test.ts` |
+| P2-DA-04 | Admin tools: find unused items of seven features, delete them in bulk, deletion history | Done. Submission percentage, description and subject are not offered as criteria | `server/data-admin/admin-tools.int.test.ts`, `data-admin/unused.test.ts` |
+
+## Phase 2 — Home pages, teamspaces, segmentation
+
+Observed: the settings pages. The rest follows the public help; guesses are listed in
+[ADR 0036](adr/0036-home-pages-teamspaces-segmentation.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-HP-01 | Customize Home Page: list, switch, share, delete; at most 5 pages a role or profile | Done | `home-pages.int.test.ts`, `e2e/home-teamspace-segmentation.spec.ts` |
+| P2-HP-02 | Builder with dashboard components, views, reports, kiosks, open activities, pipeline, text and links | Done. Widgets and agents show an empty tab: this CRM has none | `modules/home/home.test.tsx` |
+| P2-HP-03 | Choice of page, own page with its components, return to the default | Done | `modules/home/home.test.tsx` |
+| P2-HP-04 | Numbers and lists follow the rights of the reader | Done | `lib/home-components.int.test.ts` |
+| P2-TS-01 | Teamspace: create, folders, order, icon letters, administrator, accessible to everybody or chosen people | Done | `teamspaces.int.test.ts`, `teamspaces.test.tsx` |
+| P2-TS-02 | Switcher in the side bar; the menu changes, rights do not | Done | `menu.test.ts`, `e2e/home-teamspace-segmentation.spec.ts` |
+| P2-SG-01 | Segmentation by recency, frequency and monetary value: modules, conditions, fields, scale, automatic or manual scores, up to 8 labels | Done. The reference has no other model | `segmentation.test.ts` |
+| P2-SG-02 | Publish, unpublish, count in the background, daily count, restart | Done | `segmentation.test.ts` (50,000 records), `persistence.int.test.ts` |
+| P2-SG-03 | Segment section on the record page; label and scores in filters, sorting and views | Done | `segmentation.test.ts` |

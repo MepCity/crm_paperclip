@@ -156,5 +156,7 @@
   "messagesTab": "Messages",
   "linksTab": "Links",
   "noSearchResults": "No results match your search. Please try different search criteria.",
-  "tryNewSearch": "Try new search"
+  "tryNewSearch": "Try new search",
+  "owner": "Owner",
+  "member": "Member"
 }

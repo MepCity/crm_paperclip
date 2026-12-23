@@ -1,27 +1,26 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { getHomePages } from "@/lib/home-pages";
 import { titleMetadata } from "@/lib/page-language";
-import { requireUser } from "@/lib/session";
-import { resolveHomeView } from "@/modules/home/fixture";
-import { HomeContent } from "@/modules/home/home-preview";
+import { requireOrgContext, requireUser } from "@/lib/session";
+import { PersonalHome } from "@/modules/home/personal-home";
 
 export const generateMetadata = titleMetadata("shell.home");
 
-export default async function HomePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ state?: string }>;
-}) {
+export default async function HomePage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
-  const { state } = await searchParams;
   const user = await requireUser(`/crm/${orgSlug}`);
+  const home = await getHomePages().personal(await requireOrgContext(orgSlug));
   const t = await getUiTranslations();
   return (
     <>
       <PageTitle title={t("shell.home")} />
-      <HomeContent orgSlug={orgSlug} userName={user.name} initialView={resolveHomeView(state)} />
+      <PersonalHome
+        key={`${home.current.id}:${home.revision}`}
+        orgSlug={orgSlug}
+        userName={user.name}
+        home={home}
+      />
     </>
   );
 }

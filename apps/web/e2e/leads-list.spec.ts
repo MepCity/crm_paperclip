@@ -69,6 +69,8 @@ const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
     path: /^\/crm\/v2\.1\/webform_submissions$/,
     queryNames: ["state", "page", "per_page", "module"],
   },
+  // The buttons an administrator made for this list.
+  { method: "GET", path: /^\/crm\/v2\.2\/settings\/custom_buttons$/, queryNames: ["module"] },
   // The list designs that the arrow behind the presentations offers.
   { method: "GET", path: /^\/crm\/v2\.2\/canvas\/lists\/Leads$/, queryNames: [] },
 ] as const;
@@ -1728,9 +1730,10 @@ test.describe("Leads list page", () => {
     const message = dialog.locator("p").first();
     await expect(title).toHaveCSS("color", await tokenColor(page, "--color-text-strong"));
     await expect(message).toHaveCSS("color", await tokenColor(page, "--color-confirm-dialog-body"));
-    // The last paragraph names what is deleted together with the record.
+    // The next paragraph names what is deleted together with the record, the last one how many.
+    await expect(dialog.locator("p").nth(1)).toContainText("related records will also be deleted");
     const note = dialog.locator("p").last();
-    await expect(note).toContainText("related records will also be deleted");
+    await expect(note).toContainText("related records now");
     const cancel = dialog.getByRole("button", { name: "Cancel" });
     const confirmDelete = dialog.getByRole("button", { name: "Delete" });
     const titleBox = requireBox(await title.boundingBox(), "confirm title");

@@ -363,6 +363,19 @@ export function useDeleteRecords(module: ModuleApiName) {
   });
 }
 
+/** What deleting these records would take along; asked anew every time a confirmation opens. */
+export function useDeletePreview(module: ModuleApiName, ids: readonly RecordId[]) {
+  const orgSlug = useOrgSlug();
+  const service = useClientRecordService();
+  return useQuery({
+    queryKey: apiKeys.deletePreview(orgSlug, module, ids),
+    queryFn: async () => (await service.previewDelete?.(module, ids)) ?? null,
+    enabled: ids.length > 0,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
 export function useMassUpdate(module: ModuleApiName) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();

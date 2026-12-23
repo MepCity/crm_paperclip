@@ -94,6 +94,17 @@ describe("refusing a change of a definition", () => {
     await expect(retireTestField(org, "Leads", "Line")).rejects.toMatchObject(
       refused("usedByViews", { views: "By line" }),
     );
+    await service.locking.configure("Leads", {
+      manual: false,
+      automatic: true,
+      rules: [{ name: "Chosen", criteria: { field: "Choice", comparator: "equal", value: "a" } }],
+      exemptProfiles: [],
+      restrictedActions: ["edit"],
+      editableFields: ["Line"],
+    });
+    await expect(retireTestField(org, "Leads", "Choice")).rejects.toMatchObject(
+      refused("usedByLocking"),
+    );
     await expect(
       service.createView("Leads", {
         name: "by LINE",

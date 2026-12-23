@@ -10,6 +10,7 @@ import { Tab, TabList, Tabs } from "@/components/ui/tabs";
 import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useRecordLabel } from "@/i18n/record-labels";
 
 export interface ActivityRelationPerson {
   id: string;
@@ -127,6 +128,7 @@ export function ActivityRelationPanel({
   onSendEmail,
 }: ActivityRelationPanelProps) {
   const t = useUiTranslations();
+  const recordLabel = useRecordLabel();
   const adapter = useMetadataDisplayAdapter();
   const [expanded, setExpanded] = useState<Set<ActivityRelationKind>>(new Set());
   const person = persons.find((p) => p.id === selectedPersonId) ?? null;
@@ -194,7 +196,7 @@ export function ActivityRelationPanel({
                     {person.name}
                   </Link>
                   <span className="rounded bg-bg px-1.5 text-xs text-text-muted">
-                    {person.moduleLabel}
+                    {recordLabel(person.moduleLabel)}
                   </span>
                 </div>
                 {onSendEmail ? (

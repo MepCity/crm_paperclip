@@ -37,7 +37,7 @@ export function LeadStatusRibbonSection({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const t = useCrmTranslate();
   const stages = buildLeadStatusStages(field, t);
-  const terminalGroups = buildLeadStatusTerminalGroups(stages);
+  const terminalGroups = buildLeadStatusTerminalGroups(stages, t);
   const busy = update.isPending;
   // Two clicks can arrive before React draws the pending state.
   const saving = useRef(false);

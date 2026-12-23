@@ -1,28 +1,35 @@
 import { listMembers, type OrgContext, userNameMap } from "@crm/core";
+import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
 import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
 import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
 import { type FieldDefinition, type FieldValue, linkedRefs } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
+import { templateVariables, typedValue, type VariableType } from "@crm/core/variables";
 import { z } from "zod";
+import { withTranslatedOptions } from "@/i18n/name-translations";
+import { supportedLanguage } from "@/i18n/resolve-language";
 import { loadCurrencyFormats, loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import { recordFormat } from "@/lib/records/record-format";
 import { valueText } from "@/lib/records/value-text";
 import { blobs } from "@/server/documents/service";
 import { recordName } from "@/server/record-name";
+import { shownTranslations } from "@/server/translations/names";
 
 export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx, blobs);
 
 /** The person who writes the message. */
 export const SENDER = "Users";
 export const SENDER_FIELDS = ["Name", "Email"] as const;
+/** Values of the organization that an administrator opened to templates (ADR 0035). */
+export const VARIABLES = "Variables";
 const PREVIEW_RECORDS = 50;
 
 /** Values that are not text a person would put in a message. */
 const NOT_TEXT = new Set(["subform", "profileimage", "multireminder", "ALARM", "RRULE"]);
-const isMergeField = (field: FieldDefinition) =>
+export const isMergeField = (field: FieldDefinition) =>
   !field.apiName.startsWith("$") &&
   (!field.acceptsJsonArray ||
     field.dataType === "multiselectpicklist" ||
@@ -31,17 +38,59 @@ const isMergeField = (field: FieldDefinition) =>
 
 export async function listMergeFields(ctx: OrgContext, module: string) {
   if (!(EMAIL_TEMPLATE_MODULES as readonly string[]).includes(module)) throw new NotFoundError();
-  const metadata = await getRecordService(ctx).getModule(module);
-  return metadata.fields
-    .filter(isMergeField)
-    .map((field) => ({ module, name: field.apiName, label: field.label }));
+  const [metadata, variables] = await Promise.all([
+    getRecordService(ctx).getModule(module),
+    templateVariables(ctx),
+  ]);
+  return [
+    ...metadata.fields
+      .filter(isMergeField)
+      .map((field) => ({ module, name: field.apiName, label: field.label })),
+    ...variables.map(({ apiName, name }) => ({ module: VARIABLES, name: apiName, label: name })),
+  ];
 }
+
+/** The variables a text names, written as this person reads numbers and dates. */
+async function variableTexts(ctx: OrgContext, used: ReadonlySet<string>) {
+  const names = [...used].flatMap((path) => {
+    const [source, name] = path.split(".");
+    return source === VARIABLES && name ? [name] : [];
+  });
+  const variables = await templateVariables(ctx, names);
+  if (!variables.length) return new Map<string, string>();
+  const [base, currencies] = await Promise.all([
+    loadOrganizationFormat(ctx.timeZone),
+    loadCurrencyFormats(ctx),
+  ]);
+  const format = { ...base, ...currencies };
+  return new Map(
+    variables.map(({ apiName, name, type, value }): [string, string] => {
+      const dataType = SHOWN_AS[type] ?? "text";
+      const field = {
+        apiName,
+        label: name,
+        dataType,
+        ...(type === "percent" ? { percent: true } : {}),
+      } as FieldDefinition;
+      return [apiName, valueText(field, typedValue({ type, value }), {}, format) ?? ""];
+    }),
+  );
+}
+const SHOWN_AS: Partial<Record<VariableType, FieldDefinition["dataType"]>> = {
+  integer: "integer",
+  percent: "double",
+  decimal: "double",
+  currency: "currency",
+  date: "date",
+  datetime: "datetime",
+  checkbox: "boolean",
+};
 
 /**
  * The current name of a linked record. A lookup keeps the name of its record also for people who
  * may not open that record, so a message must not take it from there.
  */
-async function linkedName(
+export async function linkedName(
   service: ReturnType<typeof getRecordService>,
   field: FieldDefinition,
   value: FieldValue,
@@ -71,6 +120,7 @@ async function mergeValues(
   const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
   const sender: Record<string, string> = { Name: me?.name ?? "", Email: me?.email ?? "" };
   const texts = new Map<string, string>();
+  const variables = await variableTexts(ctx, usedMergeFields(text));
   let name: string | null = null;
   if (recordId !== null) {
     const service = getRecordService(ctx);
@@ -83,6 +133,9 @@ async function mergeValues(
       ),
     ]);
     const people = Object.fromEntries(names);
+    // List values read in the language the dates and numbers of the message have.
+    const language = supportedLanguage(format.language) ?? defaultLanguage();
+    const translations = await shownTranslations(ctx, language);
     const used = usedMergeFields(text);
     for (const field of metadata.fields.filter(isMergeField)) {
       const value = record.fields[field.apiName];
@@ -102,9 +155,15 @@ async function mergeValues(
       const shown =
         (audit || field.dataType === "ownerlookup") && typeof value === "string"
           ? (people[value] ?? "")
-          : valueText(field, value, people, format, {
-              dateOnly: isAllDayValue(record, field.apiName),
-            });
+          : valueText(
+              withTranslatedOptions(translations, language, module, field),
+              value,
+              people,
+              format,
+              {
+                dateOnly: isAllDayValue(record, field.apiName),
+              },
+            );
       texts.set(field.apiName, shown ?? "");
     }
     name = recordName(module, record);
@@ -113,6 +172,7 @@ async function mergeValues(
     name,
     values: (source, field) => {
       if (source === SENDER) return sender[field] ?? "";
+      if (source === VARIABLES) return variables.get(field) ?? "";
       if (recordId === null) return undefined;
       return source === module ? (texts.get(field) ?? "") : "";
     },

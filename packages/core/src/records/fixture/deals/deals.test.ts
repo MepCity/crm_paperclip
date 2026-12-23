@@ -155,6 +155,11 @@ describe("Deals export and fixture", () => {
       service.update("Deals", deal.id, { [field]: { module, id: "missing" } }),
     ).rejects.toBeInstanceOf(ValidationError);
     await service.delete(module, [target.id]);
+    if (module === "Accounts") {
+      // An account takes its deals along; a contact is only linked.
+      await expect(service.get("Deals", deal.id)).rejects.toBeInstanceOf(NotFoundError);
+      return;
+    }
     expect((await service.get("Deals", deal.id)).fields[field]).toBeNull();
     const listed = await service.list("Deals", {
       viewId: "all-deals",

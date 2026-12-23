@@ -110,8 +110,11 @@ export type ModulePage =
   | "layout-rules"
   | "validation-rules"
   | "fields"
+  | "locking-configuration"
   | "map-dependency"
-  | "preferences";
+  | "preferences"
+  | "custom-link"
+  | "buttons";
 
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
@@ -119,12 +122,19 @@ export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
   { name: "Layout Rules", page: "layout-rules" },
   { name: "Validation Rules", page: "validation-rules" },
   { name: "Fields", page: "fields" },
-  { name: "Record Locking Configuration" },
+  { name: "Record Locking Configuration", page: "locking-configuration" },
   { name: "Map Dependency Fields", page: "map-dependency" },
-  { name: "Links" },
-  { name: "Buttons" },
+  { name: "Links", page: "custom-link" },
+  { name: "Buttons", page: "buttons" },
   { name: "Summary" },
 ];
+
+/** Modules without the lock field; their records cannot be locked. */
+const NEVER_LOCKED: ReadonlySet<string> = new Set(["Events", "Calls", "Campaigns"]);
+
+/** Whether the configuration of this module has this page. */
+export const hasModulePage = (module: string, page: ModulePage): boolean =>
+  page !== "locking-configuration" || !NEVER_LOCKED.has(module);
 
 /** Modules with a page of preferences of their own. */
 export const PREFERENCE_MODULES: readonly string[] = ["Services__s", "Appointments__s"];

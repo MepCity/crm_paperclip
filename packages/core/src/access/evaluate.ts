@@ -256,5 +256,11 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     ownerLevels: ownerLevelsByModule,
     defaults,
     subordinateUserIds,
+    groupIds: new Set(
+      [...new Set(data.groupMembers.map(({ groupId }) => groupId))].filter((id) =>
+        subjectUsers("group", id, data, usersByRole, memo).has(data.userId),
+      ),
+    ),
+    managesRoles: subordinateRoles.size > 0,
   };
 }

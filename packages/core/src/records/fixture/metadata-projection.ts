@@ -20,7 +20,7 @@ import { isSystemFieldId } from "../currencies";
 import type { FieldDependency } from "../field-dependencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { PIPELINE_FIELD, STAGE_FIELD_ID } from "../pipelines";
-import { renameCriteria } from "../validation-rules";
+import { criteriaFields, renameCriteria } from "../validation-rules";
 import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
 import { withStageChanges } from "./deals/stage-changes";
@@ -213,7 +213,7 @@ const recordStateStorage: CustomizationStorage = {
 
 /** What a publication for one module has to fit. */
 export function recordSource(
-  store: Pick<FixtureStore, "modules" | "views" | "kanban">,
+  store: Pick<FixtureStore, "modules" | "views" | "kanban" | "locking">,
   module: string,
   fieldId: (apiName: string) => string,
 ): SchemaRecordSource {
@@ -236,6 +236,10 @@ export function recordSource(
         .filter((view) => view.categorizeBy === apiName || view.aggregateBy === apiName)
         .map((view) => view.name),
     ],
+    locksBy: (apiName) =>
+      store.locking
+        .get(module)
+        ?.rules.some((rule) => criteriaFields(rule.criteria).includes(apiName)) ?? false,
   };
 }
 

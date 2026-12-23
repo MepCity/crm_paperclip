@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
   useUserNames: vi.fn(),
 }));
 const noChildren = vi.hoisted(() => []);
+vi.mock("@/lib/api/client/value-text", () => ({
+  useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
+}));
 vi.mock("@/lib/api/client/hooks", () => api);
 
 const modules = ["Tasks", "Events", "Calls"] as const;

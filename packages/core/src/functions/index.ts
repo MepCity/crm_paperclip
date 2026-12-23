@@ -1,6 +1,11 @@
 export * from "./limits";
 export * from "./model";
-export { type ErrorForCode, type FunctionRecords, recordGate } from "./records";
+export {
+  type ErrorForCode,
+  type FunctionRecords,
+  type FunctionTools,
+  recordGate,
+} from "./records";
 export * from "./recurrence";
 export * from "./sandbox";
 export { createFunctionHandlers, FunctionSchedules, functionJobDefinitions } from "./schedules";
@@ -12,5 +17,6 @@ export {
   Functions,
   type FunctionsOptions,
   isFunctionAdmin,
+  requireFunctionAdmin,
 } from "./service";
 export { toArgument } from "./values";

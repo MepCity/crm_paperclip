@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { controlClass } from "@/modules/automation-rules/controls";
@@ -129,11 +130,13 @@ export function AssignDialog({
               <tbody>
                 {profiles.map((profile) => (
                   <tr key={profile.id} className="border-t border-border">
-                    <td className="py-2 pr-4">{profile.name}</td>
+                    <td className="py-2 pr-4">{accessName(profile.name, t)}</td>
                     <td className="py-2">
                       <select
                         className={`${controlClass} w-full`}
-                        aria-label={t("canvas.assign.for", { profile: profile.name })}
+                        aria-label={t("canvas.assign.for", {
+                          profile: accessName(profile.name, t),
+                        })}
                         disabled={!before || busy}
                         value={after[profile.id] ?? ""}
                         onChange={(event) => {

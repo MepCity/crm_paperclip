@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { accessName } from "@/i18n/access-names";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
@@ -114,7 +115,7 @@ export function WebTabList({
               <TableCell>
                 {profiles
                   .filter(({ id }) => tab.profileIds.includes(id))
-                  .map(({ name }) => name)
+                  .map(({ name }) => accessName(name, t))
                   .join(", ") || t("webTabs.administratorOnly")}
               </TableCell>
               <TableCell>

@@ -6,6 +6,7 @@ import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useModule, useRecordList, useUserNames, useUsers, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -56,6 +57,7 @@ export function CampaignChildCampaignsCardBody({
     [moduleQuery.data?.fields],
   );
   const ownerNames = useUserNames();
+  const display = useMetadataDisplayAdapter();
   const rows = list.data?.records ?? [];
 
   if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading || usersQuery.isLoading) {
@@ -89,7 +91,7 @@ export function CampaignChildCampaignsCardBody({
           <tr className="border-b border-panel-border text-left text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold">
-                {field.label}
+                {display.getFieldLabel("Campaigns", field)}
               </th>
             ))}
           </tr>

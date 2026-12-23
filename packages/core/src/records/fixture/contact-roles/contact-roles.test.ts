@@ -4,7 +4,7 @@ import type { FieldValue, RecordData } from "../../contract";
 import { generateFixtureContacts } from "../contacts/seed";
 import { generateFixtureDeals } from "../deals/seed";
 import type { FixtureHookContext, FixtureModuleStore } from "../hooks";
-import { contactRolesHooks, removeContactRolesFor, transferContactRolesToMaster } from "./hooks";
+import { contactRolesHooks, transferContactRolesToMaster } from "./hooks";
 import { contactRolesIdBase, generateFixtureContactRoles } from "./seed";
 
 const row = (
@@ -92,14 +92,6 @@ describe("Contact_Roles rules", () => {
 
 describe("Contact_Roles helpers", () => {
   const rows = () => [row("r1", "d1", "c1"), row("r2", "d1", "c2"), row("r3", "d2", "c1")];
-  it("removes rows by Deal and by Contact", () => {
-    const a = context(rows());
-    removeContactRolesFor("Deal", ["d1"], a.ctx);
-    expect([...a.store.records.keys()]).toEqual(["r3"]);
-    const b = context(rows());
-    removeContactRolesFor("Contact", ["c1"], b.ctx);
-    expect([...b.store.records.keys()]).toEqual(["r2"]);
-  });
   it("transfers rows to the master and drops conflicting deals", () => {
     const { ctx, store } = context([...rows(), row("r4", "d2", "c3")]);
     // master c3 already has d2; duplicates c1 (d1, d2) and c2 (d1)

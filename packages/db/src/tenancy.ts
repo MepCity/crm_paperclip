@@ -175,6 +175,15 @@ export const functionTableContracts: readonly TableContract[] = [
   { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Variables, queries and connections (ADR 0035). */
+export const developerTableContracts: readonly TableContract[] = [
+  { name: "variable_groups", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "variables", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "queries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connections", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "api_usage", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Changes of settings and sign-ins; append-only for the application. */
 export const securityTableContracts: readonly TableContract[] = [
   { name: "audit_log", privileges: ["SELECT", "INSERT"] },
@@ -224,8 +233,23 @@ export const forecastTableContracts: readonly TableContract[] = [
   { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const customActionTableContracts: readonly TableContract[] = [
+  { name: "custom_links", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "custom_buttons", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 export const webTabTableContracts: readonly TableContract[] = [
   { name: "web_tabs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const homePageTableContracts: readonly TableContract[] = [
+  { name: "home_pages", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "home_page_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const teamspaceTableContracts: readonly TableContract[] = [
+  { name: "teamspaces", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "teamspace_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const kioskTableContracts: readonly TableContract[] = [
@@ -254,6 +278,13 @@ export const translationTableContracts: readonly TableContract[] = [
   { name: "translation_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "translation_languages", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "translation_imports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const dataAdminTableContracts: readonly TableContract[] = [
+  { name: "data_backup_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "data_backups", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "data_backup_log", privileges: ["SELECT", "INSERT"] },
+  { name: "admin_tool_deletions", privileges: ["SELECT", "INSERT"] },
 ];
 
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
@@ -319,12 +350,17 @@ export async function assertRuntimeCatalog(
     ...splitViewTableContracts,
     ...reportScheduleTableContracts,
     ...functionTableContracts,
+    ...developerTableContracts,
     ...forecastTableContracts,
+    ...customActionTableContracts,
     ...webTabTableContracts,
+    ...homePageTableContracts,
+    ...teamspaceTableContracts,
     ...kioskTableContracts,
     ...clientCodeTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
+    ...dataAdminTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
