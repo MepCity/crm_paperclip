@@ -30,11 +30,7 @@ test("a list keeps its presentation through a reload and the way back from a rec
   await expect(page.getByRole("region", { name: "Campaigns timeline" })).toBeVisible();
 
   await tile("Split").click();
-  await page
-    .getByRole("region", { name: "Campaigns", exact: true })
-    .getByRole("button")
-    .nth(1)
-    .click();
+  await page.locator("[data-part=split] section li button").nth(1).click();
   await expect(page).toHaveURL(/record=\d+/);
 
   // Without anything in the address the last choice in this module decides.
