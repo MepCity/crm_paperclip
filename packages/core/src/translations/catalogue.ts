@@ -12,7 +12,8 @@ export type StoredName = Pick<TranslatableName, "key" | "source"> & {
   builtIn: boolean;
 } & (
     | { kind: "Modules"; module: string; form: "singular" | "plural" }
-    | { kind: "Layouts" | "Sections"; module: string }
+    | { kind: "Layouts"; module: string }
+    | { kind: "Sections"; module: string }
     | { kind: "Fields"; module: string; field: string; custom: boolean }
     | { kind: "PicklistValues"; module: string; field: string; value: string }
   );
@@ -23,7 +24,10 @@ const builtInModules = () =>
 
 /** Every name of one module that can be translated, in the order a person reads them. */
 export function moduleNamesOf(
-  module: EffectiveModuleDefinition,
+  module: Pick<
+    EffectiveModuleDefinition,
+    "apiName" | "singularLabel" | "pluralLabel" | "layouts" | "fields"
+  >,
   baseline: ModuleBaseline | undefined,
 ): StoredName[] {
   const own = { module: module.apiName };

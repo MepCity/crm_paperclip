@@ -25,6 +25,8 @@ import type {
 import { RESTRICTED_PREFIX } from "@crm/core/records/restricted";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useNameTranslations } from "@/i18n/client-provider";
+import { withTranslatedModule } from "@/i18n/name-translations";
 import { readDefaultViewId } from "./default-view";
 import type { OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
@@ -47,24 +49,37 @@ export function useHomeCurrency(options?: { enabled?: boolean }) {
   });
 }
 
+/** The organization's own words for the picklist values, wherever a screen reads a module. */
+function useTranslatedModule<Module extends ModuleMetadata>() {
+  const names = useNameTranslations();
+  return useMemo(
+    () => (names ? (module: Module) => withTranslatedModule(names, module) : undefined),
+    [names],
+  );
+}
+
 export function useModule(module: ModuleApiName) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
+  const select = useTranslatedModule<ModuleMetadata>();
   return useQuery<ModuleMetadata>({
     queryKey: apiKeys.module(orgSlug, module),
     queryFn: () => service.getModule(module),
+    select,
   });
 }
 
 export function useModuleProjection(module: ModuleApiName, options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
+  const select = useTranslatedModule<ModuleReadProjection>();
   return useQuery<ModuleReadProjection>({
     queryKey: apiKeys.moduleProjection(orgSlug, module),
     queryFn: () =>
       service.getModuleProjection
         ? service.getModuleProjection(module)
         : (service.getModule(module) as unknown as Promise<ModuleReadProjection>),
+    select,
     enabled: options?.enabled ?? true,
   });
 }

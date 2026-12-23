@@ -130,7 +130,10 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "kiosk-studio", disabled: true },
       { id: "canvas", disabled: true, badge: "sparkles" },
       { id: "customize-home-page", disabled: true },
-      { id: "translations", disabled: true },
+      {
+        id: "translations",
+        href: (slug) => `/crm/${slug}/settings/translation-settings`,
+      },
       {
         id: "templates",
         href: (slug) => `/crm/${slug}/settings/templates?type=email`,

@@ -245,6 +245,7 @@ describe("settingsNav", () => {
       "import-history",
       "export-history",
       "modules-and-fields",
+      "translations",
       "workflow-rules",
       "assignment-rules",
       "cadences",

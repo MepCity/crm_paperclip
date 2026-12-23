@@ -50,6 +50,7 @@ const keys: Record<string, keyof typeof english.shell> = {
   "import-history": "import-history",
   "export-history": "export-history",
   "modules-and-fields": "modules-and-fields",
+  translations: "translations",
   "workflow-rules": "workflow-rules",
   "assignment-rules": "assignment-rules",
   "approval-processes": "approval-processes",

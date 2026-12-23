@@ -1,8 +1,11 @@
 import type { OrgContext, TransferLocale } from "@crm/core";
 import type { FieldDefinition } from "@crm/core/records";
+import type { NameTranslations } from "@crm/core/translations/model";
 import { english, type MessageKey, translator, turkish } from "@/i18n/catalogs";
+import { translatedField } from "@/i18n/name-translations";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { readSavedLanguage } from "@/server/personal-settings/language";
+import { shownTranslations } from "@/server/translations/names";
 
 const englishFields = english.metadata.fields as Record<string, string>;
 const turkishFields = turkish.metadata.fields as Record<string, string>;
@@ -87,16 +90,33 @@ const moduleAliases: Record<string, Record<string, string[]>> = {
   },
 };
 
-export function createTransferLocale(language: UiLanguage): TransferLocale {
+/**
+ * With `translations`, headers carry the organization's own words. A file is understood with
+ * either wording, and its values stay the original ones, so it can always be imported again.
+ */
+export function createTransferLocale(
+  language: UiLanguage,
+  translations: NameTranslations | null = null,
+): TransferLocale {
   const t = translator(language);
+  /** Two columns with one header could not be told apart when the file comes back. */
+  const shared = (module: string, text: string) =>
+    Object.values(translations?.fields[module] ?? {}).filter((entry) => entry[1] === text).length >
+    1;
+  const ownLabel = (module: string, field: FieldDefinition) => {
+    const text = translatedField(translations, module, field);
+    return text === undefined || shared(module, text) ? undefined : text;
+  };
   return {
     language,
-    fieldLabel: (_module, field) => builtInLabel(language, field),
+    fieldLabel: (module, field) => ownLabel(module, field) ?? builtInLabel(language, field),
     moduleLabel: (module) => t(`metadata.modules.${module}.plural` as MessageKey),
     fieldAliases: (module, field) => {
       const turkishLabel = builtInLabel("tr", field);
-      if ("custom" in field && field.custom) return [];
-      const aliases = [turkishLabel, ...referenceWording(turkishLabel)];
+      const translated = ownLabel(module, field);
+      const own = translated === undefined ? [] : [translated];
+      if ("custom" in field && field.custom) return own;
+      const aliases = [...own, turkishLabel, ...referenceWording(turkishLabel)];
       const scalar: Record<string, string[]> = {
         Employees: ["Çalışan Sayısı"],
         Ticker_Symbol: ["İMKB Kodu", "Hisse Senedi Sembolü"],
@@ -141,5 +161,5 @@ export async function transferLocale(ctx: OrgContext): Promise<TransferLocale> {
   } catch {
     language = "en";
   }
-  return createTransferLocale(language);
+  return createTransferLocale(language, await shownTranslations(ctx, language));
 }

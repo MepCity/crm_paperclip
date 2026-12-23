@@ -9,10 +9,13 @@ import { RecordDeletedMessage } from "@/components/shell/not-found-message";
 import { PageTitle } from "@/components/shell/page-title";
 import type { MessageKey } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
+import { shownModuleNames } from "@/i18n/name-translations";
+import { requestLanguage } from "@/i18n/request";
 import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
+import { shownTranslations } from "@/server/translations/names";
 import { resolveCreatePrefillParams } from "./create-prefill-params";
 import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
 import { resolveModuleScreen } from "./registry";
@@ -47,8 +50,11 @@ export async function modulePageMetadata({ params }: RouteProps) {
   const org = await requireOrgContext(orgSlug);
   const customization = fixtureCustomizationPort();
   await customization.open(org.orgId);
-  const own = renamedModules(customization.moduleNames(org.orgId))[definition.apiName];
-  if (own) return { title: own.plural };
+  const own = shownModuleNames(
+    renamedModules(customization.moduleNames(org.orgId)),
+    await shownTranslations(org, await requestLanguage()),
+  )?.[definition.apiName];
+  if (own?.plural) return { title: own.plural };
   return titleMetadata(moduleTitleKey(definition.apiName), definition.pageTitle)();
 }
 

@@ -11,12 +11,14 @@ import { AppShell } from "@/components/shell/app-shell";
 import { PermissionRefresh } from "@/components/shell/permission-refresh";
 import { ModuleNamesProvider } from "@/i18n/client-provider";
 import { renamedModules } from "@/i18n/module-names";
+import { requestLanguage } from "@/i18n/request";
 import { PermissionsProvider } from "@/lib/access";
 import { FormatProvider } from "@/lib/format-context";
 import { loadUserFormat } from "@/lib/format-settings";
 import { PreferenceProvider } from "@/lib/preferences";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { getModuleScreens } from "@/modules/registry";
+import { shownTranslations } from "@/server/translations/names";
 import { createInvitationAction } from "./settings/members/actions";
 
 export default async function OrganizationLayout({
@@ -34,6 +36,7 @@ export default async function OrganizationLayout({
   const modules = fixtureCustomizationPort();
   await modules.open(org.orgId);
   const names = renamedModules(modules.moduleNames(org.orgId));
+  const translations = await shownTranslations(org, await requestLanguage());
   // ADR 0017 §8: one payload per navigation, built from the cached access snapshot.
   const snapshot = await getAccessSnapshot(org);
   const permissions = toClientPermissions(
@@ -53,7 +56,7 @@ export default async function OrganizationLayout({
     <PermissionsProvider permissions={permissions}>
       <PermissionRefresh />
       <FormatProvider format={format}>
-        <ModuleNamesProvider names={names}>
+        <ModuleNamesProvider names={names} translations={translations}>
           <AppShell
             orgSlug={orgSlug}
             organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}

@@ -1,10 +1,23 @@
-"use client";
-
 import type { FieldDefinition, ModuleMetadata, PicklistOption } from "@crm/core/records";
+import type { NameTranslations } from "@crm/core/translations/model";
 import { useMemo } from "react";
 import { english, type MessageKey, type MessageValues } from "./catalogs";
-import { useModuleNames, useUiLanguage, useUiTranslations } from "./client-provider";
+import {
+  useModuleNames,
+  useNameTranslations,
+  useUiLanguage,
+  useUiTranslations,
+} from "./client-provider";
 import type { ModuleNames } from "./module-names";
+import {
+  shownModuleNames,
+  translatedField,
+  translatedOption,
+  translatedOptions,
+  translatedRelatedList,
+  translatedTitle,
+  withTranslatedOptions,
+} from "./name-translations";
 import type { UiLanguage } from "./resolve-language";
 
 export interface MetadataDisplayAdapter {
@@ -19,6 +32,7 @@ export interface MetadataDisplayAdapter {
   getNamedLabel(label: string, custom?: boolean): string;
   getRelatedListTitle(id: string, fallbackTitle: string): string;
   getLayoutSectionLabel(moduleApiName: string, sectionTitle: string): string;
+  getLayoutLabel(moduleApiName: string, layoutName: string): string;
   getPicklistOptionLabel(
     moduleApiName: string,
     fieldApiName: string,
@@ -28,12 +42,18 @@ export interface MetadataDisplayAdapter {
   adaptModule(module: ModuleMetadata): ModuleMetadata;
 }
 
+/**
+ * The one place that decides which name a person reads: the organization's translation of the
+ * current name, then the name the organization gave, then the product's wording in the language.
+ */
 export function createMetadataDisplayAdapter(
   t: (key: MessageKey, values?: MessageValues) => string,
   language: UiLanguage,
-  names: ModuleNames | null = null,
+  ownNames: ModuleNames | null = null,
+  translations: NameTranslations | null = null,
 ): MetadataDisplayAdapter {
   const isTr = language === "tr";
+  const names = shownModuleNames(ownNames, translations);
 
   function getModuleSingular(moduleApiName: string, fallback?: string): string {
     const own = names?.[moduleApiName]?.singular;
@@ -76,7 +96,7 @@ export function createMetadataDisplayAdapter(
     if (builtIn === label && isTr) {
       return t(`metadata.fields.${labelKey}` as MessageKey);
     }
-    return (isTr && relationText(label)) || label;
+    return relationText(label) || label;
   }
 
   /** Related-list titles, module plurals and their `Child (Relation)` pairs. */
@@ -100,6 +120,8 @@ export function createMetadataDisplayAdapter(
     _moduleApiName: string,
     field: { apiName: string; label: string; custom?: boolean },
   ): string {
+    const translated = translatedField(translations, _moduleApiName, field);
+    if (translated !== undefined) return translated;
     if (field.custom) {
       return field.label;
     }
@@ -137,9 +159,12 @@ export function createMetadataDisplayAdapter(
             ([_, title]) => title === fallbackTitle,
           )?.[0];
     if (!key) {
-      return (isTr && relationText(fallbackTitle)) || fallbackTitle;
+      return relationText(fallbackTitle) || fallbackTitle;
     }
     const builtIn = (english.metadata.relatedLists as Record<string, string>)[key];
+    const translated = translatedRelatedList(translations, key);
+    if (translated !== undefined && (fallbackTitle === builtIn || fallbackTitle === translated))
+      return translated;
     if (!builtIn || fallbackTitle !== builtIn) {
       return fallbackTitle;
     }
@@ -149,7 +174,13 @@ export function createMetadataDisplayAdapter(
     return fallbackTitle;
   }
 
-  function getLayoutSectionLabel(_moduleApiName: string, sectionTitle: string): string {
+  function getLayoutLabel(moduleApiName: string, layoutName: string): string {
+    return translatedTitle(translations, "layouts", moduleApiName, layoutName) ?? layoutName;
+  }
+
+  function getLayoutSectionLabel(moduleApiName: string, sectionTitle: string): string {
+    const translated = translatedTitle(translations, "sections", moduleApiName, sectionTitle);
+    if (translated !== undefined) return translated;
     const builtIn = (english.metadata.sections as Record<string, string>)[sectionTitle];
     if (!builtIn || sectionTitle !== builtIn) {
       return sectionTitle;
@@ -161,27 +192,26 @@ export function createMetadataDisplayAdapter(
   }
 
   function getPicklistOptionLabel(
-    _moduleApiName: string,
-    _fieldApiName: string,
+    moduleApiName: string,
+    fieldApiName: string,
     option: PicklistOption,
   ): string {
-    return option.displayValue;
+    const options = translatedOptions(translations, moduleApiName, fieldApiName);
+    return translatedOption(options, option) ?? option.displayValue;
   }
 
+  // Lists ask for the same fields at every render, and some hold thousands of options.
+  const adapted = new WeakMap<FieldDefinition, Map<string, FieldDefinition>>();
   function adaptField(moduleApiName: string, field: FieldDefinition): FieldDefinition {
-    const adaptedLabel = getFieldLabel(moduleApiName, field);
-    const adaptedPicklist = field.picklist?.map((opt) => ({
-      ...opt,
-      displayValue: getPicklistOptionLabel(moduleApiName, field.apiName, opt),
-    }));
-    if (adaptedLabel === field.label && (!adaptedPicklist || adaptedPicklist === field.picklist)) {
-      return field;
-    }
-    return {
-      ...field,
-      label: adaptedLabel,
-      ...(adaptedPicklist ? { picklist: adaptedPicklist } : {}),
-    };
+    const known = adapted.get(field) ?? new Map<string, FieldDefinition>();
+    const before = known.get(moduleApiName);
+    if (before) return before;
+    const label = getFieldLabel(moduleApiName, field);
+    const optioned = withTranslatedOptions(translations, moduleApiName, field);
+    const result = label === field.label ? optioned : { ...optioned, label };
+    known.set(moduleApiName, result);
+    adapted.set(field, known);
+    return result;
   }
 
   function adaptModule(module: ModuleMetadata): ModuleMetadata {
@@ -209,6 +239,7 @@ export function createMetadataDisplayAdapter(
     getNamedLabel,
     getRelatedListTitle,
     getLayoutSectionLabel,
+    getLayoutLabel,
     getPicklistOptionLabel,
     adaptField,
     adaptModule,
@@ -219,5 +250,9 @@ export function useMetadataDisplayAdapter(): MetadataDisplayAdapter {
   const language = useUiLanguage();
   const t = useUiTranslations();
   const names = useModuleNames();
-  return useMemo(() => createMetadataDisplayAdapter(t, language, names), [t, language, names]);
+  const translations = useNameTranslations();
+  return useMemo(
+    () => createMetadataDisplayAdapter(t, language, names, translations),
+    [t, language, names, translations],
+  );
 }

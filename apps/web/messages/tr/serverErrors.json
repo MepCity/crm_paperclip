@@ -226,6 +226,21 @@
     "rollupLimit": "Bir modülde en fazla {max} özet alan olabilir.",
     "rollupMisfit": "\"{field}\" özet alanı ilişkili modüle uymuyor.",
     "rollupCriteria": "\"{field}\" özet alanının koşullarını tamamlayın.",
-    "usedByRollup": "{module} modülünün \"{field}\" özet alanında kullanılıyor."
+    "usedByRollup": "{module} modülünün \"{field}\" özet alanında kullanılıyor.",
+    "translationFileRefused": "Hiçbir şey içe aktarılmadı. Düzeltilecek satır sayısı: {count}.",
+    "translationLineEncoding": "Satır {line}: harfler okunamıyor. Dosyayı UTF-8 olarak kaydedin.",
+    "translationLineLanguage": "Satır {line}: Çeviri dosyası diliyle başlar, örneğin Language=tr.",
+    "translationLineForm": "Satır {line}: Bu satır “ad=çevirisi” biçiminde değil.",
+    "translationLineRepeated": "Satır {line}: Bu ad {first}. satırda zaten var.",
+    "translationLineLength": "Satır {line}: Bir çeviri en fazla {max} karakter olabilir.",
+    "translationLineUnknown": "Satır {line}: Bu kuruluşta böyle bir ad yok: {name}",
+    "translationFileSize": "Dosya çok büyük.",
+    "translationFileEmpty": "Dosya boş.",
+    "translationFileType": "Bir .txt veya .zip dosyası seçin.",
+    "translationArchive": "Arşiv okunamıyor.",
+    "translationArchiveTwice": "Arşivde aynı dil için iki dosya var.",
+    "translationLanguageMissing": "Önce bu dili ekleyin.",
+    "translationsOff": "Önce çeviri ayarlarını açın.",
+    "translationUndone": "Bu içe aktarma zaten geri alınmış."
   }
 }

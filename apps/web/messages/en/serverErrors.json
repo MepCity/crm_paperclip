@@ -226,6 +226,21 @@
     "rollupLimit": "A module can have at most {max} rollup summaries.",
     "rollupMisfit": "The rollup summary \"{field}\" does not fit the related module.",
     "rollupCriteria": "Complete the conditions of the rollup summary \"{field}\".",
-    "usedByRollup": "Used by the rollup summary \"{field}\" of {module}."
+    "usedByRollup": "Used by the rollup summary \"{field}\" of {module}.",
+    "translationFileRefused": "Nothing was imported. Lines to correct: {count}.",
+    "translationLineEncoding": "Line {line}: the letters cannot be read. Save the file as UTF-8.",
+    "translationLineLanguage": "Line {line}: a translation file begins with its language, such as Language=tr.",
+    "translationLineForm": "Line {line}: this is not a name, an equals sign and its translation.",
+    "translationLineRepeated": "Line {line}: this name is already on line {first}.",
+    "translationLineLength": "Line {line}: a translation has at most {max} characters.",
+    "translationLineUnknown": "Line {line}: there is no such name here: {name}",
+    "translationFileSize": "The file is too large.",
+    "translationFileEmpty": "The file is empty.",
+    "translationFileType": "Choose a .txt or .zip file.",
+    "translationArchive": "The archive cannot be read.",
+    "translationArchiveTwice": "The archive has two files for one language.",
+    "translationLanguageMissing": "Add this language first.",
+    "translationsOff": "Turn the translation settings on first.",
+    "translationUndone": "This import was already undone."
   }
 }
