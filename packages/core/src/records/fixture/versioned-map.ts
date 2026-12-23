@@ -1,5 +1,7 @@
+// Registered symbols: the application's bundles hold this module more than once, and share stores.
 /** Stands in a list of differences for a key that the version does not have. */
-const ABSENT = Symbol("absent");
+const ABSENT = Symbol.for("mepcity.records.versioned-map.absent");
+const VERSIONED = Symbol.for("mepcity.records.versioned-map");
 type Keys<V> = (value: V) => readonly string[];
 
 interface Index<K, V> {
@@ -53,6 +55,11 @@ function indexOf<K, V>({ data, indexes }: Rows<K, V>, name: string, keysOf: Keys
  */
 export class VersionedMap<K, V> implements Map<K, V> {
   readonly [Symbol.toStringTag] = "VersionedMap";
+  readonly [VERSIONED] = true;
+  /** Also knows the maps that another copy of this module made. */
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return typeof value === "object" && value !== null && VERSIONED in value;
+  }
   /** Makes `structuredClone` fail instead of answering an empty object. */
   readonly uncloneable = () => {};
   private rows: Rows<K, V>;

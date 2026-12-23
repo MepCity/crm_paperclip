@@ -172,6 +172,10 @@ export class ConflictError extends AppError {
  */
 export class RecordsChangedError extends AppError {
   override name = "RecordsChangedError";
+  /** The storage throws it and the store catches it, and both can be of different bundles. */
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return isAppError(value) && value.code === "records_changed";
+  }
 
   constructor(
     message: string | ErrorText = errorText(
