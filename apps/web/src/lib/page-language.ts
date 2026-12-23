@@ -1,18 +1,19 @@
+import { defaultLanguage } from "@crm/core/default-language";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import { requestLanguage } from "@/i18n/request";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { getSession } from "@/lib/session";
-import { visitorLanguage } from "./public-language";
+import { chosenLanguage } from "./language-cookie";
 
 /**
  * Language of an app-level page that may be opened signed out (sign-in, sign-up, invitation,
- * 404): the saved preference of a signed-in user, otherwise the visitor's browser language.
+ * 404): the saved preference of a signed-in user, otherwise the language the visitor picked on a
+ * signed-out page, otherwise the default language of this server (never the browser language).
  */
 export async function pageLanguage(): Promise<UiLanguage> {
   if (await getSession()) return requestLanguage();
-  return visitorLanguage((await headers()).get("accept-language"));
+  return (await chosenLanguage()) ?? defaultLanguage();
 }
 
 export async function pageTranslations() {
@@ -21,7 +22,7 @@ export async function pageTranslations() {
 
 /**
  * Route metadata whose title follows the interface language: the signed-in user's saved
- * language, otherwise the visitor's browser language (signed-out 404s). The one way a page
+ * language, otherwise that of the signed-out page. The one way a page
  * sets its browser tab title.
  */
 export function titleMetadata(key: MessageKey, fallback?: string) {

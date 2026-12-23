@@ -10,6 +10,7 @@ import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { formatFieldValue } from "../field-format";
+import { linkedNames } from "../linked-names";
 import { coloredOptions } from "../picklist-color";
 
 export interface CellValueProps {
@@ -85,6 +86,8 @@ function CellContent({
   if (automation !== undefined) return automation;
   const colored = href ? undefined : coloredOptions(field, value);
   if (colored) return colored;
+  const linked = linkedNames(field, value, format, effectiveOrgSlug);
+  if (linked) return linked;
   // List cells retain the id fallback for references without a display name.
   if (
     field.dataType === "lookup" &&

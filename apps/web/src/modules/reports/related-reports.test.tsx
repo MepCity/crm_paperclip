@@ -1,3 +1,4 @@
+import { addTestFields } from "@crm/core/customization/test-fields";
 import type { ReportInput, ReportRelation } from "@crm/core/definitions";
 import type { RecordInput } from "@crm/core/records";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -99,6 +100,75 @@ async function save(input: Partial<ReportInput> = {}) {
   if (!result.ok) throw new Error(result.error.code);
   return result.value;
 }
+
+describe("rows of a subform", () => {
+  const WORK = "Accounts<Work";
+  const work: ReportRelation = { ...deals, type: "subform", module: "Accounts", link: "Work" };
+  const setup = async () => {
+    await addTestFields(backend().context(), "Accounts", [
+      {
+        ...{ apiName: "Work", label: "Work", dataType: "subform", acceptsJsonArray: true },
+        ...{ required: false, readOnly: false, unique: false, massUpdate: false },
+        views: { view: true, create: true, edit: true, quickCreate: true },
+        subform: {
+          ...{ type: "standard", maxRows: 10, reorder: true },
+          columns: [
+            { apiName: "Task", label: "Task", dataType: "text" },
+            { apiName: "Cost", label: "Cost", dataType: "currency" },
+          ],
+        },
+      },
+    ]);
+    await account("One", {
+      Work: [
+        { Task: "a", Cost: 5 },
+        { Task: "b", Cost: 7 },
+      ],
+    });
+    await account("Two");
+  };
+  const input: Partial<ReportInput> = {
+    columns: ["Account_Name", `${WORK}.Task`, `${WORK}.Cost`],
+    aggregates: [{ field: `${WORK}.Cost`, function: "sum" }],
+    related: [work],
+  };
+
+  it("stand under their record, are filtered and are added up", async () => {
+    await setup();
+    const loaded = await actions.fields("Accounts");
+    const relations = loaded.ok ? loaded.value.relations : [];
+    expect(relations.filter(({ type }) => type === "subform")).toMatchObject([
+      { module: "Accounts", link: "Work" },
+    ]);
+    const all = await run(input);
+    expect(values(all)).toEqual([
+      ["RT One", "a", 5],
+      ["RT One", "b", 7],
+      ["RT Two", null, null],
+    ]);
+    expect(all.totals).toEqual([12]);
+    const some = await run({
+      ...input,
+      related: [{ ...work, include: "matching" }],
+      criteria: { field: `${WORK}.Task`, comparator: "equal", value: "b" },
+    });
+    expect(values(some)).toEqual([["RT One", "b", 7]]);
+    await save(input);
+  });
+
+  it("are closed to somebody who may not see the subform", async () => {
+    await setup();
+    const id = (await save(input)).id;
+    backend().hiddenFields.add("Accounts.Work");
+    backend().signInAs("member");
+    const seen = await runStoredReport(backend().context(), id);
+    expect(seen?.rows).toEqual([]);
+    expect(seen?.notes).toContain("hiddenFilter");
+    expect(await actions.save({ ...base, ...input }, { idempotencyKey: "k" })).toMatchObject({
+      ok: false,
+    });
+  });
+});
 
 describe("rows over related modules", () => {
   it("lists every child on its own row and keeps or drops records without one", async () => {

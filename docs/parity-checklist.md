@@ -329,7 +329,7 @@ landed after the MEP-355 walk and were verified in their own QA.
 - **Merge:** no note, attachment, or activity transfer and no email notification
   (each belongs to its module).
 - **Approve Contacts:** not observed in reference captures; opens the web form submissions
-  waiting for approval (ADR 0019 §3.7.1), as for Leads and Cases. Drafts opens the empty drafts page (nothing creates e-mail drafts yet). Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
+  waiting for approval (ADR 0019 §3.7.1), as for Leads and Cases. Drafts lists the user's half-filled wizards (P2-WZ-07). Hierarchy View on Reporting Contacts (D-90) opens Contact Hierarchy modal with interim rules (MEP-421).
 - **Shell:** only Home, Leads, Contacts, and Accounts; other tabs arrive with
   their modules.
 - **Database adapter** is not wired (ADR 0002 measurement pending); Contacts runs on
@@ -1897,3 +1897,32 @@ follows its public documentation. Rows marked "guess" were neither seen nor docu
 | P2-FC-06 | A member sees only their part of the hierarchy, a shared role included | Done | `service.int.test.ts` |
 | P2-FC-07 | An ended period keeps numbers, targets, hierarchy and deals | Done, within a minute of the end and at the latest when it is read | `service.int.test.ts` |
 | P2-FC-08 | Changing the model deletes open and archives completed forecasts; changing the days of the fiscal year deletes all | Done, each after a warning with the count | `service.int.test.ts`, `fiscal-year-screen.test.tsx` |
+
+## Phase 2 — Wizards
+
+Behaviour that was neither seen nor documented is marked "guess".
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-WZ-01 | Settings › Wizards: introduction, list with search, module and status filters, create dialog (blank, or made from all or chosen sections of the layout) | Done; every module has its one standard layout. Activity modules have no wizards (guess) | `modules/wizards/wizard-list.test.tsx` |
+| P2-WZ-02 | Canvas: screens as boxes, one line to the next screen, by mouse or keyboard; a first-visit guide | Done; the way is one line without branches (guess) | `wizard-builder.test.tsx`, `draft.test.ts` |
+| P2-WZ-03 | Screen: sections, one or two columns, fields once per wizard, at most 5 texts, step heading, tab order | Done. Record image, widget, query and custom button are shown but off | `packages/core/src/wizards/wizards.test.ts` |
+| P2-WZ-04 | Checks before saving: start, unreachable or circular screens, dead ends, a save button, mandatory fields asked before every save, vanished fields, unique name | Done | `wizards.test.ts`, `server/wizards.int.test.ts` |
+| P2-WZ-05 | Conditional rules: show fields, sections and texts, make mandatory, set a value, lock except for profiles; for create, edit or both | Done; a set value replaces the typed one while the condition holds (guess) | `wizards.test.ts`, `wizard-form.test.tsx` |
+| P2-WZ-06 | Buttons: link or save, visibility by profile and condition, shape and color, summary, message with field values | Done. E-mail and webhook follow a save through the workflow engine; actions on link buttons and custom actions are shown but off | `wizard-form.test.tsx`, `server/wizards.int.test.ts` |
+| P2-WZ-07 | Using it: choice beside the form title for create and edit, steps, back without loss, drafts under Actions › Drafts | Done. A draft belongs to one person, at most 100 each (guess); switching off or deleting a wizard deletes its drafts after a warning (guess) | `wizard-form.test.tsx`, `server/wizards.int.test.ts` |
+| P2-WZ-08 | Saving goes through the record service like the standard form; the server recomputes the rules and accepts only what the way to the button asks; one save per form | Done | `server/wizards.int.test.ts` |
+| P2-WZ-09 | Access per profile, default per profile for new records, copy (starts switched off), switch off, delete | Done; the defaults are a tab of the list (guess) | `wizard-list.test.tsx`, `server/wizards.int.test.ts` |
+
+## Phase 2 — Translations
+
+Observed: the settings page with its two tabs and its empty history. The rest follows the public
+help; rows marked "guess" were neither seen nor documented.
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-TR-01 | Switch, languages, export of translated, untranslated or all names | Done. Only the languages the interface has (English and Turkish) are offered | `modules/settings-translations/translations-screen.test.tsx`, `service.int.test.ts` |
+| P2-TR-02 | Import in one write; a bad, huge or foreign file changes nothing and names the line | Done. Text or zip, at most 20 MB, 255 characters a name | `packages/core/src/translations/file.test.ts` |
+| P2-TR-03 | Import history of 60 days, with undo | Done. Undo keeps what a later import changed (guess) | `service.int.test.ts` |
+| P2-TR-04 | Translated names of modules, layouts, sections, fields, picklist values and related lists | Done through one adapter, made modules included; stored values, rules and the API keep the original | `server/translations/names.test.ts`, `i18n/picklist-names.test.ts` |
+| P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also public web forms, portals and e-mail merge | Left out | none |

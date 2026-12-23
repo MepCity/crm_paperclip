@@ -213,6 +213,7 @@ const catalog = {
 export const numericFilterOperators: FilterOperatorDefinition = catalog.currency;
 const typedText: FilterOperatorDefinition = catalog.text;
 const multiChoice: FilterOperatorDefinition = catalog.picklist;
+const files: FilterOperatorDefinition = { operators: empty, defaultOperator: "is_not_empty" };
 export const filterOperators = {
   ...catalog,
   integer: numericFilterOperators,
@@ -221,6 +222,9 @@ export const filterOperators = {
   textarea: typedText,
   autonumber: typedText,
   multiselectpicklist: multiChoice,
+  multiselectlookup: catalog.lookup as FilterOperatorDefinition,
+  imageupload: files,
+  fileupload: files,
 };
 export type FilterFieldType = keyof typeof filterOperators;
 

@@ -5,6 +5,7 @@ import { useFormat } from "@/lib/format-context";
 import { LineItemEditor } from "./line-item-editor";
 import {
   DISCOUNT_FIRST_FIELDS,
+  DOCUMENT_OF,
   type HeaderState,
   headerFromValues,
   headerToValues,
@@ -47,6 +48,7 @@ export function LineItemsField({
   }
   return (
     <LineItemEditor
+      module={DOCUMENT_OF[field]}
       title={title}
       rows={rows}
       header={header}

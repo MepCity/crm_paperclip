@@ -16,11 +16,16 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     pageLanguage(),
   ]);
 
+  const t = translator(language);
   // Signed out, the invitation follows the visitor's browser language.
   return (
     <LanguageProvider language={language}>
       <div lang={language}>
-        <OnboardingFrame title={translator(language)("app.invite.title")}>
+        <OnboardingFrame
+          title={t("app.invite.title")}
+          tagline={t("app.auth.tagline")}
+          languageChoice={!session}
+        >
           <InvitationCard state={invitationState(preview, session, token)} />
         </OnboardingFrame>
       </div>

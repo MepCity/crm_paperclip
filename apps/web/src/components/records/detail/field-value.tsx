@@ -1,13 +1,20 @@
 "use client";
 
 import type { FormatOptions } from "@crm/core/format";
-import { type FieldDefinition, type FieldValue, isCommentList } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  isCommentList,
+  isFileField,
+} from "@crm/core/records";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
+import { FileList } from "../files/file-list";
+import { linkedNames } from "../linked-names";
 import { ColoredOption, coloredOptions } from "../picklist-color";
 import { useDayOnly } from "./all-day-context";
 import { CommentList } from "./comment-list";
@@ -79,11 +86,17 @@ export function FieldValueView({
     return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;
   }
 
+  if (isFileField(field))
+    return <FileList value={value} pictures={field.dataType === "imageupload"} />;
+
   if (isCommentList(field))
     return <CommentList value={value} ownerNames={ownerNames} format={format} />;
 
   const colored = coloredOptions(field, value);
   if (colored) return <span className="detail-field-value">{colored}</span>;
+
+  const linked = linkedNames(field, value, format, effectiveOrgSlug);
+  if (linked) return <span className="detail-field-value">{linked}</span>;
 
   const rendered = formatFieldValue(field, value, ownerNames, format, {
     auditTimestamp,

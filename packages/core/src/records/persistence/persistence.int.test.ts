@@ -6,7 +6,12 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomizationCommand } from "../../customization/commands";
 import { CustomizationService } from "../../customization/service";
-import { addTestFields, fieldBase, retireTestField } from "../../customization/test-fields";
+import {
+  addTestFields,
+  fieldBase,
+  type NewField,
+  retireTestField,
+} from "../../customization/test-fields";
 import type { OrgContext } from "../../tenancy/types";
 import { createTransferService } from "../../transfer/service";
 import type { RecordData, RecordInput } from "../contract";
@@ -25,6 +30,7 @@ import { ScoringService } from "../fixture/scoring-service";
 import { ThresholdService } from "../fixture/threshold-service";
 import { describeKanbanViewContract } from "../kanban-contract-suite";
 import { describeNotesContract } from "../notes-contract-suite";
+import type { SubformFormat } from "../subform";
 import { WriteObserverFailure } from "../write-observer";
 import { createRecordPersistence, installRecordPersistence } from "./index";
 
@@ -801,6 +807,84 @@ describe("several writes as one", () => {
     for (const name of ["Total", "Double"]) expect(stored?.fields[name] ?? null).toBeNull();
     // The definitions of both modules are read again before a change is judged.
     await expect(retireTestField(ctx, "Accounts", "Total")).rejects.toThrow('"Double"');
+  });
+
+  it("keeps the records of a multi-select lookup after a restart", async () => {
+    const ctx = context();
+    await addTestFields(ctx, "Accounts", [
+      {
+        ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true, apiName: "Partners" },
+        ...{ label: "Partners", dataType: "multiselectlookup", relatedLabel: "Partner of" },
+        lookup: { module: "Contacts" },
+      },
+    ]);
+    const contact = async (Last_Name: string) => ({
+      module: "Contacts",
+      id: (await service(ctx).create("Contacts", { Last_Name })).id,
+    });
+    const both = [await contact("Alpha"), await contact("Beta")] as const;
+    const { id } = await service(ctx).create("Accounts", { Account_Name: "A", Partners: both });
+    restart();
+    expect((await service(ctx).get("Accounts", id)).fields.Partners).toEqual([
+      { ...both[0], name: "Alpha" },
+      { ...both[1], name: "Beta" },
+    ]);
+    const list = () => service(ctx).links.list("Contacts", both[0].id, "Accounts.Partners");
+    expect((await list()).total).toBe(1);
+    await service(ctx).links.remove("Contacts", both[0].id, "Accounts.Partners", [id]);
+    restart();
+    expect((await list()).total).toBe(0);
+  });
+
+  it("keeps the rows of a subform, what adds them up and its removed columns", async () => {
+    const ctx = context();
+    const task = { apiName: "Task", label: "Task", dataType: "text" } as const;
+    const hours = { apiName: "Hours", label: "Hours", dataType: "integer" } as const;
+    const work = (...columns: SubformFormat["columns"][number][]) =>
+      ({ type: "standard", maxRows: 5, reorder: true, columns }) as const;
+    await addTestFields(ctx, "Accounts", [
+      {
+        ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true, apiName: "Work" },
+        ...{ label: "Work", dataType: "subform", subform: work(task, hours) },
+      } as NewField,
+      {
+        ...{ ...fieldBase, massUpdate: false, readOnly: true, apiName: "Total", label: "Total" },
+        dataType: "double",
+        rollup: {
+          ...{ module: "Accounts", field: "Work", subform: true },
+          ...{ function: "sum", aggregate: "Hours" },
+        },
+      } as NewField,
+    ]);
+    const { id } = await service(ctx).create("Accounts", {
+      ...{
+        Account_Name: "A",
+        Work: [
+          { Task: "a", Hours: 2 },
+          { Task: "b", Hours: 3 },
+        ],
+      },
+    });
+    const { fields } = await service(ctx).get("Accounts", id);
+    expect(fields.Total).toBe(5);
+    restart();
+    expect((await service(ctx).get("Accounts", id)).fields).toMatchObject({
+      ...{ Work: fields.Work, Total: 5 },
+    });
+    await retireTestField(ctx, "Accounts", "Total");
+    const { fields: known, revision } = await service(ctx).getModuleProjection("Accounts");
+    const command = {
+      ...{ type: "field.patch", properties: { subform: work(task) } },
+      fieldId: known.find((field) => field.apiName === "Work")?.id ?? "",
+    } as const;
+    const definitions = new CustomizationService(ctx, fixtureCustomizationPort(), true);
+    await definitions.execute("Accounts", { expectedRevision: revision, command }, ["field.patch"]);
+    restart();
+    await openRecordStore(ctx);
+    const stored = await service(ctx).getModuleProjection("Accounts");
+    expect(stored.fields.find((field) => field.apiName === "Work")?.subform).toEqual({
+      ...{ ...work(task), removed: ["Hours"] },
+    });
   });
 
   it("leaves no field behind when the change could not be stored", async () => {

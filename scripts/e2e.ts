@@ -226,6 +226,8 @@ async function main(): Promise<number> {
       CRM_DATABASE_URL: crmUrl.toString(),
       // The specs rely on the synthetic records, also in the production bundle.
       CRM_DEMO_RECORDS: "1",
+      // The specs read the English interface; people get Turkish by default.
+      CRM_DEFAULT_LANGUAGE: "en",
       APP_URL: `http://127.0.0.1:${port}`,
       APP_SECRET: randomBytes(32).toString("hex"),
       E2E_PORT: String(port),

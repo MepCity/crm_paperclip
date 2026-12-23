@@ -13,6 +13,7 @@ import {
   REPORT_MODULES,
   type ReportRelationOption,
   relatedField,
+  relationFields,
   relationKey,
   relationOptions,
   reportFieldNames,
@@ -192,7 +193,7 @@ export async function readReportFields(
   const [own, ...related] = await Promise.all([
     service.getModule(input.module).then((module) => module.fields),
     ...(input.related ?? []).map(async (relation) =>
-      (await service.getModule(relation.module)).fields.map((field) =>
+      relationFields(relation, (await service.getModule(relation.module)).fields).map((field) =>
         relatedField(relationKey(relation), field),
       ),
     ),

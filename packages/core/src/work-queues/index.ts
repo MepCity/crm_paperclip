@@ -9,13 +9,22 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import type { Criteria } from "../records/contract";
+import { criteriaRows } from "../records/criteria-pattern";
 import { VIEW_ACCESS, type ViewSharing } from "../records/custom-views";
 import { type OrgContext, withOrg } from "../tenancy";
 import {
   HOME_QUEUE_VIEW,
+  MAX_QUEUE_CRITERIA,
   MAX_QUEUE_NAME,
+  MAX_QUEUE_SPAN,
   MAX_QUEUE_VIEWS,
   MAX_QUEUES,
+  QUEUE_DATE_COMPARATORS,
+  QUEUE_DATE_UNITS,
+  QUEUE_LAYOUTS,
+  type QueueLayoutType,
+  queueBasis,
   type WorkQueue,
   type WorkQueueEntry,
   type WorkQueuePreferences,
@@ -36,7 +45,7 @@ export interface WorkQueueDependencies {
   actor(ctx: OrgContext): Promise<WorkQueueActor>;
   /** Refuses users and roles outside the organization. */
   checkSubjects(ctx: OrgContext, sharing: ViewSharing): Promise<void>;
-  /** Refuses a module or list view the acting person cannot open. */
+  /** Refuses a module, list view, field or user the acting person cannot use. */
   checkQueue(ctx: OrgContext, queue: WorkQueue): Promise<void>;
 }
 
@@ -46,9 +55,45 @@ const queueName = z
   .trim()
   .min(1, { error: "Enter a name." })
   .max(MAX_QUEUE_NAME, { error: "The name is too long." });
+const MAX_CRITERIA_BYTES = 20_000;
+/** Only the shape: whether the module has the fields is for `checkQueue`. */
+const criteria = z.custom<Criteria>((value) => {
+  const rows = (node: unknown, depth: number): number => {
+    if (typeof node !== "object" || node === null || depth > 10) return Number.NaN;
+    if ("group" in node)
+      return Array.isArray(node.group)
+        ? node.group.reduce((sum: number, child) => sum + rows(child, depth + 1), 0)
+        : Number.NaN;
+    return "field" in node && "comparator" in node && "value" in node ? 1 : Number.NaN;
+  };
+  return rows(value, 0) >= 1 && JSON.stringify(value).length <= MAX_CRITERIA_BYTES;
+});
 const entry = z.union([
   z.object({ ready: z.string().regex(/^[a-z-]{1,40}$/) }).strict(),
-  z.object({ id: z.uuid(), name: queueName, module: id, viewId: id }).strict(),
+  z
+    .object({
+      id: z.uuid(),
+      name: queueName,
+      module: id,
+      viewId: id.optional(),
+      date: z
+        .object({
+          field: id,
+          comparator: z.enum(QUEUE_DATE_COMPARATORS),
+          count: z.int().min(1).max(MAX_QUEUE_SPAN),
+          unit: z.enum(QUEUE_DATE_UNITS),
+        })
+        .strict()
+        .optional(),
+      criteria: criteria.optional(),
+      owner: z.union([z.literal("me"), z.object({ userId: id }).strict()]).optional(),
+    })
+    .strict()
+    .refine(
+      ({ viewId, date, criteria }) =>
+        [viewId, date, criteria].filter((basis) => basis !== undefined).length === 1,
+      { error: "Choose what the queue is based on." },
+    ),
 ]);
 const input = z
   .object({
@@ -71,6 +116,7 @@ const preferences = z
     viewOrder: ids,
     hiddenViews: ids,
     hiddenQueues: ids,
+    layout: z.enum(QUEUE_LAYOUTS),
   })
   .partial()
   .strict();
@@ -178,11 +224,18 @@ export function createWorkQueues(deps: WorkQueueDependencies) {
     const keys = value.queues.map((item) => (isMade(item) ? item.id : item.ready));
     if (new Set(keys).size !== keys.length)
       throw refused("queues", "queueRepeated", "Each queue can be listed once.");
+    if (made.some((queue) => criteriaRows(queue.criteria ?? null).length > MAX_QUEUE_CRITERIA))
+      throw refused(
+        "queues",
+        "queueCriteriaLimit",
+        `A queue can have at most ${MAX_QUEUE_CRITERIA} conditions.`,
+        { max: MAX_QUEUE_CRITERIA },
+      );
     // A stored queue stays around even when its list view is gone for the person who edits.
     const stored = new Map((current?.queues ?? []).filter(isMade).map((item) => [item.id, item]));
     for (const queue of made) {
       const old = stored.get(queue.id);
-      if (old?.module !== queue.module || old.viewId !== queue.viewId)
+      if (!old || !isDeepStrictEqual(queueBasis(old), queueBasis(queue)))
         await deps.checkQueue(ctx, queue);
     }
     return { name: home ? "" : value.name, sharing, queues: value.queues };
@@ -274,6 +327,7 @@ export function createWorkQueues(deps: WorkQueueDependencies) {
         viewOrder: (row?.view_order as string[] | undefined) ?? [],
         hiddenViews: (row?.hidden_views as string[] | undefined) ?? [],
         hiddenQueues: (row?.hidden_queues as string[] | undefined) ?? [],
+        layout: (row?.layout as QueueLayoutType | undefined) ?? "category",
       };
     },
     /** Changes only what is named. */
@@ -283,21 +337,24 @@ export function createWorkQueues(deps: WorkQueueDependencies) {
         value ? sql`${JSON.stringify([...new Set(value)])}::jsonb` : sql`NULL::jsonb`;
       const view = sql`${change.currentView ?? null}::text`;
       const queue = sql`${change.currentQueue ?? null}::text`;
+      const layout = sql`${change.layout ?? null}::text`;
       const order = json(change.viewOrder);
       const hiddenViews = json(change.hiddenViews);
       const hiddenQueues = json(change.hiddenQueues);
       await withOrg(ctx, (tx) =>
         tx.execute(sql`
           INSERT INTO work_queue_preferences AS chosen (organization_id, user_id, current_view,
-            current_queue, view_order, hidden_views, hidden_queues)
+            current_queue, view_order, hidden_views, hidden_queues, layout)
           VALUES (${ctx.orgId}, ${ctx.userId}, ${view}, ${queue}, coalesce(${order}, '[]'),
-            coalesce(${hiddenViews}, '[]'), coalesce(${hiddenQueues}, '[]'))
+            coalesce(${hiddenViews}, '[]'), coalesce(${hiddenQueues}, '[]'),
+            coalesce(${layout}, 'category'))
           ON CONFLICT (organization_id, user_id) DO UPDATE SET
             current_view = coalesce(${view}, chosen.current_view),
             current_queue = coalesce(${queue}, chosen.current_queue),
             view_order = coalesce(${order}, chosen.view_order),
             hidden_views = coalesce(${hiddenViews}, chosen.hidden_views),
-            hidden_queues = coalesce(${hiddenQueues}, chosen.hidden_queues)`),
+            hidden_queues = coalesce(${hiddenQueues}, chosen.hidden_queues),
+            layout = coalesce(${layout}, chosen.layout)`),
       );
     },
   };

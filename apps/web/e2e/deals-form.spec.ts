@@ -18,9 +18,9 @@ const CREATE_PATH = "/crm/v2.2/Deals";
 
 /** The create form never paints the stage-conditional field, so its row stays out of the order. */
 const CREATE_LEFT_COLUMN = [...DEALS_FORM_INFORMATION_COLUMNS[0]];
-const CREATE_RIGHT_COLUMN = DEALS_FORM_INFORMATION_COLUMNS[1].filter(
-  (name) => name !== DEALS_FORM_REASON_FOR_LOSS,
-);
+// The Pipeline field stays hidden until the organization makes its first pipeline.
+const RIGHT_COLUMN = DEALS_FORM_INFORMATION_COLUMNS[1].filter((name) => name !== "Pipeline");
+const CREATE_RIGHT_COLUMN = RIGHT_COLUMN.filter((name) => name !== DEALS_FORM_REASON_FOR_LOSS);
 
 function dealRecordIdFromPath(pathname: string): string {
   const parts = pathname.split("/").filter(Boolean);
@@ -333,7 +333,7 @@ test("an edit on a lost stage paints Reason For Loss under Stage", async ({ page
     .locator("xpath=ancestor::*[@data-record-form-section][1]")
     .locator('[data-record-form-column="right"] [data-form-field]')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-form-field")));
-  expect(rightOrder).toEqual([...DEALS_FORM_INFORMATION_COLUMNS[1]]);
+  expect(rightOrder).toEqual(RIGHT_COLUMN);
 });
 
 /** Saves a form whose required fields are already filled, without waiting for a route. */

@@ -939,7 +939,8 @@
     "chooseProduct": "Choose a product first."
   },
   "sheet": {
-    "editHint": "Double-click or press Enter to edit"
+    "editHint": "Double-click or press Enter to edit",
+    "saveFailed": "{field} could not be saved"
   },
   "chart": {
     "label": "{module} chart",
@@ -975,5 +976,46 @@
     "moveStart": "Change the start of {name}",
     "moveEnd": "Change the end of {name}",
     "moveFailed": "The dates could not be changed."
+  },
+  "split": {
+    "views": "Split views",
+    "create": "Create Split View",
+    "editTitle": "Edit split view - {name}",
+    "manage": "Manage Split Views",
+    "actions": "Split view actions",
+    "name": "Name",
+    "basis": "Split based on",
+    "basisField": "Picklist/User",
+    "basisCriteria": "Criteria",
+    "field": "Split By",
+    "chooseField": "Choose a field",
+    "values": "Divisions",
+    "chooseValues": "Choose values",
+    "limits": "Choose {min} to {max} divisions.",
+    "division": "Division {count}",
+    "divisionName": "Division name",
+    "removeDivision": "Remove division {count}",
+    "addDivision": "Add division",
+    "columns": "Columns",
+    "chooseColumns": "Choose columns",
+    "perPart": "Records per division",
+    "noValue": "No value",
+    "default": "Default",
+    "defaultOf": "Open {name} by default",
+    "setDefault": "Set as default",
+    "removeDefault": "Remove as default",
+    "deleteTitle": "Delete split view",
+    "deleteMessage": "{names} is deleted for everybody it is shared with. Records stay.",
+    "chart": "Chart of {name}",
+    "manageColumns": "Manage columns of {name}",
+    "applyToAll": "Apply to all divisions",
+    "selectPart": "Select all rows of {name}",
+    "range": "{from} - {to}",
+    "previous": "Previous page of {name}",
+    "next": "Next page of {name}",
+    "concealed": "This division uses a field that is hidden from you.",
+    "noViews": "No split view is shared with you. Ask someone who may manage views to create one.",
+    "loadFailed": "The records could not be loaded.",
+    "saveFailed": "The split view could not be saved. Try again."
   }
 }

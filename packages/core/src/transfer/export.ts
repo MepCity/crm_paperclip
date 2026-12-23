@@ -15,6 +15,8 @@ import type {
   RecordService,
   RecordViewReader,
 } from "../records/contract";
+import { fileNames, isFileField } from "../records/files";
+import { isMultiLookup, linkedRefs } from "../records/multi-lookup";
 import { serializeCsv, serializeRow } from "./csv";
 import { type ExportFile, exportFileWriter } from "./export-file";
 import { allView, nameFieldOf } from "./import";
@@ -132,6 +134,7 @@ export async function exportRecords(
           )
           .join(OPTION_SEPARATOR),
       ];
+    if (isFileField(field)) return [fileNames(value)];
     if (isCommentList(field)) return [commentsText(value) ?? ""];
     if (typeof value === "number" && context.numberFormat)
       return [formatNumberInput(value, context.numberFormat)];
@@ -145,6 +148,11 @@ export async function exportRecords(
       return [zonedIso(value, context.timeZone)];
     if (!isReferenceType(field.dataType)) return [text(value)];
     if (value == null || value === "") return ["", ""];
+    if (isMultiLookup(field)) {
+      const refs = linkedRefs(value);
+      const all = (texts: readonly string[]) => texts.join(`${OPTION_SEPARATOR} `);
+      return [all(refs.map((ref) => ref.name || ref.id)), all(refs.map((ref) => ref.id))];
+    }
     if (field.dataType === "ownerlookup" && Array.isArray(value)) {
       const ids = value.map(String);
       return [

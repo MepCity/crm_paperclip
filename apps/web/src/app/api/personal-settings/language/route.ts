@@ -1,5 +1,5 @@
 import { getSession } from "@crm/core";
-import { supportedLanguage } from "@/i18n/resolve-language";
+import { resolveLanguage, supportedLanguage } from "@/i18n/resolve-language";
 import { exemptRoute } from "@/lib/access/route-permission";
 import { persistLanguage, readSavedLanguage } from "@/server/personal-settings/language";
 
@@ -27,7 +27,7 @@ export const GET = exemptRoute(
     const session = await getSession(request.headers);
     if (!session) return Response.json({ code: "UNAUTHENTICATED" }, { status: 401 });
     return Response.json(
-      { language: (await readSavedLanguage(session.user.id)) ?? "en" },
+      { language: resolveLanguage(await readSavedLanguage(session.user.id)) },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   },

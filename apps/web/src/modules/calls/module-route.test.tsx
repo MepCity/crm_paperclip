@@ -18,7 +18,11 @@ vi.mock("@crm/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getWorkCalendar: async () => ({ hours: null, holidays: [] }),
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => new Map(),
+}));
+vi.mock("@/server/translations/names", () => ({ shownTranslations: async () => null }));
 vi.mock("@/lib/session", () => ({
   getSession: async () => null,
   requireOrgContext: vi.fn(async () => ({ userId: "route-author" })),

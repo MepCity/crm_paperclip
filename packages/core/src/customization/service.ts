@@ -7,6 +7,7 @@ import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
 import type { ModuleNamePair } from "../records/made-modules";
 import { STAGE_FIELD_ID } from "../records/pipelines";
+import type { SubformFormat } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
@@ -17,6 +18,7 @@ import { invalid } from "./resolver";
 import { parse } from "./schema";
 import type {
   ConversionMapping,
+  CustomizationField,
   CustomizationPatch,
   EffectiveModuleDefinition,
   FieldDependencyDefinition,
@@ -53,6 +55,23 @@ function saveRule<Rule extends RuleStamp & { id: string }>(
   return { id: ruleId, rules: rules.map((rule) => (rule.id === ruleId ? next : rule)) };
 }
 
+/** The server keeps the list of removed columns; what a caller says about it is not used. */
+const withRemoved = (next: SubformFormat, before?: SubformFormat): SubformFormat => {
+  const { removed: _, ...given } = next;
+  const kept = new Set(next.columns.map((column) => column.apiName));
+  const gone = (before?.columns ?? []).map(({ apiName }) => apiName).filter((n) => !kept.has(n));
+  const removed = [...(before?.removed ?? []), ...gone];
+  return removed.length ? { ...given, removed } : given;
+};
+const withRemovedColumns = (
+  { fields }: EffectiveModuleDefinition,
+  { fieldId, properties }: Extract<CustomizationCommand, { type: "field.patch" }>,
+) => {
+  const before = fields.find((field) => field.id === fieldId)?.subform;
+  return properties.subform && before
+    ? { ...properties, subform: withRemoved(properties.subform, before) }
+    : properties;
+};
 /** What an administrator maps has to exist; the resolver drops what disappears later. */
 function assertDependencyValues(
   current: EffectiveModuleDefinition,
@@ -153,6 +172,12 @@ export class CustomizationService {
     }
   }
 
+  /** Every module that a field or a column of its rows points to. */
+  private assertTargets(field: Partial<CustomizationField> | undefined): void {
+    for (const one of [field, ...(field?.subform?.columns ?? [])])
+      if (one?.lookup?.module) this.assertTarget(one.lookup.module);
+  }
+
   private assertTarget(module: string): void {
     if (!this.metadata.organizationHas(this.context.orgId, module))
       throw refusal("lookup", "The organization has no such module.", "lookupTarget");
@@ -222,9 +247,15 @@ export class CustomizationService {
     switch (command.type) {
       case "field.create": {
         const id = randomUUID();
-        const target = command.field.lookup?.module;
-        if (target) guard = () => this.assertTarget(target);
-        patch.addFields = [{ ...command.field, id, lifecycle: "active" }];
+        guard = () => this.assertTargets(command.field);
+        patch.addFields = [
+          {
+            ...command.field,
+            ...(command.field.subform ? { subform: withRemoved(command.field.subform) } : {}),
+            id,
+            lifecycle: "active",
+          },
+        ];
         // A create can place the generated identity using the new API name only.
         if (patch.layouts)
           patch.layouts = patch.layouts.map((layout) => ({
@@ -244,7 +275,8 @@ export class CustomizationService {
       case "field.patch":
         if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
           throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
-        patch.fieldPatches = { [command.fieldId]: command.properties };
+        guard = () => this.assertTargets(command.properties);
+        patch.fieldPatches = { [command.fieldId]: withRemovedColumns(current, command) };
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
         break;
@@ -256,10 +288,11 @@ export class CustomizationService {
         patch.restoreFields = [command.fieldId];
         guard = () => {
           // The module the field pointed to may have been deleted in the meantime.
-          const target = this.metadata
-            .retiredFields(this.context.orgId, module)
-            .find((field) => field.id === command.fieldId)?.lookup?.module;
-          if (target) this.assertTarget(target);
+          this.assertTargets(
+            this.metadata
+              .retiredFields(this.context.orgId, module)
+              .find((field) => field.id === command.fieldId),
+          );
         };
         targetIds.push(command.fieldId);
         break;

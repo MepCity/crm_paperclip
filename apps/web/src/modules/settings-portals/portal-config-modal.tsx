@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import type { Portal } from "./types";
 
 interface PortalConfigModalProps {
@@ -25,12 +25,13 @@ export function PortalConfigModal({
   initialData,
 }: PortalConfigModalProps) {
   const t = useUiTranslations();
+  const uiLanguage = useUiLanguage();
   const isEditing = !!initialData;
   const [name, setName] = useState(initialData?.name ?? "");
   const [slug, setSlug] = useState(initialData?.slug ?? "");
   const [status, setStatus] = useState<"active" | "disabled">(initialData?.status ?? "active");
   const [defaultLanguage, setDefaultLanguage] = useState<"en" | "tr">(
-    initialData?.defaultLanguage ?? "en",
+    initialData?.defaultLanguage ?? uiLanguage,
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

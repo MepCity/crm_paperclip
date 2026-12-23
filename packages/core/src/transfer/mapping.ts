@@ -17,7 +17,12 @@ export interface SuggestedMapping {
   field: string | null;
 }
 
-const REFERENCE_TYPES = new Set(["lookup", "ownerlookup", "multi_module_lookup"]);
+const REFERENCE_TYPES = new Set([
+  "lookup",
+  "ownerlookup",
+  "multi_module_lookup",
+  "multiselectlookup",
+]);
 
 /** Lower-case, diacritic-insensitive key; only letters and digits survive. */
 export function normalizeKey(value: string): string {
@@ -151,7 +156,7 @@ export function matchPicklistOption<T extends PicklistChoice>(
   return hits.length === 1 ? hits[0] : undefined;
 }
 
-/** Separates the options of a multi-select in one cell. */
+/** Separates the options of a multi-select, or the linked records, in one cell. */
 export const OPTION_SEPARATOR = ";";
 
 /** The options a multi-select cell names, or undefined when one of them is unknown. */

@@ -289,7 +289,10 @@
     "openLookup": "{label} aramasını aç",
     "dateOf": "{label} tarih",
     "timeOf": "{label} saat",
-    "currencyExpression": "Tutarı otomatik olarak hesaplamak için bir aritmetik ifade girin."
+    "currencyExpression": "Tutarı otomatik olarak hesaplamak için bir aritmetik ifade girin.",
+    "addLinks": "{label} ekle",
+    "removeLink": "{name} bağlantısını kaldır",
+    "noAccess": "Erişim yok"
   },
   "picker": {
     "choose": "{module} Seçin",
@@ -413,6 +416,13 @@
       "moved": "{blueprint} şemasında ilerledi: {from} → {to}",
       "completed": "{blueprint} şemasını tamamladı: {to}",
       "left": "{blueprint} şemasından çıktı"
+    },
+    "rowsChanged": "{field}: {changes}",
+    "rows": {
+      "added": "{row} numaralı satır eklendi",
+      "removed": "{row} numaralı satır silindi",
+      "changed": "{row} numaralı satır değişti",
+      "moved": "{row} numaralı satır taşındı"
     }
   },
   "cards": {
@@ -447,5 +457,34 @@
     "unlockedDone": "Kaydın kilidi açıldı",
     "icon": "Kilitli kayıt",
     "formNote": "Bu kayıt kilitli. Yalnızca kilidin açık bıraktığı alanlar değiştirilebilir."
+  },
+  "subform": {
+    "number": "Sıra No",
+    "cell": "{field}, {n}. satır",
+    "moveUp": "{n}. satırı yukarı taşı",
+    "moveDown": "{n}. satırı aşağı taşı",
+    "cloneRow": "{n}. satırı çoğalt",
+    "removeRow": "{n}. satırı sil",
+    "addRow": "Satır ekle",
+    "addMany": "{field} ekle",
+    "full": "Bu listede en çok {max} satır olabilir.",
+    "rows": "Satır: {count}"
+  },
+  "files": {
+    "addImage": "Görsel ekle",
+    "addFile": "Dosya yükle",
+    "addTo": "{label} alanına ekle",
+    "uploading": "{name} (%{percent})",
+    "remove": "{name} dosyasını çıkar",
+    "earlier": "{name} dosyasını öne al",
+    "later": "{name} dosyasını arkaya al",
+    "open": "{name} görselini aç",
+    "download": "İndir",
+    "downloadNamed": "{name} dosyasını indir",
+    "failed": "Dosya aktarılamadı.",
+    "tooLarge": "Her dosya en fazla {max} MB olabilir.",
+    "imagesOnly": "JPG, PNG ya da GIF biçiminde bir görsel seçin.",
+    "limit": "Bu alan en fazla {max} dosya alır.",
+    "wait": "{field} alanındaki dosyaların yüklenmesini bekleyin."
   }
 }

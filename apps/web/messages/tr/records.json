@@ -939,7 +939,8 @@
     "chooseProduct": "Önce bir ürün seçin."
   },
   "sheet": {
-    "editHint": "Düzenlemek için çift tıklayın veya Enter tuşuna basın"
+    "editHint": "Düzenlemek için çift tıklayın veya Enter tuşuna basın",
+    "saveFailed": "{field} kaydedilemedi"
   },
   "chart": {
     "label": "{module} grafiği",
@@ -975,5 +976,46 @@
     "moveStart": "{name} başlangıcını değiştir",
     "moveEnd": "{name} bitişini değiştir",
     "moveFailed": "Tarihler değiştirilemedi."
+  },
+  "split": {
+    "views": "Bölünmüş görünümler",
+    "create": "Bölünmüş Görünüm Oluştur",
+    "editTitle": "Bölünmüş görünümü düzenle - {name}",
+    "manage": "Bölünmüş Görünümleri Yönet",
+    "actions": "Bölünmüş görünüm işlemleri",
+    "name": "Ad",
+    "basis": "Bölme temeli",
+    "basisField": "Seçim Listesi/Kullanıcı",
+    "basisCriteria": "Ölçütler",
+    "field": "Bölme Ölçütü",
+    "chooseField": "Alan seçin",
+    "values": "Bölümler",
+    "chooseValues": "Değer seçin",
+    "limits": "{min} ile {max} arasında bölüm seçin.",
+    "division": "Bölüm {count}",
+    "divisionName": "Bölüm adı",
+    "removeDivision": "{count}. bölümü kaldır",
+    "addDivision": "Bölüm ekle",
+    "columns": "Sütunlar",
+    "chooseColumns": "Sütun seçin",
+    "perPart": "Bölüm başına kayıt",
+    "noValue": "Değer yok",
+    "default": "Varsayılan",
+    "defaultOf": "Varsayılan olarak aç: {name}",
+    "setDefault": "Varsayılan yap",
+    "removeDefault": "Varsayılan olmaktan çıkar",
+    "deleteTitle": "Bölünmüş görünümü sil",
+    "deleteMessage": "{names} paylaşıldığı herkes için silinir. Kayıtlar kalır.",
+    "chart": "Grafik: {name}",
+    "manageColumns": "Sütunları yönet: {name}",
+    "applyToAll": "Tüm bölümlere uygula",
+    "selectPart": "Tüm satırları seç: {name}",
+    "range": "{from} - {to}",
+    "previous": "Önceki sayfa: {name}",
+    "next": "Sonraki sayfa: {name}",
+    "concealed": "Bu bölüm sizden gizlenen bir alanı kullanıyor.",
+    "noViews": "Sizinle paylaşılan bölünmüş görünüm yok. Görünümleri yönetebilen birinden oluşturmasını isteyin.",
+    "loadFailed": "Kayıtlar yüklenemedi.",
+    "saveFailed": "Bölünmüş görünüm kaydedilemedi. Yeniden deneyin."
   }
 }

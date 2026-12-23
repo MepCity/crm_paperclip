@@ -11,10 +11,17 @@ import {
   commentsText,
   type FieldDefinition,
   type FieldValue,
+  fileNames,
   type HistoryChange,
   isCommentList,
+  isFileField,
+  isMultiLookup,
+  isSubform,
+  linkedRefs,
+  subformRows,
 } from "@crm/core/records";
 import { parseDates } from "@crm/core/records/booking";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { translator } from "@/i18n/catalogs";
 import { amountCurrencyCode } from "./record-format";
 
@@ -74,6 +81,22 @@ export function valueText(
         return option?.displayValue ?? String(item);
       })
       .join(", ");
+  }
+
+  if (isMultiLookup(field)) {
+    const names = linkedRefs(value).map((ref) =>
+      isRestrictedId(ref.id) && format.language === "tr" ? "Erişim yok" : ref.name || ref.id,
+    );
+    return names.length ? names.join(", ") : null;
+  }
+
+  if (isFileField(field)) return fileNames(value) || null;
+
+  if (isSubform(field)) {
+    const count = subformRows(value).length;
+    return count
+      ? translator(format.language === "tr" ? "tr" : "en")("recordUi.subform.rows", { count })
+      : null;
   }
 
   if (field.dataType === "currency" && typeof value === "number") {

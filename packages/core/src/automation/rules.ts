@@ -345,6 +345,11 @@ export class AutomationRules {
     return this.managed(ctx, (tx) => this.log(tx, ctx, sql`blueprint_id IS NOT NULL`, limit));
   }
 
+  /** What the save buttons of wizards started; the caller checks who may customize modules. */
+  wizardRuns(ctx: OrgContext, limit = 50): Promise<AutomationRun[]> {
+    return withOrg(ctx, (tx) => this.log(tx, ctx, sql`wizard_id IS NOT NULL`, limit));
+  }
+
   private async log(
     tx: Transaction,
     ctx: OrgContext,

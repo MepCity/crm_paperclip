@@ -22,6 +22,7 @@ import {
   MAX_PARENT_RELATIONS,
   type ReportRelationOption,
   relatedField,
+  relationFields,
   relationKey,
   splitPath,
 } from "@crm/core/definitions/report-relations";
@@ -182,7 +183,9 @@ export function ReportBuilder({
       ...ownFields,
       ...relationInfos.flatMap((relation) => {
         const suffix = relationLabel(relation, relationInfos, module, display);
-        return (moduleFields[relation.module] ?? []).map((field) => ({
+        const link = relation.linkField?.apiName ?? "";
+        const known = relation.type === "subform" ? ownFields : moduleFields[relation.module];
+        return relationFields({ type: relation.type, link }, known ?? []).map((field) => ({
           ...relatedField(relation.key, field),
           label: `${display.getFieldLabel(relation.module, field)} (${suffix})`,
           // Already in the person's language.
@@ -196,7 +199,7 @@ export function ReportBuilder({
     if (busy) return;
     setBusy(true);
     try {
-      if (!moduleFields[option.module]) {
+      if (option.type !== "subform" && !moduleFields[option.module]) {
         const result = await actions.fields(option.module);
         if (!result.ok) return setError(result.error.code);
         setModuleFields((known) => ({ ...known, [option.module]: result.value.fields }));
@@ -230,10 +233,12 @@ export function ReportBuilder({
   const freeOptions = options.filter(
     (option) =>
       !draft.related.some((relation) => relationKey(relation) === relationKey(option)) &&
-      draft.related.filter((relation) => relation.type === option.type).length <
-        (option.type === "parent" ? MAX_PARENT_RELATIONS : MAX_CHILD_RELATIONS),
+      draft.related.filter(
+        (relation) => (relation.type === "parent") === (option.type === "parent"),
+      ).length < (option.type === "parent" ? MAX_PARENT_RELATIONS : MAX_CHILD_RELATIONS),
   );
   const optionLabel = (option: ReportRelationOption) => {
+    if (option.type === "subform") return display.getFieldLabel(module, option.linkField);
     const owner = option.type === "parent" ? module : option.module;
     return `${display.getModulePlural(option.module)} (${display.getFieldLabel(owner, option.linkField)})`;
   };
@@ -491,7 +496,7 @@ export function ReportBuilder({
                 }}
               >
                 <option value="">{t("reports.builder.addRelated")}</option>
-                {(["parent", "child"] as const).map((type) => {
+                {(["parent", "child", "subform"] as const).map((type) => {
                   const list = freeOptions
                     .filter((option) => option.type === type)
                     .map((option) => ({ option, label: optionLabel(option) }))

@@ -73,6 +73,9 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
       body: (t) => ({ recordId: t.record, fields: ["Company"] }),
     },
   },
+  "v2.2/[module]/[recordId]/files/[fileId]": {
+    GET: { params: (t) => ({ ...record("Leads")(t), fileId: "none" }) },
+  },
   "v2.2/[module]/[recordId]/links/[related]": {
     GET: { params: productsOf },
     POST: { params: productsOf, body: () => ({ ids: ["none"] }) },
@@ -471,7 +474,7 @@ describe("record routes apply record-level access", () => {
       return;
     }
     // Not vacuous: the administrator can read what the member cannot.
-    if (method === "GET" && !key.endsWith("[attachmentId]")) {
+    if (method === "GET" && !/\[(attachmentId|fileId)\]$/.test(key)) {
       const seen = await call(key, method, probe, hidden, org.admin.headers);
       expect(seen.status).toBeLessThan(300);
     }

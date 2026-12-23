@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Icons } from "@/components/ui/icon";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModulePermission } from "@/lib/access";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
@@ -28,6 +29,8 @@ import { ProductPicker } from "./product-picker";
 import type { TaxesState } from "./use-taxes";
 
 export interface LineItemEditorProps {
+  /** The document the lines belong to. */
+  module?: string;
   /** Heading of the unit column group, e.g. "Quoted Items". */
   title: string;
   rows: readonly LineRow[];
@@ -47,6 +50,7 @@ export interface LineItemEditorProps {
 }
 
 export function LineItemEditor({
+  module = "",
   title,
   rows,
   header,
@@ -63,6 +67,8 @@ export function LineItemEditor({
   // Documents are kept in the home currency (ADR 0016 §5).
   const unit = `(${currencySymbol(format)})`;
   const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
+  const textOf = (field: string, key: MessageKey) => adapter.getFieldText(module, field, key);
   const service = useOptionalClientRecordService();
   const mayUseBooks = useModulePermission("Price_Books", "view") && Boolean(service?.priceBooksOf);
   const live = useMemo(
@@ -128,11 +134,11 @@ export function LineItemEditor({
   const taxRow = (
     <div key="tax">
       <dt>
-        {t("records.print.tax")} {unit}
+        {textOf("Tax", "records.print.tax")} {unit}
       </dt>
       <dd data-total="tax">
         <TaxPopup
-          label={t("records.print.tax")}
+          label={textOf("Tax", "records.print.tax")}
           selected={header.taxes}
           taxes={taxes}
           state={taxesState}
@@ -152,11 +158,11 @@ export function LineItemEditor({
   const discountRow = (
     <div key="discount">
       <dt>
-        {t("records.print.discount")} {unit}
+        {textOf("Discount", "records.print.discount")} {unit}
       </dt>
       <dd data-total="discount">
         <DiscountPopup
-          label={t("records.print.discount")}
+          label={textOf("Discount", "records.print.discount")}
           mode={header.discountMode}
           value={header.discountValue}
           amount={totals?.Discount ?? headerDiscountPreview}
@@ -417,21 +423,21 @@ export function LineItemEditor({
       <dl className="line-items__totals" aria-label={t("recordUi.lineItems.totals")}>
         <div>
           <dt>
-            {t("records.print.subTotal")} {unit}
+            {textOf("Sub_Total", "records.print.subTotal")} {unit}
           </dt>
           <dd data-total="sub">{formatMoney(subTotal, format)}</dd>
         </div>
         {discountFirst ? [discountRow, taxRow] : [taxRow, discountRow]}
         <div>
           <dt>
-            {t("records.print.adjustment")} {unit}
+            {textOf("Adjustment", "records.print.adjustment")} {unit}
           </dt>
           <dd>
             <input
               type="text"
               inputMode="decimal"
               className="line-items__input line-items__input--num"
-              aria-label={t("records.print.adjustment")}
+              aria-label={textOf("Adjustment", "records.print.adjustment")}
               aria-invalid={Boolean(errors.Adjustment) || undefined}
               disabled={disabled}
               value={header.adjustment}
@@ -446,7 +452,7 @@ export function LineItemEditor({
         </div>
         <div className="line-items__grand">
           <dt>
-            {t("records.print.grandTotal")} {unit}
+            {textOf("Grand_Total", "records.print.grandTotal")} {unit}
           </dt>
           <dd data-total="grand">{formatMoney(totals?.Grand_Total ?? null, format)}</dd>
         </div>
