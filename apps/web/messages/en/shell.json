@@ -70,6 +70,7 @@
   "variables": "Variables",
   "queries": "Queries",
   "connections": "Connections",
+  "signals": "Signals",
   "api": "APIs & SDKs",
   "cadences": "Cadences",
   "commandcenter": "CommandCenter",

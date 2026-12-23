@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, BarChart2, Clock, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { DecimalInput } from "@/components/ui/decimal-field";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import {
   activateJourney,
   deactivateJourney,
@@ -37,6 +38,9 @@ interface JourneyCanvasEditorScreenProps {
 
 export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasEditorScreenProps) {
   const t = useUiTranslations();
+  // Loading depends on the record only: new names of modules must not load over unsaved changes.
+  const tRef = useRef(t);
+  tRef.current = t;
   const router = useRouter();
 
   const [journey, setJourney] = useState<JourneyDetail | null>(null);
@@ -74,7 +78,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
       keep([initialStates, activeVer?.transitions ?? []]);
       setSelectedStateId((prev) => prev ?? initialStates[0]?.id ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load journey");
+      setError(messageOr(err, tRef.current("loadErrors.journeys.load")));
     } finally {
       setLoading(false);
     }
@@ -276,7 +280,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
       setSuccessMessage(t("modules.journeys.editor.draftSaved"));
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save draft");
+      setError(messageOr(err, t("loadErrors.journeys.saveDraft")));
     } finally {
       setSavingDraft(false);
     }
@@ -297,7 +301,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
       setSuccessMessage(t("modules.journeys.editor.publish"));
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to publish journey");
+      setError(messageOr(err, t("loadErrors.journeys.publish")));
     } finally {
       setPublishing(false);
     }
@@ -316,7 +320,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
         setJourney(activated);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to toggle status");
+      setError(messageOr(err, t("loadErrors.journeys.status")));
     } finally {
       setTogglingStatus(false);
     }
@@ -329,7 +333,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
       await unsaved.settle();
       router.push(`/crm/${orgSlug}/settings/commandcenter/journey-builder`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete journey");
+      setError(messageOr(err, t("loadErrors.journeys.delete")));
       setDeleting(false);
     }
   };

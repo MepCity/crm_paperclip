@@ -67,6 +67,8 @@ const PROBLEMS = [
   "past",
   "no_run",
   "before_start",
+  "picture",
+  "recipient",
   "reenter",
 ] as const;
 

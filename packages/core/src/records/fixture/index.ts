@@ -224,7 +224,7 @@ import {
 import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } from "./rollups";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
-import { projectedScores, recordScores, SCORES_KEY, settleScores } from "./scoring";
+import { projectedScores, recordScores, SCORES_KEY, SIGNALS_KEY, settleScores } from "./scoring";
 import { projectedSegment, SEGMENT_KEY, segmentOf, segmentSummary } from "./segmentation";
 import { type RecordState, undone } from "./store";
 import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
@@ -1296,6 +1296,7 @@ export function createFixtureRecordService(
     const bundle = bundleFor(module);
     const marked =
       Object.hasOwn(record.fields, SCORES_KEY) ||
+      Object.hasOwn(record.fields, SIGNALS_KEY) ||
       Object.hasOwn(record.fields, OVERFLOW_KEY) ||
       Object.hasOwn(record.fields, SEGMENT_KEY);
     const scores = hasScores(bundle);
@@ -1303,6 +1304,7 @@ export function createFixtureRecordService(
     if (!marked && !scores && !segment) return record;
     const {
       [SCORES_KEY]: points,
+      [SIGNALS_KEY]: _raised,
       [OVERFLOW_KEY]: _waits,
       [SEGMENT_KEY]: _segment,
       ...fields

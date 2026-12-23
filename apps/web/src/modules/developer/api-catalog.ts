@@ -34,6 +34,7 @@ const DEVELOPER = [
   { id: "updateVariable", method: "PUT", path: `${VARIABLES}/{variable}` },
   { id: "deleteVariable", method: "DELETE", path: `${VARIABLES}/{variable}` },
   { id: "variableGroups", method: "GET", path: "/crm/v2.2/settings/variable_groups" },
+  { id: "raiseSignals", method: "POST", path: "/crm/v2.2/signals/notifications" },
 ] as const;
 
 export interface ApiCallEntry {

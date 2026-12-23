@@ -18,6 +18,8 @@ export type NotifyInput = {
   subject: NotificationSubject;
   /** The acting user; null for the system. The actor never notifies itself. */
   actorUserId: string | null;
+  /** For `signal`: a person hears of a signal once, however often it is delivered. */
+  signalId?: string;
 };
 
 export function encodeCursor(createdAt: string, id: string): string {
@@ -58,9 +60,11 @@ export class NotificationService {
     let written = 0;
     for (const recipient of recipients) {
       const result = await tx.execute(
-        sql`INSERT INTO notifications (organization_id, recipient_user_id, kind, actor_user_id, subject)
-          SELECT ${orgId}, m.user_id, ${input.kind}, ${input.actorUserId}, ${JSON.stringify(input.subject)}::jsonb
-          FROM memberships m WHERE m.organization_id = ${orgId} AND m.user_id = ${recipient}`,
+        sql`INSERT INTO notifications (organization_id, recipient_user_id, kind, actor_user_id, subject, signal_id)
+          SELECT ${orgId}, m.user_id, ${input.kind}, ${input.actorUserId}, ${JSON.stringify(input.subject)}::jsonb,
+            ${input.signalId ?? null}::uuid
+          FROM memberships m WHERE m.organization_id = ${orgId} AND m.user_id = ${recipient}
+          ON CONFLICT (organization_id, signal_id, recipient_user_id) DO NOTHING`,
       );
       written += result.rowCount ?? 0;
     }
@@ -87,8 +91,9 @@ export class NotificationService {
     const after = params.cursor ? decodeCursor(params.cursor) : null;
     return withOrg(ctx, async (tx) => {
       const rows = await tx.execute(
-        sql`SELECT n.id, n.kind, n.actor_user_id, u.name AS actor_name, n.subject,
-              n.created_at, n.seen_at, n.read_at
+        sql`SELECT n.id, n.kind, n.actor_user_id, u.name AS actor_name, n.subject, n.signal_id,
+              n.created_at, n.seen_at, n.read_at,
+              to_char(n.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS place
             FROM notifications n LEFT JOIN users u ON u.id = n.actor_user_id
             WHERE n.organization_id = ${ctx.orgId} AND n.recipient_user_id = ${ctx.userId}
               ${params.kind ? sql`AND n.kind = ${params.kind}` : sql``}
@@ -107,13 +112,15 @@ export class NotificationService {
         createdAt: iso(row.created_at),
         seenAt: row.seen_at ? iso(row.seen_at) : null,
         readAt: row.read_at ? iso(row.read_at) : null,
+        ...(row.signal_id ? { signalId: String(row.signal_id) } : {}),
       }));
       const last = page.at(-1);
       return {
         items,
         nextCursor:
           rows.rows.length > limit && last
-            ? encodeCursor(iso(last.created_at), String(last.id))
+            ? // To the microsecond: rows of one transaction share their time.
+              encodeCursor(String(last.place), String(last.id))
             : null,
       };
     });
@@ -153,7 +160,7 @@ export class NotificationService {
       );
       if (result.rows.length === 0) throw new NotFoundError();
       const rows = await tx.execute(
-        sql`SELECT n.id, n.kind, n.actor_user_id, u.name AS actor_name, n.subject,
+        sql`SELECT n.id, n.kind, n.actor_user_id, u.name AS actor_name, n.subject, n.signal_id,
               n.created_at, n.seen_at, n.read_at
             FROM notifications n LEFT JOIN users u ON u.id = n.actor_user_id
             WHERE n.organization_id = ${ctx.orgId} AND n.id = ${id}`,
@@ -169,6 +176,7 @@ export class NotificationService {
         createdAt: iso(row.created_at),
         seenAt: row.seen_at ? iso(row.seen_at) : null,
         readAt: row.read_at ? iso(row.read_at) : null,
+        ...(row.signal_id ? { signalId: String(row.signal_id) } : {}),
       };
     });
   }

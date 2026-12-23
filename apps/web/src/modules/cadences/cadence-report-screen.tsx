@@ -7,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
 import { fetchCadenceReport } from "./api";
 import { reasonLabel } from "./reason-label";
@@ -52,11 +53,11 @@ export function CadenceReportScreen({ orgSlug, cadenceId }: CadenceReportScreenP
       const data = await fetchCadenceReport(orgSlug, cadenceId, { startDate, endDate });
       setReport(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load cadence report");
+      setError(messageOr(err, t("loadErrors.cadences.report")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, cadenceId, dateRange, timeZone]);
+  }, [orgSlug, cadenceId, dateRange, timeZone, t]);
 
   useEffect(() => {
     loadReport();

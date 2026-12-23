@@ -70,6 +70,7 @@
   "variables": "Değişkenler",
   "queries": "Sorgular",
   "connections": "Bağlantılar",
+  "signals": "Sinyaller",
   "api": "API'ler ve SDK'lar",
   "cadences": "Cadence’ler",
   "commandcenter": "CommandCenter",

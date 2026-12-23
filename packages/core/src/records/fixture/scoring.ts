@@ -1,5 +1,6 @@
 import { criteriaTree } from "../../automation/model";
 import { activityLinkIds } from "../activities";
+import { APPOINTMENTS } from "../booking";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
 import type { RecordHistoryEvent } from "../history";
 import { isJsonObject } from "../json";
@@ -19,6 +20,8 @@ import { matches } from "./query";
 
 /** Server-only field: the points of each rule for this record, by rule id. */
 export const SCORES_KEY = "$scores";
+/** Server-only field: how often each signal of an administrator's own was raised for this person. */
+export const SIGNALS_KEY = "$signals";
 
 type Modules = ReadonlyMap<string, FixtureModuleStore>;
 type Rules = ReadonlyMap<string, ScoringRule>;
@@ -30,13 +33,50 @@ const storedScores = (record: RecordData | undefined): StoredScores =>
   (record?.fields[SCORES_KEY] ?? {}) as unknown as StoredScores;
 
 /** The modules whose records are signals. */
-export const SIGNAL_MODULES = ["Calls", "Events", "Tasks", "Campaign_Members"] as const;
+export const SIGNAL_MODULES = [
+  "Calls",
+  "Events",
+  "Tasks",
+  "Campaign_Members",
+  APPOINTMENTS,
+  "Cases",
+] as const;
+
+interface RaisedSignals {
+  counts: Readonly<Record<string, number>>;
+  /** The last ones that were counted: a delivery that is repeated counts nothing twice. */
+  last: readonly string[];
+}
+const REMEMBERED = 200;
+const raisedSignals = (record: RecordData): RaisedSignals =>
+  (record.fields[SIGNALS_KEY] as unknown as RaisedSignals | undefined) ?? { counts: {}, last: [] };
+
+/** The record with `signals` counted, or the same record when it knows them all. */
+export function withRaisedSignals(
+  record: RecordData,
+  signals: readonly { id: string; source: string }[],
+): RecordData {
+  const { counts, last } = raisedSignals(record);
+  const fresh = signals.filter(({ id }) => !last.includes(id));
+  if (!fresh.length) return record;
+  const next: Record<string, number> = { ...counts };
+  for (const { source } of fresh) next[source] = (next[source] ?? 0) + 1;
+  const value: RaisedSignals = {
+    counts: next,
+    last: [...last, ...fresh.map(({ id }) => id)].slice(-REMEMBERED),
+  };
+  return { ...record, fields: { ...record.fields, [SIGNALS_KEY]: value as unknown as FieldValue } };
+}
 
 /** The leads or contacts a call, a meeting, a task or a campaign membership is about. */
 function peopleOf(module: string, record: RecordData, people: string): readonly string[] {
   if (module === "Campaign_Members") {
     const ref = record.fields[people === "Leads" ? "Lead" : "Contact"];
     return isJsonObject(ref) && typeof ref.id === "string" ? [ref.id] : [];
+  }
+  if (module === "Cases") {
+    const ref = record.fields.Related_To;
+    return people === "Contacts" && isJsonObject(ref) && typeof ref.id === "string" ? [ref.id] : [];
   }
   const linked = activityLinkIds(people, record);
   const participants = record.fields.Participants;
@@ -67,6 +107,10 @@ function signalsOf(module: string, { fields }: RecordData): readonly ScoringSign
       return fields.Member_Status === "Responded"
         ? ["campaign_added", "campaign_responded"]
         : ["campaign_added"];
+    case APPOINTMENTS:
+      return ["appointment_booked"];
+    case "Cases":
+      return ["case_created"];
     default:
       return [];
   }
@@ -90,6 +134,13 @@ export function signalCounts(
     for (const record of modules.get(module)?.records.values() ?? [])
       for (const id of peopleOf(module, record, people))
         for (const signal of signalsOf(module, record)) count(id, signal);
+  const persons = modules.get(people)?.records;
+  for (const id of only ?? persons?.keys() ?? []) {
+    const record = persons?.get(id);
+    if (!record || !Object.hasOwn(record.fields, SIGNALS_KEY)) continue;
+    const known = counts.get(id) ?? {};
+    counts.set(id, { ...known, ...raisedSignals(record).counts });
+  }
   // A submission either created the person or was merged into them; the history keeps both.
   for (const { stream, source, kind, mechanism } of history)
     if (

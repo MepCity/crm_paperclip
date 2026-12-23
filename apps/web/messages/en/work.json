@@ -16,6 +16,7 @@
     "cancelConfirmMessage": "Are you sure you want to cancel this Call?"
   },
   "meetings": {
+    "participantsFailed": "The participants could not be saved.",
     "addParticipants": "Add Participants",
     "participantType": "Participant type",
     "participantsCard": "Participants card"

@@ -190,6 +190,14 @@ export const developerTableContracts: readonly TableContract[] = [
   { name: "api_usage", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** What customers did, and who hears of it (ADR 0039). */
+export const signalTableContracts: readonly TableContract[] = [
+  "signal_definitions",
+  "signal_settings",
+  "signal_preferences",
+  "signals",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Changes of settings and sign-ins; append-only for the application. */
 export const securityTableContracts: readonly TableContract[] = [
   { name: "audit_log", privileges: ["SELECT", "INSERT"] },
@@ -355,6 +363,7 @@ export async function assertRuntimeCatalog(
     ...reportScheduleTableContracts,
     ...functionTableContracts,
     ...developerTableContracts,
+    ...signalTableContracts,
     ...forecastTableContracts,
     ...securityPolicyTableContracts,
     ...customActionTableContracts,

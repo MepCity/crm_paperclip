@@ -210,7 +210,7 @@ export const setupCategories: readonly SetupCategory[] = [
     id: "experience-center",
     icon: LayoutGrid,
     items: [
-      { id: "signals", disabled: true },
+      { id: "signals", href: (slug) => `/crm/${slug}/settings/sales-signals` },
       {
         id: "commandcenter",
         href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,

@@ -22,6 +22,7 @@ import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" }
 import functionsEn from "../../messages/en/functions.json" with { type: "json" };
 import homePagesEn from "../../messages/en/homePages.json" with { type: "json" };
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
+import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
@@ -36,6 +37,7 @@ import serverErrorsEn from "../../messages/en/serverErrors.json" with { type: "j
 import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
+import signalsEn from "../../messages/en/signals.json" with { type: "json" };
 import teamspacesEn from "../../messages/en/teamspaces.json" with { type: "json" };
 import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
 import webTabsEn from "../../messages/en/webTabs.json" with { type: "json" };
@@ -64,6 +66,7 @@ import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" }
 import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
 import homePagesTr from "../../messages/tr/homePages.json" with { type: "json" };
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
+import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
@@ -78,6 +81,7 @@ import serverErrorsTr from "../../messages/tr/serverErrors.json" with { type: "j
 import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
+import signalsTr from "../../messages/tr/signals.json" with { type: "json" };
 import teamspacesTr from "../../messages/tr/teamspaces.json" with { type: "json" };
 import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
 import webTabsTr from "../../messages/tr/webTabs.json" with { type: "json" };
@@ -109,6 +113,8 @@ export const english = {
   recordUi: recordUiEn,
   access: accessEn,
   setup: setupEn,
+  loadErrors: loadErrorsEn,
+  signals: signalsEn,
   publicPages: publicPagesEn,
   crm: crmEn,
   commerce: commerceEn,
@@ -153,6 +159,8 @@ export const turkish = {
   recordUi: recordUiTr,
   access: accessTr,
   setup: setupTr,
+  loadErrors: loadErrorsTr,
+  signals: signalsTr,
   publicPages: publicPagesTr,
   crm: crmTr,
   commerce: commerceTr,

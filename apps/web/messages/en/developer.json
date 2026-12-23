@@ -286,7 +286,8 @@
       "variable": "Gives one variable",
       "updateVariable": "Changes a variable",
       "deleteVariable": "Deletes a variable",
-      "variableGroups": "Gives the groups of variables"
+      "variableGroups": "Gives the groups of variables",
+      "raiseSignals": "Raises signals about leads and contacts"
     }
   }
 }
