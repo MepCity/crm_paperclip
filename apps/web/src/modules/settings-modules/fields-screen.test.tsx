@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { FieldsScreen } from "./fields-screen";
 
 const refresh = vi.fn();
@@ -80,6 +81,39 @@ describe("FieldsScreen", () => {
     const editRows = [
       { id: "f1", apiName: "Custom_A", label: "Custom A", dataType: "Single Line", custom: true },
     ];
+
+    it("offers no hidden module as the target of a lookup or the source of a rollup", async () => {
+      const link = {
+        ...{ ...field, id: "f2", apiName: "Yard", label: "Yard", dataType: "lookup" as const },
+        lookup: { module: "Leads" },
+      };
+      const related = ["Contacts", "CustomModule2"].map((module) => ({
+        ...{ module, links: ["Yard"], fields: [link] },
+      }));
+      render(
+        <MadeModulesProvider
+          modules={[
+            { apiName: "CustomModule1", singular: "Project", plural: "Projects", hidden: false },
+            { apiName: "CustomModule2", singular: "Yard", plural: "Yards", hidden: true },
+          ]}
+        >
+          <FieldsScreen
+            orgSlug="o"
+            module="Leads"
+            rows={editRows}
+            editor={{ ...editor, related }}
+          />
+        </MadeModulesProvider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Create and Edit Fields" }));
+      const values = () => screen.getAllByRole<HTMLOptionElement>("option").map((o) => o.value);
+      await userEvent.selectOptions(screen.getByLabelText("Data type"), "Lookup");
+      expect(values()).toContain("CustomModule1");
+      expect(values()).not.toContain("CustomModule2");
+      await userEvent.selectOptions(screen.getByLabelText("Data type"), "Rollup Summary");
+      expect(values()).toContain("Contacts.Yard");
+      expect(values()).not.toContain("CustomModule2.Yard");
+    });
 
     it("offers every type it can add and sends a revisioned create command", async () => {
       const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));

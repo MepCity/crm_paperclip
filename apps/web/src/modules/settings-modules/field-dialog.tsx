@@ -14,7 +14,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
-import { useMadeModules } from "@/lib/made-modules-context";
+import { useMadeModules, useOffered } from "@/lib/made-modules-context";
 import {
   type DraftOption,
   defaultValueField,
@@ -42,7 +42,7 @@ export function FieldDialog({
   draft,
   onChange,
   fields,
-  related = [],
+  related: allRelated = [],
   users,
   layout,
   busy,
@@ -66,7 +66,12 @@ export function FieldDialog({
 }) {
   const t = useUiTranslations();
   const copy = useSettingsLabel();
-  const made = useMadeModules().map(({ apiName }) => apiName);
+  const offered = useOffered();
+  const made = useMadeModules()
+    .map(({ apiName }) => apiName)
+    .filter(offered);
+  // A field that exists keeps the module it reads.
+  const related = draft.field ? allRelated : allRelated.filter((item) => offered(item.module));
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
   const { timeZone } = useFormat();
