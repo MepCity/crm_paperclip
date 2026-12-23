@@ -37,8 +37,10 @@ describe("SettingsModulesScreen", () => {
     expect(screen.getAllByTestId("status-info-icon")).toHaveLength(2);
     expect(screen.getByRole("tab", { name: "Modules" }).getAttribute("aria-selected")).toBe("true");
     const webTabs = screen.getByRole("tab", { name: "Web Tabs" });
-    expect(webTabs).toHaveProperty("disabled", true);
-    expect(webTabs.title).toBe("This page is not available in this CRM yet.");
+    expect(webTabs.getAttribute("href")).toBe("/crm/acme/settings/web-tabs");
+    const globalSets = screen.getByRole("tab", { name: "Global Sets" });
+    expect(globalSets).toHaveProperty("disabled", true);
+    expect(globalSets.title).toBe("This page is not available in this CRM yet.");
     expect(screen.queryByRole("button", { name: "Create module using assistant" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Leads status" })).toHaveProperty("disabled", true);
   });

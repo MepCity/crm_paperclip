@@ -24,7 +24,7 @@ const MENU_ENTRIES = [
 ] as const;
 
 /** The built-in modules under every name the interface shows them with, in both languages. */
-const builtInNames: ShownNames = new Map<string, readonly string[]>([
+export const builtInNames: ShownNames = new Map<string, readonly string[]>([
   ...Object.keys(english.metadata.modules)
     // Meetings are stored as events; the other name of the same module would clash with it.
     .filter((module) => module !== "Meetings")

@@ -21,7 +21,9 @@ import { getMadeModules } from "@/lib/made-modules";
 import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { PreferenceProvider } from "@/lib/preferences";
 import { requireOrgContext, requireUser } from "@/lib/session";
+import { getWebTabs } from "@/lib/web-tabs";
 import { getModuleScreens } from "@/modules/registry";
+import { WebTabsProvider } from "@/modules/web-tabs/links-context";
 import { createInvitationAction } from "./settings/members/actions";
 
 export default async function OrganizationLayout({
@@ -67,6 +69,7 @@ export default async function OrganizationLayout({
       ([module]) => !isMadeModule(module) || known.has(module),
     ),
   );
+  const webTabs = await getWebTabs().links(org);
   // Bind the invite action to the current org slug for client-side use in the chat panel.
   const boundInviteAction = createInvitationAction.bind(null, orgSlug);
   // `admin.userManagement` (ADR 0017 §7.3) may invite people.
@@ -80,18 +83,20 @@ export default async function OrganizationLayout({
       <FormatProvider format={format}>
         <ModuleNamesProvider names={names}>
           <MadeModulesProvider modules={made} lookups={lookups}>
-            <AppShell
-              orgSlug={orgSlug}
-              organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
-              user={{ id: user.id, name: user.name, email: user.email }}
-              inviteAction={boundInviteAction}
-              canInvite={canInvite}
-              feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
-            >
-              <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-                {children}
-              </PreferenceProvider>
-            </AppShell>
+            <WebTabsProvider tabs={webTabs}>
+              <AppShell
+                orgSlug={orgSlug}
+                organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
+                user={{ id: user.id, name: user.name, email: user.email }}
+                inviteAction={boundInviteAction}
+                canInvite={canInvite}
+                feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
+              >
+                <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+                  {children}
+                </PreferenceProvider>
+              </AppShell>
+            </WebTabsProvider>
           </MadeModulesProvider>
         </ModuleNamesProvider>
       </FormatProvider>

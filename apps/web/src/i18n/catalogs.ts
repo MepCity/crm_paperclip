@@ -25,6 +25,7 @@ import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
 import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
+import webTabsEn from "../../messages/en/webTabs.json" with { type: "json" };
 import workEn from "../../messages/en/work.json" with { type: "json" };
 import accessTr from "../../messages/tr/access.json" with { type: "json" };
 import appTr from "../../messages/tr/app.json" with { type: "json" };
@@ -52,6 +53,7 @@ import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
 import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
+import webTabsTr from "../../messages/tr/webTabs.json" with { type: "json" };
 import workTr from "../../messages/tr/work.json" with { type: "json" };
 import type { UiLanguage } from "./resolve-language";
 
@@ -83,6 +85,7 @@ export const english = {
   recordTools: recordToolsEn,
   scoring: scoringEn,
   thresholds: thresholdsEn,
+  webTabs: webTabsEn,
 };
 export const turkish = {
   common: commonTr,
@@ -112,6 +115,7 @@ export const turkish = {
   recordTools: recordToolsTr,
   scoring: scoringTr,
   thresholds: thresholdsTr,
+  webTabs: webTabsTr,
 };
 export type Messages = typeof english;
 type Paths<T> = {

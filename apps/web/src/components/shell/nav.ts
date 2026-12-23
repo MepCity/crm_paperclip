@@ -423,6 +423,7 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["modules-and-fields"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/modules`,
+    alsoActive: (slug) => [`/crm/${slug}/settings/web-tabs`],
     match: "exact",
     group: "Customization",
   },

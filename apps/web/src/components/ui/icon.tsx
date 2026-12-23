@@ -25,6 +25,7 @@ import {
   Contact,
   File,
   Folder,
+  Globe,
   Grid3X3,
   Handshake,
   History,
@@ -515,6 +516,7 @@ function RecordLookupIcon({ module, ...props }: SVGProps<SVGSVGElement> & { modu
 export const Icons = {
   briefcase: thin(Briefcase),
   grid: thin(LayoutGrid),
+  globe: thin(Globe),
   activity: thin(Activity),
   messageSquare: thin(MessageSquare),
   newspaper: thin(Newspaper),
