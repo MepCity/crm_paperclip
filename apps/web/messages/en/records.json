@@ -921,5 +921,15 @@
   },
   "sheet": {
     "editHint": "Double-click or press Enter to edit"
+  },
+  "chart": {
+    "label": "{module} chart",
+    "groupBy": "Group By",
+    "addGroup": "Add a grouping",
+    "measure": "Measure",
+    "addMeasure": "Add a measure",
+    "type": "Chart type",
+    "anyTime": "Any Time",
+    "noFields": "This module has no field to group a chart by."
   }
 }

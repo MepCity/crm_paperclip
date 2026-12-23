@@ -49,6 +49,7 @@ import type { AppliedFilter } from "@/lib/records/filter-operators";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
+import { ChartView } from "../presentations/chart-view";
 import {
   chosenPresentation,
   LIST_PRESENTATIONS,
@@ -1182,6 +1183,7 @@ function ModuleListScreenLoaded({
           }}
           onRefresh={presentation === "board" ? undefined : refreshView}
           fields={sortFields}
+          sortDisabled={presentation === "chart"}
           sort={appliedSort}
           onSortApply={(next: SortSpec | null) => {
             navigate({
@@ -1402,6 +1404,14 @@ function ModuleListScreenLoaded({
                 ...(applied.system ? { systemFilters: applied.system } : {}),
                 ...(applied.related ? { relatedModules: applied.related } : {}),
               }}
+            />
+          ) : presentation === "chart" ? (
+            <ChartView
+              module={config.module}
+              label={pluralLabel}
+              fields={adaptedFields}
+              query={countQuery}
+              ownerNames={ownerNames}
             />
           ) : config.emptyState && records.length === 0 && total === 0 && !hasActiveFilter && !searchParams.get("search") ? (
             <ModuleListEmptyState

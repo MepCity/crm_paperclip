@@ -30,4 +30,9 @@ export function chosenPresentation(input: {
 }
 
 /** Presentations that are built; the tiles of the others stay disabled. */
-export const BUILT_PRESENTATIONS: readonly ListPresentation[] = ["table", "board", "sheet"];
+export const BUILT_PRESENTATIONS: readonly ListPresentation[] = [
+  "table",
+  "board",
+  "sheet",
+  "chart",
+];

@@ -921,5 +921,15 @@
   },
   "sheet": {
     "editHint": "Düzenlemek için çift tıklayın veya Enter tuşuna basın"
+  },
+  "chart": {
+    "label": "{module} grafiği",
+    "groupBy": "Gruplandırma Ölçütü",
+    "addGroup": "Gruplandırma ekle",
+    "measure": "Ölçü",
+    "addMeasure": "Ölçü ekle",
+    "type": "Grafik türü",
+    "anyTime": "Herhangi Bir Zaman",
+    "noFields": "Bu modülde grafiği gruplandıracak bir alan yok."
   }
 }
