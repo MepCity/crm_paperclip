@@ -188,7 +188,8 @@
     "hours24": "24 Hours",
     "unitedStates": "United States",
     "kilometers": "Kilometers (km)",
-    "salutationFirstLast": "Salutation First Name Last Name"
+    "salutationFirstLast": "Salutation First Name Last Name",
+    "radio": "Radio"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -243,7 +244,8 @@
       "lookup": "Lookup",
       "ownerlookup": "User",
       "autonumber": "Auto Number",
-      "formula": "Formula (not available yet)"
+      "formula": "Formula (not available yet)",
+      "radio": "Radio"
     },
     "section": "Section",
     "required": "Required",
@@ -280,7 +282,8 @@
       "defaultValue": "The default value does not fit the field.",
       "stale": "The fields changed since this page loaded. Refresh to load the latest definition, then save again; your entries are kept.",
       "save": "The change could not be saved.",
-      "requiredUnused": "Place a required field in a section of the layout."
+      "requiredUnused": "Place a required field in a section of the layout.",
+      "radioLimit": "A radio field can have at most {max} options."
     },
     "refresh": "Refresh",
     "editField": "Edit {field}",
@@ -311,7 +314,21 @@
       "red": "Red",
       "pink": "Pink",
       "purple": "Purple"
-    }
+    },
+    "numberDates": "The prefix and suffix can carry the day a record is created: {tokens}",
+    "preview": "Preview",
+    "renumber": "Number the existing records again in this format",
+    "radioStyle": "Format",
+    "radioStyles": {
+      "radio": "Radio buttons",
+      "group": "Group buttons"
+    },
+    "radioShow": "Shown on the record page",
+    "radioShows": {
+      "all": "All options",
+      "selected": "Only the chosen option"
+    },
+    "sortOptions": "Sort alphabetically"
   },
   "layoutEditor": {
     "back": "Back to Layouts",

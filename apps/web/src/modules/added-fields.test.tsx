@@ -54,6 +54,7 @@ const samples: Record<string, [FieldValue, string]> = {
   Day: ["2026-03-01", "1 Mar 2026"],
   Moment: ["2026-02-28T22:30:00.000Z", "1 Mar 2026 01:30"],
   Choice: ["a", "a label"],
+  Grade: ["gold", "gold label"],
   Choices: [["x", "z"], "x label, z label"],
   Product: [{ module: "Products", id: "1", name: "Boiler" }, "Boiler"],
   Engineer: ["user", "Ayşe"],
@@ -89,6 +90,7 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
       const form = formFields(module, sections, "create", rules);
       // A number the system gives appears once the record exists.
       expect(missing(names(form), ["Number"])).toEqual([]);
+      expect(names(form)).not.toContain("Number");
       expect(missing(names(quickCreateFields(module)), ["Number"])).toEqual([]);
       expect(defaultFormValues(form, "Europe/Istanbul")).toMatchObject({
         Count: 3,

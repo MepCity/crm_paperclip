@@ -682,6 +682,8 @@ export function createFixtureRecordService(
 
   const clock = () => options?.now?.() ?? new Date();
   const timeZone = ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+  /** What records hold for everyone is worked out in the organization's zone, not the reader's. */
+  const orgTimeZone = ctx.orgTimeZone ?? timeZone;
   const store = readyStore(ctx, clock);
   if (!store)
     return deferredService(FIXTURE_SERVICE_SHAPE, async () => {
@@ -2007,7 +2009,7 @@ export function createFixtureRecordService(
     if (sourceTimes?.modifiedTime && "Modified_Time" in fields)
       fields.Modified_Time = sourceTimes.modifiedTime;
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
-    assignAddedAutoNumbers(moduleState, bundle.added, fields);
+    assignAddedAutoNumbers(moduleState, bundle.added, fields, new Date(stamp), orgTimeZone);
     settleCurrency(bundle, fields, undefined);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {

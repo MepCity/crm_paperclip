@@ -82,28 +82,38 @@ export function useFieldDialog(
   async function save() {
     if (!draft) return;
     const { field } = draft;
+    const renumber = draft.renumber ? { renumber: true } : {};
     if (!field) {
       const names = [...data.fields, ...data.retired].map((f) => f.apiName);
       const added = fieldOf(draft, names);
       const layout =
         draft.section || draftLayout ? { layout: layoutFor(added.apiName, draft.section) } : {};
-      if (!(await send("POST", "fields", { type: "field.create", field: added, ...layout })))
+      if (
+        !(await send("POST", "fields", {
+          type: "field.create",
+          field: added,
+          ...renumber,
+          ...layout,
+        }))
+      )
         setDraft(null);
       return;
     }
     const properties = changesOf(draft, field);
     const moved = draft.section !== sectionOf(data.layout, field.id);
     const layout = moved || draftLayout ? { layout: layoutFor(field.id, draft.section) } : {};
-    const failed = Object.keys(properties).length
-      ? await send("PATCH", "fields", {
-          type: "field.patch",
-          fieldId: field.id,
-          properties,
-          ...layout,
-        })
-      : moved
-        ? await send("PATCH", "layouts", { type: "layout.patch", ...layout })
-        : null;
+    const failed =
+      Object.keys(properties).length || draft.renumber
+        ? await send("PATCH", "fields", {
+            type: "field.patch",
+            fieldId: field.id,
+            properties,
+            ...renumber,
+            ...layout,
+          })
+        : moved
+          ? await send("PATCH", "layouts", { type: "layout.patch", ...layout })
+          : null;
     if (!failed) setDraft(null);
   }
 

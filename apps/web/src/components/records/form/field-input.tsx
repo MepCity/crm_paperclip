@@ -16,6 +16,7 @@ import { Icons } from "@/components/ui/icon";
 import { laterModuleProps, type ModuleKey, useLaterModule } from "@/components/ui/later-module";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { SuggestionField } from "@/components/ui/suggestion-field";
 import { TextArea } from "@/components/ui/text-area";
@@ -426,6 +427,29 @@ export function FieldInput({
         />
       );
     case "picklist":
+      if (field.radio)
+        return (
+          <div className={hideLabel ? "flex min-h-8 items-center" : undefined}>
+          <RadioGroup
+            id={controlId}
+            label={field.label}
+            hideLabel={hideLabel}
+            orientation="horizontal"
+            appearance={field.radio.style === "group" ? "buttons" : "radio"}
+            // An empty text stands for no choice: a radio group has no null option.
+            value={text}
+            options={picklistChoices(options ?? field.picklist ?? [], text || null).map(
+              (choice) => ({ ...choice, value: choice.value ?? "" }),
+            )}
+            isRequired={field.required}
+            isDisabled={common.isDisabled}
+            isInvalid={common.isInvalid}
+            errorMessage={errorMessage}
+            validationBehavior="aria"
+            onChange={(next) => onChange(next || null)}
+          />
+          </div>
+        );
       return (
         <RecordChoice
           id={controlId}

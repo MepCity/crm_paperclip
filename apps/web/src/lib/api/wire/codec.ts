@@ -235,6 +235,7 @@ export function encodeField(
           },
         }
       : {}),
+    ...(field.radio ? { radio: { ...field.radio } } : {}),
     ...(field.decimalPlaces === undefined ? {} : { decimal_place: field.decimalPlaces }),
     ...(field.picklist === undefined
       ? {}
@@ -336,6 +337,7 @@ export function decodeField(field: WireField): FieldDefinition {
           },
         }
       : {}),
+    ...(field.radio ? { radio: { style: field.radio.style, show: field.radio.show } } : {}),
     ...(field.decimal_place === undefined ? {} : { decimalPlaces: field.decimal_place }),
     ...(field.pick_list_values === undefined
       ? {}

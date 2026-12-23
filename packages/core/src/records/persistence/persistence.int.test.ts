@@ -597,6 +597,19 @@ describe("several writes as one", () => {
     const query = { viewId: view.id, page: 1, perPage: 10 } as const;
     expect((await service(ctx).list("Leads", query)).records.map((row) => row.id)).toEqual([id]);
     expect((await service(ctx).create("Leads", lead("Next"))).fields.Contract_No).toBe("C6");
+    const fieldId = metadata.fields.find((item) => item.apiName === "Contract_No")?.id ?? "";
+    const autoNumber = { prefix: "D-", start: 1, suffix: "" };
+    await customize({ type: "field.patch", fieldId, properties: { autoNumber }, renumber: true });
+    const renumbered = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(renumbered);
+    const last = (await service(ctx).create("Leads", lead("Last"))).fields.Contract_No;
+    const rows =
+      readyStore(ctx, () => new Date())
+        ?.modules.get("Leads")
+        ?.records.values() ?? [];
+    const numbers = [...rows].map((row) => row.fields.Contract_No);
+    expect(last).toBe(`D-${numbers.length}`);
+    expect(new Set(numbers).size).toBe(numbers.length);
   });
 
   it("leaves no field behind when the change could not be stored", async () => {

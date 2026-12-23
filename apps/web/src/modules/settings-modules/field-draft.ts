@@ -1,7 +1,13 @@
 import type { CustomizationField, FieldProperties } from "@crm/core/customization";
-import { UNIQUE_TYPES } from "@crm/core/customization/field-types";
-import type { FieldDefinition, FieldValue, PicklistColor, PicklistOption } from "@crm/core/records";
-import { NOW_DEFAULT, TODAY_DEFAULT } from "@crm/core/records";
+import { MAX_RADIO_OPTIONS, UNIQUE_TYPES } from "@crm/core/customization/field-types";
+import type {
+  FieldDefinition,
+  FieldValue,
+  PicklistColor,
+  PicklistOption,
+  RadioFormat,
+} from "@crm/core/records";
+import { NOW_DEFAULT, sameValue, TODAY_DEFAULT } from "@crm/core/records";
 import { normalizeFormValue } from "@/components/records/form/form-model";
 import { validateRecordForm } from "@/components/records/form/form-validation";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -24,6 +30,7 @@ export const FIELD_KINDS = [
   "boolean",
   "picklist",
   "multiselectpicklist",
+  "radio",
   "lookup",
   "ownerlookup",
   "autonumber",
@@ -56,13 +63,17 @@ export type FieldDraft = {
   prefix: string;
   start: string;
   suffix: string;
+  /** Gives the existing records numbers in this format too. */
+  renumber: boolean;
+  radioStyle: RadioFormat["style"];
+  radioShow: RadioFormat["show"];
   onCreation: boolean;
   defaultValue: FieldValue;
 };
 
 const LENGTHS: Partial<Record<FieldKind, number>> = { text: 255, textarea: 32000 };
 const DECIMALS: Partial<Record<FieldKind, number>> = { double: 2, currency: 2, percent: 2 };
-const CHOICES: ReadonlySet<FieldKind> = new Set(["picklist", "multiselectpicklist"]);
+const CHOICES: ReadonlySet<FieldKind> = new Set(["picklist", "multiselectpicklist", "radio"]);
 
 let optionKeys = 0;
 export const newOption = (label = "", existing?: PicklistOption): DraftOption => ({
@@ -72,8 +83,9 @@ export const newOption = (label = "", existing?: PicklistOption): DraftOption =>
   ...(existing?.color ? { color: existing.color } : {}),
 });
 
-export function kindOf(field: Pick<FieldDefinition, "dataType" | "percent">): FieldKind {
-  return field.percent ? "percent" : (field.dataType as FieldKind);
+export function kindOf(field: Pick<FieldDefinition, "dataType" | "percent" | "radio">): FieldKind {
+  if (field.percent) return "percent";
+  return field.radio ? "radio" : (field.dataType as FieldKind);
 }
 
 /** The settings each kind of field has; the dialog shows these and nothing else. */
@@ -88,6 +100,7 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     maxLength: LENGTHS[kind],
     decimals: DECIMALS[kind] !== undefined && !system,
     options: CHOICES.has(kind) && !stage,
+    radio: kind === "radio",
     stageOptions: stage,
     target: kind === "lookup",
     autoNumber: given,
@@ -113,6 +126,9 @@ export function newDraft(section: string, target: string): FieldDraft {
     prefix: "",
     start: "1",
     suffix: "",
+    renumber: false,
+    radioStyle: "radio",
+    radioShow: "all",
     onCreation: false,
     defaultValue: null,
   };
@@ -152,6 +168,9 @@ export function draftOf(field: CustomizationField, section: string): FieldDraft 
     prefix: field.autoNumber?.prefix ?? "",
     start: String(field.autoNumber?.start ?? 1),
     suffix: field.autoNumber?.suffix ?? "",
+    renumber: false,
+    radioStyle: field.radio?.style ?? "radio",
+    radioShow: field.radio?.show ?? "all",
     onCreation,
     defaultValue: onCreation ? null : (value as FieldValue),
   };
@@ -165,7 +184,8 @@ function picklistOf(draft: FieldDraft): PicklistOption[] {
   });
 }
 
-const DATA_TYPE = (kind: FieldKind) => (kind === "percent" ? "double" : kind);
+const DATA_TYPE = (kind: FieldKind) =>
+  kind === "percent" ? "double" : kind === "radio" ? "picklist" : kind;
 
 /** The field whose input edits the default value: the drafted type without its obligations. */
 export function defaultValueField(draft: FieldDraft, label: string): FieldDefinition {
@@ -230,7 +250,9 @@ export function draftError(
     if (new Set(names).size !== names.length || new Set(stored).size !== stored.length)
       return { key: "settings.fieldEditor.errors.optionExists" };
   }
-  if (settings.autoNumber && !draft.field && !whole(draft.start))
+  if (settings.radio && draft.options.length > MAX_RADIO_OPTIONS)
+    return { key: "settings.fieldEditor.errors.radioLimit", values: { max: MAX_RADIO_OPTIONS } };
+  if (settings.autoNumber && !whole(draft.start))
     return { key: "settings.fieldEditor.errors.start" };
   if (settings.defaultValue && !draft.onCreation) {
     const field = defaultValueField(draft, label);
@@ -250,7 +272,8 @@ function defaultOf(draft: FieldDraft): FieldProperties["defaultValue"] {
   const value = normalizeFormValue(field, draft.defaultValue);
   const offered = new Set(field.picklist?.map((option) => option.storedValue));
   // A default that was one of the removed options is no longer a default.
-  if (draft.kind === "picklist" && typeof value === "string" && !offered.has(value)) return null;
+  if (field.dataType === "picklist" && typeof value === "string" && !offered.has(value))
+    return null;
   if (Array.isArray(value)) {
     const kept = value.filter(
       (item): item is string => typeof item === "string" && offered.has(item),
@@ -272,6 +295,10 @@ function propertiesOf(draft: FieldDraft) {
     ...(settings.maxLength && draft.maxLength ? { maxLength: Number(draft.maxLength) } : {}),
     ...(settings.decimals && draft.decimals ? { decimalPlaces: Number(draft.decimals) } : {}),
     ...(settings.options ? { picklist: picklistOf(draft) } : {}),
+    ...(settings.radio ? { radio: { style: draft.radioStyle, show: draft.radioShow } } : {}),
+    ...(settings.autoNumber
+      ? { autoNumber: { prefix: draft.prefix, start: Number(draft.start), suffix: draft.suffix } }
+      : {}),
     ...(draft.tooltip.trim() || draft.field?.tooltip ? { tooltip: draft.tooltip.trim() } : {}),
     ...(value !== null || (draft.field?.defaultValue ?? null) !== null
       ? { defaultValue: value }
@@ -293,11 +320,6 @@ export function fieldOf(draft: FieldDraft, taken: Iterable<string>) {
     ...(draft.kind === "percent" ? { percent: true as const } : {}),
     ...(draft.kind === "multiselectpicklist" ? { acceptsJsonArray: true } : {}),
     ...(draft.kind === "lookup" ? { lookup: { module: draft.target } } : {}),
-    ...(draft.kind === "autonumber"
-      ? {
-          autoNumber: { prefix: draft.prefix, start: Number(draft.start), suffix: draft.suffix },
-        }
-      : {}),
   };
 }
 
@@ -309,8 +331,7 @@ export function changesOf(draft: FieldDraft, field: CustomizationField): Partial
   };
   return Object.fromEntries(
     Object.entries(next).filter(
-      ([name, value]) =>
-        JSON.stringify(value) !== JSON.stringify(field[name as keyof CustomizationField]),
+      ([name, value]) => !sameValue(value, field[name as keyof CustomizationField]),
     ),
   );
 }

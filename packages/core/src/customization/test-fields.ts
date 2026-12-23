@@ -40,6 +40,14 @@ export const everyField: NewField[] = [
   },
   {
     ...fieldBase,
+    apiName: "Grade",
+    label: "Grade",
+    dataType: "picklist",
+    picklist: fieldOptions("gold", "silver"),
+    radio: { style: "radio", show: "all" },
+  },
+  {
+    ...fieldBase,
     apiName: "Choices",
     label: "Choices",
     dataType: "multiselectpicklist",

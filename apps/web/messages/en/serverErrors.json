@@ -165,6 +165,7 @@
     "holidayDate": "Enter a valid date.",
     "holidayTaken": "This day is already a holiday.",
     "holidayLimit": "At most {max} holidays can be kept.",
-    "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment."
+    "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment.",
+    "radioLimit": "A radio field can have at most {max} options."
   }
 }

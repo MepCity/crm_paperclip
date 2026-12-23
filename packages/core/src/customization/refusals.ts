@@ -7,6 +7,7 @@ export const REFUSAL_TEXTS = {
   moduleNameTaken: "Another module already has this name.",
   optionRepeated: "Each option needs its own value.",
   optionsMissing: "Add at least one option.",
+  radioLimit: "A radio field can have at most {max} options.",
   lookupTarget: "Choose the module the lookup points to.",
   uniqueUnsupported: "Fields of this type cannot be made unique.",
   defaultMisfit: "The default value does not fit the field.",

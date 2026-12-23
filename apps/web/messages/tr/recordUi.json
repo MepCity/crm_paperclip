@@ -350,7 +350,9 @@
     "hideRail": "İlgili Listeyi Gizle",
     "showRail": "İlgili Listeyi Göster",
     "leadName": "Müşteri Adayı Adı",
-    "roleName": "Rol Adı"
+    "roleName": "Rol Adı",
+    "chosen": "Seçili",
+    "notChosen": "Seçili değil"
   },
   "timeline": {
     "byline": "{name} tarafından {date}",

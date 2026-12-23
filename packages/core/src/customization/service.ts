@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type AccessLoader, adminPermitted } from "../access-gate";
 import { ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import type { OrgContext } from "../tenancy/types";
@@ -146,6 +147,10 @@ export class CustomizationService {
       patch.layouts = [layout];
       targetIds.push(layout.id);
     };
+    const renumber = (fieldId: string) => {
+      const { orgTimeZone, timeZone = DEFAULT_ORGANIZATION_TIME_ZONE } = this.context;
+      patch.renumber = { fieldIds: [fieldId], timeZone: orgTimeZone ?? timeZone };
+    };
     if ("layout" in command && command.layout) setLayout(command.layout);
     switch (command.type) {
       case "field.create": {
@@ -163,11 +168,13 @@ export class CustomizationService {
               ),
             })),
           }));
+        if (command.renumber) renumber(id);
         targetIds.push(id);
         break;
       }
       case "field.patch":
         patch.fieldPatches = { [command.fieldId]: command.properties };
+        if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
         break;
       case "field.retire":

@@ -5,7 +5,7 @@ import type {
   RecordData,
   RecordInput,
 } from "@crm/core/records";
-import { fieldDefaultValue } from "@crm/core/records";
+import { fieldDefaultValue, isSystemGiven } from "@crm/core/records";
 import type { MessageKey } from "@/i18n/catalogs";
 
 export type FormMode = "create" | "edit";
@@ -44,6 +44,8 @@ export function fieldInView(
   mode: FormMode,
   rules?: Pick<FormRules, "viewOverrides">,
 ): boolean {
+  // Numbers the system gives or works out are not asked for.
+  if (isSystemGiven(field)) return false;
   return rules?.viewOverrides?.[field.apiName]?.[mode] ?? field.views[mode];
 }
 

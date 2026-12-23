@@ -82,6 +82,21 @@ describe("field draft", () => {
     expect(customizationCommandSchema.safeParse(command("url(x)")).success).toBe(false);
   });
 
+  it("sends only the changed format of an auto number and of radio buttons", () => {
+    const numbered = stored(drafted("autonumber"));
+    expect(changesOf({ ...draftOf(numbered, "s"), prefix: "T-{YY}-" }, numbered)).toEqual({
+      autoNumber: { prefix: "T-{YY}-", start: 1, suffix: "" },
+    });
+    // The database keeps no key order.
+    const reordered = { ...numbered, autoNumber: { suffix: "", start: 1, prefix: "" } };
+    expect(changesOf(draftOf(reordered, "s"), reordered)).toEqual({});
+    const radio = stored(drafted("radio"));
+    expect(radio).toMatchObject({ dataType: "picklist", radio: { style: "radio", show: "all" } });
+    expect(changesOf({ ...draftOf(radio, "s"), radioStyle: "group" }, radio)).toEqual({
+      radio: { style: "group", show: "all" },
+    });
+  });
+
   it("drops a default value together with the option it named", () => {
     const field = { ...stored(drafted("picklist")), defaultValue: "Kuzey" };
     const draft = draftOf(field, "s");
@@ -106,6 +121,8 @@ describe("field draft", () => {
     expect(key({ ...text, maxLength: "300" })).toBe("length");
     expect(key({ ...drafted("double"), decimals: "12" })).toBe("decimals");
     expect(key({ ...drafted("autonumber"), start: "x" })).toBe("start");
+    const four = ["a", "b", "c", "d"].map((name) => newOption(name));
+    expect(key({ ...drafted("radio"), options: four })).toBe("radioLimit");
     expect(key({ ...drafted("integer"), defaultValue: "abc" })).toBe("defaultValue");
     expect(key({ ...drafted("picklist"), options: [] })).toBe("options");
     expect(key({ ...drafted("picklist"), options: [newOption("a"), newOption("")] })).toBe(

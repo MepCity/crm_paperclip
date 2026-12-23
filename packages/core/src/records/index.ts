@@ -1,9 +1,14 @@
 export type { OrgContext } from "../tenancy/types";
 export type { CallStatus, MeetingParticipant } from "./activity-types";
+export {
+  AUTO_NUMBER_TOKENS,
+  type AutoNumberFormat,
+  autoNumberText,
+} from "./auto-number-format";
 export { commentsText, isCommentList, type RecordComment, recordComments } from "./comments";
 export { isValidPhone, isValidWebsite } from "./contact-values";
 export type * from "./contract";
-export { fieldFractionDigits, lookupTargetModules } from "./contract";
+export { fieldFractionDigits, isSystemGiven, lookupTargetModules } from "./contract";
 export type { CriteriaGroupOperator, CriteriaRow, PatternProblem } from "./criteria-pattern";
 export {
   CriteriaPatternError,
@@ -52,6 +57,7 @@ export { PRICE_RANGES_FIELD, PRICING_MODELS, priceBookUnitPrice } from "./price-
 export type * from "./record-links";
 export type * from "./recycle-bin";
 export { roundMoneyTwoDecimals } from "./rounding";
+export { sameValue } from "./same-value";
 export type * from "./tags";
 export type { TaxDefinition } from "./tax";
 export { findTax, organisationTaxes, taxLabel } from "./tax";

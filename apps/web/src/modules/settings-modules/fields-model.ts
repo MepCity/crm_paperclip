@@ -13,7 +13,8 @@ export type FieldRow = {
   placed?: boolean;
 };
 
-export function typeLabel(field: Pick<FieldDefinition, "dataType" | "percent">): string {
+export function typeLabel(field: Pick<FieldDefinition, "dataType" | "percent" | "radio">): string {
+  if (field.radio) return "Radio";
   return field.percent ? "Percent" : (TYPE_LABELS[field.dataType] ?? field.dataType);
 }
 

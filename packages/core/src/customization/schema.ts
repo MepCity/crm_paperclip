@@ -64,6 +64,16 @@ export const propertiesSchema = z.strictObject({
     .optional(),
   tooltip: z.string().max(255).optional(),
   decimalPlaces: z.int().min(0).max(9).optional(),
+  autoNumber: z
+    .strictObject({
+      prefix: z.string().max(50),
+      start: z.int().min(0),
+      suffix: z.string().max(50),
+    })
+    .optional(),
+  radio: z
+    .strictObject({ style: z.enum(["radio", "group"]), show: z.enum(["all", "selected"]) })
+    .optional(),
 });
 export const conversionMappingSchema = z.partialRecord(
   z.enum(["Accounts", "Contacts", "Deals"]),
@@ -78,13 +88,6 @@ export const fieldSchema = propertiesSchema.extend({
   massUpdate: z.boolean(),
   acceptsJsonArray: z.boolean().optional(),
   percent: z.literal(true).optional(),
-  autoNumber: z
-    .strictObject({
-      prefix: z.string().max(50),
-      start: z.int().min(0),
-      suffix: z.string().max(50),
-    })
-    .optional(),
   lookup: z.strictObject({ module: id, modules: z.array(id).optional() }).optional(),
 });
 export const layoutSchema = z.strictObject({
@@ -192,6 +195,8 @@ export const baselineSchema = z.strictObject({
           "defaultValue",
           "tooltip",
           "decimalPlaces",
+          "autoNumber",
+          "radio",
         ]),
       ),
       serverValue: z.boolean(),
@@ -212,6 +217,7 @@ export const patchSchema = z.strictObject({
     .strictObject({ singularLabel: id.optional(), pluralLabel: id.optional() })
     .optional(),
   retireFields: z.array(id).optional(),
+  renumber: z.strictObject({ fieldIds: z.array(id), timeZone: id }).optional(),
   restoreFields: z.array(id).optional(),
   addFields: z.array(fieldSchema).optional(),
   fieldPatches: z

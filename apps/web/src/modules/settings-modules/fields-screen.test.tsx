@@ -194,6 +194,55 @@ describe("FieldsScreen", () => {
       expect(sent(1)).toMatchObject({ dataType: "double", decimalPlaces: 2, defaultValue: 12.5 });
     });
 
+    it("previews an auto number, numbers records again and sorts radio options", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      const sent = (index: number) => {
+        const call = fetchMock.mock.calls[index] as unknown as [string, RequestInit];
+        return JSON.parse(String(call[1].body)).command;
+      };
+      const number = {
+        ...{ ...field, id: "f2", apiName: "No", label: "No", dataType: "autonumber" as const },
+        ...{ maxLength: undefined, readOnly: true, massUpdate: false },
+        autoNumber: { prefix: "A-", start: 5, suffix: "" },
+      };
+      const rows = [
+        ...editRows,
+        { id: "f2", apiName: "No", label: "No", dataType: "Auto Number", custom: true },
+      ];
+      const data = { ...editor, fields: [field, number] };
+      render(
+        <LanguageProvider language="tr">
+          <FieldsScreen orgSlug="o" module="Leads" rows={rows} editor={data} />
+        </LanguageProvider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "No alanını düzenle" }));
+      expect(screen.getByRole("status").textContent).toBe("A-5");
+      await userEvent.type(screen.getByLabelText("Son ek"), "/{{YYYY}");
+      expect(screen.getByRole("status").textContent).toMatch(/^A-5\/20\d\d$/);
+      await userEvent.click(screen.getByLabelText(/yeniden numarala/));
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      expect(sent(0)).toEqual({
+        type: "field.patch",
+        fieldId: "f2",
+        properties: { autoNumber: { prefix: "A-", start: 5, suffix: "/{YYYY}" } },
+        renumber: true,
+      });
+      await userEvent.click(screen.getByRole("button", { name: /Alan.*Düzenle/ }));
+      await userEvent.selectOptions(screen.getByLabelText("Veri türü"), "Radyo Düğmesi");
+      await userEvent.type(screen.getByLabelText("Alan etiketi"), "Bölge");
+      await userEvent.type(screen.getByLabelText("Seçenek 1"), "Şile");
+      await userEvent.type(screen.getByLabelText("Seçenek 2"), "Çatalca");
+      await userEvent.click(screen.getByRole("button", { name: "Alfabetik sırala" }));
+      await userEvent.selectOptions(screen.getByLabelText("Biçim"), "Grup düğmeleri");
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      expect(sent(1).field).toMatchObject({
+        dataType: "picklist",
+        radio: { style: "group", show: "all" },
+        picklist: [{ displayValue: "Çatalca" }, { displayValue: "Şile" }],
+      });
+    });
+
     it("warns what a deletion does, keeps the dialog on a refusal and restores", async () => {
       const refused = {
         code: "INVALID_DATA",

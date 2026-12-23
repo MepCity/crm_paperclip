@@ -165,6 +165,7 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
     timeZone: row.userTimeZone ?? row.org.timeZone,
+    orgTimeZone: row.org.timeZone,
     format: personalFormatOf(row),
   };
 }

@@ -188,7 +188,8 @@
     "hours24": "24 saat",
     "unitedStates": "Amerika Birleşik Devletleri",
     "kilometers": "Kilometre (km)",
-    "salutationFirstLast": "Hitap, Adı, Soyadı"
+    "salutationFirstLast": "Hitap, Adı, Soyadı",
+    "radio": "Radyo Düğmesi"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -243,7 +244,8 @@
       "lookup": "Arama (Kayıt Bağlantısı)",
       "ownerlookup": "Kullanıcı",
       "autonumber": "Otomatik Numara",
-      "formula": "Formül (henüz kullanılamıyor)"
+      "formula": "Formül (henüz kullanılamıyor)",
+      "radio": "Radyo Düğmesi"
     },
     "section": "Bölüm",
     "required": "Zorunlu",
@@ -280,7 +282,8 @@
       "defaultValue": "Varsayılan değer alana uymuyor.",
       "stale": "Bu sayfa açıldıktan sonra alanlar değişti. Son tanımı yüklemek için yenileyin, sonra tekrar kaydedin; girdikleriniz korunur.",
       "save": "Değişiklik kaydedilemedi.",
-      "requiredUnused": "Zorunlu bir alanı düzenin bir bölümüne yerleştirin."
+      "requiredUnused": "Zorunlu bir alanı düzenin bir bölümüne yerleştirin.",
+      "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir."
     },
     "refresh": "Yenile",
     "editField": "{field} alanını düzenle",
@@ -311,7 +314,21 @@
       "red": "Kırmızı",
       "pink": "Pembe",
       "purple": "Mor"
-    }
+    },
+    "numberDates": "Ön ek ve son ek, kaydın oluşturulduğu günü taşıyabilir: {tokens}",
+    "preview": "Önizleme",
+    "renumber": "Mevcut kayıtları da bu biçimde yeniden numarala",
+    "radioStyle": "Biçim",
+    "radioStyles": {
+      "radio": "Radyo düğmeleri",
+      "group": "Grup düğmeleri"
+    },
+    "radioShow": "Kayıt sayfasında gösterilen",
+    "radioShows": {
+      "all": "Tüm seçenekler",
+      "selected": "Yalnızca seçilen"
+    },
+    "sortOptions": "Alfabetik sırala"
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",

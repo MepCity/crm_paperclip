@@ -32,6 +32,7 @@ export type WireField = {
   default_value?: FieldValue;
   tooltip?: string;
   auto_number?: { prefix: string; start_number: number; suffix: string };
+  radio?: { style: "radio" | "group"; show: "all" | "selected" };
   decimal_place?: number;
   pick_list_values?: readonly {
     display_value: string;

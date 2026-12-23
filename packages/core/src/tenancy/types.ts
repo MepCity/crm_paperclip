@@ -12,6 +12,8 @@ export type OrgContext = {
   accessVersion?: number | null;
   /** Zone this user works in: their own, else the organization's. Absent in system contexts. */
   timeZone?: string;
+  /** The organization's own zone, without the user's choice. Absent in system contexts. */
+  orgTimeZone?: string;
   /** Formats this user chose over the organization's. Absent in system contexts. */
   format?: PersonalFormat;
 };

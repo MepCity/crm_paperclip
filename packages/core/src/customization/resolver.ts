@@ -6,7 +6,13 @@ import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
-import { ADDABLE_FIELD_TYPES, DECIMAL_TYPES, DEFAULTLESS_TYPES, UNIQUE_TYPES } from "./field-types";
+import {
+  ADDABLE_FIELD_TYPES,
+  DECIMAL_TYPES,
+  DEFAULTLESS_TYPES,
+  MAX_RADIO_OPTIONS,
+  UNIQUE_TYPES,
+} from "./field-types";
 import { type RefusalKey, refusal, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
@@ -328,6 +334,15 @@ export function resolveEffectiveModule(
     const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
     if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
       invalid("This field type cannot be unique.", "uniqueUnsupported");
+    if (field.autoNumber && field.dataType !== "autonumber")
+      invalid("Only an auto number has a number format.");
+    if (field.lifecycle === "active" && field.radio) {
+      if (field.dataType !== "picklist") invalid("Only a pick list can show radio buttons.");
+      if ((field.picklist?.length ?? 0) > MAX_RADIO_OPTIONS)
+        throw refusal("picklist", "Too many options.", "radioLimit", {
+          max: String(MAX_RADIO_OPTIONS),
+        });
+    }
     if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
       invalid("Decimal places need a decimal or currency field.");
     if (field.lifecycle === "active" && changed.defaultValue != null) assertDefault(field);
@@ -353,6 +368,7 @@ export function resolveEffectiveModule(
         defaultValue,
         tooltip,
         autoNumber,
+        radio,
       } = field;
       fields.push({
         id,
@@ -374,6 +390,7 @@ export function resolveEffectiveModule(
         ...(defaultValue != null ? { defaultValue } : {}),
         ...(tooltip ? { tooltip } : {}),
         ...(autoNumber ? { autoNumber } : {}),
+        ...(radio ? { radio } : {}),
       });
     }
   }
