@@ -29,8 +29,11 @@ test("Email settings keep signatures and state what is not available", async ({
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method()))
       mutations.push(`${request.method()} ${new URL(request.url()).pathname}`);
   });
-  await page.getByRole("tab", { name: "Email Sharing", exact: true }).click();
-  await expect(page).toHaveURL(`${base}/email-configuration/email-sharing`);
+  // The reloaded page shows its text before it listens; a click in between goes nowhere.
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Email Sharing", exact: true }).click();
+    await expect(page).toHaveURL(`${base}/email-configuration/email-sharing`, { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Email Sharing Permissions" })).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(2);
   await page.getByRole("searchbox", { name: "Search User, Profile" }).fill("no-match");
