@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ATTACHMENT_PARENT_MODULES } from "../attachments/modules";
+import { isAttachmentParent } from "../attachments/modules";
 import type { RuleAction } from "../automation/model";
 import { criteriaTree } from "../automation/model";
 import { finish, parse } from "../automation/validate";
@@ -7,8 +7,8 @@ import { ConflictError, errorText, NotFoundError, ValidationError } from "../err
 import type { FieldDefinition } from "../records/contract";
 import { offeredField } from "../records/field-dependencies";
 import type { FixtureRecordService } from "../records/fixture";
+import { bundleOf } from "../records/fixture/made/store";
 import { validateCriteria } from "../records/fixture/query";
-import { fixtureModules } from "../records/fixture/registry";
 import type { FixtureStore } from "../records/fixture/store";
 import type { RecordHistoryEvent } from "../records/history";
 import { baselineLayoutId } from "../records/metadata";
@@ -283,10 +283,7 @@ export class BlueprintSetup {
         if (rule && !rules.includes(rule))
           problems[`transitions.${index}.after.${position}`] = ["assignment_rule"];
       });
-      if (
-        !ATTACHMENT_PARENT_MODULES.includes(module) &&
-        during.some((i) => i.kind === "attachment")
-      )
+      if (!isAttachmentParent(module) && during.some((i) => i.kind === "attachment"))
         problems[`transitions.${index}.during`] = ["attachment"];
     });
     finish(problems);
@@ -530,7 +527,7 @@ export class BlueprintSetup {
       ...(ctx.timeZone ? { timeZone: ctx.timeZone } : {}),
     };
     const labels = new Map(processStates(field).map((item) => [item.value, item.label]));
-    const displayName = fixtureModules[module]?.displayNameField ?? "id";
+    const displayName = bundleOf(module)?.displayNameField ?? "id";
     const wanted = search.trim().toLocaleLowerCase("tr");
     const { excluded: _excluded, ...open } = blueprint;
     return rows.flatMap((record) => {

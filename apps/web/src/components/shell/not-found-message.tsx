@@ -1,20 +1,22 @@
 "use client";
 
 import { RecordDeletedError } from "@crm/core/errors";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { usePathname } from "next/navigation";
 import { Link } from "@/components/ui/link";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useModuleNames, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleListDefaultPath, recycleBinPath } from "@/lib/crm-paths";
-import { getModuleScreens } from "@/modules/registry";
+import { resolveModuleScreen } from "@/modules/registry";
 
 /** The list of the module a record address belongs to; null when the address names no module. */
 function useModuleListLink(): { href: string; plural: string } | null {
   const adapter = useMetadataDisplayAdapter();
+  const names = useModuleNames();
   const [, crm, orgSlug, tab, moduleTab, ...rest] = (usePathname() ?? "").split("/");
   if (crm !== "crm" || !orgSlug || tab !== "tab" || rest.length === 0) return null;
-  const screen = getModuleScreens().find((definition) => definition.tab === moduleTab);
-  if (!screen) return null;
+  const screen = moduleTab ? resolveModuleScreen(moduleTab) : undefined;
+  if (!screen || (isMadeModule(screen.apiName) && !names?.[screen.apiName])) return null;
   const href = moduleListDefaultPath(decodeURIComponent(orgSlug), screen.tab);
   // The missing page is the list itself.
   if (rest.length === 1 && rest[0] === "list") return null;

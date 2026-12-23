@@ -8,6 +8,8 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { madeModuleNames } from "../records/fixture/made/service";
+import { MAX_MADE_MODULES } from "../records/made-modules";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import {
@@ -21,6 +23,7 @@ import {
 } from "./catalogue";
 import { getAccessSnapshot } from "./context";
 import { assertGroupGraph, descendantRoleIds } from "./groups";
+import { assertOwnModules } from "./made-modules";
 import { bumpAccessVersion } from "./seed";
 import {
   DEFAULT_ACCESS_VALUES,
@@ -395,6 +398,7 @@ export async function getFieldPermissions(
   input: { profileId: string; module: string },
 ): Promise<FieldPermissionRow[]> {
   const values = parseInput(z.object({ profileId: uuid, module: moduleInput }), input);
+  await assertOwnModules(ctx, [values.module]);
   return read(ctx, async (tx) => {
     await loadProfile(tx, ctx.orgId, values.profileId);
     const rows = await tx
@@ -436,6 +440,7 @@ export async function putFieldPermissions(
   requiredFields: RequiredFieldsLookup = () => [],
 ): Promise<FieldPermissionRow[]> {
   const values = parseInput(putFieldsInput, input);
+  await assertOwnModules(ctx, [values.module]);
   const required = new Set(await requiredFields(values.module));
   const errors: string[] = [];
   const seen = new Set<string>();
@@ -1054,7 +1059,8 @@ export async function getModuleDefaults(
       .from(schema.accessModuleDefaults)
       .where(eq(schema.accessModuleDefaults.organizationId, ctx.orgId));
     const byModule = new Map(rows.map((r) => [r.module, r.level as DefaultAccess]));
-    return OWNED_MODULES.map((module) => ({ module, level: byModule.get(module) ?? "private" }));
+    const modules = [...OWNED_MODULES, ...(await madeModuleNames(ctx))];
+    return modules.map((module) => ({ module, level: byModule.get(module) ?? "private" }));
   });
 }
 
@@ -1067,7 +1073,7 @@ const putDefaultsInput = z.object({
       }),
     )
     .min(1)
-    .max(OWNED_MODULES.length),
+    .max(OWNED_MODULES.length + MAX_MADE_MODULES),
 });
 
 export async function putModuleDefaults(
@@ -1075,6 +1081,10 @@ export async function putModuleDefaults(
   input: { defaults: { module: string; level: DefaultAccess }[] },
 ): Promise<{ module: string; level: DefaultAccess }[]> {
   const values = parseInput(putDefaultsInput, input);
+  await assertOwnModules(
+    ctx,
+    values.defaults.map(({ module }) => module),
+  );
   await write(ctx, async (tx) => {
     for (const d of values.defaults) {
       await tx
@@ -1162,6 +1172,7 @@ export async function createSharingRule(
   input: SharingRuleInput,
 ): Promise<SharingRuleDetail> {
   const values = parseInput(ruleBody, input);
+  await assertOwnModules(ctx, [values.module]);
   return write(ctx, async (tx) => {
     const [existing] = await tx
       .select({ total: count() })
@@ -1202,6 +1213,7 @@ export async function updateSharingRule(
 ): Promise<SharingRuleDetail> {
   const id = parseInput(uuid, ruleId);
   const values = parseInput(ruleBody, input);
+  await assertOwnModules(ctx, [values.module]);
   return write(ctx, async (tx) => {
     const [current] = await tx
       .select()

@@ -1,5 +1,6 @@
 import { ValidationError } from "../errors";
 import type { FieldValue, RelatedFilterModule, RelatedModuleFilter } from "./contract";
+import { isMadeModule } from "./made-modules";
 
 export const MAX_RELATED_MODULE_FILTERS = 3;
 export const MAX_RELATED_MODULE_CRITERIA = 5;
@@ -22,6 +23,7 @@ export const relatedFilterRelations: Readonly<Record<RelatedFilterModule, Relate
     Calls: { module: "Calls", links: ACTIVITY_LINKS },
     Meetings: { module: "Events", links: ACTIVITY_LINKS },
     Tasks: { module: "Tasks", links: ACTIVITY_LINKS },
+    Appointments: { module: "Appointments__s", links: ["Appointment_For", "Service_Name"] },
     Notes: { module: "Notes", links: ["Parent_Id"] },
     Invited_Meetings: { module: "Events", links: ["Participants"] },
     Cases: { module: "Cases", links: ["Account_Name", "Related_To", "Deal_Name"] },
@@ -58,6 +60,7 @@ const row = (label: string, relation?: RelatedFilterModule): RelatedFilterRow =>
 const CALLS = row("Calls", "Calls");
 const EMAILS = row("Emails");
 const MEETINGS = row("Meetings", "Meetings");
+const APPOINTMENTS = row("Appointments", "Appointments");
 const NOTES = row("Notes", "Notes");
 const TASKS = row("Tasks", "Tasks");
 const RECORD_ROWS = [CALLS, EMAILS, MEETINGS, NOTES, TASKS];
@@ -71,6 +74,7 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
   Accounts: [
     row("Account Product Relation (Products)"),
     row("Accounts (Member Accounts)", "Member_Accounts"),
+    APPOINTMENTS,
     row("Cases", "Cases"),
     row("Contacts", "Contacts"),
     row("Deals", "Deals"),
@@ -80,6 +84,7 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
     row("Quotes", "Quotes"),
     row("Sales Orders", "Sales_Orders"),
   ],
+  Appointments__s: [NOTES],
   Calls: [NOTES],
   Campaigns: [
     CALLS,
@@ -91,6 +96,7 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
   ],
   Cases: RECORD_ROWS,
   Contacts: [
+    APPOINTMENTS,
     CALLS,
     row("Cases", "Cases"),
     row("Contact Product Relation (Products)"),
@@ -127,6 +133,7 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
   Invoices: RECORD_ROWS,
   Leads: [
     connected("Accounts"),
+    APPOINTMENTS,
     CALLS,
     connected("Campaigns"),
     connected("Cases"),
@@ -152,9 +159,11 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
   Purchase_Orders: RECORD_ROWS,
   Quotes: RECORD_ROWS,
   Sales_Orders: [CALLS, EMAILS, row("Invoices", "Invoices"), MEETINGS, NOTES, TASKS],
+  Services__s: [APPOINTMENTS, NOTES],
   Solutions: [NOTES],
   Tasks: [NOTES],
   Vendors: [
+    APPOINTMENTS,
     CALLS,
     row("Contacts", "Contacts"),
     EMAILS,
@@ -165,6 +174,12 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
     TASKS,
   ],
 };
+
+/** A made module holds what every record can hold. */
+export const relatedFilterRowsOf = (module: string): readonly RelatedFilterRow[] =>
+  (Object.hasOwn(relatedFilterRows, module)
+    ? relatedFilterRows[module]
+    : isMadeModule(module) && RECORD_ROWS) || [];
 
 /** The records of `parentModule` that one link field of a child names. */
 export function relatedParentIds(parentModule: string, value: FieldValue | undefined): string[] {

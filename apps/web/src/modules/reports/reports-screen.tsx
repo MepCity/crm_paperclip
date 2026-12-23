@@ -15,6 +15,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { usePermissions } from "@/lib/access";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import type { ReportListItem } from "./port";
 import {
   REPORT_MODULES,
@@ -49,6 +50,7 @@ export function ReportsScreen({
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(REPORT_MODULES);
   const permissions = usePermissions();
   const format = useFormat();
   const [reports, setReports] = useState(initialReports);
@@ -174,9 +176,9 @@ export function ReportsScreen({
           <Select
             label={t("modules.observedFlows.selectPrimaryModule")}
             placeholder={t("modules.observedFlows.selectModule")}
-            items={REPORT_MODULES.filter((id) => permissions?.modules[id]?.view !== false).map(
-              (id) => ({ id }),
-            )}
+            items={modules
+              .filter((id) => permissions?.modules[id]?.view !== false)
+              .map((id) => ({ id }))}
             value={primaryModule || null}
             onChange={(key) => setPrimaryModule(String(key))}
           >

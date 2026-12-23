@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { ConflictError, NotFoundError } from "../errors";
+import { ConflictError, errorText, NotFoundError } from "../errors";
+import { lookupTargetModules } from "../records/contract";
+import type { CustomLookup } from "../records/made-modules";
 import { emptySnapshot, immutable, invalid, resolveEffectiveModule } from "./resolver";
 import { baselineSchema, parse, patchSchema } from "./schema";
 import type {
@@ -32,6 +34,8 @@ export interface StoredCustomization {
 export interface CustomizationStorage {
   /** Loads the organization when its state is not in memory yet. */
   open?(orgId: string): Promise<void>;
+  /** Whether the organization has the module; without it every known module exists. */
+  exists?(orgId: string, module: string): boolean;
   /** Replaced as a whole by every publication, so its identity tells whether anything changed. */
   modules(orgId: string): ReadonlyMap<string, StoredCustomization>;
   replace(orgId: string, next: ReadonlyMap<string, StoredCustomization>): void;
@@ -114,6 +118,35 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     );
   }
 
+  /** The lookup fields an organization added, with the modules they point to. */
+  customLookups(orgId: string): readonly CustomLookup[] {
+    return [...this.storage.modules(orgId)].flatMap(([module, { snapshot }]) =>
+      snapshot.fields
+        .filter((field) => field.lifecycle === "active" && field.dataType === "lookup")
+        .map((field) => ({
+          module,
+          field: field.apiName,
+          label: field.label,
+          targets: lookupTargetModules(field),
+        })),
+    );
+  }
+
+  /** Fields of other modules that point to a module or read its records. */
+  pointersTo(orgId: string, target: string): readonly { module: string; label: string }[] {
+    return [...this.storage.modules(orgId)].flatMap(([module, { snapshot }]) =>
+      module === target
+        ? []
+        : snapshot.fields
+            .filter(
+              (field) =>
+                field.lifecycle === "active" &&
+                (lookupTargetModules(field).includes(target) || field.rollup?.module === target),
+            )
+            .map(({ label }) => ({ module, label })),
+    );
+  }
+
   constructor(
     baselines: readonly ModuleBaseline[] | BaselineSource,
     private readonly storage: CustomizationStorage = memoryStorage(),
@@ -135,6 +168,16 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return this.baselines.has(module) || this.source?.has(module) === true;
   }
 
+  /** Whether this organization has the module; one made by an administrator is only theirs. */
+  organizationHas(orgId: string, module: string): boolean {
+    return this.hasModule(module) && this.storage.exists?.(orgId, module) !== false;
+  }
+
+  private assertExists(orgId: string, module: string): void {
+    if (this.storage.exists?.(orgId, module) === false)
+      throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+  }
+
   /** Whether the organization has ever published a change to the module. */
   customized(orgId: string, module: string): boolean {
     return this.storage.modules(orgId).has(module);
@@ -142,11 +185,14 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
 
   /** The modules the organization has published a change to. */
   customizedModules(orgId: string): readonly string[] {
-    return [...this.storage.modules(orgId).keys()].filter((module) => this.hasModule(module));
+    return [...this.storage.modules(orgId).keys()].filter((module) =>
+      this.organizationHas(orgId, module),
+    );
   }
 
   /** The token of `schemaRevision`, without resolving a module nobody customized. */
   revision(orgId: string, module: string): string {
+    this.assertExists(orgId, module);
     if (this.source?.has(module) && !this.customized(orgId, module))
       return `${this.source.version}:0`;
     const { baselineVersion, revision } = this.readEffectiveSync(orgId, module);
@@ -166,8 +212,14 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return baseline;
   }
 
+  /** The definition in code a module starts from. */
+  baselineOf(module: string): ModuleBaseline {
+    return this.baseline(module);
+  }
+
   private snapshot(orgId: string, module: string): CustomizationSnapshot {
     if (!orgId) invalid("Organization is required.");
+    this.assertExists(orgId, module);
     return (
       this.storage.modules(orgId).get(module)?.snapshot ?? {
         ...emptySnapshot(this.baseline(module)),
@@ -200,6 +252,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
   readEffectiveSync(orgId: string, module: string): EffectiveModuleDefinition {
     const baseline = this.baseline(module);
     if (!orgId) invalid("Organization is required.");
+    this.assertExists(orgId, module);
     this.organizations.add(orgId);
     const stored = this.storage.modules(orgId).get(module)?.snapshot;
     const cached = stored ? this.resolved.get(stored) : this.untouched.get(module);
@@ -216,11 +269,14 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     expectedRevision: CustomizationRevision,
     input: CustomizationPatch,
     audit?: Omit<CustomizationAuditEntry, "revision">,
+    /** Compares the patch with other modules in the commit itself, where nothing can come between. */
+    guard?: () => void,
   ): Promise<EffectiveModuleDefinition> {
     if (this.storage.open) await this.storage.open(orgId);
-    return this.storage.transact(orgId, () =>
-      this.publish(orgId, module, expectedRevision, input, audit),
-    );
+    return this.storage.transact(orgId, () => {
+      guard?.();
+      return this.publish(orgId, module, expectedRevision, input, audit);
+    });
   }
 
   private publish(

@@ -6,6 +6,7 @@ import type {
   RecordService,
   RecordViewReader,
 } from "../records/contract";
+import { isMadeModule, type MadeModuleName } from "../records/made-modules";
 import type { ChosenOwner, ThresholdCalendar } from "../records/thresholds";
 import type { OrgContext } from "../tenancy/types";
 
@@ -27,12 +28,16 @@ export const IMPORT_MODULES = [
   "Invoices",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
 ] as const;
 export const TRANSFER_MODULES = IMPORT_MODULES;
 /** Notes have no list page: they are imported from the menu of their parent's list, never exported. */
-export type TransferModule = (typeof TRANSFER_MODULES)[number] | "Notes";
+export type TransferModule = (typeof TRANSFER_MODULES)[number] | "Notes" | MadeModuleName;
+export const isTransferModule = (module: string): module is Exclude<TransferModule, "Notes"> =>
+  (TRANSFER_MODULES as readonly string[]).includes(module) || isMadeModule(module);
 export const canImport = (module: string): module is TransferModule =>
-  module === "Notes" || (IMPORT_MODULES as readonly string[]).includes(module);
+  module === "Notes" || isTransferModule(module);
 export type ImportMode = "add" | "update" | "both";
 export type Charset = "UTF-8" | "ISO-8859-1" | "ISO-8859-9" | "WINDOWS-1254";
 export type CsvDelimiter = "," | ";" | "\t";

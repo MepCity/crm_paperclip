@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  AUTOMATION_MODULES,
   actionSchema,
+  automationModuleSchema,
   criteriaSchema,
   isRuleWritable,
 } from "../automation/model";
@@ -93,7 +93,7 @@ export const headSchema = z.object({
 });
 
 export const createSchema = headSchema.extend({
-  module: z.enum(AUTOMATION_MODULES),
+  module: automationModuleSchema,
   field: z.string().min(1).max(100),
   /** For the stage of deals: the pipeline whose deals the blueprint takes. */
   pipeline: z.string().min(1).max(120).optional(),

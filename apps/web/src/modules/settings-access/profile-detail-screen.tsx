@@ -18,6 +18,7 @@ import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMadeModules } from "@/lib/made-modules-context";
 import { createAccessClient } from "./api";
 import { profileDescription } from "./profile-description";
 import { CloneProfileDialog } from "./profiles-screen";
@@ -151,6 +152,7 @@ const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {
   feeds: "access.permissions.features.feeds",
   cadences: "access.permissions.features.cadences",
   journeys: "access.permissions.features.journeys",
+  appointments: "access.permissions.features.appointments",
   forecasts: "access.permissions.features.forecasts",
 };
 
@@ -160,6 +162,9 @@ const ACTION_KEYS: Record<string, MessageKey> = {
   edit: "access.permissions.actions.edit",
   delete: "access.permissions.actions.delete",
   manage: "access.permissions.actions.manage",
+  complete: "access.permissions.actions.complete",
+  reschedule: "access.permissions.actions.reschedule",
+  cancel: "access.permissions.actions.cancel",
   schedule: "access.permissions.actions.schedule",
   export: "access.permissions.actions.export",
   createTeamFolder: "access.permissions.actions.createTeamFolder",
@@ -199,6 +204,9 @@ export const PROFILE_ANCHORS: {
     ],
   },
 ];
+
+/** A made module the profile was not given. */
+const NO_ACTIONS = { view: false, create: false, edit: false, delete: false };
 
 function moduleList(perms: Perms, path: ListPath): string[] {
   const [a, b] = path;
@@ -320,7 +328,7 @@ function PermissionsEditor({
   };
   const basic = editable("modules");
   const other = editable("other");
-  const all = [...OWNED_MODULES] as string[];
+  const all: string[] = [...OWNED_MODULES, ...useMadeModules().map(({ apiName }) => apiName)];
 
   const listRow = (row: ListRowDef) => {
     const selected = moduleList(perms, row.path);
@@ -334,7 +342,7 @@ function PermissionsEditor({
         onToggle={(next) =>
           onChange(withModuleList(perms, row.path, next ? [...(row.on ?? all)] : []))
         }
-        options={OWNED_MODULES.map((module) => ({
+        options={all.map((module) => ({
           key: module,
           label: moduleName(module),
           checked: selected.includes(module),
@@ -374,8 +382,9 @@ function PermissionsEditor({
       </h2>
       <PermSection id="basic" title={t("access.permissions.sections.basic")}>
         <div data-testid="perm-modules" className="flex flex-col">
-          {OWNED_MODULES.map((module) => {
-            const actions = perms.modules[module];
+          {all.map((name) => {
+            const module = name as keyof Perms["modules"];
+            const actions = perms.modules[module] ?? NO_ACTIONS;
             return (
               <PermissionRow
                 key={module}
@@ -394,7 +403,7 @@ function PermissionsEditor({
                   checked: actions[action],
                   onChange: (next: boolean) =>
                     set((d) => {
-                      d.modules[module][action] = next;
+                      d.modules[module] = { ...actions, [action]: next };
                     }),
                 }))}
               />

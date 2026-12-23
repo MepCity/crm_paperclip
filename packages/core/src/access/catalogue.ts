@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMadeModule } from "../records/made-modules";
 
 /**
  * Single list of permission keys (ADR 0017 §3). Only features this CRM ships;
@@ -26,14 +27,17 @@ export const OWNED_MODULES = [
   "Invoices",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
 ] as const;
 /** Modules whose access follows their parent record (ADR 0017 §4.3 item 5). */
 export const CHILD_MODULES = ["Notes", "Attachments"] as const;
-export type ModuleApiName = (typeof OWNED_MODULES)[number];
+/** Modules an administrator made have an owner and rights of their own as well (ADR 0025). */
+export type ModuleApiName = (typeof OWNED_MODULES)[number] | `CustomModule${number}`;
 export const MODULE_API_NAMES: readonly string[] = OWNED_MODULES;
 
 export function isCatalogueModule(value: string): value is ModuleApiName {
-  return (MODULE_API_NAMES as readonly string[]).includes(value);
+  return MODULE_API_NAMES.includes(value) || isMadeModule(value);
 }
 
 /** The record store and the screens call Meetings "Events"; the catalogue uses "Meetings". */
@@ -65,7 +69,10 @@ export const MANAGED_SYSTEM_FIELDS: readonly string[] = [
   "Modified_Time",
 ];
 
-const moduleName = z.enum(OWNED_MODULES);
+const moduleName = z.custom<ModuleApiName>(
+  (value) => typeof value === "string" && isCatalogueModule(value),
+  "Unknown module.",
+);
 const moduleList = z.array(moduleName).refine((l) => new Set(l).size === l.length, "duplicate");
 
 const moduleActions = z.object({
@@ -82,6 +89,8 @@ const ADDED_MODULES: readonly string[] = [
   "Purchase_Orders",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
 ];
 
 const reportsFeature = z.object({
@@ -111,6 +120,11 @@ const cadencesFeature = z.object({
 const journeysFeature = z.object({
   view: z.boolean().default(false),
 });
+const appointmentsFeature = z.object({
+  complete: z.boolean(),
+  reschedule: z.boolean(),
+  cancel: z.boolean(),
+});
 const forecastsFeature = z.object({ view: z.boolean() });
 const attachmentsFeature = z.object({
   view: z.boolean(),
@@ -120,15 +134,28 @@ const attachmentsFeature = z.object({
 
 export const profilePermissionsSchema = z.object({
   schemaVersion: z.union([z.literal(1), z.literal(2)]).default(SCHEMA_VERSION),
-  modules: z.object(
-    Object.fromEntries(
-      OWNED_MODULES.map((m) => [
-        m,
-        // Without a stored setting nothing is allowed; migration 0060 copies one per profile.
-        ADDED_MODULES.includes(m) ? moduleActions.default(NO_ACTIONS) : moduleActions,
-      ]),
-    ) as unknown as Record<ModuleApiName, typeof moduleActions>,
-  ),
+  modules: z
+    .object(
+      Object.fromEntries(
+        OWNED_MODULES.map((m) => [
+          m,
+          // Without a stored setting nothing is allowed; a migration (0060, 0090) copies one per profile.
+          ADDED_MODULES.includes(m) ? moduleActions.default(NO_ACTIONS) : moduleActions,
+        ]),
+      ) as unknown as Record<(typeof OWNED_MODULES)[number], typeof moduleActions>,
+    )
+    .catchall(z.unknown())
+    .transform((modules, ctx): Record<ModuleApiName, z.infer<typeof moduleActions>> => {
+      const result: Record<string, z.infer<typeof moduleActions>> = {};
+      for (const [name, value] of Object.entries(modules)) {
+        // Unknown keys are dropped; the rights of a made module have to be complete.
+        if (!isCatalogueModule(name)) continue;
+        const actions = moduleActions.safeParse(value);
+        if (actions.success) result[name] = actions.data;
+        else ctx.addIssue({ code: "custom", message: "Invalid rights.", path: [name] });
+      }
+      return result as Record<ModuleApiName, z.infer<typeof moduleActions>>;
+    }),
   features: z.object({
     reports: reportsFeature,
     analytics: analyticsFeature,
@@ -141,6 +168,8 @@ export const profilePermissionsSchema = z.object({
     cadences: cadencesFeature.default({ view: true, manage: false }),
     // Profiles stored before Journeys shipped have no key: view defaults to false (ADR 0019 §4).
     journeys: journeysFeature.default({ view: false }),
+    // Profiles stored before Appointments shipped may do what editing one allows.
+    appointments: appointmentsFeature.default({ complete: true, reschedule: true, cancel: true }),
     // Profiles stored before Forecasts shipped have no key: view defaults to true.
     forecasts: forecastsFeature.default({ view: true }),
   }),
@@ -266,6 +295,7 @@ export function administratorPermissions(opts?: {
             feeds: { view: true, post: true },
             cadences: { view: true, manage: true },
             journeys: { view: true },
+            appointments: { complete: true, reschedule: true, cancel: true },
             forecasts: { view: true },
           },
     importModules: all(),
@@ -376,8 +406,8 @@ export const STANDARD_NAME = "Standard";
 export const ROOT_ROLE_NAME = "CEO";
 export const MANAGER_ROLE_NAME = "Manager";
 
-/** Everyone reads the catalogue records: a price book is a price list of the products. */
-const PUBLIC_READ_MODULES: readonly string[] = ["Products", "Price_Books"];
+/** Everyone reads the catalogue records: a price book is a price list and a service is booked. */
+const PUBLIC_READ_MODULES: readonly string[] = ["Products", "Price_Books", "Services__s"];
 
 /** Module defaults of a fresh organisation: private except the above (ADR 0017 §10, 0022). */
 export function seedModuleDefaults(): {

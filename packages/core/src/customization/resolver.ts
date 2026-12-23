@@ -9,6 +9,7 @@ import { canDepend, parentChoices } from "../records/field-dependencies";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
+import { isMadeModule, withPlural } from "../records/made-modules";
 import { PIPELINE_FIELD_ID, STAGE_FIELD_ID } from "../records/pipelines";
 import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
@@ -615,16 +616,24 @@ export function resolveEffectiveModule(
       enabled && baseline.engineCapabilities[key] === true,
     ]),
   );
+  const pluralLabel = overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel;
   return immutable({
     inheritsBaselineLayouts: overlay.layouts === undefined,
     apiName: baseline.apiName,
     singularLabel: overlay.moduleProperties?.singularLabel ?? baseline.singularLabel,
-    pluralLabel: overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel,
+    pluralLabel,
     baselineVersion: baseline.version,
     revision: overlay.revision,
     fields,
     layouts,
-    views,
+    // The views of the shared template carry the name this organization gave its module.
+    views: isMadeModule(baseline.apiName)
+      ? views.map((view) =>
+          view.systemDefined
+            ? { ...view, name: withPlural(view.name, baseline.apiName, pluralLabel) }
+            : view,
+        )
+      : views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
     validationRules: overlay.validationRules ?? [],

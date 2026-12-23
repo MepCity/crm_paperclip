@@ -162,5 +162,9 @@
   "helpKeyArrows": "Menü, liste veya sekme satırları arasında gezinir.",
   "helpKeyEscape": "Açık menüyü, pencereyi veya alan düzenleyicisini kapatır.",
   "helpAccessibility": "Yazı boyutu ve karşıtlık bu çubuktaki Erişilebilirlik altındadır.",
-  "announcementsUnavailable": "Ürün duyuruları bu CRM'in kullanmadığı bir dış hizmetten gelir."
+  "announcementsUnavailable": "Ürün duyuruları bu CRM'in kullanmadığı bir dış hizmetten gelir.",
+  "services": "Hizmetler",
+  "service": "Hizmet",
+  "appointments": "Randevular",
+  "appointment": "Randevu"
 }

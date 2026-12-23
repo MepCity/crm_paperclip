@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
@@ -9,11 +8,11 @@ import type { FieldEditorData } from "@/modules/settings-modules/fields-editor";
 import {
   type FieldRow,
   fieldRowsFromMetadata,
-  isAllowedSettingsModule,
   typeLabel,
 } from "@/modules/settings-modules/fields-model";
 import { FieldsScreen } from "@/modules/settings-modules/fields-screen";
 import { loadFieldEditor } from "@/modules/settings-modules/load-editor";
+import { requireSettingsModule } from "@/modules/settings-modules/require-module";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -24,8 +23,7 @@ export default async function ModuleFieldsPage({
 }) {
   const { orgSlug, module } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
-  const name = decodeURIComponent(module);
-  if (!isAllowedSettingsModule(name)) notFound();
+  const name = await requireSettingsModule(ctx, module);
   const meta = await getRecordService(ctx).getModule(name);
   let editor: FieldEditorData | undefined;
   let editorRows: FieldRow[] | undefined;

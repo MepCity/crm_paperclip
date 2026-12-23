@@ -1,4 +1,5 @@
 import type { ClientPermissions } from "@crm/core/access";
+import type { MadeModuleSummary } from "@crm/core/records/made-modules";
 import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
@@ -146,6 +147,7 @@ export const flatNavOrder: readonly string[] = [
   "cases",
   "my-jobs",
   "services",
+  "appointments",
 ];
 
 function moduleNavLinks(group: "sales" | "activities" | "flat"): NavLink[] {
@@ -204,6 +206,19 @@ function flatNavLinks(): NavLink[] {
     match: "prefix",
   });
   return entries.sort((a, b) => rank(a.id) - rank(b.id));
+}
+
+/** The menu row of a made module. Its label is the name the organization gave it. */
+export function madeModuleLink({ apiName, plural }: MadeModuleSummary): NavLink {
+  return {
+    id: apiName,
+    module: apiName,
+    label: plural,
+    icon: Icons.grid,
+    href: (slug) => moduleListDefaultPath(slug, apiName),
+    activePrefix: (slug) => moduleTabPath(slug, apiName),
+    match: "prefix",
+  };
 }
 
 /** Documents is not a record module (no list/detail engine); it sits after Deals in the Sales group. */

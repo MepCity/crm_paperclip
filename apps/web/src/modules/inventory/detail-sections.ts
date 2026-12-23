@@ -25,6 +25,12 @@ export function buildInventoryDetailSections(
 ): DetailSection[] {
   const byName = new Map(module.fields.map((field) => [field.apiName, field]));
   return module.layout.flatMap((section) => {
+    // The picture is drawn by the record header, not as a field.
+    if (
+      section.fields.length &&
+      section.fields.every((name) => byName.get(name)?.dataType === "profileimage")
+    )
+      return [];
     const items = section.fields.find((name) => byName.get(name)?.dataType === "subform");
     if (items) {
       if (!Object.hasOwn(record.fields, items)) return [];

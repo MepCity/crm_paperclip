@@ -79,6 +79,8 @@ const keys: Record<string, keyof typeof english.shell> = {
   Invoices: "invoice",
   Vendors: "vendor",
   Price_Books: "priceBook",
+  Services__s: "service",
+  Appointments__s: "appointment",
   Sales_Orders: "salesOrder",
   Purchase_Orders: "purchaseOrder",
 };

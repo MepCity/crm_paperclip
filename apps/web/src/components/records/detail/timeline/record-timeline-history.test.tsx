@@ -273,6 +273,29 @@ it("formats stored numbers and dates in change lines the way the record page doe
   expect(text).not.toContain("2026-10-30");
 });
 
+it("leaves the list of moves of an appointment to its own table", () => {
+  const change = (apiName: string, label: string, value: unknown) => ({
+    apiName,
+    label,
+    dataType: "text" as const,
+    old: null,
+    new: value as string,
+    oldDisplay: null,
+    newDisplay: String(value),
+  });
+  const shown = historyEventToTimeline(
+    event("move", {
+      changes: [
+        change("Reschedule_History", "Reschedule History", [{ by: "actor" }]),
+        change("Reschedule_Note", "Reschedule Note", "Later"),
+      ],
+    }),
+    DEFAULT_FORMAT,
+  );
+  expect(JSON.stringify(shown)).toContain("Reschedule Note changed from — to Later");
+  expect(JSON.stringify(shown)).not.toContain("Reschedule History");
+});
+
 it("names the steps of a blueprint and filters by them", async () => {
   const { list, renderHistory } = setup();
   list.mockResolvedValue(

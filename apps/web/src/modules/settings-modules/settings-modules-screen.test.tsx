@@ -8,7 +8,8 @@ import { LISTED_MODULES, type ModuleSummary } from "./port";
 import { SettingsModulesScreen } from "./settings-modules-screen";
 
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -38,9 +39,6 @@ describe("SettingsModulesScreen", () => {
     const webTabs = screen.getByRole("tab", { name: "Web Tabs" });
     expect(webTabs).toHaveProperty("disabled", true);
     expect(webTabs.title).toBe("This page is not available in this CRM yet.");
-    const create = screen.getByRole("button", { name: "Create New Module" });
-    expect(create).toHaveProperty("disabled", true);
-    expect(create.title).toBe("Creating modules is not available in this CRM yet.");
     expect(screen.queryByRole("button", { name: "Create module using assistant" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Leads status" })).toHaveProperty("disabled", true);
   });
@@ -121,5 +119,35 @@ describe("SettingsModulesScreen", () => {
     await userEvent.click(screen.getByRole("button", { name: "İptal" }));
     await userEvent.click(screen.getByRole("button", { name: "Adaylar adını değiştir" }));
     expect(screen.getByRole("button", { name: "Özgün adı kullan" })).toBeTruthy();
+  });
+
+  it("opens the new module page for an organization module, not for a team module", async () => {
+    render(list);
+    await userEvent.click(screen.getByRole("button", { name: "Create New Module" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("radio", { name: /Team Modules/ })).toHaveProperty("disabled", true);
+    const next = dialog.getByRole("button", { name: "Next" });
+    expect(next).toHaveProperty("disabled", true);
+    await userEvent.click(dialog.getByRole("radio", { name: /Organization Modules/ }));
+    await userEvent.click(next);
+    expect(push).toHaveBeenCalledWith("/crm/acme/settings/modules/create?moduleType=custom");
+  });
+
+  it("offers status, order and delete for made modules only", () => {
+    const made: ModuleSummary = {
+      apiName: "CustomModule1",
+      label: "Projects",
+      lastModifiedAt: null,
+      made: { hidden: true, profiles: ["Standard"] },
+      editor: { module: "CustomModule1", revision: "v1:1" },
+    };
+    render(<SettingsModulesScreen orgSlug="acme" modules={[...modules, made]} />);
+    const status = screen.getByRole("switch", { name: "Show Projects in the menu" });
+    expect(status.getAttribute("aria-checked")).toBe("false");
+    expect(status).toHaveProperty("disabled", false);
+    expect(screen.getAllByRole("button", { name: /^Delete / })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Projects" }).getAttribute("href")).toBe(
+      "/crm/acme/settings/modules/CustomModule1/fields",
+    );
   });
 });

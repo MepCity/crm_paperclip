@@ -9,11 +9,21 @@ export type { CalendarMove, CalendarSelection };
 export type CalendarView = "day" | "week" | "month";
 export const CALENDAR_VIEWS: readonly CalendarView[] = ["day", "week", "month"];
 
-/** Activities the calendar draws: meetings with their span, calls at their start, tasks on their due day. */
-export type CalendarKind = "meeting" | "call" | "task";
-export const CALENDAR_KINDS: readonly CalendarKind[] = ["meeting", "call", "task"];
-export const CALENDAR_MODULE = { meeting: "Events", call: "Calls", task: "Tasks" } as const;
-export const CALENDAR_TAB = { meeting: "Meetings", call: "Calls", task: "Tasks" } as const;
+/** Activities the calendar draws: meetings and appointments with their span, calls at their start, tasks on their due day. */
+export type CalendarKind = "meeting" | "call" | "task" | "appointment";
+export const CALENDAR_KINDS: readonly CalendarKind[] = ["meeting", "call", "task", "appointment"];
+export const CALENDAR_MODULE = {
+  meeting: "Events",
+  call: "Calls",
+  task: "Tasks",
+  appointment: "Appointments__s",
+} as const;
+export const CALENDAR_TAB = {
+  meeting: "Meetings",
+  call: "Calls",
+  task: "Tasks",
+  appointment: "Appointments",
+} as const;
 
 /** A scheduled call without a duration takes this much room, as the reference draws it. */
 export const CALL_SLOT_MINUTES = 15;
@@ -183,6 +193,35 @@ export function calendarCall(
   };
 }
 
+/** An appointment with its span; once completed or cancelled it can no longer be moved. */
+export function calendarAppointment(record: RecordData, timeZone: string): CalendarItem | null {
+  const { fields } = record;
+  const status = text(fields.Status);
+  const item = calendarEvent(
+    {
+      ...record,
+      fields: {
+        ...fields,
+        Event_Title: fields.Appointment_Name ?? null,
+        Start_DateTime: fields.Appointment_Start_Time ?? null,
+        End_DateTime: fields.Appointment_End_Time ?? null,
+        All_day: false,
+      },
+    },
+    timeZone,
+  );
+  const done = status === "Completed" || status === "Cancelled";
+  return (
+    item && {
+      ...item,
+      ...base(record, "appointment"),
+      locked: item.locked || done,
+      done,
+      overdue: status === "Overdue",
+    }
+  );
+}
+
 export function calendarTask(record: RecordData, today: string): CalendarItem | null {
   const { fields } = record;
   const due = text(fields.Due_Date).slice(0, 10);
@@ -228,8 +267,22 @@ const FIELDS = {
     "Modified_Time",
     "Locked__s",
   ],
+  appointment: [
+    "Appointment_Name",
+    "Appointment_Start_Time",
+    "Appointment_End_Time",
+    "Status",
+    "Owner",
+    "Modified_Time",
+    "Locked__s",
+  ],
 } as const satisfies Record<CalendarKind, readonly string[]>;
-const VIEW = { meeting: "all-meetings", call: "all-calls", task: "all-tasks" } as const;
+const VIEW = {
+  meeting: "all-meetings",
+  call: "all-calls",
+  task: "all-tasks",
+  appointment: "all-appointments",
+} as const;
 const OWNER: Criteria = { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } };
 
 /**
@@ -249,11 +302,15 @@ function rangeCriteria(kind: CalendarKind, range: { start: string; end: string }
       comparator: "between",
       value: [addDays(range.start, -2), addDays(range.end, 2)],
     };
+  const [starts, ends] =
+    kind === "appointment"
+      ? ["Appointment_Start_Time", "Appointment_End_Time"]
+      : ["Start_DateTime", "End_DateTime"];
   return {
     groupOperator: "and",
     group: [
-      { field: "Start_DateTime", comparator: "less_than", value: addDays(range.end, 2) },
-      { field: "End_DateTime", comparator: "greater_than", value: addDays(range.start, -3) },
+      { field: starts, comparator: "less_than", value: addDays(range.end, 2) },
+      { field: ends, comparator: "greater_than", value: addDays(range.start, -3) },
     ],
   };
 }
@@ -285,6 +342,7 @@ function project(
 ): CalendarItem | null {
   if (kind === "meeting") return calendarEvent(record, timeZone);
   if (kind === "call") return calendarCall(record, timeZone, now);
+  if (kind === "appointment") return calendarAppointment(record, timeZone);
   return calendarTask(record, zonedDateTime(now, timeZone).date);
 }
 
@@ -320,7 +378,7 @@ export async function loadCalendarItems(
   return lists.flat();
 }
 
-/** Open tasks due before today and calls past their start that are still to be made. */
+/** Open tasks due before today, calls still to be made and appointments still to be completed. */
 export async function loadOverdueItems(
   service: RecordService,
   timeZone: string,
@@ -353,6 +411,15 @@ export async function loadOverdueItems(
           scoped({ field: "Outgoing_Call_Status", comparator: "equal", value: "Overdue" }),
         ).then((records) =>
           records.flatMap((record) => project(record, "call", timeZone, now) ?? []),
+        )
+      : [],
+    options.kinds.includes("appointment")
+      ? readAll(
+          service,
+          "appointment",
+          scoped({ field: "Status", comparator: "equal", value: "Overdue" }),
+        ).then((records) =>
+          records.flatMap((record) => project(record, "appointment", timeZone, now) ?? []),
         )
       : [],
   ]);
@@ -462,6 +529,13 @@ export function movePatch(
   if (item.kind === "call") {
     if (move.end !== undefined) return null;
     return newStart === startAt ? null : { Call_Start_Time: new Date(newStart).toISOString() };
+  }
+  if (item.kind === "appointment") {
+    // Its length is that of the service.
+    if (move.end !== undefined) return null;
+    return newStart === startAt
+      ? null
+      : { Appointment_Start_Time: new Date(newStart).toISOString() };
   }
   const newEnd =
     move.end === undefined ? newStart + (endAt - startAt) : wallInstant(move.end, timeZone);

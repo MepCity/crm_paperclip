@@ -16,6 +16,7 @@ const KIND_ICONS: Record<ActivityKind, ComponentType<SVGProps<SVGSVGElement>>> =
   task: Icons.check,
   meeting: Icons.calendar,
   call: Icons.phone,
+  appointment: Icons.clock,
 };
 
 function formatAccessibleLabel(

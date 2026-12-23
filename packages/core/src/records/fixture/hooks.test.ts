@@ -40,6 +40,7 @@ const hookContext = {
   registeredModules: expect.any(Array),
   moduleStore: expect.any(Function),
   priceBookProducts: expect.any(Function),
+  booking: expect.any(Function),
   taxes: expect.any(Function),
   fieldOptions: expect.any(Function),
   timeZone: "Europe/Istanbul",

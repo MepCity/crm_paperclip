@@ -47,6 +47,13 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   },
   "POST /crm/v2.2/{module}/actions/deduplicate": tool("findAndMerge", "edit"),
   "GET /crm/v2.2/org/currencies": { memberOnly: "Currency list is read by every record form." },
+  "GET /crm/v2.2/settings/booking": {
+    memberOnly: "Every booking window reads the opening hours and preferences.",
+  },
+  "PUT /crm/v2.2/settings/booking": customize,
+  "GET /crm/v2.2/{module}/{recordId}/booking_times": record("view"),
+  "GET /crm/v2.2/{module}/{recordId}/pending_appointments": record("edit"),
+  "POST /crm/v2.2/{module}/{recordId}/actions/retire": record("edit"),
   "GET /crm/v2.2/org/taxes": { memberOnly: "Tax rates are read by every form with lines." },
   "PUT /crm/v2.2/org/taxes": { admin: "manageCurrencies" },
   "GET /crm/v2.2/settings/modules/{module}": {

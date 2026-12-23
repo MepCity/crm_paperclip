@@ -4,6 +4,7 @@ import { NotFoundError } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import { describeRecordHistoryContract } from "./contract-suite";
 import * as definitions from "./contract-suite-module";
+import { servicesRecordServiceContractModule } from "./contract-suite-services";
 import { createFixtureRecordHistoryService, createFixtureRecordService } from "./fixture";
 import { fixtureHistoryReader } from "./fixture/history-read";
 import { fixtureHistoryStore } from "./fixture/history-store";
@@ -17,7 +18,10 @@ const context = (): OrgContext => ({
   userId: "history-user",
   role: "admin",
 });
-for (const definition of Object.values(definitions)) {
+for (const definition of [
+  ...Object.values(definitions),
+  servicesRecordServiceContractModule("history-user"),
+]) {
   describeRecordHistoryContract(
     "fixture",
     createFixtureRecordService,

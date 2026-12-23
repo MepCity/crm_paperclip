@@ -66,7 +66,10 @@ const IMAGE_SECTION = / Image$/;
 
 /** Sections that can take a field, in layout order. */
 export function fieldSections(layout: LayoutDefinition) {
-  return layout.sections.filter((section) => !IMAGE_SECTION.test(section.label));
+  return layout.sections.filter(
+    (section) =>
+      !IMAGE_SECTION.test(section.label) && !section.fields.includes("field:Record_Image"),
+  );
 }
 
 /** The section a field is drawn in; empty when it is unused. */

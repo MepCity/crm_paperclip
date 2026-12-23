@@ -1,9 +1,13 @@
 import type { FieldValue, ListView, ModuleMetadata, RecordData, RecordInput } from "../contract";
 import { CAMPAIGN_MEMBER_FIELDS, CONTACT_ROLE_FIELDS } from "../delete-cascade";
+import { MADE_NAME_FIELD, madeModuleNumber } from "../made-modules";
 import { accountsMetadata } from "./accounts/metadata";
 import { fullName as accountsFullName, generateFixtureAccounts } from "./accounts/seed";
 import { accountsViews } from "./accounts/views";
 import { activityDeleteHook } from "./activity-hooks";
+import { appointmentsMetadata, appointmentsViews } from "./appointments/metadata";
+import { appointmentsHooks } from "./appointments/rules";
+import { fullName as appointmentsFullName, generateFixtureAppointments } from "./appointments/seed";
 import { attachmentsHooks, removeAttachmentsForParents } from "./attachments/hooks";
 import { attachmentsMetadata } from "./attachments/metadata";
 import { generateFixtureAttachments } from "./attachments/seed";
@@ -46,6 +50,7 @@ import { invoicesMetadata } from "./invoices/metadata";
 import { generateFixtureInvoices, fullName as invoicesFullName } from "./invoices/seed";
 import { invoicesViews } from "./invoices/views";
 import { lineItemIgnoredFields, lineItemRules } from "./line-item-rules";
+import { madeMetadata, madeViews } from "./made/template";
 import { leadsMetadata } from "./metadata";
 import { notesHooks, removeNotesForParents, transferNotesToMaster } from "./notes/hooks";
 import { notesMetadata } from "./notes/metadata";
@@ -71,6 +76,9 @@ import { generateFixtureSalesOrders, fullName as salesOrdersFullName } from "./s
 import { orderDemand } from "./sales-orders/stock";
 import { salesOrdersViews } from "./sales-orders/views";
 import { generateFixtureLeads, fullName as leadsFullName } from "./seed";
+import { servicesMetadata, servicesViews } from "./services/metadata";
+import { servicesHooks } from "./services/rules";
+import { generateFixtureServices, fullName as servicesFullName } from "./services/seed";
 import { solutionsMetadata } from "./solutions/metadata";
 import { generateFixtureSolutions, fullName as solutionsFullName } from "./solutions/seed";
 import { solutionsViews } from "./solutions/views";
@@ -249,6 +257,40 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp, input) => ({
       Locked__s: false,
       Active: input?.Active ?? true,
+      Created_Time: stamp,
+      Modified_Time: stamp,
+    }),
+  },
+  Services__s: {
+    ...servicesHooks,
+    afterDelete: parentDeleteHook("Services__s", servicesHooks.afterDelete),
+    transferMergedRecords: parentMergeHook("Services__s"),
+    metadata: servicesMetadata,
+    views: servicesViews,
+    displayNameField: "Service_Name",
+    fullName: servicesFullName,
+    generateSeed: generateFixtureServices,
+    managedFields: recordManaged,
+    searchFields: ["Service_Name", "Description"],
+    initialNextId: 421000000000000000n,
+    createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+  },
+  Appointments__s: {
+    ...appointmentsHooks,
+    afterDelete: parentDeleteHook("Appointments__s"),
+    transferMergedRecords: parentMergeHook("Appointments__s"),
+    metadata: appointmentsMetadata,
+    views: appointmentsViews,
+    displayNameField: "Appointment_Name",
+    fullName: appointmentsFullName,
+    generateSeed: generateFixtureAppointments,
+    managedFields: recordManaged,
+    searchFields: ["Appointment_Name", "Additional_Information"],
+    initialNextId: 431000000000000000n,
+    createDefaults: (stamp) => ({
+      Locked__s: false,
+      Rescheduled_Count: 0,
+      Reschedule_History: [],
       Created_Time: stamp,
       Modified_Time: stamp,
     }),
@@ -523,32 +565,51 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
 };
 
 /** Tags and comments are lists; tag support follows metadata, including modules added later. */
+function withTagSupport(module: string, bundle: FixtureModuleBundle): FixtureModuleBundle {
+  if (!bundle.metadata.fields.some((field) => field.apiName === "Tag")) return bundle;
+  return {
+    ...bundle,
+    metadata: {
+      ...bundle.metadata,
+      fields: bundle.metadata.fields.map((field) =>
+        field.apiName === "Tag" || field.apiName === "Comments"
+          ? { ...field, acceptsJsonArray: true }
+          : field,
+      ),
+    },
+    afterDelete(ids, ctx) {
+      bundle.afterDelete?.(ids, ctx);
+      removeRecordTags(ctx.moduleStore(module), ids);
+    },
+  };
+}
+
+/** The modules defined in code. Which modules an organization has is a question for its store. */
 export const fixtureModules: Readonly<Record<string, FixtureModuleBundle>> = Object.fromEntries(
-  Object.entries(moduleBundles).map(([module, bundle]) => {
-    if (!bundle.metadata.fields.some((field) => field.apiName === "Tag")) return [module, bundle];
-    return [
-      module,
-      {
-        ...bundle,
-        metadata: {
-          ...bundle.metadata,
-          fields: bundle.metadata.fields.map((field) =>
-            field.apiName === "Tag" || field.apiName === "Comments"
-              ? { ...field, acceptsJsonArray: true }
-              : field,
-          ),
-        },
-        afterDelete(
-          ids: readonly string[],
-          ctx: Parameters<NonNullable<FixtureModuleHooks["afterDelete"]>>[1],
-        ) {
-          bundle.afterDelete?.(ids, ctx);
-          removeRecordTags(ctx.moduleStore(module), ids);
-        },
-      },
-    ];
-  }),
+  Object.entries(moduleBundles).map(([module, bundle]) => [module, withTagSupport(module, bundle)]),
 );
+
+const madeBundles = new Map<string, FixtureModuleBundle>();
+/** One template for every made module (ADR 0025); nothing in it belongs to an organization. */
+export function madeBundle(module: string): FixtureModuleBundle {
+  const known = madeBundles.get(module);
+  if (known) return known;
+  const bundle = withTagSupport(module, {
+    afterDelete: parentDeleteHook(module),
+    transferMergedRecords: parentMergeHook(module),
+    metadata: madeMetadata(module),
+    views: madeViews(module),
+    displayNameField: MADE_NAME_FIELD,
+    generateSeed: () => [],
+    fullName: (fields) => String(fields[MADE_NAME_FIELD] ?? ""),
+    managedFields: recordManaged,
+    searchFields: [MADE_NAME_FIELD, "Email"],
+    initialNextId: 550_000_000_000_000_000n + BigInt(madeModuleNumber(module)) * 1_000_000_000_000n,
+    createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+  });
+  madeBundles.set(module, bundle);
+  return bundle;
+}
 
 export const supportedModules = Object.keys(fixtureModules).filter(
   (name) => !fixtureModules[name]?.childModule,

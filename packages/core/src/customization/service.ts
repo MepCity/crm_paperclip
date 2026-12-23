@@ -5,8 +5,10 @@ import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
+import type { ModuleNamePair } from "../records/made-modules";
 import { STAGE_FIELD_ID } from "../records/pipelines";
 import type { OrgContext } from "../tenancy/types";
+import { foldCase } from "../text";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
@@ -77,6 +79,8 @@ export class CustomizationService {
     private readonly enabled: boolean,
     private readonly now: () => Date = () => new Date(),
     private readonly access?: AccessLoader,
+    /** Refuses a name another module is shown with; without it only given names are compared. */
+    private readonly assertNamesFree?: (module: string, names: ModuleNamePair) => void,
   ) {
     this.context = { ...context };
     this.mayCustomize = context.role === "admin";
@@ -149,6 +153,36 @@ export class CustomizationService {
     }
   }
 
+  private assertTarget(module: string): void {
+    if (!this.metadata.organizationHas(this.context.orgId, module))
+      throw refusal("lookup", "The organization has no such module.", "lookupTarget");
+  }
+
+  private guardNames(
+    module: string,
+    labels: { singularLabel?: string | undefined; pluralLabel?: string | undefined },
+  ): void {
+    const { orgId } = this.context;
+    const current = this.metadata.moduleNames(orgId);
+    if (this.assertNamesFree) {
+      const own = this.metadata.readEffectiveSync(orgId, module);
+      this.assertNamesFree(module, {
+        singular: labels.singularLabel ?? own.singularLabel,
+        plural: labels.pluralLabel ?? own.pluralLabel,
+      });
+      return;
+    }
+    const same = (one: string | undefined, other: string | undefined) =>
+      one !== undefined && other !== undefined && foldCase(one) === foldCase(other);
+    for (const [other, names] of current)
+      if (
+        other !== module &&
+        (same(labels.singularLabel, names.singularLabel) ||
+          same(labels.pluralLabel, names.pluralLabel))
+      )
+        throw refusal("customization", `${other} has this name.`, "moduleNameTaken");
+  }
+
   async execute(
     module: string,
     input: unknown,
@@ -172,6 +206,7 @@ export class CustomizationService {
       throw refusal("customization", "The server keeps this field.", "fieldProtected");
     const stamp = { by: this.context.userId, at: this.now().toISOString() };
     const patch: CustomizationPatch = {};
+    let guard: (() => void) | undefined;
     const targetIds: string[] = [];
     const setLayout = (layout: LayoutDefinition) => {
       if (module === "Attachments" || layout.id !== current.layouts[0]?.id || !layout.isDefault)
@@ -187,6 +222,8 @@ export class CustomizationService {
     switch (command.type) {
       case "field.create": {
         const id = randomUUID();
+        const target = command.field.lookup?.module;
+        if (target) guard = () => this.assertTarget(target);
         patch.addFields = [{ ...command.field, id, lifecycle: "active" }];
         // A create can place the generated identity using the new API name only.
         if (patch.layouts)
@@ -217,20 +254,20 @@ export class CustomizationService {
         break;
       case "field.restore":
         patch.restoreFields = [command.fieldId];
+        guard = () => {
+          // The module the field pointed to may have been deleted in the meantime.
+          const target = this.metadata
+            .retiredFields(this.context.orgId, module)
+            .find((field) => field.id === command.fieldId)?.lookup?.module;
+          if (target) this.assertTarget(target);
+        };
         targetIds.push(command.fieldId);
         break;
       case "module.patch": {
         const { defaultLayoutId, ...labels } = command.properties;
         if (defaultLayoutId !== undefined && defaultLayoutId !== current.layouts[0]?.id)
           invalid("Unknown default layout.");
-        const taken = (name: string | undefined) => name?.toLocaleLowerCase("tr");
-        for (const [other, names] of this.metadata.moduleNames(this.context.orgId))
-          if (
-            other !== module &&
-            ((labels.singularLabel && taken(names.singularLabel) === taken(labels.singularLabel)) ||
-              (labels.pluralLabel && taken(names.pluralLabel) === taken(labels.pluralLabel)))
-          )
-            throw refusal("customization", `${other} has this name.`, "moduleNameTaken");
+        guard = () => this.guardNames(module, labels);
         patch.moduleProperties = labels;
         targetIds.push(module);
         break;
@@ -302,13 +339,14 @@ export class CustomizationService {
       }
     }
     // The adapter compares the revision again in the commit that publishes the patch.
+    const audit = {
+      actorId: this.context.userId,
+      operation: command.type,
+      targetIds,
+      timestamp: stamp.at,
+    };
     const next = await this.metadata
-      .applyPatch(this.context.orgId, module, current.revision, patch, {
-        actorId: this.context.userId,
-        operation: command.type,
-        targetIds,
-        timestamp: stamp.at,
-      })
+      .applyPatch(this.context.orgId, module, current.revision, patch, audit, guard)
       .catch((error: unknown) => {
         if (error instanceof CustomizationConflictError)
           throw new SchemaStaleError(this.metadata.revision(this.context.orgId, module));

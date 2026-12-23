@@ -20,6 +20,8 @@ describe("showing people by name", () => {
         actor: { id: "u1", name: "u1" },
         changes: [
           { dataType: "ownerlookup", old: "u1", new: "u2", oldDisplay: "u1", newDisplay: "u2" },
+          // The members of a service are a list of people.
+          { dataType: "ownerlookup", old: null, new: ["u1", "u2"], oldDisplay: null },
         ],
       } as never,
       new Map([
@@ -29,5 +31,6 @@ describe("showing people by name", () => {
     );
     expect(event.actor.name).toBe("Ada");
     expect(event.changes[0]).toMatchObject({ oldDisplay: "Ada", newDisplay: "Grace" });
+    expect(event.changes[1]).toMatchObject({ oldDisplay: null, newDisplay: "Ada, Grace" });
   });
 });
