@@ -6,7 +6,7 @@
     "list": "Listeler",
     "rules": "Kurallar",
     "home": "Ana sayfa",
-    "form": "Form",
+    "form": "Formlar",
     "print": "Yazdırma",
     "templates": "Şablonlar"
   },
@@ -53,7 +53,7 @@
     "orphaned": "Modülü veya düzeni artık yok.",
     "counts": "{parts} parça, {rules} kural",
     "device": "Cihaz",
-    "web": "Web",
+    "web": "Tarayıcı",
     "mobile": "Mobil"
   },
   "empty": {
@@ -199,7 +199,7 @@
   },
   "widths": {
     "full": "Tam genişlik",
-    "tablet": "Tablet",
+    "tablet": "Tablet genişliği",
     "split": "Bölünmüş görünüm"
   },
   "said": {
