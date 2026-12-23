@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const notFoundMock = vi.fn(() => {
@@ -53,6 +53,7 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
     for (const mod of ["Leads", "Contacts", "Accounts", "Deals"]) {
       const pageEl = await ModuleFieldsPage({
         params: Promise.resolve({ orgSlug: "test-org", module: mod }),
+        searchParams,
       });
       const { unmount } = render(pageEl);
       expect(screen.getByRole("heading", { name: mod })).toBeDefined();
@@ -62,10 +63,24 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
     }
   });
 
+  it("starts with the field a link names, and shows the others again", async () => {
+    render(
+      await ModuleFieldsPage({
+        params: Promise.resolve({ orgSlug: "test-org", module: "Deals" }),
+        searchParams: Promise.resolve({ field: "Account_Name" }),
+      }),
+    );
+    const search = screen.getByRole("searchbox", { name: "Search Fields or Data Types" });
+    expect(search).toHaveProperty("value", "Account Name");
+    expect(screen.queryByRole("cell", { name: "Amount" })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByRole("cell", { name: "Amount" })).toBeDefined();
+  });
+
   it("opens the fields and layout of every module with an editor", async () => {
     for (const mod of Object.values(SETTINGS_MODULES)) {
       const params = Promise.resolve({ orgSlug: "test-org", module: mod });
-      const fields = render(await ModuleFieldsPage({ params }));
+      const fields = render(await ModuleFieldsPage({ params, searchParams }));
       const button = screen.getByRole("button", { name: "Create and Edit Fields" });
       expect(button, mod).toHaveProperty("disabled", false);
       fields.unmount();
@@ -80,6 +95,7 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
       await expect(
         ModuleFieldsPage({
           params: Promise.resolve({ orgSlug: "test-org", module: mod }),
+          searchParams,
         }),
       ).rejects.toThrow("NEXT_NOT_FOUND");
       expect(notFoundMock).toHaveBeenCalled();
