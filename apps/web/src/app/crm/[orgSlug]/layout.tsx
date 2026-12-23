@@ -1,5 +1,10 @@
 import { listOrganizationsForUser } from "@crm/core";
-import { getAccessSnapshot, isCatalogueModule, toClientPermissions } from "@crm/core/access";
+import {
+  catalogueNameOf,
+  getAccessSnapshot,
+  isCatalogueModule,
+  toClientPermissions,
+} from "@crm/core/access";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -34,7 +39,7 @@ export default async function OrganizationLayout({
     snapshot,
     getModuleScreens()
       .map((screen) => screen.apiName)
-      .filter(isCatalogueModule),
+      .filter((name) => isCatalogueModule(catalogueNameOf(name))),
   );
   // Bind the invite action to the current org slug for client-side use in the chat panel.
   const boundInviteAction = createInvitationAction.bind(null, orgSlug);

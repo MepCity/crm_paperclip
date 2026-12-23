@@ -32,6 +32,11 @@ export function isCatalogueModule(value: string): value is ModuleApiName {
   return (MODULE_API_NAMES as readonly string[]).includes(value);
 }
 
+/** The record store and the screens call Meetings "Events"; the catalogue uses "Meetings". */
+export function catalogueNameOf(module: string): string {
+  return module === "Events" ? "Meetings" : module;
+}
+
 /**
  * Record-store modules outside the catalogue whose profile gate is their parent module's
  * (ADR 0017 §4.1). Any other non-catalogue module is denied to non-administrators.

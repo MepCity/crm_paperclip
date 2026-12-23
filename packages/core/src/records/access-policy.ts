@@ -1,4 +1,4 @@
-import { isCatalogueModule, profileModuleOf } from "../access/catalogue";
+import { catalogueNameOf, isCatalogueModule, profileModuleOf } from "../access/catalogue";
 import { can, fieldAccess, levelAllows, recordLevel } from "../access/evaluate";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
 import { errorText, ForbiddenError, NotFoundError } from "../errors";
@@ -67,15 +67,12 @@ export interface RecordAccessChecker {
   project<T extends { fields: Record<string, FieldValue> }>(module: string, record: T): T;
 }
 
-/** The record store calls Meetings "Events"; the catalogue and snapshot use "Meetings". */
-const catalogueName = (module: string) => (module === "Events" ? "Meetings" : module);
-
 /** Profile module-view gate of ADR 0017 §4.1 for a record-store module name (MEP-1516). */
 export function moduleViewAllowed(snapshot: AccessSnapshot, module: string): boolean {
   if (snapshot.profileKind === "administrator") return true;
   if (module === "Notes") return snapshot.permissions.features.notes.view === true;
   if (module === "Attachments") return snapshot.permissions.features.attachments.view === true;
-  const name = profileModuleOf(catalogueName(module));
+  const name = profileModuleOf(catalogueNameOf(module));
   return isCatalogueModule(name) && can(snapshot, name, "view");
 }
 
@@ -104,7 +101,7 @@ export function createRecordAccessChecker(
   const hiddenCache = new Map<string, ReadonlySet<string>>();
   const readOnlyCache = new Map<string, ReadonlySet<string>>();
   const collect = (rawModule: string, mode: "hidden" | "read_only") => {
-    const module = catalogueName(rawModule);
+    const module = catalogueNameOf(rawModule);
     const found = new Set<string>();
     for (const field of snapshot.fieldAccess?.get(module)?.keys() ?? [])
       if (fieldAccess(snapshot, module, field) === mode) found.add(field);
@@ -120,8 +117,8 @@ export function createRecordAccessChecker(
     const child = resolveChild?.(module, fields, level);
     if (child) return child;
     // Never a full grant for a module outside the catalogue (MEP-1516).
-    if (!isCatalogueModule(catalogueName(module))) return "none";
-    return recordLevel(snapshot, catalogueName(module), ownerOf(fields));
+    if (!isCatalogueModule(catalogueNameOf(module))) return "none";
+    return recordLevel(snapshot, catalogueNameOf(module), ownerOf(fields));
   };
   const checker: RecordAccessChecker = {
     level,
@@ -139,13 +136,13 @@ export function createRecordAccessChecker(
         throw new NotFoundError(errorText("recordNotFound", "Record not found."));
       if (!levelAllows(have, operation)) throw new ForbiddenError(undefined, "permission_denied");
     },
-    can: (module, action) => can(snapshot, catalogueName(module), action),
+    can: (module, action) => can(snapshot, catalogueNameOf(module), action),
     canView: (module) => moduleViewAllowed(snapshot, module),
     admin: (name) => snapshot.profileKind === "administrator" || snapshot.permissions.admin[name],
     tool(name, module) {
       if (snapshot.profileKind === "administrator") return true;
       return (snapshot.permissions.tools[name] as readonly string[]).includes(
-        catalogueName(module),
+        catalogueNameOf(module),
       );
     },
     assertWrite(module, input, stored) {

@@ -155,6 +155,8 @@ export function AdvancedSearchCard({
                 <td className="w-8 px-2 py-2.5">
                   {definition ? (
                     <RowActionsMenu
+                      module={module}
+                      record={record}
                       label={t("recordUi.search.rowActions")}
                       recordHref={moduleRecordPath(orgSlug, tabName, record.id)}
                       className="flex size-6 items-center justify-center rounded text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-surface-hover hover:text-text"

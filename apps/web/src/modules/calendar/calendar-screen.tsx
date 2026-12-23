@@ -34,6 +34,7 @@ import { Popover } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useModulePermission } from "@/lib/access";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
@@ -130,6 +131,7 @@ export function CalendarScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const canImport = useModulePermission("Events", "create");
   async function exportCalendar() {
     setOptionsOpen(false);
     try {
@@ -598,16 +600,18 @@ export function CalendarScreen({
                 >
                   {t("modules.calendar.settings")}
                 </Button>
-                <Button
-                  variant="ghost"
-                  className="justify-start"
-                  onPress={() => {
-                    setOptionsOpen(false);
-                    setImportOpen(true);
-                  }}
-                >
-                  {t("modules.calendar.import")}
-                </Button>
+                {canImport && (
+                  <Button
+                    variant="ghost"
+                    className="justify-start"
+                    onPress={() => {
+                      setOptionsOpen(false);
+                      setImportOpen(true);
+                    }}
+                  >
+                    {t("modules.calendar.import")}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   className="justify-start"
