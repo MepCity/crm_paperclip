@@ -871,9 +871,9 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           isOpen
           onClose={() => setColumnsOpen(false)}
           moduleLabel={pluralLabel}
-          allFields={metadata.fields.filter(
-            (field) => field.views.view && field.apiName !== linkField,
-          )}
+          allFields={metadata.fields
+            .filter((field) => field.views.view && field.apiName !== linkField)
+            .map((field) => adapter.adaptField(module, field))}
           selectedColumns={otherCols.map((column) => column.key)}
           onSave={setColumnNames}
         />

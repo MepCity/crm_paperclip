@@ -1280,7 +1280,11 @@ function ModuleListScreenLoaded({
           isOpen
           onClose={() => setColumnsOpen(false)}
           moduleLabel={pluralLabel}
-          allFields={moduleQuery.data.fields.filter((field) => field.views.view)}
+          allFields={adaptedFields.flatMap((field) =>
+            field.views.view
+              ? [field.apiName === config.linkField ? { ...field, label: linkFieldLabel } : field]
+              : [],
+          )}
           selectedColumns={columns.map((field) => field.apiName)}
           onSave={(names) => setSavedColumns(names.join(","))}
         />

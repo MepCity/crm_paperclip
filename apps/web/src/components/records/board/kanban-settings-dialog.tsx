@@ -107,11 +107,15 @@ function SettingsContent({
       setPending(false);
     }
   }
-  const available = fieldOptions.filter(
-    (field) =>
-      !input.fields.includes(field.apiName) &&
-      foldCase(adapter.getNamedLabel(field.label, field.custom)).includes(foldCase(search.trim())),
-  );
+  const shownLabel = (field: (typeof fieldOptions)[number]) =>
+    adapter.getNamedLabel(field.label, field.custom);
+  const available = fieldOptions
+    .filter(
+      (field) =>
+        !input.fields.includes(field.apiName) &&
+        foldCase(shownLabel(field)).includes(foldCase(search.trim())),
+    )
+    .sort((a, b) => shownLabel(a).localeCompare(shownLabel(b), adapter.language));
   const selected = input.fields.flatMap((apiName) => {
     const field = fieldOptions.find((option) => option.apiName === apiName);
     return field ? [field] : [];
