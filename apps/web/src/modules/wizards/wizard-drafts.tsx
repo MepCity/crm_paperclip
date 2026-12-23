@@ -92,7 +92,9 @@ export function WizardDrafts({
                 {t(draft.recordId ? "wizards.drafts.edit" : "wizards.drafts.create")}
               </TableCell>
               <TableCell>{draft.wizardName}</TableCell>
-              <TableCell>{draft.screenName ?? "—"}</TableCell>
+              <TableCell>
+                {draft.screenName ? display.getLayoutSectionLabel(module, draft.screenName) : "—"}
+              </TableCell>
               <TableCell>{formatDateTime(draft.updatedAt, format)}</TableCell>
               <TableCell>
                 <Button

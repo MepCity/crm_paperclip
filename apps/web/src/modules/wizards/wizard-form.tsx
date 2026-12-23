@@ -85,7 +85,12 @@ export function WizardProgress({
   onOpen: (screenId: string) => void;
 }) {
   const t = useUiTranslations();
-  const segments = use.wizard ? wizardSegments(use.wizard.definition) : [];
+  const display = useMetadataDisplayAdapter();
+  // Steps named after a built-in section are translated like the section itself.
+  const segments = (use.wizard ? wizardSegments(use.wizard.definition) : []).map((segment) => ({
+    ...segment,
+    title: display.getLayoutSectionLabel("", segment.title),
+  }));
   const active = segments.findIndex(({ screens }) => screens.includes(form.screen.id));
   if (segments.length < 2) return null;
   return (
@@ -243,7 +248,7 @@ export function WizardSummary({
   const display = useMetadataDisplayAdapter();
   const way = form.wayOf(button);
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-6">
       <h2 className="font-semibold text-lg text-text">{t("wizards.use.summary")}</h2>
       {form.path.slice(0, form.index + 1).map((screen) =>
         screen.sections

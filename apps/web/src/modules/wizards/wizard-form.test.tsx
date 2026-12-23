@@ -257,5 +257,5 @@ test("asks before another form throws entries away", async () => {
     target: { value: "standard" },
   });
   expect(visited).toHaveLength(1);
-  expect(await screen.findByRole("dialog")).toBeDefined();
+  expect(await screen.findByRole("alertdialog")).toBeDefined();
 });
