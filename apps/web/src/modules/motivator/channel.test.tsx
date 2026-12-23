@@ -69,7 +69,7 @@ describe("the screen of a channel", () => {
     show(<ChannelScreen orgSlug="acme" initial={channel([number, board])} />, "tr");
     expect(shown()).toBe("Kazanılan");
     expect(screen.getByText("önceki döneme göre")).toBeDefined();
-    expect(screen.getByText("-%25", { exact: false })).toBeDefined();
+    expect(screen.getByText("-25%")).toBeDefined();
     await pass(9);
     expect(shown()).toBe("Kazanılan");
     await pass(1);

@@ -70,6 +70,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/** Both areas stay mounted, so each has a button of its own. */
+const saveButton = (area: string, name: string) =>
+  within(screen.getByRole("tabpanel", { name: area })).getByRole("button", { name });
+
 describe("settings", () => {
   it("explains itself while off and turns on for the usual modules", async () => {
     show(NO_COMPLIANCE);
@@ -93,7 +97,7 @@ describe("settings", () => {
       "sensitive",
     ]);
     expect(screen.getByText("1 of 30 fields marked")).toBeDefined();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(saveButton("Personal Data", "Save"));
     expect(actions.saveSettings.mock.calls[0]?.[1]).toMatchObject({
       fields: { Leads: { Phone: "sensitive" } },
       limits: { export: "sensitive", api: "none" },
@@ -110,7 +114,7 @@ describe("settings", () => {
     show();
     await userEvent.click(screen.getByRole("tab", { name: "Onay Formu" }));
     await userEvent.clear(screen.getByRole("textbox", { name: /işlenme amacı/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await userEvent.click(saveButton("Kişisel Veriler", "Kaydet"));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Türkçe, Verilerin işlenme amacı: Boş bırakılamaz.",
     );

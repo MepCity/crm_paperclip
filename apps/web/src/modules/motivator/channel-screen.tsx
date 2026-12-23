@@ -261,20 +261,20 @@ export function ChannelScreen({ orgSlug, initial }: { orgSlug: string; initial: 
         <div className="flex flex-wrap items-center gap-3">
           {count > 1 && (
             <>
-              <Button variant="secondary" size="compact" onPress={() => step(-1)}>
+              <Button variant="secondary" size="record" onPress={() => step(-1)}>
                 {t("motivator.channel.previous")}
               </Button>
-              <Button variant="secondary" size="compact" onPress={() => setPaused(!paused)}>
+              <Button variant="secondary" size="record" onPress={() => setPaused(!paused)}>
                 {t(paused ? "motivator.channel.play" : "motivator.channel.pause")}
               </Button>
-              <Button variant="secondary" size="compact" onPress={() => step(1)}>
+              <Button variant="secondary" size="record" onPress={() => step(1)}>
                 {t("motivator.channel.next")}
               </Button>
             </>
           )}
           <Button
             variant="secondary"
-            size="compact"
+            size="record"
             onPress={() =>
               void (
                 document.fullscreenElement
