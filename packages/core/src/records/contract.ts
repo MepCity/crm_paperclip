@@ -6,7 +6,13 @@ import type {
   BookingSlot,
   BookingTimesQuery,
 } from "./booking";
-import type { LineChange, LineSuggestion } from "./cpq/model";
+import type {
+  GuidedAnswer,
+  GuidedFlow,
+  GuidedProduct,
+  LineChange,
+  LineSuggestion,
+} from "./cpq/model";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { FieldDependency } from "./field-dependencies";
 import type { UploadFormat } from "./files";
@@ -28,6 +34,9 @@ export type ModuleApiName = string;
 export type RecordId = string;
 
 /** A document that is still being filled in; its lines are complete ones only. */
+/** What a form needs of a guided flow. */
+export type OfferedFlow = Pick<GuidedFlow, "id" | "name" | "description" | "questions">;
+
 export interface LinesDraft {
   /** The stored document that is being changed. */
   id?: RecordId | undefined;
@@ -631,6 +640,14 @@ export interface RecordService {
   /** The active price books a line of this product may use, with its list price. */
   priceBooksOf?(productId: RecordId): Promise<ProductPriceBooks>;
   /** The product lines as saving the document would store them, without storing anything. */
+  /** The switched-on guided flows for the lines of a module. */
+  guidedFlows?(module: ModuleApiName): Promise<readonly OfferedFlow[]>;
+  /** The products that fit the answers given so far. */
+  guidedProducts?(
+    module: ModuleApiName,
+    flowId: string,
+    answers: readonly GuidedAnswer[],
+  ): Promise<{ products: readonly GuidedProduct[]; total: number }>;
   previewLines?(module: ModuleApiName, draft: LinesDraft): Promise<LinesPreview>;
   /** Taxes of the organisation; every member reads them, `admin.manageCurrencies` changes them. */
   listTaxes?(): Promise<readonly TaxDefinition[]>;

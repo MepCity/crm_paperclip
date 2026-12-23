@@ -25,6 +25,9 @@ import {
   type CpqKind,
   type CpqRule,
   documentCriteriaFields,
+  type GuidedFlowInput,
+  guidedFields,
+  guidedFlowSchema,
   lineCriteriaFields,
   type PriceRuleInput,
   type ProductQuantity,
@@ -62,6 +65,12 @@ const TEXTS = {
   cpqLimits: "The smallest number of units cannot be above the largest.",
   cpqNoAction: "Choose at least one thing the rule does.",
   cpqCompanions: "Choose at most 50 products.",
+  cpqQuestions: "Add between 1 and 10 questions.",
+  cpqQuestionTitle: "Enter a title of at most 100 characters.",
+  cpqQuestionText: "Enter a question of at most 250 characters.",
+  cpqInputs: "Choose at least one field for every question and at most 18 for all of them.",
+  cpqInputField: "Choose a field that can be asked about.",
+  cpqInputTwice: "Ask about every field only once in a question.",
   cpqFixed: "The module and the type of a rule cannot be changed.",
   cpqLimit: "An organization can have at most 500 rules of a kind.",
   cpqMissing: "This rule no longer exists.",
@@ -92,24 +101,34 @@ function schemaProblems(issues: readonly z.core.$ZodIssue[]): Problems {
           ? "cpqName"
           : last === "description"
             ? "cpqDescription"
-            : last === "products"
-              ? "cpqProducts"
-              : last === "required" || last === "suggested" || last === "excluded"
-                ? "cpqCompanions"
-                : last === "ranges"
-                  ? "cpqRanges"
-                  : last === "value"
-                    ? path.includes("quantity")
-                      ? "cpqQuantity"
-                      : "cpqValue"
-                    : last === "multiplier" ||
-                        last === "Quantity" ||
-                        last === "min" ||
-                        last === "max"
-                      ? "cpqQuantity"
-                      : last === "from" || last === "to"
-                        ? "cpqRangeWhole"
-                        : "invalidChange";
+            : last === "questions"
+              ? "cpqQuestions"
+              : last === "title"
+                ? "cpqQuestionTitle"
+                : last === "text"
+                  ? "cpqQuestionText"
+                  : last === "inputs"
+                    ? "cpqInputs"
+                    : path.at(-3) === "inputs"
+                      ? "cpqInputField"
+                      : last === "products"
+                        ? "cpqProducts"
+                        : last === "required" || last === "suggested" || last === "excluded"
+                          ? "cpqCompanions"
+                          : last === "ranges"
+                            ? "cpqRanges"
+                            : last === "value"
+                              ? path.includes("quantity")
+                                ? "cpqQuantity"
+                                : "cpqValue"
+                              : last === "multiplier" ||
+                                  last === "Quantity" ||
+                                  last === "min" ||
+                                  last === "max"
+                                ? "cpqQuantity"
+                                : last === "from" || last === "to"
+                                  ? "cpqRangeWhole"
+                                  : "invalidChange";
     problems[(at >= 0 ? path.slice(0, at + 1) : path).join(".") || "rule"] = [text(key)];
   }
   return problems;
@@ -121,6 +140,8 @@ interface Known {
   line: ReadonlyMap<string, FieldDefinition>;
   product: (id: string) => boolean;
   productName: (id: string) => string;
+  /** The fields a question may ask about. */
+  guided: (module: "Products" | "Vendors") => ReadonlySet<string>;
   /** The switched-on product rules of the same module, without the checked one. */
   productRules: () => readonly ProductRule[];
 }
@@ -270,10 +291,28 @@ function checkProductRule(rule: ProductRuleInput, known: Known): Problems {
   return problems;
 }
 
+function checkGuidedFlow({ questions }: GuidedFlowInput, known: Known): Problems {
+  const { problems, add } = checker();
+  const all = questions.reduce((sum, { inputs }) => sum + inputs.length, 0);
+  if (all > CPQ_LIMITS.inputs) add("questions", "cpqInputs");
+  questions.forEach(({ inputs }, index) => {
+    const seen = new Set<string>();
+    inputs.forEach(({ module, field }, at) => {
+      const path = `questions.${index}.inputs.${at}`;
+      if (!known.guided(module).has(field)) add(path, "cpqInputField");
+      if (seen.has(`${module}.${field}`)) add(path, "cpqInputTwice");
+      seen.add(`${module}.${field}`);
+    });
+  });
+  return problems;
+}
+
 /** Each kind of rule: how it is read, what it is checked for and who may change it. */
 const KINDS = {
   price: { schema: priceRuleSchema, check: checkPriceRule, feature: "priceRules" },
   product: { schema: productRuleSchema, check: checkProductRule, feature: "productRules" },
+  // A flow changes how a form is filled in, like its layout, so the same people make it (a guess).
+  guided: { schema: guidedFlowSchema, check: checkGuidedFlow, feature: null },
 } as const;
 type RuleOf<Kind extends CpqKind> = Extract<CpqRule, { kind: Kind }>;
 type InputOf<Kind extends CpqKind> = z.infer<(typeof KINDS)[Kind]["schema"]>;
@@ -293,7 +332,9 @@ export async function cpqPermitted(
   if (!load) return false;
   const { profileKind, permissions } = await load(context);
   if (profileKind === "administrator") return true;
-  const rights = permissions.features[KINDS[kind].feature];
+  const { feature } = KINDS[kind];
+  if (!feature) return permissions.admin.moduleCustomization;
+  const rights = permissions.features[feature];
   return rights.view && rights[action];
 }
 
@@ -357,6 +398,7 @@ export class CpqService<Kind extends CpqKind> {
       line: byName(lineCriteriaFields(fields("Products"))),
       product: (id) => products?.has(id) === true,
       productName: (id) => String(products?.get(id)?.fields.Product_Name ?? id),
+      guided: (name) => new Set(guidedFields(name, fields(name)).map(({ apiName }) => apiName)),
       productRules: () =>
         activeRules(store.cpqRules, "product", module).filter(({ id }) => id !== own),
     };
@@ -481,7 +523,10 @@ export class CpqService<Kind extends CpqKind> {
 const isProductRule = (rule: CpqRule): rule is ProductRule => rule.kind === "product";
 
 /** Its popup asks for these once; the design of the rule depends on them. */
-function sameTarget(before: CpqRule, next: PriceRuleInput | ProductRuleInput): boolean {
+function sameTarget(
+  before: CpqRule,
+  next: PriceRuleInput | ProductRuleInput | GuidedFlowInput,
+): boolean {
   return (
     before.kind !== "price" ||
     ("type" in next && before.type === next.type && before.field === next.field)

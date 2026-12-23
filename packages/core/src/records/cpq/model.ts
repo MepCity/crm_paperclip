@@ -7,7 +7,7 @@ import { isScorable } from "../scoring";
  * Rules around the product lines of documents (ADR 0026). Client-safe.
  *
  * A price rule sets the list price or the discount of a line; a product rule says which products
- * go together. Every rule belongs to the product lines of one module, and what a rule did is
+ * go together; a guided flow asks questions that lead to a product. Every rule belongs to the product lines of one module, and what a rule did is
  * written on the line it did it to.
  */
 export const CPQ_MODULES = ["Quotes", "Sales_Orders", "Purchase_Orders", "Invoices"] as const;
@@ -32,6 +32,11 @@ export const CPQ_LIMITS = {
   ranges: 50,
   /** Products one product rule requires, suggests or excludes. */
   companions: 50,
+  /** Of a guided flow, as in the reference. */
+  questions: 10,
+  inputs: 18,
+  title: 100,
+  question: 250,
 } as const;
 
 const id = z.string().min(1).max(64);
@@ -152,6 +157,95 @@ export const productRuleSchema = z.strictObject({
 export type ProductRuleInput = z.infer<typeof productRuleSchema>;
 export type RequiredProduct = ProductRuleInput["required"][number];
 
+/** Whose fields a question may ask about: the product itself and the vendor it names. */
+export const GUIDED_MODULES = ["Products", "Vendors"] as const;
+export type GuidedModule = (typeof GUIDED_MODULES)[number];
+export const guidedQuestionsSchema = z
+  .array(
+    z.strictObject({
+      title: z.string().trim().min(1).max(CPQ_LIMITS.title),
+      text: z.string().trim().min(1).max(CPQ_LIMITS.question),
+      inputs: z
+        .array(
+          z.strictObject({ module: z.enum(GUIDED_MODULES), field: z.string().min(1).max(200) }),
+        )
+        .min(1)
+        .max(CPQ_LIMITS.inputs),
+    }),
+  )
+  .min(1)
+  .max(CPQ_LIMITS.questions);
+export type GuidedQuestion = z.infer<typeof guidedQuestionsSchema>[number];
+export const guidedFlowSchema = z.strictObject({ ...target, questions: guidedQuestionsSchema });
+export type GuidedFlowInput = z.infer<typeof guidedFlowSchema>;
+
+/** How a question is answered; a field that cannot be asked about has none. */
+export function guidedInputKind(
+  field: FieldDefinition,
+): "options" | "range" | "flag" | "text" | null {
+  if (!isScorable(field)) return null;
+  switch (field.dataType) {
+    case "picklist":
+    case "multiselectpicklist":
+      return "options";
+    case "integer":
+    case "bigint":
+    case "double":
+    case "currency":
+      return "range";
+    case "boolean":
+      return "flag";
+    case "text":
+    case "textarea":
+    case "email":
+    case "phone":
+    case "website":
+    case "autonumber":
+      return "text";
+    default:
+      return null;
+  }
+}
+/** Only what is sold can be found, and nobody knows a record by its id. */
+export const guidedFields = (
+  module: GuidedModule,
+  fields: readonly FieldDefinition[],
+): FieldDefinition[] =>
+  fields.filter(
+    (field) =>
+      guidedInputKind(field) !== null &&
+      field.apiName !== "id" &&
+      !(module === "Products" && field.apiName === "Product_Active"),
+  );
+
+const amountOrNone = amount.nullable().optional();
+export const guidedAnswersSchema = z
+  .array(
+    z.strictObject({
+      /** Places of the question and of its input. */
+      question: z.number().int().min(0),
+      input: z.number().int().min(0),
+      options: z.array(z.string().max(500)).max(500).optional(),
+      from: amountOrNone,
+      to: amountOrNone,
+      flag: z.boolean().nullable().optional(),
+      text: z.string().max(500).optional(),
+    }),
+  )
+  .max(CPQ_LIMITS.inputs);
+export type GuidedAnswer = z.infer<typeof guidedAnswersSchema>[number];
+
+/** Products a guided flow shows at once. */
+export const PRODUCTS_SHOWN = 100;
+export interface GuidedProduct {
+  id: string;
+  name: string;
+  code: string | null;
+  unitPrice: number | null;
+  description: string | null;
+  taxes: readonly string[];
+}
+
 /** What every rule of the store has besides what was entered. */
 export interface Stored {
   id: string;
@@ -165,7 +259,8 @@ export interface Stored {
 }
 export type PriceRule = PriceRuleInput & Stored & { kind: "price" };
 export type ProductRule = ProductRuleInput & Stored & { kind: "product" };
-export type CpqRule = PriceRule | ProductRule;
+export type GuidedFlow = GuidedFlowInput & Stored & { kind: "guided" };
+export type CpqRule = PriceRule | ProductRule | GuidedFlow;
 export type CpqKind = CpqRule["kind"];
 
 /** A price rule as a line remembers it; the line keeps its price when the rule changes. */

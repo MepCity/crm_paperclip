@@ -85,6 +85,8 @@ import type {
   SortSpec,
 } from "../contract";
 import { isCalculated } from "../contract";
+import { activeRules as activeCpqRules } from "../cpq/apply";
+import { guidedProducts } from "../cpq/guided";
 import { isCpqModule, LINES_FIELD } from "../cpq/model";
 import type { Configured } from "../cpq/products";
 import {
@@ -653,6 +655,8 @@ export type FixtureRecordService = RecordService &
       | "conversionTargets"
       | "priceBooksOf"
       | "previewLines"
+      | "guidedFlows"
+      | "guidedProducts"
       | "listTaxes"
       | "saveTaxes"
       | "bookingSettings"
@@ -698,6 +702,8 @@ const FIXTURE_SERVICE_SHAPE = {
   conversionTargets: "call",
   priceBooksOf: "call",
   previewLines: "call",
+  guidedFlows: "call",
+  guidedProducts: "call",
   listTaxes: "call",
   saveTaxes: "call",
   bookingSettings: "call",
@@ -3465,6 +3471,16 @@ export function createFixtureRecordService(
       ),
     );
   };
+  /** Whoever fills in the lines of a document may ask what goes into them. */
+  const assertMayFillLines = async (module: string) => {
+    assertWebformCanRead();
+    assertModuleWritable(module);
+    if (!isCpqModule(module))
+      throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+    const acc = await accessFor();
+    if (acc && !acc.can(module, "create") && !acc.can(module, "edit"))
+      throw new ForbiddenError(undefined, "permission_denied");
+  };
   const service: FixtureRecordService = {
     atomically,
     convertLead,
@@ -3534,6 +3550,24 @@ export function createFixtureRecordService(
             ? []
             : (configured?.suggestions ?? []),
       };
+    },
+    async guidedFlows(module) {
+      await assertMayFillLines(module);
+      const flows = activeCpqRules(state.cpqRules, "guided", module);
+      return flows.map(({ id, name, description, questions }) =>
+        copy({ id, name, description, questions }),
+      );
+    },
+    async guidedProducts(module, flowId, answers) {
+      await assertMayFillLines(module);
+      const flow = activeCpqRules(state.cpqRules, "guided", module).find(({ id }) => id === flowId);
+      if (!flow) throw new NotFoundError(errorText("cpqMissing", "This rule no longer exists."));
+      return guidedProducts(
+        flow,
+        answers,
+        service,
+        async (name) => (await service.getModule(name)).fields,
+      );
     },
     async priceBooksOf(productId) {
       assertWebformCanRead();

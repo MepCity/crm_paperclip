@@ -12,6 +12,7 @@ import {
   lineCriteriaFields,
   PRODUCT_PREFIX,
   type PriceRule,
+  type ProductRule,
 } from "./model";
 import { type PriceOutcome, rulePrice } from "./pricing";
 
@@ -82,7 +83,7 @@ export function conditionsOf(
     return values;
   };
   return {
-    document(rule: CpqRule): boolean {
+    document(rule: PriceRule | ProductRule): boolean {
       let answer = known.get(rule.id);
       if (answer === undefined) {
         documentFields ??= byName(documentCriteriaFields(fields(module)));
@@ -118,7 +119,7 @@ export type Conditions = ReturnType<typeof conditionsOf>;
 
 /** Whether an edit touched something of the document that a rule asks about. */
 export function documentChanged(
-  rules: readonly CpqRule[],
+  rules: readonly (PriceRule | ProductRule)[],
   document: Fields,
   previous: Fields | undefined,
 ): boolean {

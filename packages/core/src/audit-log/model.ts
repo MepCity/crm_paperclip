@@ -31,6 +31,7 @@ export const AUDIT_AREAS = [
   "blueprints",
   "price_rules",
   "product_rules",
+  "guided_flows",
   "wizards",
   "cadences",
   "approval_processes",

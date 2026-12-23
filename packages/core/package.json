@@ -52,6 +52,7 @@
     "./records/scoring-service": "./src/records/fixture/scoring-service.ts",
     "./records/thresholds": "./src/records/thresholds.ts",
     "./records/cpq": "./src/records/cpq/model.ts",
+    "./records/cpq/guided": "./src/records/cpq/guided.ts",
     "./records/cpq/pricing": "./src/records/cpq/pricing.ts",
     "./records/cpq/service": "./src/records/cpq/service.ts",
     "./records/threshold-service": "./src/records/fixture/threshold-service.ts",
