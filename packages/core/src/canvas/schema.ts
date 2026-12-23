@@ -1,0 +1,236 @@
+import { z } from "zod";
+import { CANVAS_BLOCKS, CANVAS_ICONS, CANVAS_LIMITS } from "./model";
+
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+const colour = z.string().regex(/^#[0-9a-f]{6}$/i);
+/** Starts with a letter no built-in object property starts with, so an id is safe as a key. */
+export const PART_ID = /^p[a-z0-9]{1,15}$/;
+const id = z.string().regex(PART_ID);
+const reference = z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,99}$/);
+const four = (max: number) => z.tuple([int(0, max), int(0, max), int(0, max), int(0, max)]);
+
+export const styleSchema = z
+  .object({
+    fontSize: int(8, 72),
+    weight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700)]),
+    color: colour,
+    italic: z.boolean(),
+    underline: z.boolean(),
+    strike: z.boolean(),
+    letterCase: z.enum(["none", "upper", "lower"]),
+    align: z.enum(["left", "center", "right"]),
+    lineHeight: z.number().min(1).max(3),
+    background: colour,
+    gradient: z.object({ from: colour, to: colour, angle: int(0, 360) }).strict(),
+    border: z
+      .object({
+        width: int(1, 12),
+        line: z.enum(["solid", "dashed", "dotted"]),
+        color: colour,
+        side: z.enum(["all", "top", "right", "bottom", "left"]),
+      })
+      .strict(),
+    radius: int(0, 100),
+    shadow: z.enum(["none", "small", "medium", "large"]),
+    /** Top, right, bottom, left. */
+    padding: four(120),
+    margin: four(120),
+    width: z.object({ value: int(5, 2000), unit: z.enum(["%", "px"]) }).strict(),
+    minHeight: int(0, 2000),
+  })
+  .partial()
+  .strict();
+
+/** A text somebody typed; the two languages are optional and win over the plain one. */
+export const textSchema = z
+  .object({
+    text: z.string().max(CANVAS_LIMITS.text),
+    tr: z.string().max(CANVAS_LIMITS.text).optional(),
+    en: z.string().max(CANVAS_LIMITS.text).optional(),
+  })
+  .strict();
+
+const base = {
+  id,
+  /** For the administrator only; never sent to a viewer. */
+  name: z.string().trim().max(60).optional(),
+  style: styleSchema.optional(),
+  hidden: z.literal(true).optional(),
+};
+const children = z.array(id).max(CANVAS_LIMITS.parts);
+const gap = int(0, 80);
+const columns = int(1, 6);
+
+export const partSchemas = {
+  section: z
+    .object({
+      ...base,
+      type: z.literal("section"),
+      title: textSchema.optional(),
+      titleStyle: styleSchema.optional(),
+      collapsible: z.literal(true).optional(),
+      gap: gap.optional(),
+      children,
+    })
+    .strict(),
+  box: z
+    .object({
+      ...base,
+      type: z.literal("box"),
+      direction: z.enum(["row", "column"]),
+      gap,
+      align: z.enum(["start", "center", "end", "stretch"]),
+      justify: z.enum(["start", "center", "end", "between"]),
+      wrap: z.boolean(),
+      children,
+    })
+    .strict(),
+  grid: z.object({ ...base, type: z.literal("grid"), columns, gap, children }).strict(),
+  table: z.object({ ...base, type: z.literal("table"), columns, children }).strict(),
+  tabs: z.object({ ...base, type: z.literal("tabs"), children }).strict(),
+  tab: z.object({ ...base, type: z.literal("tab"), title: textSchema, children }).strict(),
+  column: z
+    .object({
+      ...base,
+      type: z.literal("column"),
+      title: textSchema.optional(),
+      titleStyle: styleSchema.optional(),
+      sticky: z.literal(true).optional(),
+      children,
+    })
+    .strict(),
+  field: z
+    .object({
+      ...base,
+      type: z.literal("field"),
+      field: reference,
+      label: z.enum(["left", "top", "right", "bottom", "none"]),
+      caption: textSchema.optional(),
+      icon: z.enum(CANVAS_ICONS).optional(),
+      labelStyle: styleSchema.optional(),
+      valueStyle: styleSchema.optional(),
+    })
+    .strict(),
+  text: z.object({ ...base, type: z.literal("text"), content: textSchema }).strict(),
+  icon: z
+    .object({ ...base, type: z.literal("icon"), icon: z.enum(CANVAS_ICONS), size: int(8, 96) })
+    .strict(),
+  image: z
+    .object({
+      ...base,
+      type: z.literal("image"),
+      image: z.enum(["record", "owner"]),
+      size: int(16, 240),
+      round: z.boolean(),
+    })
+    .strict(),
+  line: z
+    .object({
+      ...base,
+      type: z.literal("line"),
+      direction: z.enum(["horizontal", "vertical"]),
+      thickness: int(1, 12),
+    })
+    .strict(),
+  button: z
+    .object({
+      ...base,
+      type: z.literal("button"),
+      action: reference,
+      caption: textSchema.optional(),
+      look: z.enum(["primary", "secondary", "link"]),
+      icon: z.enum(CANVAS_ICONS).optional(),
+    })
+    .strict(),
+  related: z.object({ ...base, type: z.literal("related"), list: reference }).strict(),
+  block: z.object({ ...base, type: z.literal("block"), block: z.enum(CANVAS_BLOCKS) }).strict(),
+} as const;
+
+export const partSchema = z.discriminatedUnion("type", [
+  partSchemas.section,
+  partSchemas.box,
+  partSchemas.grid,
+  partSchemas.table,
+  partSchemas.tabs,
+  partSchemas.tab,
+  partSchemas.column,
+  partSchemas.field,
+  partSchemas.text,
+  partSchemas.icon,
+  partSchemas.image,
+  partSchemas.line,
+  partSchemas.button,
+  partSchemas.related,
+  partSchemas.block,
+]);
+
+/**
+ * Stands in an editor's copy where the person may not see the part, or what it showed is gone.
+ * The server puts the stored part back when the design is saved.
+ */
+export const sealedSchema = z
+  .object({ id, type: z.literal("sealed"), style: styleSchema.optional() })
+  .strict();
+
+const scalar = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]);
+const criteriaValue = z.union([
+  scalar,
+  z.array(scalar).max(200),
+  z.record(z.string().max(60), scalar),
+]);
+const leaf = z
+  .object({
+    field: reference,
+    comparator: z.string().regex(/^[a-z_]{1,40}$/),
+    value: criteriaValue,
+  })
+  .strict();
+const group = <T extends z.ZodType>(child: T) =>
+  z.object({ groupOperator: z.enum(["and", "or"]), group: z.array(child).min(1).max(25) }).strict();
+const criteriaSchema = z.union([leaf, group(z.union([leaf, group(leaf)]))]);
+
+const ruleId = id;
+export const ruleSchema = z
+  .object({
+    id: ruleId,
+    name: z.string().trim().min(1).max(80),
+    active: z.boolean(),
+    criteria: criteriaSchema,
+    targets: z.array(id).max(CANVAS_LIMITS.parts),
+    effect: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("show") }).strict(),
+      z.object({ kind: z.literal("hide") }).strict(),
+      z.object({ kind: z.literal("style"), style: styleSchema }).strict(),
+    ]),
+  })
+  .strict();
+export const sealedRuleSchema = z.object({ id: ruleId, sealed: z.literal(true) }).strict();
+
+export const pageSchema = z
+  .object({
+    style: styleSchema.optional(),
+    gap,
+    /** Widest the sheet gets in pixels; it always narrows with the window. */
+    maxWidth: int(240, 2400).nullable(),
+    /** Width of one tile of a tile list. */
+    tileWidth: int(160, 800).optional(),
+    /** While the pointer is over a row or tile of a list. */
+    hover: z.object({ background: colour, border: colour }).partial().strict().optional(),
+  })
+  .strict();
+
+const shape = <P extends z.ZodType, R extends z.ZodType>(part: P, rule: R) =>
+  z
+    .object({
+      version: z.literal(1),
+      page: pageSchema,
+      root: children,
+      nodes: z.record(id, part),
+      rules: z.array(rule).max(CANVAS_LIMITS.rules),
+    })
+    .strict();
+export const definitionSchema = shape(partSchema, ruleSchema);
+export const editorSchema = shape(
+  z.union([partSchema, sealedSchema]),
+  z.union([ruleSchema, sealedRuleSchema]),
+);

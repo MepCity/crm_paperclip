@@ -260,6 +260,20 @@
     "rollupLimit": "A module can have at most {max} rollup summaries.",
     "rollupMisfit": "The rollup summary \"{field}\" does not fit the related module.",
     "rollupCriteria": "Complete the conditions of the rollup summary \"{field}\".",
-    "usedByRollup": "Used by the rollup summary \"{field}\" of {module}."
+    "usedByRollup": "Used by the rollup summary \"{field}\" of {module}.",
+    "canvasNotFound": "This design does not exist any more.",
+    "canvasStale": "Somebody else saved this design in the meantime.",
+    "canvasName": "This module already has a design with this name.",
+    "canvasModule": "This module or layout does not exist.",
+    "canvasCount": "There can be at most {max} designs.",
+    "canvasAssignments": "Somebody else changed the assignment. Open it again.",
+    "canvasParts": "A design can have at most {max} parts.",
+    "canvasInvalid": "This is not a valid design.",
+    "canvasSize": "The design is too large.",
+    "canvasBroken": "The design is not complete: a part is missing.",
+    "canvasNesting": "A part lies where it cannot lie.",
+    "canvasDepth": "The parts are nested too deeply.",
+    "canvasField": "A field in the design does not exist.",
+    "canvasRule": "The condition of the rule \"{name}\" is not valid."
   }
 }
