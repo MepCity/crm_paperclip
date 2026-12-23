@@ -49,6 +49,7 @@ export const defaultMatch: Record<TransferModule, string> = {
   Invoices: "Subject",
   Vendors: "Vendor_Name",
   Price_Books: "Price_Book_Name",
+  Notes: "id",
 };
 const managed = new Set([
   "id",
@@ -69,10 +70,15 @@ export const importable = (field: FieldDefinition) =>
   writable(field) || (TIME_FIELDS.has(field.apiName) && field.dataType === "datetime");
 const activityModule = (module: TransferModule) => ["Tasks", "Events", "Calls"].includes(module);
 
-/** The CSV discriminator narrows What_Id; it is never stored as a record field. */
+/** The field whose target module `$se_module` names: what a note or an activity belongs to. */
+const parentField = (module: TransferModule) =>
+  module === "Notes" ? "Parent_Id" : activityModule(module) ? "What_Id" : undefined;
+
+/** The CSV discriminator narrows the parent field; it is never stored as a record field. */
 export function importMetadata(metadata: ModuleMetadata, module: TransferModule): ModuleMetadata {
-  const parent = metadata.fields.find((field) => field.apiName === "What_Id" && writable(field));
-  if (!activityModule(module) || !parent) return metadata;
+  const name = parentField(module);
+  const parent = metadata.fields.find((field) => field.apiName === name && writable(field));
+  if (!parent) return metadata;
   return {
     ...metadata,
     fields: [
@@ -203,7 +209,11 @@ export function nameFieldOf(metadata: ModuleMetadata) {
       (item) => item.apiName === `${metadata.singularLabel.replace(/\s/g, "")}_Name`,
     ) ??
     metadata.fields.find((item) => item.apiName === "Full_Name") ??
-    metadata.fields.find((item) => item.apiName === "Last_Name")
+    metadata.fields.find((item) => item.apiName === "Last_Name") ??
+    // Activities, cases and documents are named by their subject, solutions by their title.
+    metadata.fields.find((item) =>
+      ["Subject", "Event_Title", "Solution_Title"].includes(item.apiName),
+    )
   );
 }
 const isReference = (field: FieldDefinition) =>
@@ -585,9 +595,7 @@ export async function importRows(
         }
         try {
           const hint =
-            activityModule(upload.module) && field.apiName === "What_Id"
-              ? raw.$se_module
-              : undefined;
+            field.apiName === parentField(upload.module) ? raw.$se_module || undefined : undefined;
           const parent = values.What_Id;
           const parentId =
             activityModule(upload.module) &&
@@ -626,7 +634,8 @@ export async function importRows(
               value,
               records,
               actors,
-              activityModule(upload.module) && ["What_Id", "Who_Id"].includes(field.apiName),
+              field.apiName === parentField(upload.module) ||
+                (activityModule(upload.module) && field.apiName === "Who_Id"),
               hint,
               (option) => locale.optionLabels(upload.module, field, option),
               allDay && ["Start_DateTime", "End_DateTime"].includes(field.apiName)

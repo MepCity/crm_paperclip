@@ -1,5 +1,5 @@
-import type { TransferModule } from "@crm/core";
-import { IMPORT_MODULES } from "@crm/core/transfer/types";
+import { notesParentModules } from "@crm/core/records/note-parents";
+import { canImport } from "@crm/core/transfer/types";
 import { notFound } from "next/navigation";
 import {
   ImportPageTitle,
@@ -10,12 +10,17 @@ import { getUiTranslations } from "@/i18n/request";
 import { requireOrgContext } from "@/lib/session";
 import { requireModuleScreen } from "@/modules/module-route";
 
-type Props = { params: Promise<{ orgSlug: string; moduleTab: string }> };
+type Props = {
+  params: Promise<{ orgSlug: string; moduleTab: string }>;
+  searchParams: Promise<{ content?: string | string[] }>;
+};
 
-export async function generateMetadata({ params }: Props) {
+export async function generateMetadata({ params, searchParams }: Props) {
   const { moduleTab } = await params;
+  const { content } = await searchParams;
   const definition = requireModuleScreen(moduleTab);
   const t = await getUiTranslations();
+  if (content === "notes") return { title: t("records.transfer.importItem.Notes") };
   return {
     title: t("records.transfer.title", {
       module: t(`metadata.modules.${definition.apiName}.plural` as MessageKey),
@@ -23,15 +28,22 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 
-export default async function ModuleImportPage({ params }: Props) {
+export default async function ModuleImportPage({ params, searchParams }: Props) {
   const { orgSlug, moduleTab } = await params;
+  const { content } = await searchParams;
   const definition = requireModuleScreen(moduleTab);
-  if (!(IMPORT_MODULES as readonly string[]).includes(definition.apiName)) notFound();
+  const parent = definition.apiName;
+  if (!canImport(parent)) notFound();
+  const notes = content === "notes";
+  if (notes && !(notesParentModules as readonly string[]).includes(parent)) notFound();
   await requireOrgContext(orgSlug);
   return (
     <>
-      <ImportPageTitle module={definition.apiName as TransferModule} />
-      <ImportWizardScreen module={definition.apiName as TransferModule} />
+      <ImportPageTitle module={notes ? "Notes" : parent} />
+      <ImportWizardScreen
+        module={notes ? "Notes" : parent}
+        {...(notes ? { parentModule: parent } : {})}
+      />
     </>
   );
 }

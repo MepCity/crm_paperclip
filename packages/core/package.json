@@ -35,6 +35,7 @@
     "./records/tax": "./src/records/tax.ts",
     "./records/price-books": "./src/records/price-books.ts",
     "./records/campaigns": "./src/records/campaigns.ts",
+    "./records/note-parents": "./src/records/fixture/notes/metadata.ts",
     "./records/note-html": "./src/records/note-html.ts",
     "./records/activities": "./src/records/activities.ts",
     "./records/criteria": "./src/records/fixture/query.ts",

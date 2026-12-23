@@ -80,6 +80,61 @@ async function data(
 const modules = ["Leads", "Contacts", "Accounts", "Deals"] as const;
 const match = { Leads: "Email", Contacts: "Email", Accounts: "Account_Name", Deals: "Deal_Name" };
 
+describe("notes", () => {
+  it("adds notes to the records of the module they were opened from, by id or name", async () => {
+    const s = setup();
+    const vendor = await s.records.create("Vendors", { Vendor_Name: "Note vendor" });
+    const task = await s.records.create("Tasks", { Subject: "Note task" });
+    const defaults = [{ field: "$se_module", value: "Vendors" }];
+    const job = await s.run(
+      "Notes",
+      [
+        { Note_Title: "By id", Note_Content: "One", Parent_Id: vendor.id },
+        { Note_Title: "By name", Note_Content: "<script>x</script>Two", Parent_Id: "note VENDOR" },
+        { Note_Title: "Elsewhere", Note_Content: "Three", Parent_Id: "Note task" },
+        { Note_Title: "No parent", Note_Content: "Four", Parent_Id: "" },
+      ],
+      { defaults },
+    );
+    expect(job.counts).toMatchObject({ created: 2, errors: 2 });
+    expect(job.rows).toEqual([
+      { row: 4, outcome: "error", code: "not_found", field: "Parent_Id" },
+      { row: 5, outcome: "error", code: "required_missing", field: "Parent_Id" },
+    ]);
+    const list = async () => {
+      const view = (await s.records.listViews("Notes"))[0];
+      return (
+        await s.records.list("Notes", { viewId: view?.id ?? "", page: 1, perPage: 100 })
+      ).records.filter((note) => ["By id", "By name"].includes(String(note.fields.Note_Title)));
+    };
+    const notes = await list();
+    expect(notes.map((note) => note.fields.Parent_Id)).toMatchObject([
+      { module: "Vendors", id: vendor.id },
+      { module: "Vendors", id: vendor.id },
+    ]);
+    expect(notes.map((note) => note.fields.Note_Content).join()).not.toContain("script");
+
+    // The file may name the parent's module itself.
+    const named = await s.run("Notes", [
+      { Note_Content: "Five", Parent_Id: "Note task", $se_module: "Tasks" },
+    ]);
+    expect(named.counts.created).toBe(1);
+    expect((await s.records.get("Tasks", task.id)).id).toBe(task.id);
+
+    await s.service.undoImport(s.ctx, job.id);
+    expect(await list()).toEqual([]);
+  });
+
+  it("offers a sample file and refuses an export", async () => {
+    const s = setup();
+    const sample = await s.service.sampleCsv(s.ctx, "Notes");
+    expect(sample.body.split("\r\n")[0]).toBe("Note Title,Note Content,Parent ID");
+    await expect(
+      s.service.runExport(s.ctx, { module: "Notes", fields: "all" }),
+    ).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
 describe("transfer record-service integration", () => {
   for (const module of modules) {
     it(`${module}: Add, Update and Both preserve writes and undo only additions`, async () => {

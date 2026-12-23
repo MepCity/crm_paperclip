@@ -8,7 +8,7 @@ import type {
   TransferService,
 } from "@crm/core";
 import { AppError } from "@crm/core/errors";
-import { TRANSFER_MODULES } from "@crm/core/transfer/types";
+import { canImport } from "@crm/core/transfer/types";
 import { invalid, object } from "./codec";
 
 export { TRANSFER_MODULES } from "@crm/core/transfer/types";
@@ -45,8 +45,7 @@ export const transferPath = (template: string, params: Record<string, string> = 
 
 function moduleOf(input: TransferInput): TransferModule {
   const value = input.params.module;
-  const found = TRANSFER_MODULES.find((module) => module === value);
-  return found ?? invalid("module", "Choose a module.");
+  return value && canImport(value) ? value : invalid("module", "Choose a module.");
 }
 const idOf = (input: TransferInput, key: string) => input.params[key] || invalid(key);
 

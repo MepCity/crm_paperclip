@@ -307,7 +307,9 @@
     "favoriteViews": "Favoriler",
     "sharedWithMe": "Benimle Paylaşılanlar",
     "otherUsersViews": "Diğer Kullanıcıların Görünümleri",
-    "organizeDetails": "{module} Detaylarını Düzenle"
+    "organizeDetails": "{module} Detaylarını Düzenle",
+    "createFromImage": "Görüntüden Oluştur",
+    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor."
   },
   "calls": {
     "schedule": "Çağrı zamanla",
@@ -726,7 +728,8 @@
       "Sales_Orders": "Satış Siparişlerini İçe Aktar",
       "Purchase_Orders": "Satın Alma Siparişlerini İçe Aktar",
       "Vendors": "Tedarikçileri İçe Aktar",
-      "Price_Books": "Fiyat Listelerini İçe Aktar"
+      "Price_Books": "Fiyat Listelerini İçe Aktar",
+      "Notes": "Notları İçe Aktar"
     },
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",

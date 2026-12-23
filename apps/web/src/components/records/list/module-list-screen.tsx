@@ -16,6 +16,7 @@ import type {
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
+import { notesParentModules } from "@crm/core/records/note-parents";
 import { IMPORT_MODULES, TRANSFER_MODULES } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -84,6 +85,7 @@ import {
   moduleImportPath,
   moduleSubmissionsPath,
   moduleTagsPath,
+  notesImportPath,
   withSearchParams,
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
@@ -991,23 +993,44 @@ function ModuleListScreenLoaded({
   const filterTitle = isStandardFilterTitle
     ? t("records.filter.filterBy", { plural: pluralLabel })
     : config.filterTitle;
-  const createItems: readonly MenuAction[] | undefined = importEnabled && allow.import
-    ? [
-        {
-          id: "import",
-          label: Object.hasOwn(
-            english.records.transfer.importItem,
-            config.pluralLabel.replaceAll(" ", "_"),
-          )
-            ? t(
-                `records.transfer.importItem.${config.pluralLabel.replaceAll(" ", "_")}` as MessageKey,
-              )
-            : t("records.transfer.title", { module: config.pluralLabel }),
-          onAction: () => router.push(moduleImportPath(orgSlug, config.module)),
-        },
-        ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
-      ]
-    : config.inventory?.createItems;
+  const importItemKey = config.pluralLabel.replaceAll(" ", "_");
+  const mayImport = importEnabled && allow.import;
+  // The reference puts the image row first; it is missing on Leads.
+  const createItems: readonly MenuAction[] = [
+    ...(allow.create && config.module !== "Leads"
+      ? [
+          {
+            id: "create-from-image",
+            label: t("records.chrome.createFromImage"),
+            unavailableReason: t("records.chrome.createFromImageUnavailable"),
+            onAction: () => {},
+          },
+        ]
+      : []),
+    ...(mayImport
+      ? [
+          {
+            id: "import",
+            label: Object.hasOwn(english.records.transfer.importItem, importItemKey)
+              ? t(`records.transfer.importItem.${importItemKey}` as MessageKey)
+              : t("records.transfer.title", { module: pluralLabel }),
+            onAction: () => router.push(moduleImportPath(orgSlug, config.module)),
+          },
+        ]
+      : []),
+    ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
+    ...(mayImport &&
+    (permissions?.features.notes.create ?? true) &&
+    (notesParentModules as readonly string[]).includes(config.module)
+      ? [
+          {
+            id: "import-notes",
+            label: t("records.transfer.importItem.Notes"),
+            onAction: () => router.push(notesImportPath(orgSlug, config.module)),
+          },
+        ]
+      : []),
+  ];
   const isLeads = config.module === "Leads";
   const isPerson = isLeads || config.module === "Contacts";
   const isActivity = ["Tasks", "Events", "Calls"].includes(config.module);
