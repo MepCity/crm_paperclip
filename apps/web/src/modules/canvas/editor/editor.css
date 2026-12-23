@@ -531,11 +531,12 @@
   font-size: 24px;
   font-weight: 600;
 }
-.ce-gallery p {
+.ce-gallery > p,
+.ce-gallery > ul > li > p {
   margin: 0;
   color: var(--ce-muted);
 }
-.ce-gallery ul {
+.ce-gallery > ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 26px;
@@ -543,7 +544,7 @@
   padding: 0;
   list-style: none;
 }
-.ce-gallery li {
+.ce-gallery > ul > li {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -554,7 +555,7 @@
   font-size: 15px;
   font-weight: 600;
 }
-.ce-gallery li > p {
+.ce-gallery > ul > li > p {
   flex: 1;
   line-height: 1.45;
 }
@@ -569,6 +570,10 @@
 .ce-thumb > div {
   width: 1180px;
   zoom: 0.34;
+}
+.ce-thumb[data-list] > div {
+  width: 760px;
+  zoom: 0.53;
 }
 .ce-thumb[data-empty] > div {
   display: none;

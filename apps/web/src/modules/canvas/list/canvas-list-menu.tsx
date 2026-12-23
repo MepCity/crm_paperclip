@@ -49,9 +49,11 @@ export function CanvasListMenu({ className }: { className: string }) {
                   textValue={designName(t, design)}
                   onAction={() => choose(design.id)}
                 >
-                  <Icon aria-hidden className="mr-2 inline size-4 text-text-muted" />
-                  {designName(t, design)}
-                  {design.id === active?.id ? " ✓" : ""}
+                  <span className="flex items-center gap-2">
+                    <Icon aria-hidden className="size-4 shrink-0 text-text-muted" />
+                    <span className="max-w-64 truncate">{designName(t, design)}</span>
+                    {design.id === active?.id ? " ✓" : ""}
+                  </span>
                 </MenuItem>
               ))}
             </MenuGroup>

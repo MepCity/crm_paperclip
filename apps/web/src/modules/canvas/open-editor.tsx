@@ -220,7 +220,13 @@ function Thumb({
   const store = useMemo(() => fixedStore(definition), [definition]);
   const first = rows[0];
   return (
-    <div className="ce-thumb" inert aria-hidden data-empty={!definition.root.length || undefined}>
+    <div
+      className="ce-thumb"
+      inert
+      aria-hidden
+      data-list={listStyle ?? undefined}
+      data-empty={!definition.root.length || undefined}
+    >
       <div>
         {listStyle ? (
           <CanvasList
