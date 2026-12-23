@@ -29,10 +29,12 @@ await runCommand(async () => {
     });
     const rows = manifest.tables.reduce((sum, table) => sum + table.rows, 0);
     const bytes = [...contentsOf(manifest)].reduce((sum, [, file]) => sum + file.size, 0);
-    const { attachments, backups } = manifest.files;
+    const { attachments = [], backups = [], exports = [] } = manifest.files;
     console.log(`\nBackup:    ${folder}`);
     console.log(`Database:  ${rows} rows in ${manifest.tables.length} tables`);
-    console.log(`Files:     ${attachments.length} stored files, ${backups.length} archives`);
+    console.log(
+      `Files:     ${attachments.length} stored files, ${backups.length} archives, ${exports.length} exports`,
+    );
     console.log(`Size:      ${megabytes(bytes)}`);
     console.log("\nNot in the backup, keep these values in a safe place of their own:");
     for (const { name, kind, set, note } of manifest.settings)

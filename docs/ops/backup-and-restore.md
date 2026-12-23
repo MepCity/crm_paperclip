@@ -18,11 +18,12 @@ the records of one organization as CSV files (ADR 0033); nothing can be restored
 | `database/` | Every table of every organization as compressed text: records, recycle bin, history, users and password hashes, profiles, roles, sharing, custom fields and layouts, workflows and waiting jobs, templates, drafts, chats, feeds, portals, web forms, consents and erasures, Motivator, sealed secrets |
 | `files/attachments/` | Every uploaded file: attachments, Documents with all versions, files and images of fields, of templates and of drafts |
 | `files/backups/` | The archives of the Data Backup page that can still be downloaded |
+| `files/exports/` | The CSV files of the export history that can still be downloaded |
 | `manifest.json` | Row counts, checksums, migration level, rights and row level security as text, names of the settings |
 | `manifest.sha256` | Checksum of the manifest; written last |
 
-These two folders (`MEP_ATTACHMENTS_DIR`, `MEP_BACKUPS_DIR`) are the only places where the application
-keeps files outside the database.
+These three folders (`MEP_ATTACHMENTS_DIR`, `MEP_BACKUPS_DIR`, `MEP_EXPORTS_DIR`) are the only places
+where the application keeps files outside the database.
 
 **Not in it. Keep these yourself:**
 
@@ -35,8 +36,8 @@ keeps files outside the database.
   when they are missing; their passwords belong to the server.
 - **The application itself.** Note the commit that runs. A restore needs that version or a newer one.
 - **What the application only keeps in memory** and loses at every restart, with or without a
-  backup: e-mail messages and mailboxes (drafts, templates and signatures are stored), and the lists
-  of past imports and exports.
+  backup: e-mail messages and mailboxes (drafts, templates and signatures are stored), and files
+  uploaded for an import that was not started yet.
 - Uploads that were still under way.
 
 A backup holds customer data and password hashes and is **not encrypted**. Its folders have mode

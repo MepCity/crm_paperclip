@@ -1,8 +1,9 @@
-import { createTransferService, listMembers, type TransferService } from "@crm/core";
+import { createTransferService, listMembers, type TransferService, userNameMap } from "@crm/core";
 import { can, getAccessSnapshot } from "@crm/core/access";
 import { thresholdCalendar } from "@crm/core/automation";
 import { erasedAddresses } from "@crm/core/compliance";
 import { ForbiddenError } from "@crm/core/errors";
+import { createDiskExportFiles, createPostgresTransferStore } from "@crm/core/transfer/storage";
 import { assignOwner, getAutomationRules } from "@/lib/automation";
 import { loadUserFormat } from "@/lib/format-settings";
 import { DEFAULT_TIME_ZONE } from "@/lib/locale";
@@ -14,9 +15,15 @@ import type { TransferOperation } from "./wire/transfer";
 
 const globalForTransfer = globalThis as { __crmTransferService?: TransferService };
 
-/** One process-local service: import and export history lives in its memory. */
+/** The files of finished exports, next to the attachments. */
+export const exportFiles = createDiskExportFiles();
+
+/** One service per process: only files that wait for their import live in its memory. */
 export function getTransferService(): TransferService {
   globalForTransfer.__crmTransferService ??= createTransferService({
+    store: createPostgresTransferStore(),
+    files: exportFiles,
+    userNames: userNameMap,
     records: (ctx, way) =>
       getRecordService(ctx, {
         background: true,

@@ -27,7 +27,15 @@ export default function ExportDialogDemo() {
         onExport={async () => ({
           id: "e1",
           module: "Leads",
-          scope: "All Leads",
+          scope: {
+            kind: "view",
+            id: "all",
+            name: "All Leads",
+            systemDefined: true,
+            plural: "Leads",
+          },
+          request: { viewId: "all", fields: "all" },
+          file: "stored",
           createdBy: { id: "u1", name: "Demo" },
           createdAt: new Date().toISOString(),
           status: "completed",

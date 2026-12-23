@@ -9,7 +9,9 @@ import { createFixtureRecordService } from "../records/fixture";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
 import { parseCsv, serializeCsv } from "./csv";
-import { createTransferService, DEFAULT_TRANSFER_LIMITS } from "./service";
+import { createMemoryExportFiles } from "./export-file";
+import { createTransferService, DEFAULT_TRANSFER_LIMITS, TRANSFER_LEASE_MS } from "./service";
+import { createMemoryTransferStore, type TransferStore } from "./store";
 import type {
   ExportRequest,
   ImportSettings,
@@ -497,7 +499,11 @@ describe("CSV export", () => {
       ids: [record.id],
       fields: { include: ["Account_Name", "Description", "Annual_Revenue"] },
     });
-    expect(job).toMatchObject({ rowCount: 1, status: "completed", scope: "Selected records" });
+    expect(job).toMatchObject({
+      rowCount: 1,
+      status: "completed",
+      scope: { kind: "selected", count: 1 },
+    });
     expect(job.fileName).toMatch(/^Accounts_\d{4}-\d{2}-\d{2}\.csv$/);
     const downloaded = await s.service.downloadExport(s.ctx, job.id);
     const parsed = parseCsv(await csvBytes(downloaded.body), {
@@ -522,7 +528,7 @@ describe("CSV export", () => {
           fields: { include: ["Account_Name"] },
         })
       ).scope,
-    ).toBe("All Accounts");
+    ).toMatchObject({ kind: "view", name: "All Accounts", systemDefined: true });
   });
   it.each([
     "all",
@@ -971,7 +977,7 @@ describe.each(["Solutions", "Cases"] as const)("%s export and import", (module) 
       module,
       status: "completed",
       rowCount: 1,
-      scope: "Selected records",
+      scope: { kind: "selected", count: 1 },
     });
     const file = await s.service.downloadExport(s.ctx, job.id);
     const csv = parseCsv(await csvBytes(file.body), {
@@ -1350,6 +1356,163 @@ describe("source stage fidelity", () => {
         "Closed Lost to Competition",
       ].sort(),
     );
+  });
+});
+
+describe("history beyond the process", () => {
+  /** Two services on one store: the second one is the server after a restart. */
+  function restartable(change: Partial<TransferStore> = {}) {
+    let time = Date.parse("2026-12-01T08:00:00Z");
+    const kept = createMemoryTransferStore();
+    const shared = { files: createMemoryExportFiles(), now: () => new Date(time) };
+    const s = setup({ ...shared, store: { ...kept, ...change } });
+    const again = createTransferService({ ...s.deps, ...shared, store: kept });
+    return { ...s, kept, again, files: shared.files, pass: (ms: number) => (time += ms) };
+  }
+  const count = async (s: { records: RecordService }) =>
+    (await s.records.list("Contacts", { viewId: "all-contacts", page: 1, perPage: 100 })).records
+      .length;
+
+  it("undoes an import and downloads an export after a restart, with the same checks", async () => {
+    const s = restartable();
+    const before = await count(s);
+    const job = await s.run("Contacts", [{ Last_Name: "One" }, { Last_Name: "Two" }]);
+    const exported = await s.service.runExport(s.ctx, {
+      module: "Contacts",
+      ids: [],
+      fields: { include: ["Last_Name"] },
+    });
+    expect(await s.again.listImports(s.ctx)).toEqual([job]);
+    expect(await s.again.listExports(s.ctx)).toEqual([exported]);
+    const file = await s.again.downloadExport(s.ctx, exported.id);
+    expect(new TextDecoder().decode(await csvBytes(file.body))).toContain("Last Name");
+    s.authorize.mockRejectedValue(new ForbiddenError());
+    await expect(s.again.downloadExport(s.ctx, exported.id)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    await expect(s.again.undoImport(s.ctx, job.id)).rejects.toMatchObject({ code: "forbidden" });
+    s.authorize.mockResolvedValue(undefined);
+    expect(await s.again.undoImport(s.ctx, job.id)).toMatchObject({
+      status: "undone",
+      undoable: false,
+    });
+    expect(await count(s)).toBe(before);
+    await expect(s.service.undoImport(s.ctx, job.id)).rejects.toMatchObject({
+      code: "not_undoable",
+    });
+  });
+
+  it("shows an import whose server died before its records were stored as interrupted", async () => {
+    let release = () => {};
+    const s = restartable({
+      prepareImport: () => new Promise((_, reject) => (release = () => reject(new Error("gone")))),
+    });
+    const running = s.run("Contacts", [{ Last_Name: "One" }]);
+    running.catch(() => undefined);
+    await vi.waitFor(async () =>
+      expect(await s.again.listImports(s.ctx)).toMatchObject([{ status: "running" }]),
+    );
+    s.pass(TRANSFER_LEASE_MS);
+    expect(await s.again.listImports(s.ctx)).toMatchObject([
+      { status: "failed", code: "interrupted", undoable: false },
+    ]);
+    release();
+    await expect(running).rejects.toThrow("gone");
+  });
+
+  it("finds the result of an import whose server died after its records were stored", async () => {
+    const s = restartable({ completeImport: async () => {} });
+    const job = await s.run("Contacts", [{ Last_Name: "One" }]);
+    expect(await s.again.listImports(s.ctx)).toMatchObject([
+      { status: "running", undoable: false },
+    ]);
+    s.pass(TRANSFER_LEASE_MS);
+    expect(await s.again.listImports(s.ctx)).toEqual([job]);
+    expect((await s.again.undoImport(s.ctx, job.id)).status).toBe("undone");
+  });
+
+  it("keeps an undo possible when it breaks off", async () => {
+    const s = restartable();
+    const job = await s.run("Contacts", [{ Last_Name: "One" }]);
+    vi.spyOn(s.records, "delete").mockRejectedValueOnce(new Error("disk"));
+    await expect(s.service.undoImport(s.ctx, job.id)).rejects.toThrow("disk");
+    expect((await s.again.undoImport(s.ctx, job.id)).status).toBe("undone");
+  });
+
+  it("notes an export that broke off, and forgets one that was refused", async () => {
+    const s = restartable();
+    const { id } = await s.records.create("Contacts", { Last_Name: "One" });
+    const request = { module: "Contacts" as const, ids: [id], fields: "all" as const };
+    s.authorize.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ForbiddenError());
+    await expect(s.service.runExport(s.ctx, request)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await s.again.listExports(s.ctx)).toEqual([]);
+    const create = vi.spyOn(s.files, "create").mockRejectedValueOnce(new Error("disk full"));
+    await expect(s.service.runExport(s.ctx, request)).rejects.toThrow("disk full");
+    create.mockRestore();
+    expect(await s.again.listExports(s.ctx)).toMatchObject([
+      { status: "failed", code: "stopped", file: "none", request: { ids: [id], fields: "all" } },
+    ]);
+  });
+
+  it("keeps no file of an export during which records were deleted for good", async () => {
+    const s = restartable();
+    const service = createTransferService({
+      ...s.deps,
+      files: s.files,
+      store: {
+        ...s.kept,
+        completeExport: async (org, ...rest) => {
+          await s.again.eraseExportFiles(s.ctx, ["Contacts"]);
+          return s.kept.completeExport(org, ...rest);
+        },
+      },
+    });
+    const job = await service.runExport(s.ctx, { module: "Contacts", ids: [], fields: "all" });
+    expect(job).toMatchObject({ status: "failed", code: "erased", file: "none" });
+    expect(await s.files.list(s.ctx.orgId)).toEqual([]);
+  });
+
+  it("removes files with their history, unknown files, and says when one is missing", async () => {
+    const s = restartable();
+    const request = { module: "Contacts" as const, ids: [], fields: "all" as const };
+    const first = await s.service.runExport(s.ctx, request);
+    const second = await s.service.runExport(s.ctx, request);
+    const stray = await s.files.create(s.ctx.orgId, "stray");
+    await stray.finish();
+    await s.files.remove(s.ctx.orgId, [second.id]);
+    await s.again.clean(s.ctx);
+    expect(await s.files.list(s.ctx.orgId)).toEqual([first.id]);
+    expect((await s.again.listExports(s.ctx)).map(({ file }) => file)).toEqual([
+      "missing",
+      "stored",
+    ]);
+    await expect(s.again.downloadExport(s.ctx, second.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    s.pass(7 * 86_400_000);
+    await s.again.clean(s.ctx);
+    expect(await s.files.list(s.ctx.orgId)).toEqual([]);
+    expect(await s.again.listExports(s.ctx)).toEqual([]);
+  });
+
+  it("erases the files of a module whose records were deleted for good", async () => {
+    const s = restartable();
+    const contacts = await s.service.runExport(s.ctx, {
+      module: "Contacts",
+      ids: [],
+      fields: "all",
+    });
+    const accounts = await s.service.runExport(s.ctx, {
+      module: "Accounts",
+      ids: [],
+      fields: "all",
+    });
+    await s.again.eraseExportFiles(s.ctx, ["Contacts"]);
+    expect(await s.files.list(s.ctx.orgId)).toEqual([accounts.id]);
+    expect(await s.again.listExports(s.ctx)).toMatchObject([
+      { id: accounts.id, file: "stored" },
+      { id: contacts.id, file: "erased" },
+    ]);
   });
 });
 

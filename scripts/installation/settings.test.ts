@@ -48,8 +48,11 @@ it("finds the folders where the server keeps them", () => {
   expect(storageRoots({})).toEqual({
     attachments: path.join(web, ".data/attachments"),
     backups: path.join(web, ".data/backups"),
+    exports: path.join(web, ".data/exports"),
   });
   expect(storageRoots({ MEP_ATTACHMENTS_DIR: "/files/a" }).backups).toBe("/files/backups");
+  expect(storageRoots({ MEP_ATTACHMENTS_DIR: "/files/a" }).exports).toBe("/files/exports");
+  expect(storageRoots({ MEP_EXPORTS_DIR: "/other/x" }).exports).toBe("/other/x");
 });
 
 it("refuses an option it does not know instead of guessing", () => {

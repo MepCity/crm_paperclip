@@ -1,8 +1,9 @@
 import type { ExportJob, ImportJob, TransferModule } from "@crm/core";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { PageTitleContext } from "@/components/shell/page-title";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import {
   ExportHistoryScreen,
   ImportHistoryScreen,
@@ -31,6 +32,12 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 vi.mock("@/lib/api/client/provider", () => ({ useOrgSlug: () => "test-org" }));
+vi.mock("./export-launcher", () => ({
+  ExportLauncher: (props: { onOpenChange: unknown }) => {
+    const { onOpenChange: _change, ...shown } = props;
+    return <output data-testid="launcher">{JSON.stringify(shown)}</output>;
+  },
+}));
 vi.mock("@/lib/api/client/hooks", () => ({
   useTransferClient: () => ({
     exportDownloadUrl: (id: string) => `/exports/${id}`,
@@ -93,7 +100,9 @@ test.each(activityModules)("export history labels $module as $label", ({ module,
       id: "export-1",
       module,
       fileName: "activities.csv",
-      scope: "Selected records",
+      scope: { kind: "selected", count: 1 },
+      request: { ids: ["1"], fields: "all" },
+      file: "stored",
       createdBy: { id: "user-1", name: "Test User" },
       createdAt: "2026-10-14T10:00:00Z",
       status: "completed",
@@ -113,23 +122,101 @@ test.each(activityModules)(
   },
 );
 
-test("retry meeting export opens the Meetings screen", async () => {
+const failed = (over: Partial<ExportJob>): ExportJob => ({
+  id: "export-1",
+  module: "Events",
+  fileName: "meetings.csv",
+  scope: {
+    kind: "view",
+    id: "all-meetings",
+    name: "All Meetings",
+    systemDefined: true,
+    plural: "Meetings",
+  },
+  request: { viewId: "all-meetings", fields: { include: ["Event_Title"] } },
+  createdBy: { id: "user-1", name: "Test User" },
+  createdAt: "2026-10-14T10:00:00Z",
+  status: "failed",
+  rowCount: 0,
+  file: "none",
+  ...over,
+});
+const launched = () => JSON.parse(screen.getByTestId("launcher").textContent ?? "");
+
+test("retry opens the export dialog with the module, scope and fields of that export", async () => {
+  state.isError = false;
+  state.data = [failed({})];
+  render(<ExportHistoryScreen />);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  expect(launched()).toEqual({
+    module: "Events",
+    moduleLabel: "Meetings",
+    viewId: "all-meetings",
+    initialFields: { include: ["Event_Title"] },
+    open: true,
+  });
+  expect(state.push).not.toHaveBeenCalled();
+});
+
+test("retry of a selection exports the same records", async () => {
   state.isError = false;
   state.data = [
-    {
-      id: "export-1",
-      module: "Events",
-      fileName: "meetings.csv",
-      scope: "All Meetings",
-      createdBy: { id: "user-1", name: "Test User" },
-      createdAt: "2026-10-14T10:00:00Z",
-      status: "failed",
-      rowCount: 0,
-    },
+    failed({ scope: { kind: "selected", count: 2 }, request: { ids: ["1", "2"], fields: "all" } }),
   ];
   render(<ExportHistoryScreen />);
   await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
-  expect(state.push).toHaveBeenCalledWith("/crm/test-org/tab/Meetings/list");
+  expect(launched()).toMatchObject({ selectedIds: ["1", "2"], initialFields: "all" });
+});
+
+test.each([
+  ["tr", "Seçili kayıtlar (2)", "Tüm Toplantılar"],
+  ["en", "Selected records (2)", "All Meetings"],
+] as const)("the scope follows the %s interface language", (language, selection, view) => {
+  state.language = language;
+  state.isError = false;
+  state.data = [failed({ scope: { kind: "selected", count: 2 } }), failed({ id: "export-2" })];
+  render(<ExportHistoryScreen />);
+  expect(screen.getByRole("cell", { name: selection })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: view })).toBeTruthy();
+});
+
+test.each([
+  ["tr", "Dışa Veri Aktar", "Bir Dışa Aktarım başlat", "ihtiyacınız var", "İleri"],
+  ["en", "Export Data", "Start an Export", "data backup", "Next"],
+] as const)(
+  "an export starts from the page in %s",
+  async (language, heading, start, backup, next) => {
+    const user = userEvent.setup();
+    state.language = language;
+    state.isError = false;
+    state.data = [];
+    render(<ExportHistoryScreen />);
+    expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
+    expect(screen.getByRole("link", { name: backup }).getAttribute("href")).toBe(
+      "/crm/test-org/settings/data-backup",
+    );
+    await user.click(screen.getByRole("button", { name: start }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: next }));
+    expect(launched()).toMatchObject({ module: "Leads", open: true });
+  },
+);
+
+test("a viewer sees only the modules and links they may use", async () => {
+  state.isError = false;
+  state.data = [];
+  const none = {
+    modules: new Proxy({}, { get: () => ({ export: false }) }),
+    profile: {},
+    admin: {},
+  };
+  render(
+    <PermissionsProvider permissions={none as unknown as ClientPermissions}>
+      <ExportHistoryScreen />
+    </PermissionsProvider>,
+  );
+  expect(screen.queryByRole("button", { name: "Start an Export" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "data backup" })).toBeNull();
+  expect(screen.getByText(/you need a data backup/)).toBeTruthy();
 });
 
 test.each([

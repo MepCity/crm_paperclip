@@ -14,10 +14,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
-import { type ExportHistoryProps, reasonMessage, TRANSFER_MODULES } from "./types";
+import {
+  type ExportHistoryProps,
+  type ExportJob,
+  LOST_FILE_KEYS,
+  reasonMessage,
+  TRANSFER_MODULES,
+} from "./types";
+
+const STATUS_VARIANT = { running: "neutral", completed: "success", failed: "danger" } as const;
+const STATUS_KEYS = {
+  running: "records.transfer.statusRunning",
+  completed: "records.transfer.statusCompleted",
+  failed: "records.transfer.statusFailed",
+} as const satisfies Record<ExportJob["status"], MessageKey>;
 
 export function ExportHistory({
   jobs,
@@ -25,6 +39,8 @@ export function ExportHistory({
   downloadHref,
   onRetry,
   moduleLabel,
+  scopeLabel,
+  canExport = () => true,
 }: ExportHistoryProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
@@ -64,28 +80,32 @@ export function ExportHistory({
           {shown.map((j) => (
             <TableRow key={j.id}>
               <TableCell>{moduleLabel(j.module)}</TableCell>
-              <TableCell>{j.scope}</TableCell>
+              <TableCell>{scopeLabel(j)}</TableCell>
               <TableCell>{j.createdBy.name}</TableCell>
               <TableCell>{formatDateTime(j.createdAt, orgFormat)}</TableCell>
               <TableCell>{j.rowCount}</TableCell>
               <TableCell>
-                <Badge variant={j.status === "completed" ? "success" : "danger"}>
-                  {j.status === "completed"
-                    ? t("records.transfer.statusCompleted")
-                    : t("records.transfer.statusFailed")}
-                </Badge>
+                <Badge variant={STATUS_VARIANT[j.status]}>{t(STATUS_KEYS[j.status])}</Badge>
                 {j.status === "failed" ? (
                   <span className="ml-2 text-text-muted">{reasonMessage(j.code, t)}</span>
                 ) : null}
               </TableCell>
               <TableCell>
-                {j.status === "completed" ? (
+                {j.status === "completed" && j.file !== "stored" && j.file !== "none" ? (
+                  <span className="mr-2 text-text-muted">{t(LOST_FILE_KEYS[j.file])}</span>
+                ) : null}
+                {j.status === "running" || !canExport(j.module) ? null : j.status === "completed" &&
+                  j.file === "stored" ? (
                   <a href={downloadHref(j)} download={j.fileName} className="text-link underline">
                     {t("records.transfer.download")}
                   </a>
                 ) : (
                   <Button variant="secondary" size="record" onPress={() => onRetry(j)}>
-                    {t("records.transfer.retry")}
+                    {t(
+                      j.status === "failed"
+                        ? "records.transfer.retry"
+                        : "records.transfer.exportAgain",
+                    )}
                   </Button>
                 )}
               </TableCell>

@@ -12,6 +12,8 @@ export type {
 
 export interface ImportHistoryProps {
   importHref?: (module: TransferModule) => string;
+  /** Modules the viewer may import into; the others are not listed. */
+  canImport?(module: TransferModule): boolean;
   jobs: ImportJob[];
   loading?: boolean;
   onUndo(job: ImportJob): Promise<void>;
@@ -19,6 +21,10 @@ export interface ImportHistoryProps {
   moduleLabel(m: TransferModule): string;
 }
 export interface ExportHistoryProps {
+  /** Modules the viewer may export; the actions of other lines are not offered. */
+  canExport?(m: TransferModule): boolean;
+  /** The scope in the words of the interface language. */
+  scopeLabel(job: ExportJob): string;
   jobs: ExportJob[];
   loading?: boolean;
   downloadHref(job: ExportJob): string;
@@ -26,9 +32,17 @@ export interface ExportHistoryProps {
   moduleLabel(m: TransferModule): string;
 }
 
+/** Why a finished export has no file any more. */
+export const LOST_FILE_KEYS = {
+  dropped: "records.transfer.fileDropped",
+  missing: "records.transfer.fileMissing",
+  erased: "records.transfer.fileErased",
+} as const satisfies Partial<Record<ExportJob["file"], MessageKey>>;
+
 export { TRANSFER_MODULES } from "@crm/core/transfer/types";
 
 export const IMPORT_STATUS_KEYS = {
+  running: "records.transfer.statusRunning",
   completed: "records.transfer.statusCompleted",
   completed_with_warnings: "records.transfer.statusCompletedWithWarnings",
   completed_with_errors: "records.transfer.statusCompletedWithErrors",

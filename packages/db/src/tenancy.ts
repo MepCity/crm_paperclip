@@ -316,6 +316,12 @@ export const dataAdminTableContracts: readonly TableContract[] = [
   { name: "admin_tool_deletions", privileges: ["SELECT", "INSERT"] },
 ];
 
+/** Imports and exports of the last seven days (ADR 0020). */
+export const transferTableContracts: readonly TableContract[] = [
+  { name: "transfer_imports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "transfer_exports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Personal data, consents and the requests of the people concerned (ADR 0042). */
 export const complianceTableContracts: readonly TableContract[] = [
   "compliance_settings",
@@ -413,6 +419,7 @@ export async function assertRuntimeCatalog(
     ...wizardTableContracts,
     ...translationTableContracts,
     ...dataAdminTableContracts,
+    ...transferTableContracts,
     ...complianceTableContracts,
     ...motivatorTableContracts,
     ...securityTableContracts,

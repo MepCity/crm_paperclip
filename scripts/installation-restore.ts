@@ -39,8 +39,11 @@ await runCommand(async () => {
     console.log(
       `  ${manifest.migrations.length} migrations, rights and row level security the same`,
     );
-    console.log(`  ${manifest.files.attachments.length} stored files, checksums the same`);
-    console.log(`  ${manifest.files.backups.length} Data Backup archives, checksums the same`);
+    console.log(`  ${manifest.files.attachments?.length ?? 0} stored files, checksums the same`);
+    console.log(
+      `  ${manifest.files.backups?.length ?? 0} Data Backup archives, checksums the same`,
+    );
+    console.log(`  ${manifest.files.exports?.length ?? 0} exported files, checksums the same`);
     if (setAside.length) console.log(`Former data, delete it yourself: ${setAside.join(", ")}`);
     if (lostKeys.length)
       console.error(`Warning: secrets sealed with ${lostKeys.join(", ")} cannot be opened.`);

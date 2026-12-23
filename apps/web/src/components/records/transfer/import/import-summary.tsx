@@ -24,6 +24,7 @@ import {
 import { codeMessage, type ImportJob } from "./types";
 
 const TITLES = {
+  running: "records.transfer.importing",
   completed: "records.transfer.titleCompleted",
   completed_with_warnings: "records.transfer.titleCompletedWithWarnings",
   completed_with_errors: "records.transfer.titleCompletedWithErrors",
