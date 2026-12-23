@@ -18,6 +18,7 @@ import type { RollupFormat } from "../rollup";
 import type { RecordWriteEvent } from "../write-observer";
 import { createFixtureRecordService } from "./index";
 import { loadedStore } from "./open-store";
+import { PipelineService } from "./pipeline-service";
 import { ScoringService } from "./scoring-service";
 import { ThresholdService } from "./threshold-service";
 
@@ -137,6 +138,27 @@ describe("scores beside formulas and rollups", () => {
     expect(await shown()).toMatchObject({ Heat: 20, Hot: 1, Warmth: 21 });
   });
 
+  it("follows a new probability of the stage", async () => {
+    const { ctx, records, scoring } = setup();
+    await scoring.save(rule("Deals", when("Probability", "greater_than", 50)));
+    const account = await records.create("Accounts", { Account_Name: "A" });
+    const { id } = await records.create("Deals", {
+      ...{ Deal_Name: "D", Stage: "Qualification", Closing_Date: "2026-12-31" },
+      Account_Name: { module: "Accounts", id: account.id },
+    } as never);
+    const score = async () => (await records.get("Deals", id)).fields.Score;
+    expect(await score()).toBe(0);
+    const pipelines = new PipelineService(ctx);
+    const { revision, stages } = await pipelines.read();
+    await pipelines.saveStages(
+      revision,
+      stages.map(({ deals: _, ...stage }) =>
+        stage.value === "Qualification" ? { ...stage, probability: 80 } : stage,
+      ),
+    );
+    expect(await score()).toBe(20);
+  });
+
   it("refuses rules on values that change without the record", async () => {
     const { ctx, scoring, thresholds } = setup();
     await scoring.save(rule("Accounts", when("Account_Name", "is_not_empty", null)));
@@ -164,6 +186,55 @@ describe("scores beside formulas and rollups", () => {
         "backlog.criteria": [expect.stringContaining("cannot be used here")],
       },
     });
+  });
+});
+
+describe("conditions on the fiscal year", () => {
+  it("follow the year of the organization in rollups", async () => {
+    const ctx = {
+      ...testOrg("admin"),
+      fiscalYear: { kind: "standard", startMonth: 4, yearName: "start" } as const,
+    };
+    const records = testRecords(ctx, { now: () => new Date("2026-12-23T09:00:00.000Z") });
+    const criteria = {
+      ...{ field: "Due", comparator: "equal" },
+      value: { token: "PERIOD", name: "CURRENT_FY" },
+    };
+    await addTestFields(ctx, "Contacts", [
+      { ...fieldBase, apiName: "Due", label: "Due", dataType: "date" },
+    ]);
+    await addTestFields(ctx, "Accounts", [
+      rollup("Dues", "integer", { function: "count", criteria } as never),
+    ]);
+    const account = await records.create("Accounts", { Account_Name: "A" });
+    // Inside the fiscal year that ends in March, and inside the calendar year only.
+    for (const Due of ["2027-02-01", "2026-02-01", "2026-03-01"])
+      await records.create("Contacts", {
+        ...{ Last_Name: "K", Due, Account_Name: { module: "Accounts", id: account.id } },
+      } as never);
+    expect((await records.get("Accounts", account.id)).fields.Dues).toBe(1);
+  });
+});
+
+describe("a record that is only planned", () => {
+  it("has its defaults, numbers, formulas and scores, and is not stored", async () => {
+    const { ctx, records, scoring } = setup();
+    await scoring.save(rule("Leads", when("Company", "contains", "Steel")));
+    await addTestFields(ctx, "Leads", [
+      { ...fieldBase, apiName: "Size", label: "Size", dataType: "integer", defaultValue: 9 },
+      {
+        ...{ ...fieldBase, apiName: "No", label: "No", dataType: "autonumber", readOnly: true },
+        autoNumber: { prefix: "L-", start: 1, suffix: "" },
+      },
+      formula("Double", "${Size} * 2"),
+    ]);
+    const before = [...(loadedStore(ctx.orgId)?.modules.get("Leads")?.records.keys() ?? [])];
+    const planned = { Size: 9, No: "L-1", Double: 18, Score: 20 };
+    expect((await records.preview("Leads", lead())).fields).toMatchObject(planned);
+    expect([...(loadedStore(ctx.orgId)?.modules.get("Leads")?.records.keys() ?? [])]).toEqual(
+      before,
+    );
+    expect((await records.create("Leads", lead())).fields).toMatchObject(planned);
   });
 });
 

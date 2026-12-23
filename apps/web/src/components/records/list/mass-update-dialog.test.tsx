@@ -426,4 +426,46 @@ describe("MassUpdateDialog", () => {
       expect(screen.getByRole("alert").textContent).toContain("Network failed.");
     });
   });
+
+  it("offers only values of a dependent field that fit every chosen record", async () => {
+    const records = createFixtureRecordService(ctx);
+    const service = createClientRecordService(records, {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    });
+    const user = userEvent.setup();
+    const [first, second, third] = (leadSource.picklist ?? [])
+      .map(({ storedValue }) => storedValue)
+      .filter((value) => value !== "-None-") as [string, string, string];
+    render(
+      <MassUpdateDialog
+        isOpen
+        onOpenChange={() => {}}
+        module="Leads"
+        recordIds={["a", "b"]}
+        fields={fields}
+        records={[{ fields: { Rating: "Hot" } }, { fields: { Rating: "Cold" } }]}
+        dependencies={[
+          {
+            parent: "Rating",
+            child: "Lead_Source",
+            values: { Hot: [first, second], Cold: [second, third] },
+          },
+        ]}
+        onSuccess={() => {}}
+      />,
+      { wrapper: wrapper(service) },
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })),
+    );
+    await user.click(screen.getByRole("button", { name: "Field" }));
+    await user.click(await screen.findByRole("option", { name: leadSource.label }));
+    await user.click(screen.getByRole("button", { name: leadSource.label }));
+    const offered = (await screen.findAllByRole("option")).map(({ textContent }) => textContent);
+    const label = (value: string) =>
+      leadSource.picklist?.find(({ storedValue }) => storedValue === value)?.displayValue;
+    expect(offered).toContain(label(second));
+    expect(offered).not.toContain(label(first));
+    expect(offered).not.toContain(label(third));
+  });
 });
