@@ -30,7 +30,8 @@ export default defineConfig({
     command:
       process.env.MEP_E2E_DEV_LOGIN === "1"
         ? `PORT=${port} tsx ../../scripts/dev.ts`
-        : `next start --hostname 127.0.0.1 --port ${port}`,
+        : // The API client does not retry a request sent on a connection the server just closed as idle.
+          `next start --hostname 127.0.0.1 --port ${port} --keepAliveTimeout 120000`,
     url: `http://127.0.0.1:${port}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
