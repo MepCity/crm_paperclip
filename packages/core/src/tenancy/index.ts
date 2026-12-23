@@ -24,6 +24,7 @@ import {
   ValidationError,
 } from "../errors";
 import { isValidTimeZone } from "../format";
+import { assertEntry } from "../security/entry";
 import { insertOrganization } from "./create-organization";
 import { personalFormatOf } from "./personal-settings";
 import type {
@@ -169,8 +170,11 @@ export async function listOrganizationsForUser(
 export async function requireOrgContext(headers: Headers, orgSlug: string): Promise<OrgContext> {
   const user = await requireUser(headers);
   if (!slugInput.safeParse(orgSlug).success) throw missingOrg();
-  const ctx = await contextOf(eq(schema.organizations.slug, orgSlug), user.id);
-  if (!ctx) throw missingOrg();
+  const found = await findContext(eq(schema.organizations.slug, orgSlug), user.id);
+  if (!found) throw missingOrg();
+  const { ctx, secured } = found;
+  if (secured)
+    await assertEntry({ id: ctx.orgId, accessVersion: ctx.accessVersion ?? 0 }, user, headers);
   return ctx;
 }
 
@@ -179,10 +183,13 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
  * later. Null once they are no longer a member.
  */
 export async function memberContext(orgId: string, userId: string): Promise<OrgContext | null> {
-  return contextOf(eq(schema.organizations.id, orgId), userId);
+  return (await findContext(eq(schema.organizations.id, orgId), userId))?.ctx ?? null;
 }
 
-async function contextOf(organization: SQL, userId: string): Promise<OrgContext | null> {
+async function findContext(
+  organization: SQL,
+  userId: string,
+): Promise<{ ctx: OrgContext; secured: boolean } | null> {
   const [row] = await getDb()
     .select({
       org: schema.organizations,
@@ -202,7 +209,7 @@ async function contextOf(organization: SQL, userId: string): Promise<OrgContext 
     )
     .where(and(organization, eq(schema.memberships.userId, userId)));
   if (!row) return null;
-  return {
+  const ctx: OrgContext = {
     orgId: row.org.id,
     orgSlug: row.org.slug,
     orgName: row.org.name,
@@ -214,6 +221,7 @@ async function contextOf(organization: SQL, userId: string): Promise<OrgContext 
     orgTimeZone: row.org.timeZone,
     format: personalFormatOf(row),
   };
+  return { ctx, secured: row.org.securityRules };
 }
 
 const timeZoneInput = z.object({

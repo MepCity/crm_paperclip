@@ -1,6 +1,7 @@
 /** Settings an entry can be about; the page shows them as "entities" next to the modules. */
 export const AUDIT_AREAS = [
   "users",
+  "security_policies",
   "profiles",
   "roles",
   "groups",
@@ -61,6 +62,9 @@ export const AUDIT_ACTIONS = [
   "attachment_deleted",
   "password_link_created",
   "password_reset",
+  "second_factor_enabled",
+  "second_factor_disabled",
+  "second_factor_removed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -98,7 +102,9 @@ export interface HistoryPage<T> {
   next: string | null;
 }
 
-export type LoginOutcome = "success" | "failed";
+/** `blocked`: the password was right, but the organization is closed to that address. */
+export const LOGIN_OUTCOMES = ["success", "failed", "blocked"] as const;
+export type LoginOutcome = (typeof LOGIN_OUTCOMES)[number];
 export interface LoginEntry {
   id: string;
   occurredAt: string;
