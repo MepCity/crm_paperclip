@@ -13,6 +13,7 @@ import {
   revokeInvitation,
 } from "@crm/core";
 import { isAppError } from "@crm/core/errors";
+import { removeSecondFactor } from "@crm/core/security";
 import { revalidatePath } from "next/cache";
 import type { InvitationActionState } from "@/components/members/invitation-state";
 import type { ResetLinkState } from "@/components/members/reset-password-button";
@@ -156,4 +157,20 @@ export async function createPasswordResetLinkAction(
     if (state.status !== "error") throw new Error("Expected an error state");
     return { status: "error", message: state.message };
   }
+}
+
+/** For somebody who lost the phone and the recovery codes; the service writes the audit entry. */
+export async function removeSecondFactorAction(
+  orgSlug: string,
+  userId: string,
+): Promise<ActionState> {
+  const org = await requireOrgContext(orgSlug);
+  try {
+    await requireActionPermission(org, { admin: "userManagement" });
+    await removeSecondFactor(org, { userId });
+  } catch (error) {
+    return await actionErrorState(error);
+  }
+  revalidateMembers(orgSlug);
+  return { status: "success" };
 }

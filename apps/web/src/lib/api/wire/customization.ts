@@ -80,6 +80,20 @@ export const customizationOperations = {
   createFieldDependency: mutation("POST", mapDependency, ["fieldDependency.save"]),
   patchFieldDependency: mutation("PATCH", mapDependency, ["fieldDependency.save"]),
   deleteFieldDependency: mutation("DELETE", mapDependency, ["fieldDependency.delete"]),
+  fieldUses: {
+    method: "GET",
+    path: `${fields}/uses`,
+    async run({ customization }, input) {
+      const service = customization?.();
+      if (!service) throw new ForbiddenError();
+      await service.prepare();
+      const uses = await service.fieldUses(
+        input.query.module ?? invalid("module"),
+        input.query.id ?? invalid("id"),
+      );
+      return { status: 200, body: { uses } };
+    },
+  } satisfies Operation,
   createField: mutation("POST", fields, ["field.create"]),
   patchField: mutation("PATCH", fields, ["field.patch", "field.restore"]),
   retireField: mutation("DELETE", fields, ["field.retire"]),

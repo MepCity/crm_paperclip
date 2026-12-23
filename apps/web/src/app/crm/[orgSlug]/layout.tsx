@@ -9,8 +9,10 @@ import {
 } from "@crm/core/access";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import { idleLimit } from "@crm/core/security";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { IdleSignOut } from "@/components/shell/idle-sign-out";
 import { PermissionRefresh } from "@/components/shell/permission-refresh";
 import { ModuleNamesProvider } from "@/i18n/client-provider";
 import { renamedModules } from "@/i18n/module-names";
@@ -43,6 +45,7 @@ export default async function OrganizationLayout({
   const { orgSlug } = await params;
   const org = await requireOrgContext(orgSlug);
   const user = await requireUser(`/crm/${orgSlug}`);
+  const idleMinutes = await idleLimit(user.id);
   const organizations = await listOrganizationsForUser(user.id);
   const format = await loadUserFormat(org);
   // Loads the organization, and finishes what a crash left of a module being made or deleted.
@@ -98,6 +101,7 @@ export default async function OrganizationLayout({
   return (
     <PermissionsProvider permissions={permissions}>
       <PermissionRefresh />
+      {idleMinutes ? <IdleSignOut minutes={idleMinutes} /> : null}
       <FormatProvider format={format}>
         <ModuleNamesProvider names={names} translations={translations}>
           <MadeModulesProvider

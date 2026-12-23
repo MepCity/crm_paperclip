@@ -1,5 +1,5 @@
 import type { ProcessCondition } from "../approvals/types";
-import type { PicklistOption } from "../records/contract";
+import type { FieldValue, PicklistOption } from "../records/contract";
 import type { FieldDependency } from "../records/field-dependencies";
 
 export const WEBFORM_MODULES = ["Leads", "Contacts", "Cases"] as const;
@@ -154,6 +154,8 @@ export interface EligibleField {
   required: boolean;
   readOnly?: boolean;
   picklistOptions?: readonly PicklistOption[];
+  /** What a new record starts with. */
+  defaultValue?: FieldValue;
   /** The field whose value decides which of the options are offered. */
   dependsOn?: Pick<FieldDependency, "parent" | "values" | "ordered">;
 }

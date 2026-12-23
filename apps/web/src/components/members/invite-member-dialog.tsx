@@ -24,6 +24,8 @@ export type AccessChoice = { id: string; name: string };
 export type InviteAccessOptions = {
   profiles: readonly AccessChoice[];
   roles: readonly AccessChoice[];
+  /** Only administrators make administrators. */
+  mayGrantAdmin?: boolean;
 };
 
 export function InviteMemberDialog({
@@ -80,7 +82,9 @@ function InviteMemberForm({
       <Select
         name="role"
         label={t("access.common.role")}
-        items={MEMBER_ROLES}
+        items={MEMBER_ROLES.filter(
+          ({ id }) => id !== "admin" || accessOptions?.mayGrantAdmin !== false,
+        )}
         defaultSelectedKey="member"
         isRequired
       >
