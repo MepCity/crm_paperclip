@@ -9,6 +9,8 @@ export interface MimeAttachment {
   filename: string;
   contentType: string;
   content: Uint8Array;
+  /** Shown inside the message, where the HTML names it `cid:<contentId>`. */
+  contentId?: string;
 }
 
 export interface ComposeMimeInput {
@@ -172,7 +174,9 @@ export function composeMime(input: ComposeMimeInput): string {
     throw new Error("at least one recipient is required");
   }
   const boundaryFn = input.generateBoundary ?? defaultBoundary;
-  const attachments = input.attachments ?? [];
+  const inline =
+    input.html === undefined ? [] : (input.attachments ?? []).filter((file) => file.contentId);
+  const attachments = (input.attachments ?? []).filter((file) => !inline.includes(file));
   const messageId =
     input.messageId ?? `<${randomBytes(12).toString("hex")}@${input.from.address.split("@")[1]}>`;
   assertNoLineBreak(messageId, "messageId");
@@ -200,14 +204,39 @@ export function composeMime(input: ComposeMimeInput): string {
 
   const text = input.text ?? (input.html === undefined ? "" : undefined);
   let body: { headers: string[]; content: string };
+  const filePart = (file: MimeAttachment): string => {
+    if (!TOKEN_RE.test(file.contentType)) throw new Error("invalid attachment contentType");
+    const shown = inline.includes(file);
+    if (shown && !/^[A-Za-z0-9.@_-]{1,200}$/.test(file.contentId ?? "")) {
+      throw new Error("invalid contentId");
+    }
+    return [
+      `Content-Type: ${file.contentType}`,
+      ...(shown ? [`Content-ID: <${file.contentId}>`] : []),
+      `Content-Disposition: ${shown ? "inline" : "attachment"}; ${filenameParams(file.filename)}`,
+      "Content-Transfer-Encoding: base64",
+      "",
+      base64Lines(file.content),
+    ].join(CRLF);
+  };
+  const htmlPart = (html: string): string => {
+    const part = textPart("text/html", html);
+    if (inline.length === 0) return part;
+    const b = boundaryFn();
+    return [
+      `Content-Type: multipart/related; type="text/html"; boundary="${b}"`,
+      "",
+      multipart(b, [part, ...inline.map(filePart)]),
+    ].join(CRLF);
+  };
   const bodyPart = (): string => {
     if (text !== undefined && input.html === undefined) return textPart("text/plain", text);
-    if (text === undefined && input.html !== undefined) return textPart("text/html", input.html);
+    if (text === undefined && input.html !== undefined) return htmlPart(input.html);
     const b = boundaryFn();
     return [
       `Content-Type: multipart/alternative; boundary="${b}"`,
       "",
-      multipart(b, [textPart("text/plain", text ?? ""), textPart("text/html", input.html ?? "")]),
+      multipart(b, [textPart("text/plain", text ?? ""), htmlPart(input.html ?? "")]),
     ].join(CRLF);
   };
 
@@ -217,19 +246,7 @@ export function composeMime(input: ComposeMimeInput): string {
     body = { headers: part.slice(0, split).split(CRLF), content: part.slice(split + 4) };
   } else {
     const b = boundaryFn();
-    const parts = [
-      bodyPart(),
-      ...attachments.map((att) => {
-        if (!TOKEN_RE.test(att.contentType)) throw new Error("invalid attachment contentType");
-        return [
-          `Content-Type: ${att.contentType}`,
-          `Content-Disposition: attachment; ${filenameParams(att.filename)}`,
-          "Content-Transfer-Encoding: base64",
-          "",
-          base64Lines(att.content),
-        ].join(CRLF);
-      }),
-    ];
+    const parts = [bodyPart(), ...attachments.map(filePart)];
     body = {
       headers: [`Content-Type: multipart/mixed; boundary="${b}"`],
       content: multipart(b, parts),

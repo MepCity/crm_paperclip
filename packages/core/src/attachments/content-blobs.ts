@@ -31,6 +31,9 @@ const unreferenced = sql`not exists (
   ) and not exists (
     select 1 from mail_draft_attachments a
     where a.organization_id = b.organization_id and a.blob_id = b.id
+  ) and not exists (
+    select 1 from email_template_files f
+    where f.organization_id = b.organization_id and f.blob_id = b.id
   )`;
 
 /** Removes the bytes first and the row last, so an interruption leaves the row for a retry. */

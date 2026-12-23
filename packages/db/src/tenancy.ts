@@ -115,6 +115,7 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "email_templates", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "email_template_shares", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "email_template_favorites", privileges: ["SELECT", "INSERT", "DELETE"] },
+  { name: "email_template_files", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "mail_drafts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];

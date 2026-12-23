@@ -18,5 +18,11 @@ export {
 export { createInMemoryMailRepository } from "./repository";
 export { createMailService, type MailServiceOptions, normalizeMailAddress } from "./service";
 export * from "./sync";
+export {
+  TEMPLATE_ATTACHMENTS_MAX,
+  TEMPLATE_ATTACHMENTS_MAX_BYTES,
+  TEMPLATE_IMAGE_MAX_BYTES,
+  type TemplateFile,
+} from "./template-files";
 export * from "./templates";
 export * from "./types";

@@ -1,9 +1,25 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+import type { BlobStore } from "../attachments/blob-store";
+import {
+  openContentBlob,
+  releaseContentBlobs,
+  storeContentBlob,
+} from "../attachments/content-blobs";
+import { FilePolicyError, resolveAllowedType } from "../attachments/file-policy";
 import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
-import { sanitizeNoteHtml } from "../records/note-html";
 import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import { sanitizeEmailHtml } from "./email-html";
+import {
+  dropAbandonedFiles,
+  linkFiles,
+  readableFiles,
+  TEMPLATE_ATTACHMENTS_MAX_BYTES,
+  TEMPLATE_IMAGE_MAX_BYTES,
+  type TemplateFile,
+  type TemplateFileRow,
+} from "./template-files";
 
 /** Modules whose records can be the source of merge fields. */
 export const EMAIL_TEMPLATE_MODULES = [
@@ -39,6 +55,7 @@ export interface EmailTemplate {
 
 export interface EmailTemplateContent extends EmailTemplate {
   bodyHtml: string;
+  attachments: TemplateFile[];
 }
 
 export interface EmailTemplateFolder {
@@ -76,6 +93,8 @@ const templateSchema = z.object({
   bodyHtml: emailBodySchema.default(""),
   status: z.enum(["draft", "active"]).default("active"),
   folderId: z.uuid().nullable().default(null),
+  /** Files of this template, new uploads, or files of another template (they are copied). */
+  attachmentIds: z.array(z.uuid()).max(100).default([]),
 });
 const sharingSchema = z.object({
   visibility: z.enum(["private", "shared", "public"]),
@@ -110,7 +129,11 @@ interface Row {
  * person may change templates at all is the caller's check (`manageTemplates` of the profile).
  */
 export class EmailTemplateStore {
-  constructor(private readonly ctx: OrgContext) {}
+  /** `blobs` is needed to upload and read files; without it unused bytes wait for the sweep. */
+  constructor(
+    private readonly ctx: OrgContext,
+    private readonly blobs?: BlobStore,
+  ) {}
 
   private visible(): SQL {
     const { orgId, userId } = this.ctx;
@@ -174,23 +197,39 @@ export class EmailTemplateStore {
   }
 
   async get(id: string): Promise<EmailTemplateContent> {
-    const row = await withOrg(this.ctx, (tx) => this.find(tx, id));
-    return { ...this.present(row, await userNameMap(this.ctx)), bodyHtml: row.body_html };
+    const { row, files } = await withOrg(this.ctx, async (tx) => ({
+      row: await this.find(tx, id),
+      files: await this.filesOf(tx, id),
+    }));
+    return {
+      ...this.present(row, await userNameMap(this.ctx)),
+      bodyHtml: row.body_html,
+      attachments: files
+        .filter((file) => !file.inline)
+        .map((file) => ({ id: file.id, name: file.name, size: Number(file.byte_size) })),
+    };
   }
 
   async create(input: unknown): Promise<EmailTemplateContent> {
     const value = parseInput(templateSchema, input);
     const { orgId, userId } = this.ctx;
+    const body = sanitizeEmailHtml(value.bodyHtml);
     const id = await withOrg(this.ctx, async (tx) => {
       await this.assertFolder(tx, value.folderId);
       const result = await tx.execute(sql`
         insert into email_templates (organization_id, module, name, subject, body_html, status,
           visibility, folder_id, created_by, modified_by)
         values (${orgId}, ${value.module}, ${value.name}, ${value.subject},
-          ${sanitizeNoteHtml(value.bodyHtml)}, ${value.status}, 'private', ${value.folderId},
+          ${body}, ${value.status}, 'private', ${value.folderId},
           ${userId}, ${userId})
         returning id`);
-      return (result.rows[0] as { id: string }).id;
+      const { id } = result.rows[0] as { id: string };
+      const linked = await linkFiles(tx, this.ctx, this.visible(), id, body, value.attachmentIds);
+      if (linked.body !== body) {
+        await tx.execute(sql`update email_templates set body_html = ${linked.body}
+          where organization_id = ${orgId} and id = ${id}`);
+      }
+      return id;
     });
     return this.get(id);
   }
@@ -199,12 +238,12 @@ export class EmailTemplateStore {
   async update(id: string, input: unknown): Promise<EmailTemplateContent> {
     const given = parseInput(templateSchema.omit({ module: true }).partial(), input);
     const has = (key: string) => typeof input === "object" && input !== null && key in input;
-    await withOrg(this.ctx, async (tx) => {
+    const released = await withOrg(this.ctx, async (tx) => {
       const row = await this.find(tx, id);
       const next = {
         name: given.name ?? row.name,
         subject: has("subject") ? (given.subject ?? "") : row.subject,
-        body: has("bodyHtml") ? sanitizeNoteHtml(given.bodyHtml ?? "") : row.body_html,
+        body: has("bodyHtml") ? sanitizeEmailHtml(given.bodyHtml ?? "") : row.body_html,
         status: has("status") ? (given.status ?? row.status) : row.status,
         folder: has("folderId") ? (given.folderId ?? null) : row.folder_id,
       };
@@ -212,12 +251,25 @@ export class EmailTemplateStore {
         throw new ValidationError({ status: ["Only its creator can turn this into a draft."] });
       }
       if (next.folder !== row.folder_id) await this.assertFolder(tx, next.folder);
+      const files =
+        has("bodyHtml") || has("attachmentIds")
+          ? await linkFiles(
+              tx,
+              this.ctx,
+              this.visible(),
+              id,
+              next.body,
+              has("attachmentIds") ? (given.attachmentIds ?? []) : undefined,
+            )
+          : { body: next.body, released: [] };
       await tx.execute(sql`
         update email_templates set name = ${next.name}, subject = ${next.subject},
-          body_html = ${next.body}, status = ${next.status}, folder_id = ${next.folder},
+          body_html = ${files.body}, status = ${next.status}, folder_id = ${next.folder},
           modified_by = ${this.ctx.userId}, modified_at = now()
         where organization_id = ${this.ctx.orgId} and id = ${id}`);
+      return files.released;
     });
+    await this.release(released);
     return this.get(id);
   }
 
@@ -232,16 +284,101 @@ export class EmailTemplateStore {
       bodyHtml: source.bodyHtml,
       status: source.status,
       folderId: mine ? source.folderId : null,
+      attachmentIds: source.attachments.map((file) => file.id),
     });
   }
 
   async delete(id: string): Promise<void> {
-    await withOrg(this.ctx, async (tx) => {
+    const files = await withOrg(this.ctx, async (tx) => {
       await this.find(tx, id);
+      const held = await this.filesOf(tx, id);
       await tx.execute(
         sql`delete from email_templates where organization_id = ${this.ctx.orgId} and id = ${id}`,
       );
+      return held.map((file) => file.blob_id);
     });
+    await this.release(files);
+  }
+
+  // ----- files -------------------------------------------------------------
+
+  /** Images and attachments of a template the reader can see. `lock` holds them for a copy. */
+  async filesOf(tx: Transaction, id: string, lock = false): Promise<TemplateFileRow[]> {
+    await this.find(tx, id);
+    return readableFiles(tx, this.ctx, this.visible(), sql`f.template_id = ${id}`, lock);
+  }
+
+  private async release(blobIds: readonly string[]): Promise<void> {
+    if (this.blobs) await releaseContentBlobs(this.ctx, this.blobs, blobIds);
+  }
+
+  private storage(): BlobStore {
+    if (!this.blobs) throw new Error("This template store was opened without file storage");
+    return this.blobs;
+  }
+
+  /** Stores a file for a template that is saved later. An image is named by `imageId` in the body. */
+  async upload(
+    upload: {
+      body: ReadableStream<Uint8Array>;
+      fileName: string;
+      mediaType?: string;
+      size?: number;
+    },
+    use: "image" | "attachment",
+  ): Promise<TemplateFile & { imageId: string }> {
+    const name = upload.fileName.normalize("NFC").trim();
+    if (!name || name.length > 255) throw new ValidationError({ file: ["Invalid file name."] });
+    const inline = use === "image";
+    if (inline && !resolveAllowedType({ fileName: name }).mediaType.startsWith("image/")) {
+      throw new FilePolicyError("type_not_allowed", "Only images can be shown in a message");
+    }
+    const blobs = this.storage();
+    const { orgId, userId } = this.ctx;
+    await this.release(await withOrg(this.ctx, (tx) => dropAbandonedFiles(tx, orgId)));
+    return storeContentBlob(
+      this.ctx,
+      blobs,
+      {
+        body: upload.body,
+        fileName: name,
+        mediaType: upload.mediaType,
+        maxBytes: inline ? TEMPLATE_IMAGE_MAX_BYTES : TEMPLATE_ATTACHMENTS_MAX_BYTES,
+        expectedBytes: upload.size,
+      },
+      async (tx, blob) => {
+        const result = await tx.execute(sql`
+          insert into email_template_files (organization_id, blob_id, name, inline, created_by)
+          values (${orgId}, ${blob.id}, ${name}, ${inline}, ${userId}) returning id`);
+        const { id } = result.rows[0] as { id: string };
+        return { id, name, size: blob.size, imageId: blob.id };
+      },
+    );
+  }
+
+  private async open(where: SQL) {
+    const blobs = this.storage();
+    const file = (
+      await withOrg(this.ctx, (tx) => readableFiles(tx, this.ctx, this.visible(), where))
+    )[0];
+    if (!file) return null;
+    return {
+      name: file.name,
+      size: Number(file.byte_size),
+      mediaType: file.media_type,
+      body: await openContentBlob(this.ctx, blobs, file.blob_id),
+    };
+  }
+
+  async readFile(id: string) {
+    const file = UUID.test(id) ? await this.open(sql`not f.inline and f.id = ${id}`) : null;
+    if (!file) throw new NotFoundError();
+    return file;
+  }
+
+  /** The image a body shows, or null when no template the reader can see has it. */
+  async readImage(imageId: string) {
+    return UUID.test(imageId) ? this.open(sql`f.inline and f.blob_id = ${imageId}`) : null;
   }
 
   async setFavorite(id: string, favorite: boolean): Promise<void> {

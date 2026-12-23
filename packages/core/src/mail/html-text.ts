@@ -109,6 +109,8 @@ export function htmlToPlainText(html: string, options?: { maxLength?: number }):
     } else if (BLOCK_TAGS.has(name)) {
       breakLine();
       if (name === "li" && !closing) out += "- ";
+    } else if (closing && (name === "td" || name === "th")) {
+      out += " ";
     }
   }
   addText(source.slice(last).replace(/<[^>]*$/, ""));

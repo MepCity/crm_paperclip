@@ -224,3 +224,134 @@ describe("mail drafts", () => {
     expect(await onDisk()).toBe(1);
   });
 });
+
+describe("template files", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "template-files-"));
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+  const png = (extra = 0) =>
+    Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(extra + 8, 1),
+    ]);
+  const file = (bytes: Buffer | string, fileName: string) => ({
+    fileName,
+    size: Buffer.byteLength(bytes),
+    body: new Blob([Buffer.from(bytes)]).stream() as ReadableStream<Uint8Array>,
+  });
+  const templates = (ctx: OrgContext) => new EmailTemplateStore(ctx, new LocalDiskBlobStore(dir));
+  const drafts = (ctx: OrgContext) =>
+    new MailDraftStore(ctx, { blobs: new LocalDiskBlobStore(dir), assertRecord: async () => {} });
+  const onDisk = async () =>
+    (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).length;
+  const img = (id: string) => `<img src="cid:${id}" alt="">`;
+
+  it("holds the images of the body and the chosen attachments, and nothing else", async () => {
+    const { ctx } = await createTestOrganization();
+    const store = templates(ctx);
+    const logo = await store.upload(file(png(), "logo.png"), "image");
+    const list = await store.upload(file("fiyat", "Fiyat listesi.txt"), "attachment");
+    const saved = await store.create({
+      ...template,
+      bodyHtml: `<p>Selam</p>${img(logo.imageId)}${img(missing)}`,
+      attachmentIds: [list.id],
+    });
+    // An image nobody uploaded is not kept.
+    expect(saved.bodyHtml).toBe(`<p>Selam</p>${img(logo.imageId)}`);
+    expect(saved.attachments).toEqual([{ id: list.id, name: "Fiyat listesi.txt", size: 5 }]);
+    const opened = await store.readFile(list.id);
+    expect(await new Response(opened.body).text()).toBe("fiyat");
+
+    // A change of the name alone touches no file.
+    expect((await store.update(saved.id, { name: "Yeni" })).attachments).toHaveLength(1);
+    const copy = await store.clone(saved.id, "Kopya");
+    expect(copy.attachments).toMatchObject([{ name: "Fiyat listesi.txt" }]);
+    expect(copy.attachments[0]?.id).not.toBe(list.id);
+    await store.delete(saved.id);
+    expect(await onDisk()).toBe(2);
+    expect(await store.readImage(logo.imageId)).toMatchObject({ mediaType: "image/png" });
+
+    const emptied = await store.update(copy.id, { bodyHtml: "<p>x</p>", attachmentIds: [] });
+    expect(emptied.attachments).toEqual([]);
+    expect(await onDisk()).toBe(0);
+    expect(await store.readImage(logo.imageId)).toBeNull();
+  });
+
+  it("refuses files that are not images, too large or of a type nobody may attach", async () => {
+    const { ctx } = await createTestOrganization();
+    const store = templates(ctx);
+    await expect(store.upload(file("x", "a.txt"), "image")).rejects.toThrow();
+    await expect(store.upload(file("<svg/>", "a.svg"), "image")).rejects.toThrow();
+    await expect(store.upload(file("<script>", "a.png"), "image")).rejects.toThrow();
+    await expect(store.upload(file("x", "a.exe"), "attachment")).rejects.toThrow();
+    await expect(
+      store.upload(file(png(3 * 1024 * 1024), "big.png"), "attachment"),
+    ).rejects.toThrow();
+    const two = [
+      await store.upload(file("x".repeat(2 * 1024 * 1024), "a.txt"), "attachment"),
+      await store.upload(file("x".repeat(2 * 1024 * 1024), "b.txt"), "attachment"),
+    ].map((row) => row.id);
+    await expect(store.create({ ...template, attachmentIds: two })).rejects.toThrow(
+      ValidationError,
+    );
+    expect(await store.list()).toEqual([]);
+  });
+
+  it("opens a file only for people who see its template", async () => {
+    const { ctx } = await createTestOrganization();
+    const member = await addTestMember(ctx, "member");
+    const foreign = await createTestOrganization();
+    const store = templates(ctx);
+    const logo = await store.upload(file(png(), "logo.png"), "image");
+    const list = await store.upload(file("x", "a.txt"), "attachment");
+    // Another person cannot take an upload over by guessing its id.
+    await expect(
+      templates(member.ctx).create({ ...template, attachmentIds: [list.id] }),
+    ).rejects.toThrow(ValidationError);
+    const { id } = await store.create({
+      ...template,
+      bodyHtml: img(logo.imageId),
+      attachmentIds: [list.id],
+    });
+    const stolen = await templates(member.ctx).create({ ...template, bodyHtml: img(logo.imageId) });
+    expect(stolen.bodyHtml).toBe("");
+    for (const who of [member.ctx, foreign.ctx]) {
+      expect(await templates(who).readImage(logo.imageId)).toBeNull();
+      await expect(templates(who).readFile(list.id)).rejects.toThrow(NotFoundError);
+      const draftId = crypto.randomUUID();
+      await drafts(who).save(draftId, { bodyHtml: img(logo.imageId) });
+      await expect(drafts(who).addTemplateFiles(draftId, id)).rejects.toThrow(NotFoundError);
+      expect(await drafts(who).readImage(logo.imageId)).toBeNull();
+    }
+    await store.setSharing(id, { visibility: "public" });
+    expect(await templates(member.ctx).readImage(logo.imageId)).not.toBeNull();
+    expect(await templates(foreign.ctx).readImage(logo.imageId)).toBeNull();
+  });
+
+  it("gives a draft its own copy that outlives the template", async () => {
+    const { ctx } = await createTestOrganization();
+    const store = templates(ctx);
+    const logo = await store.upload(file(png(), "logo.png"), "image");
+    const list = await store.upload(file("fiyat", "a.txt"), "attachment");
+    const { id } = await store.create({
+      ...template,
+      bodyHtml: img(logo.imageId),
+      attachmentIds: [list.id],
+    });
+    const draftId = crypto.randomUUID();
+    await drafts(ctx).save(draftId, {});
+    await drafts(ctx).addTemplateFiles(draftId, id);
+    // Using it twice does not attach the file twice.
+    expect(await drafts(ctx).addTemplateFiles(draftId, id)).toMatchObject([{ name: "a.txt" }]);
+    await drafts(ctx).save(draftId, { bodyHtml: img(logo.imageId) });
+    await store.delete(id);
+    const draft = await drafts(ctx).get(draftId);
+    expect(draft).toMatchObject({ bodyHtml: img(logo.imageId), attachments: [{ name: "a.txt" }] });
+    expect((await drafts(ctx).list())[0]?.attachmentCount).toBe(1);
+    expect(await drafts(ctx).readImage(logo.imageId)).not.toBeNull();
+    await drafts(ctx).discard(draftId);
+    expect(await onDisk()).toBe(0);
+  });
+});

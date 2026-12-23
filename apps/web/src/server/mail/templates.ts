@@ -1,18 +1,19 @@
 import { listMembers, type OrgContext, userNameMap } from "@crm/core";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
 import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
+import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
-import { sanitizeNoteHtml } from "@crm/core/records/note-html";
 import { z } from "zod";
 import { loadCurrencyFormats, loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import { recordFormat } from "@/lib/records/record-format";
 import { valueText } from "@/lib/records/value-text";
+import { blobs } from "@/server/documents/service";
 import { recordName } from "@/server/record-name";
 
-export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx);
+export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx, blobs);
 
 /** The person who writes the message. */
 export const SENDER = "Users";
@@ -128,9 +129,11 @@ export async function renderTemplate(
   );
   await store.markUsed(id);
   return {
+    // The body is ready to edit; its files join the draft when the message is written.
+    hasFiles: template.attachments.length > 0 || emailImageIds(template.bodyHtml).length > 0,
     subject: mergeLine(template.subject, values),
     // Cleaned again: a value may have become part of a link address.
-    bodyHtml: sanitizeNoteHtml(mergeHtml(template.bodyHtml, values)),
+    bodyHtml: sanitizeEmailHtml(mergeHtml(template.bodyHtml, values)),
   };
 }
 
@@ -165,7 +168,7 @@ export async function previewTemplate(ctx: OrgContext, input: unknown) {
   }
   return {
     subject: mergeLine(subject, values),
-    bodyHtml: sanitizeNoteHtml(mergeHtml(bodyHtml, values)),
+    bodyHtml: sanitizeEmailHtml(mergeHtml(bodyHtml, values)),
     recordId: chosen,
     records,
   };
