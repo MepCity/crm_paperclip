@@ -1,0 +1,108 @@
+import { z } from "zod";
+
+/** Shared with the browser (ADR 0034). */
+export const CLIENT_CODE_LIMITS = {
+  scripts: 200,
+  /** Scripts that are on for one page of one module. */
+  scriptsPerPage: 10,
+  codeBytes: 100 * 1024,
+  /** Time for one event; a question to the person is not counted. */
+  eventMs: 10_000,
+  /** Messages of one frame in ten seconds, and the length of one. */
+  messages: 200,
+  messageLength: 256 * 1024,
+  changes: 500,
+  calls: 50,
+  questions: 5,
+  /** Record requests of one person in a minute, checked by the server. */
+  callsPerMinute: 120,
+  textLength: 1_000,
+} as const;
+
+export const SCRIPT_PAGES = ["create", "edit", "clone", "detail", "list"] as const;
+export type ScriptPage = (typeof SCRIPT_PAGES)[number];
+export const SCRIPT_EVENTS = [
+  "load",
+  "change",
+  "save",
+  "field",
+  "before_update",
+  "before_view_change",
+] as const;
+export type ScriptEvent = (typeof SCRIPT_EVENTS)[number];
+
+/** Names, so they are the same in every language. */
+export const EVENT_NAMES: Readonly<Record<ScriptEvent, string>> = {
+  load: "onLoad",
+  change: "onChange",
+  save: "onSave",
+  field: "onChange",
+  before_update: "onBeforeUpdate",
+  before_view_change: "onBeforeCustomViewChange",
+};
+
+const FORM: readonly ScriptEvent[] = ["load", "change", "save", "field"];
+/** `field` is the change of one field; the others belong to the page as a whole. */
+export const PAGE_EVENTS: Readonly<Record<ScriptPage, readonly ScriptEvent[]>> = {
+  create: FORM,
+  edit: FORM,
+  clone: FORM,
+  detail: ["load", "before_update"],
+  list: ["load", "before_view_change"],
+};
+
+const bytes = (text: string) => new TextEncoder().encode(text).length;
+
+export const scriptInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "required").max(100),
+    description: z.string().trim().max(1000),
+    module: z.string().min(1, "required").max(100),
+    page: z.enum(SCRIPT_PAGES),
+    event: z.enum(SCRIPT_EVENTS),
+    field: z.string().min(1, "required").max(100).nullable(),
+    code: z
+      .string()
+      .refine((code) => bytes(code) <= CLIENT_CODE_LIMITS.codeBytes, "too_long")
+      // The database keeps no NUL.
+      .transform((code) => code.replaceAll("\0", "")),
+  })
+  .refine(({ page, event }) => PAGE_EVENTS[page].includes(event), {
+    path: ["event"],
+    message: "invalid",
+  })
+  .refine(({ event, field }) => (event === "field") === (field !== null), {
+    path: ["field"],
+    message: "required",
+  });
+export type ScriptInput = z.infer<typeof scriptInputSchema>;
+
+/** Why an event ended early; the interface has a sentence for each. */
+export const SCRIPT_FAILURES = ["error", "syntax", "time", "flood", "start"] as const;
+export type ScriptFailureReason = (typeof SCRIPT_FAILURES)[number];
+export const failureSchema = z.object({
+  reason: z.enum(SCRIPT_FAILURES),
+  message: z.string().max(CLIENT_CODE_LIMITS.textLength),
+  line: z.number().int().positive().nullable(),
+});
+export type ScriptFailure = z.infer<typeof failureSchema>;
+
+export interface ClientScript extends ScriptInput {
+  id: string;
+  active: boolean;
+  version: number;
+  revision: number;
+  lastFailure: (ScriptFailure & { at: string; userId: string }) | null;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+export interface CodeVersion {
+  version: number;
+  savedBy: string;
+  savedAt: string;
+  restoredFrom: number | null;
+}
+/** A script as the page that runs it gets it. */
+export type PageScript = Pick<ClientScript, "id" | "name" | "event" | "field" | "code" | "version">;

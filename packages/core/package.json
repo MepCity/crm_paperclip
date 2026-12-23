@@ -44,6 +44,8 @@
     "./canvas/ready-lists": "./src/canvas/ready-lists.ts",
     "./blueprints": "./src/blueprints/index.ts",
     "./blueprints/model": "./src/blueprints/model.ts",
+    "./client-code": "./src/client-code/index.ts",
+    "./client-code/model": "./src/client-code/model.ts",
     "./kiosks": "./src/kiosks/index.ts",
     "./kiosks/model": "./src/kiosks/model.ts",
     "./wizards": "./src/wizards/index.ts",

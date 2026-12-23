@@ -33,6 +33,7 @@ export const AUDIT_AREAS = [
   "scoring_rules",
   "functions",
   "schedules",
+  "client_scripts",
   "blueprints",
   "wizards",
   "cadences",

@@ -35,7 +35,7 @@ const records = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
   });
 
 /** The sentence and field messages the person who runs the code would see in a form. */
-async function describeError(ctx: OrgContext, error: AppError) {
+export async function describeError(ctx: OrgContext, error: AppError) {
   const localizer = errorLocalizer(resolveLanguage(await readSavedLanguage(ctx.userId)));
   return {
     message: localizer.message(error),
