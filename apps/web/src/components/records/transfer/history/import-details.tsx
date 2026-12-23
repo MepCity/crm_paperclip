@@ -75,7 +75,7 @@ export function ImportDetails({
                 ))}
               </TableBody>
             </Table>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               {rows.length > 0 ? (
                 <Button
                   variant="secondary"
@@ -85,7 +85,7 @@ export function ImportDetails({
                   {t("records.transfer.downloadIssues")}
                 </Button>
               ) : null}
-              <RefusedRowsButton job={job} load={loadRefused} />
+              <RefusedRowsButton job={job} load={loadRefused} size="record" />
               <Button variant="secondary" size="record" onPress={close}>
                 {t("records.transfer.close")}
               </Button>

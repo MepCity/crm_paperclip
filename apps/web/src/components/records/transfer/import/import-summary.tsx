@@ -144,7 +144,7 @@ export function ImportSummary({ job, historyHref, onDone, loadRefused }: ImportS
           <IssueTable rows={warnings} testId="warning-rows" keyPrefix="w" />
         </div>
       ) : null}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         {issues.length > 0 ? (
           <Button
             variant="secondary"

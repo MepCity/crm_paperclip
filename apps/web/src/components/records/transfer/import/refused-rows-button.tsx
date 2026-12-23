@@ -11,8 +11,10 @@ import type { ImportJob, RefusedRows } from "./types";
 export function RefusedRowsButton({
   job,
   load,
+  size,
 }: {
   job: ImportJob;
+  size?: "record";
   load?: ((job: ImportJob) => Promise<RefusedRows>) | undefined;
 }) {
   const t = useUiTranslations();
@@ -28,7 +30,7 @@ export function RefusedRowsButton({
       ) : null}
       <Button
         variant="secondary"
-        size="record"
+        size={size}
         isDisabled={busy}
         onPress={async () => {
           setBusy(true);

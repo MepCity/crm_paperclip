@@ -75,6 +75,9 @@ export const isColumnFormat = (type: string, format: string): boolean => {
 const SAMPLE = 200;
 /** Longest text of a field with a single line. */
 const MAX_SHORT = 255;
+const WHOLE = /^-?\d{1,9}$/;
+/** `YYYY-MM-DD`. */
+const DAY_LENGTH = 10;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WEBSITE = /^(https?:\/\/|www\.)\S+$/i;
 const PHONE = /^\+?[\d\s()/.-]{7,20}$/;
@@ -90,26 +93,49 @@ export function columnHint(
   usual: FormatOptions,
   readsAsIs: (date: string) => boolean,
 ): ColumnHint {
+  // What the file itself says to be a number or a date needs no look at its text.
   const texts: string[] = [];
-  let [numbers, dates, times] = [0, 0, 0];
+  let [whole, dates, numbers, times] = [true, 0, 0, 0];
   for (const [index, row] of table.rows.entries()) {
     const text = (row[column] ?? "").trim();
     if (!text) continue;
     const kind = table.kinds?.[index]?.[column];
-    if (kind === NUMBER_CELL) numbers++;
-    else if (kind === DATE_CELL) dates++;
-    if (kind === DATE_CELL && text.length > 10) times++;
-    if (texts.push(text) >= SAMPLE) break;
+    if (kind === NUMBER_CELL) {
+      numbers++;
+      whole &&= WHOLE.test(text);
+    } else if (kind === DATE_CELL) {
+      dates++;
+      if (text.length > DAY_LENGTH) times++;
+    } else texts.push(text);
+    if (texts.length + numbers + dates >= SAMPLE) break;
   }
-  if (!texts.length) return { type: "text" };
+  if (numbers && dates) return { type: "text" };
+  if (!texts.length) {
+    if (dates) return { type: times ? "datetime" : "date" };
+    return { type: !numbers ? "text" : whole ? "integer" : "double" };
+  }
+  const hint = textHint(texts, usual, readsAsIs);
+  const kind = formatKind(hint.type);
+  if (dates) {
+    if (kind !== "date") return { type: "text" };
+    return times ? { ...hint, type: "datetime" } : hint;
+  }
+  if (numbers) {
+    if (kind !== "number") return { type: "text" };
+    return whole ? hint : { ...hint, type: "double" };
+  }
+  return hint;
+}
+
+function textHint(
+  texts: readonly string[],
+  usual: FormatOptions,
+  readsAsIs: (date: string) => boolean,
+): ColumnHint {
   // Neither a date nor an address: the patterns below are for short texts only.
   if (texts.some((text) => text.length > MAX_SHORT || text.includes("\n")))
     return { type: "textarea" };
   const every = (test: (text: string) => boolean) => texts.every(test);
-  if (dates === texts.length) return { type: times ? "datetime" : "date" };
-  if (numbers === texts.length)
-    return { type: every((text) => /^-?\d{1,9}$/.test(text)) ? "integer" : "double" };
-  if (numbers || dates) return { type: "text" };
 
   const written = every((text) => /\d.*[\s./-].*[\s./-].*\d|\d.*[\s./-].*\p{L}/u.test(text));
   if (written) {
@@ -132,7 +158,7 @@ export function columnHint(
     every((text) => parseNumberInput(text, options).kind === "number");
   if (reads(usual)) {
     const code = every((text) => /^0\d/.test(text) || /^\+/.test(text));
-    const whole = every((text) => /^-?\d{1,9}$/.test(text));
+    const whole = every((text) => WHOLE.test(text));
     return {
       type: code ? type : whole ? "integer" : /^\d{10,}$/.test(texts[0] ?? "") ? type : "double",
     };

@@ -39,6 +39,7 @@ function referenceWording(label: string): string[] {
  * a file carrying both maps the host once, to the first column).
  */
 const moduleAliases: Record<string, Record<string, string[]>> = {
+  Deals: { Deal_Name: ["Fırsat Adı"] },
   Tasks: {
     Owner: ["Görev Sahibi"],
     Who_Id: ["İrtibat Adı", "İrtibat"],

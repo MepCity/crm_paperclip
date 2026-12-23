@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "../format";
 import { columnHint, readDate } from "./column-format";
 import { parseSourceTime } from "./import";
+import { DATE_CELL, NUMBER_CELL, TEXT_CELL } from "./source-table";
 
 const usual = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
 const hint = (...values: string[]) =>
@@ -47,6 +48,33 @@ describe("what a column holds", () => {
     expect(hint("1.234,50", "12,5").number).toBeUndefined();
     expect(hint("1,234.50", "12.75")).toEqual({ type: "double", number: "comma-dot" });
     expect(hint("12", "7")).toEqual({ type: "integer" });
+  });
+
+  it("puts what the file knows and what was typed as a text together", () => {
+    const mixed = (...cells: [string, number][]) =>
+      columnHint(
+        {
+          headers: ["x"],
+          rows: cells.map(([text]) => [text]),
+          kinds: cells.map(([, kind]) => Uint8Array.of(kind)),
+        },
+        0,
+        usual,
+        (text) => parseSourceTime(text, "UTC") !== null,
+      );
+    const [text, number, date] = [TEXT_CELL, NUMBER_CELL, DATE_CELL];
+    expect(mixed(["2026-12-03", date], ["3 Ağustos 2026", text])).toEqual({
+      type: "date",
+      date: "dmy",
+    });
+    expect(mixed(["2500.75", number], ["1.250,5", text])).toEqual({ type: "double" });
+    expect(mixed(["7", number], ["1,250.5", text])).toEqual({
+      type: "double",
+      number: "comma-dot",
+    });
+    expect(mixed(["7", number], ["yok", text])).toEqual({ type: "text" });
+    expect(mixed(["7", number], ["2026-12-03", date])).toEqual({ type: "text" });
+    expect(mixed(["7", number], ["8", number])).toEqual({ type: "integer" });
   });
 
   it("tells codes, phones, addresses and answers from numbers and texts", () => {
