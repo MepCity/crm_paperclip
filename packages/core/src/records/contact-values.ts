@@ -4,9 +4,10 @@
  *
  * A phone number is made of groups of ASCII letters and digits. A group may be led by a `.` or
  * `-` and one space, or stand in parentheses; a `+` may lead the number. An extension follows
- * after `,` or `;` and further parts after `#`. Letters are accepted ("555 0100 x12", "dahili 12"), other
- * characters such as `!` and `/` are not. JavaScript has no atomic groups, so each is written as
- * a captured lookahead with a back reference; this keeps the match linear.
+ * after `,` or `;` and further parts after `#`. Letters are accepted ("555 0100 x12",
+ * "555 0100 dahili 12"), other characters such as `!` and `/` are not. JavaScript has no atomic
+ * groups, so each is written as a captured lookahead with a back reference; this keeps the match
+ * linear.
  */
 const PHONE =
   /^\+?(?![.-])(?:(?=((?:[.-]? ?[\da-zA-Z]+)+|(?: ?\((?![.-])(?:[ .-]?[\da-zA-Z]+)+\)(?!\.)(?:[ -]?[\da-zA-Z]+)?)+))\1)+(?=((?:(?:,*;?[\da-zA-Z]+)+(?:(?:#[\da-zA-Z]+)+)?)?))\2[#;]?$/;
