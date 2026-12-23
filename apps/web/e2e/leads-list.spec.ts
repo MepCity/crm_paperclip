@@ -2129,11 +2129,11 @@ test.describe("Leads list page", () => {
     expect(Math.abs(listTile.width - 26)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(listTile.x - 500)).toBeLessThanOrEqual(2);
     const splitTile = requireBox(
-      await listPage.getByRole("button", { name: "Split presentation" }).boundingBox(),
+      await listPage.getByRole("button", { name: "Kanban presentation" }).boundingBox(),
       "split tile",
     );
     expect(Math.abs(splitTile.x - (listTile.x + listTile.width + 6))).toBeLessThanOrEqual(0.5);
-    await expect(switcher.getByRole("button", { name: "Grid presentation" })).toHaveAttribute(
+    await expect(switcher.getByRole("button", { name: "Sheet presentation" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );

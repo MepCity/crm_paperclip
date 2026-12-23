@@ -1,71 +1,58 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+import { BUILT_PRESENTATIONS } from "../presentations/presentation";
 import { ViewTypeSwitcher } from "./view-type-switcher";
 
 afterEach(cleanup);
 
-const TILES = [
-  "List presentation",
-  "Split presentation",
-  "Grid presentation",
-  "Chart presentation",
-  "Connected presentation",
-  "Cards presentation",
-  "More presentations",
-];
+const TILES = {
+  table: "List presentation",
+  board: "Kanban presentation",
+  sheet: "Sheet presentation",
+  chart: "Chart presentation",
+  timeline: "Timeline presentation",
+  split: "Split presentation",
+} as const;
+const names = () =>
+  screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
 
-test("renders the six type tiles and the overflow control in the measured order", () => {
+test("offers the six presentations and the overflow control in the measured order", () => {
   render(<ViewTypeSwitcher />);
-  for (const name of TILES) {
-    expect(screen.getByRole("button", { name })).toBeTruthy();
-  }
+  expect(names()).toEqual([...Object.values(TILES), "More presentations"]);
 });
 
-test("only the list tile is pressed; every other control is aria-disabled", () => {
-  render(<ViewTypeSwitcher />);
-  expect(
-    screen.getByRole("button", { name: "List presentation" }).getAttribute("aria-pressed"),
-  ).toBe("true");
-  for (const name of TILES.filter((tile) => tile !== "List presentation")) {
-    expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).toBe("true");
-  }
+test("offers only what the module has, in the same order", () => {
+  render(<ViewTypeSwitcher offered={["split", "chart", "table"]} />);
+  expect(names()).toEqual([TILES.table, TILES.chart, TILES.split, "More presentations"]);
 });
 
-test("activating an unimplemented tile changes nothing (Interim)", async () => {
+test("a tile reports its presentation, the pressed one does nothing", async () => {
   const user = userEvent.setup();
-  render(<ViewTypeSwitcher />);
-  await user.click(screen.getByRole("button", { name: "Grid presentation" }));
-  expect(
-    screen.getByRole("button", { name: "Grid presentation" }).getAttribute("aria-pressed"),
-  ).toBe("false");
-  expect(
-    screen.getByRole("button", { name: "List presentation" }).getAttribute("aria-pressed"),
-  ).toBe("true");
-});
-
-test("tileIds draws only the given tiles in order; omitted draws all six", () => {
-  render(<ViewTypeSwitcher tileIds={["list", "split", "chart"]} />);
-  const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-  expect(names).toEqual([
-    "List presentation",
-    "Split presentation",
-    "Chart presentation",
-    "More presentations",
-  ]);
-  cleanup();
-  render(<ViewTypeSwitcher />);
-  expect(screen.getAllByRole("button")).toHaveLength(7);
-});
-
-test("presentations that are not built say why by hover and to screen readers", () => {
-  render(<ViewTypeSwitcher />);
-  for (const name of ["Chart presentation", "More presentations"]) {
-    const tile = screen.getByRole("button", { name });
-    expect(tile.getAttribute("title")).toBe("Not available in this CRM yet.");
-    expect(tile.getAttribute("aria-description")).toBe("Not available in this CRM yet.");
+  for (const id of BUILT_PRESENTATIONS) {
+    const onChange = vi.fn();
+    render(
+      <ViewTypeSwitcher
+        presentation={id === "table" ? "board" : "table"}
+        onPresentationChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: TILES[id] }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(id);
+    cleanup();
+    render(<ViewTypeSwitcher presentation={id} onPresentationChange={onChange} />);
+    const tile = screen.getByRole("button", { name: TILES[id] });
+    expect(tile.getAttribute("aria-pressed")).toBe("true");
+    await user.click(tile);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    cleanup();
   }
-  expect(
-    screen.getByRole("button", { name: "List presentation" }).getAttribute("title"),
-  ).toBeNull();
+});
+
+test("the overflow control says why it is unavailable by hover and to screen readers", () => {
+  render(<ViewTypeSwitcher />);
+  const more = screen.getByRole("button", { name: "More presentations" });
+  expect(more.getAttribute("aria-disabled")).toBe("true");
+  expect(more.getAttribute("title")).toBe("Not available in this CRM yet.");
+  expect(more.getAttribute("aria-description")).toBe("Not available in this CRM yet.");
 });

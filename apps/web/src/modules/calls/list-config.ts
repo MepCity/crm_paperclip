@@ -45,7 +45,7 @@ export const CALLS_SORT_FIELD_LABELS = [
  * View type tiles drawn for Calls (CL-05 – CL-09): List, Kanban, Chart, two horizontal bars
  * (Cards presentation). Timeline and Sheet are absent; the down chevron is rendered trailing.
  */
-export const CALLS_VIEW_TYPE_TILE_IDS = ["list", "split", "chart", "cards"] as const;
+export const CALLS_PRESENTATIONS = ["table", "board", "chart", "split"] as const;
 
 export const callsListPageConfig: ModuleListScreenConfig = {
   module: "Calls",
@@ -64,7 +64,7 @@ export const callsListPageConfig: ModuleListScreenConfig = {
   rowTools: ["edit", "note", "ellipsis"],
   actionsMenuWidth: 143,
   viewMenuSearch: true,
-  viewTypeTileIds: CALLS_VIEW_TYPE_TILE_IDS,
+  presentations: CALLS_PRESENTATIONS,
   badgeColumn: false,
   inventory: {
     actions: [

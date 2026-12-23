@@ -21,6 +21,8 @@ export interface BoardCard {
   iconLink?: { href: string; label: string; icon: ReactNode; laterModule?: ModuleKey };
   /** Module-owned controls drawn in the card's bottom corner. */
   actions?: ReactNode;
+  /** The viewer may not change this record, so the card stays where it is. */
+  locked?: boolean;
 }
 export interface BoardColumn {
   key: string;
@@ -29,6 +31,8 @@ export interface BoardColumn {
   percentage?: string;
   totalText?: string;
   cards: readonly BoardCard[];
+  /** Loads the next cards; omitted once all of them are shown. */
+  onShowMore?: () => void;
 }
 // biome-ignore lint/suspicious/noConfusingVoidType: mutation callbacks may resolve without an explicit result
 export type BoardMoveResult = "moved" | "cancelled" | { to: string } | void;
@@ -36,13 +40,16 @@ export interface RecordBoardProps {
   columns: readonly BoardColumn[];
   toolbar?: ReactNode;
   createLabel: string;
-  onCreate: (columnKey: string) => void;
+  /** Omitted for people who may not create records. */
+  onCreate?: ((columnKey: string) => void) | undefined;
   onMove: (cardId: string, fromKey: string, toKey: string) => Promise<BoardMoveResult>;
   /** Pure module-owned projection for pending and redirected moves; omitted preserves all rows. */
   buildOptimisticCard?: (card: BoardCard, targetColumn: BoardColumn) => BoardCard;
   loading?: boolean;
   /** Column header colouring; only `mono_color` is documented, so it keeps the current look. */
   headerStyle?: string;
+  /** Ticked cards, for the mass actions of the list; omitted draws no checkboxes. */
+  selection?: { ids: readonly string[]; onChange: (ids: string[]) => void } | undefined;
   children?: ReactNode;
 }
 
@@ -56,12 +63,14 @@ export function RecordBoard({
   buildOptimisticCard,
   loading,
   headerStyle,
+  selection,
   children,
 }: RecordBoardProps) {
   const t = useUiTranslations();
   const [moves, setMoves] = useState<Record<string, { from: string; to: string; card: BoardCard }>>(
     {},
   );
+  const [collapsed, setCollapsed] = useState<readonly string[]>([]);
   const pending = useRef(new Set<string>());
   const dragging = useRef<{ id: string; from: string } | null>(null);
 
@@ -142,10 +151,12 @@ export function RecordBoard({
             if (movement.to === column.key && !cards.some((card) => card.id === id))
               cards.push(movement.card);
           }
+          const folded = collapsed.includes(column.key);
           return (
             <section
               key={column.key}
               className="record-board-column"
+              data-collapsed={folded || undefined}
               aria-label={column.label}
               data-board-column={column.key}
               onDragOver={(event) => {
@@ -175,7 +186,7 @@ export function RecordBoard({
                   <div className="font-semibold record-board-total">{column.totalText}</div>
                 ) : null}
               </header>
-              <div className="record-board-cards">
+              <div className="record-board-cards" hidden={folded}>
                 {loading ? (
                   <Skeleton />
                 ) : (
@@ -184,7 +195,7 @@ export function RecordBoard({
                       key={card.id}
                       className="record-board-card"
                       data-board-card={card.id}
-                      draggable={!pending.current.has(card.id)}
+                      draggable={!card.locked && !pending.current.has(card.id)}
                       onDragStart={(event) => {
                         dragging.current = { id: card.id, from: column.key };
                         event.dataTransfer.setData("text/plain", card.id);
@@ -194,6 +205,23 @@ export function RecordBoard({
                         dragging.current = null;
                       }}
                     >
+                      {selection ? (
+                        <input
+                          type="checkbox"
+                          className="record-board-checkbox"
+                          aria-label={t("records.list.selectRow", {
+                            text: card.rows[0]?.text ?? card.id,
+                          })}
+                          checked={selection.ids.includes(card.id)}
+                          onChange={(event) =>
+                            selection.onChange(
+                              event.target.checked
+                                ? [...selection.ids, card.id]
+                                : selection.ids.filter((id) => id !== card.id),
+                            )
+                          }
+                        />
+                      ) : null}
                       {card.rows.map((row, index) => (
                         <div
                           // biome-ignore lint/suspicious/noArrayIndexKey: ordered, stateless display lines can repeat text
@@ -235,19 +263,40 @@ export function RecordBoard({
                     </article>
                   ))
                 )}
+                {column.onShowMore && !loading ? (
+                  <Button variant="ghost" onPress={column.onShowMore} className="text-primary">
+                    {t("records.kanban.showMore")}
+                  </Button>
+                ) : null}
               </div>
               <footer className="record-board-footer">
-                <Button
-                  variant="ghost"
-                  data-board-footer-create
-                  onPress={() => onCreate(column.key)}
-                  className="text-primary flex-1 justify-start"
+                {onCreate && !folded ? (
+                  <Button
+                    variant="ghost"
+                    data-board-footer-create
+                    onPress={() => onCreate(column.key)}
+                    className="text-primary flex-1 justify-start"
+                  >
+                    {createLabel === "Create Deal"
+                      ? t("records.actions.create", {
+                          module: t("metadata.modules.Deals.singular"),
+                        })
+                      : createLabel}
+                  </Button>
+                ) : null}
+                <button
+                  type="button"
+                  className="record-board-footer-arrows"
+                  aria-expanded={!folded}
+                  aria-label={t(folded ? "records.kanban.expand" : "records.kanban.collapse", {
+                    column: column.label,
+                  })}
+                  onClick={() =>
+                    setCollapsed((keys) =>
+                      folded ? keys.filter((key) => key !== column.key) : [...keys, column.key],
+                    )
+                  }
                 >
-                  {createLabel === "Create Deal"
-                    ? t("records.actions.create", { module: t("metadata.modules.Deals.singular") })
-                    : createLabel}
-                </Button>
-                <span className="record-board-footer-arrows" aria-hidden>
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 24 24"
@@ -259,7 +308,7 @@ export function RecordBoard({
                   >
                     <path d="M2 12h7m-3-3 3 3-3 3M22 12h-7m3-3-3 3 3 3M12 6v12" />
                   </svg>
-                </span>
+                </button>
               </footer>
             </section>
           );

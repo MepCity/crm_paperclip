@@ -82,11 +82,11 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
   }
   await expect(list).toHaveAttribute("aria-pressed", "true");
   const inkBoxes: [string, number, number][] = [
-    ["Split presentation", 16, 16],
-    ["Grid presentation", 16, 16],
+    ["Kanban presentation", 16, 16],
+    ["Sheet presentation", 16, 16],
     ["Chart presentation", 15, 15],
-    ["Connected presentation", 17, 13],
-    ["Cards presentation", 16, 15.5],
+    ["Timeline presentation", 17, 13],
+    ["Split presentation", 16, 15.5],
     ["More presentations", 11, 6.5],
   ];
   for (const [name, w, h] of inkBoxes) {
@@ -96,10 +96,10 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
     expect(Math.abs(b.width - w), `${name} ink width`).toBeLessThanOrEqual(0.5);
     expect(Math.abs(b.height - h), `${name} ink height`).toBeLessThanOrEqual(0.5);
   }
-  for (const name of ["Grid presentation", "More presentations"]) {
+  for (const name of ["Sheet presentation", "More presentations"]) {
     await expect(chrome.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
   }
-  await expect(chrome.getByRole("button", { name: "Grid presentation" })).toHaveCSS(
+  await expect(chrome.getByRole("button", { name: "Sheet presentation" })).toHaveCSS(
     "color",
     "rgb(97, 110, 136)",
   );

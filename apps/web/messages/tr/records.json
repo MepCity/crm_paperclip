@@ -360,7 +360,14 @@
     "multiColor": "Çok Renk",
     "grouping": "Pano gruplandırması",
     "settings": "Pano ayarları",
-    "saved": "Kanban görünümü kaydedildi"
+    "saved": "Kanban görünümü kaydedildi",
+    "showMore": "Daha fazla göster",
+    "unaccounted": "Belirtilmemiş",
+    "collapse": "{column} sütununu daralt",
+    "expand": "{column} sütununu genişlet",
+    "noFields": "Bu modülde panoyu gruplandıracak bir seçim listesi alanı yok.",
+    "noViews": "Sizinle paylaşılmış bir Kanban görünümü yok. Görünüm yönetebilen birinden oluşturmasını isteyin.",
+    "moveFailed": "Kayıt taşınamadı."
   },
   "participants": {
     "none": "Hiçbiri",

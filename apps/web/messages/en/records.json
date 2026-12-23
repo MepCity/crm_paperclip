@@ -360,7 +360,14 @@
     "multiColor": "Multi Color",
     "grouping": "Board grouping",
     "settings": "Board settings",
-    "saved": "Kanban view saved"
+    "saved": "Kanban view saved",
+    "showMore": "Show more",
+    "unaccounted": "Unaccounted",
+    "collapse": "Collapse {column}",
+    "expand": "Expand {column}",
+    "noFields": "This module has no picklist field to categorize a board by.",
+    "noViews": "No Kanban view is shared with you. Ask someone who may manage views to create one.",
+    "moveFailed": "The record could not be moved."
   },
   "participants": {
     "none": "None",

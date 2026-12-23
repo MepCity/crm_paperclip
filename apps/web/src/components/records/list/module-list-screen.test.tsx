@@ -1764,7 +1764,7 @@ it("clears explicit sort parameters when None is applied", async () => {
   expect(navigation.params.has("sort_order")).toBe(false);
 });
 
-it("uses URL presentation state for configured boards and keeps table-only modules unchanged", async () => {
+it("uses URL presentation state for configured boards and remembers the choice", async () => {
   const records = createFixtureRecordService(ctx);
   const service = createClientRecordService(records, { listUsers: async () => [] });
   const config = {
@@ -1783,20 +1783,32 @@ it("uses URL presentation state for configured boards and keeps table-only modul
   await screen.findByRole("region", { name: "Test stage" });
   expect(screen.queryByRole("table", { name: "Records" })).toBeNull();
   expect(
-    screen.getByRole("button", { name: "Board presentation" }).getAttribute("aria-pressed"),
+    screen.getByRole("button", { name: "Kanban presentation" }).getAttribute("aria-pressed"),
   ).toBe("true");
   await userEvent.click(screen.getByRole("button", { name: "List presentation" }));
   expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("presentation=table"));
   rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />);
   await screen.findByRole("table", { name: "Records" });
-  await userEvent.click(screen.getByRole("button", { name: "Board presentation" }));
+  await userEvent.click(screen.getByRole("button", { name: "Kanban presentation" }));
   rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />);
   await screen.findByRole("region", { name: "Test stage" });
-  rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />);
+  // Without the address the last choice in the module decides.
+  navigation.params = new URLSearchParams();
+  rerender(
+    <ModuleListScreen
+      orgSlug={ctx.orgSlug}
+      config={{ ...config, defaultPresentation: "table" as const }}
+    />,
+  );
+  await screen.findByRole("region", { name: "Test stage" });
+  // A presentation the module does not have is not shown, whatever the address says.
+  rerender(
+    <ModuleListScreen
+      orgSlug={ctx.orgSlug}
+      config={{ ...config, defaultPresentation: "table" as const, presentations: ["table"] }}
+    />,
+  );
   await screen.findByRole("table", { name: "Records" });
-  expect(
-    screen.getByRole("button", { name: "Split presentation" }).getAttribute("aria-disabled"),
-  ).toBe("true");
 });
 
 it("offers table-only menu rows on the table and not on the board", async () => {
