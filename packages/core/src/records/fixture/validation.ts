@@ -7,9 +7,13 @@ import {
   lookupTargetModules,
   type RecordInput,
 } from "../contract";
+import { isFileField, recordFiles } from "../files";
 import { isJsonArray, isJsonObject } from "../json";
+import { isMultiLookup, MAX_LINKED_RECORDS, singleLookup } from "../multi-lookup";
 import { OPEN_PICKLIST_FIELDS } from "../picklist-policy";
+import { isSubform, subformRows } from "../subform";
 import { coordinateRange } from "../value-rules";
+import { checkRows, rowListErrors } from "./subforms";
 
 function valueLength(value: FieldValue): number | undefined {
   if (typeof value === "string") return value.length;
@@ -32,6 +36,13 @@ export function isValidDateOnly(value: string): boolean {
 
 export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): boolean {
   if (value === null) return true;
+  if (isMultiLookup(field))
+    return (
+      Array.isArray(value) &&
+      value.length <= MAX_LINKED_RECORDS &&
+      value.every((item) => item !== null && acceptsFieldValue(singleLookup(field), item))
+    );
+  if (isFileField(field)) return Array.isArray(value) && recordFiles(value).length === value.length;
   if (field.acceptsJsonArray) return isJsonArray(value);
   if (Array.isArray(value)) return false;
   switch (field.dataType) {
@@ -113,7 +124,10 @@ export function validateInput(
       (!partial || present) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
-        (["subform", "multiselectpicklist", "ownerlookup"].includes(field.dataType) &&
+        ((["subform", "multiselectpicklist", "multiselectlookup", "ownerlookup"].includes(
+          field.dataType,
+        ) ||
+          isFileField(field)) &&
           Array.isArray(value) &&
           value.length === 0))
     ) {
@@ -122,7 +136,21 @@ export function validateInput(
     } else if (present) {
       if (value === undefined || !acceptsFieldValue(field, value))
         errors[field.apiName] = [typeMessage(field)];
-      else if (hasControlCharacter(value)) errors[field.apiName] = ["Invalid characters."];
+      else if (isSubform(field)) {
+        Object.assign(errors, rowListErrors(field, value));
+        if (!errors[field.apiName])
+          Object.assign(
+            errors,
+            checkRows(field, value, (cells, columns) => {
+              try {
+                validateInput(cells, false, columns, new Set());
+              } catch (error) {
+                mandatory ||= error instanceof ValidationError && error.reason === "mandatory";
+                throw error;
+              }
+            }),
+          );
+      } else if (hasControlCharacter(value)) errors[field.apiName] = ["Invalid characters."];
       else if (
         !field.acceptsJsonArray &&
         field.dataType !== "ALARM" &&
@@ -185,6 +213,16 @@ export function validateValueRules(
     const value = input[field.apiName];
     if (value === null || value === undefined) continue;
     if (previous && previous[field.apiName] === value) continue;
+    if (isSubform(field)) {
+      const before = new Map(subformRows(previous?.[field.apiName]).map((row) => [row.id, row]));
+      Object.assign(
+        errors,
+        checkRows(field, value, (cells, columns, row) =>
+          validateValueRules(cells, columns, before.get(row.id)),
+        ),
+      );
+      continue;
+    }
     if (field.dataType === "email" && typeof value === "string" && !isEmailAddress(value.trim()))
       errors[field.apiName] = [errorText("invalidEmail", "Enter a valid e-mail address.")];
     if (field.dataType === "phone" && typeof value === "string" && !isValidPhone(value))

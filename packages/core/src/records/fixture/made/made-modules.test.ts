@@ -331,6 +331,39 @@ describe("arranging and deleting made modules", () => {
     expect((await service(ctx).deletion(module)).pointers).toEqual([pointer]);
     await expect(service(ctx).delete(module)).rejects.toMatchObject({ messageKey: "moduleInUse" });
     expect(await order(ctx)).toContain(module);
+    // So do a list of links and a column of a subform.
+    const link = (target: string) => ({ dataType: "lookup" as const, lookup: { module: target } });
+    const others = (target: string): CustomizationCommand[] => [
+      {
+        type: "field.create",
+        field: {
+          ...{ ...fieldBase, ...link(target), massUpdate: false },
+          ...{ apiName: "Projects", label: "Projects" },
+          ...{ dataType: "multiselectlookup", acceptsJsonArray: true, relatedLabel: "People" },
+        },
+      },
+      {
+        type: "field.create",
+        field: {
+          ...{ ...fieldBase, massUpdate: false, apiName: "Work", label: "Work" },
+          ...{ dataType: "subform", acceptsJsonArray: true },
+          subform: {
+            ...{ type: "standard", maxRows: 5, reorder: false },
+            columns: [{ apiName: "Project", label: "Project", ...link(target) }],
+          },
+        },
+      },
+    ];
+    for (const command of others("CustomModule99"))
+      await expect(run(command)).rejects.toMatchObject(misfit);
+    for (const command of others(module)) await run(command);
+    expect((await service(ctx).deletion(module)).pointers).toHaveLength(3);
+    for (const { apiName, id } of (
+      await createFixtureRecordService(ctx).getModuleProjection("Contacts")
+    ).fields)
+      if (["Projects", "Work"].includes(apiName))
+        await run({ type: "field.retire", fieldId: id ?? "" });
+    expect((await service(ctx).deletion(module)).pointers).toEqual([pointer]);
     const fields = (await createFixtureRecordService(ctx).getModuleProjection("Contacts")).fields;
     const fieldId = fields.find((field) => field.apiName === "Main_Project")?.id ?? "";
     await run({ type: "field.retire", fieldId });

@@ -808,6 +808,91 @@ describe("named reference wire contract", () => {
     expect(decodeField(encoded)).toEqual(definition);
   });
 
+  it("carries a multi-select lookup, its records and the lists it makes", () => {
+    const definition: FieldDefinition = {
+      ...{ apiName: "Partners", label: "Partners", dataType: "multiselectlookup" },
+      ...{ required: false, readOnly: false, massUpdate: false, unique: false },
+      ...{ acceptsJsonArray: true, lookup: { module: "Accounts" }, relatedLabel: "Partner of" },
+      views: { view: true, create: true, edit: true, quickCreate: false },
+    };
+    const encoded = json(encodeField(definition));
+    expect(encoded).toMatchObject({
+      data_type: "multiselectlookup",
+      lookup: { module: { api_name: "Accounts" }, related_label: "Partner of" },
+    });
+    expect(decodeField(encoded)).toEqual(definition);
+    const metadata: ModuleMetadata = {
+      ...{ apiName: "Deals", singularLabel: "Deal", pluralLabel: "Deals" },
+      ...{ businessCardFields: [], layout: [], fields: [definition] },
+      linkedLists: [{ module: "Leads", field: "Interest", label: "Interested leads" }],
+    };
+    const wire = json(encodeModule(metadata));
+    expect(decodeModule(wire, [encoded], json(encodeLayout(metadata))).linkedLists).toEqual(
+      metadata.linkedLists,
+    );
+    const fields = { Partners: [{ module: "Accounts", id: "1", name: "Alpha" }] };
+    const row = json(encodeRecord({ id: "9", fields }, metadata));
+    expect(row).toEqual({ id: "9", ...fields });
+    expect(decodeInput({ Partners: fields.Partners }, metadata)).toEqual(fields);
+  });
+
+  it("carries the columns and rows of a subform, and what adds them up", () => {
+    const base = {
+      ...{ required: false, readOnly: false, massUpdate: false, unique: false },
+      views: { view: true, create: true, edit: true, quickCreate: false },
+    };
+    const work: FieldDefinition = {
+      ...{ ...base, apiName: "Work", label: "Work", dataType: "subform", acceptsJsonArray: true },
+      subform: {
+        ...{ type: "standard", maxRows: 9, reorder: true, bulkAdd: "Customer", title: "Task" },
+        columns: [
+          { apiName: "Task", label: "Task", dataType: "text", required: true, maxLength: 20 },
+          { apiName: "Share", label: "Share", dataType: "double", decimalPlaces: 1, percent: true },
+          {
+            ...{ apiName: "Kind", label: "Kind", dataType: "picklist", tooltip: "Which one" },
+            picklist: [{ displayValue: "Development", storedValue: "dev" }],
+          },
+          {
+            ...{ apiName: "Customer", label: "Customer", dataType: "lookup" },
+            lookup: { module: "Accounts" },
+          },
+          {
+            ...{ apiName: "Twice", label: "Twice", dataType: "double" },
+            formula: { expression: "2", blank: "zero" },
+          },
+          {
+            ...{ apiName: "Receipt", label: "Receipt", dataType: "fileupload" },
+            upload: { maxFiles: 5 },
+          },
+        ],
+      },
+    };
+    const photos: FieldDefinition = {
+      ...{ ...base, apiName: "Photos", label: "Photos", dataType: "imageupload" },
+      ...{ acceptsJsonArray: true, upload: { maxFiles: 3 } },
+    };
+    const fixed: FieldDefinition = {
+      ...{ ...base, apiName: "Plan", label: "Plan", dataType: "subform", acceptsJsonArray: true },
+      subform: {
+        ...{ type: "fixed", maxRows: 1, reorder: false },
+        columns: [{ apiName: "Quarter", label: "Quarter", dataType: "text", given: true }],
+        rows: [{ id: "r1", values: { Quarter: "Q1" } }],
+      },
+    };
+    const total: FieldDefinition = {
+      ...{ ...base, apiName: "Total", label: "Total", dataType: "double", readOnly: true },
+      rollup: {
+        module: "Leads",
+        field: "Work",
+        subform: true,
+        function: "sum",
+        aggregate: "Twice",
+      },
+    };
+    for (const definition of [work, photos, fixed, total])
+      expect(decodeField(json(encodeField(definition)))).toEqual(definition);
+  });
+
   it("publishes and round-trips date metadata", () => {
     const definition = field("Birthday", "date");
     expect(encodeField(definition).data_type).toBe("date");

@@ -18,8 +18,12 @@ export const ADDABLE_FIELD_TYPES = [
   "date",
   "datetime",
   "lookup",
+  "multiselectlookup",
   "ownerlookup",
   "autonumber",
+  "subform",
+  "imageupload",
+  "fileupload",
 ] as const satisfies readonly FieldDataType[];
 /** The reference lets a radio field offer no more options than this. */
 export const MAX_RADIO_OPTIONS = 3;
@@ -48,8 +52,11 @@ export const UNIQUE_TYPES: ReadonlySet<string> = new Set([
 export const DECIMAL_TYPES: ReadonlySet<string> = new Set(["currency", "double"]);
 export const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
   "lookup",
+  "multiselectlookup",
   "ownerlookup",
   "autonumber",
   "subform",
+  "imageupload",
+  "fileupload",
   "profileimage",
 ]);

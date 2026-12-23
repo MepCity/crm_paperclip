@@ -11,6 +11,7 @@ import {
 import type { OrgContext } from "../tenancy/types";
 import type { CustomizationCommand } from "./commands";
 import { CustomizationService } from "./service";
+import { addTestFields, fieldBase } from "./test-fields";
 
 function setup() {
   const ctx: OrgContext = {
@@ -163,6 +164,52 @@ describe("field dependencies", () => {
     });
     await expect(t.run({ type: "field.retire", fieldId: "field:Rating" })).rejects.toMatchObject({
       code: "validation",
+    });
+  });
+
+  it("hold beside the rows of a subform, whose columns take no part", async () => {
+    const t = setup();
+    await t.save("Lead_Source", "Lead_Status", BY_SOURCE);
+    const options = [
+      { displayValue: "Contacted", storedValue: "Contacted" },
+      { displayValue: "Pre-Qualified", storedValue: "Pre-Qualified" },
+    ];
+    await addTestFields(t.ctx, "Leads", [
+      {
+        ...{ ...fieldBase, massUpdate: false, apiName: "Steps", label: "Steps" },
+        ...{ dataType: "subform", acceptsJsonArray: true },
+        subform: {
+          ...{ type: "standard", maxRows: 5, reorder: true },
+          // The same names as the pair of the lead itself.
+          columns: [
+            { apiName: "Lead_Source", label: "Source", dataType: "text" },
+            { apiName: "Lead_Status", label: "Status", dataType: "picklist", picklist: options },
+          ],
+        },
+      },
+    ]);
+    const subform = (await t.effective()).fields.find(({ apiName }) => apiName === "Steps");
+    for (const child of [subform?.id ?? "", "Steps.Lead_Status"])
+      await expect(
+        t.run({
+          type: "fieldDependency.save",
+          rule: { parent: "field:Lead_Source", child, values: {} },
+        }),
+      ).rejects.toMatchObject({ code: "validation" });
+
+    const records = t.records();
+    const Steps = [{ Lead_Source: "Cold Call", Lead_Status: "Pre-Qualified" }] as never;
+    const { id } = await records.create(
+      "Leads",
+      lead({ Lead_Source: "Cold Call", Lead_Status: "Contacted", Steps }),
+    );
+    await expect(
+      records.update("Leads", id, { Lead_Status: "Pre-Qualified", Steps: null }),
+    ).rejects.toMatchObject(misfit);
+    await records.update("Leads", id, { Lead_Source: "Trade Show" });
+    expect((await records.get("Leads", id)).fields).toMatchObject({
+      Lead_Status: null,
+      Steps: [{ Lead_Source: "Cold Call", Lead_Status: "Pre-Qualified" }],
     });
   });
 

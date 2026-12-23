@@ -6,6 +6,7 @@ import {
 } from "../../errors";
 import { foldCase, hasWordStart, searchKey, searchTerms } from "../../text";
 import type { DuplicateGroup, FieldDefinition, FieldValue, RecordData } from "../contract";
+import { isMultiLookup, linkedRefs } from "../multi-lookup";
 
 const searchableTypes = new Set([
   "text",
@@ -21,6 +22,7 @@ const searchableTypes = new Set([
   "website",
   "lookup",
   "multi_module_lookup",
+  "multiselectlookup",
 ]);
 
 export function searchableText(value: unknown): string {
@@ -38,7 +40,9 @@ export function globalSearchFields(
 ): FieldDefinition[] {
   return fields.filter(
     (field) =>
-      (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
+      (!field.acceptsJsonArray ||
+        field.dataType === "multiselectpicklist" ||
+        isMultiLookup(field)) &&
       (nameField ? field.apiName === nameField : searchableTypes.has(field.dataType)) &&
       !hidden?.has(field.apiName),
   );
@@ -81,7 +85,7 @@ export function globalSearchMatcher(
 ): (record: RecordData) => boolean {
   const terms = searchTerms(text);
   const isLookup = (field: FieldDefinition) =>
-    field.dataType === "lookup" || field.dataType === "multi_module_lookup";
+    field.dataType === "lookup" || field.dataType === "multi_module_lookup" || isMultiLookup(field);
   const lookups = fields.filter(isLookup);
   const own = fields.filter((field) => !isLookup(field)).map((field) => field.apiName);
   const keyOf = storedSearchKeys(own);
@@ -91,6 +95,7 @@ export function globalSearchMatcher(
     if (!missing.length) return true;
     const names = lookups.flatMap((field) => {
       const value = record.fields[field.apiName];
+      if (isMultiLookup(field)) return linkedRefs(value).map((ref) => lookupName(ref, field));
       return value == null ? [] : [lookupName(value, field)];
     });
     const shown = read?.(record) ?? record;
@@ -113,6 +118,7 @@ export function duplicateKey(value: unknown): string | null {
 
 /** Opaque JSON equality keeps array order and scalar types, ignoring object key order. */
 export function fieldValueKey(value: unknown, field: FieldDefinition): string | null {
+  if (isMultiLookup(field)) return duplicateKey(linkedRefs(value));
   if (!field.acceptsJsonArray && field.dataType !== "ALARM" && field.dataType !== "RRULE")
     return duplicateKey(value);
   if (value == null) return null;
@@ -169,6 +175,8 @@ export function duplicateGroups(
           (field) =>
             !neverConflictFields.has(field.apiName) &&
             !managed.has(field.apiName) &&
+            // Merged records keep the links of all of them.
+            !isMultiLookup(field) &&
             new Set(
               group
                 .map((record) => fieldValueKey(record.fields[field.apiName], field))

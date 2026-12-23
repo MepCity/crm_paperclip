@@ -268,7 +268,12 @@ it("offers and fills every kind of field an organization added", async () => {
     "?module=Contacts",
   );
   const names = offered.body.data.map((field: { name: string }) => field.name);
-  expect(names).toEqual(expect.arrayContaining(everyField.map((field) => field.apiName)));
+  expect(names).toEqual(
+    expect.arrayContaining(
+      everyField.filter((field) => !field.upload).map((field) => field.apiName),
+    ),
+  );
+  expect(names).not.toContain("Photos");
   const contact = await getRecordService(org.ctx).create("Contacts", {
     Last_Name: "Kaya",
     Owner: org.ctx.userId,

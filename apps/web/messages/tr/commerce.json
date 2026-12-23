@@ -94,8 +94,6 @@
     "newTime": "Yeni Başlangıç Saati",
     "reason": "Neden",
     "note": "Not",
-    "byCustomer": "Müşteri Tarafından",
-    "byTeam": "Ekip Tarafından",
     "jobSheet": "İş Formu",
     "reschedulesLeft": "{count} kez daha ertelenebilir.",
     "notNotified": "E-posta gönderilmez: müşteriye siz haber verin.",

@@ -1,5 +1,6 @@
 import { getSession, type OrgContext, parseEnv, requireOrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { defaultLanguage } from "@crm/core/default-language";
 import {
   errorText,
   ForbiddenError,
@@ -93,13 +94,13 @@ export function apiRoute<Params extends Record<string, string>>(
   };
 }
 
-/** The signed-in user's interface language; English when unknown or unreadable. */
+/** The signed-in user's interface language; the default one when unknown or unreadable. */
 export async function errorLanguage(userId: string | undefined): Promise<UiLanguage> {
-  if (!userId) return "en";
+  if (!userId) return defaultLanguage();
   try {
     return resolveLanguage(await readSavedLanguage(userId));
   } catch {
-    return "en";
+    return defaultLanguage();
   }
 }
 

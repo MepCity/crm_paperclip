@@ -69,10 +69,19 @@ export interface ChartViewProps {
   /** The records of the list: its view, filters and conditions. */
   query: Omit<SummaryQuery, "groupBy" | "interval" | "sum" | "aggregate">;
   ownerNames: Readonly<Record<string, string>>;
+  /** Where the choices are kept when it is not the chart of the whole list. */
+  settingsKey?: string;
 }
 
 /** The records of the list, counted or added up per group and drawn as a chart. */
-export function ChartView({ module, label, fields, query, ownerNames }: ChartViewProps) {
+export function ChartView({
+  module,
+  label,
+  fields,
+  query,
+  ownerNames,
+  settingsKey = `list.chart.${module}`,
+}: ChartViewProps) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
@@ -82,7 +91,7 @@ export function ChartView({ module, label, fields, query, ownerNames }: ChartVie
   const amounts = visible.filter(canSummarizeAmount);
   const byLabel = (items: readonly FieldDefinition[]) =>
     [...items].sort((a, b) => a.label.localeCompare(b.label, display.language));
-  const [saved, change] = useSavedSettings<ChartSettings>(`list.chart.${module}`, {
+  const [saved, change] = useSavedSettings<ChartSettings>(settingsKey, {
     type: "column",
     groupBy: "Created_Time",
     interval: "day",

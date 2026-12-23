@@ -6,6 +6,7 @@ import {
   type HistorySource,
   type RecordHistoryEvent,
   type RecordHistoryQuery,
+  type SubformRowChange,
 } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -63,6 +64,17 @@ const RECORD_LABEL_MODULES = new Set([
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");
 
+/** "Work: row 2 (Build) added, row 1 removed" */
+const rowsText = (field: string, rows: readonly SubformRowChange[], t: Translate) =>
+  t("recordUi.history.rowsChanged", {
+    field,
+    changes: rows
+      .map(({ kind, number, title }) =>
+        t(`recordUi.history.rows.${kind}`, { row: title ? `${number} (${title})` : `${number}` }),
+      )
+      .join(", "),
+  });
+
 export function historyEventToTimeline(
   event: RecordHistoryEvent,
   format: FormatOptions,
@@ -84,11 +96,13 @@ export function historyEventToTimeline(
   const shown = event.changes.filter(({ apiName }) => apiName !== "Reschedule_History");
   const changeLines = shown.map((change) => ({
     key: change.apiName,
-    text: t("recordUi.history.changed", {
-      field: change.label,
-      old: changeText(change, "old", sideFormat("old")) ?? "—",
-      new: changeText(change, "new", sideFormat("new")) ?? "—",
-    }),
+    text: change.rows
+      ? rowsText(change.label, change.rows, t)
+      : t("recordUi.history.changed", {
+          field: change.label,
+          old: changeText(change, "old", sideFormat("old")) ?? "—",
+          new: changeText(change, "new", sideFormat("new")) ?? "—",
+        }),
   }));
   const webform = detail("webform");
   const approvalTitle = () =>

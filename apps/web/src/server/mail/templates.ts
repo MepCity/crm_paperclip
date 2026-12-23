@@ -3,7 +3,7 @@ import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm
 import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
 import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
-import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import { type FieldDefinition, type FieldValue, linkedRefs } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
 import { z } from "zod";
 import { loadCurrencyFormats, loadOrganizationFormat } from "@/lib/format-settings";
@@ -24,7 +24,9 @@ const PREVIEW_RECORDS = 50;
 const NOT_TEXT = new Set(["subform", "profileimage", "multireminder", "ALARM", "RRULE"]);
 const isMergeField = (field: FieldDefinition) =>
   !field.apiName.startsWith("$") &&
-  (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
+  (!field.acceptsJsonArray ||
+    field.dataType === "multiselectpicklist" ||
+    field.dataType === "multiselectlookup") &&
   !NOT_TEXT.has(field.dataType);
 
 export async function listMergeFields(ctx: OrgContext, module: string) {
@@ -85,6 +87,13 @@ async function mergeValues(
     for (const field of metadata.fields.filter(isMergeField)) {
       const value = record.fields[field.apiName];
       if (value === undefined || !used.has(`${module}.${field.apiName}`)) continue;
+      if (field.dataType === "multiselectlookup") {
+        const names = await Promise.all(
+          linkedRefs(value).map((ref) => linkedName(service, field, ref)),
+        );
+        texts.set(field.apiName, names.filter(Boolean).join(", "));
+        continue;
+      }
       if (field.dataType === "lookup" || (typeof value === "object" && !Array.isArray(value))) {
         texts.set(field.apiName, await linkedName(service, field, value));
         continue;
