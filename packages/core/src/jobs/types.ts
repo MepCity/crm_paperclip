@@ -192,6 +192,9 @@ export class JobCatalog {
       this.definitions.set(key, structuredClone(definition));
     }
   }
+  has(kind: string, version: number): boolean {
+    return this.definitions.has(`${kind}:${version}`);
+  }
   definition(kind: string, version: number): JobDefinition {
     if (
       !opaque.safeParse(kind).success ||

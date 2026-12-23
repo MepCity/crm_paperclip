@@ -139,7 +139,8 @@ export class Worker {
   }
   private event(event: WorkerEvent, detail?: string) {
     try {
-      this.options.onEvent?.(event, detail);
+      if (detail === undefined) this.options.onEvent?.(event);
+      else this.options.onEvent?.(event, detail);
     } catch {
       /* Observers cannot interrupt cleanup. */
     }
@@ -189,7 +190,11 @@ export class Worker {
       try {
         const handler = handlers.get(job.kind, job.payloadVersion);
         // A newer worker may know how to show it; after a day nobody is going to.
-        if (!handler && (job.finishedAt ?? 0) > Date.now() - 86_400_000) continue;
+        if (
+          !this.options.catalog.has(job.kind, job.payloadVersion) &&
+          (job.finishedAt ?? 0) > Date.now() - 86_400_000
+        )
+          continue;
         await handler?.onFailed?.(job);
         await queue.settle?.(job);
         this.event("job_failed");
@@ -236,8 +241,7 @@ export class Worker {
     controller.signal.addEventListener("abort", () => clearInterval(heartbeat), { once: true });
     const canWrite = () => !lost && !this.forced && !controller.signal.aborted;
     try {
-      const handler = this.options.handlers.get(job.kind, job.payloadVersion);
-      if (!handler) {
+      if (!this.options.catalog.has(job.kind, job.payloadVersion)) {
         // During a rolling update a newer instance queued it: that one, or this one once it is
         // replaced, does the work.
         this.event("job_deferred", `${job.kind}@${job.payloadVersion} ${job.id} handler_missing`);
@@ -245,6 +249,11 @@ export class Worker {
         return;
       }
       this.options.catalog.validate(job.kind, job.payloadVersion, job.payload);
+      const handler = this.options.handlers.get(job.kind, job.payloadVersion);
+      if (!handler) {
+        await this.options.queue.fail(owned, { code: "handler_missing", retryable: false });
+        return;
+      }
       const context: HandlerContext = {
         organizationId: job.organizationId,
         job,

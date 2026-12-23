@@ -256,10 +256,16 @@ describe("jobs that are kept", () => {
 
   it("is put back by a worker that does not know it, for one that does", async () => {
     const { clock, queue, read } = await setup(2);
+    // The older instance has never heard of the second version.
     const worker = (version: number, run: () => Promise<void>) =>
       new Worker({
         queue,
-        catalog: known,
+        catalog:
+          version === 2
+            ? known
+            : new JobCatalog([
+                { kind: "work", version: 1, referenceKeys: ["itemId"], retrySafe: true },
+              ]),
         workerId: `v${version}`,
         pollMs: 20,
         handlers: new HandlerRegistry([
