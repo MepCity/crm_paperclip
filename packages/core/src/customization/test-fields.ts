@@ -61,6 +61,15 @@ export const everyField: NewField[] = [
     dataType: "lookup",
     lookup: { module: "Products" },
   },
+  {
+    ...{ ...fieldBase, massUpdate: false },
+    apiName: "Partners",
+    label: "Partners",
+    dataType: "multiselectlookup",
+    acceptsJsonArray: true,
+    lookup: { module: "Accounts" },
+    relatedLabel: "Partner of",
+  },
   { ...fieldBase, apiName: "Engineer", label: "Engineer", dataType: "ownerlookup" },
   {
     ...fieldBase,

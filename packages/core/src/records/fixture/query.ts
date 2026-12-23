@@ -21,6 +21,7 @@ import type {
   RecordData,
   SortSpec,
 } from "../contract";
+import { isMultiLookup, linkedRefs, singleLookup } from "../multi-lookup";
 import { storedSearchKeys } from "./discovery";
 import { leadsMetadata } from "./metadata";
 import { categoryStoredValues } from "./picklists";
@@ -233,6 +234,7 @@ function comparatorFits(
   comparator: Comparator,
   value: CriteriaValue,
 ): boolean {
+  if (isMultiLookup(field)) return comparatorFits(singleLookup(field), comparator, value);
   if (isChoiceList(field)) {
     if (comparator === "is_empty" || comparator === "is_not_empty") return value === null;
     return (
@@ -568,6 +570,32 @@ function bigintDigitsToNumber(digits: string): number {
   return digits.startsWith("-") ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
 }
 
+/** One linked record is enough for a condition; a negative one holds when none fits it. */
+function matchesLinks(
+  record: RecordData,
+  criteria: Extract<Criteria, { field: string }>,
+  runtime: CriteriaRuntime,
+  field: FieldDefinition,
+): boolean {
+  const refs = linkedRefs(record.fields[criteria.field]);
+  if (criteria.comparator === "is_empty") return refs.length === 0;
+  if (criteria.comparator === "is_not_empty") return refs.length > 0;
+  const single = new Map([[criteria.field, singleLookup(field)]]);
+  const any = (comparator: Comparator) =>
+    refs.some((ref) =>
+      matches(
+        { id: record.id, fields: { [criteria.field]: ref } },
+        { ...criteria, comparator },
+        runtime,
+        single,
+      ),
+    );
+  if (criteria.value === null) return criteria.comparator === "equal" && refs.length === 0;
+  if (criteria.comparator === "not_equal") return !any("equal");
+  if (criteria.comparator === "not_contains") return !any("contains");
+  return any(criteria.comparator);
+}
+
 export function matches(
   record: RecordData,
   criteria: Criteria,
@@ -591,6 +619,9 @@ export function matches(
     const any = ids.some((id) => wanted.includes(id));
     return criteria.comparator === "not_equal" ? !any : any;
   }
+  const definition = fields.get(criteria.field);
+  if (definition && isMultiLookup(definition))
+    return matchesLinks(record, criteria, runtime, definition);
   const raw = plainText(fields.get(criteria.field), record.fields[criteria.field]);
   if (isChoiceList(fields.get(criteria.field))) {
     const chosen = Array.isArray(raw) ? raw : [];

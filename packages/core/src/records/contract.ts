@@ -4,6 +4,7 @@ import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views"
 import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
+import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
 import type { TaxDefinition } from "./tax";
@@ -42,7 +43,9 @@ export type FieldDataType =
   | "multi_module_lookup"
   /** Ordered inline rows owned by the parent record (ADR 0016 §2). */
   | "subform"
-  | "multiselectpicklist";
+  | "multiselectpicklist"
+  /** Several records of one other module; stored with the record that names them. */
+  | "multiselectlookup";
 
 /** A reference to a record in one of the connected modules. */
 export type ModuleRecordReference = {
@@ -140,6 +143,8 @@ export interface FieldDefinition {
   formula?: FormulaFormat;
   /** Summed up from the records of another module at every read; never stored. */
   rollup?: RollupFormat;
+  /** Title of the list that a multi-select lookup shows on the pages of the records it names. */
+  relatedLabel?: string;
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }
@@ -179,6 +184,8 @@ export interface ModuleMetadata {
   validationRules?: readonly ValidationRule[];
   /** Active layout rules; absent without any. */
   layoutRules?: readonly LayoutRule[];
+  /** Lists that multi-select lookups of other modules add to a record page; absent without any. */
+  linkedLists?: readonly LinkedList[];
 }
 
 /** One atomic, organization-bound settings read; record engine integration is separate. */

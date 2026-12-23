@@ -1,5 +1,6 @@
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
 import { isJsonObject } from "../json";
+import { linkedRefs } from "../multi-lookup";
 
 /** How many times one write may look through all rows of another module. */
 export const MAX_STAGED_SCANS = 100;
@@ -21,7 +22,9 @@ export function fieldsByName(
 }
 
 export const pointsAt = (value: FieldValue | undefined, module: string, id: string): boolean =>
-  isJsonObject(value) && value.module === module && value.id === id;
+  Array.isArray(value)
+    ? linkedRefs(value).some((ref) => ref.module === module && ref.id === id)
+    : isJsonObject(value) && value.module === module && value.id === id;
 
 type Rows = ReadonlyMap<string, RecordData>;
 const NONE: ReadonlyMap<string, readonly RecordData[]> = new Map();
@@ -43,11 +46,13 @@ export function rowsByParent(
   const index = new Map<string, RecordData[]>();
   for (const row of rows.values()) {
     const value = row.fields[field];
-    if (typeof value !== "object" || value === null || !("id" in value)) continue;
-    if (!("module" in value) || value.module !== parent || typeof value.id !== "string") continue;
-    const list = index.get(value.id);
-    if (list) list.push(row);
-    else index.set(value.id, [row]);
+    for (const ref of Array.isArray(value) ? linkedRefs(value) : [value]) {
+      if (typeof ref !== "object" || ref === null || !("id" in ref)) continue;
+      if (!("module" in ref) || ref.module !== parent || typeof ref.id !== "string") continue;
+      const list = index.get(ref.id);
+      if (list) list.push(row);
+      else index.set(ref.id, [row]);
+    }
   }
   known.set(key, index);
   return index;

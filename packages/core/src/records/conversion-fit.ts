@@ -1,4 +1,5 @@
 import { type FieldDefinition, isCalculated } from "./contract";
+import { isMultiLookup } from "./multi-lookup";
 
 const TEXT = new Set(["text", "textarea", "email", "phone", "website", "bigint", "autonumber"]);
 const PLAIN_TEXT = new Set(["text", "textarea"]);
@@ -10,6 +11,8 @@ export function conversionFits(source: FieldDefinition, target: FieldDefinition)
   const { dataType: to } = target;
   // The lead holds no value of its own for a calculated field.
   if (isCalculated(source) || isCalculated(target)) return false;
+  if (isMultiLookup(source) && isMultiLookup(target))
+    return source.lookup?.module === target.lookup?.module;
   if (target.acceptsJsonArray || source.acceptsJsonArray)
     return (
       from === "multiselectpicklist" && to === "multiselectpicklist" && optionsFit(source, target)

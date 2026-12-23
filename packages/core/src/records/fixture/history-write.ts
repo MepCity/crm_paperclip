@@ -1,12 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { isCommentList, recordComments } from "../comments";
-import type { FieldDefinition, FieldValue, JsonObject, RecordData } from "../contract";
+import type {
+  FieldDefinition,
+  FieldValue,
+  JsonObject,
+  ModuleRecordReference,
+  RecordData,
+} from "../contract";
 import type {
   HistoryChange,
   HistoryEventKind,
   HistorySource,
   RecordHistoryEvent,
 } from "../history";
+import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { sameValue } from "../same-value";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
@@ -38,6 +45,10 @@ function display(value: FieldValue, field: FieldDefinition): string | null {
     String(item);
   if (field.dataType === "multiselectpicklist" && Array.isArray(value))
     return value.map(option).join(", ");
+  if (isMultiLookup(field))
+    return linkedRefs(value)
+      .map((ref) => ref.name ?? ref.id)
+      .join(", ");
   // The newest comment is what a change of the list added.
   if (isCommentList(field)) return recordComments(value).at(-1)?.text ?? null;
   if (typeof value === "object") {
@@ -119,7 +130,14 @@ export function historyBatch(
         continue;
       const changes =
         old && next
-          ? historyChanges(bundle, old, next, (value, previous) => {
+          ? historyChanges(bundle, old, next, function named(value, previous): FieldValue {
+              // Links to records in the recycle bin did not change and are not told.
+              if (Array.isArray(value) && value.length && linkedRefs(value).length === value.length)
+                return linkedRefs(value)
+                  .filter(({ module, id }) =>
+                    (previous ? before : after).get(module)?.records.has(id),
+                  )
+                  .map((ref) => named(ref, previous) as ModuleRecordReference);
               if (
                 !value ||
                 typeof value !== "object" ||

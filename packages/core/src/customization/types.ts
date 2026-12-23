@@ -18,6 +18,7 @@ export type FieldProperties = Pick<
   | "radio"
   | "formula"
   | "rollup"
+  | "relatedLabel"
 >;
 
 export type ConversionTarget = "Accounts" | "Contacts" | "Deals";

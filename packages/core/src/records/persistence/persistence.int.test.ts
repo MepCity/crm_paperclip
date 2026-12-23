@@ -650,6 +650,33 @@ describe("several writes as one", () => {
     await expect(retireTestField(ctx, "Accounts", "Total")).rejects.toThrow('"Double"');
   });
 
+  it("keeps the records of a multi-select lookup after a restart", async () => {
+    const ctx = context();
+    await addTestFields(ctx, "Accounts", [
+      {
+        ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true, apiName: "Partners" },
+        ...{ label: "Partners", dataType: "multiselectlookup", relatedLabel: "Partner of" },
+        lookup: { module: "Contacts" },
+      },
+    ]);
+    const contact = async (Last_Name: string) => ({
+      module: "Contacts",
+      id: (await service(ctx).create("Contacts", { Last_Name })).id,
+    });
+    const both = [await contact("Alpha"), await contact("Beta")] as const;
+    const { id } = await service(ctx).create("Accounts", { Account_Name: "A", Partners: both });
+    restart();
+    expect((await service(ctx).get("Accounts", id)).fields.Partners).toEqual([
+      { ...both[0], name: "Alpha" },
+      { ...both[1], name: "Beta" },
+    ]);
+    const list = () => service(ctx).links.list("Contacts", both[0].id, "Accounts.Partners");
+    expect((await list()).total).toBe(1);
+    await service(ctx).links.remove("Contacts", both[0].id, "Accounts.Partners", [id]);
+    restart();
+    expect((await list()).total).toBe(0);
+  });
+
   it("leaves no field behind when the change could not be stored", async () => {
     const ctx = context();
     await openRecordStore(ctx);

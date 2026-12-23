@@ -53,6 +53,8 @@ const NEVER_EXPOSED = new Set([
 const NEVER_EXPOSED_TYPES = new Set([
   "ownerlookup",
   "profileimage",
+  // A portal has no proof for each of the linked records.
+  "multiselectlookup",
   "multireminder",
   "ALARM",
   "RRULE",

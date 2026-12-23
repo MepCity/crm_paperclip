@@ -30,6 +30,7 @@ const dataType = z.enum([
   "multi_module_lookup",
   "subform",
   "multiselectpicklist",
+  "multiselectlookup",
 ]);
 const flags = z.strictObject({
   view: z.boolean(),
@@ -91,6 +92,7 @@ export const propertiesSchema = z.strictObject({
       criteria: z.lazy(() => criteriaSchema).optional(),
     })
     .optional(),
+  relatedLabel: z.string().trim().min(1).max(100).optional(),
 });
 export const conversionMappingSchema = z.partialRecord(
   z.enum(["Accounts", "Contacts", "Deals"]),
@@ -216,6 +218,7 @@ export const baselineSchema = z.strictObject({
           "radio",
           "formula",
           "rollup",
+          "relatedLabel",
         ]),
       ),
       serverValue: z.boolean(),

@@ -15,6 +15,7 @@ import type {
   RecordService,
   RecordViewReader,
 } from "../records/contract";
+import { isMultiLookup, linkedRefs } from "../records/multi-lookup";
 import { serializeCsv, serializeRow } from "./csv";
 import { type ExportFile, exportFileWriter } from "./export-file";
 import { allView, nameFieldOf } from "./import";
@@ -145,6 +146,11 @@ export async function exportRecords(
       return [zonedIso(value, context.timeZone)];
     if (!isReferenceType(field.dataType)) return [text(value)];
     if (value == null || value === "") return ["", ""];
+    if (isMultiLookup(field)) {
+      const refs = linkedRefs(value);
+      const all = (texts: readonly string[]) => texts.join(`${OPTION_SEPARATOR} `);
+      return [all(refs.map((ref) => ref.name || ref.id)), all(refs.map((ref) => ref.id))];
+    }
     if (typeof value === "string")
       return [field.dataType === "ownerlookup" ? (actorNames.get(value) ?? value) : value, value];
     if (typeof value === "object" && "id" in value) {

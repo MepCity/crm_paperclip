@@ -65,6 +65,14 @@ export {
   productLineDefaults,
 } from "./line-items";
 export { baselineFieldId, baselineLayoutId } from "./metadata";
+export {
+  isMultiLookup,
+  type LinkedList,
+  linkedListName,
+  linkedRefs,
+  MAX_LINKED_RECORDS,
+  MAX_MULTI_LOOKUPS,
+} from "./multi-lookup";
 export type { PriceBookTerms, PriceRange, ProductPriceBooks } from "./price-books";
 export { PRICE_RANGES_FIELD, PRICING_MODELS, priceBookUnitPrice } from "./price-books";
 export type * from "./record-links";

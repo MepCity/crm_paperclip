@@ -8,6 +8,7 @@ import {
   type RecordInput,
 } from "../contract";
 import { isJsonArray, isJsonObject } from "../json";
+import { isMultiLookup, MAX_LINKED_RECORDS, singleLookup } from "../multi-lookup";
 import { OPEN_PICKLIST_FIELDS } from "../picklist-policy";
 import { coordinateRange } from "../value-rules";
 
@@ -32,6 +33,12 @@ export function isValidDateOnly(value: string): boolean {
 
 export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): boolean {
   if (value === null) return true;
+  if (isMultiLookup(field))
+    return (
+      Array.isArray(value) &&
+      value.length <= MAX_LINKED_RECORDS &&
+      value.every((item) => item !== null && acceptsFieldValue(singleLookup(field), item))
+    );
   if (field.acceptsJsonArray) return isJsonArray(value);
   if (Array.isArray(value)) return false;
   switch (field.dataType) {
@@ -113,7 +120,7 @@ export function validateInput(
       (!partial || present) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
-        (["subform", "multiselectpicklist"].includes(field.dataType) &&
+        (["subform", "multiselectpicklist", "multiselectlookup"].includes(field.dataType) &&
           Array.isArray(value) &&
           value.length === 0))
     ) {

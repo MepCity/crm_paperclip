@@ -18,6 +18,7 @@ export const ADDABLE_FIELD_TYPES = [
   "date",
   "datetime",
   "lookup",
+  "multiselectlookup",
   "ownerlookup",
   "autonumber",
 ] as const satisfies readonly FieldDataType[];
@@ -48,6 +49,7 @@ export const UNIQUE_TYPES: ReadonlySet<string> = new Set([
 export const DECIMAL_TYPES: ReadonlySet<string> = new Set(["currency", "double"]);
 export const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
   "lookup",
+  "multiselectlookup",
   "ownerlookup",
   "autonumber",
   "subform",

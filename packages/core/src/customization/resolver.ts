@@ -8,6 +8,7 @@ import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
+import { isMultiLookup, MAX_MULTI_LOOKUPS } from "../records/multi-lookup";
 import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
 import {
@@ -158,6 +159,7 @@ const NO_PRIMARY_TYPES: ReadonlySet<string> = new Set([
   "ownerlookup",
   "autonumber",
   "lookup",
+  "multiselectlookup",
   "textarea",
   "fileupload",
 ]);
@@ -307,6 +309,16 @@ function assertFormulas(
   }
 }
 
+function assertMultiLookups(fields: readonly CustomizationField[], module: string): void {
+  const lookups = fields.filter(isMultiLookup);
+  if (lookups.length > MAX_MULTI_LOOKUPS)
+    throw refusal("dataType", "Too many multi-select lookups.", "multiLookupLimit", {
+      max: String(MAX_MULTI_LOOKUPS),
+    });
+  if (lookups.filter((field) => field.lookup?.module === module).length > 1)
+    throw refusal("lookup", "Second lookup to its own module.", "multiLookupSelf");
+}
+
 /** Pure resolution; no cache, clock, tenant state or input mutation. */
 export function resolveEffectiveModule(
   baselineInput: ModuleBaseline,
@@ -343,10 +355,20 @@ export function resolveEffectiveModule(
       !baseline.customFieldTypes.includes(field.dataType)
     )
       invalid("Unsupported custom field type.");
-    if ((field.dataType === "lookup") !== (field.lookup !== undefined) || field.lookup?.modules)
+    const multiple = isMultiLookup(field);
+    if (
+      (multiple || field.dataType === "lookup") !== (field.lookup !== undefined) ||
+      field.lookup?.modules
+    )
       invalid("A lookup field needs exactly one target module.", "lookupTarget");
-    if ((field.dataType === "multiselectpicklist") !== (field.acceptsJsonArray === true))
+    if (
+      (multiple || field.dataType === "multiselectpicklist") !==
+      (field.acceptsJsonArray === true)
+    )
       invalid("Only multi-select fields hold lists.");
+    if (multiple !== (field.relatedLabel !== undefined))
+      invalid("A multi-select lookup needs a label in the related module.");
+    if (multiple && field.massUpdate) invalid("A multi-select lookup has no mass update.");
     if (["picklist", "multiselectpicklist"].includes(field.dataType) && !field.picklist?.length)
       invalid("A pick list needs at least one option.", "optionsMissing");
     if ((field.dataType === "autonumber") !== (field.autoNumber !== undefined))
@@ -427,6 +449,7 @@ export function resolveEffectiveModule(
         radio,
         formula,
         rollup,
+        relatedLabel,
       } = field;
       fields.push({
         id,
@@ -451,10 +474,12 @@ export function resolveEffectiveModule(
         ...(radio ? { radio } : {}),
         ...(formula ? { formula } : {}),
         ...(rollup ? { rollup } : {}),
+        ...(relatedLabel ? { relatedLabel } : {}),
       });
     }
   }
   assertFormulas(fields, allFields, baseline.apiName);
+  assertMultiLookups(fields, baseline.apiName);
   const active = new Map(fields.map((field) => [field.id, field]));
   const layouts = overlay.layouts ?? baseline.layouts;
   unique(

@@ -16,11 +16,18 @@ import type {
   RecordData,
   RecordService,
 } from "../records/contract";
+import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import type { Upload } from "./history";
-import { matchPicklistOption, matchPicklistOptions, normalizeKey } from "./mapping";
+import {
+  isReferenceType,
+  matchPicklistOption,
+  matchPicklistOptions,
+  normalizeKey,
+  OPTION_SEPARATOR,
+} from "./mapping";
 import {
   type Actor,
   englishLocale,
@@ -216,8 +223,7 @@ export function nameFieldOf(metadata: ModuleMetadata) {
     )
   );
 }
-const isReference = (field: FieldDefinition) =>
-  ["lookup", "ownerlookup", "multi_module_lookup"].includes(field.dataType);
+const isReference = (field: FieldDefinition) => isReferenceType(field.dataType);
 export async function allView(
   records: Pick<RecordService, "getModule" | "listViews">,
   module: string,
@@ -391,6 +397,13 @@ async function convert(
     if (candidates.length !== 1)
       throw new RowError(candidates.length ? "multiple_matches" : "not_found", field.apiName);
     return candidates[0]?.id ?? null;
+  }
+  if (isMultiLookup(field)) {
+    const refs: FieldValue[] = [];
+    // All or none: a list without the record nobody found would look complete.
+    for (const name of raw.split(OPTION_SEPARATOR).map((part) => part.trim()))
+      if (name) refs.push(await convert(singleLookup(field), name, records, actors));
+    return storedLinks(refs);
   }
   if (field.dataType === "lookup" || field.dataType === "multi_module_lookup") {
     const modules = field.lookup?.modules ?? (field.lookup ? [field.lookup.module] : []);

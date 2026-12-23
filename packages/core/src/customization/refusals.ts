@@ -17,6 +17,8 @@ export const REFUSAL_TEXTS = {
   usedByRollup: 'Used by the rollup summary "{field}" of {module}.',
   usedByFormula: 'Used by the formula of "{field}".',
   lookupTarget: "Choose the module the lookup points to.",
+  multiLookupLimit: "A module can have at most {max} multi-select lookups.",
+  multiLookupSelf: "Only one multi-select lookup can point to its own module.",
   uniqueUnsupported: "Fields of this type cannot be made unique.",
   defaultMisfit: "The default value does not fit the field.",
   requiredUnplaced: "A required field has to be in a section of the layout.",
