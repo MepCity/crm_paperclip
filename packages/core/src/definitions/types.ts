@@ -29,6 +29,31 @@ export interface ReportSort {
   direction: ReportDirection;
 }
 export const MAX_REPORT_GROUPS = 3;
+/** One number per group: how many records, or a calculation over a number field. */
+export type ReportMeasure =
+  | { function: "count" }
+  | { function: ReportAggregateFunction; field: string };
+export const REPORT_CHART_TYPES = [
+  "column",
+  "bar",
+  "line",
+  "pie",
+  "donut",
+  "table",
+  "funnel",
+  "waterfall",
+] as const;
+export const REPORT_CHART_ORDERS = ["group", "value_desc", "value_asc"] as const;
+export type ReportChartOrder = (typeof REPORT_CHART_ORDERS)[number];
+/** The chart above a report. It draws the records of the report, whatever they are grouped by. */
+export interface ReportChart {
+  type: (typeof REPORT_CHART_TYPES)[number];
+  measure: ReportMeasure;
+  grouping: ReportGroup;
+  order: ReportChartOrder;
+  /** The first groups only; null shows all of them. */
+  limit: number | null;
+}
 export interface ReportInput {
   name: string;
   description: string;
@@ -96,6 +121,17 @@ export interface ReportDefinitionPort {
     favorite: boolean,
   ): Promise<DefinitionResult<null>>;
   markViewed(ctx: OrgContext, reportId: string): Promise<DefinitionResult<null>>;
+  /** Null: the report has no chart. */
+  chart(ctx: OrgContext, reportId: string): Promise<DefinitionResult<ReportChart | null>>;
+  /**
+   * Whoever may change a saved report may change its chart; null removes it. `builtIn` is given
+   * by the server for a report that is not stored: only administrators change its chart.
+   */
+  setChart(
+    ctx: OrgContext,
+    report: { id: string; builtIn?: Pick<ReportInput, "module" | "related"> },
+    chart: ReportChart | null,
+  ): Promise<DefinitionResult<null>>;
 }
 /** Writable extension; the existing workflow read projection remains read-only. */
 export interface AssignmentDefinitionPort extends AutomationPort {
@@ -149,6 +185,8 @@ export interface DefinitionRepository {
     reportId: string,
     change: { favorite: boolean } | { viewed: true },
   ): Promise<void>;
+  reportChart(ctx: OrgContext, reportId: string): Promise<ReportChart | null>;
+  setReportChart(ctx: OrgContext, reportId: string, chart: ReportChart | null): Promise<void>;
 }
 export interface DefinitionDependencies {
   repository: DefinitionRepository;

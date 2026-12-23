@@ -1,8 +1,9 @@
 import type {
   CreateOptions,
   DefinitionResult,
-  ReportAggregateFunction,
+  ReportChartOrder,
   ReportGroup,
+  ReportMeasure,
 } from "../definitions/types";
 import type { Criteria } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
@@ -20,6 +21,12 @@ export const DASHBOARD_COMPONENT_TYPES = [
   "target",
   /** Several measures side by side, month by month. */
   "monitor",
+  /** Periods that differ from the ones before them. */
+  "anomaly",
+  /** Two groupings against each other. */
+  "cohort",
+  /** Two measures against each other. */
+  "quadrant",
 ] as const;
 export type DashboardComponentType = (typeof DASHBOARD_COMPONENT_TYPES)[number];
 /** Components that show one number instead of one element per group. */
@@ -45,9 +52,7 @@ export type DashboardPeriodName = (typeof DASHBOARD_PERIODS)[number];
 /** Both ends of a custom period are calendar days that belong to it. */
 export type DashboardPeriod = DashboardPeriodName | { from: string; to: string };
 
-export type DashboardMeasure =
-  | { function: "count" }
-  | { function: ReportAggregateFunction; field: string };
+export type DashboardMeasure = ReportMeasure;
 
 /** The records one number is computed from. */
 export interface DashboardQuery {
@@ -60,7 +65,7 @@ export interface DashboardQuery {
 export interface DashboardMonitorRow extends DashboardQuery {
   title: string;
 }
-export type DashboardOrder = "group" | "value_desc" | "value_asc";
+export type DashboardOrder = ReportChartOrder;
 export interface DashboardComponent extends DashboardQuery {
   /** Unique within its dashboard. */
   id: string;
@@ -78,6 +83,10 @@ export interface DashboardComponent extends DashboardQuery {
   /** Goal of a target meter; null while nobody has set one. */
   target: number | null;
   rows: readonly DashboardMonitorRow[];
+  /** Columns of a cohort; `grouping` makes its rows. */
+  breakdown?: ReportGroup;
+  /** Horizontal measure of a quadrant; `measure` is the vertical one. */
+  second?: DashboardMeasure;
   /** Twelfths of the width, and rows of the grid. */
   width: number;
   height: number;

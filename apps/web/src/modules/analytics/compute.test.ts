@@ -307,3 +307,162 @@ describe("dashboard numbers", () => {
     expect(results.map((result) => result.state === "ready" && result.amount)).toEqual([1, 5, 5]);
   });
 });
+
+describe("cohort", () => {
+  const byMonth = (field: string) => ({ field, direction: "asc", unit: "month" }) as const;
+
+  it("puts every record in one cell, with the totals of the report", async () => {
+    const { deal, ready, run, service, options } = setup();
+    await deal("a", { Stage: "Qualification", Lead_Source: "Partner", Amount: 0.1 });
+    await deal("b", { Stage: "Qualification", Lead_Source: "Partner", Amount: 0.2 });
+    await deal("c", { Stage: "Closed Won", Lead_Source: "Partner", Amount: 5 });
+    await deal("d", { Stage: "Closed Won", Amount: 7 });
+    const cohort = {
+      type: "cohort",
+      measure: sumOfAmount,
+      grouping: byStage,
+      breakdown: { field: "Lead_Source", direction: "asc" },
+    } as const;
+    const result = await run(cohort);
+    if (result.state !== "cohort") throw new Error(result.state);
+    expect(result.elapsed).toBeNull();
+    expect(result.columns.map((column) => column.key)).toEqual(["Partner", null]);
+    expect(
+      result.rows.map((row) => [row.key, row.amount, ...row.cells.map((cell) => cell?.amount)]),
+    ).toEqual([
+      ["Qualification", 0.3, 0.3, undefined],
+      ["Closed Won", 12, 5, 7],
+    ]);
+    expect(result.totals).toEqual([5.3, 7]);
+    expect(result.amount).toBe((await ready({ ...cohort, type: "column" })).amount);
+    // The records behind a cell, a row and all of it.
+    const listed = async (request: object) =>
+      (
+        await componentRecords(
+          service,
+          { ...base, ...cohort },
+          { component: "c", ...request },
+          options,
+        )
+      )?.rowCount;
+    expect(await listed({ group: "Qualification", breakdown: "Partner" })).toBe(2);
+    expect(await listed({ group: "Closed Won", breakdown: null })).toBe(1);
+    expect(await listed({ group: "Closed Won" })).toBe(2);
+    expect(await listed({ group: "Qualification", breakdown: null })).toBe(0);
+    expect(await listed({})).toBe(4);
+    const top = await run({ ...cohort, order: "value_desc", limit: 1 });
+    expect(top).toMatchObject({ rows: [{ key: "Closed Won" }], rest: { groups: 1, amount: 0.3 } });
+    expect(await run(cohort, {}, without(service, "Lead_Source"))).toMatchObject({
+      state: "unavailable",
+      reason: "restricted",
+    });
+  });
+
+  it("counts the periods since the row's own one for two dates", async () => {
+    const { deal, run } = setup();
+    // Created in March 2026, all of them.
+    await deal("now", { Closing_Date: "2026-03-20" });
+    await deal("later", { Closing_Date: "2026-05-02" });
+    await deal("before", { Closing_Date: "2026-01-31" });
+    const result = await run({
+      type: "cohort",
+      grouping: byMonth("Created_Time"),
+      breakdown: byMonth("Closing_Date"),
+    });
+    if (result.state !== "cohort") throw new Error(result.state);
+    expect(result).toMatchObject({ elapsed: "month", totals: null });
+    expect(result.columns.map((column) => column.offset)).toEqual([-2, 0, 2]);
+    expect(result.rows).toMatchObject([
+      {
+        key: "2026-03-01",
+        cells: [
+          { key: "2026-01-01", count: 1 },
+          { key: "2026-03-01", count: 1 },
+          { key: "2026-05-01", count: 1 },
+        ],
+      },
+    ]);
+  });
+});
+
+it("places every group of a quadrant by two measures", async () => {
+  const { deal, ready } = setup();
+  await deal("a", { Stage: "Qualification", Amount: 10 });
+  await deal("b", { Stage: "Qualification", Amount: 20 });
+  await deal("c", { Stage: "Closed Won", Amount: 100, Probability: 100 });
+  await deal("d", { Stage: "Closed Lost" });
+  const both = async (
+    measure: DashboardComponent["measure"],
+    second: DashboardComponent["measure"],
+  ) => {
+    const result = await ready({ type: "quadrant", grouping: byStage, measure, second });
+    return result.points.map((point, index) => [
+      point.key,
+      point.amount,
+      result.second?.amounts[index],
+    ]);
+  };
+  const rows = [
+    ["Qualification", 30, 2],
+    ["Closed Won", 100, 1],
+    ["Closed Lost", null, 1],
+  ];
+  expect(await both(sumOfAmount, { function: "count" })).toEqual(rows);
+  expect(await both({ function: "count" }, sumOfAmount)).toEqual(
+    rows.map(([key, y, x]) => [key, x, y]),
+  );
+  expect(await both(sumOfAmount, { function: "max", field: "Amount" })).toEqual([
+    ["Qualification", 30, 20],
+    ["Closed Won", 100, 100],
+    ["Closed Lost", null, null],
+  ]);
+});
+
+describe("anomaly detector", () => {
+  const detector = {
+    type: "anomaly",
+    module: "Leads",
+    grouping: { field: "Created_Time", direction: "asc", unit: "month" },
+  } as const;
+
+  it("judges the shown months by those before them, also outside the period", async () => {
+    const { lead, ready } = setup();
+    const months = { "2025-08": 5, "2025-09": 5, "2025-10": 5, "2025-11": 5, "2025-12": 8 };
+    for (const [month, count] of Object.entries(months))
+      for (let index = 0; index < count; index++) await lead(`${month}-10T10:00:00Z`);
+    // Half past midnight on the first of March in Istanbul.
+    await lead("2026-02-28T21:30:00Z");
+    const result = await ready({ ...detector, period: "last_90_days" });
+    // The first month is a whole one, so it can be compared.
+    expect(result.range).toEqual({ from: "2025-12-01", to: "2026-03-15" });
+    expect(outline(result)).toEqual([
+      ["2025-12-01", 8, 8],
+      ["2026-01-01", 0, 0],
+      ["2026-02-01", 0, 0],
+      ["2026-03-01", 1, 1],
+    ]);
+    // Nothing in January is news; March is not over.
+    expect(result.bands?.map((band) => band?.flag)).toEqual(["high", "low", null, null]);
+    expect(result.count).toBe(9);
+    // Without a period every month is shown, the first ones without a judgement.
+    const all = await ready(detector);
+    expect(all.points).toHaveLength(8);
+    expect(all.bands?.slice(0, 4)).toEqual([null, null, null, { low: 4.5, high: 5.5, flag: null }]);
+    expect(all.count).toBe(29);
+  });
+
+  it("lists the records of a period and hides what the viewer may not see", async () => {
+    const { lead, run, service, options } = setup();
+    await lead("2026-02-10T10:00:00Z");
+    await lead("2026-03-10T10:00:00Z");
+    const stored = { ...base, ...detector, period: "last_30_days" } as const;
+    const request = { component: "c", group: "2026-02-01" };
+    expect((await componentRecords(service, stored, request, options))?.rowCount).toBe(1);
+    expect(await run(stored, {}, without(service, "Created_Time"))).toMatchObject({
+      reason: "restricted",
+    });
+    expect(await run(stored, { canViewModule: () => false })).toMatchObject({
+      reason: "forbidden",
+    });
+  });
+});

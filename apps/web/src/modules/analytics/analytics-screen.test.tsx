@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { renderDashboard } from "@/lib/dashboards/dashboard-page";
-import { listComponentRecords, listDashboards } from "@/lib/dashboards/dashboards";
+import { findDashboard, listComponentRecords, listDashboards } from "@/lib/dashboards/dashboards";
 import { FormatProvider } from "@/lib/format-context";
 import { createReportBackend, type ReportBackend } from "@/modules/reports/test-backend";
 import { readRecordsRequest } from "./paths";
@@ -151,6 +151,78 @@ describe("dashboards", () => {
     if (!request) throw new Error("No request");
     const found = await listComponentRecords(backend().context(), view, request);
     expect(found?.result.rowCount).toBe(shown);
+  });
+
+  it("builds an anomaly detector, a cohort and a quadrant, and names what they show", async () => {
+    const user = (await open("org-overview")) as User;
+    await user.click(screen.getByRole("button", { name: "Create Dashboard" }));
+    const add = async (type: string, fill: (form: HTMLElement) => Promise<void>) => {
+      await user.click(screen.getByRole("button", { name: type }));
+      const form = await screen.findByRole("dialog", { name: /^Add / });
+      await user.selectOptions(within(form).getByLabelText("Module"), "Leads");
+      await waitFor(() =>
+        expect(within(form).getByLabelText("Calculation")).toHaveProperty("disabled", false),
+      );
+      await fill(form);
+      const done = within(form).getByRole("button", { name: "Done" });
+      await waitFor(() => expect(done).toHaveProperty("disabled", false));
+      const preview = within(form).getByRole("region", { name: "Chart preview" });
+      await within(preview).findAllByRole("img", { name: /: / }, { timeout: 3000 });
+      await user.click(done);
+    };
+    // Nobody could say what these do, so they stay switched off instead of pretending.
+    for (const kind of ["Comparator", "Zone", "Stage"])
+      expect(screen.getByRole("button", { name: kind }).getAttribute("aria-disabled")).toBe("true");
+    await add("Anomaly Detector", async (form) => {
+      expect(within(form).queryByLabelText("Chart type")).toBeNull();
+      const dates = within(within(form).getByLabelText("Date and period")).getAllByRole("option");
+      expect(dates.map((option) => option.textContent)).toContain("Created Time");
+      expect(dates.map((option) => option.textContent)).not.toContain("Lead Source");
+    });
+    await add("Cohort", async (form) => {
+      await user.selectOptions(within(form).getByLabelText("Rows"), "Lead_Source");
+      expect(within(form).getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
+      await user.selectOptions(within(form).getByLabelText("Columns"), "Lead_Status");
+    });
+    await add("Quadrant", async (form) => {
+      await user.selectOptions(within(form).getByLabelText("Grouping"), "Lead_Source");
+      // Twice the record count is one measure, not two.
+      expect(within(form).getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
+      await user.selectOptions(within(form).getByLabelText("Calculation"), "sum");
+      await user.selectOptions(within(form).getByLabelText("Field to calculate"), "Annual_Revenue");
+    });
+    const name = screen.getByRole("textbox", { name: "Dashboard name" });
+    await user.clear(name);
+    await user.type(name, "Three kinds");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    const { id } = await stored();
+    await open(id);
+    expect(screen.getByText("Leads: Record Count by Created Time")).toBeTruthy();
+    // Cells add up to their row, rows to the whole.
+    const table = screen.getByRole("table");
+    const number = (text: string | null) => Number((text || "0").replaceAll(".", ""));
+    const rows = within(table).getAllByRole("row").slice(1);
+    for (const row of rows) {
+      const cells = within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent);
+      const shown = (row === rows.at(-1) ? cells.slice(1) : cells).map(number);
+      expect(shown.slice(0, -1).reduce((sum, value) => sum + value, 0)).toBe(shown.at(-1));
+    }
+    const link = within(table).getAllByRole("link")[0] as HTMLAnchorElement;
+    const params = Object.fromEntries(new URL(link.href).searchParams);
+    const request = readRecordsRequest(params);
+    if (!request) throw new Error("No request");
+    const dashboard = await findDashboard(backend().context(), id);
+    const found =
+      dashboard && (await listComponentRecords(backend().context(), dashboard, request));
+    expect(found?.result.rowCount).toBe(number(link.textContent));
+    expect(
+      screen.getAllByRole("link", { name: /Sum of Annual Revenue .*, Record Count \d/ }).length,
+    ).toBeGreaterThan(1);
+    await open(id, "tr");
+    expect(within(screen.getByRole("table")).getAllByText("Toplam")).toHaveLength(2);
   });
 
   it("stores moving, resizing, copying and deleting components", async () => {

@@ -1,4 +1,9 @@
-import type { ReportDefinition, ReportInput, ReportUserState } from "@crm/core/definitions";
+import type {
+  ReportChart,
+  ReportDefinition,
+  ReportInput,
+  ReportUserState,
+} from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import {
   criteriaFields,
@@ -19,9 +24,17 @@ import {
   recordCurrency,
 } from "@crm/core/records";
 import { DEFAULT_FORMAT } from "@/lib/locale";
+import { amountOf, chartPoints } from "./chart";
 import { computeReport } from "./engine";
 import { flatRows, joinPart, readJoinedRows, repeatsNumbers, withPlainDays } from "./join";
-import type { ReportColumn, ReportListItem, ReportNote, ReportResult } from "./port";
+import type {
+  MeasureInfo,
+  ReportChartResult,
+  ReportColumn,
+  ReportListItem,
+  ReportNote,
+  ReportResult,
+} from "./port";
 import { isCloneable, READY_MADE_REPORTS, type ReadyMadeReport } from "./ready-made";
 
 /** Rows sent to the screen. Counts, groups and totals always cover every record. */
@@ -33,6 +46,7 @@ export interface ReportRunOptions {
   timeZone?: string;
   ownerNames?: ReadonlyMap<string, string>;
   limit?: number;
+  chart?: ReportChart | null;
   /** Who asks, for conditions on "the current user" of a related record. */
   userId?: string;
   /** Profile gate. A report over a module this person may not open does not run at all. */
@@ -44,6 +58,19 @@ export type ReportSource = Pick<RecordService, "getModule" | "getHomeCurrency"> 
 
 const present = <T>(value: T | null | undefined): value is T =>
   value !== null && value !== undefined;
+
+/** Null without a chart, and when one of its fields is hidden: another field would mislead. */
+function chartFields(chart: ReportChart | null, visible: ReadonlyMap<string, FieldDefinition>) {
+  if (!chart) return null;
+  const { measure, grouping } = chart;
+  const by = visible.get(grouping.field);
+  const field = measure.function === "count" ? null : visible.get(measure.field);
+  if (!by || field === undefined) return null;
+  return {
+    measure: { function: measure.function, field } satisfies MeasureInfo,
+    grouping: { field: by, unit: grouping.unit ?? null, direction: grouping.direction },
+  };
+}
 
 /**
  * Reads through the record service, so tenant, record visibility and field permissions stay
@@ -92,6 +119,7 @@ export async function executeReport(
     const field = see(item.field);
     return field ? [{ field, function: item.function }] : [];
   });
+  const chart = chartFields(options.chart ?? null, visible);
   const sortField = input.sort ? see(input.sort.field) : null;
   // Filtering by a hidden field would reveal its values, so such a report shows nothing.
   // So would joining by a hidden link.
@@ -113,6 +141,8 @@ export async function executeReport(
         ...grouping.map((group) => group.field),
         ...aggregates.map((item) => item.field),
         sortField,
+        chart?.grouping.field,
+        chart?.measure.field,
       ]
         .filter(present)
         .map((field) => field.apiName),
@@ -153,26 +183,52 @@ export async function executeReport(
     const { rows, tooMany } = await readJoinedRows(service, input, parts, own, paths, runtime);
     if (tooMany) notes.add("tooManyRows");
     // A lowest or highest value stays the same however often it stands there.
-    const numbers = aggregates
+    const numbers = [...aggregates, ...(chart ? [chart.measure] : [])]
       .filter((item) => item.function === "sum" || item.function === "average")
-      .map((item) => item.field.apiName);
+      .flatMap((item) => item.field?.apiName ?? []);
     if (repeatsNumbers(rows, parts, numbers)) notes.add("repeated");
     return flatRows(rows, parts, paths);
   };
-  const { records, groups, totals } = computeReport({
-    records: await read(),
-    grouping,
-    aggregates,
-    sort: sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null,
+  const found = await read();
+  const common = {
+    records: found,
     ownerNames,
     timeZone,
-    amount: (record, path) => {
+    amount: (record: RecordData, path: string) => {
       const value = record.fields[path];
       return moneyPaths.has(path) && typeof value === "number"
         ? homeAmount(moneyOf(record, path), value)
         : value;
     },
+  };
+  const { records, groups, totals } = computeReport({
+    ...common,
+    grouping,
+    aggregates,
+    sort: sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null,
   });
+  const homeCurrency = async (fields: readonly (FieldDefinition | null)[]) =>
+    fields.some((field) => field?.dataType === "currency" && isReportNumber(field))
+      ? (await service.getHomeCurrency()).isoCode
+      : null;
+  const draw = async (): Promise<ReportChartResult["drawing"]> => {
+    if (!chart || !options.chart) return null;
+    const { measure, grouping: group } = chart;
+    const { function: method, field } = measure;
+    const drawn = computeReport({
+      ...common,
+      grouping: [group],
+      aggregates: method === "count" || !field ? [] : [{ field, function: method }],
+      sort: null,
+    });
+    return {
+      measure,
+      grouping: { field: group.field, unit: group.unit },
+      ...chartPoints(drawn.groups, options.chart),
+      amount: amountOf(options.chart.measure, found.length, drawn.totals),
+      currency: await homeCurrency([field]),
+    };
+  };
   const shownNumbers = [
     ...columns.map((column) => column.field),
     ...aggregates.map((a) => a.field),
@@ -212,11 +268,10 @@ export async function executeReport(
     groups,
     totals,
     ownerNames,
-    currency: shownNumbers.some((field) => field?.dataType === "currency" && isReportNumber(field))
-      ? (await service.getHomeCurrency()).isoCode
-      : null,
+    currency: await homeCurrency(shownNumbers),
     timeZone,
     notes: [...notes],
+    chart: options.chart ? { definition: options.chart, drawing: await draw() } : null,
     updatedAt: now.toISOString(),
   };
 }
@@ -257,6 +312,8 @@ export function listItems(
     deleted: removed,
     canManage: viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
     canClone: viewer.canManage && !removed,
+    canChart:
+      !removed && viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
   });
   return [
     ...saved.filter(open).map((definition) => own(definition, false)),
@@ -274,6 +331,7 @@ export function listItems(
         deleted: false,
         canManage: false,
         canClone: viewer.canManage && isCloneable(report),
+        canChart: viewer.canManage && viewer.admin,
       }),
     ),
   ];

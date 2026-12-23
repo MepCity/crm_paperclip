@@ -4,10 +4,11 @@ import {
   parse,
   reject,
   reportGroupShape,
+  reportMeasureShape,
   safe,
   validateReportDefinition,
 } from "../definitions/service";
-import { REPORT_AGGREGATES } from "../definitions/types";
+import { REPORT_CHART_ORDERS, type ReportGroup } from "../definitions/types";
 import { isRecordDay } from "../format";
 import type { OrgContext } from "../tenancy/types";
 import {
@@ -17,6 +18,7 @@ import {
   type Dashboard,
   type DashboardComponent,
   type DashboardInput,
+  type DashboardMeasure,
   type DashboardPort,
   type DashboardQuery,
   type DashboardRepository,
@@ -47,10 +49,7 @@ const query = z
     module: text,
     // Checked by the report rules below.
     criteria: z.json().nullable(),
-    measure: z.union([
-      z.object({ function: z.literal("count") }).strict(),
-      z.object({ function: z.enum(REPORT_AGGREGATES), field: text }).strict(),
-    ]),
+    measure: reportMeasureShape,
     dateField: text,
   })
   .strict();
@@ -61,12 +60,14 @@ const component = query
     title: text,
     reportId: z.uuid().nullable(),
     grouping: reportGroupShape.nullable(),
-    order: z.enum(["group", "value_desc", "value_asc"]),
+    order: z.enum(REPORT_CHART_ORDERS),
     limit: z.number().int().min(1).max(100).nullable(),
     period: period.nullable(),
     compare: z.boolean(),
     target: z.number().positive().nullable(),
     rows: z.array(query.extend({ title: text }).strict()).max(20),
+    breakdown: reportGroupShape.optional(),
+    second: reportMeasureShape.optional(),
     width: z.number().int().min(2).max(12),
     height: z.number().int().min(1).max(6),
   })
@@ -75,6 +76,14 @@ const component = query
     value.type === "monitor"
       ? value.rows.length > 0 && value.grouping === null && value.reportId === null
       : value.rows.length === 0 && isSingleValue(value.type) === (value.grouping === null),
+  )
+  .refine(
+    (value) =>
+      (value.type === "cohort") === (value.breakdown !== undefined) &&
+      (value.type === "quadrant") === (value.second !== undefined) &&
+      // The periods before the shown ones are found by the same date.
+      (value.type !== "anomaly" ||
+        (value.grouping?.unit !== undefined && value.grouping.field === value.dateField)),
   );
 const components = z
   .array(component)
@@ -128,7 +137,8 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
   async function checkQuery<T extends DashboardQuery>(
     ctx: OrgContext,
     value: T,
-    grouping: DashboardComponent["grouping"],
+    grouping: readonly ReportGroup[] = [],
+    second?: DashboardMeasure,
   ): Promise<T> {
     const between = {
       field: value.dateField,
@@ -146,8 +156,10 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
         groupOperator: "and",
         group: value.criteria === null ? [between] : [between, value.criteria],
       },
-      grouping: grouping ? [grouping] : [],
-      aggregates: value.measure.function === "count" ? [] : [value.measure],
+      grouping,
+      aggregates: [value.measure, second].flatMap((measure) =>
+        !measure || measure.function === "count" ? [] : [measure],
+      ),
       sort: null,
     });
     const criteria =
@@ -164,8 +176,15 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
       list.map(async (item) => {
         if (stored.some((old) => old.id === item.id && isDeepStrictEqual(old, item))) return item;
         return {
-          ...(item.type === "monitor" ? item : await checkQuery(ctx, item, item.grouping)),
-          rows: await Promise.all(item.rows.map((row) => checkQuery(ctx, row, null))),
+          ...(item.type === "monitor"
+            ? item
+            : await checkQuery(
+                ctx,
+                item,
+                [item.grouping, item.breakdown].flatMap((group) => group ?? []),
+                item.second,
+              )),
+          rows: await Promise.all(item.rows.map((row) => checkQuery(ctx, row))),
         };
       }),
     );

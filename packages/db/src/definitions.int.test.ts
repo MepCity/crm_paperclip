@@ -34,7 +34,7 @@ afterAll(async () => {
 });
 const setup = async () => {
   await admin.query(
-    "truncate report_definitions,report_user_state,assignment_shells,organization_email_addresses,dashboards,dashboard_user_state",
+    "truncate report_definitions,report_user_state,report_charts,assignment_shells,organization_email_addresses,dashboards,dashboard_user_state",
   );
   return {
     repository: createPostgresDefinitionRepository(db),
@@ -88,6 +88,14 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
     ),
   );
   unwrap(await p.reports.setFavorite(context, "rls", true));
+  const grouping = { field: "Lead_Source", direction: "asc" } as const;
+  unwrap(
+    await p.reports.setChart(
+      context,
+      { id: "rls", builtIn: { module: "Leads" } },
+      { type: "bar", measure: { function: "count" }, grouping, order: "group", limit: null },
+    ),
+  );
   const dashboards = createPostgresDashboardRepository(db);
   await dashboards.create(context, dashboardInput, "rls");
   await dashboards.setState(context, "rls", { favorite: true });
@@ -111,11 +119,13 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
           ? "(organization_id,module,name,description,idempotency_key) values ($1,'Leads','bad','','bad')"
           : name === "report_user_state"
             ? "(organization_id,user_id,report_id) values ($1,'actor','bad')"
-            : name === "dashboards"
-              ? "(organization_id,name,description,access,components,idempotency_key,created_by,updated_by) values ($1,'bad','','private','[]','bad','actor','actor')"
-              : name === "dashboard_user_state"
-                ? "(organization_id,user_id,dashboard_id) values ($1,'actor','bad')"
-                : "(organization_id,display_name,address_normalized,idempotency_key,created_by) values ($1,'bad','bad@example.test','bad','actor')";
+            : name === "report_charts"
+              ? "(organization_id,report_id,chart,updated_by) values ($1,'bad','{}','actor')"
+              : name === "dashboards"
+                ? "(organization_id,name,description,access,components,idempotency_key,created_by,updated_by) values ($1,'bad','','private','[]','bad','actor','actor')"
+                : name === "dashboard_user_state"
+                  ? "(organization_id,user_id,dashboard_id) values ($1,'actor','bad')"
+                  : "(organization_id,display_name,address_normalized,idempotency_key,created_by) values ($1,'bad','bad@example.test','bad','actor')";
     await expect(
       db.withOrg(otherContext, (tx) => tx.query(`insert into ${name} ${insert}`, [context.orgId])),
     ).rejects.toMatchObject({ code: "42501" });

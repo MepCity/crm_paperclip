@@ -25,6 +25,8 @@ export function recordsPath(orgSlug: string, id: string, request: RecordsRequest
   const params = new URLSearchParams({ component: request.component });
   if (request.group === null) params.set("empty", "1");
   else if (request.group !== undefined) params.set("group", request.group);
+  if (request.breakdown === null) params.set("emptyColumn", "1");
+  else if (request.breakdown !== undefined) params.set("column", request.breakdown);
   if (request.row !== undefined) params.set("row", String(request.row));
   if (request.previous) params.set("previous", "1");
   if (request.period !== undefined) params.set("period", periodText(request.period));
@@ -41,11 +43,13 @@ export function readRecordsRequest(
   const component = one("component");
   if (!component) return null;
   const group = one("empty") ? null : one("group");
+  const breakdown = one("emptyColumn") ? null : one("column");
   const row = Number(one("row"));
   const period = readPeriod(one("period") ?? "");
   return {
     component,
     ...(group === undefined ? {} : { group }),
+    ...(breakdown === undefined ? {} : { breakdown }),
     ...(one("row") !== undefined && Number.isInteger(row) && row >= 0 ? { row } : {}),
     ...(one("previous") ? { previous: true } : {}),
     ...(period === undefined ? {} : { period }),

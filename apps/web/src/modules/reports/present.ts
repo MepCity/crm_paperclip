@@ -169,6 +169,8 @@ export function createReportPresenter(
   }
 
   const presenter = {
+    fieldLabel,
+    isRelated: (field: FieldDefinition) => locate(field).relation !== undefined,
     columnLabel: (column: ReportColumn) =>
       column.field
         ? fieldLabel(column.field)

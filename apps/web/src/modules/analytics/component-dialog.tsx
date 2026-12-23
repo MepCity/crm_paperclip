@@ -5,15 +5,10 @@ import type {
   DashboardComponentType,
   DashboardMeasure,
 } from "@crm/core/dashboards/types";
-import type { ReportAggregateFunction, ReportDateUnit } from "@crm/core/definitions";
-import {
-  isReportDate,
-  isReportGroupable,
-  isReportNumber,
-} from "@crm/core/definitions/report-fields";
+import { isReportDate } from "@crm/core/definitions/report-fields";
+import { REPORT_CHART_TYPES } from "@crm/core/definitions/types";
 import type { FieldDefinition } from "@crm/core/records";
-import { compareText } from "@crm/core/text";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import {
   type CriteriaDraft,
@@ -34,22 +29,19 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { REPORT_MODULES } from "@/modules/reports/report-actions";
+import {
+  FormRow,
+  GroupingFields,
+  isChartLimit,
+  MeasureFields,
+  OrderFields,
+  useFieldChoices,
+} from "./chart-fields";
 import { ComponentView } from "./component-view";
 import { PeriodSelect } from "./period-select";
 import type { ComponentResult, DashboardActions, ReportSourceOption } from "./port";
 
-export const CHART_TYPES = [
-  "column",
-  "bar",
-  "line",
-  "pie",
-  "donut",
-  "table",
-  "funnel",
-  "waterfall",
-] as const;
-const FUNCTIONS: readonly ReportAggregateFunction[] = ["sum", "average", "min", "max"];
-const UNITS: readonly ReportDateUnit[] = ["day", "week", "month", "quarter", "year"];
+export const CHART_TYPES = REPORT_CHART_TYPES;
 const PREVIEW_DELAY = 400;
 const isSingle = (type: DashboardComponentType) => type === "kpi" || type === "target";
 const newId = () => crypto.randomUUID();
@@ -65,13 +57,14 @@ export function newComponent(type: DashboardComponentType): DashboardComponent {
     measure: { function: "count" },
     dateField: "Created_Time",
     grouping: null,
+    ...(type === "quadrant" ? { second: { function: "count" } } : {}),
     order: "group",
     limit: null,
     period: null,
     compare: false,
     target: null,
     rows: [],
-    width: type === "kpi" ? 3 : 6,
+    width: type === "kpi" ? 3 : type === "cohort" ? 12 : 6,
     height: type === "kpi" ? 2 : 3,
   };
 }
@@ -136,17 +129,6 @@ export function SourceDialog({
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid items-center gap-x-5 gap-y-2 sm:grid-cols-[11rem_1fr]">
-      <span aria-hidden className="text-text-muted sm:text-right">
-        {label}
-      </span>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
-    </div>
-  );
-}
-
 /** Form of one component with a live preview of its real numbers. */
 export function ComponentDialog({
   initial,
@@ -184,7 +166,8 @@ export function ComponentDialog({
   const [preview, setPreview] = useState<ComponentResult | "error" | undefined>();
   const latest = useRef(0);
 
-  const { module, measure, grouping, type } = draft;
+  const { module, measure, grouping, type, breakdown, second } = draft;
+  const isChart = (CHART_TYPES as readonly string[]).includes(type);
   const useReport = fromReport || draft.reportId !== null;
   const single = isSingle(type);
   const monitor = type === "monitor";
@@ -213,17 +196,7 @@ export function ComponentDialog({
     };
   }, [module]);
 
-  const labelOf = (field: FieldDefinition) => display.getFieldLabel(module, field);
-  const find = (name: string | undefined) => fields.find((field) => field.apiName === name);
-  const byLabel = (accepts: (field: FieldDefinition) => boolean) =>
-    fields.filter(accepts).sort((a, b) => compareText(labelOf(a), labelOf(b)));
-  const numeric = byLabel(isReportNumber);
-  const options = (list: readonly FieldDefinition[]) =>
-    list.map((field) => (
-      <option key={field.apiName} value={field.apiName}>
-        {labelOf(field)}
-      </option>
-    ));
+  const { labelOf, find, byLabel, options } = useFieldChoices(module, fields);
 
   /** A new module starts over: fields of the old one mean nothing in it. */
   const chooseModule = (next: string, reportId: string | null = null) => {
@@ -233,14 +206,20 @@ export function ComponentDialog({
       criteria: null,
       measure: { function: "count" },
       dateField: "Created_Time",
-      grouping: null,
+      // The date everything has is a start for finding unusual periods.
+      grouping:
+        type === "anomaly" && next
+          ? { field: "Created_Time", direction: "asc", unit: "month" }
+          : null,
+      ...(type === "quadrant" ? { second: { function: "count" } } : {}),
     });
+    setDraft(({ breakdown: _, ...kept }) => kept);
     setCriteria(EMPTY_CRITERIA);
   };
 
   const numberOr = (value: DecimalValue, accepts: (value: number) => boolean) =>
     value === null || (typeof value === "number" && accepts(value));
-  const limitOk = numberOr(limit, (n) => Number.isInteger(n) && n >= 1 && n <= 100);
+  const limitOk = isChartLimit(limit);
   const targetOk = numberOr(target, (n) => n > 0);
   const complete =
     monitor ||
@@ -250,19 +229,30 @@ export function ComponentDialog({
       (!useReport || draft.reportId !== null) &&
       (measure.function === "count" || find(measure.field) !== undefined) &&
       (single || find(grouping?.field) !== undefined) &&
+      // The same grouping or number twice says nothing.
+      (type !== "cohort" ||
+        (find(breakdown?.field) !== undefined && breakdown?.field !== grouping?.field)) &&
+      (type !== "quadrant" ||
+        (second !== undefined &&
+          (second.function === "count" || find(second.field) !== undefined) &&
+          JSON.stringify(second) !== JSON.stringify(measure))) &&
       (criteria === null || isDraftComplete(criteria, fields)) &&
       limitOk &&
       targetOk);
-  const measureText = () => {
-    const field = measure.function === "count" ? undefined : find(measure.field);
-    return measure.function === "count" || !field
+  const measureText = (shown: DashboardMeasure = measure) => {
+    const field = shown.function === "count" ? undefined : find(shown.field);
+    return shown.function === "count" || !field
       ? `${display.getModulePlural(module)}: ${t("dashboards.count")}`
-      : t(`reports.aggregate.${measure.function}`, { field: labelOf(field) });
+      : t(`reports.aggregate.${shown.function}`, { field: labelOf(field) });
   };
   const autoTitle = () => {
     const by = single ? undefined : find(grouping?.field);
+    const across = find(breakdown?.field);
     return by
-      ? t("dashboards.form.autoTitle", { measure: measureText(), grouping: labelOf(by) })
+      ? t("dashboards.form.autoTitle", {
+          measure: second ? `${measureText()} / ${measureText(second)}` : measureText(),
+          grouping: across ? `${labelOf(by)} / ${labelOf(across)}` : labelOf(by),
+        })
       : measureText();
   };
   const finished: DashboardComponent = {
@@ -296,8 +286,6 @@ export function ComponentDialog({
     return () => clearTimeout(timer);
   }, [asked]);
 
-  const orderValue =
-    draft.order === "group" && grouping?.direction === "desc" ? "group_desc" : draft.order;
   const typeLabel = t(`dashboards.types.${type}`);
   return (
     <TopAlignedModal
@@ -309,14 +297,14 @@ export function ComponentDialog({
       <div className="p-8">
         <h2 id={titleId} className="mb-6 text-xl font-semibold">
           {isNew
-            ? single
+            ? !isChart
               ? t("dashboards.form.addTitle", { type: typeLabel })
               : t("modules.observedFlows.addChart")
             : t("dashboards.form.editTitle")}
         </h2>
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-5">
           <div className="space-y-4 lg:col-span-3">
-            <Row label={t("modules.observedFlows.componentName")}>
+            <FormRow label={t("modules.observedFlows.componentName")}>
               <div className="w-full">
                 <TextField
                   label={t("modules.observedFlows.componentName")}
@@ -328,10 +316,10 @@ export function ComponentDialog({
                   onChange={(title) => update({ title })}
                 />
               </div>
-            </Row>
+            </FormRow>
             {monitor && <p className="text-text-muted">{t("dashboards.form.monitorHint")}</p>}
             {!monitor && useReport && (
-              <Row label={t("dashboards.form.report")}>
+              <FormRow label={t("dashboards.form.report")}>
                 <select
                   className={controlClass}
                   aria-label={t("dashboards.form.report")}
@@ -351,10 +339,10 @@ export function ComponentDialog({
                 <span className="text-sm text-text-muted">
                   {t(reports.length ? "dashboards.form.reportHint" : "dashboards.form.noReports")}
                 </span>
-              </Row>
+              </FormRow>
             )}
             {!monitor && !useReport && (
-              <Row label={t("dashboards.form.module")}>
+              <FormRow label={t("dashboards.form.module")}>
                 <select
                   className={controlClass}
                   aria-label={t("dashboards.form.module")}
@@ -370,134 +358,67 @@ export function ComponentDialog({
                     </option>
                   ))}
                 </select>
-              </Row>
+              </FormRow>
             )}
             {!monitor && (
               <>
-                <Row label={t("modules.observedFlows.measureYAxis")}>
-                  <select
-                    className={controlClass}
-                    aria-label={t("dashboards.form.function")}
-                    disabled={!fields.length}
-                    value={measure.function}
-                    onChange={(event) => {
-                      const name = event.target.value as DashboardMeasure["function"];
-                      const field =
-                        measure.function === "count" ? numeric[0]?.apiName : measure.field;
-                      update({
-                        measure:
-                          name === "count" || !field
-                            ? { function: "count" }
-                            : { function: name, field },
-                      });
-                    }}
-                  >
-                    <option value="count">{t("dashboards.form.countOption")}</option>
-                    {numeric.length > 0 &&
-                      FUNCTIONS.map((name) => (
-                        <option key={name} value={name}>
-                          {t(`reports.function.${name}`)}
-                        </option>
-                      ))}
-                  </select>
-                  {measure.function !== "count" && (
-                    <select
-                      className={controlClass}
-                      aria-label={t("dashboards.form.measureField")}
-                      value={measure.field}
-                      onChange={(event) =>
-                        update({ measure: { ...measure, field: event.target.value } })
-                      }
-                    >
-                      {options(numeric)}
-                    </select>
-                  )}
-                </Row>
-                {!single && (
+                <MeasureFields
+                  module={module}
+                  fields={fields}
+                  measure={measure}
+                  onChange={(next) => update({ measure: next })}
+                />
+                {type === "quadrant" && (
+                  <MeasureFields
+                    label={t("dashboards.form.second")}
+                    module={module}
+                    fields={fields}
+                    measure={draft.second ?? { function: "count" }}
+                    onChange={(next) => update({ second: next })}
+                  />
+                )}
+                {type === "anomaly" && (
+                  <GroupingFields
+                    label={t("dashboards.form.dates")}
+                    module={module}
+                    fields={fields}
+                    grouping={grouping}
+                    accepts={isReportDate}
+                    onChange={(next) => update({ grouping: next, dateField: next.field })}
+                  />
+                )}
+                {!single && type !== "anomaly" && (
                   <>
-                    <Row label={t("modules.observedFlows.grouping")}>
-                      <select
-                        className={controlClass}
-                        aria-label={t("modules.observedFlows.grouping")}
-                        disabled={!fields.length}
-                        value={grouping?.field ?? ""}
-                        onChange={(event) => {
-                          const field = find(event.target.value);
-                          if (!field) return;
-                          update({
-                            grouping: {
-                              field: field.apiName,
-                              direction: grouping?.direction ?? "asc",
-                              ...(isReportDate(field) ? { unit: grouping?.unit ?? "month" } : {}),
-                            },
-                          });
-                        }}
-                      >
-                        <option value="" disabled>
-                          {t("modules.observedFlows.selectGrouping")}
-                        </option>
-                        {options(byLabel(isReportGroupable))}
-                      </select>
-                      {grouping?.unit && (
-                        <select
-                          className={controlClass}
-                          aria-label={t("dashboards.form.unit")}
-                          value={grouping.unit}
-                          onChange={(event) =>
-                            update({
-                              grouping: { ...grouping, unit: event.target.value as ReportDateUnit },
-                            })
-                          }
-                        >
-                          {UNITS.map((unit) => (
-                            <option key={unit} value={unit}>
-                              {t(`reports.unit.${unit}`)}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </Row>
-                    <Row label={t("dashboards.form.order")}>
-                      <select
-                        className={controlClass}
-                        aria-label={t("dashboards.form.order")}
-                        disabled={!grouping}
-                        value={orderValue}
-                        onChange={(event) => {
-                          const next = event.target.value as typeof orderValue;
-                          update({
-                            order: next === "group_desc" ? "group" : next,
-                            grouping: grouping && {
-                              ...grouping,
-                              direction: next === "group_desc" ? "desc" : "asc",
-                            },
-                          });
-                        }}
-                      >
-                        {(["group", "group_desc", "value_desc", "value_asc"] as const).map(
-                          (name) => (
-                            <option key={name} value={name}>
-                              {t(`dashboards.form.orders.${name}`)}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                      <div className="w-44">
-                        <DecimalField
-                          label={t("dashboards.form.limit")}
-                          description={t("dashboards.form.limitHint")}
-                          value={limit}
-                          maximumFractionDigits={0}
-                          minValue={1}
-                          maxValue={100}
-                          onChange={setLimit}
-                        />
-                      </div>
-                    </Row>
+                    <GroupingFields
+                      {...(type === "cohort" ? { label: t("dashboards.form.rows") } : {})}
+                      module={module}
+                      fields={fields}
+                      grouping={grouping}
+                      onChange={(next) => update({ grouping: next })}
+                    />
+                    {type === "cohort" && (
+                      <GroupingFields
+                        label={t("dashboards.form.columns")}
+                        module={module}
+                        fields={fields}
+                        grouping={breakdown ?? null}
+                        onChange={(next) => update({ breakdown: next })}
+                      />
+                    )}
+                    <OrderFields
+                      order={draft.order}
+                      grouping={grouping}
+                      limit={limit}
+                      onChange={update}
+                      onLimit={setLimit}
+                    />
                   </>
                 )}
+                {(type === "anomaly" || type === "cohort" || type === "quadrant") && (
+                  <p className="text-sm text-text-muted">{t(`dashboards.form.${type}Hint`)}</p>
+                )}
                 {type === "target" && (
-                  <Row label={t("dashboards.form.target")}>
+                  <FormRow label={t("dashboards.form.target")}>
                     <DecimalField
                       label={t("dashboards.form.target")}
                       hideLabel
@@ -505,18 +426,18 @@ export function ComponentDialog({
                       minValue={0}
                       onChange={setTarget}
                     />
-                  </Row>
+                  </FormRow>
                 )}
               </>
             )}
-            <Row label={t("dashboards.period")}>
+            <FormRow label={t("dashboards.period")}>
               <PeriodSelect
                 label={t("dashboards.period")}
                 emptyLabel={t("dashboards.noPeriod")}
                 value={draft.period}
                 onChange={(period) => update({ period })}
               />
-              {!monitor && (
+              {!monitor && type !== "anomaly" && (
                 <select
                   className={controlClass}
                   aria-label={t("dashboards.form.dateField")}
@@ -527,15 +448,15 @@ export function ComponentDialog({
                   {options(byLabel((field) => isReportDate(field)))}
                 </select>
               )}
-            </Row>
+            </FormRow>
             {type === "kpi" && (
-              <Row label="">
+              <FormRow label="">
                 <Checkbox
                   label={t("dashboards.form.compare")}
                   isSelected={draft.compare}
                   onChange={(compare) => update({ compare })}
                 />
-              </Row>
+              </FormRow>
             )}
             {!monitor && fields.length > 0 && (
               <section
@@ -567,7 +488,7 @@ export function ComponentDialog({
             )}
           </div>
           <div className="lg:col-span-2">
-            {!single && !monitor && (
+            {isChart && (
               <select
                 className={`${controlClass} mb-4 block`}
                 aria-label={t("modules.observedFlows.chartType")}

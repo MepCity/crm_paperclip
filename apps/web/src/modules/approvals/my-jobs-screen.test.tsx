@@ -1,6 +1,8 @@
+import { DOTTED_DAY_FIRST_FORMAT } from "@crm/core/format";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FormatProvider } from "@/lib/format-context";
 import { render } from "@/test/render";
 import * as api from "./api";
 import { MyJobsScreen } from "./my-jobs-screen";
@@ -309,5 +311,32 @@ describe("MyJobsScreen", () => {
     expect(last?.record).toBeUndefined();
     expect(last?.submitter).toBeUndefined();
     expect(last?.owner).toBeUndefined();
+  });
+  it("reads the submission days in the user's date format and time zone", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormatProvider format={{ ...DOTTED_DAY_FIRST_FORMAT, timeZone: "Europe/Istanbul" }}>
+        <MyJobsScreen orgSlug="test-org" />
+      </FormatProvider>,
+    );
+    await user.click(screen.getByRole("tab", { name: /Approvals/ }));
+    const from = screen.getByLabelText<HTMLInputElement>("From");
+    expect(from.placeholder).toBe("DD.MM.YYYY");
+    // Half a day is not "no day": Apply waits for the rest.
+    await user.type(from, "04.11.");
+    expect(screen.getByRole("button", { name: "Apply" })).toHaveProperty("disabled", true);
+    expect(screen.getByText("Enter a date as DD.MM.YYYY.")).toBeTruthy();
+    await user.type(from, "2026");
+    await user.type(screen.getByLabelText("To"), "05.11.2026");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(api.fetchQueue).toHaveBeenLastCalledWith(
+      "test-org",
+      expect.objectContaining({
+        from: "2026-11-03T21:00:00.000Z",
+        to: "2026-11-05T21:00:00.000Z",
+      }),
+      expect.any(AbortSignal),
+    );
   });
 });

@@ -94,7 +94,8 @@
       "requester": "İstek Sahibi Adı",
       "owner": "Kayıt Sahibi",
       "apply": "Uygula",
-      "clear": "Temizle"
+      "clear": "Temizle",
+      "invalidDate": "Tarihi {mask} biçiminde girin."
     },
     "sort": {
       "label": "Sırala",
