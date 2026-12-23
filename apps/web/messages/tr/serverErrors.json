@@ -736,7 +736,21 @@
     "trustedDomainNotFound": "Alan bulunamadı.",
     "trustedDomainAdministratorsOnly": "Güvenilir alanları yalnızca yöneticiler görebilir ve değiştirebilir.",
     "trustedDomainTooMany": "En fazla {count} güvenilir alan olabilir.",
-    "trustedDomainTaken": "Bu alan zaten listede."
+    "trustedDomainTaken": "Bu alan zaten listede.",
+    "globalSetMissing": "Bu genel ayar artık yok.",
+    "globalSetField": "Bu alan değerlerini bir genel ayardan alamaz.",
+    "globalSetOwnsValues": "Bu alanın değerleri genel ayarında değiştirilir.",
+    "globalSetName": "Her genel ayara ayrı bir ad verin.",
+    "globalSetEmpty": "Genel ayara en az bir değer ekleyin.",
+    "globalSetValues": "Genel ayarın her değerine ayrı bir ad verin.",
+    "globalSetLimit": "En fazla {max} genel ayar olabilir.",
+    "globalSetValueLimit": "Bir genel ayarda en fazla {max} değer olabilir.",
+    "globalSetUnusedLimit": "Bir genel ayar en fazla {max} kullanılmayan değer saklayabilir.",
+    "globalSetFieldLimit": "Bir genel ayarı en fazla {max} alan kullanabilir.",
+    "globalSetInUse": "Genel ayarı kullananlar: {uses}. Önce bu alanlara başka değerler verin.",
+    "globalSetReady": "Hazır gelen bir genel ayar silinemez.",
+    "globalSetReplacement": "\"{option}\" yerine geçecek değeri genel ayardan seçin.",
+    "valueInUse": "\"{option}\" değerini kullananlar: {uses}. Önce oralarda değiştirin."
   },
   "0": "Bu dışa aktarmanın dosyası artık saklanmıyor."
 }
