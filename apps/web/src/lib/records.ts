@@ -12,6 +12,7 @@ import type {
   RecordLinkService,
   RecordReader,
   RecordService,
+  RecordViewReader,
   TagService,
 } from "@crm/core/records";
 import {
@@ -63,7 +64,7 @@ export function getRecordService(
     layoutRules,
     ...rules
   }: { background?: boolean; source?: HistorySource; layoutRules?: boolean } = {},
-): RecordService & ModuleMetadataReader & RecordReader {
+): RecordService & ModuleMetadataReader & RecordReader & RecordViewReader {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),

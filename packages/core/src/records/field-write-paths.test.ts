@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot, StoredFieldAccess } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
 import { createTransferService } from "../transfer/service";
-import type { MergeInput, RecordData, RecordService } from "./contract";
+import type { MergeInput, RecordData } from "./contract";
 import { createFixtureRecordService } from "./fixture";
 
 /**
@@ -123,7 +123,7 @@ describe.each(["read_only", "hidden"] as const)("a %s field", (access) => {
   it.each(["add", "update"] as const)("cannot be mapped by an import (%s)", async (mode) => {
     const w = await setup(access);
     const service = createTransferService({
-      records: () => w.user as RecordService,
+      records: () => w.user,
       authorize: async () => {},
       listActors: async () => [{ id: "bob", name: "Bob" }],
     });

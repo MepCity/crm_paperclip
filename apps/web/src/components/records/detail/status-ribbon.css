@@ -95,11 +95,16 @@
 .status-ribbon .status-current {
   color: var(--color-primary);
 }
-/* leads-write-behaviour.md › Not documented A9: with an empty value the open stage labels become
-   buttons. The Button base centers its content, so the span's label alignment has to stay. */
+/* leads-write-behaviour.md › A9: every other step is a button that saves it. The Button base
+   centers its content; the measured labels start at the step's inset. */
 .status-ribbon button.status-label {
   justify-content: flex-start;
   cursor: pointer;
+}
+/* The ribbon as a whole fades while it saves or cannot be changed; its steps do not fade twice. */
+.status-ribbon-lane button:is(.status-label, .status-current):disabled {
+  opacity: 1;
+  cursor: default;
 }
 .status-caret {
   width: var(--size-list-filter-chevron-width);

@@ -118,10 +118,12 @@ for (const language of ["tr", "en"] as const) {
         expect(job.counts).toEqual({ created: 1, updated: 0, skipped: 0, errors: 0 });
         const exported = await service.runExport(ctx, { module, fields: "all" });
         expect(exported.fileName).toBe(`${locale.moduleLabel?.(module)}_2026-10-29.csv`);
-        const csv = parseCsv(
-          new TextEncoder().encode((await service.downloadExport(ctx, exported.id)).body),
-          { charset: "UTF-8", maxColumns: 500, maxRows: 5000 },
-        );
+        const { body } = await service.downloadExport(ctx, exported.id);
+        const csv = parseCsv(new Uint8Array(await new Response(body).arrayBuffer()), {
+          charset: "UTF-8",
+          maxColumns: 500,
+          maxRows: 5000,
+        });
         const id = csv.rows.find((row) => row.some((cell) => cell === "Synthetic Address"))?.[0];
         expect(id).toBeTruthy();
         const saved = await records.get(module, id ?? "");

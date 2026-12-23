@@ -27,7 +27,7 @@ Errors use exactly `code`, `details`, `message`, `status`; body status is the st
 | DUPLICATE_DATA | 400 | empty | A10 |
 | NO_PERMISSION | 403 | empty | A10 |
 | AUTHENTICATION_FAILURE | 401 | empty | A11 |
-| not_found | 404 | empty | observed HTTP; code Interim |
+| not_found | 404 | empty; `restorable` (boolean) for a record in the Recycle Bin that this reader could see | observed HTTP; code Interim |
 | INTERNAL_ERROR | 500 | empty | A10 |
 
 ValidationError's internal reason selects mandatory/limit/other validation codes;

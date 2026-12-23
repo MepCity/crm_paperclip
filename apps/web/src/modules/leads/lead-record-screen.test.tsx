@@ -1,4 +1,7 @@
-import { createFixtureRecordService } from "@crm/core/records/fixture";
+import {
+  createFixtureRecordHistoryService,
+  createFixtureRecordService,
+} from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -441,6 +444,14 @@ describe("LeadRecordScreen", () => {
     await user.click(more);
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     const dialog = await waitFor(() => screen.getByRole("alertdialog"));
+    expect(dialog.textContent).toContain(
+      `Are you sure you want to delete “${record.fields.Full_Name}”?`,
+    );
+    expect(
+      within(dialog).getByText(
+        "Note: related records will also be deleted: Activities, Notes, Attachments, Campaign Members.",
+      ),
+    ).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith("Leads", [record.id]);
@@ -574,6 +585,61 @@ describe("LeadRecordScreen", () => {
       expect(screen.getByText("The requested page could not be found.")).toBeTruthy(),
     );
   });
+
+  it("saves each clicked step at once and writes one timeline line per click", async () => {
+    const service = createService();
+    const created = await service.create("Leads", {
+      Last_Name: "One click",
+      Company: "Steps",
+      Lead_Status: "Contacted",
+    });
+    renderScreen(service, created.id);
+    const ribbon = await screen.findByRole("region", { name: "Lead status" });
+    const user = userEvent.setup();
+    for (const status of ["Lost Lead", "Junk Lead"]) {
+      await user.click(within(ribbon).getByRole("button", { name: status }));
+      await waitFor(() => expectLeadStatusEverywhere(status));
+      expect((await service.get("Leads", created.id)).fields.Lead_Status).toBe(status);
+    }
+    const history = createFixtureRecordHistoryService(ctx);
+    const timeline = await history.list("Leads", created.id, { perPage: 50 });
+    expect(
+      timeline.events.flatMap((event) =>
+        event.changes
+          .filter((change) => change.apiName === "Lead_Status")
+          .map((change) => change.new),
+      ),
+    ).toEqual(expect.arrayContaining(["Lost Lead", "Junk Lead"]));
+  });
+
+  it.each([
+    ["the status field is read-only", { field: true }],
+    ["the record is locked", { locked: true }],
+  ])(
+    "disables the status bar when %s",
+    async (_name, { field, locked }: { field?: boolean; locked?: boolean }) => {
+      const service = createService();
+      const created = await service.create("Leads", { Last_Name: "Fixed", Company: "Steps" });
+      if (field) {
+        const metadata = await service.getModule("Leads");
+        vi.spyOn(service, "getModule").mockResolvedValue({
+          ...metadata,
+          fields: metadata.fields.map((item) =>
+            item.apiName === "Lead_Status" ? { ...item, readOnly: true } : item,
+          ),
+        });
+      }
+      if (locked)
+        vi.spyOn(service, "get").mockResolvedValue({
+          ...created,
+          fields: { ...created.fields, Locked__s: true },
+        });
+      renderScreen(service, created.id);
+      const ribbon = await screen.findByRole("region", { name: "Lead status" });
+      for (const button of within(ribbon).getAllByRole("button"))
+        expect((button as HTMLButtonElement).disabled).toBe(true);
+    },
+  );
 });
 
 it("inline save writes one field and reloads audit values", async () => {

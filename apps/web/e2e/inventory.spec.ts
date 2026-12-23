@@ -85,10 +85,11 @@ test("a sales order takes over its quote; print preview shows it", async ({ page
   const subject = await pickFirst(page, "Quote Name");
   await expect(text(page, "Subject")).toHaveValue(subject);
   await expect(page.getByLabel("Quantity 1")).not.toHaveValue("");
-  // The seeded quote taxes two of its lines although their products carry other taxes.
-  await expect(grand(page)).toHaveText(money(2936.5));
+  // The seeded quote taxes two of its lines although their products carry other taxes. The order is
+  // a new document, so it takes today's rate of Vat, 0 %, and not the one stored with the quote.
+  await expect(grand(page)).toHaveText(money(2545));
   await save(page, org.slug, "SalesOrders");
-  await expect(grand(page)).toHaveText(money(2936.5));
+  await expect(grand(page)).toHaveText(money(2545));
   await page.getByRole("link", { name: "Print Preview" }).first().click();
   await expect(page.locator(".print-page")).toContainText(subject);
 });

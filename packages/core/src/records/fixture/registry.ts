@@ -1,4 +1,5 @@
 import type { FieldValue, ListView, ModuleMetadata, RecordData, RecordInput } from "../contract";
+import { CAMPAIGN_MEMBER_FIELDS, CONTACT_ROLE_FIELDS } from "../delete-cascade";
 import { accountsMetadata } from "./accounts/metadata";
 import { fullName as accountsFullName, generateFixtureAccounts } from "./accounts/seed";
 import { accountsViews } from "./accounts/views";
@@ -129,16 +130,12 @@ const recordManaged = new Set([...contactsManaged].filter((field) => field !== "
 function parentDeleteHook(module: string, existing?: FixtureModuleHooks["afterDelete"]) {
   return activityDeleteHook(module, (ids, ctx) => {
     existing?.(ids, ctx);
-    if (module === "Campaigns" || module === "Leads" || module === "Contacts")
-      removeCampaignMembersFor(
-        module === "Campaigns" ? "Campaign" : module === "Leads" ? "Lead" : "Contact",
-        ids,
-        ctx,
-      );
+    const memberField = CAMPAIGN_MEMBER_FIELDS[module];
+    if (memberField) removeCampaignMembersFor(memberField, ids, ctx);
     removeAttachmentsForParents(module, ids, ctx);
     removeNotesForParents(module, ids, ctx);
-    if (module === "Deals" || module === "Contacts")
-      removeContactRolesFor(module === "Deals" ? "Deal" : "Contact", ids, ctx);
+    const roleField = CONTACT_ROLE_FIELDS[module];
+    if (roleField) removeContactRolesFor(roleField, ids, ctx);
   });
 }
 

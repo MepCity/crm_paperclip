@@ -176,6 +176,19 @@ export interface RecordReader {
   ): Promise<readonly RecordData[]>;
 }
 
+/** A whole view at once, for exports. */
+export interface RecordViewReader {
+  /**
+   * The rows of a view, in its order, as they were when it was opened: later writes neither
+   * repeat nor drop one. Other work of the process gets its turn in between. The rows are read,
+   * never changed.
+   */
+  openView(
+    module: ModuleApiName,
+    query: Pick<ListQuery, "viewId" | "filters">,
+  ): Promise<AsyncIterable<RecordData> & { total: number }>;
+}
+
 export interface RecordData {
   id: RecordId;
   /** Keys are field API names, including owner and creation/modification fields. */

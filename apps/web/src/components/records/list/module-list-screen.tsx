@@ -21,6 +21,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { RecordBoard, type RecordBoardProps } from "@/components/records/board/record-board";
 import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
+import { DeleteNote } from "@/components/records/delete-note";
 import { writePrintListQuery } from "@/components/records/print/print-list-handoff";
 import { supportsListPrint } from "@/components/records/print/print-modules";
 import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
@@ -917,9 +918,11 @@ function ModuleListScreenLoaded({
     pageSelectedIds.length === 1
       ? t("records.actions.delete", { module: singularLabel })
       : t("records.actions.delete", { module: pluralLabel });
+  const selectedRecord = records.find((record) => record.id === pageSelectedIds[0]);
+  const selectedName = String(selectedRecord?.fields[config.linkField] || pageSelectedIds[0]);
   const deleteMessage =
     pageSelectedIds.length === 1
-      ? t("records.list.deleteSingle", { module: singularLabel })
+      ? t("records.list.deleteSingle", { name: selectedName })
       : t("records.list.deleteMultiple", {
           count: pageSelectedIds.length,
           module: pluralLabel,
@@ -1266,6 +1269,7 @@ function ModuleListScreenLoaded({
           }}
           title={deleteTitle}
           message={deleteMessage}
+          details={<DeleteNote module={config.module} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"

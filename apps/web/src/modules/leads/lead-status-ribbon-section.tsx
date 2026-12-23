@@ -2,7 +2,7 @@
 
 import { isAppError } from "@crm/core/errors";
 import type { FieldDefinition, ModuleApiName, RecordId } from "@crm/core/records";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { StatusRibbon } from "@/components/records/detail/status-ribbon";
 import { useUpdateRecord } from "@/lib/api/client/hooks";
 import { useCrmTranslate } from "@/modules/leads/crm-i18n";
@@ -18,7 +18,7 @@ export type LeadStatusRibbonSectionProps = {
   field: FieldDefinition;
   value: string | null;
   onValueChange: (value: string | null | undefined) => void;
-  /** The viewer may not change the record (record access or a pending approval). */
+  /** The viewer may not change the record (record access, a lock or a pending approval), or the field. */
   readOnly?: boolean;
 };
 
@@ -36,10 +36,13 @@ export function LeadStatusRibbonSection({
   const stages = buildLeadStatusStages(field, t);
   const terminalGroups = buildLeadStatusTerminalGroups(stages);
   const busy = update.isPending;
+  // Two clicks can arrive before React draws the pending state.
+  const saving = useRef(false);
 
   const handleSelect = useCallback(
     async (next: string | null) => {
-      if (next === value) return;
+      if (next === value || readOnly || saving.current) return;
+      saving.current = true;
       const previous = value;
       onValueChange(next);
       setErrorMessage(null);
@@ -51,10 +54,11 @@ export function LeadStatusRibbonSection({
           isAppError(error) ? error.message : t("crm.leads.statusRibbon.updateFailed"),
         );
       } finally {
+        saving.current = false;
         onValueChange(undefined);
       }
     },
-    [onValueChange, recordId, t, update, value],
+    [onValueChange, readOnly, recordId, t, update, value],
   );
 
   return (

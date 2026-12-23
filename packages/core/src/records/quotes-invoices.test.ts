@@ -23,6 +23,16 @@ const make = () =>
     { now: () => new Date("2026-11-04T12:00:00Z") },
   );
 
+/** An organisation that set its own rate: until then Vat is 0 %. */
+const makeTaxed = async () => {
+  const service = make();
+  await service.saveTaxes([
+    { name: "Sales Tax", percentage: 0 },
+    { name: "Vat", percentage: 20 },
+  ]);
+  return service;
+};
+
 for (const definition of [
   productsRecordServiceContractModule,
   quotesRecordServiceContractModule,
@@ -126,6 +136,7 @@ describe("computeLineItemTotals", () => {
         Description: "d",
       },
       { Quantity: 5, Discount: 1 },
+      [vat],
     );
     expect(row).toMatchObject({ List_Price: 12, Quantity: 5, Discount: 1, Description: "d" });
     expect(row.Line_Tax).toEqual([{ name: "Vat", percentage: 20 }]);
@@ -133,8 +144,11 @@ describe("computeLineItemTotals", () => {
       [],
     );
   });
-  it("lists the organisation taxes", () => {
-    expect(organisationTaxes.map((tax) => tax.name)).toEqual(["Sales Tax", "Vat"]);
+  it("starts every organisation with both taxes at 0 %", () => {
+    expect(organisationTaxes).toEqual([
+      { name: "Sales Tax", percentage: 0 },
+      { name: "Vat", percentage: 0 },
+    ]);
   });
 });
 
@@ -146,7 +160,7 @@ describe("Quotes and Invoices", () => {
     expect(await service.count("Invoices", { viewId: "all-invoices" })).toBe(30);
   });
   it("recomputes formulas on create, ignores client formulas, assigns row ids", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const created = await service.create("Quotes", {
       Account_Name: { module: "Accounts", id: "500000000000000000" },
       Subject: "Q",
@@ -234,7 +248,7 @@ describe("Quotes and Invoices", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
   it("converts a quote to an invoice atomically and leaves the quote unchanged", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const created = await service.create("Quotes", {
       Account_Name: { module: "Accounts", id: "500000000000000000" },
       Subject: "Convertible",
@@ -269,7 +283,7 @@ describe("Quotes and Invoices", () => {
     expect(await service.get("Quotes", created.id)).toEqual(before);
   });
   it("conversion keeps the document tax, percent discount and total", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const quote = await service.create("Quotes", {
       Subject: "Taxed",
       Account_Name: { module: "Accounts", id: "500000000000000000" },

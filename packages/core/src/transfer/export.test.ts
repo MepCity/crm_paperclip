@@ -4,7 +4,7 @@ import { AppError, ValidationError } from "../errors";
 import type { FieldDefinition, FieldValue } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { neutralizeCell, parseCsv, serializeCsv } from "./csv";
-import { exportFields, exportRecords } from "./export";
+import { exportFields, exportRecords as exportFile } from "./export";
 import type { ExportRequest, TransferLimits } from "./types";
 
 const limits: TransferLimits = {
@@ -23,6 +23,12 @@ const parse = (body: string) =>
     maxColumns: limits.columns,
     maxRows: limits.exportRows,
   });
+
+/** The export with its file read back as text. */
+async function exportRecords(...input: Parameters<typeof exportFile>) {
+  const { file, ...rest } = await exportFile(...input);
+  return { ...rest, body: await new Response(file.stream()).text() };
+}
 
 async function setup() {
   const orgId = randomUUID();
@@ -138,6 +144,44 @@ describe("exportRecords", () => {
     expect(reads).toHaveLength(1);
     expect(rowCount).toBe(expected.length);
     expect(parse(body).rows.map((row) => row[0])).toEqual(expected);
+  });
+
+  it("keeps the rows of the moment it began", async () => {
+    const { records } = await setup();
+    await records.atomically(async () => {
+      for (let index = 0; index < 300; index++)
+        await records.create("Accounts", { Account_Name: `Fixed ${index}` });
+    });
+    const view = (await records.listViews("Accounts"))[0];
+    if (!view) throw new Error("A view is required.");
+    const rows = await records.openView("Accounts", { viewId: view.id });
+    const seen: string[] = [];
+    for await (const row of rows) {
+      if (!seen.length) {
+        const list = await records.list("Accounts", { viewId: view.id, page: 2, perPage: 100 });
+        await records.delete("Accounts", [list.records[0]?.id ?? ""]);
+        await records.create("Accounts", { Account_Name: "Arrived later" });
+      }
+      seen.push(row.id);
+    }
+    expect(new Set(seen).size).toBe(rows.total);
+    expect(rows.total).toBe(await records.count("Accounts", { viewId: view.id }));
+  });
+
+  it("lets other work of the process in between the rows", async () => {
+    const { records, view } = await setup();
+    let clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      clock += 100;
+      return clock;
+    });
+    const waiting = new Promise<number>((resolve) => {
+      setTimeout(() => resolve(seen), 0);
+    });
+    let seen = 0;
+    const rows = await records.openView("Accounts", { viewId: view.id });
+    for await (const _ of rows) seen++;
+    expect(await waiting).toBeLessThan(rows.total);
   });
 
   it("rejects simultaneous selected IDs and view scope before reading records", async () => {

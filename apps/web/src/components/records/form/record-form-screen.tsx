@@ -7,6 +7,7 @@ import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
+import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -132,11 +133,10 @@ function addressParentForField(
 const hasProductLines = (field: FieldDefinition) =>
   field.dataType === "subform" && field.apiName !== PRICE_RANGES_FIELD;
 
-function RecordNotFound() {
-  const t = useUiTranslations();
+function RecordNotFound({ error }: { error: Error }) {
   return (
     <div className="p-6 text-md text-text">
-      <p>{t("common.notFound")}</p>
+      <RecordNotFoundMessage error={error} />
     </div>
   );
 }
@@ -192,7 +192,7 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
   const users = useUsers();
   const recordError = needsRecord ? record.error : null;
   const error = (metadata.data ? null : metadata.error) ?? users.error ?? recordError;
-  if (recordError instanceof NotFoundError) return <RecordNotFound />;
+  if (recordError instanceof NotFoundError) return <RecordNotFound error={recordError} />;
   if (error) return <Alert variant="danger">{t("common.formLoadError")}</Alert>;
   if (!metadata.data || !users.data || (needsRecord && !record.data))
     return <p role="status">{t("common.formLoading")}</p>;

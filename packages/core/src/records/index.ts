@@ -54,7 +54,7 @@ export type * from "./recycle-bin";
 export { roundMoneyTwoDecimals } from "./rounding";
 export type * from "./tags";
 export type { TaxDefinition } from "./tax";
-export { findTax, newOrganisationTaxes, organisationTaxes, taxLabel } from "./tax";
+export { findTax, organisationTaxes, taxLabel } from "./tax";
 export type { RuleOccasion, ValidationRule } from "./validation-rules";
 export { coordinateRange } from "./value-rules";
 export type * from "./write-observer";

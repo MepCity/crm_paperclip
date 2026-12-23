@@ -7,19 +7,19 @@ export interface TaxDefinition {
   percentage: number;
 }
 
-/**
- * The fixed list every organisation had before taxes became a setting. An organisation that never
- * changed its list keeps these rates, and so do documents stored without a rate of their own.
- */
+/** The rates of an organisation that never changed its list, as in the reference: 0 %. */
 export const organisationTaxes: readonly TaxDefinition[] = [
   { name: "Sales Tax", percentage: 0 },
-  { name: "Vat", percentage: 20 },
+  { name: "Vat", percentage: 0 },
 ];
 
-/** What a new organisation starts with, as in the reference. */
-export const newOrganisationTaxes: readonly TaxDefinition[] = [
+/**
+ * The fixed list from before taxes became a setting. Only documents stored without a rate of
+ * their own are still read with it, so their amounts stay; nothing new is calculated with it.
+ */
+export const legacyTaxes: readonly TaxDefinition[] = [
   { name: "Sales Tax", percentage: 0 },
-  { name: "Vat", percentage: 0 },
+  { name: "Vat", percentage: 20 },
 ];
 
 export const MAX_TAXES = 50;
@@ -80,5 +80,5 @@ export function headerTaxRates(
   if (!fields) return [];
   if (Array.isArray(fields.Header_Tax_Rates)) return fields.Header_Tax_Rates as TaxDefinition[];
   const names = Array.isArray(fields.Header_Tax) ? fields.Header_Tax : [];
-  return organisationTaxes.filter((tax) => names.includes(tax.name));
+  return legacyTaxes.filter((tax) => names.includes(tax.name));
 }

@@ -8,9 +8,9 @@ import { expect, ignoreFailedResponses, test } from "./support/test";
  * (Task / Event / Call) whose Who_Id or What_Id points at that parent is also
  * deleted by the record service.  This spec verifies that cascade through the
  * UI: after the lead is removed the linked task no longer appears in the Tasks
- * list and its detail URL returns a not-found page.
+ * list and its detail URL says that the task was deleted.
  */
-test("deleting a lead removes its linked task from the Tasks list and makes the task detail not found", async ({
+test("deleting a lead removes its linked task from the Tasks list and leaves a deleted notice at its address", async ({
   page,
   pageErrors,
 }) => {
@@ -89,9 +89,9 @@ test("deleting a lead removes its linked task from the Tasks list and makes the 
   await expect(page.getByRole("table", { name: "Records" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("link", { name: taskSubject, exact: true })).toHaveCount(0);
 
-  // ── 6. Task detail URL returns a not-found page ───────────────────────────
+  // ── 6. Task detail URL says that the task was deleted ───────────────────────────
   await page.goto(moduleRecordPath(org.slug, "Tasks", taskId));
-  await expect(page.getByText(/could not be found/i)).toBeVisible();
+  await expect(page.getByText(/has been deleted/)).toBeVisible();
 
   ignoreFailedResponses(pageErrors, [404]);
 });

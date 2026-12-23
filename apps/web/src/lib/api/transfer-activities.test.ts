@@ -296,8 +296,8 @@ describe("Solutions and Cases import", () => {
       });
       for (const module of ["Solutions", "Cases"] as const) {
         const exported = await s.service.runExport(s.ctx, { module, fields: "all" });
-        const body = (await s.service.downloadExport(s.ctx, exported.id)).body;
-        const csv = parseCsv(new TextEncoder().encode(body), {
+        const { body } = await s.service.downloadExport(s.ctx, exported.id);
+        const csv = parseCsv(new Uint8Array(await new Response(body).arrayBuffer()), {
           charset: "UTF-8",
           maxColumns: 500,
           maxRows: 5000,

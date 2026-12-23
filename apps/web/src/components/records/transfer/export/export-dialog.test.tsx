@@ -107,7 +107,9 @@ test("shows the mapped error and stays open", async () => {
   const { user, onOpenChange } = setup({ onExport });
   await user.click(screen.getByRole("button", { name: "Export" }));
   expect(
-    await screen.findByText("Too many records to export (limit 30,000). Narrow the view."),
+    await screen.findByText(
+      "Too many records to export. A view can have up to 200,000 records, a selection up to 500.",
+    ),
   ).toBeTruthy();
   expect(onOpenChange).not.toHaveBeenCalledWith(false);
   expect(screen.getByText("Export Leads")).toBeTruthy();
@@ -118,4 +120,28 @@ test("XLSX is disabled and Cancel closes", async () => {
   expect(screen.getByText("XLSX").getAttribute("aria-disabled")).toBe("true");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+test("a refused export keeps the dialog open with its reason and reports no success", async () => {
+  const onCompleted = vi.fn();
+  const onExport = vi
+    .fn()
+    .mockResolvedValue({ ...job, status: "failed", code: "export_too_large", rowCount: 0 });
+  const { user, onOpenChange } = setup({ onExport, onCompleted });
+  await user.click(screen.getByRole("button", { name: "Export" }));
+  expect(
+    await screen.findByText(
+      "Too many records to export. A view can have up to 200,000 records, a selection up to 500.",
+    ),
+  ).toBeTruthy();
+  expect(onCompleted).not.toHaveBeenCalled();
+  expect(onOpenChange).not.toHaveBeenCalledWith(false);
+});
+
+test("names the limit of a view, or that of a selection", () => {
+  setup();
+  expect(screen.getByText("You can export up to 200,000 records at a time.")).toBeTruthy();
+  cleanup();
+  setup({ selectedIds: ["1"] });
+  expect(screen.getByText(/up to 500 selected records/)).toBeTruthy();
 });

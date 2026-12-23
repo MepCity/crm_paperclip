@@ -24,7 +24,7 @@ export interface FixtureHookContext {
   /** Zone of the acting user; UTC when omitted. */
   timeZone?: string;
   moduleStore: (module: string) => FixtureModuleStore;
-  /** The organisation's taxes; the list from before the setting when omitted. */
+  /** The organisation's taxes; the default list when omitted. */
   taxes?: () => readonly TaxDefinition[];
   /** Products a price book is limited to; none means every product. */
   priceBookProducts?: (bookId: string) => readonly string[];

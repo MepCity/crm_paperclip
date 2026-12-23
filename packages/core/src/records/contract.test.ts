@@ -58,7 +58,6 @@ describe("record port type boundary", () => {
       "isValidWebsite",
       "joinedPattern",
       "lookupTargetModules",
-      "newOrganisationTaxes",
       "organisationTaxes",
       "patternWithRow",
       "patternWithoutRow",

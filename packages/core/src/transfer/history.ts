@@ -1,4 +1,5 @@
 import { NotFoundError } from "../errors";
+import type { ExportFile } from "./export-file";
 import type { Charset, ExportJob, ImportJob, TransferModule } from "./types";
 
 export const UPLOAD_TTL = 30 * 60 * 1000;
@@ -19,13 +20,27 @@ export interface StoredImport {
 }
 export interface StoredExport {
   job: ExportJob;
-  body?: string;
+  /** Absent for a failed export and once newer files needed the room. */
+  file?: ExportFile;
   fields: string[];
 }
 interface History {
   uploads: Map<string, Upload>;
   imports: Map<string, StoredImport>;
   exports: Map<string, StoredExport>;
+}
+/** Compressed export files kept per organization: about ten exports of the largest size. */
+export const EXPORT_FILES_BYTES = 256 * 1024 * 1024;
+/** Drops the oldest files until the rest fits; the newest stays, whatever its size. */
+export function trimExportFiles(exports: Map<string, StoredExport>, budget = EXPORT_FILES_BYTES) {
+  let bytes = 0;
+  let newest = true;
+  for (const entry of [...exports.values()].reverse()) {
+    if (!entry.file) continue;
+    bytes += entry.file.storedBytes;
+    if (!newest && bytes > budget) delete entry.file;
+    newest = false;
+  }
 }
 /** One store per service instance. The HTTP composition root must reuse its instance. */
 export function createHistory() {

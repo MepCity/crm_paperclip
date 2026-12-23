@@ -328,8 +328,8 @@ reference observation. No additional reference research or export was performed.
 
 Use the observed-module dialog pattern: title `Export Solutions` / `Export Cases`,
 current view selected by default, All fields selected, Choose fields (200 maximum)
-and Exclude fields (20 maximum), CSV format and UTF-8 encoding. Existing synchronous
-service limits remain 30,000 rows, decimal 25 MB and 500 selected IDs. Support
+and Exclude fields (20 maximum), CSV format and UTF-8 encoding. The service limits
+are those of D-E for CSV: 200,000 rows of a view and 500 selected IDs. Support
 metadata-driven field projection, selected records or a view, download, history
 and retry through the existing API paths. Import pages, previews, execution and
 sample CSVs remain unavailable for these two modules. Open question: verify their

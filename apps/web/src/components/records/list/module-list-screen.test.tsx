@@ -1191,6 +1191,7 @@ describe("ModuleListScreen", () => {
     await user.click(screen.getByRole("button", { name: "Actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText(/^Note: related records will also be deleted/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith("Leads", expectedIds);

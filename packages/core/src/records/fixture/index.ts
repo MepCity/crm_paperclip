@@ -11,6 +11,7 @@ import {
   errorText,
   ForbiddenError,
   NotFoundError,
+  RecordDeletedError,
   RecordLockedError,
   RecordLockedForApprovalError,
   ValidationError,
@@ -18,6 +19,7 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
+import { turnTaker } from "../../turns";
 import {
   type ChildLevelResolver,
   createRecordAccessChecker,
@@ -57,6 +59,7 @@ import type {
   RecordInput,
   RecordReader,
   RecordService,
+  RecordViewReader,
   RecordWriteOptions,
   RelatedModuleFilter,
   SortSpec,
@@ -154,7 +157,7 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
+import { deletionOf, fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import { type FixtureModuleBundle, fixtureModules } from "./registry";
 import {
@@ -539,7 +542,8 @@ export type FixtureRecordService = RecordService &
     >
   > &
   ModuleMetadataReader &
-  RecordReader & {
+  RecordReader &
+  RecordViewReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
     /** The checks of an update that need no record, without writing (approval process setup). */
@@ -587,6 +591,7 @@ const FIXTURE_SERVICE_SHAPE = {
   getView: "call",
   list: "call",
   readAll: "call",
+  openView: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -1513,8 +1518,8 @@ export function createFixtureRecordService(
     orders.set(rows, known.set(key, ordered));
     return ordered;
   };
-  /** Shared between callers: the result and its records are read, never changed. */
-  const matching = async (
+  /** What a list query asks of one stored record, and the record as the reader sees it. */
+  const listReader = async (
     module: string,
     query: Pick<
       ListQuery,
@@ -1529,7 +1534,7 @@ export function createFixtureRecordService(
     applyView = true,
     now = clock(),
     found?: (record: RecordData) => boolean,
-  ): Promise<RecordData[]> => {
+  ): Promise<{ key: string | undefined; read(record: RecordData): RecordData | undefined }> => {
     const bundle = bundleFor(module);
     const acc = await accessFor();
     acc?.assertCriteria(module, query.filters);
@@ -1616,38 +1621,49 @@ export function createFixtureRecordService(
             query.systemFilters,
             query.relatedModules,
           ]);
-    return scanOnce(key, module, now, () => {
-      const storedRows = [...moduleStore(module).records.values()];
-      bundle.orderRows?.(storedRows);
+    const read = (stored: RecordData) => {
       // The search runs before the read projection, which costs far more than the prepared keys.
-      return storedRows
-        .filter((record) => !acc || acc.visible(module, record.fields))
-        .filter((record) => module !== "Notes" || noteParentVisible(record.fields))
-        .filter((record) => module !== "Attachments" || record.fields.$state === "ready")
-        .filter(
-          (record) =>
-            !systemFilters || matchesSystemFilters(module, record, systemFilters, systemEvents),
-        )
-        .filter((record) => (!searched || searched(record)) && (!found || found(record)))
-        .map((record) => resolveRead(module, record, now))
-        .filter(
-          (record) =>
-            ((!systemFilters && !relatedRows) ||
-              options?.canReadRecord?.(module, record.id) !== false) &&
-            (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
-            (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
-            (!relatedRows || relatedRows(record.id)) &&
-            (!campaignMembers || campaignMembers.has(record.id)) &&
-            (!query.activityFilter ||
-              matchesActivityFilter(
-                activities?.get(record.id) ?? [],
-                query.activityFilter,
-                now,
-                timeZone,
-              )),
-        )
-        .map((record) => (acc ? acc.project(module, record) : record));
-    });
+      if (
+        (acc && !acc.visible(module, stored.fields)) ||
+        (module === "Notes" && !noteParentVisible(stored.fields)) ||
+        (module === "Attachments" && stored.fields.$state !== "ready") ||
+        (systemFilters && !matchesSystemFilters(module, stored, systemFilters, systemEvents)) ||
+        (searched && !searched(stored)) ||
+        (found && !found(stored))
+      )
+        return;
+      const record = resolveRead(module, stored, now);
+      if (
+        ((systemFilters || relatedRows) && options?.canReadRecord?.(module, record.id) === false) ||
+        (viewFilter && !matches(record, viewFilter, runtimeCtx, fieldMap)) ||
+        (query.filters && !matches(record, query.filters, runtimeCtx, fieldMap)) ||
+        (relatedRows && !relatedRows(record.id)) ||
+        (campaignMembers && !campaignMembers.has(record.id)) ||
+        (query.activityFilter &&
+          !matchesActivityFilter(
+            activities?.get(record.id) ?? [],
+            query.activityFilter,
+            now,
+            timeZone,
+          ))
+      )
+        return;
+      return acc ? acc.project(module, record) : record;
+    };
+    return { key, read };
+  };
+  const storedInOrder = (module: string) => {
+    const rows = [...moduleStore(module).records.values()];
+    bundleFor(module).orderRows?.(rows);
+    return rows;
+  };
+  /** Shared between callers: the result and its records are read, never changed. */
+  const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> => {
+    const [module, query, applyView = true, now = clock(), found] = input;
+    const { key, read } = await listReader(module, query, applyView, now, found);
+    return scanOnce(key, module, now, () =>
+      storedInOrder(module).flatMap((record) => read(record) ?? []),
+    );
   };
   const validateIds = (ids: readonly string[]) => {
     if (ids.length < 1 || ids.length > 500)
@@ -1737,6 +1753,9 @@ export function createFixtureRecordService(
           (event) => event.kind !== "note_added" || !noteIds.has(event.subject.recordId),
         ),
       );
+      // The filter above can leave a gap, so counting the events would use a number twice.
+      const nextOrdinal = () =>
+        events.reduce((next, event) => Math.max(next, event.ordinal + 1), 0);
       events.push(
         ...lookupRelationHistory(
           previous,
@@ -1745,11 +1764,11 @@ export function createFixtureRecordService(
           Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
           commit,
           operationId,
-          events.length,
+          nextOrdinal(),
         ),
       );
       if (operation.mechanism === "link")
-        events.push(...linkHistory(previousLinks, state.links, commit, operationId, events.length));
+        events.push(...linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -1823,6 +1842,27 @@ export function createFixtureRecordService(
     links: linkStore,
     moduleStore,
     bundle: bundleFor,
+  };
+  /** Why a record is not there, as far as this reader may know. */
+  const missingRecord = async (module: string, id: string) => {
+    const acc = await accessFor();
+    const row = moduleStore(module).deletedRecords?.get(id);
+    const entry = row && deletionOf(recycleDependencies, module, id);
+    if (
+      !row ||
+      !entry ||
+      portalActor ||
+      // Notes and files have no page of their own; their readers are those of the record.
+      module === "Notes" ||
+      module === "Attachments" ||
+      (acc && !acc.visible(module, row.fields)) ||
+      options?.canReadRecord?.(module, id) === false
+    )
+      return new NotFoundError(errorText("recordNotFound", "Record not found."));
+    const manager = acc ? acc.admin("dataManagement") : ctx.role === "admin";
+    return new RecordDeletedError(
+      manager || (entry.deletedBy === ctx.userId && (!acc || acc.can(entry.module, "delete"))),
+    );
   };
   const recycleBin = fixtureRecycleBinService({
     ...recycleDependencies,
@@ -3127,6 +3167,36 @@ export function createFixtureRecordService(
         sort: applied,
       });
     },
+    async openView(module, query) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      const bundle = bundleFor(module);
+      const acc = await accessFor();
+      const sort = viewFor(module, query.viewId, acc).sort ?? DEFAULT_LIST_SORT;
+      acc?.assertCriteria(module, undefined, sort);
+      const now = clock();
+      const { read } = await listReader(module, query, true, now);
+      const turn = turnTaker();
+      const rows: RecordData[] = [];
+      for (const record of storedInOrder(module)) {
+        const row = read(record);
+        if (row) rows.push(row);
+        const wait = turn();
+        if (wait) await wait;
+      }
+      const fields = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
+      const ordered = sortRecords(rows, sort, fields);
+      return {
+        total: ordered.length,
+        async *[Symbol.asyncIterator]() {
+          for (const record of ordered) {
+            yield record;
+            const wait = turn();
+            if (wait) await wait;
+          }
+        },
+      };
+    },
     async readAll(module, query) {
       assertWebformCanRead();
       assertCadenceCanAccess(module);
@@ -3207,6 +3277,7 @@ export function createFixtureRecordService(
       assertWebformCanRead();
       assertCadenceCanAccess(module);
       assertModuleView(await accessFor(), module);
+      if (!moduleStore(module).records.has(id)) throw await missingRecord(module, id);
       const record = recordFor(module, id);
       await assertRecordLevel(module, [id], "read");
       if (module === "Attachments" && record.fields.$state !== "ready")

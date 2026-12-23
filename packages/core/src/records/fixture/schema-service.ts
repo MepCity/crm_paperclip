@@ -4,15 +4,14 @@ import type {
   ModuleMetadataReader,
   RecordReader,
   RecordService,
+  RecordViewReader,
   RecordWriteOptions,
 } from "../contract";
 
 /** Every caller (inline editing and imports included) enters the same service boundary. */
-export function schemaRecordService<T extends RecordService & RecordReader & ModuleMetadataReader>(
-  ctx: OrgContext,
-  service: T,
-  schema: InMemorySchemaCoordinator,
-): T {
+export function schemaRecordService<
+  T extends RecordService & RecordReader & RecordViewReader & ModuleMetadataReader,
+>(ctx: OrgContext, service: T, schema: InMemorySchemaCoordinator): T {
   const revisionOf = (options: RecordWriteOptions | undefined) =>
     options?.expectedRevision === undefined
       ? undefined
@@ -30,6 +29,8 @@ export function schemaRecordService<T extends RecordService & RecordReader & Mod
     list: (module, query) => schema.readConsistently(ctx.orgId, () => service.list(module, query)),
     readAll: (module, query) =>
       schema.readConsistently(ctx.orgId, () => service.readAll(module, query)),
+    openView: (module, query) =>
+      schema.readConsistently(ctx.orgId, () => service.openView(module, query)),
     count: (module, query) =>
       schema.readConsistently(ctx.orgId, () => service.count(module, query)),
     search: (query) => schema.readConsistently(ctx.orgId, () => service.search(query)),
