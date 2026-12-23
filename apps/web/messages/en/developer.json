@@ -143,5 +143,55 @@
       "desc": "Descending"
     },
     "limit": "Number of rows"
+  },
+  "connections": {
+    "title": "Connections",
+    "intro": "Access of functions to outside services. Keys are stored encrypted and never shown again. Every function of the organization can use a connection; only administrators see this page.",
+    "create": "New Connection",
+    "editTitle": "Edit Connection",
+    "empty": "There are no connections yet.",
+    "notReady": "The server has no key to encrypt secrets. Until SECRET_BOX_KEYS and SECRET_BOX_ACTIVE_KEY_ID are set, a connection with a key cannot be saved.",
+    "linkName": "API Name",
+    "signIn": "Sign-in",
+    "hosts": "Allowed hosts",
+    "hostsHint": "One name per line, {max} at most. Requests go to these names only. IP addresses and names of a local network are not possible.",
+    "lastUse": "Last use",
+    "never": "Never used",
+    "noAnswer": "No answer",
+    "status": "HTTP status: {status}",
+    "inactive": "Off",
+    "active": "Active",
+    "kinds": {
+      "none": "None (public service)",
+      "api_key": "API key",
+      "basic": "User name and password",
+      "bearer": "Access token (Bearer)"
+    },
+    "unavailable": {
+      "oauth": "OAuth 2.0 (not available)",
+      "ready": "Ready-made services (not available)"
+    },
+    "unavailableHint": "OAuth 2.0 and ready-made services need an account and a registered application at the service; these do not exist yet.",
+    "placement": "Place of the key",
+    "placements": {
+      "header": "Request header",
+      "query": "Address parameter"
+    },
+    "keyName": "Name of the key",
+    "key": "API key",
+    "userName": "User name",
+    "password": "Password",
+    "token": "Access token",
+    "secretHint": "It is stored encrypted and never shown again.",
+    "secretKept": "Leave it empty to keep the stored value. A new host needs it to be typed again.",
+    "deleteTitle": "Delete connection?",
+    "deleteText": "\"{name}\" and its key are deleted. This cannot be undone.",
+    "rules": "Use and limits",
+    "rulesText": "Requests are sent by the application, not by the process of the function: by https only, to the allowed hosts only and never to addresses of an internal network. A request takes {seconds} seconds at most, an answer has {size} KB at most and {redirects} redirects at most; a run sends {requests} requests at most.",
+    "test": "Test",
+    "testOf": "Test {name}",
+    "testHint": "A real GET request is sent to this address.",
+    "address": "Address",
+    "send": "Send request"
   }
 }

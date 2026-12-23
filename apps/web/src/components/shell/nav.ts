@@ -89,6 +89,7 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "schedules",
   "variables",
   "queries",
+  "connections",
 ];
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
@@ -560,6 +561,14 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell.queries,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/queries`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "connections",
+    label: english.shell.connections,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/connections`,
     match: "prefix",
     group: "Developer Hub",
   },

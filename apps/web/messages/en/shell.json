@@ -69,6 +69,7 @@
   "functions": "Functions",
   "variables": "Variables",
   "queries": "Queries",
+  "connections": "Connections",
   "cadences": "Cadences",
   "commandcenter": "CommandCenter",
   "journey-builder": "Journey Builder",

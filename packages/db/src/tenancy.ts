@@ -180,6 +180,7 @@ export const developerTableContracts: readonly TableContract[] = [
   { name: "variable_groups", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "variables", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "queries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connections", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Changes of settings and sign-ins; append-only for the application. */

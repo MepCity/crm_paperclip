@@ -1667,7 +1667,7 @@ implementation completion. Earlier R1/R2 gap rows below remain historical eviden
 Workflow and assignment rules can now be built, act on records and keep an execution log;
 ADR 0013 › Implementation says how, and what is not built. Functions (JavaScript only) and
 schedules exist too; ADR 0032 says how they run and what is left out. ADR 0035 covers what their
-code reaches besides records: variables and stored queries.
+code reaches besides records: variables, stored queries and connections to outside services.
 
 | # | Capability | Research evidence / disposition |
 | --- | --- | --- |

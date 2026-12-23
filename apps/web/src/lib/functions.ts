@@ -1,5 +1,6 @@
 import { listMembers } from "@crm/core";
 import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
+import { callConnection } from "@crm/core/connections";
 import type { AppError } from "@crm/core/errors";
 import {
   type ButtonResult,
@@ -49,6 +50,7 @@ const tools: FunctionTools = {
     return variableForCode(ctx, name);
   },
   query: queryFromCode,
+  invokeUrl: (ctx, request) => callConnection(ctx, request),
 };
 
 /** The sentence and field messages the person who runs the code would see in a form. */

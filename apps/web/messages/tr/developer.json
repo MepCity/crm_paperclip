@@ -143,5 +143,55 @@
       "desc": "Azalan"
     },
     "limit": "Satır sayısı"
+  },
+  "connections": {
+    "title": "Bağlantılar",
+    "intro": "İşlevlerin dış hizmetlere erişimi. Anahtarlar şifreli saklanır ve bir daha gösterilmez. Bir bağlantı kuruluşun tüm işlevlerinde kullanılabilir; bu sayfayı yalnızca yöneticiler görür.",
+    "create": "Yeni Bağlantı",
+    "editTitle": "Bağlantıyı Düzenle",
+    "empty": "Henüz bağlantı yok.",
+    "notReady": "Sunucuda gizli değerleri şifreleyecek anahtar yok. SECRET_BOX_KEYS ve SECRET_BOX_ACTIVE_KEY_ID ayarlanana kadar anahtarlı bağlantı kaydedilemez.",
+    "linkName": "API Adı",
+    "signIn": "Oturum açma",
+    "hosts": "İzin verilen sunucular",
+    "hostsHint": "Her satıra bir ad, en fazla {max}. İstekler yalnızca bu adlara gider. IP adresi ve yerel ağ adı yazılamaz.",
+    "lastUse": "Son kullanım",
+    "never": "Hiç kullanılmadı",
+    "noAnswer": "Yanıt alınamadı",
+    "status": "HTTP durumu: {status}",
+    "inactive": "Kapalı",
+    "active": "Etkin",
+    "kinds": {
+      "none": "Yok (herkese açık hizmet)",
+      "api_key": "API anahtarı",
+      "basic": "Kullanıcı adı ve parola",
+      "bearer": "Erişim belirteci (Bearer)"
+    },
+    "unavailable": {
+      "oauth": "OAuth 2.0 (kullanılamıyor)",
+      "ready": "Hazır hizmetler (kullanılamıyor)"
+    },
+    "unavailableHint": "OAuth 2.0 ve hazır hizmetler, hizmet sağlayıcıda bir hesap ve kayıtlı bir uygulama gerektirir; bunlar henüz yok.",
+    "placement": "Anahtarın yeri",
+    "placements": {
+      "header": "İstek başlığı",
+      "query": "Adres parametresi"
+    },
+    "keyName": "Anahtarın adı",
+    "key": "API anahtarı",
+    "userName": "Kullanıcı adı",
+    "password": "Parola",
+    "token": "Erişim belirteci",
+    "secretHint": "Şifrelenerek saklanır ve bir daha gösterilmez.",
+    "secretKept": "Boş bırakırsanız kayıtlı değer kalır. Yeni bir sunucu eklerseniz yeniden yazmanız gerekir.",
+    "deleteTitle": "Bağlantı silinsin mi?",
+    "deleteText": "\"{name}\" ve anahtarı silinir. Bu işlem geri alınamaz.",
+    "rules": "Kullanım ve sınırlar",
+    "rulesText": "İstekleri işlevin süreci değil uygulama gönderir: yalnızca https ile, yalnızca izin verilen sunuculara ve hiçbir zaman iç ağ adreslerine. Bir istek en fazla {seconds} saniye sürer, yanıt en fazla {size} KB, yönlendirme en fazla {redirects} olabilir; bir çalıştırma en fazla {requests} istek gönderir.",
+    "test": "Dene",
+    "testOf": "{name} bağlantısını dene",
+    "testHint": "Bu adrese gerçek bir GET isteği gönderilir.",
+    "address": "Adres",
+    "send": "İstek gönder"
   }
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONNECTION_LIMITS } from "../connections/model";
 import { type AppError, isAppError } from "../errors";
 import type { Criteria, RecordData, RecordInput, RecordService } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
@@ -50,6 +51,7 @@ const requestSchema = z.union([
   z.tuple([z.literal("getVariable"), name]),
   z.tuple([z.literal("setVariable"), name, plainValue]),
   z.tuple([z.literal("query"), name, z.record(name, z.union([plainValue, z.array(plainValue)]))]),
+  z.tuple([z.literal("invokeUrl"), z.record(z.string(), z.unknown())]),
   z.tuple([z.literal("get"), name, id]),
   z.tuple([z.literal("search"), name, query]),
   z.tuple([z.literal("create"), name, fields]),
@@ -67,6 +69,8 @@ export interface FunctionTools {
     name: string,
     params: Record<string, PlainValue | PlainValue[]>,
   ) => Promise<unknown>;
+  /** A request to an outside service through a connection. */
+  invokeUrl: (ctx: OrgContext, request: Record<string, unknown>) => Promise<unknown>;
 }
 
 export interface ErrorForCode {
@@ -97,6 +101,8 @@ async function perform(
       return tools?.setVariable(ctx, request[1], request[2]);
     case "query":
       return tools?.query(ctx, request[1], request[2]);
+    case "invokeUrl":
+      return tools?.invokeUrl(ctx, request[1]);
     case "get":
       return plain(await records.get(request[1], request[2]));
     case "create":
@@ -138,6 +144,7 @@ export function recordGate(deps: {
   const limits = deps.limits ?? FUNCTION_LIMITS;
   const used = { calls: 0, writes: 0 };
   const secrets: Record<string, unknown> = {};
+  let requests = 0;
   const refusal = (code: string, message: string) => JSON.stringify({ error: { code, message } });
   return {
     used,
@@ -165,6 +172,8 @@ export function recordGate(deps: {
         if (used.writes >= limits.writes) throw new StopRunError("call_limit");
         used.writes++;
       }
+      if (request[0] === "invokeUrl" && ++requests > CONNECTION_LIMITS.requestsPerRun)
+        throw new StopRunError("call_limit");
       const ctx = await deps.person();
       if (!ctx) throw new StopRunError("no_access");
       try {

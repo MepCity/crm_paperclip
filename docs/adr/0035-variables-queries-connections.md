@@ -50,3 +50,24 @@ Developer Hub. What was neither seen nor documented is marked "guess".
   them. Empty values come last in every order (guess). Sums of money are in the home currency.
 - `crm.query("Api_Name", { name: value })` reads in a function and counts as one record request.
 - Only administrators keep queries. Other databases as a source are not offered.
+
+## Connections
+
+- An administrator names the service, its hosts and one way of signing in: none, API key in a header
+  or parameter, user name and password, or bearer token. OAuth and ready-made services are shown as
+  not available: each needs an application registered with the service.
+- **The secret** is sealed with the secret box of ADR 0009, bound to the connection, so a value copied
+  to another row stays closed. No answer to the browser holds it; there is no way to show it again.
+  A new host or another kind of sign-in needs it to be typed again; otherwise a person who only sees
+  the page could send the stored key to a host of their own. A server without a key says so and
+  refuses to store secrets; `pnpm dev` makes a key for itself.
+- **The application sends the request**, never the process of the function: `https` on its usual
+  port, only to a host the connection names, by name and not by address. The name is resolved once,
+  each address is checked against private, local, link-local, metadata and other reserved ranges, and
+  the socket goes to the address that was checked. Each of at most three redirects passes the same
+  checks, and the key goes to the first host only.
+- 10 seconds, 512 KB, 20 requests in a run. Code cannot set headers that say who asks or where to.
+  A service that repeats the key in its answer gets it masked before code sees it.
+- The audit log names the connection. The page shows the time and HTTP status of the last request.
+- Every function of the organization can use every connection (guess): administrators write both.
+- Open: OAuth; the call from web hooks.

@@ -54,6 +54,10 @@ const HELP = [
   ["update", 'crm.update("Leads", id, { City: "…" })'],
   ["variable", 'crm.getVariable("Api_Name"), crm.setVariable("Api_Name", value)'],
   ["query", 'crm.query("Api_Name", { city: "İzmir" }).records'],
+  [
+    "invokeUrl",
+    'crm.invokeUrl({ connection: "Api_Name", url: "https://…", type: "GET", parameters: {} }).body',
+  ],
   ["log", "log(value)"],
   ["context", "context.user, context.now, context.today, context.timeZone, context.record"],
 ] as const;
