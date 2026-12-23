@@ -329,7 +329,9 @@ test("a queue somebody makes stays after a reload and in another browser", async
   await dialog.getByRole("button", { name: "Save" }).click();
   const region = page.getByRole("region", { name: "Suppliers queue" });
   await expect(region).toBeVisible();
-  const total = await rail.getByRole("button", { name: /^Suppliers \d+$/ }).innerText();
+  const total = await rail
+    .getByRole("button", { name: /^Suppliers \d+$/ })
+    .getAttribute("aria-label");
   await region.getByRole("button", { name: "Vendor Name" }).click();
   await expect(page).toHaveURL(/sort=-?Vendor_Name/);
   await expect(region.getByRole("columnheader", { name: /^Vendor Name/ })).toHaveAttribute(
@@ -344,7 +346,7 @@ test("a queue somebody makes stays after a reload and in another browser", async
     await other.goto(`/crm/${slug}/workqueue`);
     await other.getByRole("button", { name: "Get Started" }).click();
     await expect(other.getByRole("region", { name: "Suppliers queue" })).toBeVisible();
-    await expect(other.getByRole("button", { name: /^Suppliers \d+$/ })).toHaveText(total);
+    await expect(other.getByRole("button", { name: total ?? "", exact: true })).toBeVisible();
   } finally {
     await context.close();
   }
