@@ -6,7 +6,7 @@ import { useSettingsLabel } from "@/i18n/settings-labels";
 
 const TABS = [
   { id: "Company Details", path: "company-details" },
-  { id: "Fiscal Year" },
+  { id: "Fiscal Year", path: "fiscal-year" },
   { id: "Domain Mapping" },
   { id: "Business hours", path: "business-hours" },
   { id: "Holidays", path: "holidays" },

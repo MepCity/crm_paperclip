@@ -35,6 +35,7 @@ const SOURCES: Partial<Record<string, HistorySource>> = {
   api: "api",
   import: "import",
   workflow: "automation",
+  blueprint: "blueprint",
 };
 /** Subject modules named by their singular in history titles; others keep the API name. */
 const RECORD_LABEL_MODULES = new Set([
@@ -93,6 +94,13 @@ export function historyEventToTimeline(
       `recordUi.history.${detail("processKind") === "review" ? "review" : "approval"}.${detail("action")}` as MessageKey,
       { process: detail("process"), target: detail("target") },
     );
+  const blueprintTitle = () =>
+    t(`recordUi.history.blueprint.${detail("action")}` as MessageKey, {
+      blueprint: detail("blueprint"),
+      transition: detail("transition"),
+      from: detail("fromLabel"),
+      to: detail("toLabel"),
+    });
   const named = (plain: MessageKey, withName: MessageKey) =>
     name ? t(withName, { label, name }) : t(plain, { label });
   const titles: Record<RecordHistoryEvent["kind"], string> = {
@@ -118,6 +126,7 @@ export function historyEventToTimeline(
       "recordUi.history.attachmentDeletedNamed",
     ),
     approval_action: event.kind === "approval_action" ? approvalTitle() : "",
+    blueprint_action: event.kind === "blueprint_action" ? blueprintTitle() : "",
   };
   return {
     id: event.id,
@@ -130,6 +139,8 @@ export function historyEventToTimeline(
     body:
       event.kind === "approval_action" && detail("comment") ? (
         <p>{detail("comment")}</p>
+      ) : event.kind === "blueprint_action" && Array.isArray(event.payload?.checklist) ? (
+        event.payload.checklist.map((entry) => <p key={String(entry)}>✓ {String(entry)}</p>)
       ) : event.kind === "note_added" ? (
         <NoteContent html={detail("body")} />
       ) : changeLines.length > (event.kind === "fields_updated" ? 1 : 0) ? (

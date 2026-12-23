@@ -72,6 +72,9 @@
     "year": "Yıl"
   },
   "quarterLabel": "{year} Ç{quarter}",
+  "fiscalYearLabel": "{year} Mali Yılı",
+  "periodLabel": "{year} D{period}",
+  "quarterPeriodLabel": "{year} Ç{quarter} D{period}",
   "weekLabel": "{day} haftası",
   "fieldBy": "{field}, {unit}",
   "yes": "Evet",

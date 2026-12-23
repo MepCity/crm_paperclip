@@ -8,6 +8,7 @@ import type {
   RecordData,
   RecordHistoryService,
   RecordService,
+  SortSpec,
 } from "@crm/core/records";
 import { english } from "@/i18n/catalogs";
 import {
@@ -16,6 +17,7 @@ import {
   periodInstants,
   type WorkqueuePeriod,
 } from "./periods";
+import { queueSort } from "./sort";
 
 export const PAGE_SIZE = 10;
 
@@ -23,6 +25,10 @@ export interface LoadQueueOptions {
   period?: WorkqueuePeriod;
   /** The reader's zone: their own, else the organization's. */
   timeZone?: string;
+  /** Replaces the order of the queue's view; ignored unless it is one of the columns. */
+  sort?: SortSpec;
+  /** The queues to count; all of them when absent. */
+  shown?: readonly QueueId[];
 }
 export const queueDefinitions = [
   {
@@ -219,6 +225,7 @@ async function loadActivityQueue(
   period: WorkqueuePeriod,
   now: Date,
   timeZone: string,
+  sort: { sort?: SortSpec },
 ): Promise<{ result: ListResult; count: number }> {
   const bounds = periodInstants(period, now, timeZone);
   const empty = (): { result: ListResult; count: number } => ({
@@ -243,6 +250,7 @@ async function loadActivityQueue(
       viewId,
       page,
       perPage: PAGE_SIZE,
+      ...sort,
       filters: {
         groupOperator: "and",
         group: [
@@ -309,6 +317,7 @@ async function loadActivityQueue(
       viewId,
       page: scanPage++,
       perPage: ACTIVITY_SCAN_PAGE_SIZE,
+      ...sort,
       filters,
     });
     for (const record of scan.records) {
@@ -362,12 +371,13 @@ async function readQueue(
   viewId: string,
   page: number,
   now: Date,
-  { period = DEFAULT_WORKQUEUE_PERIOD, timeZone = "UTC" }: LoadQueueOptions,
+  { period = DEFAULT_WORKQUEUE_PERIOD, timeZone = "UTC", ...options }: LoadQueueOptions,
   countOnly = false,
 ): Promise<{ result: ListResult | null; count: number }> {
-  const query = { viewId, page, perPage: PAGE_SIZE, filters: OWNER };
+  const sort = options.sort ? { sort: options.sort } : {};
+  const query = { viewId, page, perPage: PAGE_SIZE, filters: OWNER, ...sort };
   if (ACTIVITY_QUEUES.has(queue.id))
-    return loadActivityQueue(service, queue, viewId, page, OWNER, period, now, timeZone);
+    return loadActivityQueue(service, queue, viewId, page, OWNER, period, now, timeZone, sort);
   if (queue.id === "recent-leads" || queue.id === "recent-contacts")
     return loadRecentlyAssigned(service, history, queue.module, query, now);
   if (countOnly) return { result: null, count: await service.count(queue.module, query) };
@@ -390,12 +400,16 @@ export async function loadQueue(
   const queue = queueDefinitions.find((definition) => definition.id === id);
   if (!queue) throw new Error(`Unknown queue: ${id}`);
   const { metadata, view } = await queueView(service, queue, bundles);
-  const { result, count } = await readQueue(service, history, queue, view.id, page, now, options);
-  if (!result) throw new Error("Queue rows are unavailable.");
   const columns = view.columns.flatMap((name) => {
     const field = metadata.fields.find((field) => field.apiName === name);
     return field ? [field] : [];
   });
+  const { sort, ...rest } = options;
+  const { result, count } = await readQueue(service, history, queue, view.id, page, now, {
+    ...rest,
+    ...queueSort(sort, columns),
+  });
+  if (!result) throw new Error("Queue rows are unavailable.");
   return { id: queue.id, columns, result, count };
 }
 
@@ -412,12 +426,15 @@ export async function loadQueueCounts(
   except?: QueueId,
 ): Promise<Partial<Record<QueueId, number | null>>> {
   const bundles = new Map<string, ModuleBundle>();
-  const counted = queueDefinitions.filter((queue) => queue.id !== except);
+  const { shown, sort: _order, ...rest } = options;
+  const counted = queueDefinitions.filter(
+    (queue) => queue.id !== except && (!shown || shown.includes(queue.id)),
+  );
   const entries = await Promise.all(
     counted.map(async (queue) => {
       try {
         const { view } = await queueView(service, queue, bundles);
-        const { count } = await readQueue(service, history, queue, view.id, 1, now, options, true);
+        const { count } = await readQueue(service, history, queue, view.id, 1, now, rest, true);
         return [queue.id, count] as const;
       } catch (error) {
         if (isAppError(error) && (error.code === "forbidden" || error.code === "not_found"))

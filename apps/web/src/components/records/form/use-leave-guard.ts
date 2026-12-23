@@ -83,7 +83,9 @@ export function useLeaveGuard({ isDirty, ask, navigate }: LeaveGuardOptions) {
         releasing.current = () => {
           window.clearTimeout(timer);
           releasing.current = null;
-          resolve();
+          // The router may hear this step after the guard does; navigating before it has would be
+          // undone by its return to the form's entry.
+          window.setTimeout(resolve);
         };
         armed.current = false;
         window.history.back();

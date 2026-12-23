@@ -120,6 +120,7 @@ const appointmentsFeature = z.object({
   reschedule: z.boolean(),
   cancel: z.boolean(),
 });
+const forecastsFeature = z.object({ view: z.boolean() });
 const attachmentsFeature = z.object({
   view: z.boolean(),
   create: z.boolean(),
@@ -151,6 +152,8 @@ export const profilePermissionsSchema = z.object({
     journeys: journeysFeature.default({ view: false }),
     // Profiles stored before Appointments shipped may do what editing one allows.
     appointments: appointmentsFeature.default({ complete: true, reschedule: true, cancel: true }),
+    // Profiles stored before Forecasts shipped have no key: view defaults to true.
+    forecasts: forecastsFeature.default({ view: true }),
   }),
   importModules: moduleList,
   exportModules: moduleList,
@@ -275,6 +278,7 @@ export function administratorPermissions(opts?: {
             cadences: { view: true, manage: true },
             journeys: { view: true },
             appointments: { complete: true, reschedule: true, cancel: true },
+            forecasts: { view: true },
           },
     importModules: all(),
     exportModules: all(),

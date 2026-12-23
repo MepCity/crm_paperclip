@@ -7,10 +7,10 @@ import {
   storeContentBlob,
 } from "../attachments/content-blobs";
 import { NotFoundError, parseInput, ValidationError } from "../errors";
-import { sanitizeNoteHtml } from "../records/note-html";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
-import { emailBodySchema } from "./templates";
+import { emailImageIds, sanitizeEmailHtml } from "./email-html";
+import { EmailTemplateStore, emailBodySchema } from "./templates";
 
 export const DRAFT_ATTACHMENTS_MAX = 50;
 export const DRAFT_ATTACHMENTS_MAX_BYTES = 20 * 1024 * 1024;
@@ -58,6 +58,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // PostgreSQL text cannot hold this character.
 const text = (value: string) => value.replaceAll("\u0000", "");
 
+const listed = (files: readonly (MailDraftAttachment & { inline: boolean })[]) =>
+  files.filter((file) => !file.inline).map(({ id, name, size }) => ({ id, name, size }));
+
 /** Unsent messages. They are personal: for anyone but the author a draft does not exist. */
 export class MailDraftStore {
   constructor(
@@ -89,7 +92,7 @@ export class MailDraftStore {
 
   private async attachments(tx: Transaction, id: string) {
     const result = await tx.execute(sql`
-      select a.id, a.name, a.blob_id, b.byte_size, b.media_type from mail_draft_attachments a
+      select a.id, a.name, a.blob_id, a.inline, b.byte_size, b.media_type from mail_draft_attachments a
       join content_blobs b on b.organization_id = a.organization_id and b.id = a.blob_id
       where a.organization_id = ${this.ctx.orgId} and a.draft_id = ${id}
       order by a.created_at, a.id`);
@@ -98,6 +101,7 @@ export class MailDraftStore {
         id: string;
         name: string;
         blob_id: string;
+        inline: boolean;
         byte_size: string;
         media_type: string;
       }[]
@@ -106,6 +110,8 @@ export class MailDraftStore {
       name: row.name,
       size: Number(row.byte_size),
       blobId: row.blob_id,
+      /** Shown in the text, so it is not in the list of files. */
+      inline: row.inline,
       mediaType: row.media_type,
     }));
   }
@@ -115,7 +121,8 @@ export class MailDraftStore {
     const result = await withOrg(this.ctx, (tx) =>
       tx.execute(sql`
         select d.*, (select count(*)::int from mail_draft_attachments a
-          where a.organization_id = d.organization_id and a.draft_id = d.id) as attachment_count
+          where a.organization_id = d.organization_id and a.draft_id = d.id
+            and not a.inline) as attachment_count
         from mail_drafts d
         where d.organization_id = ${this.ctx.orgId} and d.owner_user_id = ${this.ctx.userId}
           ${record ? sql`and d.record_module = ${record.module} and d.record_id = ${record.id}` : sql``}
@@ -150,11 +157,7 @@ export class MailDraftStore {
             ? null
             : { module: row.record_module, id: row.record_id },
         updatedAt: new Date(row.updated_at).toISOString(),
-        attachments: (await this.attachments(tx, id)).map(({ id, name, size }) => ({
-          id,
-          name,
-          size,
-        })),
+        attachments: listed(await this.attachments(tx, id)),
       };
     });
   }
@@ -173,7 +176,7 @@ export class MailDraftStore {
     if (!exists && value.record) {
       await this.deps.assertRecord(value.record.module, value.record.id);
     }
-    const body = sanitizeNoteHtml(value.bodyHtml);
+    const body = sanitizeEmailHtml(value.bodyHtml);
     const result = await withOrg(this.ctx, (tx) =>
       tx.execute(sql`
         insert into mail_drafts as d (organization_id, id, owner_user_id, to_text, cc_text,
@@ -227,16 +230,8 @@ export class MailDraftStore {
         expectedBytes: upload.size,
       },
       async (tx, blob) => {
-        await this.find(tx, id, true);
-        const files = await this.attachments(tx, id);
-        const total = files.reduce((sum, file) => sum + file.size, blob.size);
-        if (files.length >= DRAFT_ATTACHMENTS_MAX || total > DRAFT_ATTACHMENTS_MAX_BYTES) {
-          throw new ValidationError(
-            { file: ["Attach at most 50 files, up to 20 MB in total."] },
-            "Attach at most 50 files, up to 20 MB in total.",
-            "limit",
-          );
-        }
+        const draft = await this.find(tx, id, true);
+        this.assertRoom(await this.sentFiles(tx, id, draft.body_html), [blob]);
         const result = await tx.execute(sql`
           insert into mail_draft_attachments (organization_id, draft_id, blob_id, name)
           values (${this.ctx.orgId}, ${id}, ${blob.id}, ${name}) returning id`);
@@ -245,6 +240,70 @@ export class MailDraftStore {
         return { id: (result.rows[0] as { id: string }).id, name, size: blob.size };
       },
     );
+  }
+
+  /** What would leave with the message: an image that was deleted from the text would not. */
+  private async sentFiles(tx: Transaction, id: string, body: string) {
+    const shown = new Set(emailImageIds(body));
+    return (await this.attachments(tx, id)).filter(
+      (file) => !file.inline || shown.has(file.blobId),
+    );
+  }
+
+  private assertRoom(files: readonly { size: number }[], added: readonly { size: number }[]) {
+    const all = [...files, ...added];
+    const total = all.reduce((sum, file) => sum + file.size, 0);
+    if (all.length > DRAFT_ATTACHMENTS_MAX || total > DRAFT_ATTACHMENTS_MAX_BYTES) {
+      const message = "Attach at most 50 files, up to 20 MB in total.";
+      throw new ValidationError({ file: [message] }, message, "limit");
+    }
+  }
+
+  /**
+   * Gives the draft the images and attachments of a template, so the message keeps them whatever
+   * happens to the template. Files it already has are not added twice.
+   */
+  async addTemplateFiles(id: string, templateId: string): Promise<MailDraftAttachment[]> {
+    return withOrg(this.ctx, async (tx) => {
+      const draft = await this.find(tx, id, true);
+      const store = new EmailTemplateStore(this.ctx);
+      const has = await this.attachments(tx, id);
+      const added = (await store.filesOf(tx, templateId, true)).filter(
+        (file) => !has.some((own) => own.blobId === file.blob_id && own.inline === file.inline),
+      );
+      this.assertRoom(
+        await this.sentFiles(tx, id, draft.body_html),
+        added.map((file) => ({ size: Number(file.byte_size) })),
+      );
+      for (const file of added) {
+        await tx.execute(sql`
+          insert into mail_draft_attachments (organization_id, draft_id, blob_id, name, inline)
+          values (${this.ctx.orgId}, ${id}, ${file.blob_id}, ${file.name}, ${file.inline})`);
+      }
+      return listed(await this.attachments(tx, id));
+    });
+  }
+
+  /** An image shown in one of the author's drafts, or null. */
+  async readImage(imageId: string) {
+    if (!UUID.test(imageId)) return null;
+    const file = await withOrg(this.ctx, async (tx) => {
+      const result = await tx.execute(sql`
+        select a.name, b.byte_size, b.media_type from mail_draft_attachments a
+        join mail_drafts d on d.organization_id = a.organization_id and d.id = a.draft_id
+        join content_blobs b on b.organization_id = a.organization_id and b.id = a.blob_id
+        where a.organization_id = ${this.ctx.orgId} and d.owner_user_id = ${this.ctx.userId}
+          and a.inline and a.blob_id = ${imageId} limit 1`);
+      return result.rows[0] as { name: string; byte_size: string; media_type: string } | undefined;
+    });
+    return file
+      ? {
+          name: file.name,
+          size: Number(file.byte_size),
+          mediaType: file.media_type,
+          body: await openContentBlob(this.ctx, this.deps.blobs, imageId),
+        }
+      : null;
   }
 
   private async attachment(tx: Transaction, id: string, attachmentId: string) {

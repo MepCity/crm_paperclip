@@ -13,7 +13,7 @@ export async function createMailState(
     options.demoMailbox === false
       ? {
           repository: createInMemoryMailRepository(),
-          content: new Map<string, { body: string; unread: boolean }>(),
+          content: new Map<string, { body: string; bodyHtml?: string; unread: boolean }>(),
         }
       : await createMailSeed(ctx, { includeMessages: options.includeMessages ?? false });
   let tail = Promise.resolve();

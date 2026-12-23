@@ -19,6 +19,8 @@ export interface EditorChoices {
   roles: readonly Named[];
   groups: readonly Named[];
   assignmentRules: readonly Named[];
+  /** Active email templates of the module that the person may use. */
+  emailTemplates: readonly Named[];
   /** Task fields whose choices a new task can take. */
   taskFields: readonly FieldDefinition[];
 }

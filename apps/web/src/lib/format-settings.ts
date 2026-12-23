@@ -57,7 +57,11 @@ export async function loadUserFormat(
     loadOrganizationFormat(ctx.timeZone, port),
     loadCurrencyFormats(ctx),
   ]);
-  return { ...withPersonalFormat(format, ctx.format), ...currencies };
+  return {
+    ...withPersonalFormat(format, ctx.format),
+    ...currencies,
+    ...(ctx.fiscalYear ? { fiscalYear: ctx.fiscalYear } : {}),
+  };
 }
 
 /** The organization's currencies; nothing until the home currency is confirmed. */

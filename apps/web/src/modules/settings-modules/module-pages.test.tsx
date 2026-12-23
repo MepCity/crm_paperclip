@@ -10,6 +10,10 @@ vi.mock("@crm/core/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crm/core/access")>()),
   getAccessSnapshot: vi.fn(async () => ({ profileKind: "administrator" })),
 }));
+vi.mock("@crm/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@crm/core")>()),
+  listMembers: vi.fn(async () => []),
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => notFoundMock(),
   useRouter: () => ({ refresh: vi.fn() }),

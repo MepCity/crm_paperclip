@@ -113,6 +113,7 @@ async function computeOptions(
   return {
     now: new Date(),
     timeZone: format.timeZone,
+    fiscalYear: ctx.fiscalYear,
     ownerNames,
     period,
     userId: ctx.userId,

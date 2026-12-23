@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import type { Criteria } from "../records/contract";
+import { ROLLUP_FUNCTIONS } from "../records/rollup";
 import { RULE_OCCASIONS } from "../records/validation-rules";
 import { PICKLIST_COLORS } from "./field-types";
 
@@ -64,6 +65,32 @@ export const propertiesSchema = z.strictObject({
     .optional(),
   tooltip: z.string().max(255).optional(),
   decimalPlaces: z.int().min(0).max(9).optional(),
+  autoNumber: z
+    .strictObject({
+      prefix: z.string().max(50),
+      start: z.int().min(0),
+      suffix: z.string().max(50),
+    })
+    .optional(),
+  radio: z
+    .strictObject({ style: z.enum(["radio", "group"]), show: z.enum(["all", "selected"]) })
+    .optional(),
+  formula: z
+    .strictObject({
+      expression: z.string(),
+      blank: z.enum(["empty", "zero"]),
+      autoRefresh: z.literal(true).optional(),
+    })
+    .optional(),
+  rollup: z
+    .strictObject({
+      module: id,
+      field: id,
+      function: z.enum(ROLLUP_FUNCTIONS),
+      aggregate: id.optional(),
+      criteria: z.lazy(() => criteriaSchema).optional(),
+    })
+    .optional(),
 });
 export const conversionMappingSchema = z.partialRecord(
   z.enum(["Accounts", "Contacts", "Deals"]),
@@ -78,13 +105,6 @@ export const fieldSchema = propertiesSchema.extend({
   massUpdate: z.boolean(),
   acceptsJsonArray: z.boolean().optional(),
   percent: z.literal(true).optional(),
-  autoNumber: z
-    .strictObject({
-      prefix: z.string().max(50),
-      start: z.int().min(0),
-      suffix: z.string().max(50),
-    })
-    .optional(),
   lookup: z.strictObject({ module: id, modules: z.array(id).optional() }).optional(),
 });
 export const layoutSchema = z.strictObject({
@@ -192,6 +212,10 @@ export const baselineSchema = z.strictObject({
           "defaultValue",
           "tooltip",
           "decimalPlaces",
+          "autoNumber",
+          "radio",
+          "formula",
+          "rollup",
         ]),
       ),
       serverValue: z.boolean(),
@@ -212,6 +236,7 @@ export const patchSchema = z.strictObject({
     .strictObject({ singularLabel: id.optional(), pluralLabel: id.optional() })
     .optional(),
   retireFields: z.array(id).optional(),
+  renumber: z.strictObject({ fieldIds: z.array(id), timeZone: id }).optional(),
   restoreFields: z.array(id).optional(),
   addFields: z.array(fieldSchema).optional(),
   fieldPatches: z

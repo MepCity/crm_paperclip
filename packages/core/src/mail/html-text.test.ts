@@ -77,4 +77,10 @@ describe("htmlToPlainText", () => {
     );
     expect(htmlToPlainText("Çok güzel bir gün", { maxLength: 10 })).toBe("Çok güzel…");
   });
+
+  it("keeps the cells of a table apart", () => {
+    expect(
+      htmlToPlainText("<table><tr><td>Ürün</td><td>12</td></tr><tr><td>B</td></tr></table>"),
+    ).toBe("Ürün 12\nB");
+  });
 });

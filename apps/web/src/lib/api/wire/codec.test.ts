@@ -224,6 +224,8 @@ describe("wire codec", () => {
     "THIS_YEAR",
     "PREVIOUS_YEAR",
     "NEXT_YEAR",
+    "CURRENT_FY",
+    "NEXT_FQ",
   ] as const)("round-trips panel period %s with exact token spelling", (name: CriteriaPeriod) => {
     const criteria: Criteria = {
       field: "Created_Time",
@@ -362,7 +364,7 @@ describe("wire codec", () => {
   });
   it.each([
     `\${UNKNOWN}`,
-    `\${PERIOD.CURRENT_FY}`,
+    `\${PERIOD.CURRENT_FISCAL}`,
     `\${DUEINDAYS}-1`,
     `\${DUEINDAYS}+0.5`,
     { token: "UNKNOWN" },
@@ -788,6 +790,24 @@ describe("named reference wire contract", () => {
       ValidationError,
     );
   });
+  it("carries a rollup summary with its conditions", () => {
+    const definition: FieldDefinition = {
+      ...{ apiName: "Won", label: "Won", dataType: "currency", decimalPlaces: 2 },
+      ...{ required: false, readOnly: true, massUpdate: false, unique: false },
+      views: { view: true, create: true, edit: true, quickCreate: false },
+      rollup: {
+        ...{ module: "Deals", field: "Account_Name", function: "sum", aggregate: "Amount" },
+        criteria: { field: "Stage", comparator: "equal", value: "Closed Won" },
+      },
+    };
+    const encoded = json(encodeField(definition));
+    expect(encoded).toMatchObject({
+      data_type: "rollup_summary",
+      rollup_summary: { return_type: "currency", related_module: { api_name: "Deals" } },
+    });
+    expect(decodeField(encoded)).toEqual(definition);
+  });
+
   it("publishes and round-trips date metadata", () => {
     const definition = field("Birthday", "date");
     expect(encodeField(definition).data_type).toBe("date");

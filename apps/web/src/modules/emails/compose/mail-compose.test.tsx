@@ -348,6 +348,40 @@ test("inserts an active template of the record's module and keeps a written subj
   expect(subject.value).toBe("Mine");
 });
 
+test("a designed template keeps its layout, images and files in the message", async () => {
+  const imageId = "0192f0aa-1111-7222-8333-444455556666";
+  const bodyHtml = `<div data-block="page" style="max-width: 600px"><div data-block="image"><img src="cid:${imageId}" alt="Logo" width="200"></div></div>`;
+  const templates = createFixtureTemplatesPort([
+    { name: "Designed", bodyHtml, attachments: [{ id: "f1", name: "a.txt", size: 1 }] },
+  ]);
+  vi.spyOn(templates, "readImage").mockResolvedValue(new Blob(["png"]));
+  URL.createObjectURL = vi.fn(() => "blob:logo");
+  const drafts = createMemoryDraftsPort();
+  const copy = vi
+    .spyOn(drafts, "addTemplateFiles")
+    .mockResolvedValue([{ id: "copy", name: "a.txt", size: 1 }]);
+  const { port } = setup(undefined, { drafts, templates, record: { module: "Leads", id: "7" } });
+  fireEvent.click(screen.getByRole("button", { name: "Insert template" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Designed/ }));
+  await waitFor(() =>
+    expect(message().querySelector("img")?.getAttribute("src")).toBe("blob:logo"),
+  );
+  // The draft existed before the files were copied into it.
+  expect(await drafts.get(copy.mock.calls[0]?.[0] as string)).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "a.txt" })).toBeTruthy();
+
+  fill("To", "person@example.com");
+  fill("Subject", "Hello");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /template/ })).toBeNull());
+  // An image alone is a message: no question about an empty text.
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(port.send).toHaveBeenCalledOnce());
+  expect(vi.mocked(port.send).mock.calls[0]?.[0]).toMatchObject({
+    bodyHtml,
+    attachments: [{ id: "copy", name: "a.txt" }],
+  });
+});
+
 test("Enter in an address or subject box does not submit the message", () => {
   const { port } = setup();
   fill("To", "first@example.com");

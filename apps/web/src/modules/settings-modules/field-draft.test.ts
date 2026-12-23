@@ -6,10 +6,12 @@ import {
   draftError,
   draftOf,
   FIELD_KINDS,
+  type FieldDraft,
   fieldOf,
   newDraft,
   newOption,
   withKind,
+  withRollup,
 } from "./field-draft";
 import { apiNameFromLabel } from "./fields-model";
 
@@ -18,8 +20,10 @@ const drafted = (kind: (typeof FIELD_KINDS)[number]) => ({
   ...withKind(newDraft("s", "Products"), kind),
   label: "Bölge",
   options: choices,
+  expression: "1 + 2",
+  rollup: { ...newDraft("s", "").rollup, module: "Deals", field: "Account_Name" },
 });
-const stored = (draft: ReturnType<typeof drafted>): CustomizationField => ({
+const stored = (draft: FieldDraft): CustomizationField => ({
   ...fieldOf(draft, []),
   id: "f1",
   lifecycle: "active",
@@ -82,6 +86,82 @@ describe("field draft", () => {
     expect(customizationCommandSchema.safeParse(command("url(x)")).success).toBe(false);
   });
 
+  it("sends only the changed format of an auto number and of radio buttons", () => {
+    const numbered = stored(drafted("autonumber"));
+    expect(changesOf({ ...draftOf(numbered, "s"), prefix: "T-{YY}-" }, numbered)).toEqual({
+      autoNumber: { prefix: "T-{YY}-", start: 1, suffix: "" },
+    });
+    // The database keeps no key order.
+    const reordered = { ...numbered, autoNumber: { suffix: "", start: 1, prefix: "" } };
+    expect(changesOf(draftOf(reordered, "s"), reordered)).toEqual({});
+    const radio = stored(drafted("radio"));
+    expect(radio).toMatchObject({ dataType: "picklist", radio: { style: "radio", show: "all" } });
+    expect(changesOf({ ...draftOf(radio, "s"), radioStyle: "group" }, radio)).toEqual({
+      radio: { style: "group", show: "all" },
+    });
+  });
+
+  it("reads a formula like the server and keeps its return type", () => {
+    const area = stored({ ...drafted("formula"), returnType: "currency" });
+    expect(area).toMatchObject({
+      ...{ dataType: "currency", decimalPlaces: 2, readOnly: true, massUpdate: false },
+      formula: { expression: "1 + 2", blank: "empty" },
+    });
+    const draft = draftOf(area, "s");
+    expect(draft).toMatchObject({ kind: "formula", returnType: "currency" });
+    expect(changesOf({ ...draft, blank: "zero", autoRefresh: true }, area)).toEqual({
+      formula: { expression: "1 + 2", blank: "zero", autoRefresh: true },
+    });
+    const problem = (expression: string, fields: CustomizationField[] = []) =>
+      draftError({ ...draft, expression }, fields, "Leads")
+        ?.key.split(".")
+        .pop();
+    expect(problem("")).toBe("formulaEmpty");
+    expect(problem(`\${${area.apiName}}`, [area])).toBe("formulaCycle");
+    expect(problem("'a'")).toBe("formulaReturn");
+    const other = {
+      ...stored({ ...drafted("formula"), label: "Other", expression: `\${${area.apiName}}` }),
+      id: "f2",
+    };
+    expect(problem(`\${${other.apiName}}`, [area, other])).toBe("formulaCycle");
+    expect(draftError({ ...drafted("formula"), returnType: "text" }, [])?.key).toContain("Return");
+  });
+
+  it("keeps the kind of result of a stored rollup and its conditions", () => {
+    const amount = stored({ ...drafted("currency"), label: "Amount" });
+    const related = [{ module: "Deals", links: ["Account_Name"], fields: [amount] }];
+    const draft = { ...drafted("rollup"), rollup: newDraft("s", "").rollup };
+    const problem = (next: FieldDraft) => draftError(next, [], "Accounts", related)?.key;
+    expect(problem(draft)).toContain("rollupModule");
+    const count = {
+      ...draft,
+      ...withRollup(draft, { module: "Deals", field: "Account_Name" }, related),
+    };
+    expect(problem(count)).toBeUndefined();
+    expect(fieldOf(count, [])).toMatchObject({ dataType: "integer", readOnly: true });
+    expect(fieldOf(count, [])).not.toHaveProperty("decimalPlaces");
+    const sum = { ...count, ...withRollup(count, { function: "sum" }, related) };
+    expect(problem(sum)).toContain("rollupField");
+    const done = { ...sum, ...withRollup(sum, { aggregate: amount.apiName }, related) };
+    const area = stored(done);
+    expect(area).toMatchObject({ dataType: "currency", decimalPlaces: 2 });
+    const edited = draftOf(area, "s");
+    expect(changesOf(edited, area)).toEqual({});
+    const criteria = {
+      ...{ join: "and" as const },
+      rows: [
+        {
+          ...{ id: 1, field: amount.apiName, valueTo: null, value: null },
+          comparator: "greater_than" as const,
+        },
+      ],
+    };
+    const conditional = { ...edited, ...withRollup(edited, { criteria }, related) };
+    expect(problem(conditional)).toContain("rollupCriteria");
+    // Another field to sum up cannot be a day, which the function does not take.
+    expect(withRollup(done, { function: "earliest" }, related).rollup?.aggregate).toBe("");
+  });
+
   it("drops a default value together with the option it named", () => {
     const field = { ...stored(drafted("picklist")), defaultValue: "Kuzey" };
     const draft = draftOf(field, "s");
@@ -106,6 +186,8 @@ describe("field draft", () => {
     expect(key({ ...text, maxLength: "300" })).toBe("length");
     expect(key({ ...drafted("double"), decimals: "12" })).toBe("decimals");
     expect(key({ ...drafted("autonumber"), start: "x" })).toBe("start");
+    const four = ["a", "b", "c", "d"].map((name) => newOption(name));
+    expect(key({ ...drafted("radio"), options: four })).toBe("radioLimit");
     expect(key({ ...drafted("integer"), defaultValue: "abc" })).toBe("defaultValue");
     expect(key({ ...drafted("picklist"), options: [] })).toBe("options");
     expect(key({ ...drafted("picklist"), options: [newOption("a"), newOption("")] })).toBe(

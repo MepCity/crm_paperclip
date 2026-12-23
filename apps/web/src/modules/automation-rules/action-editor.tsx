@@ -206,23 +206,42 @@ function ActionFields({
             value={action.recipients}
             onChange={(recipients) => onChange({ ...action, recipients })}
           />
-          <Labeled label={t("automation.subject")}>
-            <input
-              className={`${controlClass} w-72`}
-              maxLength={255}
-              value={action.subject}
-              onChange={(event) => onChange({ ...action, subject: event.target.value })}
-            />
-          </Labeled>
-          <Labeled label={t("automation.body")}>
-            <textarea
-              className={`${controlClass} w-96 max-w-full`}
-              rows={3}
-              maxLength={10_000}
-              value={action.body}
-              onChange={(event) => onChange({ ...action, body: event.target.value })}
-            />
-          </Labeled>
+          <Choice
+            label={t("automation.emailTemplate")}
+            value={action.templateId ?? ""}
+            options={[
+              { id: "", label: t("automation.noEmailTemplate") },
+              ...choices.emailTemplates.map(({ id, name }) => ({ id, label: name })),
+              ...(action.templateId &&
+              !choices.emailTemplates.some(({ id }) => id === action.templateId)
+                ? [{ id: action.templateId, label: t("automation.unknownEmailTemplate") }]
+                : []),
+            ]}
+            onChange={(templateId) =>
+              onChange({ ...action, templateId: templateId || undefined, subject: "", body: "" })
+            }
+          />
+          {action.templateId ? null : (
+            <>
+              <Labeled label={t("automation.subject")}>
+                <input
+                  className={`${controlClass} w-72`}
+                  maxLength={255}
+                  value={action.subject}
+                  onChange={(event) => onChange({ ...action, subject: event.target.value })}
+                />
+              </Labeled>
+              <Labeled label={t("automation.body")}>
+                <textarea
+                  className={`${controlClass} w-96 max-w-full`}
+                  rows={3}
+                  maxLength={10_000}
+                  value={action.body}
+                  onChange={(event) => onChange({ ...action, body: event.target.value })}
+                />
+              </Labeled>
+            </>
+          )}
           <p className="basis-full text-sm text-text-muted">{t("automation.mailHint")}</p>
         </>
       );

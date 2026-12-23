@@ -13,6 +13,7 @@ import {
   splitPath,
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
+import type { FiscalYearSettings } from "@crm/core/format";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -44,6 +45,8 @@ export const EXPORT_ROWS = 50_000;
 export interface ReportRunOptions {
   now?: () => Date;
   timeZone?: string;
+  /** Decides quarters and years; the calendar year when omitted. */
+  fiscalYear?: FiscalYearSettings | undefined;
   ownerNames?: ReadonlyMap<string, string>;
   limit?: number;
   chart?: ReportChart | null;
@@ -179,7 +182,8 @@ export async function executeReport(
       });
       return (keep ? all.filter((record) => keep(record, now, timeZone)) : all).map(withPlainDays);
     }
-    const runtime = { userId: options.userId ?? "", now, timeZone };
+    const { fiscalYear } = options;
+    const runtime = { userId: options.userId ?? "", now, timeZone, fiscalYear };
     const { rows, tooMany } = await readJoinedRows(service, input, parts, own, paths, runtime);
     if (tooMany) notes.add("tooManyRows");
     // A lowest or highest value stays the same however often it stands there.
@@ -194,6 +198,7 @@ export async function executeReport(
     records: found,
     ownerNames,
     timeZone,
+    fiscalYear: options.fiscalYear,
     amount: (record: RecordData, path: string) => {
       const value = record.fields[path];
       return moneyPaths.has(path) && typeof value === "number"
@@ -224,7 +229,7 @@ export async function executeReport(
     return {
       measure,
       grouping: { field: group.field, unit: group.unit },
-      ...chartPoints(drawn.groups, options.chart),
+      ...chartPoints(drawn.groups, options.chart, options.fiscalYear),
       amount: amountOf(options.chart.measure, found.length, drawn.totals),
       currency: await homeCurrency([field]),
     };

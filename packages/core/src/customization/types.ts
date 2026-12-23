@@ -14,6 +14,10 @@ export type FieldProperties = Pick<
   | "defaultValue"
   | "tooltip"
   | "decimalPlaces"
+  | "autoNumber"
+  | "radio"
+  | "formula"
+  | "rollup"
 >;
 
 export type ConversionTarget = "Accounts" | "Contacts" | "Deals";
@@ -131,6 +135,8 @@ export interface CustomizationPatch {
   conversionMapping?: ConversionMapping;
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   retireFields?: readonly string[];
+  /** Auto number fields whose existing records are numbered again; not kept in the snapshot. */
+  renumber?: { fieldIds: readonly string[]; timeZone: string };
   restoreFields?: readonly string[];
   addFields?: readonly CustomizationField[];
   fieldPatches?: Readonly<Record<string, Partial<FieldProperties>>>;

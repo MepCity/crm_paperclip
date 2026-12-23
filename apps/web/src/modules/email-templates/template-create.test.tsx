@@ -97,13 +97,13 @@ it("renders the observed Turkish gallery labels and editor mode without replacin
   expect(screen.getByRole("button", { name: "İpuçlarını Göster" })).toBeDefined();
 });
 
-it("opens the editor from the blank layout, needs a name and puts merge fields where the work is", async () => {
+it("needs a name and puts merge fields where the work is", async () => {
   const user = userEvent.setup();
   const port = createFixtureTemplatesPort();
   const saved = vi.fn();
   render(<TemplateCreate port={port} onSaved={saved} onClose={vi.fn()} />);
   await user.click(screen.getByRole("button", { name: "Next" }));
-  await user.click(screen.getByRole("button", { name: "Blank" }));
+  await user.click(screen.getByRole("button", { name: "Add HTML / Plain Text" }));
   const save = async () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await user.click(await screen.findByRole("menuitem", { name: "Save now" }));
@@ -139,11 +139,16 @@ it("previews the text with a record", async () => {
   const port = createFixtureTemplatesPort();
   render(<TemplateCreate port={port} onSaved={vi.fn()} onClose={vi.fn()} />);
   await user.click(screen.getByRole("button", { name: "Next" }));
-  await user.click(screen.getByRole("button", { name: "Blank" }));
+  await user.click(screen.getByRole("button", { name: "Add HTML / Plain Text" }));
   const body = screen.getByRole("textbox", { name: "Template body" });
   body.textContent = `Dear ${mergeToken("Leads", "Last_Name")}`;
   fireEvent.input(body);
   await user.click(screen.getByRole("button", { name: "Preview" }));
-  expect(await screen.findByText("Dear Value")).toBeDefined();
+  const frame = (await screen.findByTitle("Message preview")) as HTMLIFrameElement;
+  expect(frame.srcdoc).toContain("Dear Value");
+  // Nothing in the message can run.
+  expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+  await user.click(screen.getByRole("button", { name: "Mobile" }));
+  expect(screen.getByTitle("Message preview").style.width).toBe("375px");
   expect(screen.getByRole("button", { name: /Example Record/ })).toBeDefined();
 });

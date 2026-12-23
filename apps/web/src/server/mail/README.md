@@ -7,7 +7,7 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 | Method | Path | Request | Response `data` |
 | --- | --- | --- | --- |
 | GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]` |
-| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, replacing `bodyRef` with required plain-text `body` | `{ id, status, scheduledAt }` |
+| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, replacing `bodyRef` with required plain-text `body`; optional `bodyHtml` keeps the design | `{ id, status, scheduledAt }` |
 | PATCH | `/crm/v2.2/mail/messages/{id}/sharing` | `{ shared: boolean }` | `{ id, shared }` |
 | POST | `/crm/v2.2/mail/messages/{id}/links` | `{ module, recordId }` | `{ id, module, recordId, linked: true }` |
 | DELETE | `/crm/v2.2/mail/messages/{id}/links` | `{ module, recordId }` | `{ id, module, recordId, linked: false }` |
@@ -107,7 +107,19 @@ restart. Draft attachments are in the shared blob storage.
   reader may see it, are HTML-escaped in the body, and are empty when the field is
   missing or hidden. Amounts and dates follow the organization's format and time
   zone. A linked record is named only when the reader may open it.
-- `isAssociated` marks a template that a cadence email step uses. The step stores
-  the choice; the worker does not fill the template into a message yet.
+- `isAssociated` marks a template that a cadence email step or a workflow email
+  uses. They store the choice; the worker does not fill the template into a
+  message yet, because no account can send it.
+- The body is HTML rebuilt from an allowlist (`@crm/core/mail/email-html`):
+  scripts, event handlers, forms, unsafe links and images from the web are gone.
+  A block layout is the same HTML with `data-block` on its parts, starting with
+  `<div data-block="page">`; there is no second copy of the layout.
+- Images are uploaded files, written `cid:<image id>`. The browser reads them from
+  `mail/images/[imageId]`; the message builder adds them as inline parts.
+- `settings/email_templates/files` stores an image (`?use=image`) or an attachment
+  before its template is saved. A file no template took is dropped after a day.
+  Limits: 10 attachments and 3 MB together; 3 MB per image, 10 MB of images.
+- `mail/drafts/[draftId]/template_files` copies the files of a template into a
+  draft, so a later change of the template does not touch the message.
 - `mail/drafts` and below: the author's own drafts only. The client chooses the id,
   so saving again changes the same draft.

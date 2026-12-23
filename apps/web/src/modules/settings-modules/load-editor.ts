@@ -1,0 +1,67 @@
+import { listMembers, type OrgContext } from "@crm/core";
+import { type EffectiveModuleDefinition, schemaRevision } from "@crm/core/customization";
+import {
+  canRollUp,
+  lookupTargetModules,
+  NO_ROLLUP_MODULES,
+  rollupDependents,
+} from "@crm/core/records";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
+import type { RelatedModule } from "./field-draft";
+import type { FieldEditorData } from "./fields-editor";
+import { SETTINGS_MODULES } from "./fields-model";
+
+const active = ({ fields }: EffectiveModuleDefinition) =>
+  fields.filter((field) => field.lifecycle === "active");
+
+/** The modules with lookups to `module` and what a rollup can read of them. */
+async function relatedModules(orgId: string, module: string): Promise<RelatedModule[]> {
+  if (NO_ROLLUP_MODULES.has(module)) return [];
+  const port = fixtureCustomizationPort();
+  const found = await Promise.all(
+    Object.values(SETTINGS_MODULES)
+      .filter(canRollUp)
+      .map(async (name) => {
+        const fields = active(await port.readEffective(orgId, name));
+        const dependents = rollupDependents(fields, name);
+        return {
+          module: name,
+          links: fields
+            .filter(
+              (field) => field.dataType === "lookup" && lookupTargetModules(field).includes(module),
+            )
+            .map((field) => field.apiName),
+          fields: fields.filter((field) => !dependents.has(field.apiName)),
+        };
+      }),
+  );
+  return found.filter(({ links }) => links.length);
+}
+
+/** What the field dialog needs; undefined when the module has no layout to edit. */
+export async function loadFieldEditor(
+  ctx: OrgContext,
+  module: string,
+): Promise<{ effective: EffectiveModuleDefinition; editor?: FieldEditorData }> {
+  const port = fixtureCustomizationPort();
+  const effective = await port.readEffective(ctx.orgId, module);
+  const layout = effective.layouts[0];
+  if (!layout) return { effective };
+  const [related, members] = await Promise.all([
+    relatedModules(ctx.orgId, module),
+    listMembers(ctx),
+  ]);
+  return {
+    effective,
+    editor: {
+      revision: schemaRevision(effective),
+      layout,
+      fields: active(effective),
+      retired: [...port.retiredFields(ctx.orgId, module)],
+      related,
+      users: members
+        .map(({ userId, name, email }) => ({ id: userId, name: name || email }))
+        .sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    },
+  };
+}

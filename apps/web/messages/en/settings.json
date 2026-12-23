@@ -191,7 +191,10 @@
     "salutationFirstLast": "Salutation First Name Last Name",
     "services": "Services",
     "appointments": "Appointments",
-    "modulePreferences": "Preferences"
+    "modulePreferences": "Preferences",
+    "radio": "Radio",
+    "formula": "Formula",
+    "rollupSummary": "Rollup Summary"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -246,7 +249,9 @@
       "lookup": "Lookup",
       "ownerlookup": "User",
       "autonumber": "Auto Number",
-      "formula": "Formula (not available yet)"
+      "formula": "Formula",
+      "radio": "Radio",
+      "rollup": "Rollup Summary"
     },
     "section": "Section",
     "required": "Required",
@@ -283,7 +288,11 @@
       "defaultValue": "The default value does not fit the field.",
       "stale": "The fields changed since this page loaded. Refresh to load the latest definition, then save again; your entries are kept.",
       "save": "The change could not be saved.",
-      "requiredUnused": "Place a required field in a section of the layout."
+      "requiredUnused": "Place a required field in a section of the layout.",
+      "radioLimit": "A radio field can have at most {max} options.",
+      "rollupModule": "Choose a related module.",
+      "rollupField": "Choose the field to sum up.",
+      "rollupCriteria": "Complete the conditions."
     },
     "refresh": "Refresh",
     "editField": "Edit {field}",
@@ -314,7 +323,60 @@
       "red": "Red",
       "pink": "Pink",
       "purple": "Purple"
-    }
+    },
+    "numberDates": "The prefix and suffix can carry the day a record is created: {tokens}",
+    "preview": "Preview",
+    "renumber": "Number the existing records again in this format",
+    "radioStyle": "Format",
+    "radioStyles": {
+      "radio": "Radio buttons",
+      "group": "Group buttons"
+    },
+    "radioShow": "Shown on the record page",
+    "radioShows": {
+      "all": "All options",
+      "selected": "Only the chosen option"
+    },
+    "sortOptions": "Sort alphabetically",
+    "returnType": "Return type",
+    "returnTypes": {
+      "double": "Decimal",
+      "currency": "Currency",
+      "text": "Text",
+      "date": "Date",
+      "datetime": "Date/Time",
+      "boolean": "Yes/No"
+    },
+    "formulaFields": "Insert field",
+    "formulaFunctions": "Insert function",
+    "formulaChoose": "Choose...",
+    "expression": "Formula",
+    "formulaHelp": "Texts go in single quotes. The result is worked out again whenever a record changes, for the existing records too.",
+    "checkSyntax": "Check syntax",
+    "syntaxRight": "The formula is correct.",
+    "blank": "When a field used in the formula is empty",
+    "blanks": {
+      "empty": "The result is empty",
+      "zero": "It counts as 0 or an empty text"
+    },
+    "autoRefresh": "Keep Now() at the current time instead of the last save",
+    "rollupModule": "Related module",
+    "rollupFunction": "Function",
+    "rollupFunctions": {
+      "count": "Count",
+      "sum": "Sum",
+      "average": "Average",
+      "maximum": "Maximum",
+      "minimum": "Minimum",
+      "earliest": "Earliest",
+      "latest": "Farthest",
+      "recent": "Most recent",
+      "upcoming": "Next upcoming"
+    },
+    "rollupField": "Field to sum up",
+    "rollupCriteria": "Only records that match",
+    "rollupNested": "These conditions were made with the API and stay as they are.",
+    "rollupHelp": "Each user sees the result of the related records that they may see."
   },
   "layoutEditor": {
     "back": "Back to Layouts",
@@ -496,5 +558,49 @@
     "edit": "Edit {name}",
     "remove": "Delete {name}",
     "removeMessage": "The day becomes a normal working day again."
+  },
+  "fiscalYear": {
+    "type": "Fiscal Year Type",
+    "standard": "Standard Fiscal Year",
+    "custom": "Custom Fiscal Year",
+    "standardHelp": "Twelve calendar months from the month you choose.",
+    "customHelp": "52 weeks in quarters and periods of whole weeks.",
+    "begins": "Fiscal Year starts on",
+    "setBy": "Set by",
+    "notSet": "Not set yet",
+    "setByAt": "{name}, {time}",
+    "manage": "Manage Fiscal Year",
+    "format": "Format",
+    "quarterBased": "Based on quarters",
+    "yearBased": "Based on years",
+    "quarterHelp": "A year has 4 quarters of 13 weeks; the periods of a quarter have {weeks} weeks.",
+    "yearHelp": "A year has 13 periods of 4 weeks; the quarters have {periods} periods.",
+    "startMonth": "Start month",
+    "startDate": "Start date",
+    "day": "Day",
+    "yearName": "Display Fiscal Year based on",
+    "start": "Starting Year",
+    "end": "Ending Year",
+    "yearNameHelp": "A quarter that starts on {from} is shown as {quarter}.",
+    "periodNumbers": "Period display option",
+    "byYear": "Number by Year",
+    "byQuarter": "Number by Quarter",
+    "surplus": "Surplus weeks",
+    "surplusHelp": "The year has 364 days, so it starts a little earlier every year. A surplus week in one of the coming periods makes up for the collected days.",
+    "addSurplus": "Add Surplus Week",
+    "surplusFor": "Period with the extra week",
+    "removeSurplus": "Remove surplus week of {period}",
+    "preview": "Preview in Calendar",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "period": "Period",
+    "days": "Dates",
+    "weeks": "Weeks",
+    "weekCount": "{count}",
+    "effect": "Reports, dashboards and filters use this year for quarters and fiscal years.",
+    "saved": "Fiscal year saved.",
+    "deletesTitle": "Delete forecasts?",
+    "deletes": "{count, plural, one {# forecast} other {# forecasts}} built on the present fiscal year will be deleted for good, closed and archived ones included. This cannot be undone.",
+    "deletesConfirm": "Save and Delete"
   }
 }

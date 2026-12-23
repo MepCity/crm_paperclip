@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   accessSettingsNav,
   isNavLinkActive,
+  isNavLinkAllowed,
   type NavConfig,
   navWithoutLink,
   settingsNav,
@@ -49,5 +50,27 @@ describe("navWithoutLink", () => {
     const stripped = navWithoutLink(shellNav, "feeds");
     expect(collect(stripped).some((l) => l.id === "feeds")).toBe(false);
     expect(collect(stripped)).toHaveLength(collect(shellNav).length - 1);
+  });
+});
+
+describe("the Forecasts entry", () => {
+  const link = shellNav.sections
+    .flatMap((section) => section.links ?? [])
+    .find((entry) => entry.id === "forecasts");
+  const allowed = (forecasts: boolean, deals: boolean) =>
+    isNavLinkAllowed(
+      link as NonNullable<typeof link>,
+      {
+        modules: { Deals: { view: deals } },
+        features: { forecasts: { view: forecasts } },
+        admin: {},
+      } as never,
+    );
+
+  it("needs the permission and the Deals module", () => {
+    expect(link?.href("acme")).toBe("/crm/acme/tab/Forecasts");
+    expect(allowed(true, true)).toBe(true);
+    expect(allowed(false, true)).toBe(false);
+    expect(allowed(true, false)).toBe(false);
   });
 });

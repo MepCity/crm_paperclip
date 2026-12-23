@@ -155,6 +155,7 @@ describe("shellNav", () => {
       "solutions",
       "social",
       "feeds",
+      "forecasts",
       "purchase-orders",
       "vendors",
       "cases",

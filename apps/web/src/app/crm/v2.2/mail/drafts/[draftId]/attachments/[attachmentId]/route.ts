@@ -1,6 +1,6 @@
-import { ATTACHMENT_DOWNLOAD_HEADERS, contentDispositionAttachment } from "@crm/core/attachments";
 import { apiRoute } from "@/lib/api/server";
 import { getDraftStore } from "@/server/mail/drafts";
+import { fileResponse } from "@/server/mail/files";
 
 export const dynamic = "force-dynamic";
 
@@ -9,14 +9,7 @@ type Params = { draftId: string; attachmentId: string };
 export const GET = apiRoute<Params>(
   async ({ ctx, params }) => {
     const file = await getDraftStore(ctx).readAttachment(params.draftId, params.attachmentId);
-    return new Response(file.body, {
-      headers: {
-        ...ATTACHMENT_DOWNLOAD_HEADERS,
-        "Content-Type": file.mediaType,
-        "Content-Disposition": contentDispositionAttachment(file.name),
-        "Content-Length": String(file.size),
-      },
-    });
+    return fileResponse(file);
   },
   { permission: { memberOnly: "Drafts are personal; the draft store checks the author." } },
 );

@@ -42,7 +42,6 @@ export const MODULE_LATER_KEYS: Readonly<Record<string, ModuleKey>> = {
   Sales_Orders: "P2",
   Purchase_Orders: "P2",
   Invoices: "P2",
-  Forecasts: "P2",
 };
 
 export function resolveModuleLaterKey(moduleApiName: string): ModuleKey {

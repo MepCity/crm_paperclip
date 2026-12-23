@@ -61,6 +61,8 @@ combinations raise `ValidationError` keyed by `filters` on both `list` and `coun
 | This Week / Previous Week | datetime | `equal`, `PERIOD` name `THIS_WEEK` / `PREVIOUS_WEEK` |
 | This Month / Previous Month | datetime | `equal`, `PERIOD` name `THIS_MONTH` / `PREVIOUS_MONTH` |
 | This Year / Previous Year / Next Year | datetime | `equal`, `PERIOD` name `THIS_YEAR` / `PREVIOUS_YEAR` / `NEXT_YEAR` |
+| Current / Previous / Next FY | datetime | `equal`, `PERIOD` name `CURRENT_FY` / `PREVIOUS_FY` / `NEXT_FY` |
+| Current / Previous / Next FQ | datetime | `equal`, `PERIOD` name `CURRENT_FQ` / `PREVIOUS_FQ` / `NEXT_FQ` |
 
 Interim boundaries and empty-value behavior:
 
@@ -87,9 +89,11 @@ Interim boundaries and empty-value behavior:
   start Monday 00:00 UTC. Months/years use calendar boundaries, including year
   rollover and leap days. Till Yesterday is before today's UTC midnight; Starting
   tomorrow includes tomorrow's UTC midnight and all later dates.
+- Fiscal years and quarters follow the fiscal year of the organization; the other year
+  periods always mean the calendar year.
 - Null or unparseable datetimes never match date tokens. TODAY retains its existing
   UTC-day boundary. Runtime clocks resolve tokens on each query.
-- Role/group membership, blocked email, fiscal periods, system filters and
+- Role/group membership, blocked email, system filters and
   related-module filters are not introduced except for the interim Campaign system filter. `multi_module_lookup` keeps only
   empty / not-empty panel predicates.
 

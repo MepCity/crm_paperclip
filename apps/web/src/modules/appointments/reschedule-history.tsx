@@ -3,6 +3,7 @@
 import { formatDateTime } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
 import type { DetailSection } from "@/components/records/detail/details-card";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -63,7 +64,7 @@ export function rescheduleHistorySection(record: RecordData): DetailSection[] {
   if (!Array.isArray(moves) || !moves.length) return [];
   return [
     {
-      title: "Reschedule History",
+      title: english.metadata.sections["Reschedule History"],
       fields: [],
       node: <RescheduleHistory moves={moves as unknown as Move[]} />,
     },

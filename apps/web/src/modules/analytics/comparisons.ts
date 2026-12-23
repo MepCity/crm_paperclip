@@ -1,5 +1,11 @@
 import type { DashboardMeasure, DashboardOrder } from "@crm/core/dashboards/types";
 import type { ReportDateUnit, ReportGroup } from "@crm/core/definitions";
+import {
+  CALENDAR_FISCAL_YEAR,
+  type FiscalYearSettings,
+  fiscalIndex,
+  fiscalSpanOf,
+} from "@crm/core/format";
 import { amountOf, chartPoints, rounded } from "@/modules/reports/chart";
 import { nextPeriodStart, periodStart } from "@/modules/reports/engine";
 import type { ChartPoint, ReportGroupNode } from "@/modules/reports/port";
@@ -16,12 +22,14 @@ export function anomalyPoints(
     unit,
     start,
     end,
+    fiscalYear,
   }: {
     measure: DashboardMeasure;
     unit: ReportDateUnit;
     /** First shown period; null shows them all. */
     start: string | null;
     end: string;
+    fiscalYear?: FiscalYearSettings | undefined;
   },
 ) {
   const adds = measure.function === "count" || measure.function === "sum";
@@ -39,9 +47,9 @@ export function anomalyPoints(
   const periods: (ChartPoint & { key: string })[] = [];
   const keys = [...known.keys()].sort();
   if (keys.length) {
-    const latest = [keys.at(-1) as string, periodStart(end, unit)].sort()[1] as string;
+    const latest = [keys.at(-1) as string, periodStart(end, unit, fiscalYear)].sort()[1] as string;
     // Nothing since then is news too, so the axis goes on to the last counted day.
-    for (let key = keys[0] as string; key <= latest; key = nextPeriodStart(key, unit))
+    for (let key = keys[0] as string; key <= latest; key = nextPeriodStart(key, unit, fiscalYear))
       periods.push({
         ...(known.get(key) ?? { value: key, count: 0, amount: adds ? 0 : null }),
         key,
@@ -50,6 +58,7 @@ export function anomalyPoints(
   const bands = expectedBands(periods, {
     unit,
     end,
+    fiscalYear,
     adds,
     floor: measure.function === "count" ? 0 : null,
   });
@@ -72,11 +81,19 @@ export function anomalyPoints(
 }
 
 /** Whole periods from the one starting on `from` to the one starting on `to`. */
-export function periodsBetween(from: string, to: string, unit: ReportDateUnit): number {
+export function periodsBetween(
+  from: string,
+  to: string,
+  unit: ReportDateUnit,
+  fiscalYear: FiscalYearSettings = CALENDAR_FISCAL_YEAR,
+): number {
   if (unit === "day" || unit === "week")
     return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 / (unit === "week" ? 7 : 1));
-  const month = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
-  return Math.round((month(to) - month(from)) / { month: 1, quarter: 3, year: 12 }[unit]);
+  const index = (day: string) =>
+    unit === "month"
+      ? Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))
+      : fiscalIndex(fiscalYear, fiscalSpanOf(fiscalYear, unit, day));
+  return index(to) - index(from);
 }
 
 const MAX_COLUMNS = 60;
@@ -94,6 +111,7 @@ export function cohortTable(
     limit: number | null;
     grouping: ReportGroup;
     breakdown: ReportGroup;
+    fiscalYear?: FiscalYearSettings | undefined;
   },
 ): {
   elapsed: ReportDateUnit | null;
@@ -106,10 +124,10 @@ export function cohortTable(
   const { measure, grouping, breakdown } = spec;
   const elapsed =
     grouping.unit !== undefined && grouping.unit === breakdown.unit ? grouping.unit : null;
-  const { points, rest } = chartPoints(rows, spec);
+  const { points, rest } = chartPoints(rows, spec, spec.fiscalYear);
   const nodes = new Map(rows.map((node) => [node.key, node.groups]));
   const offsetOf = (row: string, column: string) =>
-    periodsBetween(row, column, elapsed as ReportDateUnit);
+    periodsBetween(row, column, elapsed as ReportDateUnit, spec.fiscalYear);
 
   let columns: CohortColumn[];
   if (elapsed) {

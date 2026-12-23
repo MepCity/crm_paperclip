@@ -147,6 +147,9 @@
   "message": "İleti",
   "mergeHint": "Alan değeri eklemek için {example} kullanın.",
   "body": "Metin",
+  "emailTemplate": "E-posta şablonu",
+  "noEmailTemplate": "Yok, metni burada yaz",
+  "unknownEmailTemplate": "Açamadığınız veya silinmiş bir şablon",
   "mailHint": "Bağlı e-posta hesabı yok: kural bu e-postayı gönderilmedi olarak kaydeder.",
   "url": "URL",
   "method": "Yöntem",
@@ -179,7 +182,8 @@
     "field": "Alan değişti",
     "delete": "Kayıt silindi",
     "note": "Not eklendi",
-    "date": "Tarih geldi"
+    "date": "Tarih geldi",
+    "transition": "Şema geçişi"
   },
   "runStatus": {
     "scheduled": "Zamanlandı",
@@ -216,7 +220,8 @@
     "unreachable": "yalnızca sonuncusu tüm kayıtlara uygulanabilir",
     "deleted_record": "silinmiş bir kayıt için yapılamaz",
     "before_trigger": "daha sonraki bir zaman seçin",
-    "assignment_rule": "var olan bir atama kuralı seçin"
+    "assignment_rule": "var olan bir atama kuralı seçin",
+    "email_template": "bu modülün etkin bir e-posta şablonunu seçin"
   },
   "error": "Kural kaydedilemedi. Yeniden deneyin.",
   "conflict": "Bu adda bir kural var ya da bu kuralı bu sırada başkası değiştirdi.",

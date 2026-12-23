@@ -80,6 +80,7 @@ import {
   RecordApprovalNotice,
   useRecordApproval,
 } from "@/modules/approvals/record-approval-notice";
+import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
@@ -222,6 +223,7 @@ export function RecordDetailScreen({
   const moduleQuery = useModule(moduleApiName);
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
+  const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -566,6 +568,15 @@ export function RecordDetailScreen({
           }
         >
           {approval ? <RecordApprovalNotice approval={approval} /> : null}
+          {blueprint ? (
+            <BlueprintStrip
+              orgSlug={orgSlug}
+              module={moduleApiName}
+              recordId={recordId}
+              status={blueprint}
+              onMoved={() => setStatusOverride(undefined)}
+            />
+          ) : null}
           {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
           {statusField && StatusSection ? (
             <StatusSection
@@ -574,12 +585,17 @@ export function RecordDetailScreen({
               field={statusField}
               value={displayStatus}
               onValueChange={setStatusOverride}
-              readOnly={!canChange(statusField)}
+              readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
             />
           ) : null}
           <InlineEditProvider
             key={recordId}
-            eligible={(field) => canEdit && !field.readOnly && rules.inlineEditable(field)}
+            eligible={(field) =>
+              canEdit &&
+              !field.readOnly &&
+              field.apiName !== blueprint?.field &&
+              rules.inlineEditable(field)
+            }
             users={(usersQuery.data ?? []).map((user) => ({
               id: user.userId,
               name: user.name,
@@ -653,10 +669,13 @@ export function RecordDetailScreen({
         timeLabel={t("records.reminder.time")}
         sourcesLabel={t("recordUi.timeline.sources")}
         sourcesAllLabel={t("recordUi.timeline.allSources")}
-        sourceOptions={rules.timeline.sources.map((option) => ({
-          ...option,
-          label: optionLabel(option.label),
-        }))}
+        sourceOptions={[
+          ...rules.timeline.sources.map((option) => ({
+            ...option,
+            label: optionLabel(option.label),
+          })),
+          { id: "blueprint", label: t("blueprints.blueprint") },
+        ]}
         applyLabel={t("records.filter.apply")}
         onApply={() => {}}
         upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}

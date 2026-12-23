@@ -100,6 +100,12 @@ export type ChildLevelResolver = (
 export function createRecordAccessChecker(
   snapshot: AccessSnapshot,
   resolveChild?: ChildLevelResolver,
+  /** Adds the fields that would tell the value of a hidden one. */
+  revealing?: (
+    module: string,
+    hiddenOf: (module: string) => ReadonlySet<string>,
+    canView: (module: string) => boolean,
+  ) => ReadonlySet<string>,
   /** Records of others that the viewer may read for their own work. */
   readable?: (module: string, id: string) => boolean,
 ): RecordAccessChecker {
@@ -168,7 +174,12 @@ export function createRecordAccessChecker(
     hiddenFields(module) {
       const cached = hiddenCache.get(module);
       if (cached) return cached;
-      const set = collect(module, "hidden");
+      const set =
+        revealing?.(
+          module,
+          (name) => collect(name, "hidden"),
+          (name) => moduleViewAllowed(snapshot, name),
+        ) ?? collect(module, "hidden");
       hiddenCache.set(module, set);
       return set;
     },

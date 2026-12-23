@@ -21,6 +21,8 @@ export const ADDABLE_FIELD_TYPES = [
   "ownerlookup",
   "autonumber",
 ] as const satisfies readonly FieldDataType[];
+/** The reference lets a radio field offer no more options than this. */
+export const MAX_RADIO_OPTIONS = 3;
 /** The colours an option can have, in the order they are offered. */
 export const PICKLIST_COLORS = [
   "gray",

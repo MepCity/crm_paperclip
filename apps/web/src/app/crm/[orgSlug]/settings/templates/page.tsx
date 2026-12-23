@@ -1,6 +1,7 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { titleMetadata } from "@/lib/page-language";
 import { EmailTemplatesScreen } from "@/modules/email-templates/email-templates-screen";
 
@@ -21,7 +22,9 @@ export default async function TemplatesSettingsPage({
   return (
     <>
       <PageTitle title={t("shell.settings")} />
-      <EmailTemplatesScreen initialType={type} orgSlug={orgSlug} />
+      <ApiProvider orgSlug={orgSlug}>
+        <EmailTemplatesScreen initialType={type} orgSlug={orgSlug} />
+      </ApiProvider>
     </>
   );
 }

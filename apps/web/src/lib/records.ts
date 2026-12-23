@@ -2,6 +2,7 @@ import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import { decidedIn } from "@crm/core/automation";
+import type { TransitionRecordsOptions } from "@crm/core/blueprints";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -62,14 +63,22 @@ export function getRecordService(
   {
     source,
     layoutRules,
+    blueprint,
     ...rules
-  }: { background?: boolean; source?: HistorySource; layoutRules?: boolean } = {},
+  }: {
+    background?: boolean;
+    source?: HistorySource;
+    layoutRules?: boolean;
+    /** Set while a member takes a transition: the write it allows and the access it lends. */
+    blueprint?: TransitionRecordsOptions;
+  } = {},
 ): RecordService & ModuleMetadataReader & RecordReader & RecordViewReader {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),
+    ...(blueprint?.transition ? { transition: blueprint.transition } : {}),
     schema: getCustomizationCoordinator(),
-    access: () => getAccessSnapshot(ctx),
+    access: async () => blueprint?.access ?? getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     writeObserver: recordWriteObserver(ctx, undefined, rules),

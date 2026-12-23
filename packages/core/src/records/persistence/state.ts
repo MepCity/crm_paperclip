@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@crm/db/record-store";
+import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
+import { withSamples } from "../../blueprints/samples";
 import type { StoredCustomization } from "../../customization/memory";
 import type { BookingPreferences } from "../booking";
 import type { RecordData } from "../contract";
@@ -92,6 +94,8 @@ function changedCollections(
     links,
     taxes,
     booking,
+    blueprints,
+    blueprintRecords,
     events,
     ...unknown
   } = after;
@@ -113,6 +117,8 @@ function changedCollections(
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
   add("booking", "", before?.booking ?? NONE, booking);
+  add("blueprint", "", before?.blueprints ?? NONE, blueprints);
+  add("blueprint_record", "", before?.blueprintRecords ?? NONE, blueprintRecords);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -201,6 +207,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     links: new Map(),
     taxes: new Map(),
     booking: new Map(),
+    blueprints: new Map(),
+    blueprintRecords: new Map(),
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
@@ -208,6 +216,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const taxes = new Map<string, readonly TaxDefinition[]>();
   const booking = new Map<string, BookingPreferences>();
   const currencies = new Map<string, StoredCurrency>();
+  const blueprints = new Map<string, StoredBlueprint>();
+  const blueprintRecords = new Map<string, BlueprintMembership>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
@@ -219,6 +229,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
     else if (kind === "booking") booking.set(key, value as BookingPreferences);
+    else if (kind === "blueprint") blueprints.set(key, value as StoredBlueprint);
+    else if (kind === "blueprint_record") blueprintRecords.set(key, value as BlueprintMembership);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {
@@ -240,5 +252,15 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
       }
     }
   }
-  return { ...state, customization, views, currencies, taxes, booking };
+  return {
+    ...state,
+    customization,
+    views,
+    currencies,
+    taxes,
+    booking,
+    // Organizations from before blueprints get the samples too; a stored one wins.
+    blueprints: withSamples(blueprints),
+    blueprintRecords,
+  };
 }

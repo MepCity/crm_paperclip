@@ -295,3 +295,27 @@ it("leaves the list of moves of an appointment to its own table", () => {
   expect(JSON.stringify(shown)).toContain("Reschedule Note changed from — to Later");
   expect(JSON.stringify(shown)).not.toContain("Reschedule History");
 });
+
+it("names the steps of a blueprint and filters by them", async () => {
+  const { list, renderHistory } = setup();
+  list.mockResolvedValue(
+    page([
+      event("step", {
+        kind: "blueprint_action",
+        source: "blueprint",
+        changes: [],
+        payload: {
+          action: "transition",
+          blueprint: "Follow up",
+          transition: "Call",
+          fromLabel: "New",
+          toLabel: "Contacted",
+          checklist: ["Before the call: Read the notes"],
+        },
+      }),
+    ]),
+  );
+  renderHistory();
+  expect(await screen.findByText("Call: New → Contacted (Follow up)")).toBeTruthy();
+  expect(screen.getByText("✓ Before the call: Read the notes")).toBeTruthy();
+});

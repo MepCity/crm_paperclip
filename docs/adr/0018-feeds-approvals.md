@@ -30,7 +30,7 @@ service already offers per-module `afterWrite` hooks
 
 | In | Out (later ADR if wanted) |
 |---|---|
-| My Jobs page: 4 tabs with counts (Blueprint transitions, Approvals, Reviews, Image validations), Reviews and Approvals lists with filters, review/approval history page, item detail with approve / reject / delegate | Blueprint transitions and image validations: visible tabs with count 0 and their empty state only (no Blueprint feature exists) |
+| My Jobs page: 4 tabs with counts (Blueprint transitions, Approvals, Reviews, Image validations), Reviews and Approvals lists with filters, review/approval history page, item detail with approve / reject / delegate | Image validations: a visible tab with count 0 and its empty state only. The Blueprint tab lists the records that wait for a transition (`GET /crm/v2.2/blueprint_jobs`) |
 | Setup > Process management: approval processes (list, create/edit, activate, reorder, delete) and review processes (list, create/edit, activate, reorder, delete) | The reference's announced "new view" step builder (spec Q8); scheduled execution (`Cetvel` column shown, always "—") |
 | Feeds wall, post composer, comments, likes, @mentions, follow/unfollow of records and users, wall filters, record feed tab on record detail | Groups as post audiences (ADR 0017 groups exist; posting to a group is later), attachments in posts, polls |
 | One notification store + the top-bar bell panel for mentions, comments on my posts, approval assigned / decided, review assigned / decided | E-mail digests, push |
@@ -203,7 +203,7 @@ reference's paths (Module 2+ rule; MEP-1452 decision).
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /crm/v2.2/approvals?type=approval\|review\|blueprint\|image_validation&status=&module=&cursor=` | my queue (blueprint and image validation always empty) |
+| `GET /crm/v2.2/approvals?type=approval\|review\|blueprint\|image_validation&status=&module=&cursor=` | my queue (image validation always empty; blueprint transitions come from `GET /crm/v2.2/blueprint_jobs`) |
 | `GET /crm/v2.2/approvals/counts` | the four tab badges |
 | `GET /crm/v2.2/approvals/{id}` | item detail: record summary (fields allowed to the viewer), process, step, approvers, history |
 | `POST /crm/v2.2/approvals/{id}/actions/{approve\|reject\|delegate\|recall}` | `{ comment?, targetUserId? }` |

@@ -1,7 +1,10 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
 import { ConflictError, ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
 import type { RecordData, RecordWriteOptions } from "../records/contract";
+import { criteriaRows } from "../records/criteria-pattern";
+import { validateCriteria } from "../records/fixture/query";
 import { assertUniqueFieldValues } from "../records/fixture/unique";
+import { MAX_ROLLUP_CRITERIA, rollupFits } from "../records/rollup";
 import type { OrgContext } from "../tenancy/types";
 import type { InMemoryCustomizationAdapter } from "./memory";
 import { type RefusalKey, refusal } from "./refusals";
@@ -116,8 +119,39 @@ export class InMemorySchemaCoordinator {
             );
         }
       }
+      this.assertRollups(orgId, module, after);
       assertStoredValuesFit(before, after, source.records());
     });
+  }
+
+  /** The rollups of the module and those of others that read its records have to stay right. */
+  private assertRollups(orgId: string, module: string, after: EffectiveModuleDefinition): void {
+    const definition = (name: string) =>
+      name === module ? after : this.metadata.hasModule(name) ? this.read(orgId, name) : undefined;
+    for (const parent of new Set([module, ...this.metadata.customizedModules(orgId)]))
+      for (const field of definition(parent)?.fields ?? []) {
+        const { rollup } = field;
+        if (!rollup || (parent !== module && rollup.module !== module)) continue;
+        const children = definition(rollup.module)?.fields ?? [];
+        if (!rollupFits(field, parent, children)) {
+          if (parent === module && rollup.module !== module)
+            throw refusal("rollup", "Unusable fields.", "rollupMisfit", { field: field.label });
+          throw refusal("rollup", "Used by a rollup.", "usedByRollup", {
+            field: field.label,
+            module: definition(parent)?.pluralLabel ?? parent,
+          });
+        }
+        if (!rollup.criteria) continue;
+        try {
+          if (criteriaRows(rollup.criteria).length > MAX_ROLLUP_CRITERIA) throw new Error();
+          validateCriteria(
+            rollup.criteria,
+            new Map(children.map((child) => [child.apiName, child])),
+          );
+        } catch {
+          throw refusal("rollup", "Unusable conditions.", "rollupCriteria", { field: field.label });
+        }
+      }
   }
 
   register(orgId: string, module: string, source: SchemaRecordSource): void {
