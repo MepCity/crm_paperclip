@@ -1,5 +1,6 @@
 import { isAppError } from "@crm/core/errors";
 import { isScorable, SCORING_MODULES } from "@crm/core/records/scoring";
+import { customKey } from "@crm/core/signals";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
@@ -7,6 +8,7 @@ import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { scoringRules } from "@/lib/scoring-rules";
 import { shellPageTitle } from "@/lib/shell-page-title";
+import { getSignals } from "@/lib/signals";
 import { loadUsers } from "@/modules/automation-rules/load";
 import { ScoringEditor } from "@/modules/scoring-rules/scoring-editor";
 
@@ -33,9 +35,10 @@ export default async function ScoringRulePage({
           });
   const module = rule?.module ?? SCORING_MODULES.find((name) => name === query.module);
   if (!module) notFound();
-  const [{ fields }, users] = await Promise.all([
+  const [{ fields }, users, definitions] = await Promise.all([
     getRecordService(ctx).getModule(module),
     loadUsers(ctx),
+    getSignals().definitions(ctx),
   ]);
   return (
     <>
@@ -46,6 +49,10 @@ export default async function ScoringRulePage({
         module={module}
         fields={fields.filter(isScorable)}
         users={users}
+        raised={definitions.map(({ id, label, service }) => ({
+          id: customKey(id),
+          label: `${service}: ${label}`,
+        }))}
         rule={rule}
         start={{
           name: String(query.name ?? "").slice(0, 25),

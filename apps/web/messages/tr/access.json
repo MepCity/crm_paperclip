@@ -458,7 +458,8 @@
       "trusted_domains": "Güvenilir Alanlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
-      "connections": "Bağlantılar"
+      "connections": "Bağlantılar",
+      "signals": "Sinyaller"
     }
   },
   "loginHistory": {

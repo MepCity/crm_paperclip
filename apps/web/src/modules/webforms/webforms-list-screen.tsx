@@ -14,6 +14,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
 import {
   activateWebform,
@@ -106,11 +107,11 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
       const res = await fetchWebforms(orgSlug);
       setForms(res);
     } catch (err) {
-      setFormsError(err instanceof Error ? err.message : "Failed to load webforms.");
+      setFormsError(messageOr(err, t("loadErrors.webforms.loadList")));
     } finally {
       setLoadingForms(false);
     }
-  }, [orgSlug]);
+  }, [orgSlug, t]);
 
   const loadRules = useCallback(async () => {
     try {
@@ -120,11 +121,11 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
       const res = await fetchAutoResponseRules(orgSlug, mod);
       setRules(res);
     } catch (err) {
-      setRulesError(err instanceof Error ? err.message : "Failed to load auto-response rules.");
+      setRulesError(messageOr(err, t("loadErrors.webforms.loadRules")));
     } finally {
       setLoadingRules(false);
     }
-  }, [orgSlug, ruleModuleFilter]);
+  }, [orgSlug, ruleModuleFilter, t]);
 
   useEffect(() => {
     loadForms();
@@ -212,7 +213,7 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
       handleCloseCreateDialog();
       router.push(`/crm/${orgSlug}/settings/webforms/${created.id}`);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create webform.");
+      setCreateError(messageOr(err, t("loadErrors.webforms.create")));
     } finally {
       setCreating(false);
     }
@@ -227,7 +228,7 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
       }
       await loadForms();
     } catch (err) {
-      setFormsError(err instanceof Error ? err.message : "Failed to update form status.");
+      setFormsError(messageOr(err, t("loadErrors.webforms.status")));
     }
   };
 
@@ -239,7 +240,7 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
       setDeleteFormTarget(null);
       await loadForms();
     } catch (err) {
-      setFormsError(err instanceof Error ? err.message : "Failed to delete webform.");
+      setFormsError(messageOr(err, t("loadErrors.webforms.delete")));
     } finally {
       setDeletingForm(false);
     }
@@ -266,7 +267,7 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
       setRuleName("");
       await loadRules();
     } catch (err) {
-      setRulesError(err instanceof Error ? err.message : "Failed to save rule.");
+      setRulesError(messageOr(err, t("loadErrors.webforms.saveRule")));
     } finally {
       setSavingRule(false);
     }
@@ -280,7 +281,7 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
       setDeleteRuleTarget(null);
       await loadRules();
     } catch (err) {
-      setRulesError(err instanceof Error ? err.message : "Failed to delete rule.");
+      setRulesError(messageOr(err, t("loadErrors.webforms.deleteRule")));
     } finally {
       setDeletingRule(false);
     }

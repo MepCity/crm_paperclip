@@ -59,6 +59,10 @@ const HELP = [
     "invokeUrl",
     'crm.invokeUrl({ connection: "Api_Name", url: "https://…", type: "GET", parameters: {} }).body',
   ],
+  [
+    "raiseSignal",
+    'crm.raiseSignal({ signal_namespace: "shop.order", id: contactId, subject: "…", message: "…" })',
+  ],
   ["log", "log(value)"],
   ["context", "context.user, context.now, context.today, context.timeZone, context.record"],
 ] as const;

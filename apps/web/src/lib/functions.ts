@@ -19,6 +19,7 @@ import { jobQueue } from "@/server/automation/queue";
 import { inWords } from "@/server/developer/problems";
 import { queryFromCode } from "@/server/developer/queries";
 import { readSavedLanguage } from "@/server/personal-settings/language";
+import { raiseSignal } from "@/server/signals/raise";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
 import { getCircuits } from "./circuits";
@@ -52,6 +53,7 @@ const tools: FunctionTools = {
   },
   query: queryFromCode,
   invokeUrl: (ctx, request) => callConnection(ctx, request),
+  raiseSignal: (ctx, signal) => raiseSignal(ctx, signal),
 };
 
 /** The sentence and field messages the person who runs the code would see in a form. */

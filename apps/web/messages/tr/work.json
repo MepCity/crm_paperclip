@@ -16,6 +16,7 @@
     "cancelConfirmMessage": "Bu Aramayı iptal etmek istediğinizden emin misiniz?"
   },
   "meetings": {
+    "participantsFailed": "Katılımcılar kaydedilemedi.",
     "addParticipants": "Katılımcı Ekle",
     "participantType": "Katılımcı türü",
     "participantsCard": "Katılımcılar kartı"

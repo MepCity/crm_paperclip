@@ -458,7 +458,8 @@
       "trusted_domains": "Trusted Domains",
       "variables": "Variables",
       "queries": "Queries",
-      "connections": "Connections"
+      "connections": "Connections",
+      "signals": "Signals"
     }
   },
   "loginHistory": {

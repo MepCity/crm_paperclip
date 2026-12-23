@@ -2,12 +2,14 @@ import type { OrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import type { RuleAction, WorkflowRuleInput } from "@crm/core/automation";
 import { PostgresJobQueue } from "@crm/core/jobs";
+import { countUnseen, recordSignals } from "@crm/core/signals";
 import { createTestOrganization, runDueJobs } from "@crm/core/testing";
 import { expect, it } from "vitest";
 import { getAutomationRules } from "@/lib/automation";
 import { getCadences } from "@/lib/cadences";
 import { getJourneys } from "@/lib/journeys";
 import { getRecordService } from "@/lib/records";
+import { getSignals, signalReader } from "@/lib/signals";
 import { jobCatalog } from "./queue";
 import { jobHandlers } from "./runtime";
 
@@ -104,6 +106,21 @@ it("cadence tasks start rules, and a task made by a rule leaves the cadence goin
   expect(await tasks("From rule")).toHaveLength(2);
   expect(await runs(saved.id)).toMatchObject([{ status: "done" }, { status: "done" }]);
   expect(await work(48)).toEqual({ done: 0, failures: [] });
+});
+
+it("the end of a cadence is a signal to the owner of the record", async () => {
+  const { ctx, lead, work } = await setup();
+  await getSignals().saveSettings(ctx, [
+    { source: "cadence_finished", enabled: true, alsoNotify: [] },
+  ]);
+  const { id } = await lead();
+  await followUp(ctx, id);
+  await work(1);
+  await work(2);
+  await work(3);
+  const { signals } = await recordSignals(ctx, () => signalReader(ctx), { module: "Leads", id });
+  expect(signals.map(({ source }) => source)).toEqual(["cadence_finished"]);
+  expect(await countUnseen(ctx, () => signalReader(ctx))).toEqual({ count: 1 });
 });
 
 async function publish(ctx: OrgContext, draft: object) {

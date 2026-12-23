@@ -6,6 +6,11 @@
   background-color: var(--color-surface);
 }
 
+/* The signals wrap; they stay inside a page that is narrower than the history. */
+.timeline-surface:has([data-interactions]) {
+  max-width: 100%;
+}
+
 .timeline-subtab-list {
   display: flex;
   box-sizing: border-box;

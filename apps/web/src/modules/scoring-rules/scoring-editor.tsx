@@ -2,6 +2,7 @@
 
 import type { FieldDefinition } from "@crm/core/records";
 import {
+  isCustomSignal,
   MAX_POINTS,
   PEOPLE_MODULES,
   SCORING_SIGNALS,
@@ -58,6 +59,7 @@ export function ScoringEditor({
   module,
   fields,
   users,
+  raised = [],
   rule,
   start,
 }: {
@@ -66,6 +68,8 @@ export function ScoringEditor({
   /** Fields that a condition may ask about. */
   fields: readonly FieldDefinition[];
   users: readonly Named[];
+  /** Signals of the administrator's own (ADR 0039); a rule can count them as well. */
+  raised?: readonly { id: ScoringSignal; label: string }[];
   rule?: ScoringRule;
   start?: { name: string; description: string };
 }) {
@@ -112,9 +116,15 @@ export function ScoringEditor({
     setFieldRules(fieldRules.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   const setSignal = (id: string, patch: Partial<SignalRule>) =>
     setSignalRules(signalRules.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  const free = SCORING_SIGNALS.filter(
-    (signal) => !signalRules.some((item) => item.signal === signal),
-  );
+  const signals: readonly { id: ScoringSignal; label: string }[] = [
+    ...SCORING_SIGNALS.map((id) => ({ id, label: t(`scoring.signals.${id}`) })),
+    ...raised,
+    // A rule can outlive its signal; the choice stays readable until somebody changes it.
+    ...signalRules
+      .filter(({ signal }) => isCustomSignal(signal) && !raised.some(({ id }) => id === signal))
+      .map(({ signal }) => ({ id: signal, label: t("scoring.deletedSignal") })),
+  ];
+  const free = signals.filter(({ id }) => !signalRules.some((item) => item.signal === id));
   const place = (path: string) => {
     const [part, index] = path.split(".");
     const count = Number(index) + 1;
@@ -293,9 +303,9 @@ export function ScoringEditor({
                 <Choice
                   label={t("scoring.signal", { count })}
                   value={item.signal}
-                  options={SCORING_SIGNALS.filter(
-                    (signal) => signal === item.signal || free.includes(signal),
-                  ).map((id) => ({ id, label: t(`scoring.signals.${id}`) }))}
+                  options={signals.filter(
+                    (signal) => signal.id === item.signal || free.includes(signal),
+                  )}
                   onChange={(signal) => setSignal(item.id, { signal })}
                 />
                 <WholeNumber
@@ -319,7 +329,8 @@ export function ScoringEditor({
             isDisabled={!free.length}
             onPress={() => {
               const [signal] = free;
-              if (signal) setSignalRules([...signalRules, { id: newKey(), signal, points: null }]);
+              if (signal)
+                setSignalRules([...signalRules, { id: newKey(), signal: signal.id, points: null }]);
             }}
           >
             {t("scoring.addSignalRule")}

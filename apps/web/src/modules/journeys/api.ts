@@ -1,3 +1,4 @@
+import { NoMessageError } from "@/lib/api/client/message-or";
 import type {
   CreateJourneyInput,
   JourneyDetail,
@@ -20,7 +21,7 @@ function headers(orgSlug: string) {
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let msg = `Request failed: ${res.status}`;
+    let msg = "";
     try {
       const err = await res.json();
       if (err.message) msg = err.message;
@@ -32,7 +33,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
     } catch {
       // Ignore json parse error
     }
-    throw new Error(msg);
+    throw msg ? new Error(msg) : new NoMessageError(res.status);
   }
   return res.json();
 }
@@ -217,7 +218,7 @@ export async function fetchJourneyReport(
   });
   const data = await handleResponse<{ report?: JourneyReportData; data?: JourneyReportData }>(res);
   const result = data.report ?? data.data;
-  if (!result) throw new Error("Failed to load journey report");
+  if (!result) throw new NoMessageError(res.status);
   return result;
 }
 

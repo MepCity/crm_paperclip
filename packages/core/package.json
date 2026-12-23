@@ -64,6 +64,8 @@
     "./wizards/model": "./src/wizards/model.ts",
     "./attachments": "./src/attachments/index.ts",
     "./attachments/modules": "./src/attachments/modules.ts",
+    "./signals": "./src/signals/index.ts",
+    "./signals/model": "./src/signals/model.ts",
     "./records": "./src/records/index.ts",
     "./records/criteria-fit": "./src/records/criteria-fit.ts",
     "./records/pipeline-service": "./src/records/fixture/pipeline-service.ts",
