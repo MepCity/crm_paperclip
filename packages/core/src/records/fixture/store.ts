@@ -7,6 +7,7 @@ import type { OrgContext } from "../../tenancy/types";
 import type { BookingPreferences } from "../booking";
 import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
+import type { LockState } from "../locking";
 import type { MadeModule } from "../made-modules";
 import type { ScoringRule } from "../scoring";
 import type { TaxDefinition } from "../tax";
@@ -46,7 +47,7 @@ export interface PendingWrites {
 }
 
 /** Everything a write may change. Commits replace these collections, never edit them in place. */
-export interface RecordState {
+export interface RecordState extends LockState {
   modules: Map<string, FixtureModuleStore>;
   history: Map<string, RecordHistoryEvent>;
   sequence: number;
@@ -227,6 +228,18 @@ export class FixtureStore {
   }
   set taxes(value) {
     this.current.taxes = value;
+  }
+  get locking() {
+    return this.current.locking;
+  }
+  set locking(value) {
+    this.current.locking = value;
+  }
+  get locks() {
+    return this.current.locks;
+  }
+  set locks(value) {
+    this.current.locks = value;
   }
   get booking() {
     return this.current.booking;

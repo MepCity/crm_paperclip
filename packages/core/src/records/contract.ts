@@ -1,3 +1,4 @@
+import type { ErrorText } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import type { AutoNumberFormat } from "./auto-number-format";
 import type {
@@ -589,6 +590,13 @@ export interface ConvertLeadResult {
   dealId: string | null;
 }
 
+/** What a delete would take along, and why it would be refused. */
+export interface DeletePreview {
+  /** Related records by module that the reader may see; the stage history of a deal goes unnamed. */
+  related: readonly { module: ModuleApiName; count: number }[];
+  refusal?: ErrorText;
+}
+
 /**
  * update, massUpdate, changeOwner and delete reject Locked__s === true with
  * RecordLockedError. Batch operations validate all targets before writing;
@@ -701,11 +709,17 @@ export interface RecordService {
     ownerId: string,
     options?: RecordWriteOptions,
   ): Promise<void>;
+  /**
+   * Deletes the records with their related records (delete-cascade.ts) in one atomic write: all
+   * of them go to the Recycle Bin or none.
+   */
   delete(
     module: ModuleApiName,
     ids: readonly RecordId[],
     options?: RecordWriteOptions,
   ): Promise<void>;
+  /** Changes nothing; `delete` checks everything again. */
+  previewDelete?(module: ModuleApiName, ids: readonly RecordId[]): Promise<DeletePreview>;
   /** Saved views need `tools.manageViews`; changing one also its owner or an administrator. */
   createView?(module: ModuleApiName, input: CustomViewInput): Promise<ListView>;
   updateView?(module: ModuleApiName, id: string, input: CustomViewInput): Promise<ListView>;

@@ -34,6 +34,7 @@ export function toClientPermissions(
       print: tool(p.tools.printView),
       enrollCadence: tool(p.tools.enrollInCadence),
       sendEmail: tool(p.email.send),
+      lock: tool(p.tools.lock),
     };
   }
   // Screens ask under their own name and under the catalogue's; both get the same answer.

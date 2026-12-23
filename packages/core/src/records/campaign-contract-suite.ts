@@ -303,7 +303,8 @@ export function describeCampaignMembershipContract(name: string, make: Factory):
       }
       await service.delete("Campaigns", [campaign.id]);
       expect((await service.get("Deals", deal.id)).fields.Campaign_Source).toBeNull();
-      expect((await service.get("Campaigns", child.id)).fields.Parent_Campaign).toBeNull();
+      for (const { id } of [child, grandchild])
+        await expect(service.get("Campaigns", id)).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 }

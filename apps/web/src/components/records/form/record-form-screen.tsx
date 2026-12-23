@@ -8,6 +8,7 @@ import { isRestrictedId } from "@crm/core/records/restricted";
 import type { WizardButton } from "@crm/core/wizards/model";
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
+import { useRecordLock } from "@/components/records/locking/record-lock";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -287,12 +288,23 @@ function LoadedRecordForm({
   const blueprint = useRecordBlueprint(orgSlug, config.module, editedId);
   // Buttons in wizards are a place of their own, which this CRM does not offer.
   const customButtons = useCustomButtons(config.wizards?.wizard ? null : orgSlug, config.module);
+  const lock = useRecordLock(orgSlug, metadata, editedId ? sourceRecord : undefined);
+  /** The fields the record's lock keeps, as one text so that it only changes with them. */
+  const heldFields = metadata.fields
+    .flatMap(({ apiName }) => (lock.holds(apiName) ? apiName : []))
+    .join(" ");
   const rules = useMemo(() => {
     const resolved = resolveFormRules(config.rules, { mode, metadata, record: sourceRecord });
-    return blueprint
-      ? { ...resolved, readOnlyFields: [...(resolved.readOnlyFields ?? []), blueprint.field] }
-      : resolved;
-  }, [config.rules, mode, metadata, sourceRecord, blueprint]);
+    if (!blueprint && !heldFields) return resolved;
+    return {
+      ...resolved,
+      readOnlyFields: [
+        ...(resolved.readOnlyFields ?? []),
+        ...(blueprint ? [blueprint.field] : []),
+        ...(heldFields ? heldFields.split(" ") : []),
+      ],
+    };
+  }, [config.rules, mode, metadata, sourceRecord, blueprint, heldFields]);
   const formMetadata = useMemo(() => {
     const shown = rules.editShownFields;
     if (mode !== "edit" || !shown?.length) return metadata;
@@ -1545,6 +1557,7 @@ function LoadedRecordForm({
             })}
           </Alert>
         )}
+        {lock.locked && <Alert>{t("recordUi.lock.formNote")}</Alert>}
         {wizard && config.wizards ? (
           <>
             <WizardProgress

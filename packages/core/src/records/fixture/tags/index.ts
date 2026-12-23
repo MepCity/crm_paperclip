@@ -33,12 +33,6 @@ export function projectTags(store: FixtureModuleStore, record: RecordData): Reco
   if (!tags.length && record.fields.Tag === null) return record;
   return { ...record, fields: { ...record.fields, Tag: tags.length ? tags : null } };
 }
-export function removeRecordTags(store: FixtureModuleStore, ids: readonly string[]): void {
-  const links = new Map(store.tagLinks);
-  for (const id of ids) links.delete(id);
-  store.tagLinks = links;
-}
-
 export function fixtureTagService(deps: Dependencies): TagService {
   const { ctx, now, moduleStore, assertModule, assertRecord, atomic } = deps;
   const getTag = (module: string, id: string): Tag => {

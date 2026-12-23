@@ -10,6 +10,7 @@ import {
   ForbiddenError,
   isAppError,
   NotFoundError,
+  RecordLockedError,
   ValidationError,
 } from "../errors";
 import type {
@@ -22,6 +23,7 @@ import type {
 import { bundleOf } from "../records/fixture/made/store";
 import { matches } from "../records/fixture/query";
 import type { FixtureStore } from "../records/fixture/store";
+import { lockStopsTransition } from "../records/locking";
 import { isEmptyValue } from "../records/validation-rules";
 import type { RecordWriteEvent } from "../records/write-observer";
 import type { OrgContext } from "../tenancy/types";
@@ -218,7 +220,9 @@ export class BlueprintRunner {
     const record = await system.get(module, recordId);
     const owner = ownerOf(stored);
     const runtime = this.runtime(ctx);
+    const stopped = lockStopsTransition(store, module, stored, performer.snapshot.profileId);
     const offered = process.transitions.filter(({ before }) => {
+      if (stopped) return false;
       if (!mayTake(performer, before.owners, owner)) return false;
       const tree = criteriaTree(before.criteria);
       return !tree || matches(record, tree, runtime, fields);
@@ -374,6 +378,10 @@ export class BlueprintRunner {
       process.state !== input.from
     )
       throw movedOn();
+    if (lockStopsTransition(store, input.module, stored, standing.performer.snapshot.profileId))
+      throw new RecordLockedError(
+        errorText("recordLockedAction", "This record is locked, so this action is not possible."),
+      );
     if (!offered.includes(transition))
       throw new ConflictError(
         errorText(
@@ -534,6 +542,7 @@ export class BlueprintRunner {
     for (const { module, recordId } of store.blueprintRecords.values()) {
       const stored = storedRecord(store, module, recordId);
       if (!stored || !canSeeModule(performer, module)) continue;
+      if (lockStopsTransition(store, module, stored, performer.snapshot.profileId)) continue;
       let fields = modules.get(module);
       if (!fields) {
         fields = new Map(

@@ -86,6 +86,7 @@ const TOOL_LIST_ROWS: ListRowDef[] = [
     labelKey: "access.permissions.rows.findAndMerge",
     path: ["tools", "findAndMerge"],
   },
+  { id: "lock", labelKey: "access.permissions.rows.lock", path: ["tools", "lock"] },
   {
     id: "enrollInCadence",
     labelKey: "access.permissions.rows.enrollInCadence",

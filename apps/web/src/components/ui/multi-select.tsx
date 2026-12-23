@@ -3,7 +3,7 @@
 import { searchKey } from "@crm/core/text";
 import "./filter-control.css";
 import { useId, useState } from "react";
-import { Button, ListBox, ListBoxItem } from "react-aria-components";
+import { Button, Header, ListBox, ListBoxItem, ListBoxSection } from "react-aria-components";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Icons } from "./icon";
 import { Popover, PopoverTrigger } from "./popover";
@@ -16,6 +16,8 @@ export interface MultiSelectOption {
   detail?: string;
   color?: string | null;
   currentUser?: boolean;
+  /** Heading the option is listed under. */
+  group?: string;
 }
 export interface MultiSelectProps {
   variant?: "choices" | "users";
@@ -56,6 +58,44 @@ export function MultiSelect({
     .filter((option) => value.includes(option.id))
     .map((option) => option.label)
     .join(", ");
+  const groups = [...new Set(visible.map((option) => option.group))];
+  const grouped = groups.some(Boolean);
+  const item = (option: MultiSelectOption) => (
+    <ListBoxItem
+      key={option.id}
+      id={option.id}
+      textValue={option.label}
+      className="filter-choice-option"
+    >
+      {({ isSelected }) => (
+        <>
+          <span aria-hidden className="w-3 shrink-0">
+            {isSelected && <Icons.check className="h-3 w-3" />}
+          </span>
+          {variant === "users" && (
+            <span aria-hidden className="filter-user-avatar">
+              {option.label.slice(0, 1)}
+            </span>
+          )}
+          {option.color && (
+            <span
+              aria-hidden
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: option.color }}
+            />
+          )}
+          <span>
+            {option.label}
+            {variant === "users" && (
+              <span className="block text-xs text-text-muted">
+                {option.currentUser ? t("common.signedInUser") : option.detail}
+              </span>
+            )}
+          </span>
+        </>
+      )}
+    </ListBoxItem>
+  );
   const control = (
     <PopoverTrigger onOpenChange={() => setQuery("")}>
       <Button
@@ -119,7 +159,7 @@ export function MultiSelect({
         )}
         <ListBox
           aria-label={label}
-          items={visible}
+          {...(grouped ? {} : { items: visible })}
           selectionMode="multiple"
           selectionBehavior="toggle"
           escapeKeyBehavior="none"
@@ -130,37 +170,14 @@ export function MultiSelect({
           }}
           className={`filter-choice-list ${variant === "users" ? "filter-user-body" : ""}`}
         >
-          {(option) => (
-            <ListBoxItem id={option.id} textValue={option.label} className="filter-choice-option">
-              {({ isSelected }) => (
-                <>
-                  <span aria-hidden className="w-3 shrink-0">
-                    {isSelected && <Icons.check className="h-3 w-3" />}
-                  </span>
-                  {variant === "users" && (
-                    <span aria-hidden className="filter-user-avatar">
-                      {option.label.slice(0, 1)}
-                    </span>
-                  )}
-                  {option.color && (
-                    <span
-                      aria-hidden
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: option.color }}
-                    />
-                  )}
-                  <span>
-                    {option.label}
-                    {variant === "users" && (
-                      <span className="block text-xs text-text-muted">
-                        {option.currentUser ? t("common.signedInUser") : option.detail}
-                      </span>
-                    )}
-                  </span>
-                </>
-              )}
-            </ListBoxItem>
-          )}
+          {grouped
+            ? groups.map((group) => (
+                <ListBoxSection key={group ?? ""}>
+                  <Header className="px-3 pt-2 pb-1 text-sm text-text-muted">{group}</Header>
+                  {visible.filter((option) => option.group === group).map(item)}
+                </ListBoxSection>
+              ))
+            : item}
         </ListBox>
       </Popover>
     </PopoverTrigger>

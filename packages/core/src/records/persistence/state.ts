@@ -12,6 +12,7 @@ import { bundleOf } from "../fixture/made/store";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
 import type { AssignmentTally } from "../fixture/thresholds";
+import type { LockingConfiguration, RecordLock } from "../locking";
 import type { MadeModule } from "../made-modules";
 import type { ScoringRule } from "../scoring";
 import type { TaxDefinition } from "../tax";
@@ -99,6 +100,8 @@ function changedCollections(
     currencies,
     links,
     taxes,
+    locking,
+    locks,
     booking,
     scoringRules,
     thresholds,
@@ -130,6 +133,8 @@ function changedCollections(
   add("currency", "", before?.currencies ?? NONE, currencies);
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
+  add("locking", "", before?.locking ?? NONE, locking);
+  add("lock", "", before?.locks ?? NONE, locks);
   add("booking", "", before?.booking ?? NONE, booking);
   add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
   add("threshold", "", before?.thresholds ?? NONE, thresholds);
@@ -224,6 +229,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     currencies: new Map(),
     links: new Map(),
     taxes: new Map(),
+    locking: new Map(),
+    locks: new Map(),
     booking: new Map(),
     scoringRules: new Map(),
     thresholds: new Map(),
@@ -238,6 +245,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const taxes = new Map<string, readonly TaxDefinition[]>();
   const booking = new Map<string, BookingPreferences>();
   const currencies = new Map<string, StoredCurrency>();
+  const locking = new Map<string, LockingConfiguration>();
+  const locks = new Map<string, RecordLock>();
   const scoringRules = new Map<string, ScoringRule>();
   const thresholds = new Map<string, AssignmentThreshold>();
   const tallies = new Map<string, AssignmentTally>();
@@ -254,6 +263,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "currency") currencies.set(key, value as StoredCurrency);
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
+    else if (kind === "locking") locking.set(key, value as LockingConfiguration);
+    else if (kind === "lock") locks.set(key, value as RecordLock);
     else if (kind === "booking") booking.set(key, value as BookingPreferences);
     else if (kind === "scoring_rule") scoringRules.set(key, value as ScoringRule);
     else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
@@ -301,5 +312,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     // Organizations from before blueprints get the samples too; a stored one wins.
     blueprints: withSamples(blueprints),
     blueprintRecords,
+    locking,
+    locks,
   };
 }

@@ -11,6 +11,8 @@ export interface RecycleBinEntry {
   deletedByName?: string;
   deletedAt: string;
   expiresAt: string;
+  /** Records that were deleted with this one and come back with it; absent when there are none. */
+  relatedCount?: number;
 }
 export interface RecycleBinQuery {
   module?: ModuleApiName;

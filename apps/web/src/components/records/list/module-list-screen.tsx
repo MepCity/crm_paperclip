@@ -18,6 +18,7 @@ import type {
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
+import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
 import { isTransferModule } from "@crm/core/transfer/types";
@@ -536,6 +537,8 @@ function ModuleListScreenLoaded({
     () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, applied.letter)]),
     [appliedCriteria, config.linkField, applied.letter],
   );
+  // Read for the mark of locked rows; it is no column.
+  const lockable = isLockable(moduleQuery.data?.fields ?? []);
   const dependencies = useMemo(() => {
     const names = new Set(moduleQuery.data?.fields.map(({ apiName }) => apiName));
     return moduleQuery.data?.fieldDependencies?.filter(({ parent }) => names.has(parent));
@@ -547,6 +550,7 @@ function ModuleListScreenLoaded({
       ...new Set([
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
+        ...(lockable ? [LOCK_FIELD] : []),
         // What the mass update may offer depends on these.
         ...(dependencies?.map(({ parent }) => parent) ?? []),
         ...(listCanvas.active ? [config.linkField, ...listCanvas.fields] : []),
@@ -567,6 +571,7 @@ function ModuleListScreenLoaded({
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
+    lockable,
     dependencies,
     config.linkField,
     listCanvas.active,
@@ -943,7 +948,7 @@ function ModuleListScreenLoaded({
   /** Module 6 interim print page: hands the current query over and opens the print route. */
   function openPrintDefaultView() {
     if (!listQuery) return;
-    writePrintListQuery(orgSlug, config.module, listQuery);
+    writePrintListQuery(orgSlug, config.module, { ...listQuery, fields: columnApiNames });
     router.push(moduleListPrintPath(orgSlug, config.module, viewId));
   }
 
@@ -1442,7 +1447,7 @@ function ModuleListScreenLoaded({
           }}
           title={deleteTitle}
           message={deleteMessage}
-          details={<DeleteNote module={config.module} />}
+          details={<DeleteNote module={config.module} ids={pageSelectedIds} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"

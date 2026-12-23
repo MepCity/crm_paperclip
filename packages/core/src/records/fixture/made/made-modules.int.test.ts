@@ -124,6 +124,9 @@ describe("made modules in the database", () => {
       expect(admin.can(rights, closed.apiName, action)).toBe(false);
       expect(admin.can(rights, open.apiName, action)).toBe(true);
     }
+    // A profile that locks records does so in the new module as well.
+    expect(rights.permissions.tools.lock).toContain(open.apiName);
+    expect(rights.permissions.tools.lock).not.toContain(closed.apiName);
     // Records of others are private until somebody shares the module.
     const others = await records(fresh(ctx)).create(open.apiName, { Name: "Not theirs" });
     await expect(theirs.get(open.apiName, others.id)).rejects.toBeInstanceOf(NotFoundError);

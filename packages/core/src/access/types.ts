@@ -101,6 +101,8 @@ export type ClientModulePermissions = {
   print: boolean;
   enrollCadence: boolean;
   sendEmail: boolean;
+  /** Lock single records by hand. */
+  lock: boolean;
 };
 export type ClientPermissions = {
   profile: { id: string; name: string; kind: ProfileKind };

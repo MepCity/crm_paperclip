@@ -11,6 +11,7 @@ import type {
   RecordInput,
 } from "@crm/core/records";
 import { offeredField } from "@crm/core/records/field-dependencies";
+import { LOCK_ACTIONS } from "@crm/core/records/locking";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
@@ -26,6 +27,11 @@ import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle
 import { RuleScores } from "@/components/records/detail/rule-scores";
 import { TimelineSurface } from "@/components/records/detail/timeline";
 import { useLinkCounts } from "@/components/records/links/use-record-links";
+import {
+  LockRecordDialog,
+  RecordLockNotice,
+  useRecordLock,
+} from "@/components/records/locking/record-lock";
 import { supportsRecordPrint } from "@/components/records/print/print-modules";
 import {
   type SeriesScope,
@@ -239,6 +245,8 @@ export function RecordDetailScreen({
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
   const customButtons = useCustomButtons(orgSlug, moduleApiName);
   const detailButtons = splitButtons(customButtons.at("details"));
+  const lock = useRecordLock(orgSlug, moduleQuery.data, recordQuery.data);
+  const [lockOpen, setLockOpen] = useState(false);
   const canvas = useRecordCanvas(orgSlug, moduleApiName);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
@@ -522,13 +530,16 @@ export function RecordDetailScreen({
   const recordAccess = (displayRecord as { $access?: RecordAccess }).$access;
   // ADR 0018 §5: a pending approval leaves edit to approvers and administrators, delete to
   // administrators; the controls the lock would refuse are not offered.
-  const canEdit =
+  const mayEdit =
     (moduleFlags?.edit ?? true) &&
     recordAllows(recordAccess, "edit") &&
     (approval?.canEdit ?? true);
+  const editForbidden = lock.forbids("edit");
+  /** A lock that leaves fields open still lets the member edit those. */
+  const canEdit = mayEdit && (!editForbidden || Boolean(lock.info?.lock?.editableFields.length));
   /** The bars above the cards save one field at once, so a refusal must be known beforehand. */
   const canChange = (field: FieldDefinition) =>
-    canEdit && !field.readOnly && record.fields.Locked__s !== true;
+    canEdit && !field.readOnly && !lock.holds(field.apiName);
   const detailSlots = buildDetailSlots?.({
     module,
     record: displayRecord,
@@ -539,18 +550,24 @@ export function RecordDetailScreen({
   const canDelete =
     (moduleFlags?.delete ?? true) &&
     recordAllows(recordAccess, "delete") &&
-    (approval?.canDelete ?? true);
+    (approval?.canDelete ?? true) &&
+    !lock.forbids("delete");
   const canCreate = moduleFlags?.create ?? true;
-  const canChangeOwner = (moduleFlags?.changeOwner ?? true) && canEdit;
+  const canChangeOwner =
+    (moduleFlags?.changeOwner ?? true) && mayEdit && !lock.forbids("change_owner");
   // The profile's convert tool is about leads. A document offers the targets the user may create.
-  const canConvert = (moduleApiName !== "Leads" || (moduleFlags?.convert ?? true)) && canEdit;
-  const canMerge = (moduleFlags?.merge ?? true) && canEdit;
+  const canConvert =
+    (moduleApiName !== "Leads" || (moduleFlags?.convert ?? true)) &&
+    mayEdit &&
+    !lock.forbids("convert");
+  // A merge edits one record and deletes the others, so no lock allows it.
+  const canMerge = (moduleFlags?.merge ?? true) && mayEdit && !LOCK_ACTIONS.some(lock.forbids);
   const canPrint = moduleFlags?.print ?? true;
   const canEnrollCadence =
     ["Leads", "Contacts", "Accounts", "Deals"].includes(moduleApiName) &&
     (moduleFlags?.enrollCadence ?? true) &&
-    canEdit;
-  const canSendEmail = moduleFlags?.sendEmail ?? true;
+    mayEdit;
+  const canSendEmail = (moduleFlags?.sendEmail ?? true) && !lock.forbids("send_email");
   const showTimeline = permissions ? permissions.tools.recordTimeline : true;
   const hiddenActionIds = new Set<string>([
     ...(canEdit ? [] : ["edit", "service-state"]),
@@ -588,6 +605,23 @@ export function RecordDetailScreen({
         }
       : {}),
   });
+
+  const lockTarget = {
+    orgSlug,
+    module: moduleApiName,
+    recordId,
+    onChanged: () => void recordQuery.refetch(),
+  };
+  const lockGroup = lock.info?.canLock
+    ? [
+        {
+          id: "locking",
+          items: [
+            { id: "lock", label: t("recordUi.lock.lock"), onAction: () => setLockOpen(true) },
+          ],
+        },
+      ]
+    : [];
 
   // Module rules supply the optional status ribbon after the update label.
   // Accounts and Contacts draw the update label in the tab row instead (AD-35 / D-35).
@@ -639,6 +673,14 @@ export function RecordDetailScreen({
             }
           >
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            {lock.info?.lock ? (
+              <RecordLockNotice
+                {...lockTarget}
+                lock={lock.info.lock}
+                metadata={module}
+                userNames={ownerNames}
+              />
+            ) : null}
             {blueprint ? (
               <BlueprintStrip
                 orgSlug={orgSlug}
@@ -658,6 +700,7 @@ export function RecordDetailScreen({
               eligible={(field) =>
                 canEdit &&
                 !field.readOnly &&
+                !lock.holds(field.apiName) &&
                 field.apiName !== blueprint?.field &&
                 rules.inlineEditable(field)
               }
@@ -873,7 +916,7 @@ export function RecordDetailScreen({
               ? t("records.detail.deleteMessage", { name: title })
               : rules.deleteMessage
           }
-          details={<DeleteNote module={moduleApiName} />}
+          details={<DeleteNote module={moduleApiName} ids={[recordId]} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"
@@ -900,6 +943,7 @@ export function RecordDetailScreen({
           recordIds={[recordId]}
         />
       ) : null}
+      {lockOpen ? <LockRecordDialog {...lockTarget} onClose={() => setLockOpen(false)} /> : null}
       {headerDialog?.(() => {
         setHeaderDialog(null);
         void recordQuery.refetch();
@@ -932,11 +976,13 @@ export function RecordDetailScreen({
                   module={definition.apiName}
                   recordId={recordId}
                   label={recordLabel("Add Tags")}
+                  readOnly={lock.forbids("tags")}
                 />
               ) : undefined
             }
             back={{ label: t("common.actions.back"), href: backHref }}
             titleGlyph={rules.titleGlyph}
+            lockedLabel={lock.locked ? t("recordUi.lock.icon") : undefined}
             titleSuffix={titleSuffix}
             commands={(rules.buildHeaderCommands
               ? rules.buildHeaderCommands(displayRecord, {
@@ -992,7 +1038,7 @@ export function RecordDetailScreen({
                   onPress: () => customButtons.press(button, { recordIds: [recordId] }),
                 })),
               )}
-            menuGroups={[...moreMenuGroups, ...(followGroup ? [followGroup] : [])]
+            menuGroups={[...moreMenuGroups, ...lockGroup, ...(followGroup ? [followGroup] : [])]
               .map((group) => ({
                 ...group,
                 items: group.items.filter((item) => !hiddenActionIds.has(item.id)),

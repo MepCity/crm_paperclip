@@ -1,6 +1,6 @@
 import { ValidationError } from "../../../errors";
 import { referenceId } from "../campaigns/hooks";
-import type { FixtureHookContext, FixtureModuleHooks } from "../hooks";
+import type { FixtureModuleHooks } from "../hooks";
 
 export const campaignMembersHooks: FixtureModuleHooks = {
   applyRules(fields, _input, previous, ctx) {
@@ -22,14 +22,3 @@ export const campaignMembersHooks: FixtureModuleHooks = {
     }
   },
 };
-export function removeCampaignMembersFor(
-  field: "Campaign" | "Lead" | "Contact",
-  ids: readonly string[],
-  ctx: FixtureHookContext,
-): void {
-  const store = ctx.moduleStore("Campaign_Members");
-  for (const row of [...store.records.values()]) {
-    const id = referenceId(row.fields[field]);
-    if (id && ids.includes(id)) store.records.delete(row.id);
-  }
-}
