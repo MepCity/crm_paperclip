@@ -27,6 +27,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { AssignmentTabs } from "@/modules/assignment-thresholds/assignment-tabs";
 import { cloneRule, deleteRule, reorderRules, setRuleActive, setWebhookDelivery } from "./actions";
 import { Choice, controlClass, Labeled, Problem } from "./controls";
 import type { Named, RuleResult } from "./types";
@@ -401,6 +402,7 @@ export function RuleList({
       aria-label={t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
       className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
+      {!workflow && <AssignmentTabs orgSlug={orgSlug} current="rules" />}
       <h2 className="text-xl font-semibold text-text">
         {t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
       </h2>

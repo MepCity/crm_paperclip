@@ -456,7 +456,13 @@
     "Reschedule_History": "Reschedule History",
     "Cancelled_Time": "Cancelled Time",
     "Cancellation_Reason": "Cancellation Reason",
-    "Cancellation_Note": "Cancellation Note"
+    "Cancellation_Note": "Cancellation Note",
+    "Score": "Score",
+    "Positive_Score": "Positive Score",
+    "Negative_Score": "Negative Score",
+    "Touch_Point_Score": "Touch Point Score",
+    "Touch_Point_Positive_Score": "Positive Touch Point Score",
+    "Touch_Point_Negative_Score": "Negative Touch Point Score"
   },
   "sections": {
     "Lead Information": "Lead Information",

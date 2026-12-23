@@ -1,4 +1,5 @@
 import type { FieldDefinition } from "@crm/core/records";
+import { isScoreField } from "@crm/core/records/scoring";
 
 export interface SortFieldOption {
   apiName: string;
@@ -32,9 +33,14 @@ export function resolveSortFieldLabels(
     if (!field) continue;
     options.push({ apiName: field.apiName, label });
   }
-  // The labels name the fields every organization has; the ones it added follow them.
+  // The labels name the fields every organization has; the ones it added and the
+  // scores of its rules follow them.
   for (const field of fields)
-    if (field.custom && field.views.view && !field.acceptsJsonArray)
+    if (
+      (field.custom || isScoreField(field.apiName)) &&
+      field.views.view &&
+      !field.acceptsJsonArray
+    )
       options.push({ apiName: field.apiName, label: field.label });
   return options;
 }

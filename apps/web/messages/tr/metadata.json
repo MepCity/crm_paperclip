@@ -456,7 +456,13 @@
     "Reschedule_History": "Erteleme Geçmişi",
     "Cancelled_Time": "İptal Zamanı",
     "Cancellation_Reason": "İptal Nedeni",
-    "Cancellation_Note": "İptal Notu"
+    "Cancellation_Note": "İptal Notu",
+    "Score": "Puan",
+    "Positive_Score": "Olumlu Puan",
+    "Negative_Score": "Olumsuz Puan",
+    "Touch_Point_Score": "Etkileşim Puanı",
+    "Touch_Point_Positive_Score": "Olumlu Etkileşim Puanı",
+    "Touch_Point_Negative_Score": "Olumsuz Etkileşim Puanı"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",

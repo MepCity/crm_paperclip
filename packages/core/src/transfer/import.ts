@@ -515,6 +515,7 @@ export async function importRows(
 ): Promise<string[]> {
   const actors = await deps.listActors(ctx);
   const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+  const calendar = await deps.thresholdCalendar?.(ctx);
   const numberFormat = (await deps.numberFormat?.(ctx)) ?? PLAIN_NUMBERS;
   const byName = new Map(metadata.fields.map((field) => [field.apiName, field]));
   /** A value that does not fit may be dropped when its field is optional and not the match key. */
@@ -717,6 +718,16 @@ export async function importRows(
           ? await deps.assignOwner?.(ctx, upload.module, settings.assignmentRuleId, values)
           : null;
       if (assigned) values.Owner = assigned.userId;
+      // An import is never held back by an assignment threshold, but its result says so.
+      const permit =
+        target || !calendar
+          ? undefined
+          : await records.assignmentPermit?.(
+              upload.module,
+              typeof values.Owner === "string" ? values.Owner : ctx.userId,
+              calendar,
+            );
+      if (permit?.allow === false) warnings.push({ field: "Owner", code: "threshold_exceeded" });
       let result: Awaited<ReturnType<RecordService["create"]>>;
       for (let attempt = 0; ; attempt++) {
         try {

@@ -10,7 +10,10 @@ import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
+import type { AssignmentTally } from "../fixture/thresholds";
+import type { ScoringRule } from "../scoring";
 import type { TaxDefinition } from "../tax";
+import type { AssignmentThreshold } from "../thresholds";
 import { decodeValue, encodeValue } from "./codec";
 
 type Collection = { kind: string; module: string; values: ReadonlyMap<string, unknown> };
@@ -94,6 +97,9 @@ function changedCollections(
     links,
     taxes,
     booking,
+    scoringRules,
+    thresholds,
+    tallies,
     blueprints,
     blueprintRecords,
     events,
@@ -117,6 +123,9 @@ function changedCollections(
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
   add("booking", "", before?.booking ?? NONE, booking);
+  add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
+  add("threshold", "", before?.thresholds ?? NONE, thresholds);
+  add("assignment_tally", "", before?.tallies ?? NONE, tallies);
   add("blueprint", "", before?.blueprints ?? NONE, blueprints);
   add("blueprint_record", "", before?.blueprintRecords ?? NONE, blueprintRecords);
   add("event", "", before?.events ?? NONE, events);
@@ -207,6 +216,9 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     links: new Map(),
     taxes: new Map(),
     booking: new Map(),
+    scoringRules: new Map(),
+    thresholds: new Map(),
+    tallies: new Map(),
     blueprints: new Map(),
     blueprintRecords: new Map(),
     events: new Map(),
@@ -216,6 +228,9 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const taxes = new Map<string, readonly TaxDefinition[]>();
   const booking = new Map<string, BookingPreferences>();
   const currencies = new Map<string, StoredCurrency>();
+  const scoringRules = new Map<string, ScoringRule>();
+  const thresholds = new Map<string, AssignmentThreshold>();
+  const tallies = new Map<string, AssignmentTally>();
   const blueprints = new Map<string, StoredBlueprint>();
   const blueprintRecords = new Map<string, BlueprintMembership>();
   for (const { kind, module, key, data } of entries) {
@@ -229,6 +244,9 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
     else if (kind === "booking") booking.set(key, value as BookingPreferences);
+    else if (kind === "scoring_rule") scoringRules.set(key, value as ScoringRule);
+    else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
+    else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
     else if (kind === "blueprint") blueprints.set(key, value as StoredBlueprint);
     else if (kind === "blueprint_record") blueprintRecords.set(key, value as BlueprintMembership);
     else if (kind === "event") state.events.set(key, value as never);
@@ -259,6 +277,9 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     currencies,
     taxes,
     booking,
+    scoringRules,
+    thresholds,
+    tallies,
     // Organizations from before blueprints get the samples too; a stored one wins.
     blueprints: withSamples(blueprints),
     blueprintRecords,

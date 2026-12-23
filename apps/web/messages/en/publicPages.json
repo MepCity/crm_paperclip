@@ -137,6 +137,9 @@
     "newCase": {
       "accessDeniedTitle": "Access Denied",
       "accessDeniedBody": "You do not have permission to create support cases.",
+      "priorityLow": "Low",
+      "priorityMedium": "Medium",
+      "priorityHigh": "High",
       "subjectRequired": "Subject is required.",
       "backToCases": "← Back to {module}",
       "title": "Submit New Case",

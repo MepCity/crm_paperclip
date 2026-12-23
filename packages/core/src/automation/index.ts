@@ -1,4 +1,5 @@
 export { type AssignmentPick, pickOwner } from "./assignment";
+export { organizationWorkDays, organizationZone, thresholdCalendar } from "./database";
 export {
   AutomationEngine,
   type AutomationEngineOptions,
@@ -12,6 +13,7 @@ export {
 export * from "./model";
 export * from "./pattern";
 export type { RuleRecords, RuleRecordsFactory } from "./records";
+export { type RedistributionDeps, redistribute } from "./redistribution";
 export { AutomationRules, type RuleKind, type RuleUsage } from "./rules";
 export { automationJobDefinitions, createAutomationHandlers } from "./schedule";
 export type * from "./types";

@@ -145,3 +145,9 @@ test("a link field label with no configured link field in metadata is dropped", 
   };
   expect(resolveSortFieldLabels(config, fields)).toEqual([]);
 });
+
+test("offers the scores once the organization has a scoring rule", () => {
+  const score = { apiName: "Score", label: "Score", views: { view: true } } as FieldDefinition;
+  const config = { sortFieldLabels: [], linkField: "Last_Name", linkFieldLabel: "Last Name" };
+  expect(resolveSortFieldLabels(config, [score])).toEqual([{ apiName: "Score", label: "Score" }]);
+});

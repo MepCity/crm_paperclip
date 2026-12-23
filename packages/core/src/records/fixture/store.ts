@@ -7,7 +7,9 @@ import type { OrgContext } from "../../tenancy/types";
 import type { BookingPreferences } from "../booking";
 import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
+import type { ScoringRule } from "../scoring";
 import type { TaxDefinition } from "../tax";
+import type { AssignmentThreshold } from "../thresholds";
 import type {
   RecordMoves,
   RecordSet,
@@ -21,6 +23,7 @@ import type { FixtureModuleStore } from "./hooks";
 import type { ModuleKanbanState } from "./kanban-views";
 import type { RecordLinks } from "./links";
 import type { DeletionManifest } from "./recycle-bin";
+import type { Tallies } from "./thresholds";
 
 /**
  * What the write observers still have to hear about one commit. Stored in that commit, so a
@@ -59,6 +62,10 @@ export interface RecordState {
   taxes: ReadonlyMap<string, readonly TaxDefinition[]>;
   /** How appointments are booked, under the key `preferences`; no entry means the defaults. */
   booking: ReadonlyMap<string, BookingPreferences>;
+  scoringRules: ReadonlyMap<string, ScoringRule>;
+  thresholds: ReadonlyMap<string, AssignmentThreshold>;
+  /** What people with a threshold were given lately, by module and person. */
+  tallies: Tallies;
   /** Processes records move through, by id. */
   blueprints: ReadonlyMap<string, StoredBlueprint>;
   /** Records inside a blueprint, by `module:recordId`. */
@@ -217,6 +224,24 @@ export class FixtureStore {
   }
   set booking(value) {
     this.current.booking = value;
+  }
+  get scoringRules() {
+    return this.current.scoringRules;
+  }
+  set scoringRules(value) {
+    this.current.scoringRules = value;
+  }
+  get thresholds() {
+    return this.current.thresholds;
+  }
+  set thresholds(value) {
+    this.current.thresholds = value;
+  }
+  get tallies() {
+    return this.current.tallies;
+  }
+  set tallies(value) {
+    this.current.tallies = value;
   }
   get blueprints() {
     return this.current.blueprints;

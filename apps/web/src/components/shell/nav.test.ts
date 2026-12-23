@@ -250,6 +250,7 @@ describe("settingsNav", () => {
       "modules-and-fields",
       "workflow-rules",
       "assignment-rules",
+      "scoring-rules",
       "cadences",
       "approval-processes",
       "review-processes",

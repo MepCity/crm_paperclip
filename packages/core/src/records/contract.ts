@@ -12,7 +12,9 @@ import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
+import type { RecordRuleScore } from "./scoring";
 import type { TaxDefinition } from "./tax";
+import type { AssignmentPermit, RuleAssignment, ThresholdCalendar } from "./thresholds";
 import type { ValidationRule } from "./validation-rules";
 
 export type ModuleApiName = string;
@@ -462,6 +464,11 @@ export interface RecordWriteOptions {
   cloneFrom?: RecordId;
   /** The write takes over a reviewed web form submission; its history entry says so. */
   webformSubmission?: { formName: string };
+  /**
+   * An assignment rule chose the owner in this write, so the assignment thresholds of the module
+   * hold for it. Never taken from a request.
+   */
+  assignment?: RuleAssignment;
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;
@@ -591,6 +598,15 @@ export interface RecordService {
    * process wrote meanwhile. Adapters without durable storage just run it.
    */
   atomically?<T>(work: () => Promise<T>): Promise<T>;
+  /** The points each scoring rule gave the record, for a reader who may see its score. */
+  ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
+  /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
+  assignmentPermit?(
+    module: ModuleApiName,
+    ownerId: string,
+    calendar: ThresholdCalendar,
+    id?: RecordId,
+  ): Promise<AssignmentPermit>;
   getHomeCurrency(): Promise<CurrencyDefinition>;
   getModule(module: ModuleApiName): Promise<ModuleMetadata>;
   listViews(module: ModuleApiName): Promise<readonly ListView[]>;
