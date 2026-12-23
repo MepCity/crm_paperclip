@@ -3,18 +3,18 @@ import {
   accepts,
   CANVAS_LIMITS,
   type CanvasPart,
-  type CanvasPlace,
   type ContainerPart,
   childrenOf,
   type EditorDefinition,
   type EditorPart,
   isContainer,
   isSealedRule,
+  type SheetKind,
   treeProblem,
   walkParts,
 } from "@crm/core/canvas/model";
 
-export type Kind = Pick<CanvasPlace, "kind" | "listStyle">;
+export type Kind = SheetKind;
 /** A gap between parts: before the child at `index` of `parent`; `null` is the sheet itself. */
 export interface Slot {
   parent: string | null;

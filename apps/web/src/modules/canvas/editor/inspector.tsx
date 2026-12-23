@@ -9,6 +9,7 @@ import {
   type CanvasText,
   type EditorPart,
   type ListStyle,
+  type PartOf,
 } from "@crm/core/canvas/model";
 import {
   AlignCenter,
@@ -20,7 +21,7 @@ import {
   TriangleAlert,
   Underline,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import type { ModuleFacts } from "../module-facts";
@@ -39,12 +40,15 @@ export function Inspector({
   facts,
   listStyle,
   problems,
+  elementProperties,
 }: {
   store: EditorStore;
   part: EditorPart | undefined;
   facts: ModuleFacts;
   listStyle: ListStyle | null;
   problems: readonly ContrastProblem[];
+  /** The settings of a part that only an interface component has. */
+  elementProperties?: (part: PartOf<"element">) => ReactNode;
 }) {
   const t = useUiTranslations();
   const language = useUiLanguage();
@@ -75,7 +79,14 @@ export function Inspector({
         ))}
       </div>
       {tab === "properties" ? (
-        <Properties key={part.id} store={store} part={part} facts={facts} listStyle={listStyle} />
+        <Properties
+          key={part.id}
+          store={store}
+          part={part}
+          facts={facts}
+          listStyle={listStyle}
+          elementProperties={elementProperties}
+        />
       ) : (
         <Styles key={part.id} store={store} part={part} />
       )}
@@ -96,7 +107,7 @@ function Problems({ problems }: { problems: readonly ContrastProblem[] }) {
   ));
 }
 
-function BothTexts({
+export function BothTexts({
   label,
   value,
   long,
@@ -158,11 +169,13 @@ function Properties({
   part,
   facts,
   listStyle,
+  elementProperties,
 }: {
   store: EditorStore;
   part: CanvasPart;
   facts: ModuleFacts;
   listStyle: ListStyle | null;
+  elementProperties?: (part: PartOf<"element">) => ReactNode;
 }) {
   const t = useUiTranslations();
   const patch = (changes: Readonly<Record<string, unknown>>, key?: string) =>
@@ -191,6 +204,7 @@ function Properties({
     ids.map((id) => ({ id, label: t(`canvas.${space}.${id}` as MessageKey) }));
   return (
     <div className="ce-fields">
+      {part.type === "element" ? elementProperties?.(part) : null}
       {"title" in part || part.type === "section" || part.type === "column" ? (
         <BothTexts
           label={t("canvas.props.title")}
@@ -385,7 +399,7 @@ function Properties({
           maxLength={60}
           onChange={(name) => patch({ name: name.trim() ? name : undefined }, "name")}
         />
-        {part.type === "tab" && listStyle === null ? null : (
+        {(part.type === "tab" && listStyle === null) || store.kind.kind === "component" ? null : (
           <Check
             label={t("canvas.props.hidden")}
             checked={part.hidden === true}
