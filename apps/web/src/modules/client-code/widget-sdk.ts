@@ -29,7 +29,8 @@ export const WIDGET_SDK = `(() => {
     asked.reject(error);
   };
   addEventListener("message", function first(event) {
-    if (event.source !== parent || event.data !== "crm-widget" || !event.ports[0]) return;
+    // The page of the CRM is one frame further out than the parent.
+    if ((event.source !== parent && event.source !== parent.parent) || event.data !== "crm-widget" || !event.ports[0]) return;
     removeEventListener("message", first);
     port = event.ports[0];
     port.onmessage = receive;
