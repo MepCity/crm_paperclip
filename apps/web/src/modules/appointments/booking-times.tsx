@@ -66,7 +66,7 @@ export function BookingTimes({
             <Button
               key={slot.start}
               variant={chosen ? "primary" : "secondary"}
-              size="compact"
+              size="sm"
               aria-pressed={chosen}
               isDisabled={disabled}
               onPress={() => onChoose(slot.start)}

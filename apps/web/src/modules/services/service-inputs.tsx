@@ -47,6 +47,7 @@ export function DurationInput({ onChange, value, ...props }: FormInputProps) {
           { value: CUSTOM, label: t("commerce.booking.custom") },
         ]}
         disabled={props.disabled}
+        required={props.field.required}
         errorMessage={custom ? undefined : props.errorMessage}
         onChange={(next) => {
           setCustom(next === CUSTOM);

@@ -157,7 +157,6 @@ export function AppointmentInformationDialog({
                   <>
                     <label htmlFor={id} className="record-label text-md">
                       {field.label}
-                      {field.required ? <span aria-hidden> *</span> : null}
                     </label>
                     <Input {...props} values={values} />
                   </>
