@@ -58,7 +58,16 @@ describe("interface language and catalogs", () => {
     const shared = new Set([
       ...["Avatar", "Webhook", "URL", "KPI", "PDF", "CPQ", "HTML", "iFrame", "Webform", "Normal"],
       ...["Alarm", "Twitter", "Google", "Google Ads", "Google Chat", "Microsoft", "Facebook"],
-      ...["LinkedIn", "TikTok", "QuickBooks", "Motivator", "Kiosk Studio", "Canvas", "Teamspace"],
+      ...[
+        "LinkedIn",
+        "TikTok",
+        "QuickBooks",
+        "Motivator",
+        "Kiosk Studio",
+        "Canvas",
+        "Teamspace",
+        "Plan",
+      ],
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
       ...[
         "Custom AI Studio",

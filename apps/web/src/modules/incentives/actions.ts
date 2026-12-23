@@ -58,14 +58,11 @@ export async function approveMany(
   });
 }
 
-const managed = <T>(orgSlug: string, work: (ctx: OrgContext) => Promise<T>): Promise<Result<T>> =>
-  answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "manageIncentives" });
-    return work(ctx);
-  });
+const MANAGES = { admin: "manageIncentives" } as const;
 
 export async function resubmit(orgSlug: string, id: string): Promise<Result<null>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, MANAGES);
     await incentives().resubmit(ctx, id);
     return null;
   });
@@ -76,7 +73,8 @@ export async function setPaid(
   ids: readonly string[],
   input: { paid: boolean; paidOn?: string; note?: string },
 ): Promise<Result<null>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, MANAGES);
     await incentives().setPaid(ctx, ids, input);
     return null;
   });
@@ -92,7 +90,8 @@ export async function savePlan(
   input: PlanInput,
   version?: number,
 ): Promise<Result<{ id: string; version: number }>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, MANAGES);
     const saved = await incentives().savePlan(ctx, id, input, version);
     await noted(ctx, id ? "updated" : "created", saved, input.name);
     return { id: saved, version: (await incentives().plan(ctx, saved)).version };
@@ -106,7 +105,8 @@ export async function activatePlan(
   name: string,
   overlap: boolean,
 ): Promise<Result<string[]>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, MANAGES);
     const { overlaps } = await incentives().activate(ctx, id, { overlap });
     if (!overlaps.length) await noted(ctx, "activated", id, name);
     return overlaps;
@@ -114,7 +114,8 @@ export async function activatePlan(
 }
 
 export async function endPlan(orgSlug: string, id: string, name: string): Promise<Result<null>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, MANAGES);
     await incentives().endPlan(ctx, id);
     await noted(ctx, "deactivated", id, name);
     return null;
@@ -122,7 +123,8 @@ export async function endPlan(orgSlug: string, id: string, name: string): Promis
 }
 
 export async function removePlan(orgSlug: string, id: string): Promise<Result<null>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, MANAGES);
     const name = await incentives().removePlan(ctx, id);
     await noted(ctx, "deleted", id, name);
     return null;
