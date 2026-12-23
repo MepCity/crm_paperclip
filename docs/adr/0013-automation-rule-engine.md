@@ -65,8 +65,9 @@ the record service. Where the proposal below differs, this section is right.
 - **Rights** (Q6): `manageAutomation`; webhook delivery needs an administrator.
 
 Not built: availability and shifts, the follow-up task of an entry, rules that start when a score
-changes (see scoring rules in the [records README](../../packages/core/src/records/README.md)), functions,
-record creation and conversion as actions.
+changes (see scoring rules in the [records README](../../packages/core/src/records/README.md)),
+record creation and conversion as actions. Functions as actions are described in
+[ADR 0032](0032-functions-and-schedules.md).
 
 ## Context and evidence boundary
 

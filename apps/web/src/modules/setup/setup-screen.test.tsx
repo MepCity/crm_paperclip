@@ -120,6 +120,8 @@ describe("SetupScreen", () => {
       "Templates",
       "Approval Processes",
       "Cadences",
+      "Functions",
+      "Schedules",
       "Translations",
     ]) {
       expect(screen.queryByRole("link", { name })).toBeNull();

@@ -126,7 +126,8 @@
     "assign_owner": "Sahip ata",
     "notification": "Uygulama içi bildirim",
     "email": "E-posta bildirimi",
-    "webhook": "Webhook"
+    "webhook": "Webhook",
+    "function": "İşlev çalıştır"
   },
   "field": "Alan",
   "value": "Değer",
@@ -208,7 +209,10 @@
     "date_empty": "tarih alanı boş",
     "loop_limit": "çok fazla kural birbirini başlattı",
     "interrupted": "çağrı sırasında sunucu durdu; yinelenmedi",
-    "error": "bir hata oluştu"
+    "error": "bir hata oluştu",
+    "function_waiting": "işlev sırasını bekliyor veya çalışıyor",
+    "function_failed": "işlev hata verdi; ayrıntılar işlevin geçmişinde",
+    "function_gone": "işlev artık yok veya iş akışları için değil"
   },
   "problems": "Kuralın şu bölümlerini kontrol edin:",
   "problem": {
@@ -222,7 +226,10 @@
     "deleted_record": "silinmiş bir kayıt için yapılamaz",
     "before_trigger": "daha sonraki bir zaman seçin",
     "assignment_rule": "var olan bir atama kuralı seçin",
-    "email_template": "bu modülün etkin bir e-posta şablonunu seçin"
+    "email_template": "bu modülün etkin bir e-posta şablonunu seçin",
+    "function": "iş akışları için yazılmış bir işlev seçin",
+    "function_arguments": "işlevin bağımsız değişkenleri değişti; değerleri yeniden seçin",
+    "function_admin": "yalnızca yöneticiler bir işlev seçebilir veya değerlerini değiştirebilir"
   },
   "error": "Kural kaydedilemedi. Yeniden deneyin.",
   "conflict": "Bu adda bir kural var ya da bu kuralı bu sırada başkası değiştirdi.",

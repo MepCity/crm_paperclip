@@ -18,6 +18,7 @@ import { activityAutomation } from "@/server/automation/records";
 import { assertUnlockedForRules, getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
+import { getFunctions } from "./functions";
 import { getJourneys } from "./journeys";
 
 /** Records as rules see and change them: no access limits, but the approval lock holds. */
@@ -62,7 +63,14 @@ const shared = globalThis as {
 
 function automation() {
   if (!shared.__crmAutomation) {
-    const engine = new AutomationEngine({ records: ruleRecords, jobQueue });
+    const engine = new AutomationEngine({
+      records: ruleRecords,
+      jobQueue,
+      functions: {
+        find: (orgId, id) => getFunctions().forRules(orgId, id),
+        enqueue: (...run) => getFunctions().enqueue(...run),
+      },
+    });
     shared.__crmAutomation = {
       engine,
       rules: new AutomationRules({

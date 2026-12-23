@@ -4,6 +4,7 @@ import type {
   StoredAssignmentRule,
   StoredWorkflowRule,
 } from "@crm/core/automation/model";
+import type { StoredFunction } from "@crm/core/functions/model";
 import type { FieldDefinition } from "@crm/core/records";
 
 export interface Named {
@@ -23,6 +24,8 @@ export interface EditorChoices {
   emailTemplates: readonly Named[];
   /** Task fields whose choices a new task can take. */
   taskFields: readonly FieldDefinition[];
+  /** Functions written for workflow rules; only administrators, who may choose them, get any. */
+  functions?: readonly Pick<StoredFunction, "id" | "name" | "arguments">[];
 }
 
 /** Failed calls name the problem; `fields` maps a place in the rule to error codes. */
