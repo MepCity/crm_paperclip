@@ -4,9 +4,6 @@ import type { HistoryEventKind, RecordHistoryEvent } from "../history";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
 
-/** ADR 0006 §1: a conversion leaves reused targets with their real field changes only. */
-const NO_RELATION_EVENTS = new Set(["convert"]);
-
 /** Modules whose links already reach their parents' timelines in their own way. */
 const OWN_PARENT_HISTORY = new Set(["Notes", "Attachments"]);
 
@@ -21,7 +18,8 @@ function targetId(value: FieldValue | undefined, module: string): string | null 
  * ADR 0006 §1 link/unlink: a record that comes to point at a parent through a lookup (a contact
  * of an account, a deal of a contact) is "added" on that parent's timeline; one that stops
  * pointing at it, or is deleted, is "removed". Reparenting removes from the old parent and adds
- * to the new one. Activities, notes and attachments keep their own parent events.
+ * to the new one. Activities, notes and attachments keep their own parent events. A conversion adds
+ * the records it creates; reused targets leave their real field changes only (ADR 0006 §1).
  */
 export function lookupRelationHistory(
   before: Map<string, FixtureModuleStore>,
@@ -38,11 +36,11 @@ export function lookupRelationHistory(
     if (event.stream.module !== module || event.stream.recordId !== event.subject.recordId)
       continue;
     if (activityRules[module] || OWN_PARENT_HISTORY.has(module)) continue;
-    if (event.mechanism && NO_RELATION_EVENTS.has(event.mechanism)) continue;
     const bundle = bundles[module];
     if (!bundle || bundle.childModule || bundle.readOnly) continue;
     const old: RecordData | undefined = before.get(module)?.records.get(event.subject.recordId);
     const next: RecordData | undefined = after.get(module)?.records.get(event.subject.recordId);
+    if (event.mechanism === "convert" && old) continue;
     for (const field of bundle.metadata.fields) {
       const target = field.dataType === "lookup" ? field.lookup?.module : undefined;
       if (!target) continue;

@@ -3,6 +3,8 @@ import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
 import { hasUnsavedWork } from "./unsaved-work";
 
 export const CRM_ORG_HEADER = "X-CRM-ORG";
+/** The profile refused a request: what the open page shows as allowed is out of date. */
+export const PERMISSION_DENIED_EVENT = "crm:permission-denied";
 
 export type ApiFetchOptions = {
   method?: string;
@@ -91,6 +93,8 @@ export async function apiFetch(
   const read = options.read ?? ["GET", "HEAD"].includes(method.toUpperCase());
   if (response.status === 401 && read && !options.background && !hasUnsavedWork())
     redirectToSignIn();
+  if (typeof window !== "undefined" && (error as { code?: unknown }).code === "permission_denied")
+    window.dispatchEvent(new Event(PERMISSION_DENIED_EVENT));
   throw error;
 }
 

@@ -48,6 +48,8 @@ export function Workqueue({
   page,
   queue = "tasks",
   period = DEFAULT_WORKQUEUE_PERIOD,
+  showWelcome = false,
+  onWelcomeDismissed,
 }: {
   accessDenied?: boolean;
   orgSlug: string;
@@ -61,6 +63,9 @@ export function Workqueue({
   queue?: QueueId;
   /** The activity period named by the address; it filters the Tasks, Meetings and Calls queues. */
   period?: WorkqueuePeriod;
+  /** True until this user has dismissed the welcome once, in any browser. */
+  showWelcome?: boolean;
+  onWelcomeDismissed?: () => Promise<void>;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
@@ -70,21 +75,13 @@ export function Workqueue({
   const [selected, setSelected] = useState<QueueId>(queue);
   useEffect(() => setSelected(queue), [queue]);
   const selectedQueueRef = useRef<HTMLButtonElement>(null);
-  const [welcome, setWelcome] = useState(false);
+  const [welcome, setWelcome] = useState(showWelcome);
   const [notice, setNotice] = useState<string | null>(null);
   const unavailableDescId = useId();
   const unavailable = (what: string) =>
     setNotice(t("modules.workqueue.unavailableNotice", { what }));
   const [pending, startTransition] = useTransition();
   const welcomeTitleId = useId();
-  const sessionKey = `workqueue-welcome:${orgSlug}:${user.id}`;
-  useEffect(() => {
-    try {
-      setWelcome(sessionStorage.getItem(sessionKey) !== "dismissed");
-    } catch {
-      setWelcome(true);
-    }
-  }, [sessionKey]);
   const definition = queueDefinitions.find((queue) => queue.id === selected) ?? queueDefinitions[0];
   const data = queues.find((queue) => queue.id === selected);
   const valueKeys = {
@@ -542,11 +539,8 @@ export function Workqueue({
           <Button
             autoFocus
             onPress={() => {
-              try {
-                sessionStorage.setItem(sessionKey, "dismissed");
-              } catch {
-                /* Dismissal still works when session storage is unavailable. */
-              }
+              // A failed save only means the welcome is shown once more.
+              void onWelcomeDismissed?.()?.catch(() => {});
               setWelcome(false);
               setTimeout(() => {
                 selectedQueueRef.current?.focus();

@@ -90,6 +90,15 @@
 .calendar-item--locked {
   cursor: not-allowed;
 }
+.calendar-item--unavailable {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-hover) 0 6px,
+    var(--color-border) 6px 8px
+  );
+  border-left-color: var(--color-text-muted);
+  cursor: pointer;
+}
 .calendar-item[data-dragging] {
   opacity: 0.75;
   box-shadow: 0 0 0 2px var(--color-focus-ring);

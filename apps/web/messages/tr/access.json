@@ -63,7 +63,7 @@
     "sections": {
       "userInformation": "Kullanıcı Bilgisi",
       "addressInformation": "Adres Bilgileri",
-      "auditInformation": "Audit Information",
+      "auditInformation": "Denetim Bilgisi",
       "localization": "Lokalizasyon Bilgisi",
       "groups": "Gruplar"
     },
@@ -83,8 +83,8 @@
       "country": "Ülke",
       "createdBy": "Ekleyen",
       "modifiedBy": "Düzenleyen",
-      "invitedBy": "Invited By",
-      "confirmedTime": "Confirmed Time",
+      "invitedBy": "Davet Eden",
+      "confirmedTime": "Onay Zamanı",
       "language": "Dil",
       "countryLocale": "Ülke Yerel Ayarı",
       "dateFormat": "Tarih Biçimi",
@@ -146,6 +146,10 @@
     "noUsers": "Bu role sahip kullanıcı yok."
   },
   "profiles": {
+    "systemDescription": {
+      "administrator": "Tüm modüllere ve ayarlara tam erişim.",
+      "standard": "Yönetim ayrıcalıkları dışındaki tüm izinler."
+    },
     "title": "Profiller",
     "help": "Profil, bir kullanıcının neler yapabileceğini belirleyen izinler kümesidir. Yeni bir profil, mevcut bir profilin daha sonra düzenlediğiniz bir kopyasıdır.",
     "search": "Ara",

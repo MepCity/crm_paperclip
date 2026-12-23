@@ -82,3 +82,37 @@ test("stays closed with nothing due until the footer button asks", async () => {
   view.rerender(<RemindersWindow orgSlug="o" openRequest={1} />);
   expect(await screen.findByText("No reminders are due.")).toBeTruthy();
 });
+
+test("dismisses the ticked reminders together", async () => {
+  const user = userEvent.setup();
+  render(<RemindersWindow orgSlug="o" openRequest={0} />);
+  await user.click(await screen.findByRole("checkbox", { name: "Select Call with Ada" }));
+  await user.click(screen.getByRole("checkbox", { name: "Select Call with Cy" }));
+  await user.click(screen.getByRole("button", { name: "Dismiss selected (2)" }));
+  await waitFor(() => expect(screen.getByTestId("reminders-count").textContent).toBe("1"));
+  expect(screen.getByText("Call with Bo")).toBeTruthy();
+  expect(stored.map((item) => item.id)).toEqual(["b"]);
+});
+
+test("narrows to one module, and select all takes only what is listed", async () => {
+  stored = [
+    reminder("a", "Call with Ada", "2026-12-22T09:00:00.000Z"),
+    {
+      ...reminder("t", "Send the offer", "2026-12-22T08:00:00.000Z"),
+      subject: {
+        recordModule: "Tasks",
+        recordId: "t",
+        title: "Send the offer",
+        startsAt: "2026-12-23",
+      },
+    },
+  ];
+  const user = userEvent.setup();
+  render(<RemindersWindow orgSlug="o" openRequest={0} />);
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Module" }), "Tasks");
+  expect(screen.queryByText("Call with Ada")).toBeNull();
+  await user.click(screen.getByRole("checkbox", { name: "Select all reminders" }));
+  await user.click(screen.getByRole("button", { name: "Dismiss selected (1)" }));
+  expect(await screen.findByText("Call with Ada")).toBeTruthy();
+  expect(stored.map((item) => item.id)).toEqual(["a"]);
+});

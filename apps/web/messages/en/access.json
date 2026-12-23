@@ -146,6 +146,10 @@
     "noUsers": "No users have this role."
   },
   "profiles": {
+    "systemDescription": {
+      "administrator": "Full access to every module and setting.",
+      "standard": "All permissions except administrative privileges."
+    },
     "title": "Profiles",
     "help": "A profile is a set of permissions that decides what a user can do. A new profile is a copy of an existing one that you then edit.",
     "search": "Search",

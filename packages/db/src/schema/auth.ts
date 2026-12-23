@@ -25,6 +25,7 @@ export const users = pgTable(
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text("image"),
     uiLanguage: text("ui_language").notNull().default("en"),
+    workQueueWelcomedAt: timestamp("work_queue_welcomed_at", { withTimezone: true }),
     /** Personal override of the organization's time zone; null follows the organization. */
     timeZone: text("time_zone"),
     /** Personal formats (`packages/core/src/format/personal.ts`); null follows the organization. */

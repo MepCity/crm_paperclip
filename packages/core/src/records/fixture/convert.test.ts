@@ -48,33 +48,46 @@ describe("convertLead", () => {
     expect(converted).toBeDefined();
     const op = converted?.operationId;
     const contact = (await events(service, "Contacts", result.contactId as string)).find(
-      (event) => event.operationId === op,
+      (event) => event.operationId === op && event.subject.module === "Contacts",
     );
     const deal = (await events(service, "Deals", result.dealId as string)).find(
+      (event) => event.operationId === op && event.subject.module === "Deals",
+    );
+    const onAccount = (await events(service, "Accounts", account.id)).filter(
       (event) => event.operationId === op,
     );
-    const reused = (await events(service, "Accounts", account.id)).find(
-      (event) => event.operationId === op,
-    );
+    const reused = onAccount.find((event) => event.subject.recordId === account.id);
     expect(contact?.kind).toBe("record_created");
     expect(deal?.kind).toBe("record_created");
     expect(reused?.kind).toBe("fields_updated");
     expect(reused?.changes.map((change) => change.apiName)).toEqual(["Phone"]);
+    // The account's timeline also lists what the conversion made under it.
+    expect(
+      onAccount
+        .filter((event) => event.kind === "related_record_added")
+        .map((event) => event.subject.recordId)
+        .sort(),
+    ).toEqual([result.contactId, result.dealId].sort());
     expect((await events(service, "Leads", lead.id)).some((e) => e.kind === "record_deleted")).toBe(
       false,
     );
   });
 
-  it("emits nothing for a reused target without real changes", async () => {
+  it("adds only the new contact to a reused target without real changes", async () => {
     const service = make();
     const lead = await service.create("Leads", { Last_Name: "Reuse", Company: "Example" });
     const account = await service.create("Accounts", { Account_Name: "Quiet" });
     const before = (await events(service, "Accounts", account.id)).length;
-    await service.convertLead(lead.id, {
+    const result = await service.convertLead(lead.id, {
       account: { reuseId: account.id },
       contact: { create: { Last_Name: "Reuse" } },
     });
-    expect((await events(service, "Accounts", account.id)).length).toBe(before);
+    const after = await events(service, "Accounts", account.id);
+    expect(after.length).toBe(before + 1);
+    expect(after[0]).toMatchObject({
+      kind: "related_record_added",
+      subject: { module: "Contacts", recordId: result.contactId },
+    });
   });
 
   it("rolls back every write and history event on failure", async () => {

@@ -72,6 +72,8 @@
     "emptyMessageBody": "Mesaj gövdesi boş olamaz.",
     "contactNoEmail": "Kişinin e-posta adresi yok.",
     "invalidRecipient": "Geçersiz alıcı.",
+    "unavailableRange": "Bitiş, başlangıçtan sonra olmalı.",
+    "unavailableComments": "Açıklama en fazla 2000 karakter olabilir.",
     "recentItemRequired": "Modülü ve kaydı belirtin.",
     "listedTax": "Listelenen bir vergi seçin.",
     "groupContainsItself": "Bir grup kendisini içeremez.",

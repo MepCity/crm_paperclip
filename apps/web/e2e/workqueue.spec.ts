@@ -243,7 +243,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await tasksBtn.click();
   await expect(page.getByRole("region", { name: "Tasks queue" })).toBeVisible();
 
-  // Session reload keeps welcome modal dismissed
+  // The dismissal is saved for the user, so a reload keeps the welcome away
   await page.reload();
   const queueTable = page.getByRole("table");
   await expect(queueTable).toBeVisible();

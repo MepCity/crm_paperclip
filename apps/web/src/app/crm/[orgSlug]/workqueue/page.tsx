@@ -6,6 +6,8 @@ import { requireOrgContext, requireUser } from "@/lib/session";
 import { parseWorkqueuePeriod } from "@/modules/workqueue/periods";
 import { isQueueId, loadWorkqueue, type QueueData } from "@/modules/workqueue/queues";
 import { Workqueue } from "@/modules/workqueue/workqueue";
+import { hasSeenWorkQueueWelcome } from "@/server/personal-settings/work-queue";
+import { dismissWorkQueueWelcome } from "./actions";
 
 export const generateMetadata = titleMetadata("shell.workqueue");
 
@@ -32,6 +34,7 @@ export default async function WorkqueuePage({
   const { counts, opened } = await loadWorkqueue(service, history, selected, page, now, options);
   const queues: QueueData[] = opened ? [opened] : [];
   const accessDenied = opened === null;
+  const showWelcome = !(await hasSeenWorkQueueWelcome(user.id));
   const t = await getUiTranslations();
   return (
     <>
@@ -49,6 +52,8 @@ export default async function WorkqueuePage({
         page={page}
         period={period}
         queue={selected}
+        showWelcome={showWelcome}
+        onWelcomeDismissed={dismissWorkQueueWelcome}
       />
     </>
   );

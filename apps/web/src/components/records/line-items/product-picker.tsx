@@ -1,11 +1,20 @@
 "use client";
 
+import type { ModuleMetadata, ModuleRecordReference, RecordData } from "@crm/core/records";
 import type { ProductForLine } from "@crm/core/records/line-items";
 import { sameText } from "@crm/core/text";
 import { useEffect, useId, useRef, useState } from "react";
+import { QuickCreateDialog } from "@/components/records/form/quick-create-dialog";
+import {
+  SelectRecordDialog,
+  type SelectRecordDialogProps,
+} from "@/components/records/form/select-record-dialog";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useModulePermission } from "@/lib/access";
 import { readDefaultViewId } from "@/lib/api/client/default-view";
+import { useUserNames } from "@/lib/api/client/hooks";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 
 interface ProductHit extends ProductForLine {
@@ -20,7 +29,26 @@ export interface ProductPickerProps {
   onPick: (product: ProductForLine) => void;
 }
 
-/** Lookup of active products (ADR 0016 §6): type to search, pick from the list. */
+/** Only a picker with a record service opens it, so the member names can be asked for. */
+function ProductWindow(
+  props: Pick<SelectRecordDialogProps & { selection?: "single" }, "selectedId" | "onCancel"> & {
+    onDone: (reference: ModuleRecordReference) => void;
+  },
+) {
+  const ownerNames = useUserNames();
+  return (
+    <SelectRecordDialog
+      {...props}
+      module="Products"
+      chrome="observed"
+      ownerNames={ownerNames}
+      nameField="Product_Name"
+      baseFilters={{ field: "Product_Active", comparator: "equal", value: true }}
+    />
+  );
+}
+
+/** Lookup of active products (ADR 0016 §6): type to search, or pick in the product window. */
 export function ProductPicker({ value, label, disabled, invalid, onPick }: ProductPickerProps) {
   const t = useUiTranslations();
   const service = useOptionalClientRecordService();
@@ -33,6 +61,14 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
   /** Typed text that named no product; it stays visible so the row does not look untouched. */
   const [unmatched, setUnmatched] = useState("");
   const viewId = useRef<string | null>(null);
+  const mayCreate = useModulePermission("Products", "create");
+  const adapter = useMetadataDisplayAdapter();
+  const singular = adapter.getModuleSingular("Products", "Product");
+  /** The product window, or the few fields of a new product. */
+  const [dialog, setDialog] = useState<"choose" | ModuleMetadata | null>(null);
+  /** Leaving the entry for a window is not leaving the line. */
+  const leaving = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open || !service) return;
@@ -71,7 +107,28 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
     setOpen(false);
     onPick(hit);
   };
+  const openDialog = (next: "choose" | ModuleMetadata) => {
+    leaving.current = true;
+    input.current?.blur();
+    leaving.current = false;
+    setOpen(false);
+    setUnmatched("");
+    setDialog(next);
+  };
+  const newProduct = async () => {
+    const metadata = await service?.getModule("Products").catch(() => null);
+    if (metadata) openDialog(metadata);
+  };
+  /** A window gives back a name and an id; the line needs the product's price and taxes too. */
+  const pickById = async (id: string) => {
+    const record = await service?.get("Products", id).catch(() => null);
+    setDialog(null);
+    if (record) pickRecord(record);
+  };
+  const pickRecord = (record: RecordData) =>
+    pick({ id: record.id, ...record.fields } as unknown as ProductHit);
   const leave = () => {
+    if (leaving.current) return;
     const typed = text.trim();
     const exact = hits.filter((hit) => hit.Product_Name && sameText(hit.Product_Name, typed));
     if (typed && !loading && exact.length === 1 && exact[0]) pick(exact[0]);
@@ -84,6 +141,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
     <div className="line-items__product">
       <div className="line-items__product-box">
         <input
+          ref={input}
           type="text"
           className="line-items__input"
           aria-label={label}
@@ -120,7 +178,16 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
             }
           }}
         />
-        <Icons.recordLookup module="Products" className="line-items__product-icon" aria-hidden />
+        <button
+          type="button"
+          className="line-items__product-icon"
+          aria-label={t("recordUi.picker.choose", { module: singular })}
+          disabled={disabled || !service}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => openDialog("choose")}
+        >
+          <Icons.recordLookup module="Products" aria-hidden />
+        </button>
       </div>
       {open && (
         <div id={listId} className="line-items__menu">
@@ -149,8 +216,38 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
               </div>
             ))
           )}
+          {mayCreate && service ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              className="line-items__menu-item line-items__menu-new"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => void newProduct()}
+            >
+              {t("recordUi.picker.newRecord", { module: singular })}
+            </button>
+          ) : null}
         </div>
       )}
+      {dialog === "choose" ? (
+        <ProductWindow
+          selectedId={value?.id}
+          onCancel={() => setDialog(null)}
+          onDone={(reference) => void pickById(reference.id)}
+        />
+      ) : dialog ? (
+        <QuickCreateDialog
+          module="Products"
+          metadata={dialog}
+          nameField="Product_Name"
+          initialName={text}
+          onCancel={() => setDialog(null)}
+          onCreated={(record) => {
+            setDialog(null);
+            pickRecord(record);
+          }}
+        />
+      ) : null}
       {unmatched && !open && !value ? (
         <p role="alert" className="line-items__menu-note">
           {t("records.lineItems.noMatchingProduct", { name: unmatched })}
