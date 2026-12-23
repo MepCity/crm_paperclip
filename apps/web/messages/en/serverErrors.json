@@ -165,6 +165,18 @@
     "holidayDate": "Enter a valid date.",
     "holidayTaken": "This day is already a holiday.",
     "holidayLimit": "At most {max} holidays can be kept.",
-    "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment."
+    "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment.",
+    "blueprintNotFound": "Blueprint not found.",
+    "blueprintChanged": "Somebody else changed this blueprint. Open it again.",
+    "blueprintName": "The module already has a blueprint with this name.",
+    "blueprintLimit": "A module can have {count} blueprints at most.",
+    "blueprintUnpublished": "Publish the blueprint before you switch it on.",
+    "blueprintOff": "Switch the blueprint on before you include records.",
+    "blueprintFieldGone": "The field of this blueprint cannot be used.",
+    "blueprintMoved": "The record has moved on in the meantime. Look at its present state and try again.",
+    "blueprintCriteria": "The record does not meet the conditions of this transition.",
+    "blueprintAttachment": "Attach at least one file.",
+    "blueprintChecklist": "Tick every entry of the checklist.",
+    "recordInBlueprint": "This field is changed only through the blueprint \"{name}\" the record is in."
   }
 }

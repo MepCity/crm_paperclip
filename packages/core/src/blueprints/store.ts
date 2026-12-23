@@ -45,7 +45,7 @@ export function appendBlueprintEvents(
       sequence,
       operationId,
       ordinal,
-      source: "manual",
+      source: "blueprint",
       mechanism: "blueprint",
       changes: [],
       payload,

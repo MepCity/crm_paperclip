@@ -1817,6 +1817,7 @@ export function createFixtureRecordService(
             subject: ref,
             kind: "blueprint_action",
             ...commit,
+            source: "blueprint",
             operationId,
             ordinal: events.length,
             mechanism: "blueprint",

@@ -272,3 +272,27 @@ it("formats stored numbers and dates in change lines the way the record page doe
   expect(text).toContain("currency changed from — to TRY\u00a01,234,567.00");
   expect(text).not.toContain("2026-10-30");
 });
+
+it("names the steps of a blueprint and filters by them", async () => {
+  const { list, renderHistory } = setup();
+  list.mockResolvedValue(
+    page([
+      event("step", {
+        kind: "blueprint_action",
+        source: "blueprint",
+        changes: [],
+        payload: {
+          action: "transition",
+          blueprint: "Follow up",
+          transition: "Call",
+          fromLabel: "New",
+          toLabel: "Contacted",
+          checklist: ["Before the call: Read the notes"],
+        },
+      }),
+    ]),
+  );
+  renderHistory();
+  expect(await screen.findByText("Call: New → Contacted (Follow up)")).toBeTruthy();
+  expect(screen.getByText("✓ Before the call: Read the notes")).toBeTruthy();
+});

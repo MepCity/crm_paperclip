@@ -9,7 +9,8 @@ export type HistorySource =
   | "journey"
   | "recurrence"
   | "portal"
-  | "automation";
+  | "automation"
+  | "blueprint";
 export type HistoryEventKind =
   | "record_created"
   | "fields_updated"

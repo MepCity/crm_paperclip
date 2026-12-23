@@ -401,7 +401,14 @@
     "attachmentAdded": "Attachment added",
     "attachmentAddedNamed": "Attachment added: {name}",
     "attachmentDeleted": "Attachment deleted",
-    "attachmentDeletedNamed": "Attachment deleted: {name}"
+    "attachmentDeletedNamed": "Attachment deleted: {name}",
+    "blueprint": {
+      "entered": "Entered the blueprint {blueprint} at {to}",
+      "transition": "{transition}: {from} → {to} ({blueprint})",
+      "moved": "Moved in the blueprint {blueprint}: {from} → {to}",
+      "completed": "Completed the blueprint {blueprint} at {to}",
+      "left": "Left the blueprint {blueprint}"
+    }
   },
   "cards": {
     "webformUsageFailed": "Failed to load webform usage.",
