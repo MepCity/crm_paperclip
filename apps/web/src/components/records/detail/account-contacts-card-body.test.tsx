@@ -1,5 +1,5 @@
 import type { RecordData } from "@crm/core/records";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import { AccountContactsCardBody } from "./account-contacts-card-body";
@@ -9,6 +9,9 @@ const hookState = vi.hoisted(() => ({
   module: { data: { fields: [] }, isLoading: false, isError: false },
   views: { data: [{ id: "contacts-default", isDefault: true }], isLoading: false, isError: false },
 }));
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 vi.mock("@/lib/api/client/hooks", () => ({
   useModule: () => hookState.module,
@@ -58,5 +61,34 @@ describe("AccountContactsCardBody", () => {
 
     expect(screen.getByText("No records found")).toBeTruthy();
     expect(screen.queryByText("Unable to load records.")).toBeNull();
+  });
+
+  it("logs a call for the contact from the phone's Call control", () => {
+    hookState.module = {
+      data: {
+        fields: [
+          { apiName: "Full_Name", label: "Full Name", dataType: "text" },
+          { apiName: "Phone", label: "Phone", dataType: "phone" },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    } as never;
+    hookState.list = {
+      data: { records: [{ id: "contact-1", fields: { Full_Name: "Ada", Phone: "555 0100" } }] },
+      isLoading: false,
+      isError: false,
+    };
+    render(
+      <AccountContactsCardBody
+        accountRecord={accountRecord}
+        orgSlug="acme"
+        contactRecordPath={(id) => `/acme/Contacts/${id}`}
+      />,
+    );
+    const call = screen.getByRole("button", { name: "Call" });
+    expect(call.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(call);
+    expect(push).toHaveBeenCalledWith("/crm/acme/tab/Calls/create");
   });
 });

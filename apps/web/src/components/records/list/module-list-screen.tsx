@@ -166,7 +166,8 @@ export interface ModuleListScreenConfig {
   paths: ModuleListPaths;
   zeroState?: ModuleZeroStateConfig;
   pinnedViews?: readonly string[];
-  phoneLaterModule?: ModuleKey;
+  /** Rows offer Call next to a phone number; it opens the Log a Call form. */
+  phoneCall?: boolean;
   linkWebsite?: boolean;
   /** ISO 4217 code for currency cells of the table; plain number when omitted. */
   cellCurrencyCode?: string;
@@ -1319,7 +1320,7 @@ function ModuleListScreenLoaded({
               laterInventory={Boolean(config.inventory)}
               badgeColumn={config.badgeColumn}
               activitySummaries={config.activityRibbon ? listPage.activitySummaries : undefined}
-              phoneLaterModule={config.phoneLaterModule}
+              phoneCallModule={config.phoneCall ? config.module : undefined}
               linkWebsite={config.linkWebsite}
               numericDates={config.listVariant === "activities"}
               rowTools={config.rowTools}

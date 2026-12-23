@@ -312,11 +312,18 @@ export function validateLineItems(
       },
     );
   } catch (error) {
-    const fieldErrors = (error as { fieldErrors?: Record<string, string[]> }).fieldErrors;
+    const { fieldErrors, fieldErrorTexts } = error as {
+      fieldErrors?: Record<string, string[]>;
+      fieldErrorTexts?: Record<string, ({ key: string; values?: MessageValues } | null)[]>;
+    };
     if (fieldErrors) {
-      for (const [key, messages] of Object.entries(fieldErrors))
-        errors[key.replace(/^[A-Za-z_]+(?=\[)/, "") || (key.includes("[") ? "" : key)] =
-          messages[0] ?? t("recordUi.lineItems.invalidValue");
+      for (const [key, messages] of Object.entries(fieldErrors)) {
+        // A keyed message is shown in the interface language.
+        const keyed = fieldErrorTexts?.[key]?.[0];
+        errors[key.replace(/^[A-Za-z_]+(?=\[)/, "") || (key.includes("[") ? "" : key)] = keyed
+          ? t(`serverErrors.messages.${keyed.key}` as MessageKey, keyed.values)
+          : (messages[0] ?? t("recordUi.lineItems.invalidValue"));
+      }
     }
   }
   return errors;

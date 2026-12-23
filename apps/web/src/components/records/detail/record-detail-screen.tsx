@@ -90,6 +90,11 @@ import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary"
 import { InlineEditProvider } from "./inline-edit-context";
 import { ACTIVITY_PARENT_MODULES, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
+import {
+  applyRelatedListLayout,
+  OrganizeRelatedListsDialog,
+  useRelatedListLayout,
+} from "./related-list-layout";
 import { RecordTimelineHistory } from "./timeline/record-timeline-history";
 import { useRememberRecord } from "./use-remember-record";
 import { useUsedLists } from "./use-used-lists";
@@ -293,11 +298,17 @@ export function RecordDetailScreen({
     });
   }, [adapter, linkCounts, permissions, rawRelatedLists, usedKey]);
   const hasRelatedLists = relatedLists.length > 0;
+  const [listLayout, setListLayout] = useRelatedListLayout(moduleApiName);
+  const [organizeOpen, setOrganizeOpen] = useState(false);
+  const shownRelatedLists = useMemo(
+    () => applyRelatedListLayout(relatedLists, listLayout),
+    [relatedLists, listLayout],
+  );
   const relatedEntries = useMemo(() => {
     const selfModuleKey = resolveModuleLaterKey(moduleApiName);
     const railLaterModule = (key?: (typeof relatedLists)[number]["moduleKey"]) =>
       key === selfModuleKey ? undefined : resolveLaterModule(key);
-    return relatedLists.map((item) => ({
+    return shownRelatedLists.map((item) => ({
       id: item.id,
       label: item.title,
       targetId: item.targetId,
@@ -314,7 +325,7 @@ export function RecordDetailScreen({
           }
         : undefined,
     }));
-  }, [moduleApiName, relatedLists]);
+  }, [moduleApiName, shownRelatedLists]);
 
   const singularLabel = adaptedModule?.singularLabel ?? definition.singularLabel;
   const isStandardDeleteTitle =
@@ -554,9 +565,10 @@ export function RecordDetailScreen({
               railLayout={railVisible ? "shown" : "hidden"}
               activity={activityLayout}
             />
-            {relatedLists.length > 0 ? (
+            {hasRelatedLists ? (
               <RelatedCardsContainer
-                relatedLists={relatedLists}
+                relatedLists={shownRelatedLists}
+                onAddRelatedList={() => setOrganizeOpen(true)}
                 context={{
                   orgSlug,
                   record,
@@ -617,7 +629,7 @@ export function RecordDetailScreen({
         (railChrome?.organizeAriaLabel && recordLabel(railChrome.organizeAriaLabel)) ||
         t("records.chrome.organizeDetails", { module: t("metadata.modules.Contacts.singular") })
       }
-      laterModule="M11"
+      onPress={() => setOrganizeOpen(true)}
       className="size-6 text-text-muted hover:text-text"
     >
       <Icons.list aria-hidden className="size-4" />
@@ -626,14 +638,13 @@ export function RecordDetailScreen({
 
   const relatedRailFooter = hasRelatedLists ? (
     <div className="pt-2 border-t border-border mt-2 flex flex-col gap-1">
-      <Link
-        href="#add-related-list"
-        variant="body"
-        laterModule="M11"
-        className="flex items-center h-(--size-menu-item-height) px-(--size-record-rail-text-inset) text-md font-normal text-primary hover:underline"
+      <button
+        type="button"
+        onClick={() => setOrganizeOpen(true)}
+        className="flex items-center h-(--size-menu-item-height) px-(--size-record-rail-text-inset) text-md font-normal text-primary hover:underline text-start"
       >
         {t("records.detail.addRelatedList")}
-      </Link>
+      </button>
       {detailSlots?.relatedRailAfterFooter}
       {railChrome?.linksGroup ? (
         <>
@@ -723,6 +734,15 @@ export function RecordDetailScreen({
           busy={deleteRecords.isPending}
           errorMessage={deleteError}
           onConfirm={() => confirmDelete()}
+        />
+      ) : null}
+      {hasRelatedLists ? (
+        <OrganizeRelatedListsDialog
+          isOpen={organizeOpen}
+          lists={relatedLists.map((item) => ({ id: item.id, label: item.title }))}
+          layout={listLayout}
+          onSave={setListLayout}
+          onClose={() => setOrganizeOpen(false)}
         />
       ) : null}
       {enrollCadenceOpen && ["Leads", "Contacts", "Accounts", "Deals"].includes(moduleApiName) ? (

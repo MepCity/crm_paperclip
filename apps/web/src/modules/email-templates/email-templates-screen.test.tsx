@@ -50,6 +50,10 @@ describe("EmailTemplatesScreen", () => {
     expect(screen.getByRole("tab", { name: "Inventory" }).getAttribute("data-later-module")).toBe(
       "P2",
     );
+    for (const name of ["Inventory", "Mail Merge"])
+      expect(screen.getByRole("tab", { name }).getAttribute("title")).toBe(
+        "Not available in this CRM yet.",
+      );
     for (const name of ["Template Name", "Modified By", "Last Used", "Stats"])
       expect(screen.getByRole("columnheader", { name })).toBeTruthy();
   });

@@ -83,7 +83,12 @@
     "deleteTitle": "{module} Sil",
     "deleteMessage": "Bu {module} kaydını silmek istediğinizden emin misiniz?",
     "deleteFailed": "Silme işlemi başarısız oldu.",
-    "addRelatedList": "İlgili Liste Ekle"
+    "addRelatedList": "İlgili Liste Ekle",
+    "organizeTitle": "İlgili Listeleri Düzenle",
+    "organizeHint": "Bu modülün kayıtlarında hangi ilgili listeleri hangi sırada göreceğinizi seçin. Bu değişikliği yalnız siz görürsünüz.",
+    "moveUp": "{name} yukarı taşı",
+    "moveDown": "{name} aşağı taşı",
+    "restoreDefault": "Varsayılana dön"
   },
   "form": {
     "createTitle": "{module} Oluştur",
@@ -715,7 +720,15 @@
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",
     "undoFailed": "İçe aktarma geri alınamadı.",
-    "detailsCounts": "Sayılar"
+    "detailsCounts": "Sayılar",
+    "createFieldsTitle": "Yeni Alanlar Oluştur",
+    "createFieldsHint": "Seçilen her sütun bu modülde yeni bir tek satır alanı olur ve ona eşlenir. Yöneticiler alanları daha sonra Modüller ve Alanlar'da değiştirebilir veya yerleştirebilir.",
+    "createFieldsNone": "Bütün sütunlar zaten eşlendi.",
+    "createFieldFor": "{column} için alan oluştur",
+    "createFieldsSubmit": "Oluştur",
+    "createFieldsFailed": "Alanlar oluşturulamadı: {reason}",
+    "createFieldsDone": "{count, plural, one {# alan oluşturuldu ve eşlendi.} other {# alan oluşturuldu ve eşlendi.}}",
+    "createFieldsNotAllowed": "Alanları yalnız modülleri özelleştirebilen kullanıcılar oluşturabilir."
   },
   "reminder": {
     "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",

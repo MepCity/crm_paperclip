@@ -50,6 +50,8 @@ describe("record port type boundary", () => {
       "isJsonArray",
       "isJsonObject",
       "isSystemFieldId",
+      "isValidPhone",
+      "isValidWebsite",
       "joinedPattern",
       "listOrganisationTaxes",
       "lookupTargetModules",

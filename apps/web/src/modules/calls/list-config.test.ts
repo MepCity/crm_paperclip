@@ -14,7 +14,7 @@ test("defines Calls identity labels and routes using the Subject link column", (
   expect(callsListPageConfig.pinnedViews).toEqual(["All Calls"]);
   expect(callsListPageConfig.viewMenuSearch).toBe(true);
   expect(callsListPageConfig.badgeColumn).toBe(false);
-  expect(callsListPageConfig.phoneLaterModule).toBeUndefined();
+  expect(callsListPageConfig.phoneCall).toBeUndefined();
   expect(callsListPageConfig.paths.create("sample-org", "Calls")).toContain("/tab/Calls/create");
   expect(CALLS_SORT_FIELD_LABELS).toContain("Subject");
   expect(CALLS_SORT_FIELD_LABELS).toContain("Call Type");

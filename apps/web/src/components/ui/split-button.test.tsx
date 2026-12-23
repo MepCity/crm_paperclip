@@ -63,7 +63,7 @@ test("SplitButton supports laterModule on primary half while More half works", a
   const primaryBtn = screen.getByRole("button", { name: "Create Record" });
   expect(primaryBtn.getAttribute("aria-disabled")).toBe("true");
   expect(primaryBtn.getAttribute("data-later-module")).toBe("M3");
-  expect(primaryBtn.hasAttribute("title")).toBe(false);
+  expect(primaryBtn.getAttribute("title")).toBe("Not available in this CRM yet.");
   expect(primaryBtn.hasAttribute("data-disabled")).toBe(false);
 
   await user.click(primaryBtn);
@@ -100,7 +100,7 @@ test("SplitButton supports laterModule on More half while primary half works", a
 
   expect(moreBtn.getAttribute("aria-disabled")).toBe("true");
   expect(moreBtn.getAttribute("data-later-module")).toBe("M4");
-  expect(moreBtn.hasAttribute("title")).toBe(false);
+  expect(moreBtn.getAttribute("title")).toBe("Not available in this CRM yet.");
   expect(moreBtn.hasAttribute("data-disabled")).toBe(false);
 
   await user.click(primaryBtn);

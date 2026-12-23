@@ -7,11 +7,13 @@ import { useMemo } from "react";
 import { PageTitle } from "@/components/shell/page-title";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useAdminPermission } from "@/lib/access";
 import { useExportHistory, useImportHistory, useTransferClient } from "@/lib/api/client/hooks";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { importHistoryPath, moduleImportPath, moduleListDefaultPath } from "@/lib/crm-paths";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { createImportFields } from "@/modules/settings-modules/import-fields";
 import { ExportHistory } from "./history/export-history";
 import { ImportHistory } from "./history/import-history";
 import { ImportWizard } from "./import/import-wizard";
@@ -40,8 +42,18 @@ export function ImportWizardScreen({ module }: { module: TransferModule }) {
   const router = useRouter();
   const client = useTransferClient();
   const queryClient = useQueryClient();
+  const mayCustomize = useAdminPermission("moduleCustomization");
   const wizardClient = useMemo<ImportWizardClient>(
     () => ({
+      ...(mayCustomize
+        ? {
+            createFields: async (labels: string[]) => {
+              const created = await createImportFields(orgSlug, module, labels);
+              await queryClient.invalidateQueries({ queryKey: apiKeys.root(orgSlug) });
+              return created;
+            },
+          }
+        : {}),
       sampleCsvUrl: client.sampleCsvUrl(module),
       preview: (file, charset, delimiter) =>
         client.previewImport(module, { file, charset, ...(delimiter ? { delimiter } : {}) }),
@@ -52,7 +64,7 @@ export function ImportWizardScreen({ module }: { module: TransferModule }) {
         return job;
       },
     }),
-    [client, module, orgSlug, queryClient],
+    [client, mayCustomize, module, orgSlug, queryClient],
   );
   const listPath = moduleListPath(orgSlug, module);
   return (

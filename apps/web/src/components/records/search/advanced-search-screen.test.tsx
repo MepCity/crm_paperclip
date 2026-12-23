@@ -429,12 +429,12 @@ describe("AdvancedSearchScreen", () => {
       expect(screen.getByRole("region", { name: "Leads search results" })).toBeTruthy();
     });
 
-    // Check phone call buttons have laterModule="M5"
+    // A lead's phone logs a call, so its Call control is live.
     const callButtons = screen.getAllByRole("button", { name: "Call" });
     expect(callButtons.length).toBeGreaterThan(0);
     const firstCallBtn = callButtons[0];
     expect(firstCallBtn).toBeDefined();
-    expect(firstCallBtn?.getAttribute("data-later-module")).toBe("M5");
+    expect(firstCallBtn?.getAttribute("data-later-module")).toBeNull();
 
     // Check Notes card controls
     const prevNotesBtn = screen.getByRole("button", { name: "Previous Notes page" });

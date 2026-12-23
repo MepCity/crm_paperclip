@@ -1,6 +1,12 @@
 import { isUnfinishedAlarm, parseAlarm, repeatRule } from "@crm/core/activity-automation/values";
 import { isRecordInstant } from "@crm/core/format";
-import { coordinateRange, type FieldDefinition, type FieldValue } from "@crm/core/records";
+import {
+  coordinateRange,
+  type FieldDefinition,
+  type FieldValue,
+  isValidPhone,
+  isValidWebsite,
+} from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { normalizeFormValue, textValue } from "./form-model";
 
@@ -75,6 +81,12 @@ function validateField(
   if (field.dataType === "email") {
     const text = textValue(value);
     if (text && !isEmailFormatValid(text)) return texts.format(label);
+  }
+
+  if (field.dataType === "phone" || field.dataType === "website") {
+    const text = textValue(value);
+    if (text && !(field.dataType === "phone" ? isValidPhone(text) : isValidWebsite(text)))
+      return texts.format(label);
   }
 
   // The form input keeps the typed shape, so a day that never happened (`2026-02-30`) reaches the

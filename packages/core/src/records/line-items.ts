@@ -163,6 +163,15 @@ export function computeLineItemTotals(
   const adjustmentInput = header.Adjustment ?? 0;
   if (!finite(adjustmentInput)) fail("Adjustment", "Enter a number.");
   const adjustment = round(finite(adjustmentInput) ? adjustmentInput : 0);
+  // A document never totals below zero; only the adjustment can take it there.
+  if (round(subTotal - headerDiscount + headerTax + adjustment) < 0 && !errors.Adjustment)
+    fail(
+      "Adjustment",
+      errorText(
+        "grandTotalNegative",
+        "The grand total cannot be below zero. Lower the negative adjustment.",
+      ),
+    );
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return {
     lines,

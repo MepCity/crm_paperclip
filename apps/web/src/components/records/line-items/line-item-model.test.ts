@@ -1,5 +1,6 @@
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import { describe, expect, it } from "vitest";
+import { translator } from "@/i18n/catalogs";
 import {
   EMPTY_HEADER,
   emptyRow,
@@ -105,6 +106,19 @@ describe("line item model", () => {
         validateLineItems([row({})], { ...EMPTY_HEADER, adjustment: text }, DOTTED).Adjustment,
       ).toBeTruthy();
     }
+  });
+
+  it("refuses a grand total below zero on the adjustment, in the interface language", () => {
+    const header = { ...EMPTY_HEADER, adjustment: "-99999" };
+    expect(validateLineItems([row({})], header, DOTTED).Adjustment).toBe(
+      "The grand total cannot be below zero. Lower the negative adjustment.",
+    );
+    expect(validateLineItems([row({})], header, DOTTED, translator("tr")).Adjustment).toBe(
+      "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın.",
+    );
+    expect(validateLineItems([row({})], { ...EMPTY_HEADER, adjustment: "-200" }, DOTTED)).toEqual(
+      {},
+    );
   });
 
   it("shows a stored value so that reading it back gives the same number", () => {

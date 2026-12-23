@@ -130,6 +130,7 @@
     "signatureLimit": "En fazla {max} imza tutabilirsiniz.",
     "holidayDate": "Geçerli bir tarih girin.",
     "holidayTaken": "Bu gün zaten tatil.",
-    "holidayLimit": "En fazla {max} tatil tutulabilir."
+    "holidayLimit": "En fazla {max} tatil tutulabilir.",
+    "grandTotalNegative": "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın."
   }
 }

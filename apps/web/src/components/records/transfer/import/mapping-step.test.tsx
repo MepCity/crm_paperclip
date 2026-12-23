@@ -171,3 +171,45 @@ test("Create New Fields is unavailable and marked for M11", () => {
   expect(button.getAttribute("aria-disabled")).toBe("true");
   expect(button.getAttribute("data-later-module")).toBe("M11");
 });
+
+test("Create New Fields makes fields for the chosen unmapped columns and maps them", async () => {
+  const user = userEvent.setup();
+  const onCreateFields = vi.fn(async (columns: { column: number; header: string }[]) =>
+    columns.map(({ column, header }) => ({ column, apiName: `${header}_New`, label: header })),
+  );
+  function WithCreated() {
+    const [extra, setExtra] = useState<typeof fields>([]);
+    return (
+      <Harness
+        mapping={[
+          { column: 0, field: "Last_Name" },
+          { column: 1, field: "Email" },
+          { column: 2, field: null },
+          { column: 3, field: null },
+        ]}
+        fields={[...fields, ...extra]}
+        onCreateFields={async (columns) => {
+          const made = await onCreateFields(columns);
+          setExtra(made.map(({ apiName, label }) => ({ apiName, label, required: false })));
+          return made;
+        }}
+      />
+    );
+  }
+  render(<WithCreated />);
+  await user.click(screen.getByRole("button", { name: "Create New Fields" }));
+  const dialog = await screen.findByTestId("create-import-fields");
+  await user.click(within(dialog).getByRole("checkbox", { name: "Create a field for Last_Name" }));
+  await user.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect(onCreateFields).toHaveBeenCalledWith([{ column: 2, header: "Unknown" }]);
+  expect(await screen.findByRole("tab", { name: "Mapped (3)" })).toBeTruthy();
+});
+
+test("Create New Fields says why it is unavailable without the right to customize", () => {
+  render(<Harness />);
+  const button = screen.getByRole("button", { name: "Create New Fields" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(button.getAttribute("title")).toBe(
+    "Only users who may customize modules can create fields.",
+  );
+});

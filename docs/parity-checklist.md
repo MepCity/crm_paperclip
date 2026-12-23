@@ -39,6 +39,14 @@ the module's research found, assigned to the module that delivers it.
   with the shared `laterModule` state of the UI primitives. Leaving such a
   control out is a defect; its missing function is not, and is reported as
   a known gap at the module gate.
+- **Amended 2026-12-23 (task P28):** a control that looks usable must do
+  something. Where the function is small and the data exists it is built
+  (Call logs a call, Organize and Add Related List arrange related lists per
+  user, Create New Fields on import, footer Help and Accessibility). Every
+  remaining `laterModule` control now says why it is unavailable: a hover
+  tooltip (`title`) and `aria-description` with "Not available in this CRM
+  yet." or a more precise reason, and a not-allowed pointer. It still does
+  nothing when clicked.
 - **Open research** marks a behaviour the specs record as unobserved. Under
   the read-only rule it can only come from the reference CRM's public
   documentation. A row with open research is built to the spec as far as the

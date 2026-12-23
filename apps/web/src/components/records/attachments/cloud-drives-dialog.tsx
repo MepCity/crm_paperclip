@@ -201,7 +201,9 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
                     <button
                       type="button"
                       aria-disabled="true"
-                      className="font-semibold text-primary underline underline-offset-2 hover:opacity-80"
+                      title={t("recordUi.attachments.providerPagesUnavailable")}
+                      aria-description={t("recordUi.attachments.providerPagesUnavailable")}
+                      className="cursor-not-allowed font-semibold text-primary underline underline-offset-2"
                     >
                       {t("recordUi.attachments.termsOfUse")}
                     </button>
@@ -210,7 +212,9 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
                     <button
                       type="button"
                       aria-disabled="true"
-                      className="font-semibold text-primary underline underline-offset-2 hover:opacity-80"
+                      title={t("recordUi.attachments.providerPagesUnavailable")}
+                      aria-description={t("recordUi.attachments.providerPagesUnavailable")}
+                      className="cursor-not-allowed font-semibold text-primary underline underline-offset-2"
                     >
                       {t("recordUi.attachments.privacyPolicy")}
                     </button>

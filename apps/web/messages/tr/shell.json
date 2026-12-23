@@ -130,5 +130,22 @@
     "dismissNamed": "Sonlandır: {title}",
     "empty": "Zamanı gelen anımsatıcı yok.",
     "dismissFailed": "Anımsatıcı sonlandırılamadı. Yeniden deneyin."
-  }
+  },
+  "accessibilityTitle": "Erişilebilirlik",
+  "accessibilityHint": "Bu seçimler bu kuruluşta, her sayfada yalnız sizin için geçerlidir.",
+  "textSize": "Yazı boyutu",
+  "textSizeNormal": "Normal",
+  "textSizeLarge": "Büyük",
+  "textSizeLarger": "Daha büyük",
+  "contrast": "Karşıtlık",
+  "contrastStandard": "Standart",
+  "contrastHigh": "Yüksek karşıtlık",
+  "helpTitle": "Yardım",
+  "helpKeyboard": "Klavye kullanımı",
+  "helpKeyTab": "Sonraki denetime geçer; Shift+Tab geri gider.",
+  "helpKeyEnter": "Bağlantıyı açar ya da düğmeye basar; Boşluk da düğmeye basar veya kutuyu işaretler.",
+  "helpKeyArrows": "Menü, liste veya sekme satırları arasında gezinir.",
+  "helpKeyEscape": "Açık menüyü, pencereyi veya alan düzenleyicisini kapatır.",
+  "helpAccessibility": "Yazı boyutu ve karşıtlık bu çubuktaki Erişilebilirlik altındadır.",
+  "announcementsUnavailable": "Ürün duyuruları bu CRM'in kullanmadığı bir dış hizmetten gelir."
 }

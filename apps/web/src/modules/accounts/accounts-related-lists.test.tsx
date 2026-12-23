@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, test, vi } from "vitest";
 import { RecordPageFrame } from "@/components/records/detail/record-page-frame";
 import { RelatedCardsContainer } from "@/components/records/detail/related-cards-container";
 import { resolveLaterModule } from "@/components/ui/later-module";
@@ -424,4 +424,22 @@ describe("RecordPageFrame with Accounts rail metadata", () => {
     expect(socialLink.getAttribute("data-later-module")).toBeNull();
     expect(socialLink.getAttribute("aria-disabled")).toBeNull();
   });
+});
+
+test("Assign on the Cases, Quotes and Invoices cards runs the given handlers", () => {
+  const onCasesAssign = vi.fn();
+  const onQuotesAssign = vi.fn();
+  const onInvoicesAssign = vi.fn();
+  const lists = createAccountsRelatedLists({
+    handlers: { onCasesAssign, onQuotesAssign, onInvoicesAssign },
+  });
+  const control = (id: string) =>
+    lists.flatMap((list) => list.upperControls ?? []).find((item) => item.id === id);
+  control("assign-cases")?.onAction?.();
+  control("assign-quotes")?.onAction?.();
+  control("assign-invoices")?.onAction?.();
+  expect(onCasesAssign).toHaveBeenCalledOnce();
+  expect(onQuotesAssign).toHaveBeenCalledOnce();
+  expect(onInvoicesAssign).toHaveBeenCalledOnce();
+  expect(control("assign-quotes")?.moduleKey).toBeUndefined();
 });

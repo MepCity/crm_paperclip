@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
+import { useLaterModuleReason } from "@/components/ui/later-module";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -76,6 +77,7 @@ export function EmailTemplatesScreen({
   orgSlug,
 }: EmailTemplatesScreenProps) {
   const t = useUiTranslations();
+  const laterReason = useLaterModuleReason();
   const display = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
   const port = useMemo(
@@ -185,8 +187,9 @@ export function EmailTemplatesScreen({
               role="tab"
               aria-selected={false}
               aria-disabled="true"
-              title={t("settings.notAvailable")}
               data-later-module="P2"
+              title={laterReason}
+              aria-description={laterReason}
               onClick={(e) => e.preventDefault()}
               className="cursor-default pb-1 text-text-muted transition-colors hover:text-text"
             >
@@ -197,8 +200,9 @@ export function EmailTemplatesScreen({
               role="tab"
               aria-selected={false}
               aria-disabled="true"
-              title={t("settings.notAvailable")}
               data-later-module="M10"
+              title={laterReason}
+              aria-description={laterReason}
               onClick={(e) => e.preventDefault()}
               className="cursor-default pb-1 text-text-muted transition-colors hover:text-text"
             >
@@ -248,8 +252,9 @@ export function EmailTemplatesScreen({
             type="button"
             aria-label={t("modules.templates.help")}
             aria-disabled="true"
-            title={t("settings.notAvailable")}
             data-later-module="M10"
+            title={laterReason}
+            aria-description={laterReason}
             onClick={(e) => e.preventDefault()}
             className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
           >
@@ -323,8 +328,9 @@ export function EmailTemplatesScreen({
               type="button"
               aria-label={t("modules.templates.reorder")}
               aria-disabled="true"
-              title={t("settings.notAvailable")}
               data-later-module="M10"
+              title={laterReason}
+              aria-description={laterReason}
               onClick={(e) => e.preventDefault()}
               className="inline-flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
             >
@@ -355,8 +361,9 @@ export function EmailTemplatesScreen({
                       aria-label={t("modules.templates.selectAll")}
                       disabled
                       aria-disabled="true"
-                      title={t("settings.notAvailable")}
                       data-later-module="M10"
+                      title={laterReason}
+                      aria-description={laterReason}
                       className="size-4 rounded border-border"
                     />
                   </div>

@@ -12,7 +12,7 @@ import { useRecordCount, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
-import { AccountDealsAssignDialog } from "./account-deals-assign-dialog";
+import { type AccountChildModule, AccountDealsAssignDialog } from "./account-deals-assign-dialog";
 import { accountsDetailTexts } from "./accounts-detail-texts";
 import {
   openAccountCreateWithParentAccount,
@@ -65,7 +65,10 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
     [relatedBadges, activityBadges],
   );
   const [hierarchyOpen, setHierarchyOpen] = useState(false);
-  const [dealsAssignOpen, setDealsAssignOpen] = useState(false);
+  const [assignDialog, setAssignDialog] = useState<{
+    module: AccountChildModule;
+    mode: "assign" | "unlink";
+  } | null>(null);
   const [activeRecord, setActiveRecord] = useState<RecordData | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -88,7 +91,27 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
             openCaseCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
           onDealsAssign: () => {
             setActiveRecord(record);
-            setDealsAssignOpen(true);
+            setAssignDialog({ module: "Deals", mode: "assign" });
+          },
+          onContactsAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Contacts", mode: "assign" });
+          },
+          onCasesAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Cases", mode: "assign" });
+          },
+          onQuotesAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Quotes", mode: "assign" });
+          },
+          onInvoicesAssign: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Invoices", mode: "assign" });
+          },
+          onContactsEdit: () => {
+            setActiveRecord(record);
+            setAssignDialog({ module: "Contacts", mode: "unlink" });
           },
           onDealsNew: () =>
             openDealCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
@@ -116,11 +139,13 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
         buildRelatedLists={buildRelatedLists}
         linkedContactSummaryPath={contactRecordPath}
       />
-      {dealsAssignOpen ? (
+      {assignDialog ? (
         <AccountDealsAssignDialog
           isOpen
-          onClose={() => setDealsAssignOpen(false)}
+          onClose={() => setAssignDialog(null)}
           account={{ id: props.recordId, name: accountName }}
+          module={assignDialog.module}
+          mode={assignDialog.mode}
         />
       ) : null}
       {hierarchyOpen ? (

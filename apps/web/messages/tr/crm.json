@@ -6,6 +6,43 @@
       "loadError": "Satış fırsatları yüklenemedi.",
       "loading": "Yükleniyor...",
       "title": "Satış Fırsatları Ata"
+    },
+    "assignContacts": {
+      "assignError": "Seçilen kişiler atanamadı.",
+      "empty": "Uygun kişi yok.",
+      "loadError": "Kişiler yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Kişi Ata"
+    },
+    "editContacts": {
+      "title": "Kişileri Düzenle",
+      "hint": "Artık bu firmaya ait olmayan kişileri seçin. Kişiler, firmasız olarak Kişiler'de kalır.",
+      "empty": "Bu firmanın kişisi yok.",
+      "loadError": "Kişiler yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "remove": "Firmadan Çıkar",
+      "removeError": "Seçilen kişiler çıkarılamadı."
+    },
+    "assignCases": {
+      "assignError": "Seçilen vakalar atanamadı.",
+      "empty": "Uygun kayıt yok.",
+      "loadError": "Vakalar yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Vakalar Ata"
+    },
+    "assignQuotes": {
+      "assignError": "Seçilen teklifler atanamadı.",
+      "empty": "Uygun kayıt yok.",
+      "loadError": "Teklifler yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Teklifler Ata"
+    },
+    "assignInvoices": {
+      "assignError": "Seçilen faturalar atanamadı.",
+      "empty": "Uygun kayıt yok.",
+      "loadError": "Faturalar yüklenemedi.",
+      "loading": "Yükleniyor...",
+      "title": "Faturalar Ata"
     }
   },
   "convert": {

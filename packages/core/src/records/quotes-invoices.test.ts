@@ -62,6 +62,17 @@ describe("computeLineItemTotals", () => {
     expect(totals.Tax).toBe(36.6); // (193 - 10) * 20 %
     expect(totals.Grand_Total).toBe(214.6); // 193 - 10 + 36.6 - 5
   });
+  it("refuses an adjustment that takes the grand total below zero", () => {
+    const line = { Product_Name: product, Quantity: 1, List_Price: 100 };
+    expect(computeLineItemTotals([line], { Adjustment: -100 }).Grand_Total).toBe(0);
+    expect(() => computeLineItemTotals([line], { Adjustment: -100.01 })).toThrow(
+      expect.objectContaining({
+        fieldErrors: {
+          Adjustment: ["The grand total cannot be below zero. Lower the negative adjustment."],
+        },
+      }),
+    );
+  });
   it("rounds at each step and sums several line taxes", () => {
     const totals = computeLineItemTotals([
       {

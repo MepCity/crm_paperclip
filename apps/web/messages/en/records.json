@@ -83,7 +83,12 @@
     "deleteTitle": "Delete {module}",
     "deleteMessage": "Are you sure you want to delete this {module}?",
     "deleteFailed": "Delete failed.",
-    "addRelatedList": "Add Related List"
+    "addRelatedList": "Add Related List",
+    "organizeTitle": "Organize Related Lists",
+    "organizeHint": "Choose which related lists you see on this module's records and their order. Only you see this change.",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "restoreDefault": "Restore default"
   },
   "form": {
     "createTitle": "Create {module}",
@@ -715,7 +720,15 @@
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",
     "undoFailed": "The import could not be undone.",
-    "detailsCounts": "Counts"
+    "detailsCounts": "Counts",
+    "createFieldsTitle": "Create New Fields",
+    "createFieldsHint": "Each chosen column becomes a new single line field of this module and is mapped to it. Administrators can change or place the fields later in Modules and Fields.",
+    "createFieldsNone": "Every column is already mapped.",
+    "createFieldFor": "Create a field for {column}",
+    "createFieldsSubmit": "Create",
+    "createFieldsFailed": "The fields could not be created: {reason}",
+    "createFieldsDone": "{count, plural, one {# field created and mapped.} other {# fields created and mapped.}}",
+    "createFieldsNotAllowed": "Only users who may customize modules can create fields."
   },
   "reminder": {
     "mailHint": "No mail account is connected: the reminder arrives as a pop-up, not by email.",

@@ -102,7 +102,7 @@ test("Button with laterModule renders active appearance, retains focus, and igno
   const button = screen.getByRole("button", { name: "Later Action" }) as HTMLButtonElement;
   expect(button.getAttribute("aria-disabled")).toBe("true");
   expect(button.getAttribute("data-later-module")).toBe("M3");
-  expect(button.hasAttribute("title")).toBe(false);
+  expect(button.getAttribute("title")).toBe("Not available in this CRM yet.");
   expect(button.disabled).toBe(false);
   expect(button.hasAttribute("data-disabled")).toBe(false);
   expect(button.classList.contains("opacity-50")).toBe(false);

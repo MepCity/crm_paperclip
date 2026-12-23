@@ -7,6 +7,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { type CreatedImportField, CreateFieldsDialog } from "./create-fields-dialog";
 
 export interface MappingField {
   apiName: string;
@@ -34,6 +35,8 @@ export interface ImportMappingStepProps {
   onValidityChange(valid: boolean): void;
   /** Header names that mean "record id" (the id column of an export). */
   recordIdLabels?: string[];
+  /** Creates fields for unmapped columns; absent when the user may not customize the module. */
+  onCreateFields?: (columns: { column: number; header: string }[]) => Promise<CreatedImportField[]>;
 }
 
 const noneKey = "";
@@ -49,6 +52,7 @@ export function ImportMappingStep({
   requireAllRequired,
   onValidityChange,
   recordIdLabels,
+  onCreateFields,
 }: ImportMappingStepProps): JSX.Element {
   const t = useUiTranslations();
   const noneField: MappingField = {
@@ -57,6 +61,7 @@ export function ImportMappingStep({
     required: false,
   };
   const [tab, setTab] = useState("all");
+  const [createOpen, setCreateOpen] = useState(false);
   const columns = headers.map((header, column) => ({
     header,
     column,
@@ -250,9 +255,32 @@ export function ImportMappingStep({
           {t("records.transfer.addDefault")}
         </Button>
       </section>
-      <Button variant="secondary" laterModule="M11">
+      <Button
+        variant="secondary"
+        laterModule={onCreateFields ? undefined : "M11"}
+        unavailableReason={t("records.transfer.createFieldsNotAllowed")}
+        onPress={() => setCreateOpen(true)}
+      >
         {t("records.transfer.createFields")}
       </Button>
+      {onCreateFields ? (
+        <CreateFieldsDialog
+          isOpen={createOpen}
+          columns={columns
+            .filter(({ entry }) => entry.field === null)
+            .map(({ column, header }) => ({ column, header }))}
+          onCreate={onCreateFields}
+          onCreated={(created) =>
+            onMappingChange(
+              columns.map(({ entry, column }) => {
+                const made = created.find((item) => item.column === column);
+                return made ? { ...entry, field: made.apiName } : entry;
+              }),
+            )
+          }
+          onClose={() => setCreateOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
