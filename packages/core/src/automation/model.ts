@@ -182,6 +182,25 @@ export const actionSchema = z.discriminatedUnion("kind", [
     /** Fields sent besides the module and the record id. */
     fields: z.array(fieldName).max(50),
   }),
+  z.object({
+    kind: z.literal("function"),
+    functionId: z.uuid(),
+    /** Arguments left out start with their defaults. */
+    arguments: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(50),
+          from: z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("field"), field: fieldName }),
+            z.object({ kind: z.literal("record") }),
+            z.object({ kind: z.literal("value"), value: z.json() }),
+          ]),
+        }),
+      )
+      .max(20),
+    /** The administrator with whose rights it runs. Set when the rule is saved, never by a request. */
+    runAs: id.optional(),
+  }),
 ]);
 
 const scheduledSchema = z.object({
@@ -271,6 +290,10 @@ export type RunReason =
   | "date_empty"
   | "loop_limit"
   | "interrupted"
+  /** The function waits for its turn, runs, or ended with an error. */
+  | "function_waiting"
+  | "function_failed"
+  | "function_gone"
   | "error";
 export type ActionState = "pending" | "started" | "done" | "failed" | "not_sent" | "skipped";
 export interface RunAction {
@@ -278,6 +301,8 @@ export interface RunAction {
   state: ActionState;
   reason?: RunReason;
   detail?: string;
+  /** The run in the function's own history. */
+  functionRunId?: string;
 }
 export type RunTrigger =
   | "create"

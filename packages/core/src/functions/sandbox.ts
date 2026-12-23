@@ -15,6 +15,8 @@ export type StopReason =
   | "depth_limit"
   | "output_limit"
   | "call_limit"
+  /** The person it ran for may not run functions any more. */
+  | "no_access"
   /** The code waits for a promise nobody will settle. */
   | "never_ended"
   | "interrupted"
@@ -29,7 +31,7 @@ export interface CodeTask {
   context: Readonly<Record<string, unknown>>;
   /** Zone of `new Date()` inside the code. */
   timeZone: string;
-  /** Answers one record request; both sides are JSON texts. Throws `CallLimitError` to end the run. */
+  /** Answers one record request; both sides are JSON texts. Throws `StopRunError` to end the run. */
   call: (request: string) => Promise<string>;
   /** Only reads the code: nothing in it runs. */
   checkOnly?: boolean;
@@ -44,8 +46,12 @@ export type CodeOutcome = End & {
   /** Computing time without waiting for records. */
   computeMs: number;
 };
-export class CallLimitError extends Error {
-  override name = "CallLimitError";
+/** Thrown by `call`: the run ends now, whatever the code does about it. */
+export class StopRunError extends Error {
+  override name = "StopRunError";
+  constructor(readonly reason: StopReason) {
+    super(reason);
+  }
 }
 
 const ENGINE = "quickjs-emscripten-core";
@@ -129,7 +135,7 @@ export async function runCode(task: CodeTask): Promise<CodeOutcome> {
 
   const child = spawn(process.execPath, runnerArguments(limits.memoryBytes), {
     cwd: path.parse(process.cwd()).root,
-    env: { TZ: task.timeZone },
+    env: { TZ: task.timeZone } as Record<string, string> as NodeJS.ProcessEnv,
     stdio: ["pipe", "pipe", "ignore"],
     windowsHide: true,
   });
@@ -177,7 +183,7 @@ export async function runCode(task: CodeTask): Promise<CodeOutcome> {
           child.stdin.write(`${JSON.stringify(answer)}\n`);
           watch();
         },
-        (error) => stop(error instanceof CallLimitError ? "call_limit" : "engine_error"),
+        (error) => stop(error instanceof StopRunError ? error.reason : "engine_error"),
       );
     };
     const handle = (line: string) => {

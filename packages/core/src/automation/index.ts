@@ -1,3 +1,4 @@
+export type { FunctionStarter } from "./actions";
 export { type AssignmentPick, pickOwner } from "./assignment";
 export { organizationWorkDays, organizationZone, thresholdCalendar } from "./database";
 export {

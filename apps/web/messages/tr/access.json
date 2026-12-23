@@ -413,7 +413,9 @@
       "approval_processes": "Onay Süreçleri",
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
-      "recycle_bin": "Geri Dönüşüm Kutusu"
+      "recycle_bin": "Geri Dönüşüm Kutusu",
+      "functions": "İşlevler",
+      "schedules": "Programlar"
     }
   },
   "loginHistory": {

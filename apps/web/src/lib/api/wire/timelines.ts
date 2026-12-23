@@ -41,6 +41,7 @@ const WIRE_TO_SOURCE: Record<string, HistorySource> = {
   portal: "portal",
   automation: "automation",
   blueprint: "blueprint",
+  function: "function",
 };
 const SOURCE_TO_WIRE: Record<HistorySource, string> = {
   manual: "crm_ui",
@@ -53,6 +54,7 @@ const SOURCE_TO_WIRE: Record<HistorySource, string> = {
   portal: "portal",
   automation: "automation",
   blueprint: "blueprint",
+  function: "function",
 };
 const DEFAULT_PER_PAGE = 25;
 const MAX_PER_PAGE = 200;

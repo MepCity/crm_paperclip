@@ -51,7 +51,8 @@ const LIBRARY = `(function (hostLog, hostCall, limits) {
   const log = (...values) => {
     let line = "";
     for (let i = 0; i < values.length; i++) line += (i ? " " : "") + slice(text(values[i]), 0, limits.logBytes + 1);
-    hostLog(slice(line, 0, limits.logBytes + 1));
+    // As JSON: a plain text would end at its first NUL.
+    hostLog(stringify(slice(line, 0, limits.logBytes + 1)));
   };
   const call = (...request) => {
     const answer = parse(hostCall(stringify(request)));
@@ -123,7 +124,7 @@ runtime.setInterruptHandler(outOfTime);
 const context = runtime.newContext();
 
 const hostLog = context.newFunction("log", (value) => {
-  const line = context.getString(value);
+  const line = JSON.parse(context.getString(value));
   logged += Buffer.byteLength(line);
   lines += 1;
   if (logged > limits.logBytes || lines > limits.logLines) stopped ??= "output_limit";

@@ -17,6 +17,7 @@ import { activityAutomation } from "@/server/automation/records";
 import { getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
+import { getFunctions } from "./functions";
 import { getJourneys } from "./journeys";
 
 const NOBODY = "00000000-0000-0000-0000-000000000000";
@@ -64,7 +65,14 @@ const shared = globalThis as {
 
 function automation() {
   if (!shared.__crmAutomation) {
-    const engine = new AutomationEngine({ records: ruleRecords, jobQueue });
+    const engine = new AutomationEngine({
+      records: ruleRecords,
+      jobQueue,
+      functions: {
+        find: (orgId, id) => getFunctions().forRules(orgId, id),
+        enqueue: (...run) => getFunctions().enqueue(...run),
+      },
+    });
     shared.__crmAutomation = {
       engine,
       rules: new AutomationRules({

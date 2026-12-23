@@ -152,6 +152,14 @@ export const reportScheduleTableContracts: readonly TableContract[] = [
   { name: "report_schedule_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Functions people write and their schedules (migrations 0145 and 0146). */
+export const functionTableContracts: readonly TableContract[] = [
+  { name: "functions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "function_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "function_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Changes of settings and sign-ins; append-only for the application. */
 export const securityTableContracts: readonly TableContract[] = [
   { name: "audit_log", privileges: ["SELECT", "INSERT"] },
@@ -260,6 +268,7 @@ export async function assertRuntimeCatalog(
     ...recentItemTableContracts,
     ...workQueueTableContracts,
     ...reportScheduleTableContracts,
+    ...functionTableContracts,
     ...forecastTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,

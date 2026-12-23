@@ -10,7 +10,9 @@ export type HistorySource =
   | "recurrence"
   | "portal"
   | "automation"
-  | "blueprint";
+  | "blueprint"
+  /** Code an administrator wrote, with the rights of the person named as the actor. */
+  | "function";
 export type HistoryEventKind =
   | "record_created"
   | "fields_updated"

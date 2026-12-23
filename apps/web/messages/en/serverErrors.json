@@ -292,6 +292,14 @@
     "moduleNameCharacters": "Begin with a letter or a digit and use only letters, digits, spaces and _ - & ' ( ) . , /",
     "moduleLimit": "An organization can have at most {max} modules of its own.",
     "moduleProfileUnknown": "Choose profiles of this organization.",
-    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first."
+    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first.",
+    "functionNotFound": "Function not found.",
+    "functionRunNotFound": "Run not found.",
+    "functionSyntax": "Line {line}: {message}",
+    "functionInUse": "A schedule or a workflow rule runs this function. Remove it there first.",
+    "functionsBusy": "Other functions are running right now. Try again shortly.",
+    "functionChanged": "Somebody else changed this in the meantime. Reload the page.",
+    "scheduleNotFound": "Schedule not found.",
+    "scheduleOver": "This schedule has no run left. Change its times first."
   }
 }

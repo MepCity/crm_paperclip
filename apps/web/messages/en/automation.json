@@ -126,7 +126,8 @@
     "assign_owner": "Assign owner",
     "notification": "In-app notification",
     "email": "Email notification",
-    "webhook": "Webhook"
+    "webhook": "Webhook",
+    "function": "Run a function"
   },
   "field": "Field",
   "value": "Value",
@@ -207,7 +208,10 @@
     "date_empty": "the date field is empty",
     "loop_limit": "too many rules started each other",
     "interrupted": "the server stopped during the call; it was not repeated",
-    "error": "an error occurred"
+    "error": "an error occurred",
+    "function_waiting": "the function waits for its turn or is running",
+    "function_failed": "the function failed; its history has the details",
+    "function_gone": "the function is gone or not meant for workflows"
   },
   "problems": "Check these parts of the rule:",
   "problem": {
@@ -221,7 +225,10 @@
     "deleted_record": "not possible for a deleted record",
     "before_trigger": "choose a later time",
     "assignment_rule": "choose an existing assignment rule",
-    "email_template": "choose an active email template of this module"
+    "email_template": "choose an active email template of this module",
+    "function": "choose a function written for workflows",
+    "function_arguments": "the function's arguments have changed; choose the values again",
+    "function_admin": "only administrators can choose a function or change its values"
   },
   "error": "The rule could not be saved. Try again.",
   "conflict": "A rule with this name already exists, or somebody else changed this rule meanwhile.",

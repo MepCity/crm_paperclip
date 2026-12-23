@@ -1,12 +1,19 @@
 import { type SQL, sql } from "drizzle-orm";
 import { isAdmin, isUuid, pgCode, requireProcessAdmin, rowsOf } from "../approvals/shared";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { type FunctionArgument, fitsArgument } from "../functions/model";
 import { EmailTemplateStore } from "../mail/templates";
 import type { FieldDefinition } from "../records/contract";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import type { AutomationEngine } from "./engine";
-import type { AutomationRun, StoredAssignmentRule, StoredWorkflowRule } from "./model";
+import type {
+  AutomationRun,
+  RuleAction,
+  RunAction,
+  StoredAssignmentRule,
+  StoredWorkflowRule,
+} from "./model";
 import { assignmentRow, runRow, workflowRow } from "./rows";
 import { parseAssignment, parseWorkflow } from "./validate";
 
@@ -21,6 +28,35 @@ export interface RuleUsage {
   failed: number;
   notSent: number;
   lastRunAt: string | null;
+}
+
+/** How the functions these runs started are doing, by run and step. */
+async function functionSteps(
+  tx: Transaction,
+  orgId: string,
+  runIds: readonly string[],
+): Promise<Map<string, Pick<RunAction, "state" | "reason" | "functionRunId">>> {
+  if (!runIds.length) return new Map();
+  const rows = rowsOf(
+    await tx.execute(sql`SELECT id, automation_run_id, automation_step, status FROM function_runs
+      WHERE organization_id = ${orgId} AND automation_run_id IN (${sql.join(
+        runIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`),
+  );
+  return new Map(
+    rows.map((row) => [
+      `${row.automation_run_id}:${row.automation_step}`,
+      {
+        functionRunId: String(row.id),
+        ...(row.status === "failed"
+          ? { state: "failed" as const, reason: "function_failed" as const }
+          : row.status === "done"
+            ? { state: "done" as const }
+            : { state: "started" as const, reason: "function_waiting" as const }),
+      },
+    ]),
+  );
 }
 
 type Branches = StoredWorkflowRule["branches"];
@@ -151,6 +187,7 @@ export class AutomationRules {
       : new Set<string>();
     const saved = await this.managed(ctx, async (tx) => {
       await this.checkTargets(tx, ctx, rule);
+      await this.checkFunctions(tx, ctx, rule, existing?.id);
       if (templates.size) {
         // Somebody else's choice may stay in the rule although this person cannot open it.
         const kept = existing
@@ -236,6 +273,48 @@ export class AutomationRules {
         if (target?.module !== rule.module)
           throw new ValidationError({ [`branches.${index}.actions`]: ["assignment_rule"] });
       }
+  }
+
+  /**
+   * Only administrators choose what a function runs for, and it then has their rights. An action
+   * that stays as it was keeps its person, whoever saves the rest of the rule.
+   */
+  private async checkFunctions(
+    tx: Transaction,
+    ctx: OrgContext,
+    rule: ReturnType<typeof parseWorkflow>,
+    existing?: string,
+  ) {
+    const all = rule.branches.flatMap((branch, index) =>
+      actionsOf(branch).flatMap((action) =>
+        action.kind === "function" ? [{ action, index }] : [],
+      ),
+    );
+    if (!all.length) return;
+    const before = existing
+      ? workflowRow(await this.row(tx, ctx, "workflow", existing))
+          .branches.flatMap(actionsOf)
+          .flatMap((action) => (action.kind === "function" ? [action] : []))
+      : [];
+    const admin = await isAdmin(tx, ctx);
+    for (const { action, index } of all) {
+      const at = `branches.${index}.actions`;
+      const kept = before.find((old) => sameCall(old, action));
+      if (!kept && !admin) throw new ValidationError({ [at]: ["function_admin"] });
+      action.runAs = kept?.runAs ?? ctx.userId;
+      if (kept) continue;
+      const [fn] = rowsOf(
+        await tx.execute(sql`SELECT category, arguments FROM functions
+          WHERE organization_id = ${ctx.orgId} AND id = ${action.functionId} FOR KEY SHARE`),
+      );
+      if (fn?.category !== "automation") throw new ValidationError({ [at]: ["function"] });
+      const list = fn.arguments as FunctionArgument[];
+      const fits = action.arguments.every(({ name, from }) => {
+        const argument = list.find((candidate) => candidate.name === name);
+        return argument && (from.kind !== "value" || fitsArgument(argument.type, from.value));
+      });
+      if (!fits) throw new ValidationError({ [at]: ["function_arguments"] });
+    }
   }
 
   /** An email can use an active template of the same module that `usable` accepts. */
@@ -351,11 +430,17 @@ export class AutomationRules {
     which: SQL,
     limit: number,
   ): Promise<AutomationRun[]> {
-    return rowsOf(
+    const rows = rowsOf(
       await tx.execute(sql`SELECT * FROM automation_runs
         WHERE organization_id = ${ctx.orgId} AND ${which}
         ORDER BY created_at DESC, id DESC LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
-    ).map((row) => {
+    );
+    const started = await functionSteps(
+      tx,
+      ctx.orgId,
+      rows.map((row) => String(row.id)),
+    );
+    return rows.map((row) => {
       const {
         snapshot: _s,
         scheduledId: _i,
@@ -364,7 +449,13 @@ export class AutomationRules {
         path: _p,
         ...run
       } = runRow(row);
-      return run;
+      return {
+        ...run,
+        actions: run.actions.map((step, index) => ({
+          ...step,
+          ...started.get(`${run.id}:${index}`),
+        })),
+      };
     });
   }
 
@@ -411,5 +502,19 @@ export class AutomationRules {
     });
   }
 }
+
+type FunctionAction = Extract<RuleAction, { kind: "function" }>;
+const sameCall = (a: FunctionAction, b: FunctionAction) => {
+  const text = ({ functionId, arguments: list }: FunctionAction) =>
+    JSON.stringify([
+      functionId,
+      list.map(({ name, from }) => [
+        name,
+        from.kind,
+        from.kind === "field" ? from.field : from.kind === "value" ? from.value : null,
+      ]),
+    ]);
+  return text(a) === text(b);
+};
 
 const stale = () => new ConflictError("Somebody else changed this rule. Reload the page.");
