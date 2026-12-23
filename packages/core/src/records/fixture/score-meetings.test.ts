@@ -189,6 +189,33 @@ describe("scores beside formulas and rollups", () => {
   });
 });
 
+describe("conditions on the fiscal year", () => {
+  it("follow the year of the organization in rollups", async () => {
+    const ctx = {
+      ...testOrg("admin"),
+      fiscalYear: { kind: "standard", startMonth: 4, yearName: "start" } as const,
+    };
+    const records = testRecords(ctx, { now: () => new Date("2026-12-23T09:00:00.000Z") });
+    const criteria = {
+      ...{ field: "Due", comparator: "equal" },
+      value: { token: "PERIOD", name: "CURRENT_FY" },
+    };
+    await addTestFields(ctx, "Contacts", [
+      { ...fieldBase, apiName: "Due", label: "Due", dataType: "date" },
+    ]);
+    await addTestFields(ctx, "Accounts", [
+      rollup("Dues", "integer", { function: "count", criteria } as never),
+    ]);
+    const account = await records.create("Accounts", { Account_Name: "A" });
+    // Inside the fiscal year that ends in March, and inside the calendar year only.
+    for (const Due of ["2027-02-01", "2026-02-01", "2026-03-01"])
+      await records.create("Contacts", {
+        ...{ Last_Name: "K", Due, Account_Name: { module: "Accounts", id: account.id } },
+      } as never);
+    expect((await records.get("Accounts", account.id)).fields.Dues).toBe(1);
+  });
+});
+
 describe("scores and thresholds beside blueprints", () => {
   it("asks a blueprint's conditions about the score of the same write", async () => {
     const { ctx, records, scoring } = setup();

@@ -1335,7 +1335,7 @@ export function createFixtureRecordService(
     const fields = { ...record.fields };
     const viewer = masked ? reader : undefined;
     const times = { now: now.toISOString(), today: zonedDay(now, orgTimeZone) };
-    const runtime = { userId: ctx.userId, now, timeZone: orgTimeZone };
+    const runtime = { userId: ctx.userId, now, timeZone: orgTimeZone, fiscalYear };
     for (const field of summed) {
       const { rollup } = field;
       if (!rollup || skip?.has(field.apiName)) continue;
