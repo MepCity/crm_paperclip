@@ -50,7 +50,7 @@ export function RecordInteractions({
     />
   );
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-interactions>
       <div className="flex flex-wrap items-center gap-6 text-sm text-text">
         <span>
           {dot(false)}

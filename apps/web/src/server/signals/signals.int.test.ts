@@ -286,6 +286,22 @@ it("raises signals of an administrator's own over the REST API", async () => {
   expect(await unseen(member)).toBe(0);
 });
 
+it("keeps a picture only when it is one", async () => {
+  const { ctx } = await setup();
+  const data = (type: string, bytes: Buffer) => `data:${type};base64,${bytes.toString("base64")}`;
+  const png = Buffer.from("89504e470d0a1a0a00", "hex");
+  const make = (label: string, icon: string) =>
+    getSignals().createDefinition(ctx, { label, service: "Mağaza", icon });
+  const { id } = await make("Bir", data("image/png", png));
+  expect(await getSignals().icon(ctx, id)).toEqual({ type: "image/png", bytes: png });
+  for (const icon of [
+    data("image/png", Buffer.from("<svg onload=alert(1)>")),
+    data("image/svg+xml", Buffer.from("<svg/>")),
+    "https://example.com/a.png",
+  ])
+    expect(await problem(make("İki", icon))).toEqual({ icon: ["picture"] });
+});
+
 it("keeps the API to administrators and organizations apart", async () => {
   const one = await setup();
   const two = await setup();

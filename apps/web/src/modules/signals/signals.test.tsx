@@ -99,11 +99,16 @@ test("creates a signal and shows what the server refuses", async () => {
   expect(create.disabled).toBe(true);
   await user.type(screen.getByRole("textbox", { name: "Label" }), "Order placed");
   await user.type(screen.getByRole("textbox", { name: "Service" }), "Shop");
+  await user.upload(
+    screen.getByLabelText("Signal icon"),
+    new File(["x"], "a.png", { type: "image/png" }),
+  );
+  await waitFor(() => expect(create.disabled).toBe(false));
   await user.click(create);
   expect((await screen.findByRole("alert")).textContent).toContain("Label: this name is already");
   expect(actions.saveSignalDefinition).toHaveBeenCalledWith(
     "acme",
-    { label: "Order placed", service: "Shop" },
+    { label: "Order placed", service: "Shop", icon: "data:image/png;base64,eA==" },
     undefined,
   );
 });
