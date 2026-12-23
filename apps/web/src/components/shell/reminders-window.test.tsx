@@ -68,6 +68,8 @@ test("minimising keeps the window and the footer button opens it again", async (
   const user = userEvent.setup();
   const view = render(<RemindersWindow orgSlug="o" openRequest={0} />);
   await user.click(await screen.findByRole("button", { name: "Minimise" }));
+  // In the utility strip, where it covers no button of a page footer.
+  expect(screen.getByTestId("reminders-window").classList).toContain("bottom-0");
   expect(screen.getByRole("region", { name: "Reminders" })).toBeTruthy();
   expect(screen.queryByText("Call with Ada")).toBeNull();
   view.rerender(<RemindersWindow orgSlug="o" openRequest={1} />);
