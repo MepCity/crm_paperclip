@@ -16,6 +16,7 @@ import {
   buildStageChangeInitialValues,
   isClosedStageKind,
   mapStageChangeError,
+  moduleForDeal,
   readStageValue,
   reasonForLossPicklist,
   stageChangeToRecordInput,
@@ -48,7 +49,7 @@ export interface DealsStageOverviewProps {
 }
 
 export function DealsStageOverview({
-  module,
+  module: everyStage,
   record,
   saveRecord,
   isSaving = false,
@@ -56,6 +57,7 @@ export function DealsStageOverview({
 }: DealsStageOverviewProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
+  const module = useMemo(() => moduleForDeal(everyStage, record), [everyStage, record]);
   const stages = useMemo(() => buildStageBarStages(module), [module]);
   const currentStage = readStageValue(record);
   const [dialogOpen, setDialogOpen] = useState(false);

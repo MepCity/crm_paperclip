@@ -35,6 +35,7 @@ import {
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { isCalendarDate } from "@/lib/records/calendar-date";
+import { dealStart } from "@/lib/records/deal-start";
 import { currencySymbol } from "@/lib/records/record-format";
 import { ConvertedLeadNotice } from "./converted-lead-notice";
 import { type LeadMatch, useLeadMatches } from "./lead-matches";
@@ -185,6 +186,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const [amount, setAmount] = useState<DecimalValue>(null);
   const [dealName, setDealName] = useState<string | null>(null);
   const [closingDate, setClosingDate] = useState<string | null>(null);
+  const [pipeline, setPipeline] = useState<string | null>(null);
   const [stage, setStage] = useState<string | null>(null);
   const [dealErrors, setDealErrors] = useState<DealErrors>({});
   const [existingErrors, setExistingErrors] = useState<{ account?: string; contact?: string }>({});
@@ -197,10 +199,8 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   const leadOwnerId = typeof fields?.Owner === "string" ? fields.Owner : null;
   const ownerId = pickedOwner ?? leadOwnerId;
   const ownerName = users.data?.find((user) => user.userId === ownerId)?.name ?? ownerId ?? "";
-  const stageOptions = useMemo(
-    () => dealModule.data?.fields.find((field) => field.apiName === "Stage")?.picklist ?? [],
-    [dealModule.data],
-  );
+  const start = dealStart(dealModule.data, { pipeline, stage });
+  const { stages: stageOptions, stage: effectiveStage } = start;
   const roleOptions = useMemo(
     () => [
       { storedValue: NO_ROLE, displayValue: t("records.convert.noRole") },
@@ -212,7 +212,6 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   );
   const campaignLabel = t("records.convert.campaignSource");
   const [campaignInvalid, setCampaignInvalid] = useState<string>();
-  const effectiveStage = stage ?? stageOptions[0]?.storedValue ?? "";
   const effectiveDealName = dealName ?? company;
 
   const chooseContact = (value: FieldValue) => {
@@ -300,7 +299,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
                 ...ownerInput,
                 Deal_Name: effectiveDealName.trim(),
                 Closing_Date: closingDate,
-                Stage: effectiveStage,
+                ...start.fields,
                 ...(amount === null ? {} : { Amount: amount }),
                 ...(asReference(campaign) ? { Campaign_Source: campaign } : {}),
               },
@@ -433,6 +432,17 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
                 errorMessage={dealErrors.Closing_Date}
                 isInvalid={Boolean(dealErrors.Closing_Date)}
               />
+              {start.pipelines.length ? (
+                <Select
+                  label={t("settings.pipelines.choose")}
+                  isRequired
+                  items={start.pipelines}
+                  selectedKey={start.pipeline ?? null}
+                  onSelectionChange={(key) => setPipeline(key === null ? null : String(key))}
+                >
+                  {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+                </Select>
+              ) : null}
               <Select
                 label={t("records.convert.stage")}
                 isRequired
