@@ -46,6 +46,14 @@ Use `laterModule` whenever a control is visible in the reference CRM screen capt
 - `isDisabled` conveys that a feature of the current module is temporarily unavailable or inapplicable in the current context. It visually disables the control (`opacity-50`, `cursor-not-allowed`), skips keyboard focus in menus/tabs, and removes interactivity.
 - `laterModule` represents a control whose feature belongs to a future module. It retains the fully active visual appearance and keyboard focusability with `aria-disabled="true"`, but silently ignores activation attempts (without messages or tooltips).
 
+## Entry field and language buttons
+
+`EntryField` is the roomier field of pages with one short form (sign-in, sign-up, password
+reset, customer portal). The browser owns its value, so what a password manager fills in before
+the scripts load is kept. A password field brings its show/hide button and the Caps Lock notice.
+`LanguageButtons` is a plain form that also works before the scripts load. Both use existing
+tokens only.
+
 ## Filter panel primitives
 
 `Disclosure` supplies a clipped, fully labelled keyboard-accessible heading with a

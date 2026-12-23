@@ -42,6 +42,25 @@ test("the sign-in form is fully Turkish for a Turkish visitor", async () => {
   expect(screen.getByText("Parolanızı girin.")).toBeTruthy();
 });
 
+test("an error already on the page follows a change of language", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(
+    <LanguageProvider language="tr">
+      <SignInForm next="/" />
+    </LanguageProvider>,
+  );
+  await user.type(screen.getByLabelText("Parola"), "gizli-parola");
+  await user.click(screen.getByRole("button", { name: "Oturum aç" }));
+  expect(screen.getByText("E-posta adresinizi girin.")).toBeTruthy();
+  rerender(
+    <LanguageProvider language="en">
+      <SignInForm next="/" />
+    </LanguageProvider>,
+  );
+  expect(screen.getByText("Enter your email.")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("gizli-parola");
+});
+
 test("invitation and organization screens render in Turkish", () => {
   inTurkish(<InvitationCard state={{ kind: "mismatch", email: "a@example.test" }} />);
   expect(screen.getByText("Bu davet a@example.test adresine gönderildi.")).toBeTruthy();
