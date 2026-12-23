@@ -313,6 +313,11 @@
     "moduleNameCharacters": "Harf veya rakamla başlayın; yalnızca harf, rakam, boşluk ve _ - & ' ( ) . , / kullanın.",
     "moduleLimit": "Bir kuruluşun en fazla {max} özel modülü olabilir.",
     "moduleProfileUnknown": "Bu kuruluşun profillerinden seçin.",
-    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın."
+    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın.",
+    "passwordResetOwn": "Kendiniz için sıfırlama bağlantısı oluşturamazsınız.",
+    "passwordResetOwner": "Kuruluş sahibinin parolasını başka kimse sıfırlayamaz.",
+    "passwordResetHigher": "Bu kişinin yetkileri sizinkilerden fazla.",
+    "passwordResetElsewhere": "Bu hesap bu kuruluşun dışında da kullanıldığı için parolası buradan sıfırlanamaz.",
+    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin."
   }
 }

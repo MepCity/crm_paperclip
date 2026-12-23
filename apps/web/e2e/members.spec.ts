@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
-import { AUTH_NAVIGATION_TIMEOUT_MS, signUpNewUser } from "./support/auth";
+import { AUTH_NAVIGATION_TIMEOUT_MS, signIn, signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -143,6 +143,60 @@ test("two people join through an invitation and manage membership", async ({ pag
   } finally {
     await beaContext.close();
     await guestContext.close();
+  }
+});
+
+test("an administrator hands over a reset link that works once", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await signUpNewUser(page, { name: "Ada Admin" });
+  const organization = await createOrganization(page, "Reset North");
+  const membersUrl = `/crm/${organization.slug}/settings/users`;
+  await page.goto(membersUrl);
+  await expect(page.getByRole("button", { name: /^Reset password of/ })).toHaveCount(0);
+  const beaEmail = `bea-${crypto.randomUUID()}@example.test`;
+  const inviteUrl = await inviteMember(page, beaEmail);
+
+  const beaContext = await browser.newContext();
+  const phoneContext = await browser.newContext();
+  try {
+    const bea = await beaContext.newPage();
+    await signUpNewUser(bea, { name: "Bea Member", email: beaEmail });
+    await bea.goto(inviteUrl);
+    await bea.getByRole("button", { name: `Join ${organization.name}` }).click();
+    await expect(bea).toHaveURL(`/crm/${organization.slug}`);
+
+    await page.reload();
+    await page
+      .getByRole("list", { name: "Users" })
+      .getByRole("button", { name: /Bea Member/ })
+      .click();
+    await page.getByRole("button", { name: "Reset password of Bea Member" }).click();
+    const dialog = page.getByRole("dialog", { name: "Reset password of Bea Member" });
+    await dialog.getByRole("button", { name: "Create link" }).click();
+    const link = (await dialog.getByText(/\/reset-password#t=/).innerText()).trim();
+    await expectNoA11yViolations(page);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText(link)).toHaveCount(0);
+
+    const phone = await phoneContext.newPage();
+    const choose = async (password: string) => {
+      await phone.goto("/sign-in");
+      await phone.goto(link);
+      await phone.getByLabel("New password").fill(password);
+      await phone.getByRole("button", { name: "Save password" }).click();
+    };
+    await choose("chosen-by-bea-1");
+    await expect(phone.getByText("Your password was changed.", { exact: false })).toBeVisible();
+    await bea.goto(membersUrl);
+    await expect(bea).toHaveURL(/\/sign-in\?next=/);
+    await signIn(bea, { email: beaEmail, password: "chosen-by-bea-1" });
+    await expect(bea).toHaveURL(`/crm/${organization.slug}`);
+
+    await choose("chosen-by-other-1");
+    await expect(phone.getByText("This link was already used", { exact: false })).toBeVisible();
+  } finally {
+    await beaContext.close();
+    await phoneContext.close();
   }
 });
 

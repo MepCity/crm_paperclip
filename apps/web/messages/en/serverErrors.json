@@ -313,6 +313,11 @@
     "moduleNameCharacters": "Begin with a letter or a digit and use only letters, digits, spaces and _ - & ' ( ) . , /",
     "moduleLimit": "An organization can have at most {max} modules of its own.",
     "moduleProfileUnknown": "Choose profiles of this organization.",
-    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first."
+    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first.",
+    "passwordResetOwn": "You cannot create a reset link for yourself.",
+    "passwordResetOwner": "Nobody else can reset the password of the organization owner.",
+    "passwordResetHigher": "This person has more rights than you.",
+    "passwordResetElsewhere": "This account is also used outside this organization, so its password cannot be reset from here.",
+    "passwordResetTooMany": "Too many reset links were created. Try again in an hour."
   }
 }
