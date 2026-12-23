@@ -60,6 +60,7 @@
   "import-history": "Import History",
   "export-history": "Export History",
   "modules-and-fields": "Modules and Fields",
+  "pipelines": "Pipelines",
   "workflow-rules": "Workflow Rules",
   "assignment-rules": "Assignment Rules",
   "scoring-rules": "Scoring Rules",

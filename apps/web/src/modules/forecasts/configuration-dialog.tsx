@@ -33,7 +33,7 @@ export interface ConfigurationProps {
   orgSlug: string;
   settings: ForecastSettings | null;
   /** Open stages with the category each has of its own. */
-  stages: readonly { value: string; category: OpenCategory }[];
+  stages: readonly { value: string; label: string; category: OpenCategory }[];
   fiscal: { settings: FiscalYearSettings; updatedBy: string | null };
   actions: Pick<ForecastActions, "previewSettings" | "saveSettings">;
 }
@@ -243,17 +243,18 @@ export function ConfigurationDialog({
             <table className="w-full text-left text-md">
               <tbody>
                 {stages.map((stage) => {
+                  // A stage in a custom category that is gone counts as open pipeline.
                   const chosen = draft.stages[stage.value] ?? stage.category;
                   return (
                     <tr key={stage.value} className="border-t border-border">
                       <th scope="row" className="py-2 font-normal">
-                        {stage.value}
+                        {stage.label}
                       </th>
                       <td className="py-2 text-right">
                         <select
                           className={controlClass}
-                          aria-label={t("forecasts.categoryOf", { stage: stage.value })}
-                          value={shown.includes(chosen) ? chosen : stage.category}
+                          aria-label={t("forecasts.categoryOf", { stage: stage.label })}
+                          value={shown.includes(chosen) ? chosen : "pipeline"}
                           onChange={(event) =>
                             update({
                               stages: {

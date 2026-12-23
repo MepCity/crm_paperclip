@@ -2,6 +2,7 @@
 
 import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, ModuleApiName, RecordData } from "@crm/core/records";
+import { offeredField } from "@crm/core/records/field-dependencies";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { InlineFieldEditor } from "@/components/records/detail/inline-field-editor";
 import { ACTIVITY_PARENT_MODULES } from "@/components/records/detail/record-call-context";
@@ -20,7 +21,7 @@ import { Link } from "@/components/ui/link";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { recordAllows, useModulePermission } from "@/lib/access";
-import { useUpdateRecord } from "@/lib/api/client/hooks";
+import { useModule, useUpdateRecord } from "@/lib/api/client/hooks";
 import { recordFormat } from "@/lib/records/record-format";
 
 export interface SheetViewProps {
@@ -80,6 +81,7 @@ export function SheetView({
   const t = useUiTranslations();
   const mayEdit = useModulePermission(module, "edit");
   const update = useUpdateRecord(module);
+  const metadata = useModule(module).data;
   const grid = useRef<HTMLTableElement>(null);
   const [active, setActive] = useState<Cell>({ row: 0, column: 0 });
   const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
@@ -249,7 +251,7 @@ export function SheetView({
                     >
                       {open ? (
                         <InlineFieldEditor
-                          field={field}
+                          field={offeredField(metadata?.fieldDependencies, field, record.fields)}
                           value={value}
                           users={users}
                           lookupOwnerNames={ownerNames}

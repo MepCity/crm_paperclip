@@ -95,6 +95,7 @@
   "form": {
     "mandatoryTitle": "Mandatory fields form",
     "mandatoryHelp": "Fill in these fields to save the change.",
+    "dependentCleared": "Cleared: the value does not fit the new {parent}.",
     "createTitle": "Create {module}",
     "editTitle": "Edit {module}",
     "cloneTitle": "Clone {module}",
