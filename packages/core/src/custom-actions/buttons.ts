@@ -3,6 +3,12 @@ import { z } from "zod";
 import { ConflictError, errorText, parseInput, ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import {
+  argumentsSchema,
+  type ComponentArguments,
+  type ComponentVariable,
+  missingArguments,
+} from "../ui-components/model";
 import { type AddressEncoding, addressFields, opensTab } from "./address";
 import {
   BUTTON_PLACES,
@@ -38,15 +44,20 @@ export interface ButtonSource extends ActionSource {
   layouts(ctx: OrgContext, module: string): Promise<ReadonlySet<string>>;
   /** Ids of all web tabs, for the settings, or of those the reader may open. */
   webTabs(ctx: OrgContext, which: "all" | "own"): Promise<ReadonlySet<string>>;
+  /** Published interface components with the variables each asks for. */
+  components(ctx: OrgContext): Promise<ReadonlyMap<string, readonly ComponentVariable[]>>;
 }
 
 export interface CustomButtonInput {
   name: string;
   description: string;
-  action: "url" | "webTab";
-  /** Empty for a button that opens a web tab, which has an address of its own. */
+  action: "url" | "webTab" | "component";
+  /** Empty for a button that opens a web tab or a component. */
   url: string;
   webTabId: string | null;
+  /** The interface component it opens, and what its variables get. */
+  componentId?: string | null;
+  componentArguments?: ComponentArguments;
   encoding: AddressEncoding;
   place: ButtonPlace;
   /** Only for the places on a record. */
@@ -69,6 +80,8 @@ export interface OfferedButton {
   relatedList: string | null;
   /** The web tab it opens; null for a button whose address the server fills in on each click. */
   webTabId: string | null;
+  /** The interface component it opens in a window over the page. */
+  componentId?: string | null;
   /** False when a mail or phone program takes over instead of a new tab. */
   opensTab: boolean;
 }
@@ -83,6 +96,14 @@ const buttonInput = z.strictObject({
   action: z.literal("url"),
   url: addressInput,
   webTabId: z.any().transform(() => null),
+  componentId: z
+    .any()
+    .optional()
+    .transform(() => null),
+  componentArguments: z
+    .any()
+    .optional()
+    .transform((): ComponentArguments => ({})),
   encoding: encodingInput,
   place: z.enum(BUTTON_PLACES),
   layoutIds: z.array(z.string().min(1).max(200)).max(200),
@@ -98,6 +119,12 @@ const webTabInput = buttonInput.extend({
   url: z.any().transform(() => ""),
   encoding: z.any().transform((): AddressEncoding => "UTF-8"),
   webTabId: z.uuid(),
+});
+const componentInput = webTabInput.extend({
+  action: z.literal("component"),
+  webTabId: z.any().transform(() => null),
+  componentId: z.uuid(),
+  componentArguments: argumentsSchema,
 });
 const recordId = z.string().min(1).max(100);
 const formValue = z.union([
@@ -137,6 +164,8 @@ async function read(tx: Transaction, orgId: string, module: string): Promise<Cus
     action: row.action as CustomButton["action"],
     url: String(row.url),
     webTabId: row.web_tab_id === null ? null : String(row.web_tab_id),
+    componentId: row.component_id === null ? null : String(row.component_id),
+    componentArguments: row.component_arguments as ComponentArguments,
     encoding: row.encoding as AddressEncoding,
     place: row.place as ButtonPlace,
     layoutIds: row.layouts as string[],
@@ -158,6 +187,38 @@ const textArray = (values: readonly string[]) =>
 const invalid = (field: string, key: string, message: string, params?: Record<string, number>) =>
   new ValidationError({ [field]: [errorText(key, message, params)] });
 
+/** The component is there, and every variable that needs a value gets one it can have here. */
+async function checkComponent(
+  source: ButtonSource,
+  ctx: OrgContext,
+  module: string,
+  button: z.infer<typeof componentInput>,
+) {
+  const variables = (await source.components(ctx)).get(button.componentId);
+  if (!variables)
+    throw invalid("componentId", "buttonComponent", "This component does not exist any more.");
+  if (button.place === "mass")
+    throw invalid("place", "buttonComponentMass", "A component opens for one record at a time.");
+  const [without] = missingArguments(variables, button.componentArguments);
+  if (without)
+    throw new ValidationError({
+      componentArguments: [
+        errorText("componentArgument", `"${without.label}" needs a value.`, {
+          name: without.label,
+        }),
+      ],
+    });
+  const used = Object.values(button.componentArguments).flatMap((value) =>
+    value.kind === "field" ? [value.field] : [],
+  );
+  const known = await source.fields(ctx, module);
+  const names = used.filter((field) => button.place === "list" || !known.has(field)).join(", ");
+  if (names)
+    throw new ValidationError({
+      componentArguments: [errorText("addressField", `Unknown field: ${names}`, { names })],
+    });
+}
+
 /** What the place needs must be there, and what does not belong to it is dropped. */
 async function checked(
   source: ButtonSource,
@@ -166,8 +227,13 @@ async function checked(
   input: CustomButtonInput,
 ) {
   const button =
-    input.action === "webTab" ? parseInput(webTabInput, input) : parseInput(buttonInput, input);
+    input.action === "component"
+      ? parseInput(componentInput, input)
+      : input.action === "webTab"
+        ? parseInput(webTabInput, input)
+        : parseInput(buttonInput, input);
   if (button.action === "url") await checkAddress(source, ctx, module, button.url);
+  else if (button.action === "component") await checkComponent(source, ctx, module, button);
   else if (!(await source.webTabs(ctx, "all")).has(button.webTabId))
     throw invalid("webTabId", "buttonWebTab", "This web tab does not exist any more.");
   const onLayout = LAYOUT_PLACES.includes(button.place);
@@ -222,16 +288,20 @@ export function createCustomButtonService(source: ButtonSource) {
       button.profileIds.includes(profileId),
     );
     const none: ReadonlySet<string> = new Set();
-    const [layouts, tabs] = await Promise.all([
+    const [layouts, tabs, components] = await Promise.all([
       buttons.some(({ place }) => LAYOUT_PLACES.includes(place))
         ? source.layouts(ctx, module)
         : none,
       buttons.some(({ webTabId }) => webTabId) ? source.webTabs(ctx, "own") : none,
+      buttons.some(({ componentId }) => componentId)
+        ? source.components(ctx)
+        : new Map<string, unknown>(),
     ]);
     return buttons.filter(
-      ({ place, layoutIds, webTabId }) =>
+      ({ place, layoutIds, webTabId, componentId }) =>
         (!LAYOUT_PLACES.includes(place) || layoutIds.some((id) => layouts.has(id))) &&
-        (webTabId === null || tabs.has(webTabId)),
+        (webTabId === null || tabs.has(webTabId)) &&
+        (!componentId || components.has(componentId)),
     );
   };
   return {
@@ -257,9 +327,10 @@ export function createCustomButtonService(source: ButtonSource) {
         }
         const { rows } = await tx.execute(sql`
           INSERT INTO custom_buttons (organization_id, module, name, description, action, url,
-            web_tab_id, encoding, place, layout_ids, related_list, profile_ids, created_by, updated_by)
+            web_tab_id, component_id, component_arguments, encoding, place, layout_ids, related_list, profile_ids, created_by, updated_by)
           VALUES (${ctx.orgId}, ${module}, ${button.name}, ${button.description},
-            ${button.action}, ${button.url}, ${button.webTabId}, ${button.encoding}, ${button.place},
+            ${button.action}, ${button.url}, ${button.webTabId}, ${button.componentId},
+            ${JSON.stringify(button.componentArguments)}::jsonb, ${button.encoding}, ${button.place},
             ${textArray(button.layoutIds)}, ${button.relatedList},
             ${uuidArray(button.profileIds)}, ${ctx.userId}, ${ctx.userId})
           RETURNING id`);
@@ -285,7 +356,8 @@ export function createCustomButtonService(source: ButtonSource) {
         const { rowCount } = await tx.execute(sql`
           UPDATE custom_buttons SET name = ${button.name}, description = ${button.description},
             action = ${button.action}, url = ${button.url},
-            web_tab_id = ${button.webTabId}, encoding = ${button.encoding},
+            web_tab_id = ${button.webTabId}, component_id = ${button.componentId},
+            component_arguments = ${JSON.stringify(button.componentArguments)}::jsonb, encoding = ${button.encoding},
             place = ${button.place}, layout_ids = ${textArray(button.layoutIds)},
             related_list = ${button.relatedList},
             profile_ids = ${uuidArray(button.profileIds)}, updated_by = ${ctx.userId},
@@ -323,7 +395,8 @@ export function createCustomButtonService(source: ButtonSource) {
         place: button.place,
         relatedList: button.relatedList,
         webTabId: button.webTabId,
-        opensTab: opensTab(button.url),
+        componentId: button.componentId,
+        opensTab: !button.componentId && opensTab(button.url),
       }));
     },
 
@@ -331,9 +404,34 @@ export function createCustomButtonService(source: ButtonSource) {
     async open(ctx: OrgContext, module: string, id: string, press: ButtonPress): Promise<string> {
       const button = (await usable(ctx, module)).find((row) => row.id === id);
       // A web tab fills in its own address when it is opened.
-      if (!button || button.webTabId) throw missing();
+      if (!button || button.webTabId || button.componentId) throw missing();
       const target = targetOf(button.place, parseInput(pressInput, press));
       return resolveAddress(source, ctx, module, button, target);
+    },
+
+    /** The component behind a button this person may press; null when there is none. */
+    async componentOf(ctx: OrgContext, module: string, id: string): Promise<string | null> {
+      return (await usable(ctx, module)).find((row) => row.id === id)?.componentId ?? null;
+    },
+
+    /** The component of a button with the texts of its variables for what was on the screen. */
+    async openComponent(ctx: OrgContext, module: string, id: string, press: ButtonPress) {
+      const button = (await usable(ctx, module)).find((row) => row.id === id);
+      if (!button?.componentId) throw missing();
+      const target = targetOf(button.place, parseInput(pressInput, press));
+      const values = Object.entries(button.componentArguments ?? {});
+      const used = values.flatMap(([, value]) => (value.kind === "field" ? [value.field] : []));
+      // Also without fields: whoever opens a component on a record may open the record.
+      const [row] = target ? await source.values(ctx, module, target, new Set(used)) : [];
+      return {
+        componentId: button.componentId,
+        texts: Object.fromEntries(
+          values.map(([name, value]) => [
+            name,
+            value.kind === "text" ? value.text : (row?.get(value.field) ?? ""),
+          ]),
+        ),
+      };
     },
   };
 }

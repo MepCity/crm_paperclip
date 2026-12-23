@@ -447,6 +447,7 @@
       "schedules": "Programlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
+      "ui_components": "Arayüz Oluşturucu",
       "connections": "Bağlantılar"
     }
   },

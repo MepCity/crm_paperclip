@@ -3,6 +3,7 @@ import { actionProfiles } from "@crm/core/custom-actions";
 import { notFound } from "next/navigation";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
+import { getUiComponents } from "@/lib/ui-components";
 import { getWebTabs } from "@/lib/web-tabs";
 import type { ActionSettingsData, ButtonSettingsData } from "@/modules/custom-actions/port";
 import { defaultLayoutRow } from "@/modules/settings-modules/layouts-model";
@@ -42,10 +43,11 @@ export async function loadButtonSettings(
   ctx: OrgContext,
   module: string,
 ): Promise<ButtonSettingsData> {
-  const [data, layouts, tabs] = await Promise.all([
+  const [data, layouts, tabs, components] = await Promise.all([
     loadActionSettings(ctx, module),
     layoutsOf(ctx.orgId, module),
     getWebTabs().list(ctx),
+    getUiComponents().choices(ctx),
   ]);
   // Named as on the Layouts page.
   const label = (layout: (typeof layouts)[number]) =>
@@ -54,5 +56,6 @@ export async function loadButtonSettings(
     ...data,
     layouts: layouts.map((layout) => ({ id: layout.id, label: label(layout) })),
     webTabs: tabs.map(({ id, name }) => ({ id, name })),
+    components,
   };
 }

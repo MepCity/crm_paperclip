@@ -1,4 +1,5 @@
 import type { CustomButtonInput, CustomLinkInput } from "@crm/core/custom-actions";
+import type { ComponentVariable } from "@crm/core/ui-components/model";
 
 export type ActionResult =
   | { status: "success" }
@@ -23,6 +24,8 @@ export interface LinkActions {
 export interface ButtonSettingsData extends ActionSettingsData {
   layouts: readonly { id: string; label: string }[];
   webTabs: readonly { id: string; name: string }[];
+  /** Published interface components a button can open. */
+  components: readonly { id: string; name: string; variables: readonly ComponentVariable[] }[];
 }
 
 export type SaveButton = (stored: StoredAction, input: CustomButtonInput) => Promise<ActionResult>;

@@ -447,6 +447,7 @@
       "schedules": "Schedules",
       "variables": "Variables",
       "queries": "Queries",
+      "ui_components": "UI Builder",
       "connections": "Connections"
     }
   },

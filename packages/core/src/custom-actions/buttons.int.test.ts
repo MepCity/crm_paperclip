@@ -5,11 +5,14 @@ import { addAccessTestMember, createTestOrganization } from "../testing";
 import { type ButtonSource, type CustomButtonInput, createCustomButtonService } from "./buttons";
 
 const TAB = "00000000-0000-4000-8000-000000000001";
+const COMPONENT = "00000000-0000-4000-8000-000000000002";
+const OWNER = { name: "city", label: "City", type: "text", required: true, sample: "" } as const;
 let layouts = new Set(["standard"]);
 let webTabs = { all: new Set([TAB]), own: new Set([TAB]) };
 const source: ButtonSource = {
   fields: async () => new Set(["id", "City"]),
   layouts: async () => layouts,
+  components: async () => new Map([[COMPONENT, [OWNER]]]),
   webTabs: async (_ctx, which) => webTabs[which],
   values: async (_ctx, _module, target) =>
     "recordIds" in target
@@ -116,6 +119,7 @@ it("belongs to its profiles, its layouts, its organization and to customizers", 
       place: "details",
       relatedList: null,
       webTabId: null,
+      componentId: null,
       opensTab: true,
     },
   ]);
@@ -196,4 +200,45 @@ it("offers a web tab only to people who may open it, and keeps a button whose ta
   // Back to an address: the tab is forgotten.
   await service.update(admin, "Leads", id, 1, button({ webTabId: TAB }));
   expect((await service.list(admin, "Leads"))[0]).toMatchObject({ action: "url", webTabId: null });
+});
+
+it("opens a component with the values of the record, for its profiles alone", async () => {
+  const { admin, member, button, profile } = await setup();
+  const open = {
+    action: "component",
+    url: "",
+    componentId: COMPONENT,
+    componentArguments: { city: { kind: "field", field: "City" } },
+  } as const;
+  const refused = (change: Partial<CustomButtonInput>) =>
+    service.create(admin, "Leads", button({ ...open, ...change }));
+  await expect(refused({ componentArguments: {} })).rejects.toThrow();
+  await expect(refused({ componentId: TAB })).rejects.toThrow();
+  await expect(refused({ place: "mass" })).rejects.toThrow();
+  await expect(refused({ place: "list" })).rejects.toThrow();
+  await expect(
+    refused({ componentArguments: { city: { kind: "field", field: "Secret" } } }),
+  ).rejects.toThrow();
+  const id = await service.create(
+    admin,
+    "Leads",
+    button({ ...open, place: "edit", layoutIds: ["standard"], webTabId: TAB }),
+  );
+  const only = await service.create(
+    admin,
+    "Leads",
+    button({ ...open, name: "Mine", profileIds: [profile("administrator")] }),
+  );
+  expect(await service.offered(member, "Leads")).toEqual([
+    expect.objectContaining({ id, componentId: COMPONENT, webTabId: null, opensTab: false }),
+  ]);
+  const press = { recordId: "7", form: { City: "Ankara" } };
+  expect(await service.openComponent(member, "Leads", id, press)).toEqual({
+    componentId: COMPONENT,
+    texts: { city: "Ankara" },
+  });
+  await expect(service.open(member, "Leads", id, press)).rejects.toThrow();
+  expect(await service.componentOf(member, "Leads", id)).toBe(COMPONENT);
+  expect(await service.componentOf(member, "Leads", only)).toBeNull();
+  expect(await service.componentOf(admin, "Contacts", id)).toBeNull();
 });
