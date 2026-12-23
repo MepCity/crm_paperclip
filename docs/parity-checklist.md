@@ -1960,6 +1960,17 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-MO-01 | KPIs from records, targets for company, role, team and person, badges | Done; sums equal a report on the same records. Limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/reports.int.test.ts` |
 | P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done. The view for a television screen is left out | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
 
+## Phase 2 — Incentives
+
+The screens were not observed; guesses are listed in [ADR 0045](adr/0045-incentives.md).
+
+| ID | Behaviour | State | Evidence |
+|---|---|---|---|
+| P2-IN-01 | Plans in seven steps: per transaction or quota, total or products, four structures, calendar | Done. Shared commissions and foreign currencies are left out | `incentives/model.test.ts`, `modules/incentives/incentives.test.tsx` |
+| P2-IN-02 | Exact calculation, once per sale, difference entries, clawback | Done | `incentives/calculate.test.ts`, `incentives/incentives.int.test.ts` |
+| P2-IN-03 | Approval by users, roles and groups, payments, history | Done; payments are notes, no money moves | `incentives/incentives.int.test.ts` |
+| P2-IN-04 | Own and team overview, trend, CSV | Done | `modules/incentives/incentives.test.tsx` |
+
 ## Phase 2 — Home pages, teamspaces, segmentation
 
 Observed: the settings pages. The rest follows the public help; guesses are listed in

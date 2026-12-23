@@ -15,7 +15,7 @@ the records of one organization as CSV files (ADR 0033); nothing can be restored
 
 | Part | Content |
 | --- | --- |
-| `database/` | Every table of every organization as compressed text: records, recycle bin, history, users and password hashes, profiles, roles, sharing, custom fields and layouts, workflows and waiting jobs, templates, drafts, chats, feeds, portals, web forms, consents and erasures, Motivator, sealed secrets |
+| `database/` | Every table of every organization as compressed text: records, recycle bin, history, users and password hashes, profiles, roles, sharing, custom fields and layouts, workflows and waiting jobs, templates, drafts, chats, feeds, portals, web forms, consents and erasures, Motivator, incentives, sealed secrets |
 | `files/attachments/` | Every uploaded file: attachments, Documents with all versions, files and images of fields, of templates and of drafts |
 | `files/backups/` | The archives of the Data Backup page that can still be downloaded |
 | `files/exports/` | The CSV files of the export history that can still be downloaded |
