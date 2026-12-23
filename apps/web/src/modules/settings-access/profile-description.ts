@@ -1,4 +1,4 @@
-import type { MessageKey } from "@/i18n";
+import type { MessageKey } from "@/i18n/catalogs";
 
 /** What a new organization is seeded with; anything else was written by someone and is kept. */
 const SEEDED = {
