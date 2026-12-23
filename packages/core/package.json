@@ -37,6 +37,7 @@
     "./records/line-items": "./src/records/line-items.ts",
     "./records/tax": "./src/records/tax.ts",
     "./records/price-books": "./src/records/price-books.ts",
+    "./records/booking": "./src/records/booking.ts",
     "./records/campaigns": "./src/records/campaigns.ts",
     "./records/summary-groups": "./src/records/summary-groups.ts",
     "./records/note-parents": "./src/records/fixture/notes/metadata.ts",
