@@ -1,4 +1,6 @@
 import { type FormatOptions, formatNumberInput, parseNumberInput } from "@crm/core/format";
+import type { LinesPreview } from "@crm/core/records";
+import type { LinePriceRule, LineProductRule, LineSuggestion } from "@crm/core/records/cpq";
 import {
   computeLineItemTotals,
   type DocumentTotals,
@@ -8,6 +10,7 @@ import {
 } from "@crm/core/records/line-items";
 import { findTax, headerTaxRates, type TaxDefinition } from "@crm/core/records/tax";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
+import { homeDecimals } from "@/lib/records/record-format";
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");
@@ -29,6 +32,23 @@ export interface LineRow {
   rates?: TaxRates;
   /** The price book the list price comes from; typing a price removes it. */
   priceBook?: { module: string; id: string; name?: string } | null;
+  /** The price rule that set the price or the discount, as the service last said. */
+  rule?: LinePriceRule | null;
+  /** The product rule that brought the row. */
+  productRule?: LineProductRule | null;
+  /** The product and quantity the row is stored with; such a row keeps what is typed into it. */
+  stored?: { product: string; quantity: number };
+}
+
+/** A rule decides over every line until it is stored; after that a person may (ADR 0026 §3). */
+export function ruleLocks(row: LineRow, field: LinePriceRule["field"], format: FormatOptions) {
+  if (!row.rule || row.rule.typed || row.rule.field !== field) return false;
+  const { stored } = row;
+  return !(
+    stored &&
+    stored.product === row.product?.id &&
+    stored.quantity === parseNumber(row.quantity, format)
+  );
 }
 
 export interface HeaderState {
@@ -108,9 +128,68 @@ export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] 
       taxes: taxes.map((tax) => tax.name),
       rates: ratesOf(taxes),
       priceBook: (entry.Price_Book_Name as LineRow["priceBook"]) ?? null,
+      rule: (entry.Price_Rule as LineRow["rule"]) ?? null,
+      productRule: (entry.Product_Rule as LineRow["productRule"]) ?? null,
+      stored: storedLine(entry),
     } satisfies LineRow;
   });
 }
+
+const storedLine = (entry: Json): LineRow["stored"] => {
+  const product = (entry.Product_Name as LineRow["product"])?.id;
+  return typeof entry.id === "string" && product && typeof entry.Quantity === "number"
+    ? { product, quantity: entry.Quantity }
+    : undefined;
+};
+
+/**
+ * The rows with what the service would store: prices and discounts that a rule sets, and what is
+ * left of them where no rule does so any more. `sent` are the rows the answer is about; a row that
+ * changed since waits for the next one.
+ */
+export function withRulePrices(
+  rows: readonly LineRow[],
+  sent: readonly LineRow[],
+  { lines, from }: Pick<LinesPreview, "lines" | "from">,
+  format: FormatOptions,
+): LineRow[] {
+  const answers = new Map(
+    sent.map((row, index) => [row.key, { row, line: lines[from.indexOf(index)] }]),
+  );
+  return rows.map((row) => {
+    const { row: asked, line } = answers.get(row.key) ?? {};
+    if (asked !== row || !line) return row;
+    // A product rule will set another quantity on saving; its price is not that of this one.
+    if (line.Quantity !== parseNumber(row.quantity, format)) return row;
+    const rule = line.Price_Rule ?? null;
+    if (!rule && !row.rule) return row;
+    const percent = line.Discount_Percentage;
+    return {
+      ...row,
+      rule,
+      listPrice: numberText(line.List_Price, format),
+      priceBook: line.Price_Book_Name,
+      ...((rule ?? row.rule)?.field === "Discount"
+        ? {
+            discountMode: percent === null ? ("amount" as const) : ("percent" as const),
+            discountValue: optionalText(percent ?? line.Discount, format),
+          }
+        : {}),
+    };
+  });
+}
+
+/** The rows a form adds for the suggestions somebody chose. */
+export const suggestedLines = (chosen: readonly LineSuggestion[]): Json[] =>
+  chosen.map(({ rule, product, quantity, description, unitPrice, taxes }) => ({
+    Product_Name: { module: "Products", ...product },
+    Description: description,
+    Quantity: quantity,
+    List_Price: unitPrice,
+    Line_Tax: taxes,
+    // The service looks up what the rule says about the product.
+    Product_Rule: { ...rule, kind: "suggested", for: "" },
+  }));
 
 const ratesOf = (taxes: readonly { name: string; percentage?: number }[]): TaxRates =>
   Object.fromEntries(
@@ -162,6 +241,8 @@ export function rowsToValue(
       }),
       Price_Book_Name: row.priceBook ?? null,
     };
+    if (row.rule) entry.Price_Rule = row.rule;
+    if (row.productRule) entry.Product_Rule = row.productRule;
     if (row.id) entry.id = row.id;
     const discount = parseNumber(row.discountValue, format) ?? 0;
     if (row.discountMode === "percent") {
@@ -244,10 +325,13 @@ export function liveTotals(
   format: FormatOptions,
   taxes: readonly TaxDefinition[],
 ): LiveTotals {
+  const decimals = { decimals: homeDecimals(format) };
   const lines = rows.map((row) => {
     if (!ratesKnown(row, taxes)) return null;
     try {
-      return computeLineItemTotals([lineInput(row, format, taxes)]).lines[0] ?? null;
+      return (
+        computeLineItemTotals([lineInput(row, format, taxes)], {}, "", decimals).lines[0] ?? null
+      );
     } catch {
       return null;
     }
@@ -264,6 +348,8 @@ export function liveTotals(
         Header_Tax: taxEntries(header, taxes),
         Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
+      "",
+      decimals,
     );
     return { ok: true, totals, lines };
   } catch {
@@ -376,6 +462,8 @@ export function validateLineItems(
         Header_Tax: taxEntries(header, []),
         Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
+      "",
+      { decimals: homeDecimals(format) },
     );
   } catch (error) {
     const { fieldErrors, fieldErrorTexts } = error as {

@@ -264,7 +264,9 @@
       "cadences": "Cadence’ler",
       "journeys": "Journey’ler",
       "appointments": "Randevular",
-      "forecasts": "Öngörüler"
+      "forecasts": "Öngörüler",
+      "priceRules": "Fiyat Kuralları",
+      "productRules": "Ürün Yapılandırıcısı"
     },
     "actions": {
       "view": "Görüntüle",
@@ -451,6 +453,9 @@
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
+      "price_rules": "Fiyat Kuralları",
+      "product_rules": "Ürün Yapılandırıcısı",
+      "guided_flows": "Yönlendirmeli Satış",
       "data_backup": "Veri Yedeklemesi",
       "sample_data": "Örnek Veriler",
       "admin_tools": "Yönetici Araçları",

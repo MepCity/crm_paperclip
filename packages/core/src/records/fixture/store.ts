@@ -5,6 +5,7 @@ import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { BookingPreferences } from "../booking";
+import type { CpqRule } from "../cpq/model";
 import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
 import type { LockState } from "../locking";
@@ -76,6 +77,8 @@ export interface RecordState extends LockState {
   /** The last run of the territory rules over stored records, under the key `run`. */
   territoryRun: ReadonlyMap<string, TerritoryRun>;
   thresholds: ReadonlyMap<string, AssignmentThreshold>;
+  /** Rules around the product lines of documents, by id. */
+  cpqRules: ReadonlyMap<string, CpqRule>;
   /** What people with a threshold were given lately, by module and person. */
   tallies: Tallies;
   /** Processes records move through, by id. */
@@ -290,6 +293,12 @@ export class FixtureStore {
   }
   set thresholds(value) {
     this.current.thresholds = value;
+  }
+  get cpqRules() {
+    return this.current.cpqRules;
+  }
+  set cpqRules(value) {
+    this.current.cpqRules = value;
   }
   get tallies() {
     return this.current.tallies;

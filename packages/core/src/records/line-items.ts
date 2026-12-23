@@ -1,5 +1,6 @@
 import { type ErrorText, errorText, type FieldErrorInput, ValidationError } from "../errors";
-import { roundMoneyTwoDecimals } from "./rounding";
+import type { LinePriceRule, LineProductRule } from "./cpq/model";
+import { Decimal, roundAmount } from "./decimal";
 import { findTax, organisationTaxes, type TaxDefinition } from "./tax";
 
 /** Limits from ADR 0016 §2. */
@@ -7,6 +8,8 @@ export const MIN_LINE_ITEMS = 1;
 export const MAX_LINE_ITEMS = 200;
 /** Decimals a quantity and a list price keep, as in the reference metadata. */
 export const LINE_ITEM_DECIMALS = 9;
+/** Decimals of an amount unless the home currency says otherwise. */
+export const AMOUNT_DECIMALS = 2;
 
 export interface LineItemInput {
   id?: string;
@@ -22,6 +25,10 @@ export interface LineItemInput {
   Line_Tax?: readonly { name: string; percentage?: number; value?: number }[] | null;
   /** The price book the unit price comes from; empty after the price was typed. */
   Price_Book_Name?: { module: string; id: string; name?: string } | null;
+  /** The price rule behind the price or the discount; the service decides, a caller only hints. */
+  Price_Rule?: LinePriceRule | null;
+  /** The product rule that brought the line; a caller only names the suggestion it took. */
+  Product_Rule?: LineProductRule | null;
 }
 
 export interface LineTaxValue {
@@ -44,6 +51,10 @@ export interface LineItemTotals {
   Net_Total: number;
   Line_Tax: LineTaxValue[];
   Price_Book_Name: NonNullable<LineItemInput["Price_Book_Name"]> | null;
+  /** Only on lines that a price rule set. */
+  Price_Rule?: LinePriceRule;
+  /** Only on lines that a product rule brought. */
+  Product_Rule?: LineProductRule;
 }
 
 export interface HeaderInput {
@@ -65,7 +76,6 @@ export interface DocumentTotals {
   Grand_Total: number;
 }
 
-const round = roundMoneyTwoDecimals;
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
@@ -75,15 +85,22 @@ function fitsDecimals(value: number): boolean {
 
 /**
  * Pure, server-authoritative calculation (ADR 0016 §3). Used by the record service on
- * every write and by forms for live preview. Client-sent formula values are never read.
+ * every write and by forms for live preview. Every step is exact and rounds once, half away from
+ * zero, to the decimals of the home currency. Client-sent formula values are never read.
  * Throws ValidationError keyed `<itemsField>[i].<Field>` / header field names.
  */
 export function computeLineItemTotals(
   items: readonly LineItemInput[],
   header: HeaderInput = {},
   itemsField = "Quoted_Items",
-  options: { allowEmpty?: boolean } = {},
+  options: {
+    allowEmpty?: boolean;
+    /** Decimals of the home currency, in which every document is kept. */
+    decimals?: number | undefined;
+  } = {},
 ): DocumentTotals {
+  const places = options.decimals ?? AMOUNT_DECIMALS;
+  const round = (value: number) => roundAmount(value, places);
   const errors: FieldErrorInput = {};
   const fail = (key: string, message: string | ErrorText) => {
     errors[key] = [message];
@@ -105,27 +122,33 @@ export function computeLineItemTotals(
       fail(key("List_Price"), "List price can have at most 9 decimals.");
     const quantity = finite(item.Quantity) ? item.Quantity : 0;
     const listPrice = finite(item.List_Price) ? item.List_Price : 0;
-    const total = round(quantity * listPrice);
+    const total = Decimal.of(quantity).times(listPrice).round(places);
     const percent = item.Discount_Percentage ?? null;
     let discount: number;
     if (percent !== null) {
       if (!finite(percent) || percent < 0 || percent > 100)
         fail(key("Discount_Percentage"), "Discount must be between 0 and 100 percent.");
-      discount = round((total * (finite(percent) ? percent : 0)) / 100);
+      discount = Decimal.of(total)
+        .percent(finite(percent) ? percent : 0)
+        .round(places);
     } else {
       const entered = item.Discount ?? 0;
       if (!finite(entered) || entered < 0 || round(entered) > total)
         fail(key("Discount"), "Discount must be between 0 and the line total.");
       discount = round(finite(entered) ? entered : 0);
     }
-    const afterDiscount = round(total - discount);
+    const afterDiscount = Decimal.of(total).minus(discount).round(places);
     const lineTax: LineTaxValue[] = (item.Line_Tax ?? []).map((tax) => {
       const percentage = tax.percentage;
       if (!finite(percentage) || percentage < 0) fail(key("Line_Tax"), "Choose a listed tax.");
       const pct = finite(percentage) ? percentage : 0;
-      return { name: tax.name, percentage: pct, value: round((afterDiscount * pct) / 100) };
+      return {
+        name: tax.name,
+        percentage: pct,
+        value: Decimal.of(afterDiscount).percent(pct).round(places),
+      };
     });
-    const tax = round(lineTax.reduce((sum, entry) => sum + entry.value, 0));
+    const tax = Decimal.sum(lineTax.map(({ value }) => value)).round(places);
     return {
       Sequence_Number: index + 1,
       Product_Name: item.Product_Name,
@@ -137,36 +160,38 @@ export function computeLineItemTotals(
       Discount_Percentage: percent,
       Total_After_Discount: afterDiscount,
       Tax: tax,
-      Net_Total: round(afterDiscount + tax),
+      Net_Total: Decimal.of(afterDiscount).plus(tax).round(places),
       Line_Tax: lineTax,
       Price_Book_Name: item.Price_Book_Name ?? null,
+      ...(item.Price_Rule ? { Price_Rule: item.Price_Rule } : {}),
+      ...(item.Product_Rule ? { Product_Rule: item.Product_Rule } : {}),
     };
   });
-  const subTotal = round(lines.reduce((sum, line) => sum + line.Net_Total, 0));
+  const subTotal = Decimal.sum(lines.map((line) => line.Net_Total)).round(places);
   const headerPercent = header.Discount_Percentage ?? null;
   let headerDiscount: number;
   if (headerPercent !== null) {
     if (!finite(headerPercent) || headerPercent < 0 || headerPercent > 100)
       fail("Discount_Percentage", "Discount must be between 0 and 100 percent.");
-    headerDiscount = round((subTotal * (finite(headerPercent) ? headerPercent : 0)) / 100);
+    headerDiscount = Decimal.of(subTotal)
+      .percent(finite(headerPercent) ? headerPercent : 0)
+      .round(places);
   } else {
     const entered = header.Discount ?? 0;
     if (!finite(entered) || entered < 0 || round(entered) > subTotal)
       fail("Discount", "Discount must be between 0 and the sub total.");
     headerDiscount = round(finite(entered) ? entered : 0);
   }
-  const taxable = round(subTotal - headerDiscount);
-  const headerTax = round(
-    (header.Header_Tax ?? []).reduce(
-      (sum, tax) => sum + round((taxable * tax.percentage) / 100),
-      0,
-    ),
-  );
+  const taxable = Decimal.of(subTotal).minus(headerDiscount);
+  const headerTax = Decimal.sum(
+    (header.Header_Tax ?? []).map(({ percentage }) => taxable.percent(percentage).round(places)),
+  ).round(places);
   const adjustmentInput = header.Adjustment ?? 0;
   if (!finite(adjustmentInput)) fail("Adjustment", "Enter a number.");
   const adjustment = round(finite(adjustmentInput) ? adjustmentInput : 0);
+  const grandTotal = taxable.plus(headerTax).plus(adjustment).round(places);
   // A document never totals below zero; only the adjustment can take it there.
-  if (round(subTotal - headerDiscount + headerTax + adjustment) < 0 && !errors.Adjustment)
+  if (grandTotal < 0 && !errors.Adjustment)
     fail(
       "Adjustment",
       errorText(
@@ -182,7 +207,7 @@ export function computeLineItemTotals(
     Discount_Percentage: headerPercent,
     Tax: headerTax,
     Adjustment: adjustment,
-    Grand_Total: round(subTotal - headerDiscount + headerTax + adjustment),
+    Grand_Total: grandTotal,
   };
 }
 

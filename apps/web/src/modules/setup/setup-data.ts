@@ -305,9 +305,18 @@ export const setupCategories: readonly SetupCategory[] = [
     id: "cpq",
     icon: Calculator,
     items: [
-      { id: "product-configurator", disabled: true },
-      { id: "price-rules", disabled: true },
-      { id: "guided-selling", disabled: true },
+      {
+        id: "product-configurator",
+        href: (slug) => `/crm/${slug}/settings/product-configurator`,
+      },
+      {
+        id: "price-rules",
+        href: (slug) => `/crm/${slug}/settings/price-rules`,
+      },
+      {
+        id: "guided-selling",
+        href: (slug) => `/crm/${slug}/settings/guided-selling`,
+      },
     ],
   },
 ];

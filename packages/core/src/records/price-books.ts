@@ -1,4 +1,5 @@
 import { errorText, type FieldErrorInput, ValidationError } from "../errors";
+import { Decimal } from "./decimal";
 import { LINE_ITEM_DECIMALS } from "./line-items";
 
 /** The rows of a price book. They are not product lines, although both are lists of rows. */
@@ -96,8 +97,6 @@ export function checkedPriceRanges(input: unknown): PriceRange[] {
   }));
 }
 
-const exact = (value: number) => Number(value.toFixed(LINE_ITEM_DECIMALS));
-
 /**
  * Unit price of a quantity. `Flat`: the range that holds the quantity prices all of it.
  * `Differential`: every range prices its own slice, and the unit price is their average.
@@ -110,21 +109,23 @@ export function priceBookUnitPrice(
   quantity: number,
 ): number {
   const ranges = [...terms.Pricing_Details].sort((a, b) => a.From_Range - b.From_Range);
-  const off = (percent: number) => listPrice * (1 - percent / 100);
-  if (!(quantity > 0) || !isPricingModel(terms.Pricing_Model)) return exact(listPrice);
+  const list = Decimal.of(listPrice);
+  const off = (percent: number) => list.minus(list.percent(percent));
+  if (!(quantity > 0) || !isPricingModel(terms.Pricing_Model))
+    return list.round(LINE_ITEM_DECIMALS);
   /** A range covers the units after `start` up to and including its last one. */
   const start = (range: PriceRange) => Math.max(range.From_Range - 1, 0);
   if (terms.Pricing_Model === "Flat") {
     const range = ranges.find((row) => quantity > start(row) && quantity <= row.To_Range);
-    return exact(range ? off(range.Discount) : listPrice);
+    return (range ? off(range.Discount) : list).round(LINE_ITEM_DECIMALS);
   }
-  let priced = 0;
-  let total = 0;
+  let rest = Decimal.of(quantity);
+  let total = Decimal.of(0);
   for (const range of ranges) {
-    const units = Math.min(quantity, range.To_Range) - start(range);
-    if (units <= 0) continue;
-    priced += units;
-    total += units * off(range.Discount);
+    const units = Decimal.of(Math.min(quantity, range.To_Range)).minus(start(range));
+    if (units.compare(0) <= 0) continue;
+    rest = rest.minus(units);
+    total = total.plus(off(range.Discount).times(units));
   }
-  return exact((total + (quantity - priced) * listPrice) / quantity);
+  return total.plus(list.times(rest)).dividedBy(quantity, LINE_ITEM_DECIMALS);
 }

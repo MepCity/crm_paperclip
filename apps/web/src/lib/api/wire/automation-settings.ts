@@ -14,3 +14,11 @@ export async function readSettingChange(request: Request, id: string) {
     throw new ValidationError({ revision: ["Send the revision you read."] });
   return { input, existing: { id, revision } };
 }
+
+/** The body of a new order. */
+export async function readOrder(request: Request): Promise<string[]> {
+  const { ids } = await readSetting(request);
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string"))
+    throw new ValidationError({ ids: ["Send every id once."] });
+  return ids as string[];
+}
