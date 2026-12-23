@@ -166,6 +166,20 @@
     "holidayTaken": "This day is already a holiday.",
     "holidayLimit": "At most {max} holidays can be kept.",
     "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment.",
-    "radioLimit": "A radio field can have at most {max} options."
+    "radioLimit": "A radio field can have at most {max} options.",
+    "formulaEmpty": "Formula expression cannot be empty.",
+    "formulaTooLong": "The formula is longer than {max} characters.",
+    "formulaTooDeep": "The formula is nested too deeply.",
+    "formulaSyntax": "The formula cannot be read at character {at}: \"{found}\".",
+    "formulaEnd": "The formula ends too early.",
+    "formulaField": "The formula cannot use the field \"{field}\".",
+    "formulaFunction": "There is no function \"{name}\".",
+    "formulaArguments": "{name} was given the wrong number of values.",
+    "formulaValue": "{name} cannot use this kind of value (character {at}).",
+    "formulaUnit": "The unit of {name} has to be one of {units}, in single quotes.",
+    "formulaReturn": "The formula gives another kind of value than its return type.",
+    "formulaCycle": "The formula of \"{field}\" uses its own result.",
+    "formulaRefreshLimit": "At most {max} formulas of a module can refresh by themselves.",
+    "usedByFormula": "Used by the formula of \"{field}\"."
   }
 }

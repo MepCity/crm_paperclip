@@ -70,6 +70,13 @@ export const everyField: NewField[] = [
     readOnly: true,
     autoNumber: { prefix: "K-", start: 7, suffix: "/26" },
   },
+  {
+    ...{ ...fieldBase, readOnly: true, massUpdate: false },
+    apiName: "Total",
+    label: "Total",
+    dataType: "currency",
+    formula: { expression: `\${Cost} * \${Count}`, blank: "empty" },
+  },
 ];
 
 /** Adds fields to a module the way the settings do; for tests of what shows them. */

@@ -1,6 +1,7 @@
 import type { OrgContext } from "../tenancy/types";
 import type { AutoNumberFormat } from "./auto-number-format";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
+import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
 import type { ProductPriceBooks } from "./price-books";
@@ -134,13 +135,19 @@ export interface FieldDefinition {
   autoNumber?: AutoNumberFormat;
   /** A pick list drawn as radio buttons. */
   radio?: RadioFormat;
+  /** Worked out from the other fields whenever the record is read; never stored. */
+  formula?: FormulaFormat;
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }
 
 /** An added field whose value the system gives; forms never ask for it. */
-export const isSystemGiven = (field: Pick<FieldDefinition, "autoNumber">): boolean =>
-  field.autoNumber !== undefined;
+export const isSystemGiven = (field: Pick<FieldDefinition, "autoNumber" | "formula">): boolean =>
+  field.autoNumber !== undefined || isCalculated(field);
+
+/** An added field that is worked out from others at every read. */
+export const isCalculated = (field: Pick<FieldDefinition, "formula">): boolean =>
+  field.formula !== undefined;
 
 /** Most decimals a numeric field keeps: none for integers, 2 for money, 9 for other decimals. */
 export function fieldFractionDigits(

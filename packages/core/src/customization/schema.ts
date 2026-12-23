@@ -74,6 +74,13 @@ export const propertiesSchema = z.strictObject({
   radio: z
     .strictObject({ style: z.enum(["radio", "group"]), show: z.enum(["all", "selected"]) })
     .optional(),
+  formula: z
+    .strictObject({
+      expression: z.string(),
+      blank: z.enum(["empty", "zero"]),
+      autoRefresh: z.literal(true).optional(),
+    })
+    .optional(),
 });
 export const conversionMappingSchema = z.partialRecord(
   z.enum(["Accounts", "Contacts", "Deals"]),
@@ -197,6 +204,7 @@ export const baselineSchema = z.strictObject({
           "decimalPlaces",
           "autoNumber",
           "radio",
+          "formula",
         ]),
       ),
       serverValue: z.boolean(),

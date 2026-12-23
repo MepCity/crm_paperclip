@@ -18,6 +18,7 @@ const drafted = (kind: (typeof FIELD_KINDS)[number]) => ({
   ...withKind(newDraft("s", "Products"), kind),
   label: "Bölge",
   options: choices,
+  expression: "1 + 2",
 });
 const stored = (draft: ReturnType<typeof drafted>): CustomizationField => ({
   ...fieldOf(draft, []),
@@ -95,6 +96,32 @@ describe("field draft", () => {
     expect(changesOf({ ...draftOf(radio, "s"), radioStyle: "group" }, radio)).toEqual({
       radio: { style: "group", show: "all" },
     });
+  });
+
+  it("reads a formula like the server and keeps its return type", () => {
+    const area = stored({ ...drafted("formula"), returnType: "currency" });
+    expect(area).toMatchObject({
+      ...{ dataType: "currency", decimalPlaces: 2, readOnly: true, massUpdate: false },
+      formula: { expression: "1 + 2", blank: "empty" },
+    });
+    const draft = draftOf(area, "s");
+    expect(draft).toMatchObject({ kind: "formula", returnType: "currency" });
+    expect(changesOf({ ...draft, blank: "zero", autoRefresh: true }, area)).toEqual({
+      formula: { expression: "1 + 2", blank: "zero", autoRefresh: true },
+    });
+    const problem = (expression: string, fields: CustomizationField[] = []) =>
+      draftError({ ...draft, expression }, fields, "Leads")
+        ?.key.split(".")
+        .pop();
+    expect(problem("")).toBe("formulaEmpty");
+    expect(problem(`\${${area.apiName}}`, [area])).toBe("formulaCycle");
+    expect(problem("'a'")).toBe("formulaReturn");
+    const other = {
+      ...stored({ ...drafted("formula"), label: "Other", expression: `\${${area.apiName}}` }),
+      id: "f2",
+    };
+    expect(problem(`\${${other.apiName}}`, [area, other])).toBe("formulaCycle");
+    expect(draftError({ ...drafted("formula"), returnType: "text" }, [])?.key).toContain("Return");
   });
 
   it("drops a default value together with the option it named", () => {

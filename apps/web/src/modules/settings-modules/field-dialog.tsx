@@ -26,6 +26,7 @@ import {
 } from "./field-draft";
 import { fieldSections } from "./fields-api";
 import { SETTINGS_MODULES } from "./fields-model";
+import { FormulaEditor } from "./formula-editor";
 
 const input = "mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm";
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
@@ -67,7 +68,7 @@ export function FieldDialog({
   const set = (change: Partial<FieldDraft>) => onChange({ ...draft, ...change });
 
   const invalid =
-    draftError(draft, fields) ??
+    draftError(draft, fields, module) ??
     (settings.required && draft.required && !draft.section
       ? { key: "settings.fieldEditor.errors.requiredUnused" as MessageKey }
       : null);
@@ -169,9 +170,6 @@ export function FieldDialog({
                     {text(`kinds.${kind}`)}
                   </option>
                 ))}
-                <option value="formula" disabled>
-                  {text("kinds.formula")}
-                </option>
               </select>
             </label>
           )}
@@ -226,6 +224,16 @@ export function FieldDialog({
               {check("renumber", text("renumber"))}
             </div>
           ) : null}
+          {settings.formula ? (
+            <FormulaEditor
+              module={module}
+              draft={draft}
+              onChange={set}
+              fields={fields}
+              text={text}
+              decimals={entry("decimals", 1, true)}
+            />
+          ) : null}
           {settings.radio ? (
             <div className="grid grid-cols-2 gap-3">
               {pick("radioStyle", ["radio", "group"])}
@@ -261,7 +269,7 @@ export function FieldDialog({
             {settings.required ? check("required", text("required")) : null}
             {settings.readOnly ? check("readOnly", text("readOnly")) : null}
             {settings.unique ? check("unique", text("unique")) : null}
-            {settings.autoNumber ? null : check("quickCreate", text("quickCreate"))}
+            {settings.quickCreate ? check("quickCreate", text("quickCreate")) : null}
           </div>
         </div>
         <div className="border-t border-border px-5 py-4">

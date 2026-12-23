@@ -16,6 +16,7 @@ export type FieldProperties = Pick<
   | "decimalPlaces"
   | "autoNumber"
   | "radio"
+  | "formula"
 >;
 
 export type ConversionTarget = "Accounts" | "Contacts" | "Deals";

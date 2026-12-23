@@ -5,10 +5,11 @@ export {
   type AutoNumberFormat,
   autoNumberText,
 } from "./auto-number-format";
+export { orderedFormulas } from "./calculated";
 export { commentsText, isCommentList, type RecordComment, recordComments } from "./comments";
 export { isValidPhone, isValidWebsite } from "./contact-values";
 export type * from "./contract";
-export { fieldFractionDigits, isSystemGiven, lookupTargetModules } from "./contract";
+export { fieldFractionDigits, isCalculated, isSystemGiven, lookupTargetModules } from "./contract";
 export type { CriteriaGroupOperator, CriteriaRow, PatternProblem } from "./criteria-pattern";
 export {
   CriteriaPatternError,
@@ -32,6 +33,18 @@ export type * from "./custom-views";
 export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";
 export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";
 export { campaignMemberStatuses } from "./fixture/campaign-members/picklists";
+export {
+  compileFormula,
+  FORMULA_ERRORS,
+  FORMULA_FUNCTIONS,
+  FORMULA_RETURN_TYPES,
+  FormulaError,
+  type FormulaErrorKey,
+  type FormulaFormat,
+  formulaTypeOf,
+  MAX_FORMULA_LENGTH,
+  MAX_REFRESHING_FORMULAS,
+} from "./formula";
 export type * from "./history";
 export { isJsonArray, isJsonObject } from "./json";
 export type * from "./kanban-views";

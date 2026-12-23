@@ -1,4 +1,5 @@
 import { type ErrorText, errorText, ValidationError } from "../errors";
+import { FORMULA_ERRORS } from "../records/formula";
 
 /** Why a definition or a view is refused, for the person who asked; keys of the error catalog. */
 export const REFUSAL_TEXTS = {
@@ -8,6 +9,8 @@ export const REFUSAL_TEXTS = {
   optionRepeated: "Each option needs its own value.",
   optionsMissing: "Add at least one option.",
   radioLimit: "A radio field can have at most {max} options.",
+  ...FORMULA_ERRORS,
+  usedByFormula: 'Used by the formula of "{field}".',
   lookupTarget: "Choose the module the lookup points to.",
   uniqueUnsupported: "Fields of this type cannot be made unique.",
   defaultMisfit: "The default value does not fit the field.",

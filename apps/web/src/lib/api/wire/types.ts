@@ -22,7 +22,7 @@ export type WireField = {
   api_name: string;
   field_label: string;
   /** A percentage is a decimal and a user field an owner lookup underneath. */
-  data_type: FieldDataType | "percent" | "userlookup";
+  data_type: FieldDataType | "percent" | "userlookup" | "formula";
   system_mandatory: boolean;
   read_only: boolean;
   mass_update: boolean;
@@ -32,6 +32,12 @@ export type WireField = {
   default_value?: FieldValue;
   tooltip?: string;
   auto_number?: { prefix: string; start_number: number; suffix: string };
+  formula?: {
+    return_type: FieldDataType;
+    expression: string;
+    blank: "empty" | "zero";
+    auto_refresh?: true;
+  };
   radio?: { style: "radio" | "group"; show: "all" | "selected" };
   decimal_place?: number;
   pick_list_values?: readonly {

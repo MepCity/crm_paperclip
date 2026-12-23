@@ -189,7 +189,8 @@
     "unitedStates": "United States",
     "kilometers": "Kilometers (km)",
     "salutationFirstLast": "Salutation First Name Last Name",
-    "radio": "Radio"
+    "radio": "Radio",
+    "formula": "Formula"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -244,7 +245,7 @@
       "lookup": "Lookup",
       "ownerlookup": "User",
       "autonumber": "Auto Number",
-      "formula": "Formula (not available yet)",
+      "formula": "Formula",
       "radio": "Radio"
     },
     "section": "Section",
@@ -328,7 +329,29 @@
       "all": "All options",
       "selected": "Only the chosen option"
     },
-    "sortOptions": "Sort alphabetically"
+    "sortOptions": "Sort alphabetically",
+    "returnType": "Return type",
+    "returnTypes": {
+      "double": "Decimal",
+      "currency": "Currency",
+      "text": "Text",
+      "date": "Date",
+      "datetime": "Date/Time",
+      "boolean": "Yes/No"
+    },
+    "formulaFields": "Insert field",
+    "formulaFunctions": "Insert function",
+    "formulaChoose": "Choose...",
+    "expression": "Formula",
+    "formulaHelp": "Texts go in single quotes. The result is worked out again whenever a record changes, for the existing records too.",
+    "checkSyntax": "Check syntax",
+    "syntaxRight": "The formula is correct.",
+    "blank": "When a field used in the formula is empty",
+    "blanks": {
+      "empty": "The result is empty",
+      "zero": "It counts as 0 or an empty text"
+    },
+    "autoRefresh": "Keep Now() at the current time instead of the last save"
   },
   "layoutEditor": {
     "back": "Back to Layouts",

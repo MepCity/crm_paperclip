@@ -87,9 +87,16 @@ describe("FieldsScreen", () => {
       render(<FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={editor} />);
       await userEvent.click(screen.getByRole("button", { name: "Create and Edit Fields" }));
       const options = screen.getAllByRole("option").map((o) => o.textContent);
-      for (const type of ["Single Line", "Percent", "Pick List", "Lookup", "User", "Auto Number"])
+      for (const type of [
+        "Single Line",
+        "Percent",
+        "Pick List",
+        "Lookup",
+        "User",
+        "Auto Number",
+        "Formula",
+      ])
         expect(options).toContain(type);
-      expect(screen.getByRole("option", { name: /Formula/ })).toHaveProperty("disabled", true);
       await userEvent.type(screen.getByLabelText("Field label"), "Fax Note");
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
@@ -240,6 +247,42 @@ describe("FieldsScreen", () => {
         dataType: "picklist",
         radio: { style: "group", show: "all" },
         picklist: [{ displayValue: "Çatalca" }, { displayValue: "Şile" }],
+      });
+    });
+
+    it("writes a formula from the lists, checks it and says what is wrong in Turkish", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      render(
+        <LanguageProvider language="tr">
+          <FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={editor} />
+        </LanguageProvider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: /Alan.*Düzenle/ }));
+      await userEvent.selectOptions(screen.getByLabelText("Veri türü"), "Formül");
+      await userEvent.type(screen.getByLabelText("Alan etiketi"), "Uzunluk");
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      expect(screen.getByRole("alert").textContent).toBe("Formül ifadesi boş olamaz.");
+      expect(fetchMock).not.toHaveBeenCalled();
+      await userEvent.selectOptions(screen.getByLabelText("İşlev ekle"), "Len(text)");
+      await userEvent.selectOptions(screen.getByLabelText("Alan ekle"), "Custom A");
+      const check = () =>
+        userEvent.click(screen.getByRole("button", { name: "Sözdizimini denetle" }));
+      await check();
+      expect(screen.getByRole("status").textContent).toBe("Formül yarım kalmış.");
+      const expression = screen.getByLabelText<HTMLTextAreaElement>("Formül", {
+        selector: "textarea",
+      });
+      await userEvent.type(expression, ") * 2");
+      expect(screen.queryByRole("status")).toBeNull();
+      await check();
+      expect(screen.getByRole("status").textContent).toBe("Formül doğru.");
+      await userEvent.click(screen.getByLabelText("0 veya boş metin sayılır"));
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(String(init.body)).command.field).toMatchObject({
+        ...{ apiName: "Uzunluk", dataType: "double", decimalPlaces: 2, readOnly: true },
+        formula: { expression: `Len(\${Custom_A}) * 2`, blank: "zero" },
       });
     });
 

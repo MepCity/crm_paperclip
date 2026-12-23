@@ -166,6 +166,20 @@
     "holidayTaken": "Bu gün zaten tatil.",
     "holidayLimit": "En fazla {max} tatil tutulabilir.",
     "grandTotalNegative": "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın.",
-    "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir."
+    "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir.",
+    "formulaEmpty": "Formül ifadesi boş olamaz.",
+    "formulaTooLong": "Formül {max} karakterden uzun.",
+    "formulaTooDeep": "Formül çok fazla iç içe.",
+    "formulaSyntax": "Formül {at}. karakterde okunamıyor: \"{found}\".",
+    "formulaEnd": "Formül yarım kalmış.",
+    "formulaField": "Formül \"{field}\" alanını kullanamaz.",
+    "formulaFunction": "\"{name}\" adında bir işlev yok.",
+    "formulaArguments": "{name} işlevine verilen değer sayısı yanlış.",
+    "formulaValue": "{name} bu tür bir değeri kullanamaz ({at}. karakter).",
+    "formulaUnit": "{name} işlevinin birimi tek tırnak içinde şunlardan biri olmalı: {units}.",
+    "formulaReturn": "Formülün sonucu, seçilen dönüş türünden farklı.",
+    "formulaCycle": "\"{field}\" alanının formülü kendi sonucunu kullanıyor.",
+    "formulaRefreshLimit": "Bir modülde en fazla {max} formül kendiliğinden yenilenebilir.",
+    "usedByFormula": "\"{field}\" alanının formülünde kullanılıyor."
   }
 }

@@ -189,7 +189,8 @@
     "unitedStates": "Amerika Birleşik Devletleri",
     "kilometers": "Kilometre (km)",
     "salutationFirstLast": "Hitap, Adı, Soyadı",
-    "radio": "Radyo Düğmesi"
+    "radio": "Radyo Düğmesi",
+    "formula": "Formül"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -244,7 +245,7 @@
       "lookup": "Arama (Kayıt Bağlantısı)",
       "ownerlookup": "Kullanıcı",
       "autonumber": "Otomatik Numara",
-      "formula": "Formül (henüz kullanılamıyor)",
+      "formula": "Formül",
       "radio": "Radyo Düğmesi"
     },
     "section": "Bölüm",
@@ -328,7 +329,29 @@
       "all": "Tüm seçenekler",
       "selected": "Yalnızca seçilen"
     },
-    "sortOptions": "Alfabetik sırala"
+    "sortOptions": "Alfabetik sırala",
+    "returnType": "Dönüş türü",
+    "returnTypes": {
+      "double": "Ondalık",
+      "currency": "Para Birimi",
+      "text": "Metin",
+      "date": "Tarih",
+      "datetime": "Tarih/Saat",
+      "boolean": "Evet/Hayır"
+    },
+    "formulaFields": "Alan ekle",
+    "formulaFunctions": "İşlev ekle",
+    "formulaChoose": "Seçin...",
+    "expression": "Formül",
+    "formulaHelp": "Metinler tek tırnak içine yazılır. Sonuç, bir kayıt her değiştiğinde, mevcut kayıtlar için de yeniden hesaplanır.",
+    "checkSyntax": "Sözdizimini denetle",
+    "syntaxRight": "Formül doğru.",
+    "blank": "Formülde kullanılan bir alan boşsa",
+    "blanks": {
+      "empty": "Sonuç boş olur",
+      "zero": "0 veya boş metin sayılır"
+    },
+    "autoRefresh": "Now() son kayıt zamanı yerine şu anki zamanı göstersin"
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",

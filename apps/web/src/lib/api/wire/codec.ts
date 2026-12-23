@@ -207,11 +207,13 @@ export function encodeField(
     custom_field: field.custom ?? false,
     api_name: field.apiName,
     field_label: field.label,
-    data_type: field.percent
-      ? "percent"
-      : field.custom && field.dataType === "ownerlookup"
-        ? "userlookup"
-        : field.dataType,
+    data_type: field.formula
+      ? "formula"
+      : field.percent
+        ? "percent"
+        : field.custom && field.dataType === "ownerlookup"
+          ? "userlookup"
+          : field.dataType,
     ...(field.acceptsJsonArray === undefined ? {} : { accepts_json_array: field.acceptsJsonArray }),
     system_mandatory: field.required,
     read_only: field.readOnly,
@@ -232,6 +234,16 @@ export function encodeField(
             prefix: field.autoNumber.prefix,
             start_number: field.autoNumber.start,
             suffix: field.autoNumber.suffix,
+          },
+        }
+      : {}),
+    ...(field.formula
+      ? {
+          formula: {
+            return_type: field.dataType,
+            expression: field.formula.expression,
+            blank: field.formula.blank,
+            ...(field.formula.autoRefresh ? { auto_refresh: true as const } : {}),
           },
         }
       : {}),
@@ -305,11 +317,13 @@ export function decodeField(field: WireField): FieldDefinition {
     apiName: field.api_name,
     label: field.field_label,
     dataType:
-      field.data_type === "percent"
-        ? "double"
-        : field.data_type === "userlookup"
-          ? "ownerlookup"
-          : field.data_type,
+      field.data_type === "formula"
+        ? (field.formula?.return_type ?? invalid("formula"))
+        : field.data_type === "percent"
+          ? "double"
+          : field.data_type === "userlookup"
+            ? "ownerlookup"
+            : field.data_type,
     ...(field.data_type === "percent" ? { percent: true as const } : {}),
     ...(field.accepts_json_array === undefined
       ? {}
@@ -334,6 +348,15 @@ export function decodeField(field: WireField): FieldDefinition {
             prefix: field.auto_number.prefix,
             start: field.auto_number.start_number,
             suffix: field.auto_number.suffix,
+          },
+        }
+      : {}),
+    ...(field.formula
+      ? {
+          formula: {
+            expression: field.formula.expression,
+            blank: field.formula.blank,
+            ...(field.formula.auto_refresh ? { autoRefresh: true as const } : {}),
           },
         }
       : {}),

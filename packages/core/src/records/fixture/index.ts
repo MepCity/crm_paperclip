@@ -38,6 +38,7 @@ import {
   selectActivitySummary,
   validateActivityFilter,
 } from "../activities";
+import { formulasOf, hiddenWithFormulas, withFormulas } from "../calculated";
 import { validateCampaignFilter } from "../campaigns";
 import { isCommentList } from "../comments";
 import type {
@@ -64,6 +65,7 @@ import type {
   RelatedModuleFilter,
   SortSpec,
 } from "../contract";
+import { isCalculated } from "../contract";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -444,7 +446,10 @@ function effectiveBundle(
         effective.fields.some((field) => field.apiName === apiName),
       ),
       ...fields.flatMap((field) =>
-        field.custom && SEARCHED_TYPES.has(field.dataType) ? [field.apiName] : [],
+        // The search reads stored values, and a calculated one is not stored.
+        field.custom && SEARCHED_TYPES.has(field.dataType) && !isCalculated(field)
+          ? [field.apiName]
+          : [],
       ),
     ],
     added: fields.filter((field) => !baseline.has(field.apiName)),
@@ -886,7 +891,11 @@ export function createFixtureRecordService(
     // One snapshot per service instance (one request); undefined = system actor.
     (checkerPromise ??= options?.access
       ? options.access().then((snapshot) => {
-          reader = createRecordAccessChecker(snapshot, childLevel);
+          reader = createRecordAccessChecker(snapshot, childLevel, (module, hidden) =>
+            Object.hasOwn(fixtureModules, module)
+              ? hiddenWithFormulas(hidden, bundleFor(module).metadata.fields, module)
+              : hidden,
+          );
           return reader;
         })
       : Promise.resolve(undefined));
@@ -1019,8 +1028,29 @@ export function createFixtureRecordService(
       bundle.metadata.fields,
       referenceModules,
     );
-    return masked ? mask(module, resolved) : resolved;
+    return withCalculated(module, masked ? mask(module, resolved) : resolved, now, masked);
   };
+  /**
+   * Works the calculated fields out from the values of a resolved record. They are never stored,
+   * so they fit after every kind of write, a restore and a changed definition. For a reader they
+   * come from what the reader may see.
+   */
+  const withCalculated = (module: string, record: RecordData, now: Date, masked: boolean) => {
+    const formulas = formulasOf(bundleFor(module).metadata.fields, module);
+    if (!formulas.length) return record;
+    const skip = masked ? reader?.hiddenFields(module) : undefined;
+    return {
+      ...record,
+      fields: withFormulas(record.fields, formulas, {
+        now: now.getTime(),
+        timeZone: orgTimeZone,
+        ...(skip ? { skip } : {}),
+      }),
+    };
+  };
+  /** An unmasked record as this reader sees it. */
+  const shownRecord = (module: string, record: RecordData) =>
+    withCalculated(module, mask(module, record), clock(), true);
   /** Records from before the second currency are amounts in the home currency. */
   const currencyBefore = (bundle: EffectiveBundle): Record<string, FieldValue> =>
     bundle.metadata.fields.some((field) => field.apiName === CURRENCY_FIELD && !field.custom)
@@ -2197,7 +2227,7 @@ export function createFixtureRecordService(
       undefined,
       () => ({ deleted: [duplicates], restored: [] }),
     );
-    const shown = mask(module, merged);
+    const shown = shownRecord(module, merged);
     return mergeAccess ? mergeAccess.project(module, shown) : shown;
   };
   /** Groups with their links unmasked, for the server's own use; answers go through `shownGroups`. */
@@ -2228,7 +2258,10 @@ export function createFixtureRecordService(
 
   /** Links the caller cannot see look restricted; `matching` already dropped hidden fields. */
   const shownGroups = (module: string, groups: readonly DuplicateGroup[]) =>
-    groups.map((group) => ({ ...group, records: group.records.map((row) => mask(module, row)) }));
+    groups.map((group) => ({
+      ...group,
+      records: group.records.map((row) => shownRecord(module, row)),
+    }));
   const findDuplicateGroups = async (
     module: string,
     fields: readonly string[],
@@ -3331,7 +3364,7 @@ export function createFixtureRecordService(
           const existingRecord = moduleState.records.get(existingId);
           if (existingRecord) {
             const writer = await accessFor();
-            const shown = mask(module, existingRecord);
+            const shown = shownRecord(module, existingRecord);
             return copy(writer ? writer.project(module, shown) : shown);
           }
         }
@@ -3395,7 +3428,7 @@ export function createFixtureRecordService(
           replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
-      const shown = () => mask(module, created);
+      const shown = () => shownRecord(module, created);
       if (replayed) return writer ? writer.project(module, shown()) : shown();
       return writer ? writer.project(module, shown()) : shown();
     },
@@ -3478,7 +3511,7 @@ export function createFixtureRecordService(
         options,
       );
       const viewer = await accessFor();
-      const shown = mask(module, updatedRecord);
+      const shown = shownRecord(module, updatedRecord);
       return viewer ? viewer.project(module, shown) : shown;
     },
     async validateUpdate(module: string, input: RecordInput) {
