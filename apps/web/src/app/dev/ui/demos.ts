@@ -35,8 +35,10 @@ import DatePickerDemo from "@/components/ui/date-picker.demo";
 import DialogDemo from "@/components/ui/dialog.demo";
 import DisclosureDemo from "@/components/ui/disclosure.demo";
 import EmptyStateDemo from "@/components/ui/empty-state.demo";
+import EntryFieldDemo from "@/components/ui/entry-field.demo";
 import FormDemo from "@/components/ui/form.demo";
 import IconDemo from "@/components/ui/icon.demo";
+import LanguageButtonsDemo from "@/components/ui/language-buttons.demo";
 import LinkDemo from "@/components/ui/link.demo";
 import MenuDemo from "@/components/ui/menu.demo";
 import NumberFieldDemo from "@/components/ui/number-field.demo";
@@ -118,4 +120,6 @@ export const demos: Record<string, React.ComponentType> = {
   drafts: DraftsPageDemo,
   "manage-tags": ManageTagsPageDemo,
   "tag-entry": TagEntryDemo,
+  "entry-field": EntryFieldDemo,
+  "language-buttons": LanguageButtonsDemo,
 };

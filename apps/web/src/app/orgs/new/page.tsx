@@ -9,7 +9,7 @@ export default async function NewOrganizationPage() {
   const t = await getUiTranslations();
 
   return (
-    <OnboardingFrame title={t("app.orgs.title")}>
+    <OnboardingFrame title={t("app.orgs.title")} tagline={t("app.auth.tagline")}>
       <div className="flex flex-col gap-4">
         <OrganizationForm />
         <SignOutButton />

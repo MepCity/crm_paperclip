@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 test("renders title heading and main landmark role", () => {
   render(
-    <OnboardingFrame title="Create your organization">
+    <OnboardingFrame title="Create your organization" tagline="In one place.">
       <p>Setup form</p>
     </OnboardingFrame>,
   );
@@ -16,7 +16,7 @@ test("renders title heading and main landmark role", () => {
   expect(main).toBeTruthy();
 
   const heading = screen.getByRole("heading", {
-    level: 1,
+    level: 2,
     name: "Create your organization",
   });
   expect(heading).toBeTruthy();
@@ -25,7 +25,7 @@ test("renders title heading and main landmark role", () => {
 
 test("renders children inside the onboarding frame", () => {
   render(
-    <OnboardingFrame title="Welcome aboard">
+    <OnboardingFrame title="Welcome aboard" tagline="In one place.">
       <button type="button">Get Started</button>
     </OnboardingFrame>,
   );
