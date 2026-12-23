@@ -99,6 +99,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       ...((await deps.canManageAll?.(ctx)) === true ? {} : { userId: ctx.userId }),
     };
   };
+  const seenBy = async (ctx: OrgContext) => {
+    const sees = await deps.seesJobs?.(ctx);
+    return ({ module, createdBy }: ImportJob | ExportJob) => sees?.(module, createdBy.id) ?? true;
+  };
   /** The people of the jobs by the names they have now. */
   const named = async <Job extends ImportJob | ExportJob>(
     ctx: OrgContext,
@@ -134,7 +138,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       await settleImport(ctx, id, "interrupted");
       entry = await store.import(ctx, id, query);
     }
-    if (!entry) throw new NotFoundError();
+    if (!entry || !(await seenBy(ctx))(entry.job)) throw new NotFoundError();
     return entry.job;
   };
   const one = async <Job extends ImportJob | ExportJob>(ctx: OrgContext, job: Job): Promise<Job> =>
@@ -346,10 +350,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const silent = entries.filter((entry) => entry.silent);
       for (const { job } of silent) await settleImport(ctx, job.id, "interrupted");
       if (silent.length) entries = await store.imports(ctx, query);
-      return named(
-        ctx,
-        entries.map(({ job }) => job),
-      );
+      return named(ctx, entries.map(({ job }) => job).filter(await seenBy(ctx)));
     },
     async getImport(ctx, id) {
       await actor(ctx);
@@ -486,15 +487,12 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const query = await queryOf(ctx);
       let entries = await store.exports(ctx, query);
       if (await failSilentExports(ctx, entries)) entries = await store.exports(ctx, query);
-      return named(
-        ctx,
-        entries.map(({ job }) => job),
-      );
+      return named(ctx, entries.map(({ job }) => job).filter(await seenBy(ctx)));
     },
     async downloadExport(ctx, id) {
       await actor(ctx);
       const entry = await store.export(ctx, id, await queryOf(ctx));
-      if (!entry) throw new NotFoundError();
+      if (!entry || !(await seenBy(ctx))(entry.job)) throw new NotFoundError();
       const { job, columns } = entry;
       await deps.authorize(ctx, job.module, "export");
       const metadata = await deps.records(ctx, "export").getModule(job.module);

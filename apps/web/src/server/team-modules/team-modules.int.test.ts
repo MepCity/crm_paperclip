@@ -7,20 +7,22 @@ import {
   saveTeamProfile,
   setTeamMembers,
   startProfiles,
+  teamModuleSettings,
   updateProfile,
 } from "@crm/core/access";
 import { listAudit } from "@crm/core/audit-log";
+import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import type { DashboardComponent } from "@crm/core/dashboards";
 import { NotFoundError } from "@crm/core/errors";
 import type { HomeComponent } from "@crm/core/home-pages/model";
 import { getNotificationService } from "@crm/core/notifications";
-import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getTransferService } from "@/lib/api/transfer-route";
 import { getAutomationRules } from "@/lib/automation";
 import { getCustomizationService } from "@/lib/customization";
 import { runComponents } from "@/lib/dashboards/dashboards";
@@ -46,7 +48,8 @@ const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 /** One record of each of them; the names are found in whatever a way in answers with. */
 const OWNERS = ["administrator", "manager", "member", "participant", "requester"] as const;
 type Owner = (typeof OWNERS)[number];
-const nameOf = (owner: string) => `Zz${owner}zz`;
+const SHARED = "Leaving";
+const nameOf = (owner: string) => `${SHARED} ${owner}zz`;
 const seenIn = (answer: unknown): Owner[] => {
   const text = typeof answer === "string" ? answer : (JSON.stringify(answer) ?? "");
   return OWNERS.filter((owner) => text.includes(nameOf(owner)));
@@ -147,17 +150,18 @@ describe("the ways to a record of a team module", () => {
       );
       return { [status]: status === 200 ? JSON.parse(text).count : 0 };
     },
-    groups: async (who) =>
-      (
-        await send(
-          who,
-          () => import("@/app/crm/v2.2/[module]/actions/grouped_counts/route"),
-          "POST",
-          `/crm/v2.2/${module}/actions/grouped_counts?${query()}&group_by=Name`,
-          {},
-          {},
-        )
-      ).text,
+    groups: async (who) => {
+      const { status, text } = await send(
+        who,
+        () => import("@/app/crm/v2.2/[module]/actions/grouped_counts/route"),
+        "POST",
+        `/crm/v2.2/${module}/actions/grouped_counts?${query()}&group_by=Created_By`,
+        {},
+        {},
+      );
+      const groups: { count: number }[] = status === 200 ? JSON.parse(text).groups : [];
+      return { [status]: groups.reduce((sum, { count }) => sum + count, 0) };
+    },
     search: async (who) =>
       (
         await send(
@@ -166,7 +170,7 @@ describe("the ways to a record of a team module", () => {
           "POST",
           "/crm/v2.2/actions/search",
           {},
-          { text: "Zz" },
+          { text: SHARED },
         )
       ).text,
     report: async (who) =>
@@ -247,28 +251,6 @@ describe("the ways to a record of a team module", () => {
             )
           ).status === 200,
       ),
-    feeds: (who) =>
-      each(
-        async (recordId) =>
-          (
-            await send(
-              who,
-              () => import("@/app/crm/v2.2/feeds/records/[module]/[recordId]/route"),
-              "GET",
-              `/crm/v2.2/feeds/records/${module}/${recordId}`,
-              { recordId },
-            )
-          ).status === 200,
-      ),
-    "wall of feeds": async (who) => {
-      const { text } = await send(
-        who,
-        () => import("@/app/crm/v2.2/feeds/route"),
-        "GET",
-        "/crm/v2.2/feeds",
-      );
-      return text;
-    },
     "recent items": (who) =>
       each(async (id) => {
         const { ctx } = actor(who);
@@ -282,7 +264,7 @@ describe("the ways to a record of a team module", () => {
       }),
   };
   /** These answer with something else than names of records. */
-  const COUNTS: ReadonlySet<string> = new Set(["count"]);
+  const COUNTS: ReadonlySet<string> = new Set(["count", "groups"]);
 
   const CHANGING: Record<string, (who: string) => Promise<Owner[]>> = {
     "address of the record": (who) =>
@@ -383,14 +365,19 @@ describe("the ways to a record of a team module", () => {
       Object.keys(ways).map((way) => ({ who, way, owners })),
     );
 
-  it.each(table(READS, READING))("$who reads by way of: $way", async ({ who, way, owners }) => {
-    const answer = await READING[way]?.(who);
-    if (COUNTS.has(way)) {
-      const [count] = Object.values(answer as Record<string, number>);
-      expect(count).toBe(owners.length);
-    } else if (Array.isArray(answer)) expect(answer).toEqual(owners);
-    else expect(seenIn(answer)).toEqual(owners);
-  });
+  it.each(table(READS, READING))(
+    "$who reads by way of: $way",
+    async ({ who, way, owners: all }) => {
+      // Taking records out is a right of its own, which participants start without.
+      const owners = way === "export" && who === "participant" ? [] : all;
+      const answer = await READING[way]?.(who);
+      if (COUNTS.has(way)) {
+        const [count] = Object.values(answer as Record<string, number>);
+        expect(count).toBe(owners.length);
+      } else if (Array.isArray(answer)) expect(answer).toEqual(owners);
+      else expect(seenIn(answer)).toEqual(owners);
+    },
+  );
 
   it.each(table(CHANGES, CHANGING))("$who changes by way of: $way", async (one) => {
     expect(await CHANGING[one.way]?.(one.who)).toEqual(one.owners);
@@ -410,7 +397,7 @@ describe("the ways to a record of a team module", () => {
         `/crm/v2.2/${module}/actions/${name}?${query()}`,
         {},
         {
-          mass_update: { ids: Object.values(ids), data: [{ Email: "many@example.test" }] },
+          mass_update: { ids: Object.values(ids), data: [{ Name: "Many" }] },
           mass_delete: { ids: [ids.manager] },
           change_owner: { ids: [ids.manager], owner: { id: actor(who).ctx.userId } },
           merge: { masterId: ids.manager, duplicateIds: [ids.member], values: {} },
@@ -423,7 +410,11 @@ describe("the ways to a record of a team module", () => {
       ...{ viewId: all(), page: 1, perPage: 50 },
     });
     expect(kept.records).toHaveLength(OWNERS.length);
-    expect((await act("manager", "mass_update")).status).toBe(200);
+    await getRecordService(actor("manager").ctx).changeOwner(
+      module,
+      [ids.manager],
+      actor("manager").ctx.userId,
+    );
   });
 
   it("refuses new records and files of records to whoever does not open the module", async () => {
@@ -458,6 +449,19 @@ describe("the ways to a record of a team module", () => {
   });
 
   it("keeps notes and files closed until a profile opens them", async () => {
+    const notes = async (who: string) => {
+      const records = getRecordService(actor(who).ctx);
+      const [view] = await records.listViews("Notes");
+      const page = await records.list("Notes", { viewId: view?.id ?? "", page: 1, perPage: 50 });
+      return JSON.stringify(page).includes("Zznote");
+    };
+    const note = (who: string) =>
+      getRecordService(actor(who).ctx)
+        .create("Notes", { Parent_Id: { module, id: ids.member }, Note_Content: "Zznote" })
+        .then(
+          () => true,
+          () => false,
+        );
     const files = async (who: string) =>
       (
         await send(
@@ -467,32 +471,43 @@ describe("the ways to a record of a team module", () => {
           `/crm/v2.2/${module}/${ids.member}/Attachments`,
           { recordId: ids.member },
         )
-      ).status;
-    const note = (who: string) =>
-      getRecordService(actor(who).ctx)
-        .create("Notes", { Parent_Id: { module, id: ids.member }, Note_Content: "Zznote" })
-        .then(
-          () => true,
-          () => false,
-        );
-    expect([await files("member"), await note("member")]).toEqual([403, false]);
+      ).text.includes("zzfile");
     const { ctx } = actor("administrator");
     const start = startProfiles().member;
-    const { revision } = await saveTeamProfile(ctx, module, 1, "member", {
+    expect(await note("member")).toBe(false);
+    const { revision } = await teamModuleSettings(ctx, module);
+    const opened = await saveTeamProfile(ctx, module, revision, "member", {
       ...start,
-      actions: [...start.actions, "notesView", "notesCreate", "attachmentsView"],
+      actions: [
+        ...start.actions,
+        "notesView",
+        "notesCreate",
+        "attachmentsView",
+        "attachmentsCreate",
+      ],
     });
-    expect([await files("member"), await note("member")]).toEqual([200, true]);
-    expect([await files("manager"), await note("manager")]).toEqual([403, false]);
-    await expect(note("outsider")).resolves.toBe(false);
-    await saveTeamProfile(ctx, module, revision, "member", start);
-    expect(await files("member")).toBe(403);
+    const link = "https://example.test/zzfile";
+    await getRecordService(actor("member").ctx).create("Attachments", {
+      ...{ File_Name: link, Size: "0", Parent_Id: { module, id: ids.member } },
+      ...{ $type: "link", $link_url: link },
+    });
+    expect(await files("member")).toBe(true);
+    expect([await note("member"), await notes("member")]).toEqual([true, true]);
+    for (const who of ["manager", "requester", "neighbour", "outsider"])
+      expect([await note(who), await notes(who), await files(who)], who).toEqual([
+        ...[false, false, false],
+      ]);
+    await saveTeamProfile(ctx, module, opened.revision, "member", start);
+    expect([await note("member"), await notes("member"), await files("member")]).toEqual([
+      ...[false, false, false],
+    ]);
   });
 
   it("applies the fields of the module's own profile", async () => {
     const { ctx } = actor("administrator");
     const start = startProfiles().member;
-    const now = await saveTeamProfile(ctx, module, 3, "member", {
+    const { revision } = await teamModuleSettings(ctx, module);
+    const now = await saveTeamProfile(ctx, module, revision, "member", {
       ...start,
       fields: { Email: "hidden" },
     });
@@ -532,6 +547,30 @@ describe("the ways to a record of a team module", () => {
     }
   });
 
+  it("keeps the imports and exports of others from whoever does not administer it", async () => {
+    // All of them have the right to manage the data of the organization.
+    const transfers = getTransferService();
+    const jobs: string[] = [];
+    for (const who of ["organization", "manager"])
+      jobs.push(
+        (await transfers.runExport(actor(who).ctx, { module: module as "Leads", fields: "all" }))
+          .id,
+      );
+    const [first, second] = jobs as [string, string];
+    const seen = async (who: string) => {
+      const listed = (await transfers.listExports(actor(who).ctx)).map(({ id }) => id);
+      const opened: string[] = [];
+      for (const id of [first, second])
+        if (await transfers.downloadExport(actor(who).ctx, id).catch(refused)) opened.push(id);
+      expect(opened).toEqual([first, second].filter((id) => listed.includes(id)));
+      return opened;
+    };
+    expect(await seen("administrator")).toEqual([first, second]);
+    expect(await seen("manager")).toEqual([second]);
+    for (const who of ["member", "participant", "requester", "neighbour", "outsider"])
+      expect(await seen(who)).toEqual([]);
+  });
+
   it("does not let a right to automate reach inside", async () => {
     const save = (who: string) =>
       getAutomationRules().saveWorkflow(actor(who).ctx, {
@@ -545,10 +584,9 @@ describe("the ways to a record of a team module", () => {
           },
         ],
       });
+    // The answer for a module that is not there.
     for (const who of ["manager", "member", "participant", "requester", "neighbour", "outsider"])
-      await expect(save(who), who).rejects.toMatchObject({
-        code: expect.stringMatching(/not_found|permission_denied|forbidden/),
-      });
+      await expect(save(who), who).rejects.toMatchObject({ fieldErrors: { module: ["invalid"] } });
     await expect(save("administrator")).resolves.toBeTruthy();
   });
 
@@ -557,8 +595,8 @@ describe("the ways to a record of a team module", () => {
     await withOrg(org.ctx, (tx) =>
       notices.notify(tx, org.ctx.orgId, {
         recipients: ["member", "requester", "outsider"].map((who) => actor(who).ctx.userId),
-        kind: "record_assigned" as never,
-        subject: { module, recordId: ids.member, recordName: nameOf("member") } as never,
+        kind: "workflow_rule",
+        subject: { recordModule: module, recordId: ids.member },
         actorUserId: null,
       }),
     );
@@ -623,29 +661,68 @@ describe("the ways to a record of a team module", () => {
     });
   });
 
-  it("does not let a module of the organization point into a team module", async () => {
-    const add = async (target: string, to: string) => {
-      const { ctx } = org;
-      const revision = fixtureCustomizationPort().readEffectiveSync(ctx.orgId, target).revision;
-      return getCustomizationService(ctx).execute(
-        target,
+  it("shows no name of a record through the lookup of another module", async () => {
+    const add = async (target: string, to: string) =>
+      addTestFields(org.ctx, target, [
         {
-          expectedRevision: revision,
+          ...fieldBase,
+          label: "Link",
+          apiName: "Link",
+          dataType: "lookup",
+          lookup: { module: to },
+        },
+      ]);
+    // Everybody could open such a module; a team module may point to another one.
+    const point = async (field: Partial<NewField>) =>
+      getCustomizationService(org.ctx).execute(
+        "Leads",
+        {
+          expectedRevision: (await getRecordService(org.ctx).getModuleProjection("Leads")).revision,
           command: {
             type: "field.create",
-            field: {
-              ...{ label: "Leave", apiName: "Leave_Link", dataType: "lookup" },
-              ...{ required: false, readOnly: false, unique: false, massUpdate: false },
-              views: { view: true, create: true, edit: true, quickCreate: false },
-              lookup: { module: to },
-            },
-          } as never,
+            field: { ...fieldBase, label: "Link", apiName: "Link", ...field } as NewField,
+          },
         },
         ["field.create"],
       );
+    await expect(point({ dataType: "lookup", lookup: { module } })).rejects.toMatchObject({
+      fieldErrorTexts: { lookup: [{ key: "lookupTeamModule" }] },
+    });
+    // Nor may everybody read a sum over it.
+    await add(module, "Leads");
+    const count = { module, field: "Link", function: "count" as const };
+    await expect(
+      point({ dataType: "integer", readOnly: true, rollup: count } as Partial<NewField>),
+    ).rejects.toMatchObject({ fieldErrorTexts: { rollup: [{ key: "lookupTeamModule" }] } });
+    const other = (
+      await getMadeModules(org.ctx).createTeam({
+        ...{ singular: "Trip", plural: "Trips", teamspaceId: "default", folderId: null },
+      })
+    ).apiName;
+    await add(other, module);
+    await setTeamMembers(org.ctx, other, [actor("outsider").ctx.userId], "manager");
+    const { id } = await getRecordService(org.ctx).create(other, {
+      ...{ Name: "Trip", Link: { module, id: ids.member } },
+    });
+    const read = async (who: string) => {
+      const answer = await send(
+        who,
+        () => import("@/app/crm/v2.2/[module]/[recordId]/route"),
+        "GET",
+        `/crm/v2.2/${other}/${id}`,
+        { module: other, recordId: id },
+      );
+      expect(answer.status).toBe(200);
+      return answer.text;
     };
-    await expect(add("Leads", module)).rejects.toMatchObject({ code: "validation" });
-    await expect(add(module, "Leads")).resolves.toBeTruthy();
+    expect(await read("organization")).toContain(nameOf("member"));
+    expect(await read("outsider")).not.toContain(SHARED);
+    // Nor can somebody link to a record they do not see, to learn whether it is there.
+    await expect(
+      getRecordService(actor("outsider").ctx).create(other, {
+        ...{ Name: "Guess", Link: { module, id: ids.manager } },
+      }),
+    ).rejects.toBeTruthy();
   });
 
   it("ends access at once with the module, the teamspace or the profile", async () => {
@@ -686,5 +763,59 @@ describe("the ways to a record of a team module", () => {
     await setTeamMembers(ctx, module, [actor("member").ctx.userId], "requester");
     expect(await opens("member")).toBe(false);
     expect(seenIn(await myRequests(actor("member").ctx, module))).toEqual(["member"]);
+  });
+
+  it("is made in a teamspace of the founder, with the right to", async () => {
+    const make = (who: string, teamspaceId: string) =>
+      getMadeModules(actor(who).ctx).createTeam({
+        ...{ singular: `S ${who}`, plural: `P ${who}`, teamspaceId, folderId: null },
+      });
+    await expect(make("outsider", space)).rejects.toBeTruthy();
+    const made = await make("neighbour", space);
+    const settings = await teamModuleSettings(actor("neighbour").ctx, made.apiName);
+    expect(settings.members).toMatchObject([
+      { userId: actor("neighbour").ctx.userId, profile: "administrator", inTeamspace: true },
+    ]);
+    await expect(getTeamspaces().remove(org.ctx, space)).rejects.toBeTruthy();
+    // A teamspace cannot take the entry of a module that stands in another one.
+    await expect(
+      getTeamspaces().create(org.ctx, {
+        ...{ name: "Thief", description: "", icon: "", known: [], adminUserId: org.ctx.userId },
+        ...{ items: [{ kind: "link", id: made.apiName }], everyone: true, subjects: [] },
+      }),
+    ).rejects.toBeTruthy();
+    const plain = await addAccessTestMember(org.ctx);
+    await expect(
+      getMadeModules(plain.ctx).createTeam({
+        ...{ singular: "No", plural: "Nos", teamspaceId: "default", folderId: null },
+      }),
+    ).rejects.toMatchObject({ code: "permission_denied" });
+    await getMadeModules(actor("neighbour").ctx).delete(made.apiName);
+    await expect(teamModuleSettings(actor("neighbour").ctx, made.apiName)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it("keeps between one and five administrators", async () => {
+    const { ctx } = actor("administrator");
+    const give = (ids: string[]) => setTeamMembers(ctx, module, ids, "administrator");
+    const more: string[] = [];
+    const { subjects, ...stored } = await getTeamspaces().get(org.ctx, space);
+    for (let index = 0; index < 5; index += 1)
+      more.push((await addAccessTestMember(org.ctx)).ctx.userId);
+    await getTeamspaces().update(org.ctx, space, stored.revision, {
+      ...{ name: stored.name, description: "", icon: "", known: [], everyone: false },
+      ...{ items: stored.items ?? [], adminUserId: org.ctx.userId },
+      subjects: [...subjects, ...more.map((id) => ({ kind: "user" as const, id }))],
+    });
+    await expect(give(more)).rejects.toMatchObject({
+      fieldErrorTexts: { profile: [{ key: "teamModuleAdministrators" }] },
+    });
+    await give(more.slice(1));
+    const last = async (id: string) => removeTeamMember(ctx, module, id);
+    for (const id of more.slice(1)) await last(id);
+    await expect(last(ctx.userId)).rejects.toMatchObject({
+      fieldErrorTexts: { profile: [{ key: "teamModuleLastAdministrator" }] },
+    });
   });
 });

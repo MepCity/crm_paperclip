@@ -56,6 +56,10 @@ blueprints, approvals, canvas and wizards need the right of the organization **a
 administrator profile of the module (`configures`, `closedSetups`): a rule could hand the records to
 anybody. Notifications and approvals go only to people who open the module.
 
+Imports and exports of a team module are in the history of whoever made them. The right to manage
+the data of the organization adds nothing there: only those who administer the module see, load
+or undo what others made, and nobody does after leaving the module.
+
 ## Requests
 
 A requester has the page "My Requests". It reads with `requestAccess`, a copy of the snapshot that

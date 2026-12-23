@@ -203,6 +203,10 @@ export class CustomizationService {
   private assertTargets(module: string, field: Partial<CustomizationField> | undefined): void {
     for (const one of [field, ...(field?.subform?.columns ?? [])])
       if (one?.lookup?.module) this.assertTarget(module, one.lookup.module);
+    // Sums are the same for everybody who opens the module that shows them.
+    const summed = field?.rollup?.module;
+    if (summed && summed !== module && this.snapshot?.teamModules?.has(summed))
+      throw refusal("rollup", "The source is a team module.", "lookupTeamModule");
   }
 
   private assertTarget(module: string, target: string): void {

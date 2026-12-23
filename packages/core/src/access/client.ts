@@ -84,6 +84,9 @@ export function toClientPermissions(
                   profile,
                   teamspaceId,
                   asks: !admin && profile === "requester" && actions.has("create"),
+                  closedLists: (["notes", "attachments"] as const).filter(
+                    (list) => !actions.has(`${list}View`),
+                  ),
                 },
               ],
             ]

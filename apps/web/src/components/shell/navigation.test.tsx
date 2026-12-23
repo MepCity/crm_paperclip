@@ -28,7 +28,8 @@ test("renders the main navigation landmark with pinned links before sections", (
 test("renders links in the configured order", () => {
   render(<Navigation orgSlug="acme" />);
   const expected = [
-    ...shellNav.links.map((l) => l.label),
+    // "My Requests" is there for requesters of a team module only; see nav.test.ts.
+    ...shellNav.links.filter(({ id }) => id !== "my-requests").map((l) => l.label),
     ...shellNav.sections.flatMap((s) => [
       ...s.groups.flatMap((g) => (g.links.length > 0 ? g.links.map((l) => l.label) : [])),
       ...(s.links ?? []).map((l) => l.label),

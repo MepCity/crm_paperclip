@@ -170,5 +170,14 @@ export type ClientPermissions = {
   };
   onlyListSubordinates: boolean;
   /** The viewer's profile in each team module they have a part in, and where the module is. */
-  teamModules?: Record<string, { profile: TeamProfile; teamspaceId: string; asks: boolean }>;
+  teamModules?: Record<
+    string,
+    {
+      profile: TeamProfile;
+      teamspaceId: string;
+      asks: boolean;
+      /** Notes and files of its records that stay closed to the person. */
+      closedLists?: ("notes" | "attachments")[];
+    }
+  >;
 };
