@@ -642,6 +642,11 @@ export type FixtureRecordService = RecordService &
     readonly history: RecordHistoryService;
     /** The checks of an update that need no record, without writing (approval process setup). */
     readonly validateUpdate: (module: string, input: RecordInput) => Promise<void>;
+    /**
+     * What a create would store, with defaults, formulas, numbers and scores, without storing it:
+     * for conditions that decide about a record before it exists.
+     */
+    readonly preview: (module: string, input: RecordInput) => Promise<RecordData>;
     readonly tags: TagService;
     readonly links: RecordLinkService;
     readonly recycleBin: RecycleBinService;
@@ -698,6 +703,7 @@ const FIXTURE_SERVICE_SHAPE = {
   create: "call",
   update: "call",
   validateUpdate: "call",
+  preview: "call",
   massUpdate: "call",
   changeOwner: "call",
   delete: "call",
@@ -4084,6 +4090,38 @@ export function createFixtureRecordService(
       const shown = () => shownRecord(module, created);
       if (replayed) return writer ? writer.project(module, shown()) : shown();
       return writer ? writer.project(module, shown()) : shown();
+    },
+    async preview(module, input) {
+      const bundle = bundleFor(module);
+      const { fields } = bundle.metadata;
+      const normalized = dropIgnored(
+        bundle,
+        normalizeInput(
+          withDefaults(input, fields, clock(), timeZone),
+          stringFieldNames(bundle),
+          fields,
+        ),
+      );
+      return state.transact(() => {
+        const undo = Symbol("preview");
+        const before = state.modules;
+        let shown: RecordData | undefined;
+        try {
+          atomicNow({ module, mechanism: "create" }, () => {
+            const { id } = insertRecord(module, normalized);
+            settleScores({
+              ...{ before, after: state.modules, rules: state.scoringRules, history: [] },
+              fieldsOf: (name) => bundleFor(name).metadata.fields,
+              writable: (name) => moduleStore(name).records,
+            });
+            shown = copy(resolveRead(module, recordFor(module, id), clock(), false));
+            throw undo;
+          });
+        } catch (error) {
+          if (error !== undo) throw error;
+        }
+        return shown as RecordData;
+      });
     },
     async update(module, id, input, options) {
       assertWebformCanMutate();

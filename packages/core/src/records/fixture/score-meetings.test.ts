@@ -216,6 +216,28 @@ describe("conditions on the fiscal year", () => {
   });
 });
 
+describe("a record that is only planned", () => {
+  it("has its defaults, numbers, formulas and scores, and is not stored", async () => {
+    const { ctx, records, scoring } = setup();
+    await scoring.save(rule("Leads", when("Company", "contains", "Steel")));
+    await addTestFields(ctx, "Leads", [
+      { ...fieldBase, apiName: "Size", label: "Size", dataType: "integer", defaultValue: 9 },
+      {
+        ...{ ...fieldBase, apiName: "No", label: "No", dataType: "autonumber", readOnly: true },
+        autoNumber: { prefix: "L-", start: 1, suffix: "" },
+      },
+      formula("Double", "${Size} * 2"),
+    ]);
+    const before = [...(loadedStore(ctx.orgId)?.modules.get("Leads")?.records.keys() ?? [])];
+    const planned = { Size: 9, No: "L-1", Double: 18, Score: 20 };
+    expect((await records.preview("Leads", lead())).fields).toMatchObject(planned);
+    expect([...(loadedStore(ctx.orgId)?.modules.get("Leads")?.records.keys() ?? [])]).toEqual(
+      before,
+    );
+    expect((await records.create("Leads", lead())).fields).toMatchObject(planned);
+  });
+});
+
 describe("scores and thresholds beside blueprints", () => {
   it("asks a blueprint's conditions about the score of the same write", async () => {
     const { ctx, records, scoring } = setup();
