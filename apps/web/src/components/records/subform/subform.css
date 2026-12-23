@@ -50,3 +50,6 @@
 .subform-detail {
   margin-block: var(--space-3);
 }
+.line-items__table th.line-items__num {
+  text-align: end;
+}
