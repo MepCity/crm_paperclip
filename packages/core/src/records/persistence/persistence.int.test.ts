@@ -21,6 +21,8 @@ import {
 } from "../fixture";
 import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
+import { ScoringService } from "../fixture/scoring-service";
+import { ThresholdService } from "../fixture/threshold-service";
 import { describeKanbanViewContract } from "../kanban-contract-suite";
 import { describeNotesContract } from "../notes-contract-suite";
 import { WriteObserverFailure } from "../write-observer";
@@ -116,7 +118,11 @@ function snapshot(ctx: OrgContext) {
     customization: list(store.customization),
     views: list(store.views),
     links: list(store.links),
+    scoringRules: list(store.scoringRules),
+    thresholds: list(store.thresholds),
+    tallies: list(store.tallies),
     events: list(store.events),
+    booking: list(store.booking),
     sequence: store.sequence,
   };
 }
@@ -143,6 +149,53 @@ describe("stored record contracts", () => {
 });
 
 describe("restart", () => {
+  it("keeps services, appointments and their preferences", async () => {
+    const ctx = context();
+    await admin.query(
+      "insert into organizations (id, name, slug) values ($1::uuid, 'Booked', $1::text)",
+      [ctx.orgId],
+    );
+    const options = { now: () => new Date("2027-01-13T07:00:00.000Z") };
+    const records = service(ctx, options);
+    const contact = await records.create("Contacts", { Last_Name: "Client" });
+    const offered = await records.create("Services__s", {
+      Service_Name: "Consulting",
+      Members: [ctx.userId],
+      Price: 100,
+    });
+    const visit = await records.create("Appointments__s", {
+      Appointment_Name: "Visit",
+      Appointment_For: { module: "Contacts", id: contact.id },
+      Service_Name: { module: "Services__s", id: offered.id },
+      Appointment_Start_Time: "2027-01-21T08:00:00Z",
+    });
+    await records.update("Appointments__s", visit.id, {
+      Appointment_Start_Time: "2027-01-21T09:00:00Z",
+      Reschedule_Reason: "By Customer",
+      Reschedule_Note: "Asked by phone",
+    });
+    const { preferences } = await records.bookingSettings();
+    await records.saveBookingPreferences({ ...preferences, useJobSheet: true });
+    const before = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(before);
+    const again = service(ctx, options);
+    expect((await again.bookingSettings()).preferences.useJobSheet).toBe(true);
+    expect((await again.get("Services__s", offered.id)).fields.Members).toEqual([ctx.userId]);
+    expect((await again.get("Appointments__s", visit.id)).fields).toMatchObject({
+      Appointment_Start_Time: "2027-01-21T09:00:00.000Z",
+      Rescheduled_Count: 1,
+      Reschedule_History: [expect.objectContaining({ note: "Asked by phone" })],
+    });
+    await expect(
+      again.create("Appointments__s", {
+        Appointment_Name: "Second",
+        Appointment_For: { module: "Contacts", id: contact.id },
+        Service_Name: { module: "Services__s", id: offered.id },
+        Appointment_Start_Time: "2027-01-21T09:00:00Z",
+      }),
+    ).rejects.toMatchObject({ code: "validation" });
+  });
+
   it("restores everything the engine owns, in the same order", async () => {
     const ctx = context();
     const records = service(ctx);
@@ -666,3 +719,101 @@ async function someLeads(ctx: OrgContext, count: number): Promise<string[]> {
   const store = readyStore(ctx, () => new Date());
   return [...(store?.modules.get("Leads")?.records.keys() ?? [])].slice(0, count);
 }
+
+describe("scoring rules and assignment thresholds", () => {
+  const calendar = { timeZone: "Europe/Istanbul", weekStartsOn: 1 };
+  const steel = {
+    name: "Steel",
+    description: "",
+    module: "Leads",
+    active: true,
+    fieldRules: [
+      {
+        id: "a",
+        criteria: {
+          rows: [{ field: "Company", comparator: "contains", value: "Steel" }],
+          pattern: "1",
+        },
+        points: 20,
+      },
+    ],
+    signalRules: [{ id: "b", signal: "call_missed", points: -5 }],
+  };
+
+  it("keeps rules and scores over a restart, and goes on with an interrupted run", async () => {
+    const ctx = context();
+    const before = service(ctx);
+    const old = await before.create("Leads", lead("Old", { Company: "Steel" }));
+    const saved = await new ScoringService(ctx).save(steel);
+    const scored = await before.create("Leads", lead("New", { Company: "Steel" }));
+    const store = readyStore(ctx, () => new Date());
+    if (!store) throw new Error("The store is not open.");
+    // As if the process ended right after the run was started.
+    await store.transact(() => {
+      store.scoringRules = new Map(store.scoringRules).set(saved.id, {
+        ...saved,
+        run: {
+          id: "run",
+          startedBy: ctx.userId,
+          startedAt: new Date().toISOString(),
+          done: 0,
+          total: 0,
+          cursor: null,
+          finishedAt: null,
+        },
+      });
+    });
+    restart();
+    const scoring = new ScoringService(ctx);
+    expect((await service(ctx).get("Leads", scored.id)).fields.Score).toBe(20);
+    expect((await service(ctx).get("Leads", old.id)).fields.Score).toBeNull();
+    await scoring.resume();
+    expect((await service(ctx).get("Leads", old.id)).fields.Score).toBe(20);
+    expect((await scoring.get(saved.id)).run?.finishedAt).toEqual(expect.any(String));
+    restart();
+    await service(ctx).create("Calls", {
+      Subject: "Call",
+      Call_Type: "Missed",
+      Call_Start_Time: "2026-01-05T09:00:00Z",
+      Who_Id: { module: "Leads", id: old.id },
+    });
+    expect((await service(ctx).get("Leads", old.id)).fields.Score).toBe(15);
+    const kept = snapshot(ctx);
+    restart();
+    await openRecordStore(ctx);
+    expect(snapshot(ctx)).toEqual(kept);
+  });
+
+  it("keeps a limit exact for simultaneous records and over a restart", async () => {
+    const ctx = context();
+    const listMemberIds = async () => [ctx.userId, "ann", "dora"];
+    const thresholds = () =>
+      new ThresholdService(ctx, { listMemberIds, calendar: async () => calendar });
+    const saved = await thresholds().save({
+      module: "Leads",
+      active: true,
+      period: "month",
+      users: [{ userId: "ann", max: 5 }],
+      backlog: null,
+      defaultAssigneeId: "dora",
+      exemption: null,
+      applyTo: { workflow: true, api: true },
+      redistribution: null,
+    });
+    const give = async () =>
+      (
+        await service(ctx, { listMemberIds }).create("Leads", lead("L", { Owner: "ann" }), {
+          assignment: { ruleId: "rule", channel: "rule", calendar },
+        })
+      ).fields.Owner;
+    const first = await Promise.all([give(), give(), give()]);
+    restart();
+    const then = await Promise.all(Array.from({ length: 12 }, give));
+    expect([...first, ...then].filter((owner) => owner === "ann")).toHaveLength(5);
+    restart();
+    expect(await thresholds().stats(saved.id)).toMatchObject({
+      waiting: 10,
+      users: [{ userId: "ann", assigned: 5, remaining: 0 }],
+    });
+  });
+});

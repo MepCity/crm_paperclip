@@ -253,6 +253,7 @@
       "feeds": "Feeds",
       "cadences": "Cadences",
       "journeys": "Journeys",
+      "appointments": "Appointments",
       "forecasts": "Forecasts"
     },
     "actions": {
@@ -266,7 +267,10 @@
       "createTeamFolder": "Create team folder",
       "associateTeamFolder": "Associate team folder",
       "editTeamFolder": "Edit team folder",
-      "post": "Post"
+      "post": "Post",
+      "complete": "Complete",
+      "reschedule": "Reschedule",
+      "cancel": "Cancel"
     }
   },
   "dataSharing": {
@@ -404,6 +408,8 @@
       "ads": "Ads",
       "workflow_rules": "Workflow Rules",
       "assignment_rules": "Assignment Rules",
+      "assignment_thresholds": "Assignment Thresholds",
+      "scoring_rules": "Scoring Rules",
       "blueprints": "Blueprints",
       "cadences": "Cadences",
       "approval_processes": "Approval Processes",

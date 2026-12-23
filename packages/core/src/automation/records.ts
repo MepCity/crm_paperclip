@@ -26,7 +26,12 @@ export interface RuleRecords {
   getModule(module: string): Promise<ModuleMetadata>;
   get(module: string, id: string): Promise<RecordData>;
   create(module: string, input: RecordInput, options?: RecordWriteOptions): Promise<RecordData>;
-  update(module: string, id: string, input: RecordInput): Promise<RecordData>;
+  update(
+    module: string,
+    id: string,
+    input: RecordInput,
+    options?: RecordWriteOptions,
+  ): Promise<RecordData>;
   listViews(module: string): Promise<readonly ListView[]>;
   list(
     module: string,

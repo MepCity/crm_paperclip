@@ -9,6 +9,7 @@ import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { createWebformService } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { customButtons, customLinks } from "@/server/custom-actions/service";
 
 /**
  * Every API route that takes a record id (or the id of a row that belongs to one record) must
@@ -22,6 +23,7 @@ type Target = {
   record: string;
   quote: string;
   product: string;
+  service: string;
   enrollment: string;
   instance: string;
   cadence: string;
@@ -29,6 +31,11 @@ type Target = {
   /** Waits for the member's own decision; only the record it is merged into varies. */
   submission: string;
   template: string;
+  /** A link and a button the member may use. */
+  link: string;
+  button: string;
+  /** Somebody of the organization who could get the record. */
+  owner: string;
 };
 type Probe = {
   params?: (t: Target) => Record<string, string>;
@@ -43,6 +50,7 @@ const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 
 const record = (module: string) => (t: Target) => ({ module, recordId: t.record });
 const lead: Probe = { params: record("Leads") };
+const service = (t: Target) => ({ module: "Services__s", recordId: t.service });
 const instance = (t: Target) => ({ id: t.journey, instanceId: t.instance });
 
 const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" });
@@ -50,6 +58,10 @@ const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" 
 const transition = { blueprintId: "none", version: 1, transitionId: "none", from: "" };
 
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
+  "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
+  "v2.1/[module]/[recordId]/actions/permit_threshold": {
+    GET: { ...lead, query: (t) => ({ owner_id: t.owner }) },
+  },
   "v2.1/[module]/[recordId]/ad_attribution": {
     GET: lead,
     PUT: { ...lead, body: () => ({ utmSource: "probe" }) },
@@ -98,11 +110,40 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/[module]/[recordId]/price_books": {
     GET: { params: (t) => ({ module: "Products", recordId: t.product }) },
   },
+  "v2.2/[module]/[recordId]/actions/retire": {
+    POST: {
+      params: service,
+      body: () => ({ from: "2030-01-01T00:00:00Z", pending: "keep" }),
+    },
+  },
+  "v2.2/[module]/[recordId]/booking_times": {
+    GET: {
+      params: service,
+      query: () => ({ from: "2030-01-01T00:00:00Z", to: "2030-01-03T00:00:00Z" }),
+    },
+  },
+  "v2.2/[module]/[recordId]/pending_appointments": {
+    GET: { params: service, query: () => ({ from: "2030-01-01T00:00:00Z" }) },
+  },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
   "v9/[module]/[recordId]/timelines": { GET: lead },
   "v2.2/mail/conversations": {
     GET: { query: (t) => ({ module: "Leads", recordId: t.record }) },
+  },
+  "v2.2/settings/custom_links/[linkId]/open": {
+    POST: {
+      params: (t) => ({ linkId: t.link }),
+      query: () => ({ module: "Leads" }),
+      body: (t) => ({ record_id: t.record }),
+    },
+  },
+  "v2.2/settings/custom_buttons/[buttonId]/open": {
+    POST: {
+      params: (t) => ({ buttonId: t.button }),
+      query: () => ({ module: "Leads" }),
+      body: (t) => ({ record_ids: [t.record] }),
+    },
   },
   "v2.2/settings/email_templates/[templateId]/render": {
     POST: {
@@ -174,31 +215,43 @@ describe("record routes apply record-level access", () => {
     record: "",
     quote: "",
     product: "",
+    service: "",
     enrollment: "",
     instance: "",
     cadence: "",
     journey: "",
     submission: "",
     template: "",
+    owner: "",
   };
   const missing: Target = {
     record: "999999999999999999",
     quote: "999999999999999999",
     product: "999999999999999999",
+    service: "999999999999999999",
     enrollment: "",
     instance: "",
     cadence: "",
     journey: "",
     submission: "",
     template: "",
+    owner: "",
   };
 
   beforeAll(async () => {
     org = await createTestOrganization();
-    const member = await addAccessTestMember(org.ctx, { profile: await powerfulProfile() });
+    hidden.owner = org.ctx.userId;
+    missing.owner = org.ctx.userId;
+    const profileId = await powerfulProfile();
+    const member = await addAccessTestMember(org.ctx, { profile: profileId });
     restricted = member.headers;
-    // Products are readable for everyone by default.
-    await putModuleDefaults(org.ctx, { defaults: [{ module: "Products", level: "private" }] });
+    // Products and services are readable for everyone by default.
+    await putModuleDefaults(org.ctx, {
+      defaults: [
+        { module: "Products", level: "private" },
+        { module: "Services__s", level: "private" },
+      ],
+    });
     const records = createFixtureRecordService(org.ctx);
     const product = await records.create("Products", { Product_Name: "Hidden" });
     const account = await records.create("Accounts", { Account_Name: "Hidden" });
@@ -210,6 +263,13 @@ describe("record routes apply record-level access", () => {
       ],
     });
     hidden.product = product.id;
+    hidden.service = (
+      await records.create("Services__s", {
+        Service_Name: "Hidden",
+        Members: [org.ctx.userId],
+        Price: 1,
+      })
+    ).id;
     hidden.quote = quote.id;
     const lead = await records.create("Leads", {
       Last_Name: "Hidden",
@@ -222,11 +282,28 @@ describe("record routes apply record-level access", () => {
     const template = await templates.create({ module: "Leads", name: "Probe" });
     await templates.setSharing(template.id, { visibility: "public" });
     hidden.template = template.id;
+    const opened = {
+      name: "Probe",
+      description: "",
+      url: "https://example.com",
+      encoding: "UTF-8" as const,
+      profileIds: [profileId],
+    };
+    hidden.link = await customLinks().create(org.ctx, "Leads", opened);
+    hidden.button = await customButtons().create(org.ctx, "Leads", {
+      ...opened,
+      action: "url",
+      place: "mass",
+      layoutIds: [],
+      relatedList: null,
+    });
     Object.assign(missing, {
       submission: hidden.submission,
       cadence: hidden.cadence,
       journey: hidden.journey,
       template: hidden.template,
+      link: hidden.link,
+      button: hidden.button,
       enrollment: "00000000-0000-4000-8000-000000000000",
       instance: "00000000-0000-4000-8000-000000000000",
     });

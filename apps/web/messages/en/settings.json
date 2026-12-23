@@ -189,6 +189,9 @@
     "unitedStates": "United States",
     "kilometers": "Kilometers (km)",
     "salutationFirstLast": "Salutation First Name Last Name",
+    "services": "Services",
+    "appointments": "Appointments",
+    "modulePreferences": "Preferences",
     "radio": "Radio",
     "formula": "Formula",
     "rollupSummary": "Rollup Summary"
@@ -528,8 +531,7 @@
     "taken": "Another module already has this name.",
     "restore": "Use the original name",
     "rename": "Rename",
-    "fixed": "This module is always on.",
-    "noCreate": "Creating modules is not available in this CRM yet."
+    "fixed": "This module is always on."
   },
   "signatures": {
     "title": "Email signatures",
@@ -599,5 +601,63 @@
     "deletesTitle": "Delete forecasts?",
     "deletes": "{count, plural, one {# forecast} other {# forecasts}} built on the present fiscal year will be deleted for good, closed and archived ones included. This cannot be undone.",
     "deletesConfirm": "Save and Delete"
+  },
+  "createModule": {
+    "title": "Create Module",
+    "kind": "Kind of module",
+    "organization": "Organization Modules",
+    "organizationHelp": "For all users of the organization whose profile may use the module.",
+    "team": "Team Modules",
+    "teamHelp": "For one group of users, in a teamspace of their own.",
+    "teamUnavailable": "Not available in this CRM yet.",
+    "next": "Next",
+    "untitled": "Untitled",
+    "plural": "Plural Name",
+    "singular": "Singular Name",
+    "saveAndClose": "Save and Close",
+    "profiles": "Profiles that may use the module",
+    "profilesHelp": "They can view, create, edit and delete records. You can change this later in the profile. Records are private to their owner until data sharing opens them.",
+    "information": "{module} Information",
+    "fieldsHelp": "Every new module starts with these fields. You can add your own after saving.",
+    "required": "required",
+    "failed": "The module could not be created. Try again.",
+    "fields": {
+      "name": "{module} Name",
+      "email": "Email",
+      "createdBy": "Created By",
+      "emailOptOut": "Email Opt Out",
+      "owner": "Owner",
+      "secondaryEmail": "Secondary Email",
+      "modifiedBy": "Modified By"
+    }
+  },
+  "madeModules": {
+    "shown": "Show {module} in the menu",
+    "up": "Move {module} up",
+    "down": "Move {module} down",
+    "delete": "Delete {module}",
+    "failed": "This could not be done. Try again.",
+    "deleteTitle": "Delete {module} permanently?",
+    "loading": "Looking up what belongs to this module…",
+    "blocked": "This module cannot be deleted while other modules point to it. Remove these fields first:",
+    "pointer": "{module}: {field}",
+    "warning": "This cannot be undone, not even from the Recycle Bin. It deletes:",
+    "understood": "I understand that all of this is lost for good.",
+    "confirm": "Delete Permanently",
+    "contents": {
+      "module": "the module with its fields, layouts, rules and permissions",
+      "records": "{count, plural, one {# record} other {# records}}",
+      "deletedRecords": "{count, plural, one {# record in the Recycle Bin} other {# records in the Recycle Bin}}",
+      "activities": "{count, plural, one {# task, meeting or call of these records} other {# tasks, meetings and calls of these records}}",
+      "notes": "{count, plural, one {# note} other {# notes}}",
+      "attachments": "{count, plural, one {# attachment} other {# attachments}}",
+      "views": "{count, plural, one {# custom view} other {# custom views}}",
+      "workflowRules": "{count, plural, one {# workflow rule} other {# workflow rules}}",
+      "assignmentRules": "{count, plural, one {# assignment rule} other {# assignment rules}}",
+      "blueprints": "{count, plural, one {# blueprint} other {# blueprints}}",
+      "approvalProcesses": "{count, plural, one {# approval or review process} other {# approval and review processes}}",
+      "reports": "{count, plural, one {# report} other {# reports}}",
+      "dashboardComponents": "{count, plural, one {# dashboard component} other {# dashboard components}}"
+    }
   }
 }

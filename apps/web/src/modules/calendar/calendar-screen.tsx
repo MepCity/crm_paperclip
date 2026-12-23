@@ -1,7 +1,8 @@
 "use client";
 
 import { isRecordDay, zonedDay } from "@crm/core/format";
-import type { FieldValue } from "@crm/core/records";
+import type { FieldValue, RecordData } from "@crm/core/records";
+import { APPOINTMENTS } from "@crm/core/records/booking";
 import { foldCase } from "@crm/core/text";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -35,10 +36,16 @@ import { Popover } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
-import { useModulePermission } from "@/lib/access";
+import { useModulePermission, usePermissions } from "@/lib/access";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import {
+  type AppointmentAction,
+  AppointmentDialog,
+  appointmentActions,
+} from "@/modules/appointments/appointment-dialogs";
+import { AppointmentInformationDialog } from "@/modules/appointments/appointment-information-dialog";
 import { CallCreateDialog } from "@/modules/calls/calls-create-control";
 import { MeetingInformationDialog } from "@/modules/meetings/meeting-information-dialog";
 import { CalendarImportDialog } from "./calendar-import-dialog";
@@ -62,6 +69,7 @@ import {
   undoPatch,
   visibleRange,
   type WorkWeek,
+  wallInstant,
   wallTime,
 } from "./calendar-model";
 import { exportOwnMeetings } from "./calendar-transfer";
@@ -77,7 +85,12 @@ import "./calendar.css";
 
 /** The reference shows at most this many overdue activities and "50+" beyond. */
 const OVERDUE_SHOWN = 50;
-const KIND_ICON = { meeting: Icons.calendar, call: Icons.phone, task: Icons.task } as const;
+const KIND_ICON = {
+  meeting: Icons.calendar,
+  call: Icons.phone,
+  task: Icons.task,
+  appointment: Icons.clock,
+} as const;
 
 type Notice = { tone: "success" | "error"; text: string; undo?: () => void };
 type Anchor = { item: CalendarItem; ref: RefObject<HTMLElement | null> };
@@ -108,7 +121,19 @@ export function CalendarScreen({
   const timeZone = orgFormat.timeZone;
   const locale = orgFormat.language ?? orgFormat.locale;
   const [location, setLocation] = useState(initialLocation);
-  const { view, date, mine, kinds } = location;
+  const { view, date, mine } = location;
+  const seesAppointments = useModulePermission(APPOINTMENTS, "view");
+  const mayBook = useModulePermission(APPOINTMENTS, "create");
+  const permissions = usePermissions();
+  const shownKinds = CALENDAR_KINDS.filter((kind) => kind !== "appointment" || seesAppointments);
+  const kinds = location.kinds.filter((kind) => shownKinds.includes(kind));
+  /** Start of a new appointment; null while its window is closed. */
+  const [booking, setBooking] = useState<{ start?: string } | null>(null);
+  const [changing, setChanging] = useState<{
+    record: RecordData;
+    action: AppointmentAction;
+    start?: string;
+  } | null>(null);
   const [preferences, setPreferences] = useState(initialPreferences);
   const weekStartsOn = preferences.weekStartsOn;
   const [miniDate, setMiniDate] = useState(date);
@@ -332,6 +357,25 @@ export function CalendarScreen({
     await refresh();
   }
 
+  /** Moving and completing an appointment ask what its own page asks. */
+  async function changeAppointment(item: CalendarItem, action: AppointmentAction, start?: string) {
+    setOpened(null);
+    try {
+      const record = await service.get(APPOINTMENTS, item.recordId);
+      if (
+        !appointmentActions(record).includes(action) ||
+        permissions?.features.appointments?.[action] === false
+      ) {
+        setNotice({ tone: "error", text: t("modules.calendar.lockedRefused") });
+        await refresh();
+        return;
+      }
+      setChanging({ record, action, start });
+    } catch (error) {
+      setNotice({ tone: "error", text: failure(error) });
+    }
+  }
+
   async function move(event: CalendarEvent, change: CalendarMove) {
     const item = itemOf(event);
     if (!item) return;
@@ -339,6 +383,10 @@ export function CalendarScreen({
     if (!patch) return;
     if (item.locked) {
       setNotice({ tone: "error", text: t("modules.calendar.lockedRefused") });
+      return;
+    }
+    if (item.kind === "appointment") {
+      await changeAppointment(item, "reschedule", String(patch.Appointment_Start_Time));
       return;
     }
     const displayed =
@@ -404,6 +452,7 @@ export function CalendarScreen({
     else setDeleting(item);
   }
   async function complete(item: CalendarItem) {
+    if (item.kind === "appointment") return changeAppointment(item, "complete");
     setOpened(null);
     if (item.kind === "call") {
       // Completing a call asks for its duration and outcome: the call's own form does that.
@@ -575,11 +624,20 @@ export function CalendarScreen({
                     start: `${date}T${preferences.workStart}`,
                     end: `${date}T${String(Math.min(23, Number(preferences.workStart.slice(0, 2)) + 1)).padStart(2, "0")}${preferences.workStart.slice(2)}`,
                   });
+                else if (key === "appointment")
+                  setBooking(
+                    date === today
+                      ? {}
+                      : { start: new Date(wallInstant(`${date}T12:00`, timeZone)).toISOString() },
+                  );
                 else router.push(moduleCreatePath(orgSlug, String(key)));
               }}
             >
               <MenuItem id="Meetings">{t("shell.meeting")}</MenuItem>
               <MenuItem id="Calls">{t("shell.call")}</MenuItem>
+              <MenuItem id="appointment" isDisabled={!mayBook}>
+                {t("shell.appointment")}
+              </MenuItem>
               <MenuItem id="unavailable">{t("modules.calendar.markUnavailable")}</MenuItem>
             </Menu>
           </MenuTrigger>
@@ -598,7 +656,7 @@ export function CalendarScreen({
                   <legend className="mb-1 text-sm font-semibold">
                     {t("modules.calendar.activityTypes")}
                   </legend>
-                  {CALENDAR_KINDS.map((kind) => (
+                  {shownKinds.map((kind) => (
                     <label key={kind} className="flex items-center gap-2 py-0.5 text-sm">
                       <input
                         type="checkbox"
@@ -914,13 +972,14 @@ export function CalendarScreen({
           anchor={{ ref: picked.ref, onClose: () => setPicked(null) }}
           onAction={(key) => {
             if (key === "meeting") setDraft(picked.values);
+            else if (key === "appointment") setBooking({ start: picked.values.Start_DateTime });
             else if (key === "unavailable") setMarking(spanOf(picked.values, timeZone));
             else setCallStart(picked.values.Start_DateTime);
           }}
         >
           <MenuItem id="meeting">{t("modules.calendar.newMeeting")}</MenuItem>
           <MenuItem id="call">{t("records.calls.schedule")}</MenuItem>
-          <MenuItem id="appointment" isDisabled>
+          <MenuItem id="appointment" isDisabled={!mayBook}>
             {t("modules.calendar.newAppointment")}
           </MenuItem>
           <MenuItem id="unavailable">{t("modules.calendar.markUnavailable")}</MenuItem>
@@ -967,6 +1026,24 @@ export function CalendarScreen({
           initialValues={draft}
           onClose={() => setDraft(null)}
           onCreated={() => void refresh()}
+        />
+      )}
+      {booking && (
+        <AppointmentInformationDialog
+          orgSlug={orgSlug}
+          currentUserId={userId}
+          initialValues={booking.start ? { Appointment_Start_Time: booking.start } : undefined}
+          onClose={() => setBooking(null)}
+          onCreated={() => void refresh()}
+        />
+      )}
+      {changing && (
+        <AppointmentDialog
+          {...changing}
+          onClose={() => {
+            setChanging(null);
+            void refresh();
+          }}
         />
       )}
       {deleting && (

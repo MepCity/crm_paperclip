@@ -253,6 +253,7 @@
       "feeds": "Akışlar",
       "cadences": "Cadence’ler",
       "journeys": "Journey’ler",
+      "appointments": "Randevular",
       "forecasts": "Öngörüler"
     },
     "actions": {
@@ -266,7 +267,10 @@
       "createTeamFolder": "Ekip Klasörü Oluştur",
       "associateTeamFolder": "Ekip Klasörünü İlişkilendir",
       "editTeamFolder": "Ekip Klasörünü Düzenle",
-      "post": "Gönderi Paylaş"
+      "post": "Gönderi Paylaş",
+      "complete": "Tamamlama",
+      "reschedule": "Erteleme",
+      "cancel": "İptal"
     }
   },
   "dataSharing": {
@@ -404,6 +408,8 @@
       "ads": "Reklamlar",
       "workflow_rules": "İş Akışı Kuralları",
       "assignment_rules": "Atama Kuralları",
+      "assignment_thresholds": "Atama Eşikleri",
+      "scoring_rules": "Puanlama Kuralları",
       "blueprints": "Şemalar",
       "cadences": "Kadanslar",
       "approval_processes": "Onay Süreçleri",

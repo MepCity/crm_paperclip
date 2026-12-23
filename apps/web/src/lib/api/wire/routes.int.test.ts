@@ -49,6 +49,17 @@ const handlers = [
     () => import("@/app/crm/v2.2/[module]/[recordId]/actions/convert/route"),
   ],
   [operations.priceBooks, () => import("@/app/crm/v2.2/[module]/[recordId]/price_books/route")],
+  [operations.bookingSettings, () => import("@/app/crm/v2.2/settings/booking/route")],
+  [operations.saveBookingSettings, () => import("@/app/crm/v2.2/settings/booking/route")],
+  [operations.bookingTimes, () => import("@/app/crm/v2.2/[module]/[recordId]/booking_times/route")],
+  [
+    operations.pendingAppointments,
+    () => import("@/app/crm/v2.2/[module]/[recordId]/pending_appointments/route"),
+  ],
+  [
+    operations.retireService,
+    () => import("@/app/crm/v2.2/[module]/[recordId]/actions/retire/route"),
+  ],
   [operations.taxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.saveTaxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.deduplicate, () => import("@/app/crm/v2.2/[module]/actions/deduplicate/route")],
@@ -216,6 +227,41 @@ describe("operation routes", () => {
       expect([200, 204]).toContain(response.status);
     },
   );
+
+  it("answers for the times, preferences and retirement of a service", async () => {
+    const service = getRecordService(a.ctx);
+    const offered = await service.create("Services__s", {
+      Service_Name: `Route ${crypto.randomUUID()}`,
+      Duration: 60,
+      Members: [a.ctx.userId],
+      Price: 10,
+    });
+    const at = { module: "Services__s", recordId: offered.id };
+    // A Monday; the organization has not set hours, so 09:00-17:00 applies.
+    const query = { from: "2027-01-18T00:00:00.000Z", to: "2027-01-19T00:00:00.000Z" };
+    const times = await call(operations.bookingTimes, a, { ...at, query });
+    expect(times.status).toBe(200);
+    expect((await times.json()).times[0].memberIds).toEqual([a.ctx.userId]);
+    const pending = await call(operations.pendingAppointments, a, { ...at, query });
+    expect(await pending.json()).toEqual({ ids: [] });
+    expect((await call(operations.bookingTimes, b, { ...at, query })).status).toBe(404);
+
+    const before = await (await call(operations.bookingSettings, a)).json();
+    const preferences = { ...before.booking.preferences, useJobSheet: true };
+    const wrong = await call(operations.saveBookingSettings, a, { body: { preferences: {} } });
+    expect(wrong.status).toBe(400);
+    const saved = await call(operations.saveBookingSettings, a, { body: { preferences } });
+    expect(await saved.json()).toEqual({ preferences });
+    const other = await (await call(operations.bookingSettings, b)).json();
+    expect(other.booking.preferences.useJobSheet).toBe(false);
+
+    const retired = await call(operations.retireService, a, {
+      ...at,
+      body: { from: "2020-01-01T00:00:00.000Z", pending: "keep" },
+    });
+    expect(retired.status).toBe(200);
+    expect((await service.get("Services__s", offered.id)).fields.Status).toBe("Not in Use");
+  });
 
   it("preserves requested activity summaries and validates filters on authenticated routes", async () => {
     const service = getRecordService(a.ctx);
@@ -487,6 +533,11 @@ describe("operation routes", () => {
           operations.conversionTargets,
           operations.priceBooks,
           operations.saveTaxes,
+          // Settings and one service at a time; tested on their own above.
+          operations.saveBookingSettings,
+          operations.bookingTimes,
+          operations.pendingAppointments,
+          operations.retireService,
           operations.deduplicate,
           operations.create,
           operations.update,

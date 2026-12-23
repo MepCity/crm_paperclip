@@ -9,6 +9,7 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { BlueprintJobs } from "@/modules/blueprints/blueprint-jobs";
 import { fetchApprovalCounts, fetchQueue } from "./api";
 import { ApprovalFilterPanel, type ApprovalQueueFilters } from "./approval-filter-panel";
@@ -118,6 +119,7 @@ export function MyJobsScreen({
 }: MyJobsScreenProps) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(PROCESS_MODULES);
   const format = useFormat();
   const [activeTab, setActiveTab] = useState<MyJobsTabKey>(initialTab);
   const [counts, setCounts] = useState<ApprovalCounts>({
@@ -172,7 +174,7 @@ export function MyJobsScreen({
   ];
   const moduleOptions = [
     { id: "", label: t("approvals.allModules") },
-    ...PROCESS_MODULES.map((id) => ({ id: id as string, label: display.getModulePlural(id) })),
+    ...modules.map((id) => ({ id: id as string, label: display.getModulePlural(id) })),
   ];
   const tabs = (["blueprint", "approval", "review", "image_validation"] as const).map((key) => ({
     key,

@@ -35,7 +35,8 @@ export type RecordServiceContractPanelFiltersScenario = {
 
 export type RecordServiceContractSortWithNumericScenario = {
   isolateField: string;
-  numericField: string;
+  /** Left out where `isolateField` is unique: the sorting cases need three equal values. */
+  numericField?: string;
 };
 
 export type RecordServiceContractConnectedLookupScenario = {
@@ -88,6 +89,8 @@ export type RecordServiceContractOptionalScenarios = {
   /** Invalid Owner payload shaped as a connected-module reference (module-specific). */
   ownerInvalidConnectedReference?: { module: string; id: string };
   massUpdateScenario?: { field: string; value: FieldValue };
+  /** Only some members can own a record, so the cases that hand it to anyone do not apply. */
+  limitedOwners?: boolean;
   massUpdateClearablePhone?: string;
   massUpdateInvalidNumeric?: string;
   lengthValidationField?: string;
@@ -745,5 +748,47 @@ export const priceBooksRecordServiceContractModule: RecordServiceContractModuleD
     ["Price_Book_Name", 1],
     ["Locked__s", "true"],
     ["Active", "no"],
+  ],
+};
+
+let bookedDays = 0;
+/** Eleven in Istanbul on the next working day not used yet: one member is never booked twice. */
+function nextFreeStart(): string {
+  const day = bookedDays++;
+  const monday = Date.UTC(2029, 0, 1, 8);
+  const days = Math.floor(day / 5) * 7 + (day % 5);
+  return new Date(monday + days * 86_400_000).toISOString();
+}
+
+export const appointmentsRecordServiceContractModule: RecordServiceContractModuleDefinition = {
+  apiName: "Appointments__s",
+  singularLabel: "Appointment",
+  pluralLabel: "Appointments",
+  expectedFieldCount: 30,
+  buildMinimalValidInput: (extra = {}) => ({
+    Appointment_Name: "Example appointment",
+    Appointment_For: { module: "Contacts", id: "300000000000000000" },
+    Service_Name: { module: "Services__s", id: "420000000000000000" },
+    Appointment_Start_Time: nextFreeStart(),
+    ...extra,
+  }),
+  systemFields: leadsSystemFields,
+  filterMarker: {
+    field: "Appointment_Name",
+    sample: "Contract sample",
+    updated: "Contract updated",
+    tenantOther: "Other tenant",
+  },
+  duplicatePermittedField: "Additional_Information",
+  optional: {
+    limitedOwners: true,
+    massUpdateScenario: { field: "Additional_Information", value: "Bring the papers" },
+  },
+  sortFields: ["Appointment_Name", "Location"],
+  expectedUniqueFields: [],
+  typeValidationCases: [
+    ["Appointment_Name", 1],
+    ["Locked__s", "true"],
+    ["Appointment_Start_Time", "soon"],
   ],
 };

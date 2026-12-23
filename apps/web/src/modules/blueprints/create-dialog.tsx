@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { ConditionEditor } from "@/modules/automation-rules/condition-editor";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { type ConditionDraft, conditionCriteria } from "@/modules/automation-rules/draft";
@@ -32,6 +33,7 @@ export function CreateDialog({
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(AUTOMATION_MODULES);
   const [choices, setChoices] = useState(first);
   const [module, setModule] = useState<AutomationModule>(first.module);
   const [name, setName] = useState("");
@@ -108,7 +110,7 @@ export function CreateDialog({
           <Choice
             label={t("blueprints.module")}
             value={module}
-            options={AUTOMATION_MODULES.map((id) => ({ id, label: display.getModulePlural(id) }))}
+            options={modules.map((id) => ({ id, label: display.getModulePlural(id) }))}
             onChange={(next) => void chooseModule(next)}
           />
           <Choice

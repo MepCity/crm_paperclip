@@ -144,8 +144,8 @@ describe("workqueue read model", () => {
     for (const queue of queues) {
       expect(queue.count).toBeGreaterThanOrEqual(queue.result.records.length);
       expect(queue.result.page).toBe(1);
-      // Meetings and calls are checked to the minute and count what they read (tested below).
-      if (queue.id === "meetings" || queue.id === "calls") continue;
+      // Meetings, calls and appointments are checked to the minute and count what they read (tested below).
+      if (["meetings", "calls", "appointments"].includes(queue.id)) continue;
       const definition = queueDefinitions.find((definition) => definition.id === queue.id);
       if (!definition) throw new Error("Missing queue definition");
       const listCall = list.mock.calls.find(
@@ -403,4 +403,49 @@ describe("workqueue periods", () => {
     });
     expect(periodDays("overdue", "2026-12-31")).toEqual({ from: null, before: "2026-12-31" });
   });
+});
+
+it("lists the member's open appointments of the period", async () => {
+  const at = new Date("2027-01-13T07:00:00.000Z");
+  const service = createFixtureRecordService(
+    {
+      orgId: randomUUID(),
+      orgSlug: "queue-appointments",
+      orgName: "Queue appointments",
+      userId: "ada",
+      role: "admin",
+    },
+    { system: true, now: () => at, listMemberIds: async () => ["ada", "can"] },
+  );
+  const offered = await service.create("Services__s", {
+    Service_Name: "Consulting",
+    Duration: 60,
+    Members: ["ada", "can"],
+    Price: 5,
+  });
+  const contact = await service.create("Contacts", { Last_Name: "Client" });
+  for (const [Appointment_Name, Appointment_Start_Time, Owner] of [
+    ["Yesterday", "2027-01-12T07:00:00.000Z", "ada"],
+    ["Today", "2027-01-13T11:00:00.000Z", "ada"],
+    ["Of a colleague", "2027-01-13T11:00:00.000Z", "can"],
+  ] as const)
+    await service.create("Appointments__s", {
+      Appointment_Name,
+      Appointment_Start_Time,
+      Owner,
+      Appointment_For: { module: "Contacts", id: contact.id },
+      Service_Name: { module: "Services__s", id: offered.id },
+    });
+  const names = async (period: "today" | "overdue") =>
+    (
+      await loadQueue(service, service.history, "appointments", 1, at, {
+        period,
+        timeZone: "Europe/Istanbul",
+      })
+    ).result.records.map((record) => record.fields.Appointment_Name);
+  expect(await names("today")).toContain("Today");
+  expect(await names("today")).not.toContain("Yesterday");
+  expect(await names("today")).not.toContain("Of a colleague");
+  expect(await names("overdue")).toContain("Yesterday");
+  expect(await names("overdue")).not.toContain("Today");
 });

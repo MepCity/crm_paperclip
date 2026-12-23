@@ -11,7 +11,8 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useUserNames, useUsers, useView, useViews } from "@/lib/api/client/hooks";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
-import { moduleScreens, resolveModuleScreenByApiName } from "@/modules/registry";
+import { useModuleScreens } from "@/lib/made-modules-context";
+import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { AdvancedSearchCard, NotesSearchCard } from "./advanced-search-card";
 import { AdvancedSearchFilterPanel } from "./advanced-search-filter-panel";
@@ -136,8 +137,10 @@ function AdvancedSearchModuleCard({
 export function AdvancedSearchScreen({
   initialQuery = "",
   initialModule,
-  moduleDefinitions = moduleScreens,
+  moduleDefinitions: givenDefinitions,
 }: AdvancedSearchScreenProps) {
+  const ownDefinitions = useModuleScreens();
+  const moduleDefinitions = givenDefinitions ?? ownDefinitions;
   const router = useRouter();
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();

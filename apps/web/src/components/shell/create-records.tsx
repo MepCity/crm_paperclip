@@ -9,6 +9,9 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
+import { usePermissions } from "@/lib/access";
+import { moduleCreatePath } from "@/lib/crm-paths";
+import { useMadeModules } from "@/lib/made-modules-context";
 import { type CreateRecordEntry, createRecordsNav } from "./nav";
 import "./create-records.css";
 
@@ -27,7 +30,18 @@ export function CreateRecordsMenu({
 }) {
   const t = useUiTranslations();
   const label = useShellLabel();
-  const translated = entries.map((entry) => ({ ...entry, label: label(entry.id, entry.label) }));
+  const permissions = usePermissions();
+  const made = useMadeModules()
+    .filter(({ apiName, hidden }) => !hidden && permissions?.modules[apiName]?.create !== false)
+    .map(({ apiName, singular }) => ({
+      id: apiName,
+      label: singular,
+      path: (slug: string) => moduleCreatePath(slug, apiName),
+    }));
+  const translated = [...entries, ...made].map((entry) => ({
+    ...entry,
+    label: label(entry.id, entry.label),
+  }));
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLDivElement | null>(null);

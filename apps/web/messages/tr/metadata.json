@@ -87,6 +87,14 @@
     "Notes": {
       "singular": "Not",
       "plural": "Notlar"
+    },
+    "Services__s": {
+      "singular": "Hizmet",
+      "plural": "Hizmetler"
+    },
+    "Appointments__s": {
+      "singular": "Randevu",
+      "plural": "Randevular"
     }
   },
   "fields": {
@@ -415,7 +423,46 @@
     "Note_Title": "Not Başlığı",
     "Note_Content": "Not İçeriği",
     "Parent_Id": "Üst Kayıt Kimliği",
-    "Related_Module": "İlgili Modül"
+    "Related_Module": "İlgili Modül",
+    "Service_Name": "Hizmet Adı",
+    "Service_Image": "Hizmet Görseli",
+    "Service_Owner": "Hizmet Sahibi",
+    "Duration_Minutes": "Süre (Dakika)",
+    "Location": "Konum",
+    "Members": "Üyeler",
+    "Member": "Üye",
+    "Availability_Type": "Uygun Günler",
+    "Available_From": "Uygunluk Başlangıcı",
+    "Available_Till": "Uygunluk Bitişi",
+    "Available_Dates": "Uygun Tarihler",
+    "Available_Weekdays": "Uygun Hafta Günleri",
+    "Available_Timings": "Uygun Saatler",
+    "Custom_Timings": "Özel Saatler",
+    "Price": "Fiyat",
+    "Job_Sheet_Required": "İş Formu Gerekli",
+    "Unavailable_From": "Kapalılık Başlangıcı",
+    "Unavailable_Till": "Kapalılık Bitişi",
+    "Not_In_Use_From": "Kullanım Dışı Başlangıcı",
+    "Appointment_Name": "Randevu Adı",
+    "Appointment_For": "Randevu Kimin İçin",
+    "Appointment_Start_Time": "Başlangıç Saati",
+    "Appointment_End_Time": "Bitiş Saati",
+    "Additional_Information": "Ek Bilgi",
+    "Completed_Time": "Tamamlanma Zamanı",
+    "Job_Sheet": "İş Formu",
+    "Rescheduled_Count": "Erteleme Sayısı",
+    "Reschedule_Reason": "Erteleme Nedeni",
+    "Reschedule_Note": "Erteleme Notu",
+    "Reschedule_History": "Erteleme Geçmişi",
+    "Cancelled_Time": "İptal Zamanı",
+    "Cancellation_Reason": "İptal Nedeni",
+    "Cancellation_Note": "İptal Notu",
+    "Score": "Puan",
+    "Positive_Score": "Olumlu Puan",
+    "Negative_Score": "Olumsuz Puan",
+    "Touch_Point_Score": "Etkileşim Puanı",
+    "Touch_Point_Positive_Score": "Olumlu Etkileşim Puanı",
+    "Touch_Point_Negative_Score": "Olumsuz Etkileşim Puanı"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -457,7 +504,15 @@
     "Sales Order Information": "Sipariş Bilgisi",
     "Ordered Items": "Sipariş Edilen Ürünler",
     "Vendor Image": "Tedarikçi Resim",
-    "Vendor Information": "Tedarikçi Bilgileri"
+    "Vendor Information": "Tedarikçi Bilgileri",
+    "Service Image": "Hizmet Görseli",
+    "Service Information": "Hizmet Bilgileri",
+    "Availability": "Uygunluk",
+    "Appointment Information": "Randevu Bilgileri",
+    "Address and Notes": "Adres ve Notlar",
+    "Changes": "Değişiklikler",
+    "Job Sheet": "İş Formu",
+    "Reschedule History": "Erteleme Geçmişi"
   },
   "relatedLists": {
     "overview": "Genel Bakış",
@@ -504,7 +559,9 @@
     "dealProductRelation": "Satış Fırsatı Ürün İlişkisi",
     "reportingContacts": "Kişiler Raporlama",
     "convertedLeads": "Dönüştürülen Müşteri Adayları",
-    "inviteesInvitedEvent": "Davetliler (Davet Edilen Toplantı)"
+    "inviteesInvitedEvent": "Davetliler (Davet Edilen Toplantı)",
+    "appointments": "Randevular",
+    "services": "Hizmetler"
   },
   "views": {
     "convertedLeads": "Dönüştürülen Müşteri Adayları",
@@ -568,6 +625,19 @@
     "todayOverdueTasks": "Bugün + Gecikmiş Görevler",
     "todaysTasks": "Bugünün Görevleri",
     "tomorrowsTasks": "Yarının Görevleri",
-    "overduePurchaseOrders": "Son Tarihi Geçmiş"
+    "overduePurchaseOrders": "Son Tarihi Geçmiş",
+    "allServices": "Tüm Hizmetler",
+    "activeServices": "Etkin Hizmetler",
+    "servicesNotInUse": "Kullanım Dışı Hizmetler",
+    "myServices": "Hizmetlerim",
+    "allLockedServices": "Kilitli Tüm Hizmetler",
+    "allAppointments": "Tüm Randevular",
+    "myAppointments": "Randevularım",
+    "scheduledAppointments": "Planlanan Randevular",
+    "overdueAppointments": "Geciken Randevular",
+    "myOverdueAppointments": "Geciken Randevularım",
+    "completedAppointments": "Tamamlanan Randevular",
+    "cancelledAppointments": "İptal Edilen Randevular",
+    "allLockedAppointments": "Kilitli Tüm Randevular"
   }
 }

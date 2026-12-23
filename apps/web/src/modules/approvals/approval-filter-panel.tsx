@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUsers } from "@/lib/api/client/hooks";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { useDateMask } from "@/lib/records/use-date-mask";
 import { PROCESS_MODULES } from "./modules";
@@ -77,6 +78,7 @@ export function ApprovalFilterPanel({
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(PROCESS_MODULES);
   const { data: users = [] } = useUsers();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -127,7 +129,7 @@ export function ApprovalFilterPanel({
           onChange={(event) => set("module", event.target.value)}
         >
           <option value="">{t("approvals.allModules")}</option>
-          {PROCESS_MODULES.map((module) => (
+          {modules.map((module) => (
             <option key={module} value={module}>
               {display.getModulePlural(module)}
             </option>

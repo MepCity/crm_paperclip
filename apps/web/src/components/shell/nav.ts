@@ -1,4 +1,5 @@
 import type { ClientPermissions } from "@crm/core/access";
+import type { MadeModuleSummary } from "@crm/core/records/made-modules";
 import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
@@ -66,6 +67,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "modules-and-fields": "moduleCustomization",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
+  "scoring-rules": "manageAutomation",
   "approval-processes": "manageAutomation",
   "review-processes": "manageAutomation",
   templates: "manageTemplates",
@@ -144,6 +146,7 @@ export const flatNavOrder: readonly string[] = [
   "cases",
   "my-jobs",
   "services",
+  "appointments",
 ];
 
 function moduleNavLinks(group: "sales" | "activities" | "flat"): NavLink[] {
@@ -202,6 +205,19 @@ function flatNavLinks(): NavLink[] {
     match: "prefix",
   });
   return entries.sort((a, b) => rank(a.id) - rank(b.id));
+}
+
+/** The menu row of a made module. Its label is the name the organization gave it. */
+export function madeModuleLink({ apiName, plural }: MadeModuleSummary): NavLink {
+  return {
+    id: apiName,
+    module: apiName,
+    label: plural,
+    icon: Icons.grid,
+    href: (slug) => moduleListDefaultPath(slug, apiName),
+    activePrefix: (slug) => moduleTabPath(slug, apiName),
+    match: "prefix",
+  };
 }
 
 /** Documents is not a record module (no list/detail engine); it sits after Deals in the Sales group. */
@@ -424,7 +440,18 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["assignment-rules"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/assignment-rules`,
-    match: "exact",
+    // Its second tab lives at `assignment-thresholds`.
+    activePrefix: (slug) => `/crm/${slug}/settings/assignment-`,
+    match: "prefix",
+    group: "Automation",
+  },
+  {
+    id: "scoring-rules",
+    label: english.shell["scoring-rules"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/scoring-rules`,
+    activePrefix: (slug) => `/crm/${slug}/settings/scoring-rules`,
+    match: "prefix",
     group: "Automation",
   },
   {

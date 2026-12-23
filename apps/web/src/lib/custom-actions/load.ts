@@ -4,15 +4,14 @@ import { notFound } from "next/navigation";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
 import type { ActionSettingsData, ButtonSettingsData } from "@/modules/custom-actions/port";
-import { isAllowedSettingsModule } from "@/modules/settings-modules/fields-model";
 import { defaultLayoutRow } from "@/modules/settings-modules/layouts-model";
+import { requireSettingsModule } from "@/modules/settings-modules/require-module";
 import { addressFieldsOf, layoutsOf } from "@/server/custom-actions/service";
 
 /** The gate of the settings of one module: the same as for its fields. */
 export async function requireModuleSettings(orgSlug: string, segment: string) {
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
-  const module = decodeURIComponent(segment);
-  if (!isAllowedSettingsModule(module)) notFound();
+  const module = await requireSettingsModule(ctx, segment);
   if (!(await getCustomizationService(ctx).prepare()).capabilities(module).fields) notFound();
   return { ctx, module };
 }

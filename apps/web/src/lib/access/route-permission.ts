@@ -10,6 +10,7 @@ import {
   RECORD_STORE_PARENT_MODULES,
 } from "@crm/core/access";
 import { ForbiddenError } from "@crm/core/errors";
+import { canonicalMadeModule } from "@crm/core/records/made-modules";
 
 /**
  * Permission declaration for every server entry point (ADR 0017 §7.1).
@@ -101,6 +102,8 @@ function requestModule(module: string, request: PermissionRequest): string {
 export function canonicalModule(value: string): string {
   const lower = value.toLowerCase();
   if (lower === "events") return "Meetings";
+  const made = canonicalMadeModule(value);
+  if (made) return made;
   const all = [...CHILD_MODULES, ...Object.keys(RECORD_STORE_PARENT_MODULES), ...OWNED_MODULES];
   return all.find((name) => name.toLowerCase() === lower) ?? value;
 }

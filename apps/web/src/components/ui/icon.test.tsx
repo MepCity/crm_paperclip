@@ -39,6 +39,7 @@ const expectedIcons = [
   "chevronUp",
   "file",
   "folder",
+  "grid",
   "home",
   "signOut",
   "hideMenu",

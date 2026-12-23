@@ -137,6 +137,9 @@
     "newCase": {
       "accessDeniedTitle": "Erişim Reddedildi",
       "accessDeniedBody": "Destek servis dosyası oluşturma izniniz yok.",
+      "priorityLow": "Düşük",
+      "priorityMedium": "Orta",
+      "priorityHigh": "Yüksek",
       "subjectRequired": "Konu zorunludur.",
       "backToCases": "← {module} listesine dön",
       "title": "Yeni Servis Dosyası Gönder",

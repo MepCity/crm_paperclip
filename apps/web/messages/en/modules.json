@@ -302,12 +302,14 @@
     "kinds": {
       "meeting": "Meeting",
       "call": "Call",
-      "task": "Task"
+      "task": "Task",
+      "appointment": "Appointment"
     },
     "kindsPlural": {
       "meeting": "Meetings",
       "call": "Calls",
-      "task": "Tasks"
+      "task": "Tasks",
+      "appointment": "Appointments"
     },
     "activityTypes": "Activity types",
     "itemLabel": "{kind}: {title}, {time}",
@@ -979,7 +981,7 @@
     "quickChart": "Quick chart",
     "fromReports": "From Reports",
     "newEmailSignature": "New email signature",
-    "missingSender": "En az bir Gönderen adresini ilişkilendirin.",
+    "missingSender": "Link at least one From address.",
     "signatureName": "Signature name",
     "associateSenderAddress": "Associate sender address",
     "selectAnEmailAddress": "Select an email address",

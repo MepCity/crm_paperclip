@@ -1,7 +1,8 @@
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { english, type MessageKey, type MessageValues } from "./catalogs";
 
 export type ModuleName = { singular: string; plural: string };
-/** By module API name; only the modules the organization renamed. */
+/** By module API name: the modules the organization renamed, and the ones it made. */
 export type ModuleNames = Readonly<Record<string, ModuleName>>;
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 
@@ -16,7 +17,11 @@ export function renamedModules(
   const names: Record<string, ModuleName> = {};
   for (const [module, { singularLabel, pluralLabel }] of stored) {
     const own = builtIn[module];
-    if (!own) continue;
+    if (!own) {
+      if (isMadeModule(module) && singularLabel && pluralLabel)
+        names[module] = { singular: singularLabel, plural: pluralLabel };
+      continue;
+    }
     const singular = singularLabel ?? own.singular;
     const plural = pluralLabel ?? own.plural;
     if (singular === own.singular && plural === own.plural) continue;

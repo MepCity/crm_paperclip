@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { type AccessSnapshot, can, getAccessSnapshot } from "../access";
+import { type AccessSnapshot, can, catalogueNameOf, getAccessSnapshot } from "../access";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -50,8 +50,7 @@ export async function assertCustomizer(ctx: OrgContext): Promise<void> {
 /** The reader, who must be allowed to see the module at all. */
 export async function moduleReader(ctx: OrgContext, module: string): Promise<AccessSnapshot> {
   const access = await getAccessSnapshot(ctx);
-  // The profile knows the meetings module by its menu name.
-  if (!can(access, module === "Events" ? "Meetings" : module, "view")) throw denied();
+  if (!can(access, catalogueNameOf(module), "view")) throw denied();
   return access;
 }
 
