@@ -232,6 +232,11 @@ export const homePageTableContracts: readonly TableContract[] = [
   { name: "home_page_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const teamspaceTableContracts: readonly TableContract[] = [
+  { name: "teamspaces", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "teamspace_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 export const kioskTableContracts: readonly TableContract[] = [
   "kiosks",
   "kiosk_places",
@@ -316,6 +321,7 @@ export async function assertRuntimeCatalog(
     ...forecastTableContracts,
     ...webTabTableContracts,
     ...homePageTableContracts,
+    ...teamspaceTableContracts,
     ...kioskTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,

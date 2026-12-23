@@ -89,6 +89,8 @@
     "./audience/model": "./src/audience/model.ts",
     "./home-pages": "./src/home-pages/index.ts",
     "./home-pages/model": "./src/home-pages/model.ts",
+    "./teamspaces": "./src/teamspaces/index.ts",
+    "./teamspaces/model": "./src/teamspaces/model.ts",
     "./web-tabs": "./src/web-tabs/index.ts",
     "./web-tabs/model": "./src/web-tabs/model.ts",
     "./split-views": "./src/split-views/index.ts",

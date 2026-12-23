@@ -124,6 +124,7 @@ export type ClientPermissions = {
     manageJourneys: boolean;
     manageIntegrations: boolean;
     managePortals: boolean;
+    manageTeamspace: boolean;
   };
   onlyListSubordinates: boolean;
 };

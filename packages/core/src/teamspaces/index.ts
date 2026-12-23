@@ -1,0 +1,288 @@
+import { sql } from "drizzle-orm";
+import { getAccessSnapshot } from "../access/context";
+import { isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
+import { audienceChoices, isInAudience, knownSubjects } from "../audience";
+import { parse } from "../automation/validate";
+import {
+  ConflictError,
+  type ErrorText,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
+import { type OrgContext, withOrg } from "../tenancy";
+import type { Transaction } from "../tenancy/types";
+import { foldCase } from "../text";
+import {
+  DEFAULT_TEAMSPACE,
+  linkIds,
+  type MyTeamspaces,
+  TEAMSPACE_LIMITS,
+  type Teamspace,
+  type TeamspaceInput,
+  teamspaceInputSchema,
+} from "./model";
+
+export * from "./model";
+
+export interface TeamspaceDependencies {
+  /** Whether the person may change every teamspace (`admin.manageTeamspace`). */
+  isManager(ctx: OrgContext): Promise<boolean>;
+}
+
+const missing = () => new NotFoundError(errorText("teamspaceNotFound", "Teamspace not found."));
+const stale = () =>
+  new ConflictError(
+    errorText("teamspaceChanged", "Somebody else changed this teamspace. Open it again."),
+  );
+/** Of the row of the ready-made teamspace while it has no name of its own. */
+const DEFAULT_KEY = "\u0001default";
+
+const project = (row: Row): Teamspace => ({
+  id: row.is_default ? DEFAULT_TEAMSPACE : String(row.id),
+  name: String(row.name),
+  description: String(row.description),
+  icon: String(row.icon),
+  items: row.items as Teamspace["items"],
+  known: row.known as string[],
+  adminUserId: String(row.admin_user_id),
+  everyone: Boolean(row.everyone),
+  subjects: row.subjects as Teamspace["subjects"],
+  revision: Number(row.revision),
+});
+const READY: Teamspace = {
+  id: DEFAULT_TEAMSPACE,
+  name: "",
+  description: "",
+  icon: "",
+  items: null,
+  known: [],
+  adminUserId: null,
+  everyone: true,
+  subjects: [],
+  revision: 0,
+};
+
+/**
+ * Teamspaces of an organization. They only arrange the menu: whether a module opens is decided by
+ * the profile alone, in the menu as everywhere else.
+ */
+export function createTeamspaces(deps: TeamspaceDependencies) {
+  const read = async (tx: Transaction, ctx: OrgContext): Promise<Teamspace[]> => {
+    const spaces = rowsOf(
+      await tx.execute(sql`SELECT * FROM teamspaces WHERE organization_id = ${ctx.orgId}
+        ORDER BY position, id`),
+    ).map(project);
+    return spaces.some(({ id }) => id === DEFAULT_TEAMSPACE) ? spaces : [READY, ...spaces];
+  };
+  const inTurn = <T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): Promise<T> =>
+    withOrg(ctx, async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`teamspaces:${ctx.orgId}`}, 0))`,
+      );
+      return work(tx);
+    });
+  const assertManager = async (ctx: OrgContext) => {
+    if (!(await deps.isManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
+  };
+  /** The space, for somebody who may change it; it does not exist for anybody else. */
+  const editable = async (ctx: OrgContext, id: string): Promise<Teamspace> => {
+    const found = (await withOrg(ctx, (tx) => read(tx, ctx))).find((space) => space.id === id);
+    if (!found) throw missing();
+    if (found.adminUserId !== ctx.userId && !(await deps.isManager(ctx))) throw missing();
+    return found;
+  };
+
+  async function checked(ctx: OrgContext, raw: unknown, isDefault: boolean) {
+    const input = parse(teamspaceInputSchema, raw);
+    const problems: Record<string, (string | ErrorText)[]> = {};
+    if (!input.name && !isDefault)
+      problems.name = [errorText("teamspaceName", "Enter a name for the teamspace.")];
+    const links = linkIds(input.items);
+    const folders = input.items.filter((item) => item.kind === "folder");
+    if (new Set(links).size !== links.length)
+      problems.items = [errorText("teamspaceTwice", "A module can be in a teamspace only once.")];
+    else if (
+      folders.length > TEAMSPACE_LIMITS.folders ||
+      new Set(folders.map(({ id }) => id)).size !== folders.length
+    )
+      problems.items = [
+        errorText("teamspaceFolders", "A teamspace can have at most {max} folders.", {
+          max: TEAMSPACE_LIMITS.folders,
+        }),
+      ];
+    const choices = await audienceChoices(ctx);
+    if (!choices.user.some(({ id }) => id === input.adminUserId))
+      problems.adminUserId = [
+        errorText("teamspaceAdmin", "Choose a member as the administrator of the teamspace."),
+      ];
+    const everyone = isDefault || input.everyone;
+    const subjects = everyone ? [] : knownSubjects(choices, input.subjects);
+    if (!everyone && !subjects.length)
+      problems.subjects = [errorText("teamspacePeople", "Choose who can use the teamspace.")];
+    if (Object.keys(problems).length) throw new ValidationError(problems);
+    return { ...input, everyone, subjects };
+  }
+  const named = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      if (pgCode(error) !== "23505") throw error;
+      throw new ValidationError({
+        name: [errorText("teamspaceNameTaken", "Another teamspace already has this name.")],
+      });
+    }
+  };
+  const values = (input: TeamspaceInput, isDefault: boolean, known: readonly string[]) => ({
+    key: isDefault && !input.name ? DEFAULT_KEY : foldCase(input.name),
+    items: JSON.stringify(input.items),
+    known: JSON.stringify(isDefault ? [...new Set([...known, ...input.known])] : []),
+    subjects: JSON.stringify(input.subjects),
+  });
+  const insert = async (
+    tx: Transaction,
+    ctx: OrgContext,
+    input: TeamspaceInput,
+    isDefault: boolean,
+  ): Promise<Teamspace> => {
+    const { key, items, known, subjects } = values(input, isDefault, []);
+    const [row] = rowsOf(
+      await tx.execute(sql`INSERT INTO teamspaces (organization_id, is_default, name, name_key,
+          description, icon, items, known, admin_user_id, everyone, subjects, position,
+          created_by, updated_by)
+        VALUES (${ctx.orgId}, ${isDefault}, ${input.name}, ${key}, ${input.description},
+          ${input.icon}, ${items}::jsonb, ${known}::jsonb, ${input.adminUserId},
+          ${input.everyone}, ${subjects}::jsonb,
+          ${
+            isDefault
+              ? sql`0`
+              : sql`(SELECT coalesce(max(position), 0) + 1 FROM teamspaces
+            WHERE organization_id = ${ctx.orgId})`
+          }, ${ctx.userId}, ${ctx.userId})
+        RETURNING *`),
+    );
+    return project(row as Row);
+  };
+
+  return {
+    /** Every teamspace for a manager, else those the person administers. */
+    async list(ctx: OrgContext): Promise<{ spaces: Teamspace[]; isManager: boolean }> {
+      const [spaces, isManager] = await Promise.all([
+        withOrg(ctx, (tx) => read(tx, ctx)),
+        deps.isManager(ctx),
+      ]);
+      return {
+        spaces: isManager ? spaces : spaces.filter((space) => space.adminUserId === ctx.userId),
+        isManager,
+      };
+    },
+    get: editable,
+    async create(ctx: OrgContext, raw: unknown): Promise<Teamspace> {
+      await assertManager(ctx);
+      const input = await checked(ctx, raw, false);
+      return named(() =>
+        inTurn(ctx, async (tx) => {
+          if ((await read(tx, ctx)).length >= TEAMSPACE_LIMITS.teamspaces)
+            throw new ValidationError({
+              name: [
+                errorText("teamspaceLimit", "You can have at most {max} teamspaces.", {
+                  max: TEAMSPACE_LIMITS.teamspaces,
+                }),
+              ],
+            });
+          return insert(tx, ctx, input, false);
+        }),
+      );
+    },
+    /** `revision` is the one the person saw. */
+    async update(ctx: OrgContext, id: string, revision: number, raw: unknown): Promise<Teamspace> {
+      const before = await editable(ctx, id);
+      const isDefault = id === DEFAULT_TEAMSPACE;
+      const input = await checked(ctx, raw, isDefault);
+      return named(() =>
+        inTurn(ctx, async (tx) => {
+          const now = (await read(tx, ctx)).find((space) => space.id === id);
+          if (!now) throw missing();
+          // The rights were read before the lock: they may have moved to somebody else since.
+          if (now.revision !== revision || now.adminUserId !== before.adminUserId) throw stale();
+          if (!now.revision) return insert(tx, ctx, input, true);
+          const { key, items, known, subjects } = values(input, isDefault, now.known);
+          const [row] = rowsOf(
+            await tx.execute(sql`UPDATE teamspaces SET name = ${input.name}, name_key = ${key},
+                description = ${input.description}, icon = ${input.icon}, items = ${items}::jsonb,
+                known = ${known}::jsonb, admin_user_id = ${input.adminUserId},
+                everyone = ${input.everyone}, subjects = ${subjects}::jsonb,
+                revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
+              WHERE organization_id = ${ctx.orgId}
+                AND ${isDefault ? sql`is_default` : sql`id = ${id}`}
+              RETURNING *`),
+          );
+          return project(row as Row);
+        }),
+      );
+    },
+    /** Its modules and web tabs stay; the people in it see their other teamspaces. */
+    async remove(ctx: OrgContext, id: string): Promise<Teamspace> {
+      if (!isUuid(id)) throw missing();
+      const space = await editable(ctx, id);
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`DELETE FROM teamspaces
+          WHERE organization_id = ${ctx.orgId} AND id = ${id} AND NOT is_default`),
+      );
+      return space;
+    },
+    /** The order of the switcher, for everybody. The ready-made teamspace stays first. */
+    async reorder(ctx: OrgContext, ids: readonly string[]): Promise<void> {
+      await assertManager(ctx);
+      await inTurn(ctx, async (tx) => {
+        const own = (await read(tx, ctx)).map(({ id }) => id).filter(isUuid);
+        if (own.length !== ids.length || !own.every((id) => ids.includes(id))) throw stale();
+        for (const [index, id] of ids.entries())
+          await tx.execute(sql`UPDATE teamspaces SET position = ${index + 1}
+            WHERE organization_id = ${ctx.orgId} AND id = ${id}`);
+      });
+    },
+
+    /** The teamspaces the signed-in person can open, and the one that is open. */
+    async mine(ctx: OrgContext): Promise<MyTeamspaces> {
+      const [spaces, [row]] = await withOrg(ctx, async (tx) => [
+        await read(tx, ctx),
+        rowsOf(
+          await tx.execute(sql`SELECT current FROM teamspace_users
+            WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}`),
+        ),
+      ]);
+      const [snapshot, isManager] = await Promise.all([
+        getAccessSnapshot(ctx),
+        deps.isManager(ctx),
+      ]);
+      const open = spaces.filter(
+        (space) => space.everyone || isInAudience(snapshot, space.subjects),
+      );
+      return {
+        spaces: open.map(({ id, name, icon, items, known, adminUserId }) => ({
+          id,
+          name,
+          icon,
+          items,
+          known,
+          canEdit: isManager || adminUserId === ctx.userId,
+        })),
+        current: open.some(({ id }) => id === row?.current)
+          ? String(row?.current)
+          : DEFAULT_TEAMSPACE,
+      };
+    },
+    async choose(ctx: OrgContext, id: string): Promise<void> {
+      const { spaces } = await this.mine(ctx);
+      if (!spaces.some((space) => space.id === id)) throw missing();
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`INSERT INTO teamspace_users (organization_id, user_id, current)
+          VALUES (${ctx.orgId}, ${ctx.userId}, ${id})
+          ON CONFLICT (organization_id, user_id) DO UPDATE SET current = excluded.current`),
+      );
+    },
+  };
+}
+export type Teamspaces = ReturnType<typeof createTeamspaces>;

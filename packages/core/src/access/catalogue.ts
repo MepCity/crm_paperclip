@@ -204,6 +204,7 @@ export const profilePermissionsSchema = z.object({
     manageJourneys: z.boolean().default(false),
     manageIntegrations: z.boolean().default(false),
     managePortals: z.boolean().default(false),
+    manageTeamspace: z.boolean().default(false),
     viewAllRecords: moduleList,
     modifyAllRecords: moduleList,
   }),
@@ -256,6 +257,7 @@ export function administratorPermissions(opts?: {
           manageJourneys: true,
           manageIntegrations: true,
           managePortals: true,
+          manageTeamspace: true,
           viewAllRecords: all(),
           modifyAllRecords: all(),
         };
@@ -374,6 +376,7 @@ export function standardPermissions(opts?: {
           manageJourneys: false,
           manageIntegrations: false,
           managePortals: false,
+          manageTeamspace: false,
           viewAllRecords: [],
           modifyAllRecords: [],
         };
