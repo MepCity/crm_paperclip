@@ -13,7 +13,7 @@ import { useCreateRecord, useUpdateRecord, useUserNames, useUsers } from "@/lib/
 import { useFormat } from "@/lib/format-context";
 import { ActionDialog } from "../appointments/action-dialog";
 import type { PlanTask } from "./plan-model";
-import { useFields, type useProjectRights, useRefreshProject } from "./use-plan";
+import { useCheck, useFields, type useProjectRights, useRefreshProject } from "./use-plan";
 
 const linked = (value: FieldValue | undefined) =>
   value && typeof value === "object" && "id" in value ? String(value.id) : null;
@@ -39,6 +39,7 @@ export function TimeDialog({
   const names = useUserNames();
   const users = useUsers().data ?? [];
   const fields = useFields(TIME_LOGS);
+  const check = useCheck(fields);
   const create = useCreateRecord(TIME_LOGS);
   const update = useUpdateRecord(TIME_LOGS);
   const refresh = useRefreshProject(project.id);
@@ -63,6 +64,7 @@ export function TimeDialog({
       submitLabel={t("common.actions.save")}
       fields={["Task", "Member", "Log_Date", "Minutes", "Note"]}
       onSubmit={async () => {
+        check(["Log_Date", "Note"], { Log_Date: day, Note: note });
         const input = {
           Member: member,
           Log_Date: day,

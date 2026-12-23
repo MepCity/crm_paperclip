@@ -25,7 +25,7 @@ import {
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { ActionDialog } from "../appointments/action-dialog";
-import { useChangeFailed, useFields } from "./use-plan";
+import { useChangeFailed, useCheck, useFields } from "./use-plan";
 
 const rowsIn = (template: RecordData, field: "Milestones" | "Tasks") =>
   (template.fields[field] ?? []) as unknown as readonly TemplateTask[];
@@ -59,6 +59,7 @@ export function CreateProjectDialog({
   const queryClient = useQueryClient();
   const service = useClientRecordService();
   const fields = useFields(PROJECTS);
+  const check = useCheck(fields);
   const create = useCreateRecord(PROJECTS);
   const remove = useDeleteRecords(PROJECT_TEMPLATES);
   const mayPlan = useModulePermission("Tasks", "create");
@@ -93,6 +94,7 @@ export function CreateProjectDialog({
       fields={["Project_Name", "Start_Date"]}
       disabled={asking}
       onSubmit={async () => {
+        check(["Project_Name", "Start_Date"], values);
         const all = { ...initial, ...values };
         let id: string;
         if (template) {
@@ -189,6 +191,7 @@ export function SaveAsTemplateDialog({
   const queryClient = useQueryClient();
   const service = useClientRecordService();
   const fields = useFields(PROJECT_TEMPLATES);
+  const check = useCheck(fields);
   const [values, setValues] = useState<Record<string, FieldValue>>({
     Template_Name: project.fields.Project_Name ?? null,
     Description: null,
@@ -199,6 +202,7 @@ export function SaveAsTemplateDialog({
       submitLabel={t("common.actions.save")}
       fields={["Template_Name", "Description"]}
       onSubmit={async () => {
+        check(["Template_Name", "Description"], values);
         if (!service.saveProjectAsTemplate) throw new Error("Templates need the server.");
         await service.saveProjectAsTemplate(project.id, {
           name: String(values.Template_Name ?? ""),

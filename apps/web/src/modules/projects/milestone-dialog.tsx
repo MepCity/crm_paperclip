@@ -7,7 +7,7 @@ import { FieldInput } from "@/components/records/form/field-input";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useCreateRecord, useUpdateRecord } from "@/lib/api/client/hooks";
 import { ActionDialog } from "../appointments/action-dialog";
-import { useFields, useRefreshProject } from "./use-plan";
+import { useCheck, useFields, useRefreshProject } from "./use-plan";
 
 const FIELDS = ["Milestone_Name", "Due_Date"] as const;
 
@@ -25,6 +25,7 @@ export function MilestoneDialog({
 }) {
   const t = useUiTranslations();
   const fields = useFields(MILESTONES);
+  const check = useCheck(fields);
   const create = useCreateRecord(MILESTONES);
   const update = useUpdateRecord(MILESTONES);
   const refresh = useRefreshProject(projectId);
@@ -37,6 +38,7 @@ export function MilestoneDialog({
       submitLabel={t("common.actions.save")}
       fields={FIELDS}
       onSubmit={async () => {
+        check(FIELDS, values);
         if (milestone) await update.mutateAsync({ id: milestone.id, input: values });
         else
           await create.mutateAsync({

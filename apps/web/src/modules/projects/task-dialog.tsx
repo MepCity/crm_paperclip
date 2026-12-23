@@ -18,7 +18,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useCreateRecord, useUpdateRecord, useUsers } from "@/lib/api/client/hooks";
 import { ActionDialog } from "../appointments/action-dialog";
 import type { PlanTask } from "./plan-model";
-import { useFields, useRefreshProject } from "./use-plan";
+import { useCheck, useFields, useRefreshProject } from "./use-plan";
 
 const PLAIN = ["Subject", "Owner", "Status", "Priority", TASK_START, "Due_Date"] as const;
 
@@ -47,6 +47,7 @@ export function TaskDialog({
     name,
     email: email ?? "",
   }));
+  const check = useCheck(fields);
   const create = useCreateRecord("Tasks");
   const update = useUpdateRecord("Tasks");
   const refresh = useRefreshProject(project.id);
@@ -67,6 +68,7 @@ export function TaskDialog({
     setValues((current) => ({ ...current, [name]: value }));
 
   const save = async () => {
+    check([...PLAIN, "Description"], values);
     const chosen = values[TASK_MILESTONE];
     const input: RecordInput = {
       ...values,

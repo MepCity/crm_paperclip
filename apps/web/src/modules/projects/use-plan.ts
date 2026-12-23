@@ -1,9 +1,12 @@
 "use client";
 
-import type { Criteria, RecordData } from "@crm/core/records";
+import { ValidationError } from "@crm/core/errors";
+import type { Criteria, FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 import { MILESTONES, PROJECTS, TIME_LOGS } from "@crm/core/records/projects";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { validateRecordForm } from "@/components/records/form/form-validation";
+import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -96,6 +99,23 @@ export function useFields(module: string) {
       ),
     [query.data, display],
   );
+}
+
+/** Refuses what no field would take before it is sent, in the words of the record forms. */
+export function useCheck(fields: ReadonlyMap<string, FieldDefinition>) {
+  const texts = useValidationTexts();
+  return (names: readonly string[], values: Readonly<Record<string, FieldValue>>) => {
+    const errors = validateRecordForm(
+      names.flatMap((name) => fields.get(name) ?? []),
+      { ...values },
+      (field) => field.label,
+      texts,
+    );
+    if (Object.keys(errors).length)
+      throw new ValidationError(
+        Object.fromEntries(Object.entries(errors).map(([name, text]) => [name, [text]])),
+      );
+  };
 }
 
 /** Says why a change outside a window was refused. */

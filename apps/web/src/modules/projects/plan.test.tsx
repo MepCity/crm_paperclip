@@ -107,7 +107,7 @@ test("a new task gets its place in the plan; a refusal stays in the window", asy
   await user.click(await screen.findByRole("button", { name: "New task in Permit" }));
   await user.click(screen.getByRole("button", { name: "Save" }));
   const dialog = within(screen.getByRole("dialog"));
-  expect((await dialog.findAllByText(/required|Enter/i)).length).toBeGreaterThan(0);
+  expect((await dialog.findAllByText(/cannot be empty/)).length).toBeGreaterThan(0);
   await user.type(dialog.getByRole("textbox", { name: /Subject/ }), "Sign");
   await user.click(dialog.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -196,7 +196,7 @@ test("a plan is kept as a template and becomes the next project", async () => {
   await user.click(await screen.findByRole("option", { name: "Bridge plan" }));
   expect(screen.getByText("1 milestone, 2 tasks, 12 days")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Save" }));
-  expect(await screen.findByText(/required/)).toBeTruthy();
+  expect(await screen.findByText(/cannot be empty/)).toBeTruthy();
   expect(closed).not.toHaveBeenCalled();
   await user.type(await screen.findByRole("textbox", { name: /Start Date/ }), "2027-03-01");
   await user.tab();
