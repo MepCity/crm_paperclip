@@ -9,9 +9,14 @@ import { requireOrgContext } from "@/lib/session";
 import { reportSchedules } from "@/server/reports/schedules";
 import { listReportItems } from "./reports";
 
-const MANAGE = { feature: "reports", action: "manage" } as const;
+const SCHEDULE = {
+  allOf: [
+    { feature: "reports", action: "manage" },
+    { feature: "reports", action: "schedule" },
+  ],
+} as const;
 
-/** Only someone who may manage reports and can open this saved report touches its schedule. */
+/** Only someone who may schedule reports and manages this saved report touches its schedule. */
 async function guarded<T>(
   ctx: OrgContext,
   reportId: string,
@@ -33,7 +38,7 @@ async function guarded<T>(
 
 export async function getReportSchedule(orgSlug: string, reportId: string) {
   const ctx = await requireOrgContext(orgSlug);
-  return guarded(ctx, reportId, requireActionPermission(ctx, MANAGE), () =>
+  return guarded(ctx, reportId, requireActionPermission(ctx, SCHEDULE), () =>
     reportSchedules.get(ctx, reportId),
   );
 }
@@ -44,14 +49,14 @@ export async function saveReportSchedule(
   input: ReportScheduleInput,
 ): Promise<DefinitionResult<ReportSchedule | null>> {
   const ctx = await requireOrgContext(orgSlug);
-  return guarded(ctx, reportId, requireActionPermission(ctx, MANAGE), () =>
+  return guarded(ctx, reportId, requireActionPermission(ctx, SCHEDULE), () =>
     reportSchedules.save(ctx, reportId, input),
   );
 }
 
 export async function removeReportSchedule(orgSlug: string, reportId: string) {
   const ctx = await requireOrgContext(orgSlug);
-  return guarded(ctx, reportId, requireActionPermission(ctx, MANAGE), async () => {
+  return guarded(ctx, reportId, requireActionPermission(ctx, SCHEDULE), async () => {
     await reportSchedules.remove(ctx, reportId);
     return null;
   });

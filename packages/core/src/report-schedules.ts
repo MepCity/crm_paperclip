@@ -3,6 +3,7 @@ import { ValidationError } from "./errors";
 import { addDays, zonedDateTime, zonedDateTimeToInstant } from "./format";
 import { type Job, type JobDefinition, type JobHandler, type JobQueue, jobKey } from "./jobs";
 import { getOrganizationTimeZone, type OrgContext, systemOrgContext, withOrg } from "./tenancy";
+import type { Transaction } from "./tenancy/types";
 
 /**
  * Scheduled reports (A5-20). A schedule is stored per saved report and runs on the job queue of
@@ -150,6 +151,39 @@ const enqueueRun = (queue: JobQueue, orgId: string, reportId: string, at: Date) 
 export interface ReportScheduleDeps {
   jobQueue: JobQueue;
   now?: () => Date;
+  /** Whether the report still exists. While it is in the bin its runs are left out. */
+  isReportOpen?: (ctx: OrgContext, reportId: string) => Promise<boolean>;
+}
+
+/** Notes what a due run did (unless the report is in the bin) and queues the one after it. */
+async function finishRun(
+  tx: Transaction,
+  deps: ReportScheduleDeps,
+  orgId: string,
+  reportId: string,
+  due: Date,
+  result: Pick<ReportRun, "outcome" | "reason"> | null,
+): Promise<void> {
+  const { rows } = await tx.execute(sql`
+    SELECT * FROM report_schedules
+    WHERE organization_id = ${orgId} AND report_id = ${reportId} FOR UPDATE`);
+  const row = rows[0] as Row | undefined;
+  if (!row?.active || iso(row.next_run_at) !== due.toISOString()) return;
+  if (result)
+    await tx.execute(sql`
+      INSERT INTO report_schedule_runs (organization_id, report_id, due_at, outcome, reason)
+      VALUES (${orgId}, ${reportId}, ${due.toISOString()}, ${result.outcome}, ${result.reason})
+      ON CONFLICT DO NOTHING`);
+  const clock = deps.now?.() ?? new Date();
+  const next = nextRunAfter(
+    project(row, []),
+    clock > due ? clock : due,
+    await getOrganizationTimeZone(orgId),
+  );
+  await tx.execute(sql`
+    UPDATE report_schedules SET next_run_at = ${next.toISOString()}
+    WHERE organization_id = ${orgId} AND report_id = ${reportId}`);
+  await enqueueRun(deps.jobQueue, orgId, reportId, next);
 }
 
 export function createReportScheduleStore(deps: ReportScheduleDeps) {
@@ -203,21 +237,31 @@ export function createReportScheduleStore(deps: ReportScheduleDeps) {
           DELETE FROM report_schedules WHERE organization_id = ${ctx.orgId} AND report_id = ${reportId}`),
       );
     },
-    /** Queues the next run of every active schedule again; enqueueing is idempotent. */
+    /**
+     * Queues the next run of every active schedule again; enqueueing is idempotent. A run still
+     * ahead moves when the organization's time zone changed since it was planned.
+     */
     async recover(orgId: string) {
       const ctx = systemOrgContext(orgId);
       const { rows } = await withOrg(ctx, (tx) =>
         tx.execute(sql`
-          SELECT report_id, next_run_at FROM report_schedules
+          SELECT * FROM report_schedules
           WHERE organization_id = ${orgId} AND active AND next_run_at IS NOT NULL`),
       );
-      for (const row of rows as Row[])
-        await enqueueRun(
-          deps.jobQueue,
-          orgId,
-          String(row.report_id),
-          new Date(row.next_run_at as string),
-        );
+      if (rows.length === 0) return;
+      const timeZone = await getOrganizationTimeZone(orgId);
+      for (const row of rows as Row[]) {
+        const planned = new Date(row.next_run_at as string);
+        const reportId = String(row.report_id);
+        const right = planned > now() ? nextRunAfter(project(row, []), now(), timeZone) : planned;
+        if (right.getTime() !== planned.getTime())
+          await withOrg(ctx, (tx) =>
+            tx.execute(sql`
+              UPDATE report_schedules SET next_run_at = ${right.toISOString()}
+              WHERE organization_id = ${orgId} AND report_id = ${reportId} AND next_run_at = ${planned.toISOString()}`),
+          );
+        await enqueueRun(deps.jobQueue, orgId, reportId, right);
+      }
     },
   };
 }
@@ -237,35 +281,28 @@ export function createReportScheduleHandler(deps: ReportScheduleDeps): JobHandle
       const { reportRef, dueRef } = context.job.payload;
       if (!reportRef || !dueRef) return;
       const due = new Date(Number(dueRef) * 1000);
-      const timeZone = await getOrganizationTimeZone(orgId);
-      await withOrg(systemOrgContext(orgId), async (tx) => {
-        const { rows } = await tx.execute(sql`
-          SELECT * FROM report_schedules
-          WHERE organization_id = ${orgId} AND report_id = ${reportRef} FOR UPDATE`);
-        const row = rows[0] as Row | undefined;
-        if (!row?.active || iso(row.next_run_at) !== due.toISOString()) return;
-        await tx.execute(sql`
-          INSERT INTO report_schedule_runs (organization_id, report_id, due_at, outcome, reason)
-          VALUES (${orgId}, ${reportRef}, ${due.toISOString()}, 'not_sent', 'no_mail_account')
-          ON CONFLICT DO NOTHING`);
-        const schedule = project(row, []);
-        const clock = deps.now?.() ?? new Date();
-        const next = nextRunAfter(schedule, clock > due ? clock : due, timeZone);
-        await tx.execute(sql`
-          UPDATE report_schedules SET next_run_at = ${next.toISOString()}
-          WHERE organization_id = ${orgId} AND report_id = ${reportRef}`);
-        await enqueueRun(deps.jobQueue, orgId, reportRef, next);
-      });
+      const ctx = systemOrgContext(orgId);
+      const open = (await deps.isReportOpen?.(ctx, reportRef)) ?? true;
+      await withOrg(ctx, (tx) =>
+        finishRun(
+          tx,
+          deps,
+          orgId,
+          reportRef,
+          due,
+          open ? { outcome: "not_sent", reason: "no_mail_account" } : null,
+        ),
+      );
     },
     async onFailed(job: Job) {
       const { reportRef, dueRef } = job.payload;
       if (!reportRef || !dueRef) return;
+      // The next run is planned here too: otherwise one failure would end the schedule for good.
       await withOrg(systemOrgContext(job.organizationId), (tx) =>
-        tx.execute(sql`
-          INSERT INTO report_schedule_runs (organization_id, report_id, due_at, outcome, reason)
-          VALUES (${job.organizationId}, ${reportRef}, ${new Date(Number(dueRef) * 1000).toISOString()},
-            'failed', ${job.lastErrorCode ?? "internal"})
-          ON CONFLICT DO NOTHING`),
+        finishRun(tx, deps, job.organizationId, reportRef, new Date(Number(dueRef) * 1000), {
+          outcome: "failed",
+          reason: job.lastErrorCode ?? "internal",
+        }),
       );
     },
   };
