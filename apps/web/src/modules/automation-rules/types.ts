@@ -1,6 +1,7 @@
 import type {
   AutomationModule,
   AutomationRun,
+  RuleAction,
   StoredAssignmentRule,
   StoredWorkflowRule,
 } from "@crm/core/automation/model";
@@ -24,8 +25,12 @@ export interface EditorChoices {
   emailTemplates: readonly Named[];
   /** Task fields whose choices a new task can take. */
   taskFields: readonly FieldDefinition[];
+  /** Actions of the module that are kept by themselves. */
+  savedActions?: readonly (Named & { kind: RuleAction["kind"] })[];
   /** Functions written for workflow rules; only administrators, who may choose them, get any. */
   functions?: readonly Pick<StoredFunction, "id" | "name" | "arguments">[];
+  /** Published circuits, for administrators as well. */
+  circuits?: readonly Named[];
 }
 
 /** Failed calls name the problem; `fields` maps a place in the rule to error codes. */

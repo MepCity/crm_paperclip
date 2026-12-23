@@ -1,4 +1,4 @@
-import type { RuleAction } from "../automation/model";
+import type { ActionItem } from "../automation/model";
 import type { RecordData } from "./contract";
 
 /** A user write on one record. */
@@ -19,7 +19,7 @@ export interface RecordWriteEvent {
     blueprintId: string;
     blueprintName: string;
     name: string;
-    actions: readonly RuleAction[];
+    actions: readonly ActionItem[];
   };
   /** An import with source times or a quote's invoice: only `complete` observers hear of it. */
   quiet?: true;

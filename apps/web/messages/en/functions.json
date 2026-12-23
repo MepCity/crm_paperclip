@@ -32,8 +32,8 @@
     "signals": "Signals"
   },
   "categoryHint": {
-    "standalone": "Runs only from the editor.",
-    "automation": "Runs as an action of workflow rules.",
+    "standalone": "Runs from the editor and from circuits.",
+    "automation": "Runs as an action of workflow rules and from circuits.",
     "schedule": "Runs at the times of a schedule.",
     "button": "Runs when somebody presses a custom button."
   },
@@ -126,7 +126,8 @@
     "never_ended": "It waited for something that never happens.",
     "no_access": "The person it runs for is no longer an administrator. Nothing was run.",
     "interrupted": "The server stopped during the run. What was changed before stays changed; the run is not repeated.",
-    "engine_error": "The function could not be started."
+    "engine_error": "The function could not be started.",
+    "cancelled": "It never ran because the circuit that started it was stopped."
   },
   "line": "Line {line}",
   "took": "{ms} ms of computing",
@@ -145,7 +146,8 @@
     "test": "Editor",
     "schedule": "Schedule",
     "automation": "Workflow rule",
-    "button": "Button"
+    "button": "Button",
+    "circuit": "Circuit"
   },
   "runDetails": "Run details",
   "startValues": "Start values",
@@ -162,7 +164,7 @@
   "restoreTitle": "Restore version {version}?",
   "restoreText": "Its code and arguments become the newest version. The versions in between are kept. Changes that are not saved are lost.",
   "uses": "Used by",
-  "usesNone": "No schedule or workflow rule uses it.",
+  "usesNone": "No schedule, workflow rule, saved action or circuit uses it.",
   "usesHint": "The category cannot be changed while something uses the function.",
   "failuresEmpty": "No run has failed.",
   "failuresIntro": "The newest failed runs of all functions.",

@@ -3,7 +3,7 @@ import { BlueprintRunner, BlueprintSetup } from "@crm/core/blueprints";
 import { enabledKiosks } from "@crm/core/kiosks";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import { getAutomationRules } from "./automation";
+import { getActionLibrary, getAutomationRules } from "./automation";
 import { getCustomizationCoordinator } from "./customization";
 import { getKioskRunner } from "./kiosks";
 import { getRecordService } from "./records";
@@ -19,6 +19,7 @@ export const getBlueprintSetup = (): BlueprintSetup =>
       (await getAutomationRules().listAssignments(ctx))
         .filter((rule) => rule.module === module)
         .map(({ id }) => id),
+    savedActions: (ctx, module) => getActionLibrary().choices(ctx, module),
     kiosks: enabledKiosks,
   }));
 

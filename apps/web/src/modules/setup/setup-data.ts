@@ -169,7 +169,7 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "workflow-rules",
         href: (slug) => `/crm/${slug}/settings/workflow-rules`,
       },
-      { id: "actions", disabled: true },
+      { id: "actions", href: (slug) => `/crm/${slug}/settings/actions` },
       { id: "schedules", href: (slug) => `/crm/${slug}/settings/schedules` },
       {
         id: "assignment-rules",
@@ -199,7 +199,11 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "review-processes",
         href: (slug) => `/crm/${slug}/settings/review-processes`,
       },
-      { id: "connected-workflow", disabled: true, badge: "sparkles" },
+      {
+        id: "connected-workflow",
+        href: (slug) => `/crm/${slug}/settings/connected-workflow`,
+        badge: "sparkles",
+      },
     ],
   },
   {
@@ -266,7 +270,7 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "apis-sdks", href: (slug) => `/crm/${slug}/settings/api` },
       { id: "connections", href: (slug) => `/crm/${slug}/settings/connections` },
       { id: "variables", href: (slug) => `/crm/${slug}/settings/crmvariables` },
-      { id: "circuits", disabled: true },
+      { id: "circuits", href: (slug) => `/crm/${slug}/settings/circuits` },
       { id: "functions", href: (slug) => `/crm/${slug}/settings/functions` },
       { id: "widgets", disabled: true },
       { id: "data-model", disabled: true },

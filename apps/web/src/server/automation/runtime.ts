@@ -13,12 +13,14 @@ import {
   sweepAudienceCustomViews,
   sweepDueEnrollments,
 } from "@crm/core/cadences";
+import { createCircuitHandlers } from "@crm/core/circuits";
 import { createFunctionHandlers } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createInMemoryMailRepository } from "@crm/core/mail/repository";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { getAutomation } from "@/lib/automation";
+import { getCircuits } from "@/lib/circuits";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
 import { journeyDeps } from "@/lib/journeys";
 import { scoringRules } from "@/lib/scoring-rules";
@@ -69,6 +71,7 @@ export const jobHandlers = (): JobHandler[] => [
   createReportScheduleHandler({ jobQueue, isReportOpen }),
   backups.handler(),
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
+  ...createCircuitHandlers(getCircuits().engine),
 ];
 
 /**
@@ -87,6 +90,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   await reportSchedules.recover(orgId);
   await getFunctions().recover(orgId);
   await getFunctionSchedules().recover(orgId);
+  await getCircuits().engine.recover(orgId);
   // Not awaited: many records take a while, and the other organizations wait for this pass.
   void scoringRules(ctx)
     .resume()

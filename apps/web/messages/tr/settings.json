@@ -938,6 +938,8 @@
       "attachments": "{count} ek",
       "views": "{count} özel görünüm",
       "workflowRules": "{count} iş akışı kuralı",
+      "savedActions": "{count} kayıtlı eylem",
+      "connectedWorkflows": "{count} bağlı iş akışı",
       "assignmentRules": "{count} atama kuralı",
       "blueprints": "{count} şema",
       "approvalProcesses": "{count} onay ve inceleme süreci",

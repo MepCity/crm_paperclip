@@ -89,6 +89,7 @@ export function assertPublishable(
     transition.after.forEach((action, position) => {
       // Nobody is named there with whose rights a function would run.
       if (action.kind === "function") add(`${at}.after.${position}`, "function");
+      if (action.kind === "circuit") add(`${at}.after.${position}`, "circuit");
       add(`${at}.after.${position}`, actionProblem(action, fields));
     });
   });

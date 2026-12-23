@@ -1,5 +1,6 @@
 export type { FunctionStarter } from "./actions";
 export { type AssignmentPick, pickOwner } from "./assignment";
+export { ConnectedWorkflows, type ListedConnected } from "./connected/service";
 export { organizationWorkDays, organizationZone, thresholdCalendar } from "./database";
 export {
   AutomationEngine,
@@ -11,6 +12,13 @@ export {
   MAX_RUNS_PER_CHANGE,
   rulesOnlyOrigin,
 } from "./engine";
+export {
+  type ActionFailure,
+  ActionLibrary,
+  type ListedAction,
+  type OtherUses,
+  USAGE_DAYS,
+} from "./library";
 export * from "./model";
 export * from "./pattern";
 export type { RuleRecords, RuleRecordsFactory } from "./records";

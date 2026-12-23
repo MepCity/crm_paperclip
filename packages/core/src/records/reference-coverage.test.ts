@@ -278,6 +278,7 @@ describe("rule actions", () => {
     expect(actionSchema.options.map((option) => option.shape.kind.value).sort()).toEqual([
       "add_tags",
       "assign_owner",
+      "circuit", // writes through its functions only, with the rights of whoever published it
       "create_task", // links the task to the record that triggered the rule, nothing else
       "email",
       "field_update", // plain values only, see below

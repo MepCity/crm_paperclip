@@ -264,6 +264,8 @@ describe("made modules in the database", () => {
     expect(await service(ctx).deletion(name)).toMatchObject({
       records: 1,
       workflowRules: 1,
+      savedActions: 0,
+      connectedWorkflows: 0,
       wizards: 1,
       reports: 1,
       dashboardComponents: 1,

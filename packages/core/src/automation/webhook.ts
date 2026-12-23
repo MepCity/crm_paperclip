@@ -46,7 +46,7 @@ export function isInternalAddress(address: string): boolean {
 }
 
 export interface WebhookRequest {
-  method: "POST" | "PUT" | "GET";
+  method: "POST" | "PUT" | "GET" | "DELETE";
   url: string;
   payload: Readonly<Record<string, unknown>>;
 }
@@ -72,8 +72,9 @@ export const sendWebhook: WebhookSender = async ({ method, url, payload }) => {
   const [first] = addresses;
   if (!first || addresses.some(({ address }) => isInternalAddress(address)))
     throw new BlockedAddressError("The address belongs to an internal network.");
-  const body = method === "GET" ? undefined : JSON.stringify(payload);
-  if (method === "GET")
+  const inAddress = method === "GET" || method === "DELETE";
+  const body = inAddress ? undefined : JSON.stringify(payload);
+  if (inAddress)
     for (const [name, value] of Object.entries(payload))
       target.searchParams.set(name, typeof value === "string" ? value : JSON.stringify(value));
   const send = target.protocol === "https:" ? httpsRequest : httpRequest;

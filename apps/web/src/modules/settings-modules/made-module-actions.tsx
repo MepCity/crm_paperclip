@@ -24,6 +24,8 @@ const CONTENTS = [
   "attachments",
   "views",
   "workflowRules",
+  "savedActions",
+  "connectedWorkflows",
   "assignmentRules",
   "blueprints",
   "approvalProcesses",

@@ -5,6 +5,7 @@ import type {
   RunReason,
   RunStatus,
   RunTrigger,
+  StoredAction,
   StoredAssignmentRule,
   StoredWorkflowRule,
 } from "./model";
@@ -37,6 +38,14 @@ export const assignmentRow = (row: Row): StoredAssignmentRule => ({
   active: row.active === true,
   entries: row.entries as StoredAssignmentRule["entries"],
   defaultOwnerId: row.default_owner ? String(row.default_owner) : null,
+});
+
+export const actionRow = (row: Row): StoredAction => ({
+  ...stored(row),
+  module: row.module as StoredAction["module"],
+  name: String(row.name),
+  description: String(row.description),
+  action: row.config as StoredAction["action"],
 });
 
 /** A run with what only the engine needs. */
