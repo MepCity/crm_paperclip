@@ -110,6 +110,11 @@ export function DealsStageOverview({
   }
 
   const currencyPrefix = currencySymbol(orgFormat, record.fields);
+  // The reasons follow the stage the deal is about to have.
+  const reasons = useMemo(() => {
+    const fields = { ...record.fields, ...(pendingStage ? { Stage: pendingStage } : {}) };
+    return reasonForLossPicklist(moduleForDeal(everyStage, { ...record, fields }));
+  }, [everyStage, pendingStage, record]);
 
   return (
     <div className="mx-3 mb-3 flex flex-col gap-2" data-deals-stage-overview>
@@ -135,7 +140,7 @@ export function DealsStageOverview({
         }}
         stages={stages}
         initialValues={dialogInitial}
-        reasonForLossOptions={reasonForLossPicklist(module)}
+        reasonForLossOptions={reasons}
         showReasonForLoss={showReasonForLoss && stageOptionKind(module, pendingStage) === "lost"}
         onSubmit={submitDialog}
         isPending={isSaving}

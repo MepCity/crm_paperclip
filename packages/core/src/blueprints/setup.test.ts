@@ -263,7 +263,7 @@ describe("stages of deals", () => {
     const { blueprint } = await publish({ name: "Renewal process", pipeline: "Renewals" });
     await deal();
     expect(await inside(blueprint.id)).toBe(0);
-    await deal({ Pipeline: "Renewals" });
+    const { id } = await deal({ Pipeline: "Renewals" });
     expect(await inside(blueprint.id)).toBe(1);
     await expect(
       add("Renewals", ["Qualification", "Needs Analysis"], { id: renewals?.id }),
@@ -274,11 +274,7 @@ describe("stages of deals", () => {
       stages: { Qualification: "Qualification" },
     });
     await expect(setup.get(ctx, blueprint.id)).rejects.toMatchObject({ code: "not_found" });
-    const { records } = await testRecords(ctx).list("Deals", {
-      viewId: "all-deals",
-      page: 1,
-      perPage: 10,
-    });
-    expect(records.map(({ fields }) => fields.Pipeline)).toEqual(["Standard", "Standard"]);
+    const moved = await testRecords(ctx).get("Deals", id);
+    expect(moved.fields).toMatchObject({ Pipeline: "Standard", Stage: "Qualification" });
   });
 });
