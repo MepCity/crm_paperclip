@@ -84,7 +84,10 @@ export const setupCategories: readonly SetupCategory[] = [
       },
       { id: "mail-addon-users", disabled: true },
       { id: "compliance-settings", disabled: true },
-      { id: "territory-management", disabled: true },
+      {
+        id: "territory-management",
+        href: (slug) => `/crm/${slug}/settings/territories`,
+      },
       { id: "trusted-domain", disabled: true },
       { id: "support-access", disabled: true },
       { id: "sso-saml", disabled: true },

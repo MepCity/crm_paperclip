@@ -43,6 +43,7 @@ const PAGES = [
   "settings/groups",
   "settings/data-sharing",
   "settings/field-permissions",
+  "settings/territories",
   "settings/personal-settings",
   "settings/company-details",
   "settings/webforms",

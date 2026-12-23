@@ -34,6 +34,7 @@ import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
 import teamspacesEn from "../../messages/en/teamspaces.json" with { type: "json" };
+import territoriesEn from "../../messages/en/territories.json" with { type: "json" };
 import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
 import webTabsEn from "../../messages/en/webTabs.json" with { type: "json" };
 import wizardsEn from "../../messages/en/wizards.json" with { type: "json" };
@@ -73,6 +74,7 @@ import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
 import teamspacesTr from "../../messages/tr/teamspaces.json" with { type: "json" };
+import territoriesTr from "../../messages/tr/territories.json" with { type: "json" };
 import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
 import webTabsTr from "../../messages/tr/webTabs.json" with { type: "json" };
 import wizardsTr from "../../messages/tr/wizards.json" with { type: "json" };
@@ -117,6 +119,7 @@ export const english = {
   audience: audienceEn,
   homePages: homePagesEn,
   segmentation: segmentationEn,
+  territories: territoriesEn,
   teamspaces: teamspacesEn,
   webTabs: webTabsEn,
 };
@@ -158,6 +161,7 @@ export const turkish = {
   audience: audienceTr,
   homePages: homePagesTr,
   segmentation: segmentationTr,
+  territories: territoriesTr,
   teamspaces: teamspacesTr,
   webTabs: webTabsTr,
 };

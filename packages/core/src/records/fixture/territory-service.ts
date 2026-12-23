@@ -144,6 +144,11 @@ export class TerritoryService {
     };
   }
 
+  /** What a rule of this module can ask about. */
+  async ruleFields(module: string): Promise<readonly FieldDefinition[]> {
+    return this.fields(await this.managed(), module).filter(isScorable);
+  }
+
   /** Names for lists and filters, while territories are on. Everybody of the organization reads them. */
   async names(): Promise<{ id: string; name: string; parentId: string | null }[]> {
     const store = await this.open();
