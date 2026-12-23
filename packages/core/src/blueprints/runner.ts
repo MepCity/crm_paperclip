@@ -135,6 +135,8 @@ export interface BlueprintJob {
   owner: string | null;
   blueprintId: string;
   blueprint: string;
+  /** The field whose value is the state. */
+  field: string;
   state: { value: string; label: string };
   since: string;
   transitions: { id: string; name: string; color: TransitionColor }[];
@@ -520,6 +522,7 @@ export class BlueprintRunner {
         owner,
         blueprintId: blueprint.id,
         blueprint: blueprint.name,
+        field: blueprint.field,
         state: {
           value: state,
           label: this.labels(fields.get(blueprint.field)).get(state) ?? state,

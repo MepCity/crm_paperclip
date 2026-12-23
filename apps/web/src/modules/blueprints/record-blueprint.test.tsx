@@ -197,6 +197,7 @@ it("filters the waiting records and tells when one has moved on", async () => {
     owner: "u1",
     blueprintId: "b1",
     blueprint: "Task process",
+    field: "Status",
     state: { value: state, label: state },
     since: "2026-12-01T09:00:00.000Z",
     transitions: [{ id: "t1", name: "Start", color: "blue" as const }],

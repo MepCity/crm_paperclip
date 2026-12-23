@@ -117,6 +117,18 @@ describe("shipped names of picklist values", () => {
     expect(label(en, "Cases", "Priority", "-None-")).toBe("-None-");
   });
 
+  it("name the first pipeline and keep the rate of a tax", () => {
+    const display = createMetadataDisplayAdapter(translator("tr"), "tr");
+    const text = (module: string, field: string, storedValue: string, displayValue: string) =>
+      display.getPicklistOptionLabel(module, field, { storedValue, displayValue });
+    expect(text("Deals", "Pipeline", "Standard", "Standard")).toBe("Standart");
+    expect(text("Deals", "Pipeline", "Standard", "Sales")).toBe("Sales");
+    expect(text("Products", "Tax", "Vat", "Vat - 0 %")).toBe("KDV - %0");
+    expect(text("Products", "Tax", "Vat", "Vat - 20 %")).toBe("KDV - %20");
+    expect(text("Quotes", "Header_Tax", "Vat", "Vat - 7.5 %")).toBe("KDV - %7.5");
+    expect(text("Products", "Tax", "Vat", "My tax - 20 %")).toBe("My tax - 20 %");
+  });
+
   it("leave what the organization made alone, except for the empty value", () => {
     expect(label(tr, "CustomModule1", "Country", "Germany")).toBe("Germany");
     expect(label(tr, "Deals", "Stage", "Pilot")).toBe("Pilot");

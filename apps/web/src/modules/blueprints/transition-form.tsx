@@ -27,6 +27,7 @@ import {
   type TransitionBody,
   uploadTransitionFile,
 } from "./run-api";
+import { useStateName } from "./state-name";
 
 type FieldItem = Extract<FormItem, { kind: "field" }>;
 
@@ -57,6 +58,7 @@ export function TransitionForm({
   onDone: (next: BlueprintStatus | null, draft: boolean) => void;
 }) {
   const t = useUiTranslations();
+  const stateName = useStateName();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
   const texts = useValidationTexts();
@@ -350,8 +352,8 @@ export function TransitionForm({
           </h2>
           <p className="text-sm text-text-muted">
             {t("blueprints.run.moves", {
-              from: status.state.label || t("blueprints.noField"),
-              to: transition.to.label || t("blueprints.noField"),
+              from: stateName({ module, field: status.field }, status.state),
+              to: stateName({ module, field: status.field }, transition.to),
             })}
           </p>
           {transition.description && <p className="mt-2 text-text">{transition.description}</p>}

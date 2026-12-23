@@ -1,4 +1,5 @@
 import { listMembers, type OrgContext, userNameMap } from "@crm/core";
+import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
 import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
 import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
@@ -6,12 +7,15 @@ import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/co
 import { type FieldDefinition, type FieldValue, linkedRefs } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
 import { z } from "zod";
+import { withTranslatedOptions } from "@/i18n/name-translations";
+import { supportedLanguage } from "@/i18n/resolve-language";
 import { loadCurrencyFormats, loadOrganizationFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import { recordFormat } from "@/lib/records/record-format";
 import { valueText } from "@/lib/records/value-text";
 import { blobs } from "@/server/documents/service";
 import { recordName } from "@/server/record-name";
+import { shownTranslations } from "@/server/translations/names";
 
 export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx, blobs);
 
@@ -83,6 +87,9 @@ async function mergeValues(
       ),
     ]);
     const people = Object.fromEntries(names);
+    // List values read in the language the dates and numbers of the message have.
+    const language = supportedLanguage(format.language) ?? defaultLanguage();
+    const translations = await shownTranslations(ctx, language);
     const used = usedMergeFields(text);
     for (const field of metadata.fields.filter(isMergeField)) {
       const value = record.fields[field.apiName];
@@ -102,9 +109,15 @@ async function mergeValues(
       const shown =
         (audit || field.dataType === "ownerlookup") && typeof value === "string"
           ? (people[value] ?? "")
-          : valueText(field, value, people, format, {
-              dateOnly: isAllDayValue(record, field.apiName),
-            });
+          : valueText(
+              withTranslatedOptions(translations, language, module, field),
+              value,
+              people,
+              format,
+              {
+                dateOnly: isAllDayValue(record, field.apiName),
+              },
+            );
       texts.set(field.apiName, shown ?? "");
     }
     name = recordName(module, record);

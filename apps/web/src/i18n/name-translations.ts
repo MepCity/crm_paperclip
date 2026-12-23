@@ -1,5 +1,6 @@
 import type { FieldDefinition } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import { PIPELINE_FIELD, STANDARD_PIPELINE } from "@crm/core/records/pipelines";
 import type { NameTranslations } from "@crm/core/translations/model";
 import { english, turkish } from "./catalogs";
 import type { ModuleName, ModuleNames } from "./module-names";
@@ -57,6 +58,11 @@ const shippedTexts: ShippedOptions = turkish.metadata.picklistValues;
 export const NO_VALUE = "-None-";
 const NO_VALUE_TEXT = turkish.records.form.multiselectNone;
 
+/** Taxes read "Name - rate %"; the rate is the organization's, the first two names are not. */
+const TAX_FIELD = /^(Header_)?Tax$/;
+const TAX_RATE = / - ([\d.]+) %$/;
+const withRate = (text: string, rate: string) => text.replace("0", rate);
+
 const COUNTRY_FIELD = /^((Billing|Shipping|Mailing|Other)_)?Country$/;
 /** The wording the product has for the options of a field; the address fields share the countries. */
 export function shippedOptions(
@@ -66,10 +72,17 @@ export function shippedOptions(
   const sources = own(ofModule(shippedSources, module), field);
   const texts = own(ofModule(shippedTexts, module), field);
   if (sources && texts) return { sources, texts };
+  if (module === "Deals" && field === PIPELINE_FIELD)
+    return {
+      sources: { [STANDARD_PIPELINE]: english.access.builtInNames.Standard },
+      texts: { [STANDARD_PIPELINE]: turkish.access.builtInNames.Standard },
+    };
   return COUNTRY_FIELD.test(field) && Object.hasOwn(builtIn, STORED_AS[module] ?? module)
     ? { sources: english.metadata.countries, texts: turkish.metadata.countries }
     : undefined;
 }
+
+type Option = { storedValue: string; displayValue: string };
 
 /**
  * What the options of a field are called: the organization's translation, then the product's
@@ -81,7 +94,7 @@ export function optionTexts(
   language: UiLanguage,
   module: string,
   field: string,
-): ((option: { storedValue: string; displayValue: string }) => string | undefined) | undefined {
+): ((option: Option) => string | undefined) | undefined {
   const translated = own(ofModule(names?.picklists, module), field);
   const isShipped = language === "tr" && names !== ORIGINAL_NAMES;
   if (!translated && !isShipped) return undefined;
@@ -92,26 +105,39 @@ export function optionTexts(
     if (storedValue === NO_VALUE) return textOf([NO_VALUE, NO_VALUE_TEXT], displayValue);
     const source = own(shipped?.sources, storedValue);
     const ready = own(shipped?.texts, storedValue);
-    return source && ready ? textOf([source, ready], displayValue) : undefined;
+    if (!source || !ready) return undefined;
+    const rate = TAX_FIELD.test(field) && TAX_RATE.exec(displayValue)?.[1];
+    return rate && withRate(source, rate) === displayValue
+      ? withRate(ready, rate)
+      : textOf([source, ready], displayValue);
   };
 }
 
-/** The field with its options in the language, their stored values untouched. */
+/** The options in the language, their stored values untouched. */
+export function namedOptions<Choice extends Option>(
+  names: NameTranslations | null,
+  language: UiLanguage,
+  module: string,
+  field: string,
+  options: readonly Choice[] | undefined,
+): readonly Choice[] | undefined {
+  const textFor = options && optionTexts(names, language, module, field);
+  if (!textFor) return options;
+  return options.map((option) => {
+    const displayValue = textFor(option);
+    return displayValue === undefined ? option : { ...option, displayValue };
+  });
+}
+
+/** The field with its options in the language. */
 export function withTranslatedOptions<Field extends FieldDefinition>(
   names: NameTranslations | null,
   language: UiLanguage,
   module: string,
   field: Field,
 ): Field {
-  const textFor = field.picklist && optionTexts(names, language, module, field.apiName);
-  if (!textFor) return field;
-  return {
-    ...field,
-    picklist: field.picklist?.map((option) => {
-      const displayValue = textFor(option);
-      return displayValue === undefined ? option : { ...option, displayValue };
-    }),
-  };
+  const picklist = namedOptions(names, language, module, field.apiName, field.picklist);
+  return picklist === field.picklist ? field : { ...field, picklist };
 }
 
 type Named = { apiName: string; fields: readonly FieldDefinition[] };
