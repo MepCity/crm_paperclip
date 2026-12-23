@@ -120,7 +120,16 @@ tags, history, the recycle bin and attachment metadata.
   | 5,000 | update | not measured | 1.19 s | - | 28 ms |
   | 5,000 | both | not measured | 1.00 s | - | 29 ms |
 
-  Undoing 5,000 created contacts takes about 4 s (in memory), because each is a delete of its own.
+  That is the engine alone. In the application, over HTTP with a production build and at least
+  10,000 records in the module, 5,000 rows take 4 to 5 s to add and about 10 s to update: every
+  stored record is then told to the write observers, one after the other. With a workflow, an
+  assignment, a territory and a scoring rule on the module, 5,000 leads took 38 s while somebody
+  kept reading the list. The rules' own changes start after the answer and need about 20 ms each,
+  because each is a save of its own.
+- The application's bundles hold the engine more than once and share one store. What the store
+  hands out is therefore recognized by a registered symbol, never by the class of one bundle.
+- A list, count or search does not give way: a list of 20,000 leads with scores takes 0.3 s.
+- Undoing 5,000 created contacts takes about 4 s (in memory), because each is a delete of its own.
 - The right to import is checked again after each time an import gave way, not for every row.
 - Mass update, delete and change of owner are single writes and do not give way: about 30 ms for
   500 of 10,000 contacts.
