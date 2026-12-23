@@ -15,6 +15,7 @@ import {
   type EmailAddress,
   type EmailFolder,
   type EmailMessage,
+  type EmailSendState,
   emailFolders,
   type InboxViewModel,
   resolveInboxSelection,
@@ -84,12 +85,17 @@ export function InboxScreen({
   messageParam,
   onNavigate,
   loadState,
+  more,
+  onLoadMore,
 }: {
   model: InboxViewModel;
   loadState?: "loading" | "error" | "denied";
   folderParam: string | null;
   messageParam: string | null;
   onNavigate: (folder: EmailFolder, messageId?: string) => void;
+  /** What became of the last request for older messages. */
+  more?: "loading" | "error";
+  onLoadMore?: () => void;
 }) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
@@ -145,6 +151,19 @@ export function InboxScreen({
     }
   };
 
+  const sendState = (state: EmailSendState) => {
+    switch (state) {
+      case "scheduled":
+        return t("modules.emails.stateScheduled");
+      case "sending":
+        return t("modules.emails.stateSending");
+      case "failed":
+        return t("modules.emails.stateFailed");
+      case "unknown":
+        return t("modules.emails.stateUnknown");
+    }
+  };
+
   const currentFolderDef = emailFolders.find((item) => item.id === folder);
   const folderLabel = currentFolderDef ? folderName(currentFolderDef.id) : folder;
 
@@ -181,8 +200,9 @@ export function InboxScreen({
               const count =
                 item.id === "drafts"
                   ? drafts.rows.length
-                  : model.conversations.filter((conversation) => conversation.folder === item.id)
-                      .length;
+                  : ((item.id === folder ? model.total : undefined) ??
+                    model.conversations.filter((conversation) => conversation.folder === item.id)
+                      .length);
               return (
                 <li key={item.id}>
                   <Button
@@ -233,50 +253,87 @@ export function InboxScreen({
           ) : conversations.length === 0 ? (
             <EmptyState title={t("modules.emails.emptyFolder", { folder: folderLabel })} />
           ) : (
-            <ul aria-label={t("modules.emails.messagesIn", { folder: folderLabel })}>
-              {conversations.map((conversation) => {
-                const latest = conversation.messages.at(-1);
-                if (!latest) return null;
-                return (
-                  <li key={conversation.id} className="border-b border-row-separator">
-                    <Button
-                      variant="ghost"
-                      size="compact"
-                      aria-pressed={selected?.id === conversation.id}
-                      onPress={() => onNavigate(folder, conversation.id)}
-                      className={`w-full flex-col items-stretch whitespace-normal! rounded-none p-4 text-left ${selected?.id === conversation.id ? "bg-primary-subtle!" : ""} ${conversation.unread ? "font-semibold" : "font-normal!"}`}
-                    >
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="truncate">{latest.from.name}</span>
-                        {conversation.unread && (
-                          <span className="text-xs text-primary">{t("modules.emails.unread")}</span>
-                        )}
-                      </span>
-                      <span className="block truncate">{conversation.subject}</span>
-                      <span className="block truncate font-normal text-sm text-text-muted">
-                        {conversation.snippet}
-                      </span>
-                      <span className="mt-2 flex items-center justify-between gap-2 font-normal text-xs text-text-muted">
-                        <time dateTime={latest.date}>{formatDateTime(latest.date, orgFormat)}</time>
-                        {conversation.messages.some(
-                          (message) => message.attachments.length > 0,
-                        ) && (
-                          <span role="img" aria-label={t("modules.emails.hasAttachments")}>
-                            <Icons.file aria-hidden className="size-4" />
+            <>
+              <ul aria-label={t("modules.emails.messagesIn", { folder: folderLabel })}>
+                {conversations.map((conversation) => {
+                  const latest = conversation.messages.at(-1);
+                  if (!latest) return null;
+                  return (
+                    <li key={conversation.id} className="border-b border-row-separator">
+                      <Button
+                        variant="ghost"
+                        size="compact"
+                        aria-pressed={selected?.id === conversation.id}
+                        onPress={() => onNavigate(folder, conversation.id)}
+                        className={`w-full flex-col items-stretch whitespace-normal! rounded-none p-4 text-left ${selected?.id === conversation.id ? "bg-primary-subtle!" : ""} ${conversation.unread ? "font-semibold" : "font-normal!"}`}
+                      >
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="truncate">
+                            {latest.from.name || latest.from.address}
                           </span>
-                        )}
-                      </span>
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
+                          {conversation.unread && (
+                            <span className="text-xs text-primary">
+                              {t("modules.emails.unread")}
+                            </span>
+                          )}
+                          {conversation.state && (
+                            <span
+                              className={`shrink-0 text-xs ${conversation.state === "failed" || conversation.state === "unknown" ? "text-danger" : "text-text-muted"}`}
+                            >
+                              {sendState(conversation.state)}
+                            </span>
+                          )}
+                        </span>
+                        <span className="block truncate">{conversation.subject}</span>
+                        <span className="block truncate font-normal text-sm text-text-muted">
+                          {conversation.snippet}
+                        </span>
+                        <span className="mt-2 flex items-center justify-between gap-2 font-normal text-xs text-text-muted">
+                          <time dateTime={latest.date}>
+                            {formatDateTime(latest.date, orgFormat)}
+                          </time>
+                          {conversation.messages.some(
+                            (message) => message.attachments.length > 0,
+                          ) && (
+                            <span role="img" aria-label={t("modules.emails.hasAttachments")}>
+                              <Icons.file aria-hidden className="size-4" />
+                            </span>
+                          )}
+                        </span>
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {model.next && (
+                <div className="p-3 text-center">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isDisabled={more === "loading"}
+                    onPress={onLoadMore}
+                  >
+                    {t("modules.emails.loadMore")}
+                  </Button>
+                  {more === "error" && (
+                    <p role="alert" className="mt-2 text-sm text-danger">
+                      {t("modules.emails.unableToLoad")}
+                    </p>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </section>
         <section aria-label={t("modules.emails.readingPane")} className="min-w-0 flex-1 p-4">
           {!loadState && selected ? (
             <article key={selected.id}>
               <h2 className="mb-4 break-words text-xl font-semibold">{selected.subject}</h2>
+              {selected.state === "unknown" && (
+                <p role="note" className="mb-4 text-sm text-danger">
+                  {t("modules.emails.stateUnknownHelp")}
+                </p>
+              )}
               <div className="space-y-3">
                 {selected.messages.map((message, index) => (
                   <div key={message.id} className="rounded-md border border-border">

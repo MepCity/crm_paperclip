@@ -33,5 +33,16 @@ The web application and the worker compare the migrations of their own version w
 They look again every few seconds and carry on by themselves; no restart is needed. The log names
 the first missing migration. A database that is newer than the application is accepted.
 
-Separately, a job that fails because the database is unreachable or lacks a table or column is
-kept and tried again every 30 seconds without using up one of its attempts.
+## Jobs that wait
+
+A job that fails because the database is unreachable or lacks a table or column uses up none of its
+attempts: it is tried again after 30 seconds, then after twice as long each time, up to once an
+hour. A job of a kind that this instance does not know yet (a newer one queued it) is put back the
+same way, up to every five minutes. The application log names each one
+(`job_deferred <kind> <id> ...` with the database's error code), and the `jobs` table keeps
+`last_error_code` (`database_unavailable` or `handler_missing`):
+
+```sql
+SELECT kind, id, last_error_code, last_error_at, run_at FROM jobs
+WHERE status = 'queued' AND last_error_code IN ('database_unavailable', 'handler_missing');
+```

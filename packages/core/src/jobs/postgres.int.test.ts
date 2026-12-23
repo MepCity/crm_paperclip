@@ -210,3 +210,81 @@ describe("PostgresJobQueue", () => {
     expect(jobKey(long, 1)).not.toBe(jobKey(long, 2));
   });
 });
+
+describe("jobs that are kept", () => {
+  const known = new JobCatalog([
+    { kind: "work", version: 1, referenceKeys: ["itemId"], retrySafe: true },
+    { kind: "work", version: 2, referenceKeys: ["itemId"], retrySafe: true },
+  ]);
+  const setup = async (version: number) => {
+    const {
+      ctx: { orgId },
+    } = await createTestOrganization();
+    const clock = { now: Date.now() };
+    const queue = new PostgresJobQueue(known, () => clock.now);
+    const job = await queue.enqueue(
+      { organizationId: orgId },
+      {
+        kind: "work",
+        payloadVersion: version,
+        payload: { itemId: "a" },
+        idempotencyKey: "a",
+        runAt: clock.now,
+        maxAttempts: 1,
+      },
+    );
+    const read = async () => (await queue.get(job, job.id)) as Job;
+    return { orgId, clock, queue, job, read };
+  };
+
+  it("waits longer each time the database fails it, up to an hour", async () => {
+    const { orgId, clock, queue, read } = await setup(1);
+    const waits: number[] = [];
+    for (let round = 0; round < 10; round++) {
+      const [claimed] = (await queue.claim({ workerId: "a", limit: 100, leaseMs: MINUTE })).filter(
+        (job) => job.organizationId === orgId,
+      );
+      await queue.fail(fence(claimed as Job), { code: "database_unavailable", retryable: true });
+      const after = await read();
+      expect(after).toMatchObject({ status: "queued", attempts: 0 });
+      expect(after.lastErrorCode).toBe("database_unavailable");
+      waits.push(Math.round((after.runAt - clock.now) / 1000));
+      clock.now = after.runAt;
+    }
+    expect(waits).toEqual([30, 60, 120, 240, 480, 960, 1920, 3600, 3600, 3600]);
+  });
+
+  it("is put back by a worker that does not know it, for one that does", async () => {
+    const { clock, queue, read } = await setup(2);
+    // The older instance has never heard of the second version.
+    const worker = (version: number, run: () => Promise<void>) =>
+      new Worker({
+        queue,
+        catalog:
+          version === 2
+            ? known
+            : new JobCatalog([
+                { kind: "work", version: 1, referenceKeys: ["itemId"], retrySafe: true },
+              ]),
+        workerId: `v${version}`,
+        pollMs: 20,
+        handlers: new HandlerRegistry([
+          { kind: "work", version, isCurrent: async () => true, run },
+        ]),
+      });
+    const old = worker(1, async () => {});
+    old.start();
+    await expect.poll(async () => (await read()).lastErrorCode).toBe("handler_missing");
+    await old.stop();
+    expect(await read()).toMatchObject({ status: "queued", attempts: 0 });
+    clock.now += MINUTE;
+    let ran = 0;
+    const newer = worker(2, async () => {
+      ran++;
+    });
+    newer.start();
+    await expect.poll(async () => (await read()).status).toBe("succeeded");
+    await newer.stop();
+    expect(ran).toBe(1);
+  });
+});

@@ -359,6 +359,26 @@ where they conflict.
 - Chosen without reference evidence: who may see a draft template, the merge
   field notation, and that deleting a folder keeps its templates.
 
+## Addendum B: mailboxes in the database (2026-12-24)
+
+- Mailboxes, threads, messages with their text, read state, file references, record links, what
+  waits to be sent, synchronization cursors and sealed credentials are rows with row-level security
+  (migration 0250). A process keeps nothing of them, so several can serve one mailbox.
+- The database separates organizations. That a private message is its owner's alone is decided in
+  the mail service, as for drafts; the port is never given to a caller directly.
+- A message, its text and the job that sends it are stored in one transaction, once for its key.
+- Sending is taken by a conditional change from `queued` to `sending`, committed before the provider
+  is called. Whoever dies after that leaves `delivery_unknown`, shown to the owner and never sent
+  again by itself; whoever dies before it gets a new job, and the message is sent once.
+- Files of a message hold their own reference to the stored bytes, so discarding the draft they were
+  written in does not remove them.
+- Lists are read by page (50 conversations or about 4 MB of text). Only the first page counts.
+- A mailbox goes with its owner's membership and with the organization; the provider keeps the
+  originals. Erasing a person (ADR 0042) deletes messages on their records or with their address.
+- Not stored: access tokens, send limits and the bounce register, which nothing uses yet.
+- Chosen without reference evidence: that failed messages stay in the Scheduled folder, the names of
+  the states, and that removing a member deletes their mailbox here.
+
 ## Alternatives not chosen now
 
 - Building only a UI against a fake backend: rejected by the board decision.

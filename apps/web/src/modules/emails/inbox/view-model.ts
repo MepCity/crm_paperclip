@@ -6,6 +6,8 @@ export const emailFolders = [
 ] as const;
 
 export type EmailFolder = (typeof emailFolders)[number]["id"];
+export const emailSendStates = ["scheduled", "sending", "failed", "unknown"] as const;
+export type EmailSendState = (typeof emailSendStates)[number];
 export type EmailAddress = { name: string; address: string };
 export type EmailMessage = {
   id: string;
@@ -22,11 +24,17 @@ export type EmailConversation = {
   subject: string;
   snippet: string;
   unread: boolean;
+  /** Its last message has not been sent: it waits, or it could not be sent. */
+  state?: EmailSendState;
   messages: readonly EmailMessage[];
 };
 export type InboxViewModel = {
   connected: boolean;
   conversations: readonly EmailConversation[];
+  /** Where the next page starts, if the folder has more. */
+  next?: string;
+  /** How many the folder has, if that is more than what is loaded. */
+  total?: number;
 };
 
 export function resolveInboxSelection(

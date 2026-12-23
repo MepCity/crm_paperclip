@@ -24,9 +24,19 @@ vi.mock("@crm/core", async (original) => ({
 }));
 
 import { getSession } from "@crm/core";
+import type { MailRepository } from "@crm/core/mail/types";
 import { GET } from "@/app/crm/v2.2/mail/conversations/route";
+import { keepMailInMemory } from "./memory-state";
 import { createMailSeed } from "./seed";
 import { mailReadSource } from "./service";
+
+keepMailInMemory();
+
+/** The messages whose text has been read so far. */
+function readsOf(repository: MailRepository) {
+  const contents = vi.spyOn(repository, "contents");
+  return () => contents.mock.calls.flatMap(([, ids]) => ids);
+}
 
 const request = (folder = "inbox", headers = { "X-CRM-ORG": "example" }) =>
   GET(new Request(`http://crm.test/crm/v2.2/mail/conversations?folder=${folder}`, { headers }), {});
@@ -35,12 +45,11 @@ afterEach(() => vi.restoreAllMocks());
 describe("mail conversation read route", () => {
   beforeEach(() => {
     vi.spyOn(mailReadSource, "create").mockImplementation(async () => {
-      const { repository, content } = await createMailSeed(ctx, { includeMessages: true });
+      const { repository } = await createMailSeed(ctx, { includeMessages: true });
       return {
         repository,
         recordAddressLookup: { findByAddress: async () => [] },
         canReadRecord: async () => true,
-        readContent: async (id) => content.get(id) ?? { body: "", unread: false },
       };
     });
   });
@@ -110,7 +119,6 @@ describe("mail conversation read route", () => {
         ...seed,
         recordAddressLookup: { findByAddress: async () => [] },
         canReadRecord: () => false,
-        readContent: async () => ({ body: "", unread: false }),
       });
       expect(await (await request()).json()).toEqual({ connected: false, data: [] });
     },
@@ -151,18 +159,17 @@ describe("mail conversation read route", () => {
         });
       }
     }
-    const readContent = vi.fn(async (_id: string) => ({ body: "Authorized body", unread: false }));
+    const readContent = readsOf(repository);
     let allowed = true;
     vi.spyOn(mailReadSource, "create").mockResolvedValue({
       repository,
       recordAddressLookup: { findByAddress: async () => [] },
       canReadRecord: (_ctx, _module, id) => allowed && id === "shared",
-      readContent,
     });
     const { data } = await (await request()).json();
     expect(data.map((c: { id: string }) => c.id)).toEqual(["shared", "thread-demo"]);
-    expect(readContent.mock.calls.flat()).not.toContain("private");
-    expect(readContent.mock.calls.flat()).not.toContain("unreadable");
+    expect(readContent()).not.toContain("private");
+    expect(readContent()).not.toContain("unreadable");
     allowed = false;
     expect((await (await request()).json()).data.map((c: { id: string }) => c.id)).toEqual([
       "thread-demo",
@@ -186,16 +193,113 @@ describe("mail conversation read route", () => {
         ],
       };
     };
-    const readContent = vi.fn(async (_id: string) => ({ body: "Example", unread: false }));
+    const readContent = readsOf(seed.repository);
     vi.spyOn(mailReadSource, "create").mockResolvedValue({
       ...seed,
       recordAddressLookup: { findByAddress: async () => [] },
       canReadRecord: () => true,
-      readContent,
     });
     const { data } = await (await request()).json();
     expect(data).toHaveLength(1);
-    expect(readContent.mock.calls.flat().some((id) => id.startsWith("foreign-"))).toBe(false);
+    expect(readContent().some((id) => id.startsWith("foreign-"))).toBe(false);
+  });
+});
+
+describe("long folders and waiting mail", () => {
+  const source = async () => {
+    const seed = await createMailSeed(ctx, { includeMessages: true });
+    vi.spyOn(mailReadSource, "create").mockResolvedValue({
+      ...seed,
+      recordAddressLookup: { findByAddress: async () => [] },
+      canReadRecord: () => true,
+    });
+    const template = (await seed.repository.read(ctx.orgId)).messages[0];
+    if (!template) throw new Error("Missing seed");
+    const add = (id: string, more: Partial<typeof template> = {}) =>
+      seed.repository.upsertMessage({
+        ...template,
+        id,
+        providerMessageKey: id,
+        threadId: null,
+        bodyRef: id,
+        ...more,
+      });
+    return { ...seed, add };
+  };
+  const page = async (query: string) =>
+    (await recordRequest(query)).json() as Promise<{
+      data: { id: string; state?: string; messages: { date: string; body: string }[] }[];
+      next?: string;
+      total?: number;
+    }>;
+
+  it("gives a long folder page by page, each message once", async () => {
+    const { add } = await source();
+    for (let index = 0; index < 60; index++) await add(`m-${index}`);
+    const first = await page("folder=inbox");
+    expect(first.data).toHaveLength(50);
+    expect(first.total).toBe(61);
+    const second = await page(`folder=inbox&after=${first.next}`);
+    expect(second.data).toHaveLength(11);
+    expect(second.next).toBeUndefined();
+    expect(second.total).toBeUndefined();
+    expect(new Set([...first.data, ...second.data].map(({ id }) => id)).size).toBe(61);
+    expect((await recordRequest("folder=inbox&after=nonsense")).status).toBe(400);
+  });
+
+  it("ends a page early when its messages are large, and loses none", async () => {
+    const { add, repository } = await source();
+    for (let index = 0; index < 30; index++) {
+      await add(`m-${index}`);
+      await repository.putBody(ctx.orgId, "mailbox-demo", `m-${index}`, {
+        body: "x".repeat(500_000),
+      });
+    }
+    const seen: string[] = [];
+    let after = "";
+    let pages = 0;
+    do {
+      const { data, next } = await page(`folder=inbox${after && `&after=${after}`}`);
+      seen.push(...data.map(({ id }) => id));
+      after = next ?? "";
+      pages++;
+    } while (after);
+    expect(pages).toBeGreaterThan(2);
+    expect(seen).toHaveLength(31);
+    expect(new Set(seen).size).toBe(31);
+  });
+
+  it("shows what waits with the time it is due, and what became of it", async () => {
+    const { add, repository } = await source();
+    const scheduledAt = "2099-01-01T10:00:00.000Z";
+    for (const [id, status, lastError] of [
+      ["a", "queued", null],
+      ["b", "sending", null],
+      ["c", "failed", "rejected"],
+      ["d", "failed", "delivery_unknown"],
+      ["e", "sent", null],
+    ] as const) {
+      await add(id, { folder: "draft", sentAt: null, receivedAt: null });
+      await repository.putOutboxItem({
+        organizationId: ctx.orgId,
+        id,
+        mailboxId: "mailbox-demo",
+        messageId: id,
+        status,
+        attempts: 0,
+        nextAttemptAt: null,
+        lastError,
+        scheduledAt,
+      });
+    }
+    const { data } = await page("folder=scheduled");
+    expect(data.map(({ id, state }) => [id, state])).toEqual([
+      ["a", "scheduled"],
+      ["b", "sending"],
+      ["c", "failed"],
+      ["d", "unknown"],
+    ]);
+    expect(data[0]?.messages[0]?.date).toBe(scheduledAt);
   });
 });
 
@@ -210,12 +314,11 @@ const recordRequest = (query = "module=Leads&recordId=record-example") =>
 async function recordSource() {
   const seed = await createMailSeed(ctx, { includeMessages: true });
   const canReadRecord = vi.fn(() => true);
-  const readContent = vi.fn(async (_id: string) => ({ body: "Example body", unread: false }));
+  const readContent = readsOf(seed.repository);
   vi.spyOn(mailReadSource, "create").mockResolvedValue({
     ...seed,
     recordAddressLookup: { findByAddress: async () => [] },
     canReadRecord,
-    readContent,
   });
   return { ...seed, canReadRecord, readContent };
 }
@@ -256,7 +359,7 @@ describe("record-linked mail conversations", () => {
     expect(await (await recordRequest()).json()).toEqual({ connected: false, data: [] });
     canReadRecord.mockReturnValue(false);
     expect((await recordRequest()).status).toBe(404);
-    expect(readContent).not.toHaveBeenCalled();
+    expect(readContent()).toEqual([]);
   });
   it("matches both module and record id on links", async () => {
     const { repository } = await recordSource();
@@ -307,7 +410,7 @@ describe("record-linked mail conversations", () => {
     canReadRecord.mockReturnValue(false);
     const response = await recordRequest();
     expect(response.status).toBe(404);
-    expect(readContent).not.toHaveBeenCalled();
+    expect(readContent()).toEqual([]);
   });
   it("checks real fixture record existence", async () => {
     expect((await recordRequest("module=Deals&recordId=missing-record")).status).toBe(404);
@@ -365,6 +468,6 @@ describe("record-linked mail conversations", () => {
     };
     const { data } = await (await recordRequest()).json();
     expect(data.map((r: { id: string }) => r.id)).toEqual(["shared-linked"]);
-    expect(readContent.mock.calls.flat()).toEqual(["shared-linked"]);
+    expect(readContent()).toEqual(["shared-linked"]);
   });
 });

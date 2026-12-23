@@ -1,5 +1,5 @@
 import { matchesCondition } from "../approvals/criteria";
-import type { MailRepository } from "../mail/types";
+import type { MailRecordModule, MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import type { CadenceExitRule, CadenceModule } from "./types";
 
@@ -10,7 +10,7 @@ export interface ExitRuleContext {
   enrollmentCreatedAt: Date;
   orgId: string;
   recordService?: Pick<RecordService, "list">;
-  mailRepository?: Pick<MailRepository, "read">;
+  mailRepository?: Pick<MailRepository, "hasReply">;
 }
 
 /**
@@ -38,29 +38,12 @@ export async function evaluateExitRules(
 /** An inbox message since the enrollment that is linked to the record or sent from its address. */
 async function hasReplySince(context: ExitRuleContext): Promise<boolean> {
   if (!context.mailRepository) return false;
-  const snapshot = await context.mailRepository.read(context.orgId);
   const address = context.record.fields.Email;
-  const email = typeof address === "string" ? address.toLowerCase().trim() : null;
-  const linked = new Set(
-    snapshot.links
-      .filter(
-        (link) =>
-          link.module.toLowerCase() === context.recordModule.toLowerCase() &&
-          link.recordId === context.recordId,
-      )
-      .map((link) => link.messageId),
-  );
-  return snapshot.messages.some((message) => {
-    if (message.folder !== "inbox") return false;
-    if (
-      message.receivedAt &&
-      new Date(message.receivedAt).getTime() < context.enrollmentCreatedAt.getTime()
-    )
-      return false;
-    return (
-      linked.has(message.id) ||
-      (email !== null && message.from.some((from) => from.address.toLowerCase().trim() === email))
-    );
+  return context.mailRepository.hasReply(context.orgId, {
+    module: context.recordModule.toLowerCase() as MailRecordModule,
+    recordId: context.recordId,
+    address: typeof address === "string" ? address : null,
+    since: context.enrollmentCreatedAt,
   });
 }
 
