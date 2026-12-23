@@ -26,6 +26,7 @@ import {
   type TerritoryRun,
   type TerritorySettings,
   type TerritorySwitches,
+  territoriesAbove,
   territoryBranch,
   territorySchema,
 } from "../territories";
@@ -104,6 +105,12 @@ export class TerritoryService {
       access?: AccessLoader;
       schema?: InMemorySchemaCoordinator;
       people?: () => Promise<TerritoryPeople>;
+      /** Throws when a change gives somebody more rights than the caller has. */
+      guard?: (change: {
+        before: readonly Territory[];
+        after: readonly Territory[];
+        moved: ReadonlySet<string>;
+      }) => Promise<void>;
       /** Names of the groups a territory belongs to. */
       groupsWith?: (id: string) => Promise<readonly string[]>;
       now?: () => Date;
@@ -161,7 +168,7 @@ export class TerritoryService {
   async start(basis: "scratch" | "roles"): Promise<TerritorySettings> {
     const store = await this.managed();
     const people = basis === "roles" ? await this.options.people?.() : undefined;
-    const settings = await this.unit(store, async () => {
+    const settings = await this.change(store, async () => {
       if (store.territorySettings.has(SETTINGS))
         throw new ConflictError(text("territoriesStarted"));
       if (people) store.territories = fromRoles(people, this.stamp());
@@ -186,7 +193,7 @@ export class TerritoryService {
    */
   async activate(active: boolean): Promise<TerritorySettings> {
     const store = await this.managed();
-    const settings = await this.unit(store, async () => {
+    const settings = await this.change(store, async () => {
       const current = started(store);
       if (current.active === active) return current;
       const revision = current.rulesRevision + 1;
@@ -209,7 +216,7 @@ export class TerritoryService {
   /** Whether leads and deals have rules of their own. */
   async switchRules(input: TerritorySwitches): Promise<TerritorySettings> {
     const store = await this.managed();
-    const settings = await this.unit(store, async () => {
+    const settings = await this.change(store, async () => {
       const current = active(store);
       const leads = current.leadRules !== (input.leadRules === true);
       const deals = current.dealRules !== (input.dealRules === true);
@@ -282,7 +289,7 @@ export class TerritoryService {
   /** Creates a territory, or replaces `before` while it still has that revision. */
   async save(input: unknown, before?: { id: string; revision: number }): Promise<Territory> {
     const store = await this.managed();
-    const saved = await this.unit(store, async () => {
+    const saved = await this.change(store, async () => {
       const settings = active(store);
       const next = await this.parse(store, input, before?.id);
       const current = before && existing(store, before.id);
@@ -321,7 +328,7 @@ export class TerritoryService {
     const groups = (await this.options.groupsWith?.(id)) ?? [];
     if (groups.length)
       throw new ConflictError(text("territoryUsed", { groups: groups.join(", ") }));
-    const removed = await this.unit(store, async () => {
+    const removed = await this.change(store, async () => {
       const settings = active(store);
       const territory = existing(store, id);
       const target = parentId === undefined ? territory.parentId : parentId;
@@ -467,9 +474,43 @@ export class TerritoryService {
     store.territorySettings = new Map([[SETTINGS, settings]]);
     return settings;
   }
+  /** A change of an administrator or a manager of users, whose own rights are its limit. */
+  private change<T>(store: FixtureStore, work: () => Promise<T>): Promise<T> {
+    return this.unit(store, async () => {
+      const old = activeTerritories(store);
+      const before = old ? store.territories : new Map<string, Territory>();
+      const result = await work();
+      const now = activeTerritories(store);
+      if (now && this.options.guard)
+        await this.options.guard({
+          before: [...before.values()],
+          after: [...store.territories.values()],
+          moved: movedTerritories(before, store.territories, old, now),
+        });
+      return result;
+    });
+  }
   private unit<T>(store: FixtureStore, work: () => Promise<T>): Promise<T> {
     return store.startUnit(work) ?? work();
   }
+}
+
+/** Territories that can get other records by a change: those whose rules moved, and all above. */
+function movedTerritories(
+  before: ReadonlyMap<string, Territory>,
+  after: ReadonlyMap<string, Territory>,
+  old: TerritorySettings | undefined,
+  now: TerritorySettings,
+): ReadonlySet<string> {
+  if (old?.leadsChangedAt !== now.leadsChangedAt || old.dealsChangedAt !== now.dealsChangedAt)
+    return new Set([...before.keys(), ...after.keys()]);
+  const moved = new Set<string>();
+  for (const id of new Set([...before.keys(), ...after.keys()]))
+    if (before.get(id)?.changedAt !== after.get(id)?.changedAt)
+      for (const nodes of [before, after])
+        for (const one of [id, ...territoriesAbove(nodes, id).map((node) => node.id)])
+          moved.add(one);
+  return moved;
 }
 
 /** Everything below `id` depends on its rule too. */

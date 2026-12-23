@@ -4,7 +4,7 @@ Administrators can give a profile the right to manage users (`admin.userManageme
 
 ## How it is enforced
 
-`packages/core/src/access/rank.ts` does not list forbidden steps. Every change of rights loads the rights of the whole organization before and after the change, in the same transaction, and compares them for every profile, member and open invitation. When anybody gained a right, a field or a level on somebody's records that the person making the change does not have, the change is rolled back. So a new way to give rights is covered as soon as it goes through `withinOwnRights`, as all writes of `access/admin.ts` and the member functions of `tenancy/index.ts` do. The screens offer only what is allowed, but they decide nothing.
+`packages/core/src/access/rank.ts` does not list forbidden steps. Every change of rights loads the rights of the whole organization before and after the change, in the same transaction, and compares them for every profile, member and open invitation. When anybody gained a right, a field or a level on somebody's records that the person making the change does not have, the change is rolled back. So a new way to give rights is covered as soon as it goes through `withinOwnRights`, as all writes of `access/admin.ts` and the member functions of `tenancy/index.ts` do. Territories are kept with the records, so `TerritoryService` asks `assertTerritoriesWithin` before it commits. The screens offer only what is allowed, but they decide nothing.
 
 Some things the comparison cannot see, because they matter only later or take rights away:
 
@@ -15,6 +15,7 @@ Some things the comparison cannot see, because they matter only later or take ri
 | Changes neither their own profile nor their own role | |
 | Changes no group or role so that another security policy holds for them or for somebody with more rights | Policies name groups and roles, and only administrators decide about policies |
 | Shares only records of the roles below, or of modules they reach in full | A rule about a role without people gives nothing today |
+| Gives people of a territory only what they reach themselves on every record, once its rules change | Which records a rule will find is not known when it is saved |
 | Without a choice, their invitations lead to their own role | The usual default is the top role |
 
 An invitation is checked again when it is accepted. Whoever wrote it must still be a member who could give these rights; otherwise an administrator who is about to lose the profile could invite a second address of their own and come back with it. The answer asks the invited person for a new invitation.
