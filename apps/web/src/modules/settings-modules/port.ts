@@ -26,6 +26,8 @@ export const LISTED_MODULES = [
   "Purchase Orders",
   "Invoices",
   "Vendors",
+  "Services",
+  "Appointments",
   "Campaigns",
   "Cases",
   "Solutions",

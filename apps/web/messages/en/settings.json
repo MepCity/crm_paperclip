@@ -188,7 +188,9 @@
     "hours24": "24 Hours",
     "unitedStates": "United States",
     "kilometers": "Kilometers (km)",
-    "salutationFirstLast": "Salutation First Name Last Name"
+    "salutationFirstLast": "Salutation First Name Last Name",
+    "services": "Services",
+    "appointments": "Appointments"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",

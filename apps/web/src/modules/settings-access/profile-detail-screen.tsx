@@ -151,6 +151,7 @@ const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {
   feeds: "access.permissions.features.feeds",
   cadences: "access.permissions.features.cadences",
   journeys: "access.permissions.features.journeys",
+  appointments: "access.permissions.features.appointments",
 };
 
 const ACTION_KEYS: Record<string, MessageKey> = {
@@ -159,6 +160,9 @@ const ACTION_KEYS: Record<string, MessageKey> = {
   edit: "access.permissions.actions.edit",
   delete: "access.permissions.actions.delete",
   manage: "access.permissions.actions.manage",
+  complete: "access.permissions.actions.complete",
+  reschedule: "access.permissions.actions.reschedule",
+  cancel: "access.permissions.actions.cancel",
   schedule: "access.permissions.actions.schedule",
   export: "access.permissions.actions.export",
   createTeamFolder: "access.permissions.actions.createTeamFolder",

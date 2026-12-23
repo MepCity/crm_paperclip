@@ -188,7 +188,9 @@
     "hours24": "24 saat",
     "unitedStates": "Amerika Birleşik Devletleri",
     "kilometers": "Kilometre (km)",
-    "salutationFirstLast": "Hitap, Adı, Soyadı"
+    "salutationFirstLast": "Hitap, Adı, Soyadı",
+    "services": "Hizmetler",
+    "appointments": "Randevular"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",

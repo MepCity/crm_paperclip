@@ -6,6 +6,7 @@ import type {
   RecordInput,
 } from "@crm/core/records";
 import { fieldDefaultValue } from "@crm/core/records";
+import type { ComponentType } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 
 export type FormMode = "create" | "edit";
@@ -256,7 +257,21 @@ export interface FormDynamicState {
   required?: Readonly<Record<string, boolean>>;
 }
 
+/** What a module's own entry for a field gets instead of the usual `FieldInput`. */
+export interface FormInputProps {
+  id: string;
+  field: FieldDefinition;
+  value: FieldValue;
+  /** Everything entered so far. */
+  values: Readonly<Record<string, FieldValue | undefined>>;
+  onChange: (value: FieldValue) => void;
+  errorMessage?: string;
+  disabled?: boolean;
+}
+
 export interface FormRules {
+  /** Fields a module enters in its own way. */
+  inputs?: Readonly<Record<string, ComponentType<FormInputProps>>>;
   /** Observed free-text suggestion catalogs, scoped by the module form. */
   textSuggestions?: Readonly<Record<string, readonly string[]>>;
   owner: string;

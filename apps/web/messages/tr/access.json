@@ -252,7 +252,8 @@
       "attachments": "Eklentiler",
       "feeds": "Akışlar",
       "cadences": "Cadence’ler",
-      "journeys": "Journey’ler"
+      "journeys": "Journey’ler",
+      "appointments": "Randevular"
     },
     "actions": {
       "view": "Görüntüle",
@@ -265,7 +266,10 @@
       "createTeamFolder": "Ekip Klasörü Oluştur",
       "associateTeamFolder": "Ekip Klasörünü İlişkilendir",
       "editTeamFolder": "Ekip Klasörünü Düzenle",
-      "post": "Gönderi Paylaş"
+      "post": "Gönderi Paylaş",
+      "complete": "Tamamlama",
+      "reschedule": "Erteleme",
+      "cancel": "İptal"
     }
   },
   "dataSharing": {

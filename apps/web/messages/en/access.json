@@ -252,7 +252,8 @@
       "attachments": "Attachments",
       "feeds": "Feeds",
       "cadences": "Cadences",
-      "journeys": "Journeys"
+      "journeys": "Journeys",
+      "appointments": "Appointments"
     },
     "actions": {
       "view": "View",
@@ -265,7 +266,10 @@
       "createTeamFolder": "Create team folder",
       "associateTeamFolder": "Associate team folder",
       "editTeamFolder": "Edit team folder",
-      "post": "Post"
+      "post": "Post",
+      "complete": "Complete",
+      "reschedule": "Reschedule",
+      "cancel": "Cancel"
     }
   },
   "dataSharing": {

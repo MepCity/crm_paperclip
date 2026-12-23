@@ -49,6 +49,17 @@ const handlers = [
     () => import("@/app/crm/v2.2/[module]/[recordId]/actions/convert/route"),
   ],
   [operations.priceBooks, () => import("@/app/crm/v2.2/[module]/[recordId]/price_books/route")],
+  [operations.bookingSettings, () => import("@/app/crm/v2.2/settings/booking/route")],
+  [operations.saveBookingSettings, () => import("@/app/crm/v2.2/settings/booking/route")],
+  [operations.bookingTimes, () => import("@/app/crm/v2.2/[module]/[recordId]/booking_times/route")],
+  [
+    operations.pendingAppointments,
+    () => import("@/app/crm/v2.2/[module]/[recordId]/pending_appointments/route"),
+  ],
+  [
+    operations.retireService,
+    () => import("@/app/crm/v2.2/[module]/[recordId]/actions/retire/route"),
+  ],
   [operations.taxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.saveTaxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.deduplicate, () => import("@/app/crm/v2.2/[module]/actions/deduplicate/route")],

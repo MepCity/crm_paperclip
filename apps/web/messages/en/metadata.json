@@ -87,6 +87,14 @@
     "Notes": {
       "singular": "Note",
       "plural": "Notes"
+    },
+    "Services__s": {
+      "singular": "Service",
+      "plural": "Services"
+    },
+    "Appointments__s": {
+      "singular": "Appointment",
+      "plural": "Appointments"
     }
   },
   "fields": {
@@ -414,7 +422,40 @@
     "Note_Title": "Note Title",
     "Note_Content": "Note Content",
     "Parent_Id": "Parent ID",
-    "Related_Module": "Related Module"
+    "Related_Module": "Related Module",
+    "Service_Name": "Service Name",
+    "Service_Image": "Service Image",
+    "Service_Owner": "Service Owner",
+    "Duration_Minutes": "Duration (Minutes)",
+    "Location": "Location",
+    "Members": "Members",
+    "Member": "Member",
+    "Availability_Type": "Available Days",
+    "Available_From": "Available From",
+    "Available_Till": "Available Till",
+    "Available_Dates": "Available Dates",
+    "Available_Weekdays": "Available Weekdays",
+    "Available_Timings": "Available Time",
+    "Custom_Timings": "Custom Time",
+    "Price": "Price",
+    "Job_Sheet_Required": "Job Sheet Required",
+    "Unavailable_From": "Unavailable From",
+    "Unavailable_Till": "Unavailable Until",
+    "Not_In_Use_From": "Not in Use From",
+    "Appointment_Name": "Appointment Name",
+    "Appointment_For": "Appointment For",
+    "Appointment_Start_Time": "Start Time",
+    "Appointment_End_Time": "End Time",
+    "Additional_Information": "Additional Information",
+    "Completed_Time": "Completed Time",
+    "Job_Sheet": "Job Sheet",
+    "Rescheduled_Count": "Rescheduled Count",
+    "Reschedule_Reason": "Reschedule Reason",
+    "Reschedule_Note": "Reschedule Note",
+    "Reschedule_History": "Reschedule History",
+    "Cancelled_Time": "Cancelled Time",
+    "Cancellation_Reason": "Cancellation Reason",
+    "Cancellation_Note": "Cancellation Note"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -456,7 +497,15 @@
     "Sales Order Information": "Sales Order Information",
     "Ordered Items": "Ordered Items",
     "Vendor Image": "Vendor Image",
-    "Vendor Information": "Vendor Information"
+    "Vendor Information": "Vendor Information",
+    "Service Image": "Service Image",
+    "Service Information": "Service Information",
+    "Availability": "Availability",
+    "Appointment Information": "Appointment Information",
+    "Address and Notes": "Address and Notes",
+    "Changes": "Changes",
+    "Job Sheet": "Job Sheet",
+    "Reschedule History": "Reschedule History"
   },
   "relatedLists": {
     "overview": "Overview",
@@ -503,7 +552,9 @@
     "dealProductRelation": "Deal Product Relation",
     "reportingContacts": "Reporting Contacts",
     "convertedLeads": "Converted Leads",
-    "inviteesInvitedEvent": "Invitees (Invited Event)"
+    "inviteesInvitedEvent": "Invitees (Invited Event)",
+    "appointments": "Appointments",
+    "services": "Services"
   },
   "views": {
     "convertedLeads": "Converted Leads",
@@ -567,6 +618,19 @@
     "todayOverdueTasks": "Today + Overdue Tasks",
     "todaysTasks": "Today's Tasks",
     "tomorrowsTasks": "Tomorrow's Tasks",
-    "overduePurchaseOrders": "Overdue Purchase Orders"
+    "overduePurchaseOrders": "Overdue Purchase Orders",
+    "allServices": "All Services",
+    "activeServices": "Active Services",
+    "servicesNotInUse": "Services Not in Use",
+    "myServices": "My Services",
+    "allLockedServices": "All Locked Services",
+    "allAppointments": "All Appointments",
+    "myAppointments": "My Appointments",
+    "scheduledAppointments": "Scheduled Appointments",
+    "overdueAppointments": "Overdue Appointments",
+    "myOverdueAppointments": "My Overdue Appointments",
+    "completedAppointments": "Completed Appointments",
+    "cancelledAppointments": "Cancelled Appointments",
+    "allLockedAppointments": "All Locked Appointments"
   }
 }

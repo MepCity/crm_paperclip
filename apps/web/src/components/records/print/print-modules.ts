@@ -15,6 +15,8 @@ export const PRINT_PREVIEW_MODULES: readonly ModuleApiName[] = [
   "Invoices",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
 ];
 
 /** List "Print Default view": the reference Deals list shows no Print View entry. */
@@ -27,6 +29,8 @@ export const PRINT_LIST_MODULES: readonly ModuleApiName[] = [
   "Purchase_Orders",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
 ];
 
 export function supportsRecordPrint(module: ModuleApiName): boolean {

@@ -259,6 +259,8 @@ export interface ModuleScreenDefinition {
         save: (input: RecordInput) => Promise<void>;
         navigate: (href: string) => void;
         confirm: (request: HeaderConfirmRequest) => void;
+        /** Opens a window of the module's own; it gets what closes it. */
+        dialog?: (content: (close: () => void) => ReactNode) => void;
         /** Makes the target document; resolves to its id. */
         convertTo?: (target: ConversionTarget) => Promise<string>;
         /** What the document may still be converted to; unknown while it loads. */

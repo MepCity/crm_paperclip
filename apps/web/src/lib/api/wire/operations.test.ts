@@ -354,6 +354,8 @@ describe("wire operations", () => {
         op !== operations.users &&
         op !== operations.currencies &&
         op !== operations.taxes &&
+        op !== operations.bookingSettings &&
+        op !== operations.saveBookingSettings &&
         op !== operations.saveTaxes &&
         op !== operations.search &&
         op !== operations.viewShareSubjects &&

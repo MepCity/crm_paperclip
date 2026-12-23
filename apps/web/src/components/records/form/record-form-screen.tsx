@@ -5,7 +5,7 @@ import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@c
 import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Alert } from "@/components/ui/alert";
@@ -68,6 +68,7 @@ import {
   applySectionColumnOverrides,
   buildFormModel,
   defaultFormValues,
+  type FormInputProps,
   type FormMode,
   type FormRules,
   formFields,
@@ -987,6 +988,19 @@ function LoadedRecordForm({
           onPrefixChange={(next) => {
             if (!prefix.readOnly) change(prefix.apiName, next);
           }}
+        />
+      );
+    } else if (rules.inputs?.[field.apiName]) {
+      const Input = rules.inputs[field.apiName] as ComponentType<FormInputProps>;
+      input = (
+        <Input
+          id={id}
+          field={{ ...field, label }}
+          value={values[field.apiName] ?? null}
+          values={values}
+          onChange={(next) => change(field.apiName, next)}
+          errorMessage={errors[field.apiName]}
+          disabled={saving || field.readOnly}
         />
       );
     } else if (rules.durationFields?.includes(field.apiName)) {
