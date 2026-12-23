@@ -83,10 +83,17 @@ export function createQueuedPortalMailer(options: {
   queue: JobQueue;
   resolveSender?: (orgId: string) => Promise<PortalMailSender | null>;
   outbox?: Map<string, PortalMail & { orgId: string }>;
-}): PortalMailer & { outbox: Map<string, PortalMail & { orgId: string }> } {
+  /** Set once a worker with a mail provider empties the queue. */
+  connected?: boolean;
+}): PortalMailer & {
+  outbox: Map<string, PortalMail & { orgId: string }>;
+  /** Whether queued mail really leaves; pages do not promise an email otherwise. */
+  connected: boolean;
+} {
   const outbox = options.outbox ?? new Map();
   return {
     outbox,
+    connected: options.connected ?? false,
     resolveSender: options.resolveSender ?? organizationSender,
     async deliver(orgId, mail) {
       outbox.set(`${orgId}:${mail.idempotencyKey}`, { ...mail, orgId });
