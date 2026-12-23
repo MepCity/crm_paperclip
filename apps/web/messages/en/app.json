@@ -48,7 +48,7 @@
       "send": "Send link",
       "sent": "If this email belongs to an account, a link is on its way. It works once and expires after 1 hour.",
       "devPrinted": "Local development: the link is printed in the server output instead of being mailed.",
-      "noMail": "This CRM cannot send email yet, so there is no reset link to send. Ask your administrator for help.",
+      "noMail": "This CRM cannot send email yet. Ask an administrator of your organization for a reset link; they create it under Settings > Users.",
       "title": "Choose a new password",
       "intro": "You will be signed out on all your devices.",
       "newPassword": "New password",
@@ -74,7 +74,9 @@
     "signUp": "Sign up",
     "signIn": "Sign in",
     "sentTo": "This invitation was sent to {email}.",
-    "join": "Join {organization}"
+    "join": "Join {organization}",
+    "askAgain": "Ask the person who invited you for a new link.",
+    "openCrm": "Open the CRM"
   },
   "orgs": {
     "title": "Create an organization",

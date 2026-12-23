@@ -193,3 +193,21 @@ test("renders the users page in Turkish", () => {
   expect(screen.getByText("Kullanıcı Bilgisi")).toBeTruthy();
   expect(screen.getByText("12 saat")).toBeTruthy();
 });
+
+test("a password reset is offered for others, never for oneself, the owner or by a plain member", async () => {
+  const user = userEvent.setup();
+  const carl: UserRow = { ...bea, userId: "carl", name: "Carl Admin", email: "carl@example.test" };
+  const onResetPassword = vi.fn();
+  const reset = () => screen.queryByRole("button", { name: /^Reset password of/ });
+  renderScreen({ users: [ada, bea, carl], currentUserId: "carl", onResetPassword });
+  expect(reset()).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Ada Admin/ }));
+  expect(reset()).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Bea Member/ }));
+  expect(reset()).toBeTruthy();
+  cleanup();
+
+  renderScreen({ currentUserId: "ada", canManage: false, onResetPassword });
+  await user.click(screen.getByRole("button", { name: /Bea Member/ }));
+  expect(reset()).toBeNull();
+});

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { schema } from "@crm/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -8,6 +9,7 @@ import { type Env, parseEnv } from "../env";
 import { UnauthenticatedError } from "../errors";
 import { readBoundedBody } from "../http/body";
 import { isProxyTrusted } from "../http/client-ip";
+import { claimAdminResetLink, voidAdminResetLinks } from "./admin-reset";
 import { DEV_ADMIN_EMAIL, isDevLoginEnabled } from "./dev-login";
 import {
   deliverPasswordReset,
@@ -33,6 +35,8 @@ const CREDENTIAL_POSTS: Record<string, AuthThrottleKind> = {
   "/reset-password": "reset",
 };
 
+const PASSWORD_LENGTH = { min: 10, max: 128 } as const;
+
 export function createAuth(env: Env) {
   return betterAuth({
     baseURL: env.APP_URL,
@@ -42,8 +46,8 @@ export function createAuth(env: Env) {
     trustedOrigins: [new URL(env.APP_URL).origin],
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 10,
-      maxPasswordLength: 128,
+      minPasswordLength: PASSWORD_LENGTH.min,
+      maxPasswordLength: PASSWORD_LENGTH.max,
       requireEmailVerification: false,
       resetPasswordTokenExpiresIn: PASSWORD_RESET_TTL_SECONDS,
       // Whoever knew the old password is signed out everywhere.
@@ -57,6 +61,7 @@ export function createAuth(env: Env) {
       // The other links this person still has open die with the one that was used.
       onPasswordReset: async ({ user }) => {
         await getDb().delete(schema.verifications).where(eq(schema.verifications.value, user.id));
+        await voidAdminResetLinks(user.id);
       },
     },
     user: { modelName: "users" },
@@ -164,6 +169,26 @@ const INVALID_LOGIN = {
 };
 
 /**
+ * Exchanges a link that an administrator handed over for a token the library accepts. Every other
+ * token, and a password the library is about to refuse, is passed on as it is.
+ */
+async function redeemableToken(token: string, newPassword: unknown): Promise<string | null> {
+  const length = typeof newPassword === "string" ? newPassword.length : 0;
+  if (!token || length < PASSWORD_LENGTH.min || length > PASSWORD_LENGTH.max) return token;
+  const claimed = await claimAdminResetLink(token);
+  if (claimed === "void") return null;
+  if (!claimed) return token;
+  const exchanged = randomBytes(32).toString("base64url");
+  const { internalAdapter } = await getAuth().$context;
+  await internalAdapter.createVerificationValue({
+    value: claimed.userId,
+    identifier: `reset-password:${exchanged}`,
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  return exchanged;
+}
+
+/**
  * One answer for "not invited" and "already has an account", so sign-up does not tell a stranger
  * which addresses are in use.
  */
@@ -249,6 +274,15 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
       );
     }
     if (signUp && !(await isSignUpAllowed(email, env))) return signUpRefused();
+    if (kind === "reset") {
+      const token = await redeemableToken(
+        typeof body.token === "string" ? body.token : "",
+        body.newPassword,
+      );
+      if (token === null)
+        return Response.json({ code: "INVALID_TOKEN", message: "Invalid token" }, { status: 400 });
+      body = { token, newPassword: body.newPassword };
+    }
     request = new Request(request.url, {
       method: request.method,
       headers,

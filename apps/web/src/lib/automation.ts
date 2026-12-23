@@ -7,6 +7,7 @@ import {
   type RuleRecordsFactory,
   rulesOnlyOrigin,
 } from "@crm/core/automation";
+import { isAppError } from "@crm/core/errors";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
@@ -91,11 +92,21 @@ export async function assignOwner(
   ruleId: string,
   fields: RecordInput,
 ) {
+  const records = createFixtureRecordService(ctx, {
+    system: true,
+    schema: getCustomizationCoordinator(),
+  });
+  // Conditions may ask for a default, a formula or a score, which the input does not have. A record
+  // that cannot be made is refused by the create itself.
+  const planned = await records.preview(module, fields).catch((error: unknown) => {
+    if (isAppError(error)) return { fields };
+    throw error;
+  });
   return pickOwner(ctx.orgId, {
     module,
     ruleId,
-    fields,
-    definitions: (await ruleRecords(ctx, null).getModule(module)).fields,
+    fields: planned.fields,
+    definitions: (await records.getModule(module)).fields,
     userId: ctx.userId,
     now: new Date(),
   });

@@ -453,6 +453,11 @@
     "widgetArchiveLink": "The archive holds a link or a special file: {name}",
     "widgetArchiveEncrypted": "The archive is encrypted.",
     "widgetArchiveTwice": "Two files in the archive have the same name: {name}",
-    "widgetArchiveType": "Files of this type are not allowed: {name}"
+    "widgetArchiveType": "Files of this type are not allowed: {name}",
+    "passwordResetOwn": "You cannot create a reset link for yourself.",
+    "passwordResetOwner": "Nobody else can reset the password of the organization owner.",
+    "passwordResetHigher": "This person has more rights than you.",
+    "passwordResetElsewhere": "This account is also used outside this organization, so its password cannot be reset from here.",
+    "passwordResetTooMany": "Too many reset links were created. Try again in an hour."
   }
 }

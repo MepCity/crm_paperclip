@@ -453,6 +453,11 @@
     "widgetArchiveLink": "Arşivde bir bağlantı ya da özel dosya var: {name}",
     "widgetArchiveEncrypted": "Arşiv şifreli.",
     "widgetArchiveTwice": "Arşivdeki iki dosyanın adı aynı: {name}",
-    "widgetArchiveType": "Bu türdeki dosyalara izin verilmiyor: {name}"
+    "widgetArchiveType": "Bu türdeki dosyalara izin verilmiyor: {name}",
+    "passwordResetOwn": "Kendiniz için sıfırlama bağlantısı oluşturamazsınız.",
+    "passwordResetOwner": "Kuruluş sahibinin parolasını başka kimse sıfırlayamaz.",
+    "passwordResetHigher": "Bu kişinin yetkileri sizinkilerden fazla.",
+    "passwordResetElsewhere": "Bu hesap bu kuruluşun dışında da kullanıldığı için parolası buradan sıfırlanamaz.",
+    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin."
   }
 }
