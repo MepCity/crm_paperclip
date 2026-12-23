@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { standardPermissions } from "../access";
 import type { AccessData, StoredFieldAccess } from "../access/types";
+import type { CustomizationCommand } from "../customization/commands";
+import { CustomizationService } from "../customization/service";
 import { RecordLockedForApprovalError } from "../errors";
+import {
+  fixtureCustomizationPort,
+  fixtureSchemaCoordinator,
+} from "../records/fixture/metadata-projection";
 import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
 import type { OrgContext } from "../tenancy/types";
 import type { BlueprintTransition } from "./model";
@@ -417,4 +423,57 @@ it("holds the field against an import, which takes new records in", async () => 
     system(admin).update("Leads", id, { Lead_Status: "Contacted" }, { sourceTimes }),
   ).rejects.toMatchObject({ messageKey: "recordInBlueprint", reason: "rule" });
   await system(admin).update("Leads", id, { City: "Bursa" }, { sourceTimes });
+});
+
+it("keeps to the validation and layout rules of the module", async () => {
+  await start();
+  const service = new CustomizationService(admin, fixtureCustomizationPort(), true);
+  const run = (command: CustomizationCommand) =>
+    service.execute(
+      "Leads",
+      {
+        expectedRevision: fixtureSchemaCoordinator().metadata.revision(admin.orgId, "Leads"),
+        command,
+      },
+      [command.type],
+    );
+  await run({
+    type: "layoutRule.save",
+    rule: {
+      name: "Contacted needs a phone",
+      description: "",
+      primaryField: "field:Lead_Status",
+      active: true,
+      conditions: [
+        {
+          criteria: { field: "field:Lead_Status", comparator: "equal", value: "Contacted" },
+          showFields: [],
+          showSections: [],
+          requireFields: ["field:Phone"],
+        },
+      ],
+    },
+  });
+  await run({
+    type: "validationRule.save",
+    rule: {
+      field: "field:Lead_Status",
+      criteria: { field: "field:Lead_Status", comparator: "equal", value: "Junk Lead" },
+      message: "Nothing is junk.",
+      executesOn: "create_edit",
+      active: true,
+    },
+  });
+  const { id } = await lead();
+  await expect(take("rep", id, "call")).rejects.toMatchObject({
+    fieldErrors: { Phone: ["This field is required."] },
+  });
+  await records(as("rep")).update("Leads", id, { Phone: "0212" });
+  await take("rep", id, "call");
+  await expect(take("rep", id, "junk")).rejects.toMatchObject({
+    fieldErrors: { Lead_Status: ["Nothing is junk."] },
+  });
+  expect(await runner.status(as("rep"), "Leads", id)).toMatchObject({
+    state: { value: "Contacted" },
+  });
 });

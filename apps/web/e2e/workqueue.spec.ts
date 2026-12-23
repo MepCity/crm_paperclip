@@ -259,7 +259,8 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(taskLink).toBeVisible();
   const taskHref = await taskLink.getAttribute("href");
   expect(taskHref).toMatch(new RegExp(`^/crm/${slug}/tab/Tasks/`));
-  expect(writes).toEqual([]);
+  // The dismissed welcome is remembered for the user; nothing else on the page writes.
+  expect(writes).toEqual([`POST /crm/${slug}/workqueue`]);
   // Destination record pages have their own read POST contract; the queue itself is GET-only.
   await taskLink.click();
   await expect(page).toHaveURL(taskHref ?? "");
