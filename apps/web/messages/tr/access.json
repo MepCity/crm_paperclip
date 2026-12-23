@@ -380,7 +380,8 @@
       "reordered": "Yeniden sıralandı",
       "note_added": "Not eklendi",
       "attachment_added": "Ek eklendi",
-      "attachment_deleted": "Ek silindi"
+      "attachment_deleted": "Ek silindi",
+      "downloaded": "İndirildi"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -417,7 +418,10 @@
       "approval_processes": "Onay Süreçleri",
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
-      "recycle_bin": "Geri Dönüşüm Kutusu"
+      "recycle_bin": "Geri Dönüşüm Kutusu",
+      "data_backup": "Veri Yedeklemesi",
+      "sample_data": "Örnek Veriler",
+      "admin_tools": "Yönetici Araçları"
     }
   },
   "loginHistory": {

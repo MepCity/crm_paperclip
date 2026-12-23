@@ -81,14 +81,23 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   webforms: "manageWebforms",
   portals: "managePortals",
   "google-extensions": "manageIntegrations",
+  storage: "dataManagement",
+  "admin-tools": "dataManagement",
 };
+
+/** Settings pages of the administrator profile alone, whatever a custom profile allows. */
+const administratorPages: ReadonlySet<string> = new Set([
+  "translations",
+  "data-backup",
+  "remove-sample-data",
+]);
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
-  if (id === "translations") return permissions.profile.kind === "administrator";
+  if (administratorPages.has(id)) return permissions.profile.kind === "administrator";
   const adminKey = settingsAdminKey[id];
   return !adminKey || permissions.admin[adminKey];
 }
@@ -97,7 +106,8 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
 export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
   if (link.module && permissions.modules[link.module]?.view === false) return false;
-  if (link.group && link.id === "translations") return isSettingsPageAllowed(link.id, permissions);
+  if (link.group && administratorPages.has(link.id))
+    return isSettingsPageAllowed(link.id, permissions);
   const adminKey = settingsAdminKey[link.id];
   if (adminKey && link.group && !permissions.admin[adminKey]) return false;
   if (
@@ -419,6 +429,38 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["export-history"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/export-history`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "data-backup",
+    label: english.shell["data-backup"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/data-backup`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "remove-sample-data",
+    label: english.shell["remove-sample-data"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/remove-sample-data`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "storage",
+    label: english.shell.storage,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/storage`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "admin-tools",
+    label: english.shell["admin-tools"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/admintools`,
     match: "exact",
     group: "Data Administration",
   },

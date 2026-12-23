@@ -380,7 +380,8 @@
       "reordered": "Reordered",
       "note_added": "Note added",
       "attachment_added": "Attachment added",
-      "attachment_deleted": "Attachment deleted"
+      "attachment_deleted": "Attachment deleted",
+      "downloaded": "Downloaded"
     },
     "areas": {
       "users": "Users",
@@ -417,7 +418,10 @@
       "approval_processes": "Approval Processes",
       "review_processes": "Review Processes",
       "journeys": "Journeys",
-      "recycle_bin": "Recycle Bin"
+      "recycle_bin": "Recycle Bin",
+      "data_backup": "Data Backup",
+      "sample_data": "Sample Data",
+      "admin_tools": "Admin Tools"
     }
   },
   "loginHistory": {
