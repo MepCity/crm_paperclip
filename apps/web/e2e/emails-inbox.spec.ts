@@ -15,6 +15,8 @@ test.beforeEach(async ({ page }) => {
       },
     });
   });
+  // Opening an unread message marks it as read; the synthetic ones are not on the server.
+  await page.route("**/crm/v2.2/mail/messages", (route) => route.fulfill({ json: { data: {} } }));
 });
 
 test("email folders and messages persist in URL and browser history", async ({ page }) => {
@@ -43,7 +45,7 @@ test("email folders and messages persist in URL and browser history", async ({ p
   const reader = page.getByRole("region", { name: "Reading pane" });
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
   await expect(reader.getByText("project-overview.pdf")).toBeVisible();
-  const firstMessage = reader.getByRole("button").first();
+  const firstMessage = reader.locator("button[aria-expanded]").first();
   await expect(firstMessage).toHaveAttribute("aria-expanded", "false");
   await firstMessage.click();
   await expect(reader.getByText("Could you share an overview of the proposed work?")).toBeVisible();
@@ -56,9 +58,12 @@ test("email folders and messages persist in URL and browser history", async ({ p
   await page.goBack();
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
   expect(requests.length).toBeGreaterThan(0);
+  // Besides the lists, only the one that marks the opened message as read.
   expect(
-    requests.filter((url) => new URL(url).pathname !== "/crm/v2.2/mail/conversations"),
-  ).toEqual([]);
+    requests
+      .map((url) => new URL(url).pathname)
+      .filter((path) => path !== "/crm/v2.2/mail/conversations"),
+  ).toEqual(["/crm/v2.2/mail/messages"]);
   await page.reload();
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
   await page.getByRole("button", { name: "Scheduled 0" }).click();
@@ -273,7 +278,10 @@ test("emails inbox control inventory (E-01..E-38) matches what Module 10 renders
   await expect(page).toHaveURL(/folder=inbox&message=conversation-1$/);
 
   // Keep the write guard active through the complete calendar round trip.
-  expect(nonGetRequests).toEqual([]);
+  // Opening the unread message marked it as read, each time the inbox was shown; nothing else.
+  expect(
+    nonGetRequests.filter((request) => !/^PATCH \S+\/crm\/v2\.2\/mail\/messages$/.test(request)),
+  ).toEqual([]);
 
   // Clean page errors
   assertNoPageErrors(pageErrors);
