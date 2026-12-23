@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { mapTestFields } from "../customization/test-fields";
 import { ForbiddenError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
 import type { RecordWriteObserver } from "../records/write-observer";
@@ -11,6 +12,7 @@ import {
   PORTAL_NOT_FOUND_BODY,
   type PortalDataPrincipal,
   type PortalDataResult,
+  type PortalListField,
   type PortalListPage,
   type PortalModules,
 } from "./index";
@@ -595,6 +597,76 @@ describe("portal writes (ADR 0019a §4.3)", () => {
     const deal = await data.update(p, "Deals", env.rows.Deals.own, { Deal_Name: "X" });
     expect(deal).toEqual({ ok: false, status: 404, body: PORTAL_NOT_FOUND_BODY });
     expect((await data.create(p, "Deals", { Deal_Name: "X" })).ok).toBe(false);
+  });
+
+  it("tells the choices of the fields the visitor may edit, and of no other", async () => {
+    const env = await seedOrg();
+    const { ctx } = env;
+    await mapTestFields(ctx, "Cases", ["Type", "Priority"], { Problem: ["High"] });
+    // Status is read-only for the user type: it narrows, but nothing is told of it.
+    await mapTestFields(ctx, "Cases", ["Status", "Case_Reason"], { New: ["New problem"] });
+    await mapTestFields(ctx, "Contacts", ["Salutation", "Lead_Source"], { "Mr.": ["Cold Call"] });
+    const type = await env.admin.createUserType(ctx, {
+      name: "Lists",
+      modules: {
+        Contacts: {
+          enabled: true,
+          scope: "contact",
+          actions: { view: true, edit: true },
+          fields: fields([
+            ["Last_Name", "read"],
+            ["Lead_Source", "edit"],
+          ]),
+        },
+        Cases: {
+          enabled: true,
+          scope: "contact",
+          actions: { view: true, create: true },
+          fields: fields([
+            ["Subject", "edit"],
+            ["Type", "edit"],
+            ["Priority", "edit"],
+            ["Case_Reason", "edit"],
+            ["Status", "read"],
+          ]),
+        },
+      },
+    });
+    const p = env.principal(env.ids.c1, type.id);
+    const values = (list?: PortalListField) => list?.options.map(({ storedValue }) => storedValue);
+
+    const cases = ok(await data.choices(p, "Cases")).fields;
+    expect(cases.map(({ apiName }) => apiName)).toEqual(["Type", "Priority", "Case_Reason"]);
+    expect(cases[1]).toMatchObject({
+      dependsOn: { parent: "Type", values: { Problem: ["High"] } },
+    });
+    expect(values(cases[2])).toEqual(["-None-", "New problem"]);
+    expect(JSON.stringify(cases)).not.toContain("Status");
+
+    await env.system.update("Contacts", env.ids.c1, { Salutation: "Mr." });
+    const own = ok(await data.choices(p, "Contacts")).fields;
+    expect(own.map((list) => [list.apiName, values(list)])).toEqual([
+      ["Lead_Source", ["-None-", "Cold Call"]],
+    ]);
+    expect(JSON.stringify(own)).not.toContain("Salutation");
+
+    for (const [who, module] of [
+      [p, "Deals"],
+      [p, "Accounts"],
+      [env.principal("987654321", type.id), "Contacts"],
+    ] as const)
+      expect(await data.choices(who, module)).toEqual({
+        ok: false,
+        status: 404,
+        body: PORTAL_NOT_FOUND_BODY,
+      });
+
+    const pair = { Subject: "Pair", Type: "Problem", Priority: "Low" };
+    expect(await data.create(p, "Cases", pair)).toMatchObject({
+      ok: false,
+      status: 422,
+      body: { errors: { Priority: [expect.any(String)] } },
+    });
   });
 
   it("Case create sets the relationship server-side and the owner from the user type", async () => {

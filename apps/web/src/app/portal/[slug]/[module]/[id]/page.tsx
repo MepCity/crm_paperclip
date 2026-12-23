@@ -12,6 +12,12 @@ import {
 } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
 import {
+  chosenValue,
+  PortalListInput,
+  type PortalValues,
+  usePortalLists,
+} from "@/modules/external-portal/portal-lists";
+import {
   portalErrorMessage,
   portalFieldLabel,
   portalModuleLabel,
@@ -41,7 +47,7 @@ export default function PortalRecordDetailPage() {
 
   // Edit mode for own contact
   const [editing, setEditing] = useState(false);
-  const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const [editValues, setEditValues] = useState<PortalValues>({});
   const [saving, setSaving] = useState(false);
 
   const moduleConfig = session?.userType?.modules?.[moduleParam];
@@ -51,6 +57,8 @@ export default function PortalRecordDetailPage() {
     moduleParam === "Contacts" && session?.user?.recordId && session.user.recordId === recordId;
 
   const canEdit = Boolean(isOwnContact && moduleConfig?.actions?.edit);
+
+  const { lists, failed } = usePortalLists(slug, moduleParam, canEdit && editing);
 
   const loadRecord = useCallback(async () => {
     setLoading(true);
@@ -66,11 +74,11 @@ export default function PortalRecordDetailPage() {
       delete recordData.fields;
       setRecord(recordData);
       // Initialize edit values
-      const initial: Record<string, string> = {};
+      const initial: PortalValues = {};
       for (const [k, v] of Object.entries(recordData)) {
         if (v !== null && v !== undefined && typeof v !== "object") {
           initial[k] = String(v);
-        }
+        } else if (Array.isArray(v) && v.every((item) => typeof item === "string")) initial[k] = v;
       }
       setEditValues(initial);
     } catch (err) {
@@ -128,10 +136,11 @@ export default function PortalRecordDetailPage() {
       const patch: Record<string, unknown> = {};
       for (const key of editableFieldNames) {
         if (key in editValues) {
-          patch[key] = editValues[key];
+          const isList = lists?.some(({ apiName }) => apiName === key);
+          patch[key] = isList ? chosenValue(editValues[key]) : editValues[key];
         }
       }
-      await updatePortalRecord(slug, "Contacts", recordId, patch);
+      await updatePortalRecord(slug, "Contacts", recordId, patch, language);
       await loadRecord();
       await refresh();
       setEditing(false);
@@ -203,7 +212,7 @@ export default function PortalRecordDetailPage() {
                 <button
                   type="submit"
                   form="portal-edit-form"
-                  disabled={saving}
+                  disabled={saving || (!lists && !failed)}
                   className="rounded bg-[var(--color-primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
                   data-testid="portal-contact-save-button"
                 >
@@ -217,9 +226,9 @@ export default function PortalRecordDetailPage() {
         )}
       </div>
 
-      {error && (
+      {(error || (editing && failed)) && (
         <div className="rounded border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
+          {error ?? t("publicPages.portal.errors.loadListsFailed")}
         </div>
       )}
 
@@ -231,6 +240,7 @@ export default function PortalRecordDetailPage() {
               {fieldKeys.map((key) => {
                 const isFieldEditable = editableFieldNames.has(key);
                 const val = editValues[key] ?? "";
+                const list = lists?.find(({ apiName }) => apiName === key);
 
                 if (!isFieldEditable) {
                   return (
@@ -253,16 +263,28 @@ export default function PortalRecordDetailPage() {
                     >
                       {portalFieldLabel(key, t, language)}
                     </label>
-                    <input
-                      id={`field-${key}`}
-                      data-testid={`portal-input-${key}`}
-                      type="text"
-                      value={val}
-                      onChange={(e) =>
-                        setEditValues((prev) => ({ ...prev, [key]: e.target.value }))
-                      }
-                      className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-                    />
+                    {lists && list ? (
+                      <PortalListInput
+                        module={moduleParam}
+                        id={`field-${key}`}
+                        testId={`portal-input-${key}`}
+                        list={list}
+                        lists={lists}
+                        values={editValues}
+                        onChange={setEditValues}
+                      />
+                    ) : (
+                      <input
+                        id={`field-${key}`}
+                        data-testid={`portal-input-${key}`}
+                        type="text"
+                        value={val}
+                        onChange={(e) =>
+                          setEditValues((prev) => ({ ...prev, [key]: e.target.value }))
+                        }
+                        className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    )}
                   </div>
                 );
               })}

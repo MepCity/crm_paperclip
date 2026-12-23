@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** The address of a link for the record in the body, as far as the reader may see the record. */
 export const POST = apiRoute<{ linkId: string }>(
   async ({ ctx, request, params, query }) => {
-    const { record_id: recordId } = await jsonBody(request);
+    const { record_id: recordId } = await jsonBody(request, ["record_id"]);
     return {
       address: await customLinks().open(
         ctx,

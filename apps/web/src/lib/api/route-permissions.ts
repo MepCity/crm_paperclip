@@ -66,6 +66,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "POST /crm/v2.2/settings/fields": customize,
   "PATCH /crm/v2.2/settings/fields": customize,
   "DELETE /crm/v2.2/settings/fields": customize,
+  "GET /crm/v2.2/settings/fields/uses": customize,
   "PATCH /crm/v2.2/settings/conversion_mapping": customize,
   "GET /crm/v2.2/settings/map_dependency": customize,
   "POST /crm/v2.2/settings/map_dependency": customize,

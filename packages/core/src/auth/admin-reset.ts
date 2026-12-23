@@ -1,13 +1,11 @@
 import { schema } from "@crm/db";
 import { and, count, eq, gt, isNull, lt, ne } from "drizzle-orm";
-import { buildAccessSnapshot } from "../access/evaluate";
-import { descendantRoleIds } from "../access/groups";
-import { loadAccessData } from "../access/store";
-import type { AccessSnapshot } from "../access/types";
+import { actorIn, loadAccessState, personWithin } from "../access/rank";
 import { recordSettingChanges } from "../audit-log/record-settings";
 import { getDb } from "../database";
 import {
   ConflictError,
+  type ErrorText,
   errorText,
   ForbiddenError,
   isAppError,
@@ -33,26 +31,31 @@ export const ADMIN_RESET_LIMITS = { person: 3, administrator: 10 } as const;
 const links = schema.passwordResetLinks;
 const open = () => and(isNull(links.usedAt), isNull(links.revokedAt));
 
-/** Whether the target holds any right in this organization that the actor lacks. */
-function ranksHigher(target: AccessSnapshot, actor: AccessSnapshot, roles: Roles): boolean {
-  if (actor.profileKind === "administrator") return false;
-  if (target.profileKind === "administrator") return true;
-  const own = actor.permissions.admin as Record<string, unknown>;
-  for (const [key, value] of Object.entries(target.permissions.admin)) {
-    const mine = own[key];
-    if (Array.isArray(value)) {
-      if (value.some((module) => !Array.isArray(mine) || !mine.includes(module))) return true;
-    } else if (value === true && mine !== true) return true;
-  }
-  return descendantRoleIds(roles, target.roleId).has(actor.roleId);
-}
-type Roles = Parameters<typeof descendantRoleIds>[0];
+type Refusals = Record<"own" | "owner" | "higher" | "elsewhere", ErrorText>;
+const LINK_REFUSALS: Refusals = {
+  own: errorText("passwordResetOwn", "You cannot create a reset link for yourself."),
+  owner: errorText(
+    "passwordResetOwner",
+    "Nobody else can reset the password of the organization owner.",
+  ),
+  higher: errorText("passwordResetHigher", "This person has more rights than you."),
+  elsewhere: errorText(
+    "passwordResetElsewhere",
+    "This account is also used outside this organization, so its password cannot be reset from here.",
+  ),
+};
 
 /**
- * Throws unless `ctx.userId` may give this person a link right now. Both rows it depends on are
- * locked, so nobody joins another organization between the check and the end of the transaction.
+ * Throws unless `ctx.userId` may help this person back into their account right now. Both rows it
+ * depends on are locked, so nobody joins another organization between the check and the end of the
+ * transaction.
  */
-async function assertMayReset(tx: Transaction, ctx: OrgContext, userId: string) {
+export async function assertMayReset(
+  tx: Transaction,
+  ctx: OrgContext,
+  userId: string,
+  refusals: Refusals = LINK_REFUSALS,
+) {
   const [org] = await tx
     .select({ owner: schema.organizations.ownerUserId })
     .from(schema.organizations)
@@ -74,23 +77,11 @@ async function assertMayReset(tx: Transaction, ctx: OrgContext, userId: string) 
     .for("update", { of: schema.users });
   // An invited person has no membership yet, and a removed one has none any more.
   if (!person) throw new NotFoundError();
-  if (userId === ctx.userId)
-    throw new ConflictError(
-      errorText("passwordResetOwn", "You cannot create a reset link for yourself."),
-    );
-  if (userId === org.owner)
-    throw new ForbiddenError(
-      errorText(
-        "passwordResetOwner",
-        "Nobody else can reset the password of the organization owner.",
-      ),
-    );
-  const actor = await loadAccessData(tx, ctx.orgId, ctx.userId);
-  const target = await loadAccessData(tx, ctx.orgId, userId);
-  if (ranksHigher(buildAccessSnapshot(target), buildAccessSnapshot(actor), actor.roles))
-    throw new ForbiddenError(
-      errorText("passwordResetHigher", "This person has more rights than you."),
-    );
+  if (userId === ctx.userId) throw new ConflictError(refusals.own);
+  if (userId === org.owner) throw new ForbiddenError(refusals.owner);
+  const state = await loadAccessState(tx, ctx.orgId);
+  if (!personWithin(actorIn(state, ctx.userId), state, userId))
+    throw new ForbiddenError(refusals.higher);
   const [elsewhere] = await tx
     .select({ id: schema.memberships.organizationId })
     .from(schema.memberships)
@@ -98,13 +89,7 @@ async function assertMayReset(tx: Transaction, ctx: OrgContext, userId: string) 
       and(eq(schema.memberships.userId, userId), ne(schema.memberships.organizationId, ctx.orgId)),
     )
     .limit(1);
-  if (elsewhere)
-    throw new ForbiddenError(
-      errorText(
-        "passwordResetElsewhere",
-        "This account is also used outside this organization, so its password cannot be reset from here.",
-      ),
-    );
+  if (elsewhere) throw new ForbiddenError(refusals.elsewhere);
   return person;
 }
 
@@ -218,6 +203,15 @@ export async function claimAdminResetLink(
     );
     return claimed;
   });
+}
+
+/** The person a handed-over link is for, without using it up. */
+export async function adminResetPerson(token: string): Promise<string | null> {
+  const [link] = await getDb()
+    .select({ userId: links.userId })
+    .from(links)
+    .where(and(eq(links.tokenHash, hashInvitationToken(token)), open()));
+  return link?.userId ?? null;
 }
 
 /** The handed-over links of a person die when the password changes in any way. */

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
+import { DecimalInput } from "@/components/ui/decimal-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { RuleResult } from "./types";
 
@@ -48,7 +49,10 @@ export function Choice<T extends string>({
   return hideLabel ? select : <Labeled label={label}>{select}</Labeled>;
 }
 
-/** A whole number; an empty box is `null`. */
+/**
+ * A whole number in the organization's notation; an empty box is `null`. Text that is not such a
+ * number stays with its error and is `NaN`, which no rule accepts.
+ */
 export function WholeNumber({
   label,
   value,
@@ -63,16 +67,14 @@ export function WholeNumber({
   min?: number;
 }) {
   const input = (
-    <input
-      type="number"
-      step={1}
-      min={min}
-      aria-label={hideLabel ? label : undefined}
+    <DecimalInput
+      label={label}
+      aria-label={label}
       className={`${controlClass} w-24`}
-      value={value ?? ""}
-      onChange={(event) =>
-        onChange(event.target.value === "" ? null : Math.trunc(Number(event.target.value)))
-      }
+      maximumFractionDigits={0}
+      minValue={min}
+      value={value}
+      onChange={(next) => onChange(typeof next === "string" ? Number.NaN : next)}
     />
   );
   return hideLabel ? input : <Labeled label={label}>{input}</Labeled>;

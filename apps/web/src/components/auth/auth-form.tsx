@@ -47,7 +47,7 @@ export function AuthForm({
   validators: Record<string, Validator>;
   submitLabel: string;
   onSend: (data: FormData) => Promise<AuthResult>;
-  onDone: () => void;
+  onDone: (result: Extract<AuthResult, { ok: true }>) => void;
   /** Field to return to when the server refuses without naming one. */
   focusOnRefusal?: string;
   testId?: string;
@@ -105,7 +105,8 @@ export function AuthForm({
     sending.current = false;
     setSending(false);
     if (result.ok) {
-      startLeaving(onDone);
+      const done = result;
+      startLeaving(() => onDone(done));
       return;
     }
     const named = Object.entries(result.fieldErrors ?? {}).filter(([name]) => name in validators);

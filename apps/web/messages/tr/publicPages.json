@@ -167,6 +167,7 @@
       "requestFailed": "İstek başarısız oldu (durum {status})",
       "sendResetFailed": "Sıfırlama bağlantısı gönderilemedi.",
       "loadRecordsFailed": "Kayıtlar yüklenemedi",
+      "loadListsFailed": "Formun seçenekleri yüklenemedi. Sayfayı yenileyin.",
       "loadRecordFailed": "Kayıt yüklenemedi",
       "updateRecordFailed": "Kayıt güncellenemedi",
       "createCaseFailed": "Servis dosyası oluşturulamadı"

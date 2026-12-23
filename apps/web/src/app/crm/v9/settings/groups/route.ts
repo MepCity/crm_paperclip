@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const GET = accessRoute(async ({ ctx }) => ({ groups: await access.listGroups(ctx) }));
 
 export const POST = accessRoute(async ({ ctx, request }) => {
-  const body = await jsonBody(request);
+  const body = await jsonBody(request, ["name", "description", "members"]);
   return {
     group: await access.createGroup(ctx, {
       name: body.name as string,

@@ -61,8 +61,17 @@ Every command states the revision it was made for (`schemaRevision`); a stale on
 
 Before a publication is accepted, `InMemorySchemaCoordinator` checks the stored records, the
 recycle bin included: values must fit a new length, unique fields must not repeat and an option in
-use cannot be removed. A field that a saved view or board uses cannot be deleted. Making a field
-required does not touch existing records; the next save of a record asks for the value.
+use cannot be removed. Making a field required does not touch existing records; the next save of a
+record asks for the value.
+
+A field that something uses cannot be deleted, as in the reference CRM; the refusal names every use,
+and the settings show them before they ask. `fieldUses` (`@crm/core/records/field-uses`) reads all
+definitions through one walker, `namedFields`: formulas, rollups, dependencies, rules, views,
+boards, reports, dashboards, forecasts, processes, scoring, assignment, web forms, portals, kiosks,
+wizards, Canvas designs and e-mail templates. A new kind of definition is one more line there, as
+long as it keeps field names under the keys that `named-fields.ts` lists. Columns of views and places
+on layouts do without the field and do not hold it back. The code of functions is not searched. The
+reference documents the refusal and some of the places; the complete list is our reading of it.
 
 Deleting a field retires it. No surface shows it, its values stay in the records, and restoring it
 brings both back. Values are never purged.
