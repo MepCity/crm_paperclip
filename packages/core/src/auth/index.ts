@@ -6,10 +6,15 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { recordLogin } from "../audit-log/record-login";
 import { getDb } from "../database";
 import { type Env, parseEnv } from "../env";
-import { UnauthenticatedError } from "../errors";
+import { ConflictError, errorText, UnauthenticatedError } from "../errors";
 import { readBoundedBody } from "../http/body";
-import { isProxyTrusted } from "../http/client-ip";
-import { claimAdminResetLink, voidAdminResetLinks } from "./admin-reset";
+import { CLIENT_IP_HEADER, clientAddress, isProxyTrusted } from "../http/client-ip";
+import { invitedPasswordRules } from "../security/effective";
+import { isSessionOver } from "../security/entry";
+import { type PasswordFault, passwordFaults } from "../security/model";
+import { checkNewPassword, notePasswordStrength } from "../security/passwords";
+import { SECOND_FACTOR_PATH, secondFactorSignIn } from "../security/sign-in-plugin";
+import { adminResetPerson, claimAdminResetLink, voidAdminResetLinks } from "./admin-reset";
 import { DEV_ADMIN_EMAIL, isDevLoginEnabled } from "./dev-login";
 import {
   deliverPasswordReset,
@@ -25,7 +30,6 @@ export function secureCookies(appUrl: string): boolean {
   return new URL(appUrl).protocol === "https:";
 }
 
-const CLIENT_IP_HEADER = "x-crm-client-ip";
 const MAX_AUTH_BODY = 8 * 1024;
 /** Posts that carry a credential: their body is read here first and each has its own throttle. */
 const CREDENTIAL_POSTS: Record<string, AuthThrottleKind> = {
@@ -33,6 +37,8 @@ const CREDENTIAL_POSTS: Record<string, AuthThrottleKind> = {
   "/sign-up/email": "sign-up",
   "/request-password-reset": "reset-request",
   "/reset-password": "reset",
+  "/change-password": "password",
+  [SECOND_FACTOR_PATH]: "second-factor",
 };
 
 const PASSWORD_LENGTH = { min: 10, max: 128 } as const;
@@ -64,6 +70,9 @@ export function createAuth(env: Env) {
         await voidAdminResetLinks(user.id);
       },
     },
+    plugins: [secondFactorSignIn],
+    // Unused, and one more place to try passwords at.
+    disabledPaths: ["/verify-password"],
     user: { modelName: "users" },
     session: { modelName: "sessions", cookieCache: { enabled: false } },
     account: { modelName: "accounts" },
@@ -95,6 +104,7 @@ export function createAuth(env: Env) {
         "/sign-up/email": { window: 60, max: 5 },
         "/request-password-reset": { window: 60, max: 5 },
         "/reset-password": { window: 60, max: 10 },
+        [SECOND_FACTOR_PATH]: { window: 60, max: 10 },
       },
     },
   });
@@ -168,13 +178,48 @@ const INVALID_LOGIN = {
   message: "Invalid email or password.",
 };
 
+const isAcceptableLength = (password: unknown): password is string =>
+  typeof password === "string" &&
+  password.length >= PASSWORD_LENGTH.min &&
+  password.length <= PASSWORD_LENGTH.max;
+
+/** Which rules of the person's organizations a new password breaks. */
+const passwordRefused = (faults: PasswordFault[]) =>
+  Response.json(
+    { code: "PASSWORD_RULES", message: "The password does not meet the rules.", faults },
+    { status: 400 },
+  );
+
+/** Whose password a reset token of either kind would set, without using it up. */
+async function personOfResetToken(token: string): Promise<{ id: string; email: string } | null> {
+  if (!token) return null;
+  const { internalAdapter } = await getAuth().$context;
+  const mailed = await internalAdapter.findVerificationValue(`reset-password:${token}`);
+  const id = mailed?.value ?? (await adminResetPerson(token));
+  const user = id ? await internalAdapter.findUserById(id) : null;
+  return user && { id: user.id, email: user.email };
+}
+
+const isHalfway = async (response: Response) =>
+  ((await response.clone().json()) as { secondFactor?: unknown }).secondFactor === true;
+
+/** For what only the owner of an account may do. Guesses are limited as at the sign-in page. */
+export async function isCurrentPassword(userId: string, password: string): Promise<boolean> {
+  if (!checkAuthThrottle("password", null, userId))
+    throw new ConflictError(
+      errorText("tooManyAttempts", "Too many attempts. Try again in a few minutes."),
+    );
+  const { internalAdapter, password: hasher } = await getAuth().$context;
+  const account = await internalAdapter.findCredentialAccount(userId);
+  return Boolean(account?.password && (await hasher.verify({ hash: account.password, password })));
+}
+
 /**
  * Exchanges a link that an administrator handed over for a token the library accepts. Every other
  * token, and a password the library is about to refuse, is passed on as it is.
  */
 async function redeemableToken(token: string, newPassword: unknown): Promise<string | null> {
-  const length = typeof newPassword === "string" ? newPassword.length : 0;
-  if (!token || length < PASSWORD_LENGTH.min || length > PASSWORD_LENGTH.max) return token;
+  if (!token || !isAcceptableLength(newPassword)) return token;
   const claimed = await claimAdminResetLink(token);
   if (claimed === "void") return null;
   if (!claimed) return token;
@@ -212,17 +257,8 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
   const headers = new Headers(request.headers);
   headers.delete(CLIENT_IP_HEADER);
   const trusted = isProxyTrusted(env);
-  let clientIp: string | null = null;
-  if (trusted) {
-    const forwarded = headers.get("x-forwarded-for");
-    const last = forwarded
-      ?.split(",")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .at(-1);
-    clientIp = last ?? headers.get("x-real-ip")?.trim() ?? null;
-    if (clientIp) headers.set(CLIENT_IP_HEADER, clientIp);
-  }
+  const clientIp = clientAddress(headers, env);
+  if (clientIp) headers.set(CLIENT_IP_HEADER, clientIp);
 
   const path = new URL(request.url).pathname;
   const kind =
@@ -267,13 +303,39 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
       if (signIn) return Response.json(INVALID_LOGIN, { status: 401 });
       return signUp ? signUpRefused() : Response.json({ status: true });
     }
-    if (!checkAuthThrottle(kind, clientIp, email)) {
+    const session = kind === "password" ? await getSession(headers) : null;
+    if (kind === "password" && !session)
+      return Response.json({ code: "UNAUTHORIZED", message: "Unauthorized" }, { status: 401 });
+    if (!checkAuthThrottle(kind, clientIp, session?.user.id ?? email)) {
       return Response.json(
         { code: "TOO_MANY_ATTEMPTS", message: "Too many attempts. Try again later." },
         { status: 429, headers: { "Retry-After": "60" } },
       );
     }
     if (signUp && !(await isSignUpAllowed(email, env))) return signUpRefused();
+    if (signUp) {
+      const rules = await invitedPasswordRules(email);
+      const faults = rules ? passwordFaults(String(body.password ?? ""), rules) : [];
+      if (faults.length) return passwordRefused(faults);
+    }
+    let passwordStored: (() => Promise<void>) | undefined;
+    if (kind === "reset" || kind === "password") {
+      const person = session?.user ?? (await personOfResetToken(String(body.token ?? "")));
+      if (person && isAcceptableLength(body.newPassword)) {
+        const { password } = await getAuth().$context;
+        const checked = await checkNewPassword(person, body.newPassword, password.verify);
+        // Before the link is used up: the person tries again with another password.
+        if (checked.faults.length) return passwordRefused(checked.faults);
+        passwordStored = checked.stored;
+      }
+      // Whoever else is signed in may be the reason for the change.
+      if (kind === "password")
+        body = {
+          currentPassword: body.currentPassword,
+          newPassword: body.newPassword,
+          revokeOtherSessions: true,
+        };
+    }
     if (kind === "reset") {
       const token = await redeemableToken(
         typeof body.token === "string" ? body.token : "",
@@ -283,17 +345,27 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
         return Response.json({ code: "INVALID_TOKEN", message: "Invalid token" }, { status: 400 });
       body = { token, newPassword: body.newPassword };
     }
-    request = new Request(request.url, {
+    // Without its query: the library would also take a token from there, which nobody checked.
+    request = new Request(request.url.replace(/[?#].*$/s, ""), {
       method: request.method,
       headers,
       body: JSON.stringify(body),
     });
+    if (passwordStored) {
+      const response = await getAuth().handler(request);
+      if (response.ok) await passwordStored();
+      return response;
+    }
     if (signIn) {
       const response = await getAuth().handler(request);
-      if (response.ok || response.status === 401)
+      if (response.ok)
+        await notePasswordStrength(String(body.email ?? ""), String(body.password ?? ""));
+      // With a second step to come, the sign-in is noted when that one is over.
+      const halfway = response.ok && (await isHalfway(response));
+      if (!halfway && (response.ok || response.status === 401))
         // Not awaited: the answer must not take longer for an address that has an account.
         void recordLogin({
-          email: String(body.email ?? ""),
+          user: { email: String(body.email ?? "") },
           outcome: response.ok ? "success" : "failed",
           ipAddress: clientIp,
           userAgent: headers.get("user-agent"),
@@ -307,7 +379,15 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
       return String(refusal.code).startsWith("USER_ALREADY_EXISTS") ? signUpRefused() : response;
     }
   } else if (trusted || headers.has(CLIENT_IP_HEADER) !== request.headers.has(CLIENT_IP_HEADER)) {
-    request = new Request(request, { headers });
+    // Built from its parts: the server's own request class cannot be copied by the constructor.
+    const reads = request.method === "GET" || request.method === "HEAD";
+    const body = reads ? undefined : await readBoundedBody(request, MAX_AUTH_BODY);
+    if (body === null) return Response.json({ message: "Request too large." }, { status: 413 });
+    request = new Request(request.url, {
+      method: request.method,
+      headers,
+      ...(body ? { body } : {}),
+    });
   }
   return getAuth().handler(request);
 }
@@ -315,6 +395,10 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
 export async function getSession(headers: Headers): Promise<Session | null> {
   const result = await getAuth().api.getSession({ headers });
   if (!result) return null;
+  if (await isSessionOver(result.session.id, result.user.id)) {
+    await getDb().delete(schema.sessions).where(eq(schema.sessions.id, result.session.id));
+    return null;
+  }
   return {
     user: { id: result.user.id, email: result.user.email, name: result.user.name },
     sessionId: result.session.id,

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -46,6 +47,8 @@ export const organizations = pgTable(
     fiscalYear: jsonb("fiscal_year").$type<FiscalYearSettings>(),
     fiscalYearUpdatedBy: uuid("fiscal_year_updated_by"),
     fiscalYearUpdatedAt: timestamp("fiscal_year_updated_at", { withTimezone: true }),
+    /** Whether any security policy sets a rule (`packages/core/src/security`). */
+    securityRules: boolean("security_rules").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

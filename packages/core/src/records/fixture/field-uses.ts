@@ -1,0 +1,264 @@
+import { sql } from "drizzle-orm";
+import { type NamedFieldsOptions, namedFields } from "../../customization/named-fields";
+import type { CustomizationField, EffectiveModuleDefinition } from "../../customization/types";
+import { reportFieldNames } from "../../definitions/report-relations";
+import { type KioskDefinition, recordSources } from "../../kiosks/model";
+import { withOrg } from "../../tenancy";
+import type { OrgContext } from "../../tenancy/types";
+import { lookupTargetModules } from "../contract";
+import { viewUsesField } from "./custom-views";
+import { fixtureCustomizationPort } from "./metadata-projection";
+import { loadedStore, openRecordStore } from "./open-store";
+
+/** Everything that can name a field, in the order it is listed. */
+export const FIELD_USE_KINDS = [
+  "formula",
+  "rollup",
+  "dependency",
+  "validationRule",
+  "layoutRule",
+  "view",
+  "kanban",
+  "splitView",
+  "workQueue",
+  "report",
+  "dashboard",
+  "forecast",
+  "workflow",
+  "assignmentRule",
+  "threshold",
+  "scoringRule",
+  "approval",
+  "review",
+  "blueprint",
+  "cadence",
+  "journey",
+  "webform",
+  "autoResponse",
+  "portal",
+  "kiosk",
+  "wizard",
+  "canvas",
+  "emailTemplate",
+] as const;
+export type FieldUseKind = (typeof FIELD_USE_KINDS)[number];
+/** `module` is set where the name alone would not say enough; thresholds have no name at all. */
+export interface FieldUse {
+  kind: FieldUseKind;
+  name: string;
+  module?: string;
+}
+export interface FieldUsesOptions {
+  /** Ready-made reports, which are not stored; only their charts can name a field. */
+  readyReports?: () => Promise<ReadonlyMap<string, { name: string; module: string }>>;
+}
+
+const lookupSources = (fields: readonly CustomizationField[]) =>
+  new Map(
+    fields.flatMap((field) => {
+      const [module] = field.dataType === "lookup" ? lookupTargetModules(field) : [];
+      return module ? [[field.apiName, module] as const] : [];
+    }),
+  );
+
+/** What the module definitions themselves say: formulas, rollups and rules hold ids or names. */
+function definitionUses(
+  modules: readonly EffectiveModuleDefinition[],
+  module: string,
+  target: CustomizationField,
+): FieldUse[] {
+  const names = [`${module}.${target.apiName}`, `${module}.${target.id}`];
+  const uses: FieldUse[] = [];
+  for (const { apiName, fields, ...rules } of modules) {
+    const sources = lookupSources(fields);
+    const check = (kind: FieldUseKind, name: string, definition: unknown) => {
+      const found = namedFields(definition, apiName, { sources });
+      if (names.some((one) => found.has(one)))
+        uses.push({ kind, name, ...(apiName === module ? {} : { module: apiName }) });
+    };
+    const label = (id: string) => fields.find((field) => field.id === id)?.label ?? id;
+    for (const field of fields) {
+      if (field.lifecycle !== "active" || (apiName === module && field.id === target.id)) continue;
+      if (field.formula) check("formula", field.label, field.formula);
+      if (field.rollup) {
+        const { rollup } = field;
+        // The rest of a subform's rollup names columns, not fields.
+        check(
+          "rollup",
+          field.label,
+          rollup.subform ? { module: apiName, field: rollup.field } : rollup,
+        );
+      }
+    }
+    if (apiName !== module) continue;
+    for (const { parent, child } of rules.fieldDependencies)
+      check("dependency", `${label(parent)} → ${label(child)}`, { parent, child });
+    for (const { field, criteria } of rules.validationRules)
+      check("validationRule", label(field), { field, criteria });
+    for (const { name, primaryField, conditions } of rules.layoutRules)
+      check("layoutRule", name, { primaryField, conditions });
+  }
+  return uses;
+}
+
+type Row = Record<string, unknown> & { kind: FieldUseKind; name: string; module: string | null };
+
+/** Stored definitions outside the record state. Deleted ones and old versions no longer act. */
+const storedDefinitions = (orgId: string) => {
+  const mine = (table: string) => sql`${sql.identifier(table)}.organization_id = ${orgId}`;
+  return sql`
+    SELECT 'splitView' AS kind, name, module, jsonb_build_object('field', field, 'parts',
+        jsonb_path_query_array(parts, '$[*].criteria')) AS definition
+      FROM split_views WHERE ${mine("split_views")}
+    UNION ALL SELECT 'workQueue', name, NULL, queues
+      FROM work_queue_views WHERE ${mine("work_queue_views")}
+    UNION ALL SELECT 'dashboard', name, NULL, components
+      FROM dashboards WHERE ${mine("dashboards")} AND deleted_at IS NULL
+    UNION ALL SELECT 'forecast', name, 'Deals', criteria
+      FROM forecasts WHERE ${mine("forecasts")} AND archived_at IS NULL AND frozen_at IS NULL
+    UNION ALL SELECT 'workflow', name, module, jsonb_build_array(trigger, branches)
+      FROM workflow_rules WHERE ${mine("workflow_rules")}
+    UNION ALL SELECT 'assignmentRule', name, module, entries
+      FROM assignment_rules WHERE ${mine("assignment_rules")}
+    UNION ALL SELECT kind, name, module, jsonb_build_object('criteria', criteria, 'reviewFields',
+        review_fields, 'onApprove', on_approve, 'onReject', on_reject)
+      FROM approval_processes WHERE ${mine("approval_processes")} AND deleted_at IS NULL
+    UNION ALL SELECT 'cadence', cadences.name, cadences.module, jsonb_build_array(steps, exit_rules)
+      FROM cadences JOIN cadence_versions version
+        ON version.organization_id = cadences.organization_id AND version.cadence_id = cadences.id
+      WHERE ${mine("cadences")} AND version.state <> 'superseded'
+    UNION ALL SELECT 'journey', journeys.name, journeys.module, jsonb_build_array(states, transitions)
+      FROM journeys JOIN journey_versions version
+        ON version.organization_id = journeys.organization_id AND version.journey_id = journeys.id
+      WHERE ${mine("journeys")} AND version.state <> 'superseded'
+    UNION ALL SELECT 'webform', webforms.name, webforms.module, version.fields
+      FROM webforms JOIN webform_versions version
+        ON version.organization_id = webforms.organization_id AND version.form_id = webforms.id
+      WHERE ${mine("webforms")} AND version.state <> 'superseded'
+    UNION ALL SELECT 'autoResponse', name, module, criteria
+      FROM webform_auto_response_rules WHERE ${mine("webform_auto_response_rules")}
+    UNION ALL SELECT 'portal', type.name, part.key, jsonb_build_object('fields',
+        jsonb_path_query_array(part.value, '$.fields[*].apiName'))
+      FROM portal_user_types type, jsonb_each(type.modules) part WHERE ${mine("type")}
+    UNION ALL SELECT 'kiosk', name, module, jsonb_build_array(draft, published)
+      FROM kiosks WHERE ${mine("kiosks")}
+    UNION ALL SELECT 'wizard', name, module, definition
+      FROM wizards WHERE ${mine("wizards")}
+    UNION ALL SELECT 'canvas', name, module, definition
+      FROM canvas_designs WHERE ${mine("canvas_designs")}
+    UNION ALL SELECT 'emailTemplate', name, module, jsonb_build_array(subject, body_html)
+      FROM email_templates WHERE ${mine("email_templates")}`;
+};
+
+type StoredReport = Parameters<typeof reportFieldNames>[0] & { id: string; name: string };
+
+/** Definitions in tables of their own. */
+async function tableUses(
+  ctx: OrgContext,
+  target: string,
+  { readyReports }: FieldUsesOptions,
+): Promise<FieldUse[]> {
+  const { orgId } = ctx;
+  const { definitions, reports, charts } = await withOrg(ctx, async (tx) => ({
+    definitions: (await tx.execute(storedDefinitions(orgId))).rows as Row[],
+    reports: (
+      await tx.execute(sql`SELECT id::text, name, module, columns, criteria,
+          coalesce(grouping, '[]'::jsonb) AS grouping, aggregates, sort, related
+        FROM report_definitions WHERE organization_id = ${orgId} AND deleted_at IS NULL`)
+    ).rows as unknown as StoredReport[],
+    charts: (
+      await tx.execute(
+        sql`SELECT report_id, chart FROM report_charts WHERE organization_id = ${orgId}`,
+      )
+    ).rows as { report_id: string; chart: unknown }[],
+  }));
+  const uses: FieldUse[] = [];
+  for (const { kind, name, module, definition } of definitions) {
+    const found =
+      kind === "kiosk"
+        ? (definition as (KioskDefinition | null)[]).flatMap((version) =>
+            version
+              ? [...namedFields(version, module, { sources: kioskSources(version, module) })]
+              : [],
+          )
+        : [...namedFields(definition, module)];
+    if (found.includes(target)) uses.push({ kind, name });
+  }
+  const chartOf = new Map(charts.map((row) => [row.report_id, row.chart]));
+  for (const report of reports) {
+    const found = new Set(
+      reportFieldNames(report).map(({ module, field }) => `${module}.${field}`),
+    );
+    // The chart names fields the way the report does, so it is read as one more list of columns.
+    const inChart = [...namedFields(chartOf.get(report.id), "-")].map((name) =>
+      name.replace(/^-\./, ""),
+    );
+    for (const { module, field } of reportFieldNames({ ...report, columns: inChart }))
+      found.add(`${module}.${field}`);
+    if (found.has(target)) uses.push({ kind: "report", name: report.name });
+  }
+  const ready = charts.length ? await readyReports?.() : undefined;
+  for (const [id, { name, module }] of ready ?? [])
+    if (namedFields(chartOf.get(id), module).has(target)) uses.push({ kind: "report", name });
+  return uses;
+}
+
+const kioskSources = (
+  definition: KioskDefinition,
+  module: string | null,
+): NonNullable<NamedFieldsOptions["sources"]> =>
+  new Map(recordSources(definition, module).map((source) => [source.ref, source.module]));
+
+/**
+ * Every place that would stop working, or would silently match something else, without the field.
+ * The columns of views and boards, and the layout itself, do without it and are not listed.
+ */
+export async function fieldUses(
+  ctx: OrgContext,
+  module: string,
+  fieldId: string,
+  options: FieldUsesOptions = {},
+): Promise<readonly FieldUse[]> {
+  await openRecordStore(ctx);
+  const port = fixtureCustomizationPort();
+  const own = await port.readEffective(ctx.orgId, module);
+  const field = own.fields.find(({ id }) => id === fieldId);
+  if (!field) return [];
+  const target = `${module}.${field.apiName}`;
+  const others = port
+    .customizedModules(ctx.orgId)
+    .filter((name) => name !== module && port.organizationHas(ctx.orgId, name))
+    .map((name) => port.readEffectiveSync(ctx.orgId, name));
+  const uses = definitionUses([own, ...others], module, field);
+  const store = loadedStore(ctx.orgId);
+  const add = (kind: FieldUseKind, name: string, owner: string, definition: unknown) => {
+    if (namedFields(definition, owner).has(target)) uses.push({ kind, name });
+  };
+  for (const view of store?.views.values() ?? [])
+    if (view.module === module && viewUsesField(view, field.apiName))
+      uses.push({ kind: "view", name: view.name });
+  for (const { name, categorizeBy, aggregateBy } of store?.kanban.get(module)?.views ?? [])
+    add("kanban", name, module, { fields: [categorizeBy, aggregateBy] });
+  for (const { name, module: owner, fieldRules } of store?.scoringRules.values() ?? [])
+    add("scoringRule", name, owner, fieldRules);
+  for (const threshold of store?.thresholds.values() ?? [])
+    if (namedFields(threshold, threshold.module).has(target))
+      uses.push({ kind: "threshold", name: "", module });
+  for (const {
+    name,
+    module: owner,
+    removed,
+    field: state,
+    draft,
+    published,
+  } of store?.blueprints.values() ?? [])
+    if (!removed) add("blueprint", name, owner, [{ field: state }, draft, published]);
+  uses.push(...(await tableUses(ctx, target, options)));
+  const seen = new Set<string>();
+  return uses
+    .filter(({ kind, name, module: other }) => {
+      const key = JSON.stringify([kind, name, other]);
+      return !seen.has(key) && seen.add(key);
+    })
+    .sort((a, b) => FIELD_USE_KINDS.indexOf(a.kind) - FIELD_USE_KINDS.indexOf(b.kind));
+}

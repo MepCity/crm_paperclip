@@ -1,9 +1,13 @@
 import { ValidationError } from "@crm/core/errors";
 import { readFixtureModuleProjection } from "@crm/core/records/fixture/metadata-projection";
+import { onlyKeys } from "@/lib/api/only-keys";
 import { type ApiHandlerInput, apiRoute } from "@/lib/api/server";
 
-/** JSON object body of a write request; a missing body is an empty object. */
-export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+/** JSON object body of a write request with no more than `keys`; a missing body is an empty one. */
+export async function jsonBody(
+  request: Request,
+  keys: readonly string[],
+): Promise<Record<string, unknown>> {
   const text = await request.text();
   if (!text) return {};
   let value: unknown;
@@ -15,7 +19,7 @@ export async function jsonBody(request: Request): Promise<Record<string, unknown
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new ValidationError({ data: ["Send a JSON object."] });
   }
-  return value as Record<string, unknown>;
+  return onlyKeys(value as Record<string, unknown>, keys);
 }
 
 /** Access settings route: same gate as every `/crm/v…` route; services enforce `admin.userManagement`. */
@@ -26,7 +30,10 @@ export function accessRoute(
 }
 
 /** Sharing-rule body (snake_case wire) to the service input. */
-export function ruleFrom(body: Record<string, unknown>) {
+export async function ruleFrom(request: Request) {
+  const body = await jsonBody(request, [
+    ...["module", "name", "source_kind", "source_id", "target_kind", "target_id", "level"],
+  ]);
   return {
     module: body.module as string,
     name: body.name as string,

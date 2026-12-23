@@ -241,6 +241,30 @@ describe("admin customization commands", () => {
     expect(metadata.auditEntries(ctx.orgId, "Leads")).toHaveLength(1);
   });
 
+  it("refuses to delete a field that something names, and says what", async () => {
+    const t = setup();
+    await t.execute({ type: "field.create", field: scalarField });
+    const field = required(t.read().fields.find(({ apiName }) => apiName === "Custom_Note"));
+    const uses = [
+      { kind: "report", name: "North" },
+      { kind: "threshold", name: "", module: "Leads" },
+    ];
+    const service = new CustomizationService(
+      ...([t.ctx, t.metadata, true, undefined, undefined, undefined] as const),
+      async (module, fieldId) => (module === "Leads" && fieldId === field.id ? uses : []),
+    );
+    const retire = { type: "field.retire", fieldId: field.id } as const;
+    await expect(
+      service.execute("Leads", { expectedRevision: t.revision(), command: retire }, allCommands),
+    ).rejects.toMatchObject({
+      messageKey: "fieldInUse",
+      messageValues: { uses: "North, Leads" },
+      fieldErrors: { Custom_Note: ['Used by report "North", threshold "Leads".'] },
+    });
+    expect(t.read().fields.find(({ id }) => id === field.id)?.lifecycle).toBe("active");
+    expect(await service.fieldUses("Leads", field.id)).toEqual(uses);
+  });
+
   it("retains field values across retirement/restore, keeps names reserved and enforces dependencies", async () => {
     const t = setup();
     await t.execute({ type: "field.create", field: scalarField });

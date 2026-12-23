@@ -8,10 +8,18 @@ import {
   RecordLockedError,
   ValidationError,
 } from "../errors";
-import type { Criteria, PortalActorRef, RecordInput, SortSpec } from "../records/contract";
+import type {
+  Criteria,
+  FieldValue,
+  PortalActorRef,
+  RecordInput,
+  SortSpec,
+} from "../records/contract";
 import { createFixtureRecordService, openRecordStore } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
+import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import {
+  PORTAL_CASE_START,
   PORTAL_MAX_PER_PAGE,
   type PortalPredicate,
   type PortalSelectQuery,
@@ -19,6 +27,7 @@ import {
   type PortalSelectRow,
 } from "../records/portal-select";
 import type { ChosenOwner } from "../records/thresholds";
+import { type VisitorChoices, visitorChoices } from "../records/visitor-choices";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -51,6 +60,8 @@ export type PortalDataFailure =
       ok: false;
       status: 422;
       body: { message: string; errors: Record<string, readonly string[]> };
+      /** The refusal itself, for a caller that words it in the visitor's language. */
+      error?: ValidationError;
     };
 
 export type PortalDataResult<T> = { ok: true; status: 200 | 201; data: T } | PortalDataFailure;
@@ -120,8 +131,24 @@ const RELATED_FIELDS: Partial<Record<PortalModule, Partial<Record<PortalModule, 
 const DEFAULT_PER_PAGE = 20;
 const NOT_FOUND = { ok: false, status: 404, body: PORTAL_NOT_FOUND_BODY } as const;
 
-function invalid(errors: Record<string, readonly string[]>): PortalDataFailure {
-  return { ok: false, status: 422, body: { message: "Check the highlighted fields.", errors } };
+function invalid(
+  errors: Record<string, readonly string[]>,
+  error?: ValidationError,
+): PortalDataFailure {
+  return {
+    ok: false,
+    status: 422,
+    body: { message: "Check the highlighted fields.", errors },
+    ...(error ? { error } : {}),
+  };
+}
+
+/** A list the visitor fills in; the options carry their stored English or typed names. */
+export interface PortalListField extends VisitorChoices {
+  apiName: string;
+  /** Several options can be chosen. */
+  several: boolean;
+  defaultValue: FieldValue;
 }
 
 class PortalInvalid extends Error {
@@ -380,7 +407,7 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       return { ok: true, status, data };
     } catch (error) {
       if (error instanceof PortalInvalid) return invalid(error.errors);
-      if (error instanceof ValidationError) return invalid(error.fieldErrors);
+      if (error instanceof ValidationError) return invalid(error.fieldErrors, error);
       // Own-record write refusals (approval lock, unique value) stay inside the 422 family.
       if (error instanceof RecordLockedError || error instanceof ConflictError)
         return invalid({ record: [error.message] });
@@ -503,6 +530,51 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
           id,
         });
         return { status: 200, data: page(records.portalSelect(query), query.sort) };
+      });
+    },
+
+    /**
+     * The lists on the form for a new case, or for the visitor's own contact, with what they may
+     * choose. Nothing is told about a field that the user type does not let them edit.
+     */
+    async choices(
+      principal: PortalDataPrincipal,
+      module: string,
+    ): Promise<PortalDataResult<{ fields: PortalListField[] }>> {
+      return run(principal, module, async (view, config, m) => {
+        const own = m === "Contacts" && config.actions.edit;
+        if (!own && !(m === "Cases" && config.actions.create))
+          throw new NotFoundError("Not found.");
+        // The contact is proved as for a read before anything of it narrows the lists.
+        if (own) one(recordsFor(principal, view), view, m, principal.recordId);
+        const system = createFixtureRecordService(systemOrgContext(principal.orgId), {
+          system: true,
+          ...(deps.schema ? { schema: deps.schema } : {}),
+        });
+        const { fields, fieldDependencies } = await system.getModule(m);
+        const editable = editableColumns(m, config);
+        const lists = [...editable].flatMap((name) => {
+          const field = fields.find(({ apiName }) => apiName === name);
+          return field?.picklist?.length && !OPEN_PICKLIST_FIELDS.has(name) ? [field] : [];
+        });
+        const asked = new Set(lists.map(({ apiName }) => apiName));
+        const start = {
+          ...Object.fromEntries(fields.map((field) => [field.apiName, field.defaultValue])),
+          ...PORTAL_CASE_START,
+        } as Record<string, FieldValue | undefined>;
+        const values = own ? (await system.get(m, principal.recordId)).fields : start;
+        const data = lists.map((field) => ({
+          apiName: field.apiName,
+          several: field.dataType === "multiselectpicklist",
+          defaultValue: own ? null : (start[field.apiName] ?? null),
+          ...visitorChoices(
+            field,
+            fieldDependencies?.find(({ child }) => child === field.apiName),
+            asked,
+            values,
+          ),
+        }));
+        return { status: 200, data: { fields: data } };
       });
     },
 

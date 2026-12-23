@@ -4,6 +4,7 @@ import {
   AUDIT_ACTIONS,
   type AuditEntry,
   type HistoryPage,
+  LOGIN_OUTCOMES,
   type LoginEntry,
   listAudit,
   listLogins,
@@ -46,7 +47,7 @@ export async function loadLoginHistoryAction(
   await requireActionPermission(ctx, ACCESS);
   return listLogins(ctx, {
     userId: text(filters.userId),
-    outcome: filters.outcome === "success" || filters.outcome === "failed" ? filters.outcome : null,
+    outcome: LOGIN_OUTCOMES.find((outcome) => outcome === filters.outcome) ?? null,
     from: instant(filters.from),
     before: instant(filters.before),
     cursor: text(cursor),

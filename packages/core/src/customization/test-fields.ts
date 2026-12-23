@@ -165,3 +165,49 @@ export async function retireTestField(
     [command.type],
   );
 }
+
+/** Makes one list follow another the way the settings do. */
+export async function mapTestFields(
+  ctx: OrgContext,
+  module: string,
+  [parent, child]: readonly [string, string],
+  values: Record<string, string[]>,
+): Promise<void> {
+  const { fields, revision } = await createFixtureRecordService(ctx).getModuleProjection(module);
+  const idOf = (apiName: string) => fields.find((field) => field.apiName === apiName)?.id ?? "";
+  const command = {
+    type: "fieldDependency.save",
+    rule: { parent: idOf(parent), child: idOf(child), values },
+  } as const;
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    module,
+    { expectedRevision: revision, command },
+    [command.type],
+  );
+}
+
+/** Gives an option another name the way the settings do; its stored value stays. */
+export async function renameTestOption(
+  ctx: OrgContext,
+  module: string,
+  apiName: string,
+  storedValue: string,
+  displayValue: string,
+): Promise<void> {
+  const { fields, revision } = await createFixtureRecordService(ctx).getModuleProjection(module);
+  const field = fields.find((candidate) => candidate.apiName === apiName);
+  const command = {
+    type: "field.patch",
+    fieldId: field?.id ?? "",
+    properties: {
+      picklist: (field?.picklist ?? []).map((option) =>
+        option.storedValue === storedValue ? { ...option, displayValue } : option,
+      ),
+    },
+  } as const;
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    module,
+    { expectedRevision: revision, command },
+    [command.type],
+  );
+}

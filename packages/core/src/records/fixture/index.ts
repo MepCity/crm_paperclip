@@ -109,6 +109,7 @@ import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-l
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
+  PORTAL_CASE_START,
   PORTAL_READ_MODULES,
   type PortalSelectQuery,
   type PortalSelectResult,
@@ -2617,6 +2618,8 @@ export function createFixtureRecordService(
     options?.transition?.recordId === id && options.transition.module === module;
   /** The record a write returned, with the lock that its commit set or took away. */
   const withLock = (module: string, record: RecordData): RecordData => {
+    // A module without a lock, such as Calls, answers without the field.
+    if (!Object.hasOwn(record.fields, LOCK_FIELD)) return record;
     const locked = state.modules.get(module)?.records.get(record.id)?.fields[LOCK_FIELD];
     return locked === undefined || locked === record.fields[LOCK_FIELD]
       ? record
@@ -3550,8 +3553,7 @@ export function createFixtureRecordService(
         throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
     const account = portalContactAccount();
     return {
-      Status: "New",
-      Case_Origin: "Web",
+      ...PORTAL_CASE_START,
       ...input,
       Related_To: { module: "Contacts", id: portalActor.contactId },
       Account_Name: account ? { module: "Accounts", id: account } : null,

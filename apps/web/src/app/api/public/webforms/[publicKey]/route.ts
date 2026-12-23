@@ -4,16 +4,17 @@ import {
   createRenderToken,
   generateChallenge,
   getClientIp,
-  getEligibleFieldsForModule,
   type OrgContext,
   recordVisit,
   resolveLocation,
   resolvePublicForm,
-  systemOrgContext,
   type Transaction,
+  visitorFields,
   withOrg,
 } from "@crm/core";
 import { exemptRoute } from "@/lib/access/route-permission";
+import { publicFieldLabel, visitorLanguage } from "@/lib/public-language";
+import { publicFormFields } from "@/server/public-form-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -145,25 +146,20 @@ export const GET = exemptRoute(
       challengeHash,
     });
 
-    const eligibleFields = await getEligibleFieldsForModule(
-      systemOrgContext(resolved.form.organizationId),
-      resolved.form.module,
+    const language = visitorLanguage(request.headers.get("accept-language"));
+    const { fields, eligibleFields } = await publicFormFields(
+      resolved.form,
+      resolved.version.fields,
+      language,
     );
-    const fieldDefMap = new Map(eligibleFields.map((f) => [f.apiName, f]));
-
-    const enrichedFields = resolved.version.fields
-      .filter((f) => fieldDefMap.has(f.fieldApiName))
-      .map((f) => {
-        const def = fieldDefMap.get(f.fieldApiName);
-        return {
-          ...f,
-          dataType: def?.dataType ?? "text",
-          picklistOptions: def?.picklistOptions ?? null,
-          ...(def?.dependsOn
-            ? { dependsOn: { parent: def.dependsOn.parent, values: def.dependsOn.values } }
-            : {}),
-        };
-      });
+    const enrichedFields = visitorFields(fields, eligibleFields).map(
+      ({ choices, stockLabel, ...field }) => ({
+        ...field,
+        label: publicFieldLabel(language, field, stockLabel),
+        picklistOptions: choices?.options ?? null,
+        ...(choices?.dependsOn ? { dependsOn: choices.dependsOn } : {}),
+      }),
+    );
 
     const body = {
       form: {

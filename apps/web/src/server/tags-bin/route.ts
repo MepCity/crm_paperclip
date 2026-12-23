@@ -1,12 +1,12 @@
 import { foldCase } from "@crm/core/text";
 import type { PermissionSpec } from "@/lib/access/route-permission";
+import { onlyKeys } from "@/lib/api/only-keys";
 import { TAGS_BIN_PERMISSIONS } from "@/lib/api/route-permissions";
 import { apiRoute } from "@/lib/api/server";
 import {
   binQuery,
   binRow,
   collection,
-  exactKeys,
   ids,
   invalid,
   objectBody,
@@ -46,7 +46,7 @@ export function tagsBinRoute(operation: TagsBinOperation) {
       }
       if (operation === "empty") {
         const body = await objectBody(request);
-        exactKeys(body, ["scope", "confirm"]);
+        onlyKeys(body, ["scope", "confirm"]);
         if (body.scope !== "organization" || body.confirm !== true)
           invalid("confirm", "Confirm the organization-wide empty operation.");
         // A filter must never silently turn a scoped deletion into an organization-wide one.
@@ -72,7 +72,7 @@ export function tagsBinRoute(operation: TagsBinOperation) {
       }
       if (operation === "restore" || operation === "purge") {
         const body = await objectBody(request);
-        exactKeys(body, ["ids"]);
+        onlyKeys(body, ["ids"]);
         const selected = ids(body.ids);
         if (operation === "restore") await recycleBin.restore(selected);
         else await notingPurge(ctx, selected, () => recycleBin.purge(selected));
@@ -104,14 +104,14 @@ export function tagsBinRoute(operation: TagsBinOperation) {
       }
       const body = await objectBody(request);
       if (operation === "add" || operation === "remove") {
-        exactKeys(body, ["ids"]);
+        onlyKeys(body, ["ids"]);
         const selected = ids(body.ids);
         const record = requiredString(params.recordId, "recordId");
         if (operation === "add") await tags.addTags(module, record, selected);
         else await tags.removeTags(module, record, selected);
         return success([record], operation === "add" ? "tags added" : "tags removed");
       }
-      exactKeys(body, ["name", "color"]);
+      onlyKeys(body, ["name", "color"]);
       if (body.name !== undefined && typeof body.name !== "string") invalid("name");
       if (body.color !== undefined && body.color !== null && typeof body.color !== "string")
         invalid("color");

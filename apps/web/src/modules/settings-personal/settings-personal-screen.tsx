@@ -247,6 +247,11 @@ export function SettingsPersonalScreen({
           <Section title={copy("Teamspace Information")}>
             <p className="text-sm">{copy("Default Teamspace")}</p>
           </Section>
+          <Section title={t("security.account.title")}>
+            <Link href="/account/security" className="text-sm text-primary hover:underline">
+              {t("security.account.link")}
+            </Link>
+          </Section>
           <Section
             title={t("settings.locale")}
             action={

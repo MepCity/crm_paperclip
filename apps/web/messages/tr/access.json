@@ -393,6 +393,9 @@
       "unlocked": "Kilidi açıldı",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
       "password_reset": "Parola bağlantıyla sıfırlandı",
+      "second_factor_enabled": "İki adımlı oturum açma açıldı",
+      "second_factor_disabled": "İki adımlı oturum açma kapatıldı",
+      "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı",
       "downloaded": "İndirildi"
     },
     "areas": {
@@ -445,6 +448,8 @@
       "admin_tools": "Yönetici Araçları",
       "functions": "İşlevler",
       "schedules": "Programlar",
+      "security_policies": "Güvenlik İlkeleri",
+      "trusted_domains": "Güvenilir Alanlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
       "connections": "Bağlantılar"
@@ -465,7 +470,8 @@
     "empty": "Oturum açma bulunamadı.",
     "from": "Başlangıç",
     "to": "Bitiş",
-    "browserOn": "{system} üzerinde {browser}"
+    "browserOn": "{system} üzerinde {browser}",
+    "blocked": "Engellendi: adrese izin verilmiyor"
   },
   "builtInNames": {
     "Administrator": "Yönetici",
