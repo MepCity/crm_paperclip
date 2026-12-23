@@ -31,10 +31,10 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   },
   "POST /crm/v2.2/{module}/actions/duplicate_groups": record("view"),
   "POST /crm/v2.2/{module}/actions/merge": tool("findAndMerge", "edit"),
-  // The profile's convert tool is about leads; a quote becomes an invoice the member may create.
+  // The profile's convert tool is about leads; a quote needs edit and the right to create invoices.
   "POST /crm/v2.2/{module}/{recordId}/actions/convert": ({ params }) =>
     params?.module === "Quotes"
-      ? { allOf: [record("view"), { module: "Invoices", action: "create" }] }
+      ? { allOf: [record("edit"), { module: "Invoices", action: "create" }] }
       : {
           allOf: [
             { moduleList: "convert", module: M },

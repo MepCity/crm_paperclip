@@ -23,7 +23,7 @@ test("the server asks for the same rights as the page", () => {
   if (!spec) throw new Error("convert is not declared");
   expect(resolveSpec(spec, { params: { module: "Quotes" } })).toEqual({
     allOf: [
-      { module: "$module", action: "view" },
+      { module: "$module", action: "edit" },
       { module: "Invoices", action: "create" },
     ],
   });
