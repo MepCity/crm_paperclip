@@ -9,11 +9,20 @@ const builtIn: Readonly<Record<string, string>> = english.access.builtInNames;
 export const accessName = (name: string, t: (key: MessageKey) => string): string =>
   Object.hasOwn(builtIn, name) ? t(`access.builtInNames.${name}` as MessageKey) : name;
 
+/** Authors the server names itself for work no member did; see `server/automation`. */
+const SYSTEM_ACTORS: Readonly<Record<string, MessageKey>> = {
+  "Recurring activity": "access.systemActors.recurrence",
+  "Assignment threshold": "access.systemActors.threshold",
+};
+
 /** Who did something: a change no member made is the system's. */
 export const actorName = (
   { id, name }: { id?: string | null; name: string },
   t: (key: MessageKey) => string,
-): string => (id === "system" && name === "System" ? t("approvals.system") : name);
+): string => {
+  if (id === "system" && name === "System") return t("approvals.system");
+  return Object.hasOwn(SYSTEM_ACTORS, name) ? t(SYSTEM_ACTORS[name] as MessageKey) : name;
+};
 
 /** `accessName` for a list to choose from. */
 export const accessNames = <Item extends { name: string }>(

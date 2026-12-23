@@ -150,7 +150,7 @@ test("an administrator edits the taxes and a product offers them", async ({ page
   await expect(text(page, "Tax name 3")).toHaveValue("Reduced");
   await open(page, org.slug, "Products", "Product");
   await page.getByRole("button", { name: /^Tax\b/ }).click();
-  await expect(page.getByText("Reduced - 8 %")).toBeVisible();
+  await expect(page.getByText("Reduced - 8.0 %")).toBeVisible();
 });
 
 test("a restricted member and another organization get no stock module they may not use", async ({

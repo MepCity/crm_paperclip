@@ -9,6 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { fetchHistory, fetchHistoryMeta } from "./api";
+import { approvalComment } from "./comment";
 import { errorText } from "./error-text";
 import { FilterCaret, FilterMenu } from "./filter-menu";
 import type { ApprovalHistoryItem, HistoryMeta } from "./types";
@@ -279,7 +280,9 @@ export function ReviewLogsScreen({ orgSlug, type = "review" }: ReviewLogsScreenP
                     <td className="px-4 py-3 text-text-muted">
                       {formatDateTime(item.actedAt, format)}
                     </td>
-                    <td className="px-4 py-3 text-text-muted italic">{item.comment || "-"}</td>
+                    <td className="px-4 py-3 text-text-muted italic">
+                      {item.comment ? approvalComment(item.comment, t) : "-"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

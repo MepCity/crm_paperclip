@@ -87,7 +87,7 @@
   border-left-color: var(--color-danger);
 }
 .calendar-item--done {
-  opacity: 0.6;
+  opacity: 0.75;
   text-decoration: line-through;
 }
 .calendar-item--locked {

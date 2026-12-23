@@ -170,7 +170,9 @@
       "loadListsFailed": "The choices of the form could not be loaded. Reload the page.",
       "loadRecordFailed": "Failed to load record",
       "updateRecordFailed": "Failed to update record",
-      "createCaseFailed": "Failed to create case"
+      "createCaseFailed": "Failed to create case",
+      "unavailable": "The portal is not available right now.",
+      "unexpected": "Something went wrong."
     }
   },
   "portalSettings": {
