@@ -139,6 +139,21 @@ describe("a wizard's checks", () => {
       "screens.2.buttons.0.visibility": ["criteria"],
     });
   });
+  it("takes a linked record and the current user as the value of a condition", () => {
+    const definition = testWizard();
+    at(definition, 0).rules = [
+      rule({
+        criteria: {
+          rows: [
+            { field: "Partners", comparator: "equal", value: { module: "Accounts", id: "1" } },
+            { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } },
+          ],
+          pattern: "1 and 2",
+        },
+      }),
+    ];
+    expect(parseWizard(testInput(definition)).definition).toEqual(definition);
+  });
   it("answers a wrong shape with places, not with a crash", () => {
     const wrong = { ...testInput(), name: " ", module: "Tasks" };
     expect(() => parseWizard(wrong)).toThrow(ValidationError);

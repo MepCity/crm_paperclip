@@ -25,6 +25,7 @@ const steps = {
     workflowRules: 0,
     assignmentRules: 0,
     approvalProcesses: 0,
+    wizards: 0,
     reports: 0,
     dashboardComponents: 0,
   })),
