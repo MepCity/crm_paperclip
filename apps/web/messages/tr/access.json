@@ -248,7 +248,9 @@
       "manageWebforms": "Web Formlarını Yönet",
       "manageJourneys": "Journey’leri Yönet",
       "managePortals": "Portalları Yönet",
-      "dataManagement": "Veri Yönetimi"
+      "dataManagement": "Veri Yönetimi",
+      "manageCompliance": "Uyumluluk Ayarlarını Yönet",
+      "manageMotivator": "Motivator’ı Yönet"
     },
     "features": {
       "reports": "Raporlar",

@@ -61,6 +61,7 @@ export function fieldAccess(
   module: string,
   field: string,
 ): FieldAccessMode {
+  if (snapshot.withheld?.get(module)?.has(field)) return "hidden";
   if (snapshot.profileKind === "administrator") return "read_write";
   const stored = snapshot.fieldAccess.get(module)?.get(field) ?? "read_write";
   if (stored === "hidden" && MANAGED_SYSTEM_FIELDS.includes(field)) return "read_only";

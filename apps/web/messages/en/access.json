@@ -248,7 +248,9 @@
       "manageWebforms": "Manage Webforms",
       "manageJourneys": "Manage Journeys",
       "managePortals": "Manage Portals",
-      "dataManagement": "Data Management"
+      "dataManagement": "Data Management",
+      "manageCompliance": "Manage Compliance Settings",
+      "manageMotivator": "Manage Motivator"
     },
     "features": {
       "reports": "Reports",

@@ -49,7 +49,9 @@ export type AdminKey =
   | "manageWebforms"
   | "manageJourneys"
   | "manageIntegrations"
-  | "managePortals";
+  | "managePortals"
+  | "manageCompliance"
+  | "manageMotivator";
 export type ToolKey = "manageViews" | "tags" | "recordTimeline";
 
 /** `"$module"` means: the module named by the request (route param or `module` query). */
