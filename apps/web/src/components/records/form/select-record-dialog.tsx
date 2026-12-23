@@ -20,6 +20,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -76,6 +77,10 @@ interface CommonSelectRecordDialogProps {
   /** Owner id to display name, so `ownerlookup` columns such as Account Owner show a name. */
   ownerNames?: Readonly<Record<string, string>>;
   beforeSearch?: ReactNode;
+  /** Records the picker offers at all; the search and the user's own filters narrow it further. */
+  baseFilters?: Criteria;
+  /** Offers `New <record>` when the user may create one (default). */
+  allowCreate?: boolean;
   isSubmitting?: boolean;
   onCancel: () => void;
   recordService?: RecordService | ClientRecordService;
@@ -135,13 +140,15 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     nameField,
     searchLabel,
     searchPlaceholder,
-    cancelLabel = "Cancel",
-    doneLabel = "Done",
+    cancelLabel,
+    doneLabel,
     selectedId,
     chrome = "interim",
     initialSearch = "",
     ownerNames,
     beforeSearch,
+    baseFilters,
+    allowCreate = true,
     isSubmitting = false,
     onCancel,
     recordService,
@@ -182,6 +189,14 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   const [filterSelection, setFilterSelection] = useState<string[]>([]);
   const [filters, setFilters] = useState<AppliedFilter[]>([]);
   const [criteria, setCriteria] = useState<Criteria | undefined>(undefined);
+  // By content, so a caller may pass a fresh object on every render.
+  const baseKey = baseFilters ? JSON.stringify(baseFilters) : "";
+  const effectiveCriteria = useMemo<Criteria | undefined>(() => {
+    const base = baseKey ? (JSON.parse(baseKey) as Criteria) : undefined;
+    return base && criteria
+      ? { groupOperator: "and", group: [base, criteria] }
+      : (base ?? criteria);
+  }, [baseKey, criteria]);
   const resetTable = () => {
     setColumnNames(null);
     setSort(null);
@@ -246,13 +261,13 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             page,
             perPage: 10,
             search: trimmedSearch || undefined,
-            ...(criteria ? { filters: criteria } : {}),
+            ...(effectiveCriteria ? { filters: effectiveCriteria } : {}),
             ...(sort ? { sort } : {}),
           }),
           service.count(module, {
             viewId: defaultView.id,
             search: trimmedSearch || undefined,
-            ...(criteria ? { filters: criteria } : {}),
+            ...(effectiveCriteria ? { filters: effectiveCriteria } : {}),
           }),
         ]);
         if (!active) return;
@@ -274,7 +289,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     return () => {
       active = false;
     };
-  }, [module, service, defaultView, search, page, reload, criteria, sort]);
+  }, [module, service, defaultView, search, page, reload, effectiveCriteria, sort]);
 
   // Determine columns
   const linkField =
@@ -301,8 +316,12 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     metadata?.fields.map((f) => [f.apiName, f]) ?? [],
   );
 
+  const labelOf = (name: string) => {
+    const field = fieldMap.get(name);
+    return field && adapter.getFieldLabel(module, field);
+  };
   const nameColLabel =
-    fieldMap.get(linkField)?.label ??
+    labelOf(linkField) ??
     screenDef?.list.linkFieldLabel ??
     t("recordUi.picker.nameColumn", { module: singularLabel });
 
@@ -311,7 +330,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     .slice(0, 3);
   const otherCols: ColumnInfo[] = (columnNames ?? defaultColumnNames).map((colName) => ({
     key: colName,
-    label: fieldMap.get(colName)?.label ?? colName,
+    label: labelOf(colName) ?? colName,
     field: fieldMap.get(colName),
   }));
 
@@ -377,7 +396,11 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     : (searchPlaceholder ?? t("records.links.search", { title: pluralLabel }));
   const newRecordLabel = t("recordUi.picker.newRecord", { module: singularLabel });
   const canCreate =
-    mayCreate && clientService !== null && metadata !== null && canQuickCreate(metadata);
+    allowCreate &&
+    mayCreate &&
+    clientService !== null &&
+    metadata !== null &&
+    canQuickCreate(metadata);
   const created = (record: RecordData) => {
     const reference = {
       module,
@@ -923,7 +946,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             isDisabled={isSubmitting}
             onPress={onCancel}
           >
-            {cancelLabel}
+            {cancelLabel ?? t("common.actions.cancel")}
           </Button>
           <Button
             size="selectUserFooter"
@@ -933,7 +956,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             }
             onPress={handleDone}
           >
-            {doneLabel}
+            {doneLabel ?? t("records.lineItems.done")}
           </Button>
         </div>
       )}

@@ -18,6 +18,18 @@ export function foldCase(value: string): string {
     .replace(/i\u0307/g, "i");
 }
 
+/**
+ * The text of a stored file: UTF-8, or Windows-1254 as Turkish spreadsheets and editors save it.
+ * With `cut` the bytes are only the beginning of the file and may end inside a character.
+ */
+export function decodeTextFile(bytes: Uint8Array, { cut = false } = {}): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: cut });
+  } catch {
+    return new TextDecoder("windows-1254").decode(bytes);
+  }
+}
+
 /** Case-insensitive substring test; an empty needle matches everything. */
 export function containsText(value: string, needle: string): boolean {
   return foldCase(value).includes(foldCase(needle));

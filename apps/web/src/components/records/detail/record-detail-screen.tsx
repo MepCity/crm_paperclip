@@ -485,7 +485,7 @@ export function RecordDetailScreen({
     ...(canChangeOwner ? [] : ["change-owner"]),
     ...(canConvert ? [] : ["convert"]),
     ...(canMerge ? [] : ["find-merge-duplicates"]),
-    ...(canPrint ? [] : ["print-preview", "share"]),
+    ...(canPrint ? [] : ["print-preview", "export-pdf", "share"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
     ...(canSendEmail ? [] : ["send-email"]),
   ]);
@@ -504,6 +504,8 @@ export function RecordDetailScreen({
       ? {
           onPrintPreview: () =>
             router.push(moduleRecordPrintPath(orgSlug, definition.tab, recordId)),
+          onExportPdf: () =>
+            router.push(moduleRecordPrintPath(orgSlug, definition.tab, recordId, { pdf: true })),
         }
       : {}),
   });

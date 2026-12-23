@@ -10,6 +10,7 @@
     "moreOptions": "Diğer Seçenekler",
     "findMergeDuplicates": "Yinelenenleri Bul ve Birleştir",
     "printPreview": "Baskı Önizleme",
+    "exportToPdf": "PDF'e Aktar",
     "massDelete": "Toplu Sil",
     "massUpdate": "Toplu Güncelleştir",
     "changeOwner": "Kayıt Sahibini Değiştir",
@@ -891,7 +892,8 @@
     "salesOrderNumber": "Sipariş #{number}",
     "purchaseOrderNumber": "Satın Alma Emri #{number}",
     "orderDate": "Sipariş Tarihi",
-    "vendorName": "Tedarikçi Adı"
+    "vendorName": "Tedarikçi Adı",
+    "pdfHint": "Dosyayı almak için yazdırma penceresinde hedef olarak “PDF olarak kaydet” seçin."
   },
   "salesSummary": {
     "leadConversionTime": "Müşteri Adayı Dönüştürme Süresi: {value}",

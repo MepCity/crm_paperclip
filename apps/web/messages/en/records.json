@@ -10,6 +10,7 @@
     "moreOptions": "More Options",
     "findMergeDuplicates": "Find and Merge Duplicates",
     "printPreview": "Print Preview",
+    "exportToPdf": "Export to PDF",
     "massDelete": "Mass Delete",
     "massUpdate": "Mass Update",
     "changeOwner": "Change Owner",
@@ -891,7 +892,8 @@
     "salesOrderNumber": "Sales Order #{number}",
     "purchaseOrderNumber": "Purchase Order #{number}",
     "orderDate": "Order Date",
-    "vendorName": "Vendor Name"
+    "vendorName": "Vendor Name",
+    "pdfHint": "In the print window, choose “Save as PDF” as the destination to get the file."
   },
   "salesSummary": {
     "leadConversionTime": "Lead Conversion Time: {value}",

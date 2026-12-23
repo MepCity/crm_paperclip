@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   compareText,
   containsText,
+  decodeTextFile,
   findsText,
   foldCase,
   hasWordStart,
@@ -83,5 +84,19 @@ describe("finding text", () => {
   it("splits typed text into words without the punctuation around them", () => {
     expect(searchTerms("  Yılmaz,  (Ahmet) yilmaz ")).toEqual(["yilmaz", "ahmet"]);
     expect(searchTerms(",,,")).toEqual([",,,"]);
+  });
+});
+
+describe("decodeTextFile", () => {
+  it("reads UTF-8, and Windows-1254 when the bytes are not UTF-8", () => {
+    expect(decodeTextFile(new TextEncoder().encode("Şahin €"))).toBe("Şahin €");
+    expect(decodeTextFile(new Uint8Array([0xde, 0x61, 0x68, 0x69, 0x6e, 0x20, 0x80]))).toBe(
+      "Şahin €",
+    );
+  });
+
+  it("keeps UTF-8 when the beginning of a file ends inside a character", () => {
+    const bytes = new TextEncoder().encode("ığ").subarray(0, 3);
+    expect(decodeTextFile(bytes, { cut: true })).toBe("ı");
   });
 });

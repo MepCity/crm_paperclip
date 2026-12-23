@@ -12,6 +12,7 @@ import {
 import { useId, useMemo, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -144,10 +145,11 @@ export function CampaignMembershipsCardBody({
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
+  const [page, setPage] = useState(1);
   const filter = useMemo(() => membershipsOfRecord(module, recordId), [module, recordId]);
   const members = useRecordList(
     "Campaign_Members",
-    { viewId: "all-campaign-members", page: 1, perPage: LIST_PAGE_SIZE, filters: filter },
+    { viewId: "all-campaign-members", page, perPage: LIST_PAGE_SIZE, filters: filter },
     { enabled: true },
   );
   const campaignViews = useViews("Campaigns");
@@ -197,7 +199,7 @@ export function CampaignMembershipsCardBody({
   if (members.isError || (hasCampaigns && (campaignViews.isError || campaigns.isError))) {
     return <RelatedRecordsListError />;
   }
-  if (rows.length === 0) return <EmptyState>{copy("No records found")}</EmptyState>;
+  if (rows.length === 0 && page === 1) return <EmptyState>{copy("No records found")}</EmptyState>;
 
   async function saveStatus(status: string | null) {
     if (!editing) return;
@@ -301,6 +303,11 @@ export function CampaignMembershipsCardBody({
           })}
         </tbody>
       </table>
+      <RelatedListPager
+        page={page}
+        moreRecords={members.data?.moreRecords}
+        onPageChange={setPage}
+      />
       {editing ? (
         <EditStatusDialog
           initial={text(editing.fields.Member_Status) || null}

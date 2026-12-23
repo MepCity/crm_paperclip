@@ -201,7 +201,7 @@ Accepted by the CTO for §2 (MEP-594):
 - Interim configurable selection budgets use decimal MB: records allow 10 files
   and 100 MB combined (P1, OQ-01); notes allow five files and 20 MB combined (P3).
   Count streamed bytes; do not trust headers.
-- Allow PDF, UTF-8 text/CSV, PNG/JPEG/GIF and DOCX/XLSX/PPTX. Validate extension,
+- Allow PDF, UTF-8 or Windows-1254 text/CSV, PNG/JPEG/GIF and DOCX/XLSX/PPTX. Validate extension,
   declared media type and actual signature together. Reject HTML, SVG,
   executables and macro-enabled files.
 - Downloads require a session, organization context and ultimate-parent view

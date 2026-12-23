@@ -33,6 +33,12 @@ test.describe("Module 6 print page (interim layout)", () => {
     await expect(printPage).toBeVisible();
     await expect(printPage.getByRole("heading", { level: 2 }).first()).toBeVisible();
 
+    // On paper the document starts at the left edge and nothing of the shell is left.
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("navigation").first()).toBeHidden();
+    expect((await printPage.boundingBox())?.x).toBe(0);
+    await page.emulateMedia({ media: null });
+
     await printPage.getByRole("button", { name: "Print" }).click();
     expect(
       await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls),

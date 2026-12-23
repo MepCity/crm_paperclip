@@ -14,4 +14,6 @@ export const ACTIVITY_PARENT_MODULES: readonly string[] = [
   "Accounts",
   "Deals",
   "Campaigns",
+  "Quotes",
+  "Invoices",
 ];

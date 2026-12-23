@@ -183,7 +183,7 @@ describe("AccountRecordScreen with real RecordDetailScreen", () => {
 
     await user.click(within(dealsCard).getByRole("button", { name: "Assign" }));
     const again = await screen.findByRole("dialog", { name: "Assign Deals" });
-    const boxes = await within(again).findAllByRole("checkbox");
+    const boxes = await within(again).findAllByRole("checkbox", { name: /^Deal/ });
     expect(within(again).getByRole("button", { name: "Assign" }).hasAttribute("disabled")).toBe(
       true,
     );

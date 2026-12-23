@@ -1,8 +1,9 @@
 "use client";
 
 import type { Criteria, RecordData, RecordId } from "@crm/core/records";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -48,6 +49,7 @@ export function RelatedDealsCardBody({
     [viewsQuery.data],
   );
   const defaultView = useView("Deals", defaultViewId ?? "");
+  const [page, setPage] = useState(1);
   const filter = useMemo(
     () => dealsOfRecord(managerRecord.id, filterField),
     [managerRecord.id, filterField],
@@ -55,9 +57,9 @@ export function RelatedDealsCardBody({
   const listQuery = useMemo(
     () =>
       defaultViewId
-        ? { viewId: defaultViewId, page: 1, perPage: LIST_PAGE_SIZE, filters: filter }
-        : { viewId: "pending", page: 1, perPage: LIST_PAGE_SIZE },
-    [defaultViewId, filter],
+        ? { viewId: defaultViewId, page, perPage: LIST_PAGE_SIZE, filters: filter }
+        : { viewId: "pending", page, perPage: LIST_PAGE_SIZE },
+    [defaultViewId, filter, page],
   );
   const list = useRecordList("Deals", listQuery, { enabled: defaultViewId !== null });
   const fieldsByName = useMemo(
@@ -91,7 +93,7 @@ export function RelatedDealsCardBody({
     return <RelatedRecordsListError />;
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && page === 1) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {t("records.chrome.noRecords")}
@@ -148,6 +150,7 @@ export function RelatedDealsCardBody({
           ))}
         </tbody>
       </table>
+      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
     </div>
   );
 }

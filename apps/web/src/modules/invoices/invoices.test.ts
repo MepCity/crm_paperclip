@@ -2,7 +2,6 @@ import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/reco
 import { expect, test } from "vitest";
 import { getModuleScreens } from "../registry";
 import { invoicesScreenDefinition } from "./definition";
-import { buildInvoicesDetailSections } from "./invoices-detail-sections";
 import {
   buildInvoicesFormDefaults,
   INVOICES_FORM_SYSTEM_FIELDS,
@@ -91,12 +90,13 @@ test("detail sections skip the subform field", () => {
     ],
   };
   const record: RecordData = { id: "r1", fields: { Subject: "A", Items: [] } };
-  const sections = buildInvoicesDetailSections(metadata, record);
+  const sections = invoicesScreenDefinition.detail.sections(metadata, record);
   expect(sections[0]?.fields.map((f) => f.field.apiName)).toEqual(["Subject"]);
 });
 
 test("inline edit excludes system and subform fields", () => {
   expect(isInvoiceInlineEditable(field("Invoice_Number"))).toBe(false);
+  expect(isInvoiceInlineEditable(field("Billing_Address"))).toBe(false);
   expect(isInvoiceInlineEditable(field("Items", { dataType: "subform" }))).toBe(false);
   expect(INVOICES_FORM_SYSTEM_FIELDS).toContain("Grand_Total");
   expect(isInvoiceInlineEditable(field("Subject"))).toBe(true);
@@ -107,14 +107,17 @@ test("record header uses the subject", () => {
   expect(invoicesRecordHeaderIdentity({ id: "1", fields: {} }).title).toBe("");
 });
 
-test("related lists are limited to features with a backing implementation", () => {
+test("related lists follow the reference order", () => {
   expect(invoicesRelatedLists.map((l) => l.title)).toEqual([
     "Notes",
+    "Connected Records",
     "Attachments",
     "Open Activities",
     "Closed Activities",
     "Emails",
   ]);
+  const open = invoicesRelatedLists.find((list) => list.id === "open-activities");
+  expect(open?.upperControls?.map((control) => control.id)).toEqual(["add-new"]);
 });
 
 test("header commands include print preview and edit", () => {

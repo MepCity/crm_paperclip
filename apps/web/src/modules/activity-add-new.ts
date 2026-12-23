@@ -53,6 +53,9 @@ export function activityPrefillFields(
       return { What_Id: ref("Deals", parent.id, f.Deal_Name) };
     case "Campaigns":
       return { What_Id: ref("Campaigns", parent.id, f.Campaign_Name) };
+    case "Quotes":
+    case "Invoices":
+      return { What_Id: ref(parentModule, parent.id, f.Subject) };
     default:
       return {};
   }
