@@ -271,7 +271,10 @@ test.describe("without scripts", () => {
     page,
   }) => {
     await page.goto("/sign-in");
-    await expect(page.getByText("Turn on JavaScript", { exact: false })).toBeVisible();
+    // Text queries skip <noscript>, so the note is addressed by its element.
+    const note = page.locator("noscript p");
+    await expect(note).toBeVisible();
+    expect(await note.innerText()).toContain("Turn on JavaScript");
     await page.getByRole("textbox", { name: "Email" }).fill("ada@example.test");
     await page.getByLabel("Password").fill("typed-too-early");
     await page.getByRole("button", { name: "Sign in" }).click();

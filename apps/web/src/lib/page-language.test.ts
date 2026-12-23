@@ -7,11 +7,12 @@ const request = vi.hoisted(() => ({
   set: vi.fn(),
 }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "accept-language": request.accept }),
-  cookies: async () => ({
-    get: () => (request.cookie ? { value: request.cookie } : undefined),
-    set: request.set,
-  }),
+  headers: async () =>
+    new Headers({
+      "accept-language": request.accept,
+      cookie: `a=1; ${request.cookie ? `crm_language=${request.cookie}; ` : ""}not_crm_language=tr`,
+    }),
+  cookies: async () => ({ set: request.set }),
 }));
 vi.mock("@/lib/session", () => ({ getSession: async () => request.session }));
 vi.mock("@/i18n/request", () => ({ requestLanguage: async () => "en" }));
@@ -27,6 +28,7 @@ beforeEach(() => {
 });
 
 it("follows the choice, then the browser; a signed-in user has a saved language", async () => {
+  expect(await pageLanguage()).toBe("en");
   request.accept = "tr-TR";
   expect(await pageLanguage()).toBe("tr");
   request.cookie = "en";
