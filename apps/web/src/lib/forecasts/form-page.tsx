@@ -1,5 +1,6 @@
 import { listMembers, type OrgContext } from "@crm/core";
 import type { Forecast, ForecastOverview } from "@crm/core/forecasts";
+import { redirect } from "next/navigation";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
@@ -14,7 +15,9 @@ export async function renderForecastForm(
   mode: "create" | "clone" | "edit",
   source?: Forecast,
 ) {
-  if (!overview.settings || !overview.manages) return <AccessDenied />;
+  if (!overview.manages) return <AccessDenied />;
+  // Nothing is set up yet: the Forecasts page offers the configuration.
+  if (!overview.settings) redirect(`/crm/${ctx.orgSlug}/tab/Forecasts`);
   const [{ fields }, members, t] = await Promise.all([
     getRecordService(ctx).getModule("Deals"),
     listMembers(ctx),
