@@ -250,6 +250,8 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
     stored: LockingConfiguration | undefined,
   ): Promise<LockingConfiguration> => {
     const fields = byName(deps.fields(module));
+    // A rule about the lock itself would never settle.
+    fields.delete(LOCK_FIELD);
     if (!input.manual && !input.automatic)
       throw invalid(
         "manual",

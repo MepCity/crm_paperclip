@@ -51,6 +51,7 @@
     "./records/criteria": "./src/records/fixture/query.ts",
     "./records/layout-rules": "./src/records/layout-rules.ts",
     "./records/locking": "./src/records/locking.ts",
+    "./records/locking-input": "./src/records/locking-input.ts",
     "./records/validation-rules": "./src/records/validation-rules.ts",
     "./records/record-guard": "./src/records/record-guard.ts",
     "./records/conversion-fit": "./src/records/conversion-fit.ts",

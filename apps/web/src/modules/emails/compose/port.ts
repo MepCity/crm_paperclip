@@ -1,9 +1,12 @@
 import type { ComposeMail } from "../../../../../../packages/core/src/mail/outbox";
+import type { RecordRef } from "./drafts-port";
 
 export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & {
   body: string;
   /** The message as it was designed; `body` is its text. */
   bodyHtml?: string;
+  /** The record it is written on; its lock may forbid email. */
+  record?: RecordRef;
 };
 /** Without a connected account there is no mailbox to name; the server then refuses. */
 export type UnconnectedMailInput = Omit<ComposeMailInput, "mailboxId" | "from">;

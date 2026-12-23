@@ -1,5 +1,5 @@
 import { listMembers, userNameMap } from "@crm/core";
-import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
+import { getAccessSnapshot, listProfiles, listRoleNames } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
@@ -21,6 +21,7 @@ import {
   createFixtureRecordService,
   createFixtureTagService,
 } from "@crm/core/records/fixture";
+import type { RecordLockingService } from "@crm/core/records/locking";
 import {
   combineWriteObservers,
   type RecordWriteObserver,
@@ -72,7 +73,10 @@ export function getRecordService(
     /** Set while a member takes a transition: the write it allows and the access it lends. */
     blueprint?: TransitionRecordsOptions;
   } = {},
-): RecordService & ModuleMetadataReader & RecordReader & RecordViewReader {
+): RecordService &
+  ModuleMetadataReader &
+  RecordReader &
+  RecordViewReader & { readonly locking: RecordLockingService } {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),
@@ -81,6 +85,7 @@ export function getRecordService(
     access: async () => blueprint?.access ?? getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
+    listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
     writeObserver: recordWriteObserver(ctx, undefined, rules),
   });
 }
