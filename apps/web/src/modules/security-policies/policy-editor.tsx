@@ -101,7 +101,8 @@ export function PolicyEditor({
   function check(): string[] {
     const found: string[] = [];
     const whole = (label: string, value: number | null, min: number, max: number) => {
-      if (value === null || value < min || value > max)
+      // An entry that is not a number in range arrives as NaN.
+      if (value === null || !(value >= min && value <= max))
         found.push(t("security.policies.numberWrong", { name: label, min, max }));
     };
     const limits = POLICY_LIMITS;
