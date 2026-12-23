@@ -190,7 +190,9 @@ async function tableUses(
       reportFieldNames(report).map(({ module, field }) => `${module}.${field}`),
     );
     // The chart names fields the way the report does, so it is read as one more list of columns.
-    const inChart = [...namedFields(chartOf.get(report.id), "")].map((name) => name.slice(1));
+    const inChart = [...namedFields(chartOf.get(report.id), "-")].map((name) =>
+      name.replace(/^-\./, ""),
+    );
     for (const { module, field } of reportFieldNames({ ...report, columns: inChart }))
       found.add(`${module}.${field}`);
     if (found.has(target)) uses.push({ kind: "report", name: report.name });

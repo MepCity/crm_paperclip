@@ -125,8 +125,12 @@ const DEFINITIONS: Record<string, (ctx: OrgContext, field: string) => SQL[]> = {
   kiosk: ({ orgId, userId }, field) => [
     sql`INSERT INTO kiosks (organization_id, name, name_key, api_name, module, draft, created_by, updated_by)
       VALUES (${orgId}, 'It', 'it', 'It', 'Leads', ${json({
-        screens: [
-          { id: "s", name: "S", components: [{ id: "c", type: "field", ref: `current.${field}` }] },
+        elements: [
+          {
+            kind: "screen",
+            id: "s",
+            items: [{ kind: "text", id: "t", text: `\${current.${field}}` }],
+          },
         ],
       })}, ${userId}, ${userId})`,
   ],

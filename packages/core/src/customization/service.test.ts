@@ -257,9 +257,9 @@ describe("admin customization commands", () => {
     await expect(
       service.execute("Leads", { expectedRevision: t.revision(), command: retire }, allCommands),
     ).rejects.toMatchObject({
-      fieldErrors: {
-        Custom_Note: [{ key: "fieldInUse", values: { uses: "North, Leads" } }],
-      },
+      messageKey: "fieldInUse",
+      messageValues: { uses: "North, Leads" },
+      fieldErrors: { Custom_Note: ['Used by report "North", threshold "Leads".'] },
     });
     expect(t.read().fields.find(({ id }) => id === field.id)?.lifecycle).toBe("active");
     expect(await service.fieldUses("Leads", field.id)).toEqual(uses);

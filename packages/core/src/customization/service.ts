@@ -301,7 +301,7 @@ export class CustomizationService {
         if (uses.length)
           throw refusal(
             current.fields.find(({ id }) => id === command.fieldId)?.apiName ?? "field",
-            `Used by ${uses.map(({ kind, name }) => `${kind} "${name}"`).join(", ")}.`,
+            `Used by ${uses.map(({ kind, name, module: owner }) => `${kind} "${name || owner}"`).join(", ")}.`,
             "fieldInUse",
             { uses: uses.map(({ name, module: owner }) => name || owner).join(", ") },
           );
