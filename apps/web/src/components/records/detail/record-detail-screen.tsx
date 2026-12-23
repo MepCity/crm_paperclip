@@ -463,7 +463,8 @@ export function RecordDetailScreen({
     (approval?.canDelete ?? true);
   const canCreate = moduleFlags?.create ?? true;
   const canChangeOwner = (moduleFlags?.changeOwner ?? true) && canEdit;
-  const canConvert = (moduleFlags?.convert ?? true) && canEdit;
+  // The profile's convert tool is about leads. A document offers the targets the user may create.
+  const canConvert = (moduleApiName !== "Leads" || (moduleFlags?.convert ?? true)) && canEdit;
   const canMerge = (moduleFlags?.merge ?? true) && canEdit;
   const canPrint = moduleFlags?.print ?? true;
   const canEnrollCadence =
