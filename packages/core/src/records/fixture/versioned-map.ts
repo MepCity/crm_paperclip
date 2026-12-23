@@ -8,7 +8,10 @@ interface Index<K, V> {
   keysByRow: Map<K, readonly string[]>;
 }
 interface Rows<K, V> {
-  data: Map<K, V>;
+  /** A deleted row leaves its place behind, so that it returns there when the delete is refused. */
+  data: Map<K, V | typeof ABSENT>;
+  /** How many places are empty. */
+  empty: number;
   indexes: Map<string, Index<K, V>>;
 }
 
@@ -34,7 +37,7 @@ function indexOf<K, V>({ data, indexes }: Rows<K, V>, name: string, keysOf: Keys
   const known = indexes.get(name);
   if (known) return known;
   const index: Index<K, V> = { keysOf, byKey: new Map(), keysByRow: new Map() };
-  for (const [key, value] of data) reindex(index, key, value);
+  for (const [key, value] of data) if (value !== ABSENT) reindex(index, key, value as V);
   indexes.set(name, index);
   return index;
 }
@@ -65,9 +68,12 @@ export class VersionedMap<K, V> implements Map<K, V> {
   private constructor(rows: Rows<K, V>) {
     this.rows = rows;
   }
+  private static rowsOf<K, V>(entries: Iterable<[K, V]>): Rows<K, V> {
+    return { data: new Map(entries), empty: 0, indexes: new Map() };
+  }
 
   static from<K, V>(map: ReadonlyMap<K, V>): VersionedMap<K, V> {
-    return new VersionedMap({ data: new Map(map), indexes: new Map() });
+    return new VersionedMap(VersionedMap.rowsOf(map));
   }
 
   /** A version to write to; this one stays as it is. */
@@ -75,9 +81,9 @@ export class VersionedMap<K, V> implements Map<K, V> {
     this.restore();
     this.settleIndexes();
     this.touched.clear();
+    this.count = this.size;
     const next = new VersionedMap(this.rows);
     next.parent = this;
-    this.count = this.rows.data.size;
     this.next = next;
     this.changes = new Map();
     this.parent = undefined;
@@ -108,7 +114,7 @@ export class VersionedMap<K, V> implements Map<K, V> {
     for (let version: VersionedMap<K, V> = this; version.next; version = version.next)
       for (const changed of version.changes.keys()) candidates.add(changed);
     return [...candidates].flatMap((id) => {
-      const value = newest === this ? this.rows.data.get(id) : this.get(id);
+      const value = newest === this ? this.stored(id) : this.get(id);
       return value !== undefined && (newest === this || keysOf(value).includes(key)) ? [value] : [];
     });
   }
@@ -116,14 +122,15 @@ export class VersionedMap<K, V> implements Map<K, V> {
   /** The real map; no version can be used afterwards. */
   release(): Map<K, V> {
     this.restore();
-    const { data } = this.rows;
-    this.rows = { data: new Map(), indexes: new Map() };
+    const { data, empty } = this.rows;
+    if (empty) for (const [key, value] of data) if (value === ABSENT) data.delete(key);
+    this.rows = VersionedMap.rowsOf<K, V>([]);
     this.fixed = true;
-    return data;
+    return data as Map<K, V>;
   }
 
   get size(): number {
-    return this.next ? this.count : this.rows.data.size;
+    return this.next ? this.count : this.rows.data.size - this.rows.empty;
   }
   get(key: K): V | undefined {
     let version: VersionedMap<K, V> = this;
@@ -131,7 +138,7 @@ export class VersionedMap<K, V> implements Map<K, V> {
       const value = version.changes.get(key);
       if (value !== undefined) return value === ABSENT ? undefined : (value as V);
     }
-    const value = version.rows.data.get(key);
+    const value = version.stored(key);
     if (value === undefined || !this.owned || this.next) return value;
     if (this.owned.original?.get(key) !== value) return value;
     const own = this.owned.copy(value);
@@ -144,14 +151,19 @@ export class VersionedMap<K, V> implements Map<K, V> {
       const value = version.changes.get(key);
       if (value !== undefined) return value !== ABSENT;
     }
-    return version.rows.data.has(key);
+    return version.stored(key) !== undefined;
   }
   set(key: K, value: V): this {
     this.assertNewest();
     const { data, indexes } = this.rows;
-    const parent = this.parent;
-    if (parent && !parent.changes.has(key))
-      parent.changes.set(key, data.has(key) ? (data.get(key) as V) : ABSENT);
+    if (data.get(key) === ABSENT) {
+      // A row that comes back goes to the end; the version before keeps the old place by itself.
+      this.parent?.separate();
+      this.parent = undefined;
+      data.delete(key);
+      this.rows.empty--;
+    }
+    this.remember(key);
     data.set(key, value);
     this.touched.add(key);
     for (const index of indexes.values()) reindex(index, key, value);
@@ -159,11 +171,10 @@ export class VersionedMap<K, V> implements Map<K, V> {
   }
   delete(key: K): boolean {
     this.assertNewest();
-    if (!this.rows.data.has(key)) return false;
-    // Played back, the row would return at the end; its version keeps the order on its own.
-    this.parent?.separate();
-    this.parent = undefined;
-    this.rows.data.delete(key);
+    if (this.stored(key) === undefined) return false;
+    this.remember(key);
+    this.rows.data.set(key, ABSENT);
+    this.rows.empty++;
     this.touched.delete(key);
     for (const index of this.rows.indexes.values()) reindex(index, key, undefined);
     return true;
@@ -173,8 +184,8 @@ export class VersionedMap<K, V> implements Map<K, V> {
   }
   *entries(): MapIterator<[K, V]> {
     if (!this.next) {
-      if (!this.owned) return yield* this.rows.data.entries();
-      for (const key of this.rows.data.keys()) yield [key, this.get(key) as V];
+      for (const [key, value] of this.rows.data)
+        if (value !== ABSENT) yield [key, (this.owned ? this.get(key) : value) as V];
       return;
     }
     const changes = new Map<K, V | typeof ABSENT>();
@@ -184,17 +195,20 @@ export class VersionedMap<K, V> implements Map<K, V> {
     const { data } = version.rows;
     for (const [key, value] of data) {
       const own = changes.get(key);
-      if (own === undefined) yield [key, value];
-      else if (own !== ABSENT) yield [key, own as V];
+      if (own === undefined) {
+        if (value !== ABSENT) yield [key, value as V];
+      } else if (own !== ABSENT) yield [key, own as V];
     }
     for (const [key, own] of changes) if (own !== ABSENT && !data.has(key)) yield [key, own as V];
   }
   *keys(): MapIterator<K> {
-    if (!this.next) return yield* this.rows.data.keys();
+    if (!this.next) {
+      for (const [key, value] of this.rows.data) if (value !== ABSENT) yield key;
+      return;
+    }
     for (const [key] of this.entries()) yield key;
   }
   *values(): MapIterator<V> {
-    if (!this.next && !this.owned) return yield* this.rows.data.values();
     for (const [, value] of this.entries()) yield value;
   }
   [Symbol.iterator](): MapIterator<[K, V]> {
@@ -220,16 +234,26 @@ export class VersionedMap<K, V> implements Map<K, V> {
     while (version.next) version = version.next;
     return version;
   }
+  /** The row as the shared map holds it. */
+  private stored(key: K): V | undefined {
+    const value = this.rows.data.get(key);
+    return value === ABSENT ? undefined : (value as V | undefined);
+  }
+  /** Notes for the version before what it has under a key that is about to change. */
+  private remember(key: K): void {
+    const changes = this.parent?.changes;
+    if (changes && !changes.has(key)) changes.set(key, this.stored(key) ?? ABSENT);
+  }
   /** Rows may have been changed in place since they were set. */
   private settleIndexes(): void {
-    const { data, indexes } = this.rows;
+    const { indexes } = this.rows;
     if (indexes.size)
       for (const key of this.touched)
-        for (const index of indexes.values()) reindex(index, key, data.get(key));
+        for (const index of indexes.values()) reindex(index, key, this.stored(key));
   }
   /** Gives this version a map of its own. */
   private separate(): void {
-    this.rows = { data: new Map(this.entries()), indexes: new Map() };
+    this.rows = VersionedMap.rowsOf(this.entries());
     this.next = undefined;
     this.changes = new Map();
   }
@@ -244,16 +268,18 @@ export class VersionedMap<K, V> implements Map<K, V> {
       const child = newer.pop() as VersionedMap<K, V>;
       const older = newer.at(-1) ?? this;
       const inverse: typeof this.changes = new Map();
-      child.count = data.size;
+      child.count = child.size;
+      child.next = older;
       for (const [key, value] of older.changes) {
-        inverse.set(key, data.has(key) ? (data.get(key) as V) : ABSENT);
-        if (value === ABSENT) data.delete(key);
-        else data.set(key, value as V);
+        const newerValue = data.get(key) ?? ABSENT;
+        inverse.set(key, newerValue);
+        if (newerValue === ABSENT && value !== ABSENT && data.has(key)) rows.empty--;
+        if (value !== ABSENT) data.set(key, value);
+        else if (data.delete(key) && newerValue === ABSENT) rows.empty--;
         for (const index of indexes.values())
           reindex(index, key, value === ABSENT ? undefined : (value as V));
       }
       child.changes = inverse;
-      child.next = older;
       child.parent = undefined;
       child.owned = undefined;
       older.next = undefined;

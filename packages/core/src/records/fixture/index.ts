@@ -506,16 +506,11 @@ const SEARCHED_TYPES: ReadonlySet<string> = new Set([
 
 const isTerritoryField = (field: FieldDefinition) =>
   "id" in field && field.id === TERRITORY_FIELD_ID;
+const NUMBER_TYPES: ReadonlySet<string> = new Set(["integer", "double", "currency"]);
 /** Fields whose stored value is the one that a condition compares. */
 const INDEXED_TYPES: ReadonlySet<string> = new Set([
-  "text",
-  "email",
-  "phone",
-  "website",
-  "autonumber",
-  "integer",
-  "double",
-  "currency",
+  ...["text", "email", "phone", "website", "autonumber"],
+  ...NUMBER_TYPES,
 ]);
 /** What the engine keeps in a record for itself. */
 const SERVER_KEYS: ReadonlySet<string> = new Set([
@@ -2436,7 +2431,9 @@ export function createFixtureRecordService(
     const field = bundle.metadata.fields.find((item) => item.apiName === name);
     // A value that is worked out when a record is read is not in the stored one.
     if (!field || !INDEXED_TYPES.has(field.dataType) || isCalculated(field)) return undefined;
-    if (field.acceptsJsonArray || bundle.readRecord) return undefined;
+    if (field.acceptsJsonArray) return undefined;
+    // What a module works out by itself (`readRecord`) are numbers and choices, never a text.
+    if (bundle.readRecord && NUMBER_TYPES.has(field.dataType)) return undefined;
     if ((typeof value !== "string" && typeof value !== "number") || value === "") return undefined;
     return indexedRows(
       moduleStore(module).records,

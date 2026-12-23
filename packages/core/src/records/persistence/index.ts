@@ -15,7 +15,7 @@ import { openRecordStore, type RecordPersistence } from "../fixture/open-store";
 import { createSeedState } from "../fixture/seed-state";
 import type { RecordState, RecordUnit, StorePersistence } from "../fixture/store";
 import type { RecordWriteObserver, WriteOrigin } from "../write-observer";
-import { restoreState, stateChanges } from "./state";
+import { restoreState, stateChanges, stateChangesInTurns } from "./state";
 
 export { installRecordPersistence } from "../fixture/open-store";
 
@@ -61,7 +61,7 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
       const persistence: StorePersistence = {
         units: new AsyncLocalStorage<RecordUnit>(),
         async commit(before, after) {
-          const changes = stateChanges(before, after);
+          const changes = await stateChangesInTurns(before, after);
           if (!changes.upserts.length && !changes.deletes.length) return;
           try {
             revision = await (await options.repository()).commit(

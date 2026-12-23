@@ -47,6 +47,36 @@ export function encodeValue(value: unknown): string {
   return JSON.stringify(plain(value));
 }
 
+/**
+ * The same text as `encodeValue`, with a pause offered between the items of a long list: the
+ * event of an import carries every record that it wrote.
+ */
+export function* encodeSteps(value: unknown): Generator<undefined, string> {
+  const long = (item: unknown) => Array.isArray(item) && item.length > 100;
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype ||
+    !Object.values(value).some(long) ||
+    Object.keys(value).some((key) => key === TAG || unstorable(key))
+  )
+    return encodeValue(value);
+  const parts: string[] = [];
+  for (const [key, item] of Object.entries(value)) {
+    let text: string;
+    if (Array.isArray(item) && long(item)) {
+      const items: string[] = [];
+      for (const one of item) {
+        items.push(encodeValue(one));
+        yield;
+      }
+      text = `[${items.join(",")}]`;
+    } else text = encodeValue(item);
+    parts.push(`${JSON.stringify(key)}:${text}`);
+  }
+  return `{${parts.join(",")}}`;
+}
+
 type Pairs = [unknown, unknown][];
 /** Reverses `encodeValue`, from the already parsed JSON. */
 export function decodeValue(value: unknown): unknown {
