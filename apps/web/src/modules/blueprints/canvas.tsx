@@ -1,21 +1,12 @@
 "use client";
 
-import type { TransitionColor } from "@crm/core/blueprints/model";
 import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { COLORS } from "./colors";
 import { canvasSize, edgesOf, GRID, NODE, type ProcessDraft, snap } from "./draft";
 
 export type Selection = { kind: "state" | "transition"; id: string } | null;
 
-/** Fixed colors: the picture that is saved as an image uses them too. */
-export const COLORS: Record<TransitionColor, string> = {
-  blue: "#2b5fd9",
-  green: "#1d7a46",
-  orange: "#a85100",
-  red: "#b3261e",
-  purple: "#7440b8",
-  gray: "#566072",
-};
 export const STATE_MIME = "application/x-blueprint-state";
 const ARROWS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0],

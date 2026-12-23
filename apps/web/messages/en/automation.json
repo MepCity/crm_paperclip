@@ -179,7 +179,8 @@
     "field": "Field changed",
     "delete": "Record deleted",
     "note": "Note added",
-    "date": "Date reached"
+    "date": "Date reached",
+    "transition": "Blueprint transition"
   },
   "runStatus": {
     "scheduled": "Scheduled",

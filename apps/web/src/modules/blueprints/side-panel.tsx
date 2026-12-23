@@ -11,7 +11,8 @@ import { ConditionEditor } from "@/modules/automation-rules/condition-editor";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { PeoplePicker } from "@/modules/automation-rules/people-picker";
 import type { EditorChoices } from "@/modules/automation-rules/types";
-import { COLORS, STATE_MIME } from "./canvas";
+import { STATE_MIME } from "./canvas";
+import { COLORS } from "./colors";
 import { leavingState, type ProcessDraft, type TransitionDraft } from "./draft";
 import { DuringEditor } from "./during-editor";
 

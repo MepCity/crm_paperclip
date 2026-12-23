@@ -154,5 +154,35 @@
   "published": "Şema yayımlandı ve açıldı.",
   "republishTitle": "{name} yeniden yayımlansın mı?",
   "republishText": "Şimdiki sürümün içinde {count, plural, other {# kayıt}} var.",
-  "moveToNew": "Yeni sürümle devam etsinler; durumundan çıkış kalmayanlar süreçten çıkar"
+  "moveToNew": "Yeni sürümle devam etsinler; durumundan çıkış kalmayanlar süreçten çıkar",
+  "run": {
+    "strip": "{name} şeması",
+    "current": "Şu anki durum",
+    "available": "Geçişler",
+    "none": "Şu anda yapabileceğiniz bir geçiş yok.",
+    "hasDraft": "{name} (taslak)",
+    "moves": "{from} → {to}",
+    "save": "Kaydet",
+    "saveDraft": "Taslak Olarak Kaydet",
+    "saving": "Kaydediliyor…",
+    "draftSaved": "Taslak kaydedildi. Kayıt şu anki durumunda kalır.",
+    "draftFrom": "{date} tarihinde kaydedilen bir taslakla devam ediyorsunuz.",
+    "hiddenField": "Profilinizin gizlediği bir alan",
+    "hiddenHint": "Bu alanı yalnızca onu görebilen biri doldurabilir.",
+    "readOnlyHint": "Bu alanı görebilirsiniz ama değiştiremezsiniz.",
+    "note": "Not",
+    "attachment": "Ek",
+    "chooseFiles": "Dosya seç",
+    "uploadFailed": "{name} yüklenemedi.",
+    "taken": "Geçiş yapıldı: {name}",
+    "failed": "Geçiş tamamlanamadı. Lütfen tekrar deneyin.",
+    "locked": "{field} yalnızca \"{name}\" şemasıyla değişir."
+  },
+  "jobs": {
+    "scopeMine": "Benim geçişlerim",
+    "scopeAll": "Benim ve bana bağlı kişilerin geçişleri",
+    "states": "Tüm Durumlar",
+    "none": "Geçiş bekleyen kayıt yok",
+    "since": "{date} tarihinden beri"
+  }
 }

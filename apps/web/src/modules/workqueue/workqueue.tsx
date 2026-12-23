@@ -45,6 +45,7 @@ export function Workqueue({
   user,
   queues,
   counts = {},
+  blueprintCount = 0,
   page,
   queue = "tasks",
   period = DEFAULT_WORKQUEUE_PERIOD,
@@ -58,6 +59,8 @@ export function Workqueue({
   queues: readonly QueueData[];
   /** Counts of every queue, loaded separately; null when the reader may not open that queue. */
   counts?: Partial<Record<QueueId, number | null>>;
+  /** Records that wait for a transition of this user; they open in My Jobs. */
+  blueprintCount?: number;
   page: number;
   /** The queue named by the address, so that a reload and the back button keep it. */
   queue?: QueueId;
@@ -250,13 +253,13 @@ export function Workqueue({
           </h2>
           <Button
             variant="ghost"
-            aria-describedby={unavailableDescId}
             className="workqueue-row"
-            onPress={() => unavailable(t("modules.workqueue.jobs"))}
+            aria-label={`${t("modules.workqueue.blueprint")} ${blueprintCount}`}
+            onPress={() => router.push(`/crm/${orgSlug}/tab/Approvals?tab=blueprint`)}
           >
             <QueueIcon id="blueprint" />
             <span className="workqueue-label">{t("modules.workqueue.blueprint")}</span>
-            <span className="workqueue-count">0</span>
+            <span className="workqueue-count">{blueprintCount}</span>
           </Button>
           <div className="workqueue-divider mt-5 flex items-center justify-between">
             <h2 className="font-semibold">{t("modules.workqueue.myWorkqueue")}</h2>

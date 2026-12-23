@@ -177,6 +177,7 @@
     "blueprintCriteria": "Kayıt bu geçişin koşullarını karşılamıyor.",
     "blueprintAttachment": "En az bir dosya ekleyin.",
     "blueprintChecklist": "Kontrol listesindeki her maddeyi işaretleyin.",
-    "recordInBlueprint": "Bu alan yalnızca kaydın içinde olduğu \"{name}\" şemasıyla değişir."
+    "recordInBlueprint": "Bu alan yalnızca kaydın içinde olduğu \"{name}\" şemasıyla değişir.",
+    "blueprintNoDraft": "Bu geçiş taslak olarak kaydedilemez."
   }
 }

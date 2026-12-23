@@ -1,4 +1,4 @@
-import { COLORS } from "./canvas";
+import { COLORS } from "./colors";
 import { canvasSize, edgesOf, NODE, type ProcessDraft } from "./draft";
 
 const escapeXml = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);

@@ -154,5 +154,35 @@
   "published": "The blueprint is published and switched on.",
   "republishTitle": "Republish {name}?",
   "republishText": "{count, plural, one {One record is} other {# records are}} inside the present version.",
-  "moveToNew": "They go on with the new version; those whose state it no longer leads on from leave"
+  "moveToNew": "They go on with the new version; those whose state it no longer leads on from leave",
+  "run": {
+    "strip": "Blueprint {name}",
+    "current": "Current state",
+    "available": "Transitions",
+    "none": "No transition is open to you at present.",
+    "hasDraft": "{name} (draft)",
+    "moves": "{from} to {to}",
+    "save": "Save",
+    "saveDraft": "Save as Draft",
+    "saving": "Saving…",
+    "draftSaved": "The draft was saved. The record stays in its present state.",
+    "draftFrom": "You are going on with a draft saved on {date}.",
+    "hiddenField": "A field your profile hides",
+    "hiddenHint": "Only someone who can see this field can fill it in.",
+    "readOnlyHint": "You can read this field but not change it.",
+    "note": "Note",
+    "attachment": "Attachment",
+    "chooseFiles": "Choose files",
+    "uploadFailed": "{name} could not be uploaded.",
+    "taken": "Transition done: {name}",
+    "failed": "The transition could not be completed. Please try again.",
+    "locked": "{field} is changed only through the blueprint \"{name}\"."
+  },
+  "jobs": {
+    "scopeMine": "My transitions",
+    "scopeAll": "Mine and those of the people below me",
+    "states": "All States",
+    "none": "No records wait for a transition",
+    "since": "since {date}"
+  }
 }

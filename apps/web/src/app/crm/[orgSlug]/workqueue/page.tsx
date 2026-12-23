@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { getBlueprintRunner } from "@/lib/blueprints";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { requireOrgContext, requireUser } from "@/lib/session";
@@ -31,7 +32,10 @@ export default async function WorkqueuePage({
   const now = new Date();
   const options = { period, timeZone: ctx.timeZone ?? "UTC" };
   // Only the chosen queue is read; the others are counted, each on its own.
-  const { counts, opened } = await loadWorkqueue(service, history, selected, page, now, options);
+  const [{ counts, opened }, jobs] = await Promise.all([
+    loadWorkqueue(service, history, selected, page, now, options),
+    getBlueprintRunner().waiting(ctx),
+  ]);
   const queues: QueueData[] = opened ? [opened] : [];
   const accessDenied = opened === null;
   const showWelcome = !(await hasSeenWorkQueueWelcome(user.id));
@@ -49,6 +53,7 @@ export default async function WorkqueuePage({
         accessDenied={accessDenied}
         queues={queues}
         counts={counts}
+        blueprintCount={jobs.length}
         page={page}
         period={period}
         queue={selected}

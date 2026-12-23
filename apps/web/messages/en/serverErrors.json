@@ -177,6 +177,7 @@
     "blueprintCriteria": "The record does not meet the conditions of this transition.",
     "blueprintAttachment": "Attach at least one file.",
     "blueprintChecklist": "Tick every entry of the checklist.",
-    "recordInBlueprint": "This field is changed only through the blueprint \"{name}\" the record is in."
+    "recordInBlueprint": "This field is changed only through the blueprint \"{name}\" the record is in.",
+    "blueprintNoDraft": "This transition cannot be saved as a draft."
   }
 }

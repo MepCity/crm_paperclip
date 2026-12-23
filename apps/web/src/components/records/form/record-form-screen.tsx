@@ -36,6 +36,7 @@ import {
 } from "@/lib/records/datetime-parts";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
+import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import {
   cloneLineItems,
   headerFromValues,
@@ -247,10 +248,15 @@ function LoadedRecordForm({
     [adapter, rawMetadata],
   );
   const mode: FormMode = intent === "edit" ? "edit" : "create";
-  const rules = useMemo(
-    () => resolveFormRules(config.rules, { mode, metadata, record: sourceRecord }),
-    [config.rules, mode, metadata, sourceRecord],
-  );
+  const orgSlug = useOptionalOrgSlug();
+  const editedId = intent === "edit" ? sourceRecord?.id : undefined;
+  const blueprint = useRecordBlueprint(orgSlug, config.module, editedId);
+  const rules = useMemo(() => {
+    const resolved = resolveFormRules(config.rules, { mode, metadata, record: sourceRecord });
+    return blueprint
+      ? { ...resolved, readOnlyFields: [...(resolved.readOnlyFields ?? []), blueprint.field] }
+      : resolved;
+  }, [config.rules, mode, metadata, sourceRecord, blueprint]);
   const formMetadata = useMemo(() => {
     const shown = rules.editShownFields;
     if (mode !== "edit" || !shown?.length) return metadata;
@@ -346,7 +352,6 @@ function LoadedRecordForm({
     (dynamic?.required?.[field.apiName] ?? field.required);
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const orgSlug = useOptionalOrgSlug();
   const refreshModuleLists = useRefreshModuleListData(config.module);
   const [seriesQuestion, setSeriesQuestion] = useState<{ andNew: boolean } | null>(null);
   const [refreshingSchema, setRefreshingSchema] = useState(false);
@@ -1170,6 +1175,14 @@ function LoadedRecordForm({
           void save(false);
         }}
       >
+        {blueprint && labelsByField.has(blueprint.field) && (
+          <Alert>
+            {t("blueprints.run.locked", {
+              field: labelsByField.get(blueprint.field) ?? "",
+              name: blueprint.name,
+            })}
+          </Alert>
+        )}
         {sections.map((section) => {
           if (rules.omittedSections?.includes(section.label)) return null;
           if (dynamic?.hiddenSections?.includes(section.label)) return null;

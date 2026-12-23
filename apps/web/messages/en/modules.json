@@ -649,7 +649,6 @@
     "addLeadsQueue": "Add Leads queue",
     "unavailableNotice": "{what} is unavailable.",
     "unavailableSrOnly": "This action is unavailable.",
-    "jobs": "Jobs",
     "queueManagement": "Queue management",
     "queueCreation": "Queue creation",
     "addSectionQueue": "Add {section} queue",
