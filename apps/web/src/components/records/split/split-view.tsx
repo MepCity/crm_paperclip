@@ -167,7 +167,9 @@ function SplitParts({
             key={key}
             {...table}
             count={countOf(value)}
-            {...(mayCreate && field?.views.create && !field.readOnly ? { onCreate: () => create(value) } : {})}
+            {...(mayCreate && field?.views.create && !field.readOnly
+              ? { onCreate: () => create(value) }
+              : {})}
           />
         ) : (
           <CountedSplitPart key={key} {...table} />
