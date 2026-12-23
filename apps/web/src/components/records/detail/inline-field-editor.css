@@ -5,16 +5,16 @@
   margin-top: calc((var(--size-list-line-height) - var(--size-form-input-height)) / 2);
 }
 .detail-inline-control {
-  width: 100%;
-}
-.detail-inline-control {
   width: var(--size-detail-inline-width);
   flex: none;
 }
 .detail-inline-editor[data-quiet] {
   margin: 0;
 }
-.detail-inline-editor[data-quiet] .detail-inline-control .record-control {
+.detail-inline-editor[data-quiet] .detail-inline-control {
+  width: 100%;
+}
+.detail-inline-control .record-control {
   border-radius: var(--radius-detail-inline-control);
   box-shadow: none;
 }

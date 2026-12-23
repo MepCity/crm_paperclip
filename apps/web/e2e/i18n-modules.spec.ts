@@ -169,7 +169,7 @@ test.describe("CRM modules Turkish localization", () => {
     await page.getByRole("button", { name: "Başlayın", exact: true }).click();
     await expect(page.getByRole("button", { name: "Kişiler kuyruğu ekle" })).toBeVisible();
     await page.getByRole("button", { name: "Kuyruğu özelleştir" }).click();
-    const customize = page.getByRole("dialog", { name: /^Kuyrukları özelleştir/ });
+    const customize = page.getByRole("dialog", { name: /^Sırayı Yönet/ });
     await expect(customize).toBeVisible();
     await customize.getByRole("button", { name: "İptal" }).click();
     await expect(page.getByText("Bu işlem kullanılamıyor.", { exact: true })).toBeHidden();
