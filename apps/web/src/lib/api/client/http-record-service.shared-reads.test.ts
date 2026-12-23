@@ -50,7 +50,7 @@ describe("view reads", () => {
     await service.updateView?.("Leads", "all-leads", {
       name: "New name",
       columns: ["Full_Name"],
-      sharing: { access: "only_to_me", userIds: [], roleIds: [] },
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
     } as never);
     const after = service.getView("Leads", "all-leads");
     for (const release of holds) release();

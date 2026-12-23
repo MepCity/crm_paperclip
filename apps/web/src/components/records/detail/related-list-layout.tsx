@@ -58,6 +58,24 @@ export function applyRelatedListLayout<T extends { id: string }>(
   return orderRelatedLists(lists, layout).filter((item) => !hidden.has(item.id));
 }
 
+/**
+ * The arrangement to store after a change made on one record. Lists this record does not show
+ * (some appear only where they are used) keep the place and the hidden state they had.
+ */
+export function mergeRelatedListLayout(
+  previous: RelatedListLayout,
+  changed: RelatedListLayout,
+): RelatedListLayout {
+  const known = new Set(changed.order);
+  const order = [...changed.order];
+  previous.order.forEach((id, index) => {
+    if (known.has(id)) return;
+    const before = previous.order[index - 1];
+    order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, id);
+  });
+  return { order, hidden: [...changed.hidden, ...previous.hidden.filter((id) => !known.has(id))] };
+}
+
 /** Per-user, per-module related list arrangement, kept with the user's other preferences. */
 export function useRelatedListLayout(module: string) {
   const [raw, setRaw] = usePreference(`related-lists:${module}`, "");
@@ -172,10 +190,12 @@ export function OrganizeRelatedListsDialog({
               <Button
                 variant="primary"
                 onPress={() => {
-                  onSave({
-                    order: rows.map((row) => row.id),
-                    hidden: rows.filter((row) => !row.shown).map((row) => row.id),
-                  });
+                  onSave(
+                    mergeRelatedListLayout(layout, {
+                      order: rows.map((row) => row.id),
+                      hidden: rows.filter((row) => !row.shown).map((row) => row.id),
+                    }),
+                  );
                   onClose();
                 }}
               >
