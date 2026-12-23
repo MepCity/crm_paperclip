@@ -424,7 +424,8 @@
       "functions": "Functions",
       "schedules": "Schedules",
       "client_scripts": "Client Scripts",
-      "static_resources": "Static Resources"
+      "static_resources": "Static Resources",
+      "widgets": "Widgets"
     }
   },
   "loginHistory": {

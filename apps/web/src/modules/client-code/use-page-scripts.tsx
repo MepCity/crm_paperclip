@@ -71,7 +71,7 @@ export function usePageScripts({
     queryKey: ["client-scripts", orgSlug, module, page],
     queryFn: () => fetchPageScripts(orgSlug ?? "", module, page),
     enabled: orgSlug !== undefined,
-    retry: 1,
+    retry: false,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });

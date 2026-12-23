@@ -5,6 +5,7 @@ import { requireFound } from "@/lib/access/require-found";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { appOrigin, getWebTabs } from "@/lib/web-tabs";
+import { WebTabWidget } from "@/modules/client-code/offered-widgets";
 import { WebTabView } from "@/modules/web-tabs/web-tab-view";
 
 export const generateMetadata = titleMetadata("webTabs.title");
@@ -17,7 +18,14 @@ export default async function WebTabPage({
   const { orgSlug, tabId } = await params;
   const ctx = await requireOrgContext(orgSlug);
   await requireFound(tabId, (id) => getWebTabs().open(ctx, id));
-  const { name, url } = await getWebTabs().open(ctx, tabId);
+  const { name, url, widgetId } = await getWebTabs().open(ctx, tabId);
+  if (widgetId)
+    return (
+      <>
+        <PageTitle title={name} />
+        <WebTabWidget key={tabId} orgSlug={orgSlug} widgetId={widgetId} name={name} />
+      </>
+    );
   const origin = appOrigin();
   const sandbox = frameSandbox(url, { origin });
   if (sandbox === null) notFound();

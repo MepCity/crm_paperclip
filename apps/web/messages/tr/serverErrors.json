@@ -440,6 +440,19 @@
     "staticResourceEmpty": "Dosya boş.",
     "staticResourceLimit": "En fazla {max} statik kaynağınız olabilir.",
     "staticResourceUsed": "Dosyayı şu komut dosyaları kullanıyor: {names}.",
-    "clientScriptFiles": "Bir sayfanın komut dosyaları en fazla {max} dosya yükleyebilir."
+    "clientScriptFiles": "Bir sayfanın komut dosyaları en fazla {max} dosya yükleyebilir.",
+    "widgetNotFound": "Pencere öğesi bulunamadı.",
+    "widgetOwnAddress": "Pencere öğesi bu CRM'in bir adresini kullanamaz.",
+    "widgetPage": "Pakette böyle bir sayfa yok. İçindeki sayfalar: {names}",
+    "widgetLimit": "En fazla {max} pencere öğeniz olabilir.",
+    "widgetUsed": "Pencere öğesini şu web sekmeleri gösteriyor: {names}.",
+    "widgetArchive": "Dosya bir zip arşivi değil ya da bozuk.",
+    "widgetArchiveSize": "Dosyalar açıldığında en fazla {max} MB olabilir.",
+    "widgetArchiveFiles": "Arşivde en fazla {max} dosya olabilir.",
+    "widgetArchiveName": "Arşivdeki bir dosya adına izin verilmiyor: {name}",
+    "widgetArchiveLink": "Arşivde bir bağlantı ya da özel dosya var: {name}",
+    "widgetArchiveEncrypted": "Arşiv şifreli.",
+    "widgetArchiveTwice": "Arşivdeki iki dosyanın adı aynı: {name}",
+    "widgetArchiveType": "Bu türdeki dosyalara izin verilmiyor: {name}"
   }
 }

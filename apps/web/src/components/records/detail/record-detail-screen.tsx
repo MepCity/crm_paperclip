@@ -86,6 +86,7 @@ import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
+import { RecordWidgetButtons, useWidgetLists } from "@/modules/client-code/offered-widgets";
 import { useRecordScripts } from "@/modules/client-code/use-view-scripts";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
@@ -301,6 +302,7 @@ export function RecordDetailScreen({
 
   const permissions = usePermissions();
   const customLists = useCustomRelatedLists(orgSlug, definition, recordQuery.data);
+  const widgetLists = useWidgetLists(orgSlug, moduleApiName);
   const rawRelatedLists = useMemo(() => {
     const lists =
       recordQuery.data && buildRelatedLists
@@ -318,6 +320,7 @@ export function RecordDetailScreen({
           resolveModuleScreenByApiName(list.module)?.list.linkField ?? "id",
         ),
       ),
+      ...widgetLists,
     ];
   }, [
     activityLayout,
@@ -327,6 +330,7 @@ export function RecordDetailScreen({
     moduleQuery.data?.linkedLists,
     recordQuery.data,
     rules.relatedLists,
+    widgetLists,
   ]);
   const linkCounts = useLinkCounts(
     moduleApiName,
@@ -665,7 +669,10 @@ export function RecordDetailScreen({
               />
             ) : null}
             {orgSlug ? (
-              <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+              <>
+                <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+                <RecordWidgetButtons orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+              </>
             ) : null}
             {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
             {designed ? null : statusBar}

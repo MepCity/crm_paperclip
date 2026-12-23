@@ -1,5 +1,6 @@
 import {
   CLIENT_CODE_LIMITS,
+  type OfferedWidget,
   type PageScript,
   type ScriptFailure,
   type ScriptPage,
@@ -40,6 +41,27 @@ export const fetchPageScripts = async (orgSlug: string, module: string, page: Sc
       { background: true },
     )) as { scripts: PageScript[] }
   ).scripts;
+
+export const fetchOfferedWidgets = async (orgSlug: string, module?: string) =>
+  (
+    (await apiFetch(
+      orgSlug,
+      `/crm/v2.2/client_code/widgets${module ? `?${new URLSearchParams({ module })}` : ""}`,
+      { background: true },
+    )) as { widgets: OfferedWidget[] }
+  ).widgets;
+
+export interface WidgetAddress {
+  name: string;
+  address: string;
+  sandbox: string;
+  /** Its files are ours and run without an origin. */
+  internal: boolean;
+}
+export const fetchWidgetFrame = async (orgSlug: string, id: string) =>
+  (await apiFetch(orgSlug, `/crm/v2.2/client_code/widgets/${encodeURIComponent(id)}`, {
+    background: true,
+  })) as WidgetAddress;
 
 export const reportFailure = async (orgSlug: string, id: string, failure: ScriptFailure) => {
   await apiFetch(orgSlug, `/crm/v2.2/client_code/scripts/${encodeURIComponent(id)}/failure`, {

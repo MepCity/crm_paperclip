@@ -440,6 +440,19 @@
     "staticResourceEmpty": "The file is empty.",
     "staticResourceLimit": "You can have at most {max} static resources.",
     "staticResourceUsed": "These scripts use the file: {names}.",
-    "clientScriptFiles": "The scripts of one page can load at most {max} files."
+    "clientScriptFiles": "The scripts of one page can load at most {max} files.",
+    "widgetNotFound": "Widget not found.",
+    "widgetOwnAddress": "A widget cannot use an address of this CRM.",
+    "widgetPage": "The package has no such page. Pages in it: {names}",
+    "widgetLimit": "You can have at most {max} widgets.",
+    "widgetUsed": "These web tabs show the widget: {names}.",
+    "widgetArchive": "The file is not a zip archive, or it is damaged.",
+    "widgetArchiveSize": "The files may have at most {max} MB unpacked.",
+    "widgetArchiveFiles": "The archive may hold at most {max} files.",
+    "widgetArchiveName": "A file name in the archive is not allowed: {name}",
+    "widgetArchiveLink": "The archive holds a link or a special file: {name}",
+    "widgetArchiveEncrypted": "The archive is encrypted.",
+    "widgetArchiveTwice": "Two files in the archive have the same name: {name}",
+    "widgetArchiveType": "Files of this type are not allowed: {name}"
   }
 }

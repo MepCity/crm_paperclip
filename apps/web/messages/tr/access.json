@@ -424,7 +424,8 @@
       "functions": "İşlevler",
       "schedules": "Programlar",
       "client_scripts": "İstemci Komut Dosyaları",
-      "static_resources": "Statik Kaynaklar"
+      "static_resources": "Statik Kaynaklar",
+      "widgets": "Pencere Öğeleri"
     }
   },
   "loginHistory": {

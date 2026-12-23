@@ -1,6 +1,6 @@
-import type { OrgContext } from "@crm/core";
-import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources } from "@crm/core/client-code";
-import { errorText, ForbiddenError, ValidationError } from "@crm/core/errors";
+import { type OrgContext, parseEnv } from "@crm/core";
+import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources, Widgets } from "@crm/core/client-code";
+import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { recordGate } from "@crm/core/functions";
 import { z } from "zod";
 import { describeError } from "./functions";
@@ -16,6 +16,12 @@ export const getClientScripts = (): ClientScripts =>
 
 const resources = new StaticResources();
 export const getStaticResources = (): StaticResources => resources;
+
+const widgets = new Widgets({
+  module: (ctx, module) => getRecordService(ctx).getModule(module),
+  origin: () => new URL(parseEnv(process.env).APP_URL).origin,
+});
+export const getWidgets = (): Widgets => widgets;
 
 const WINDOW_MS = 60_000;
 const turns = new Map<string, number[]>();
@@ -36,7 +42,7 @@ export function takeTurn({ orgId, userId }: OrgContext, now = Date.now()): void 
 }
 
 const callSchema = z.strictObject({
-  source: z.strictObject({ kind: z.literal("script"), id: z.uuid() }),
+  source: z.strictObject({ kind: z.enum(["script", "widget"]), id: z.uuid() }),
   request: z.array(z.unknown()).min(1).max(4),
 });
 
@@ -48,7 +54,16 @@ export async function answerCall(ctx: OrgContext, raw: unknown): Promise<unknown
   const parsed = callSchema.safeParse(raw);
   if (!parsed.success) throw new ValidationError({ request: ["invalid"] });
   const { source, request } = parsed.data;
-  if (!(await getClientScripts().running(ctx, source.id)))
+  const runs =
+    source.kind === "script"
+      ? await getClientScripts().running(ctx, source.id)
+      : await getWidgets()
+          .open(ctx, source.id)
+          .catch((error) => {
+            if (error instanceof NotFoundError) return null;
+            throw error;
+          });
+  if (!runs)
     throw new ForbiddenError(
       errorText("clientCodeOff", "This script or widget has been switched off."),
     );

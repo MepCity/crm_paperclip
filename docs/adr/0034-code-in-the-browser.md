@@ -102,17 +102,22 @@ after an hour. Every request looks up again whether that session is alive, the p
 the widget is on and the master switch is on. Signing out closes the address.
 
 Each response carries `Content-Security-Policy: sandbox allow-scripts allow-forms` with the widget's
-own folder as the only source. So a widget page has no origin even when somebody opens its address in
+own folder and the few lines of the interface as the only sources. So a widget page has no origin even when somebody opens its address in
 a tab of its own, and it reaches no other address of ours. Hosts outside must be listed by the
 administrator per widget; the list is empty at first.
 
 **An outside address** is shown as in a web tab: with its own origin, which is not ours. On our own
-host name it loses that as well.
+host name it loses that as well, and an address of this CRM is refused. The dialog says that whoever
+runs the site can read what the people who open the widget can read.
 
 **The interface** is one channel, handed over once when the frame has loaded. A frame that goes to
 another page loses it. A widget can read what it is shown on, ask for records as above, ask for its
-height, show a message and close its window. The same limits apply; breaking them closes the
-channel and the widget shows why.
+height, show a message and close its window. The same limits apply, and
+twenty requests may wait at once; breaking the rules closes the channel and the page shows why.
+
+**Places.** A widget has one type: web tab, card on the record page, button on the record page, or
+card on the home page. The two on the record page name their module. A widget a web tab shows cannot
+be deleted or change its type.
 
 ## Who, versions, one switch
 

@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
@@ -56,6 +57,7 @@ export function WebTabEditor({
   tab,
   profiles,
   values,
+  widgets,
 }: {
   orgSlug: string;
   tab?: WebTab;
@@ -63,12 +65,16 @@ export function WebTabEditor({
   profiles: readonly Named[];
   /** The editor's own details, for the preview. */
   values: WebTabValues;
+  /** Widgets made for a web tab. */
+  widgets: readonly Named[];
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const noteId = useId();
   const [name, setName] = useState(tab?.name ?? "");
   const [url, setUrl] = useState(tab?.url ?? "");
+  const [source, setSource] = useState<"link" | "widget">(tab?.widgetId ? "widget" : "link");
+  const [widgetId, setWidgetId] = useState(tab?.widgetId ?? "");
   const [adding, setAdding] = useState(Boolean(tab?.parameters.length));
   const [rows, setRows] = useState<readonly ParameterRow[]>(() =>
     tab?.parameters.length ? tab.parameters.map(rowOf) : [emptyRow()],
@@ -77,7 +83,7 @@ export function WebTabEditor({
   const [folder, setFolder] = useState(tab?.folder ?? "root");
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<readonly string[]>([]);
-  const [changed] = useChanged([name, url, adding, rows, profileIds, folder]);
+  const [changed] = useChanged([name, source, widgetId, url, adding, rows, profileIds, folder]);
   const unsaved = useUnsavedChanges(changed);
   const list = `/crm/${orgSlug}/settings/web-tabs`;
 
@@ -89,6 +95,7 @@ export function WebTabEditor({
     const found: string[] = [];
     if (!name.trim() || name.trim().length > WEB_TAB_LIMITS.name)
       found.push(t("webTabs.problem.name", { max: WEB_TAB_LIMITS.name }));
+    if (source === "widget") return found;
     if (!webAddress(url.trim())) found.push(t("webTabs.problem.url"));
     if (!adding) return found;
     if (rows.some(({ choice }) => !choice)) found.push(t("webTabs.problem.parameterValue"));
@@ -106,8 +113,9 @@ export function WebTabEditor({
     setBusy(true);
     const input: WebTabInput = {
       name: name.trim(),
-      url: url.trim(),
-      parameters,
+      url: source === "link" ? url.trim() : "",
+      widgetId: source === "widget" ? widgetId : null,
+      parameters: source === "link" ? parameters : [],
       profileIds: [...profileIds],
       folder,
     };
@@ -151,9 +159,14 @@ export function WebTabEditor({
       </Labeled>
       <div className="space-y-1">
         <Labeled label={t("webTabs.source")}>
-          <select className={controlClass} defaultValue="link" aria-describedby={noteId}>
+          <select
+            className={controlClass}
+            value={source}
+            aria-describedby={noteId}
+            onChange={(event) => setSource(event.target.value as "link" | "widget")}
+          >
             <option value="link">{t("webTabs.sources.link")}</option>
-            <option disabled>{t("webTabs.sources.widget")}</option>
+            <option value="widget">{t("webTabs.sources.widget")}</option>
             <option disabled>{t("webTabs.sources.component")}</option>
           </select>
         </Labeled>
@@ -161,93 +174,115 @@ export function WebTabEditor({
           {t("webTabs.sourceNote")}
         </p>
       </div>
-      <div className="space-y-1">
-        <Labeled label={`${t("webTabs.link")} *`}>
-          <input
-            className={controlClass}
-            type="url"
-            placeholder={ADDRESS_START}
-            value={url}
-            maxLength={WEB_TAB_LIMITS.url}
-            onChange={(event) => setUrl(event.target.value)}
+      {source === "widget" ? (
+        <div className="space-y-1">
+          <Choice
+            label={`${t("webTabs.sources.widget")} *`}
+            value={widgetId}
+            options={[
+              { id: "", label: t("webTabs.choose") },
+              ...widgets.map(({ id, name: widget }) => ({ id, label: widget })),
+            ]}
+            onChange={setWidgetId}
           />
-        </Labeled>
-        <p className="text-sm text-text-muted">{t("webTabs.linkHint")}</p>
-      </div>
-      <div className="space-y-3">
-        <Switch label={t("webTabs.parameters")} isSelected={adding} onChange={setAdding} />
-        {adding && (
-          <>
-            <p className="text-sm text-text-muted">{t("webTabs.parametersHint")}</p>
-            {rows.map((row, index) => {
-              const number = index + 1;
-              return (
-                <div key={row.key} className="flex flex-wrap items-center gap-2">
-                  <input
-                    className={`${controlClass} w-48`}
-                    aria-label={t("webTabs.parameterName", { number })}
-                    value={row.name}
-                    maxLength={100}
-                    onChange={(event) => setRow(row.key, { name: event.target.value })}
-                  />
-                  <span aria-hidden="true">=</span>
-                  <Choice
-                    hideLabel
-                    label={t("webTabs.parameterValue", { number })}
-                    value={row.choice}
-                    options={[
-                      { id: "", label: t("webTabs.choose") },
-                      ...WEB_TAB_VALUES.map((id) => ({
-                        id: id as ParameterRow["choice"],
-                        label: t(`webTabs.values.${id}`),
-                      })),
-                      { id: "text", label: t("webTabs.custom") },
-                    ]}
-                    onChange={(choice) => setRow(row.key, { choice })}
-                  />
-                  {row.choice === "text" && (
-                    <input
-                      className={`${controlClass} w-56`}
-                      aria-label={t("webTabs.customValue", { number })}
-                      value={row.text}
-                      maxLength={500}
-                      onChange={(event) => setRow(row.key, { text: event.target.value })}
-                    />
-                  )}
-                  {rows.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t("webTabs.removeParameter", { number })}
-                      onPress={() => setRows(rows.filter(({ key }) => key !== row.key))}
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-            {rows.some(({ choice }) => choice === "text") && (
-              <p className="text-sm text-text-muted">{t("webTabs.customHint")}</p>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={rows.length >= WEB_TAB_LIMITS.parameters}
-              onPress={() => setRows([...rows, emptyRow()])}
-            >
-              {t("webTabs.addParameter")}
-            </Button>
-          </>
-        )}
-        <div className="rounded-md bg-surface-muted p-3 text-sm">
-          <p className="font-semibold text-text">{t("webTabs.preview")}</p>
-          <output className="block break-all text-text">
-            {webAddress(url.trim()) ? filledAddress({ url: url.trim(), parameters }, values) : "—"}
-          </output>
-          <p className="text-text-muted">{t("webTabs.previewHint")}</p>
+          <p className="text-sm text-text-muted">
+            {t("webTabs.widgetHint")}{" "}
+            <Link href={`/crm/${orgSlug}/settings/widgets`}>{t("webTabs.widgetPage")}</Link>
+          </p>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="space-y-1">
+            <Labeled label={`${t("webTabs.link")} *`}>
+              <input
+                className={controlClass}
+                type="url"
+                placeholder={ADDRESS_START}
+                value={url}
+                maxLength={WEB_TAB_LIMITS.url}
+                onChange={(event) => setUrl(event.target.value)}
+              />
+            </Labeled>
+            <p className="text-sm text-text-muted">{t("webTabs.linkHint")}</p>
+          </div>
+          <div className="space-y-3">
+            <Switch label={t("webTabs.parameters")} isSelected={adding} onChange={setAdding} />
+            {adding && (
+              <>
+                <p className="text-sm text-text-muted">{t("webTabs.parametersHint")}</p>
+                {rows.map((row, index) => {
+                  const number = index + 1;
+                  return (
+                    <div key={row.key} className="flex flex-wrap items-center gap-2">
+                      <input
+                        className={`${controlClass} w-48`}
+                        aria-label={t("webTabs.parameterName", { number })}
+                        value={row.name}
+                        maxLength={100}
+                        onChange={(event) => setRow(row.key, { name: event.target.value })}
+                      />
+                      <span aria-hidden="true">=</span>
+                      <Choice
+                        hideLabel
+                        label={t("webTabs.parameterValue", { number })}
+                        value={row.choice}
+                        options={[
+                          { id: "", label: t("webTabs.choose") },
+                          ...WEB_TAB_VALUES.map((id) => ({
+                            id: id as ParameterRow["choice"],
+                            label: t(`webTabs.values.${id}`),
+                          })),
+                          { id: "text", label: t("webTabs.custom") },
+                        ]}
+                        onChange={(choice) => setRow(row.key, { choice })}
+                      />
+                      {row.choice === "text" && (
+                        <input
+                          className={`${controlClass} w-56`}
+                          aria-label={t("webTabs.customValue", { number })}
+                          value={row.text}
+                          maxLength={500}
+                          onChange={(event) => setRow(row.key, { text: event.target.value })}
+                        />
+                      )}
+                      {rows.length > 1 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t("webTabs.removeParameter", { number })}
+                          onPress={() => setRows(rows.filter(({ key }) => key !== row.key))}
+                        >
+                          <X className="size-3" aria-hidden="true" />
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+                {rows.some(({ choice }) => choice === "text") && (
+                  <p className="text-sm text-text-muted">{t("webTabs.customHint")}</p>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  isDisabled={rows.length >= WEB_TAB_LIMITS.parameters}
+                  onPress={() => setRows([...rows, emptyRow()])}
+                >
+                  {t("webTabs.addParameter")}
+                </Button>
+              </>
+            )}
+            <div className="rounded-md bg-surface-muted p-3 text-sm">
+              <p className="font-semibold text-text">{t("webTabs.preview")}</p>
+              <output className="block break-all text-text">
+                {webAddress(url.trim())
+                  ? filledAddress({ url: url.trim(), parameters }, values)
+                  : "—"}
+              </output>
+              <p className="text-text-muted">{t("webTabs.previewHint")}</p>
+            </div>
+          </div>
+        </>
+      )}
       <fieldset className="space-y-2">
         <legend className="text-sm text-text-muted">{t("webTabs.access")}</legend>
         <p className="text-sm text-text-muted">{t("webTabs.accessHint")}</p>
@@ -275,7 +310,10 @@ export function WebTabEditor({
         onChange={setFolder}
       />
       <div className="flex gap-2">
-        <Button isDisabled={busy || !name.trim() || !url.trim()} onPress={() => void save()}>
+        <Button
+          isDisabled={busy || !name.trim() || !(source === "widget" ? widgetId : url.trim())}
+          onPress={() => void save()}
+        >
           {t("common.actions.save")}
         </Button>
         <Button variant="secondary" isDisabled={busy} onPress={() => router.push(list)}>
