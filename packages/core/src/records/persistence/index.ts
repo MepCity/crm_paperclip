@@ -13,9 +13,9 @@ import { systemOrgContext } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
 import { openRecordStore, type RecordPersistence } from "../fixture/open-store";
 import { createSeedState } from "../fixture/seed-state";
-import type { RecordState, RecordUnit, StorePersistence } from "../fixture/store";
+import type { LoadedState, RecordUnit, StorePersistence } from "../fixture/store";
 import type { RecordWriteObserver, WriteOrigin } from "../write-observer";
-import { restoreState, stateChanges, stateChangesInTurns } from "./state";
+import { advancedState, restoreState, stateChanges, stateChangesInTurns } from "./state";
 
 export { installRecordPersistence } from "../fixture/open-store";
 
@@ -33,14 +33,11 @@ export interface RecordPersistenceOptions {
 export function createRecordPersistence(options: RecordPersistenceOptions): RecordPersistence {
   // The context of the installation: no request, transaction or record unit.
   const detached = AsyncLocalStorage.snapshot();
-  const load = async (orgId: string) => {
+  const load = async (orgId: string): Promise<LoadedState | null> => {
     const stored = await (await options.repository()).load(orgId);
     return stored && { state: restoreState(stored.entries), revision: stored.revision };
   };
-  const openStored = async (
-    ctx: OrgContext,
-    now: () => Date,
-  ): Promise<{ state: RecordState; revision: number }> => {
+  const openStored = async (ctx: OrgContext, now: () => Date): Promise<LoadedState> => {
     const stored = await load(ctx.orgId);
     if (stored) return stored;
     const state = createSeedState(await options.firstUser(ctx), now(), options.demoRecords);
@@ -56,20 +53,14 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
     bookingCalendar: readBookingCalendar,
     async open(ctx, now) {
       const opened = await openStored(ctx, now);
-      let revision = opened.revision;
       let locked = false;
       const persistence: StorePersistence = {
         units: new AsyncLocalStorage<RecordUnit>(),
-        async commit(before, after) {
+        async commit(before, after, revision) {
           const changes = await stateChangesInTurns(before, after);
-          if (!changes.upserts.length && !changes.deletes.length) return;
+          if (!changes.upserts.length && !changes.deletes.length) return revision;
           try {
-            revision = await (await options.repository()).commit(
-              ctx.orgId,
-              revision,
-              changes,
-              locked,
-            );
+            return await (await options.repository()).commit(ctx.orgId, revision, changes, locked);
           } catch (error) {
             if (error instanceof RecordStoreStaleError) throw new RecordsChangedError();
             console.error("Record change was not stored", error);
@@ -90,14 +81,21 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
           error instanceof RecordsChangedError || error instanceof RecordStoreUnknownOutcomeError,
         observer: (actor, origin) => options.writeObserver?.(actor, origin),
         detached: (work) => detached(work),
-        async reload() {
+        async head() {
+          const head = await (await options.repository()).head(ctx.orgId);
+          if (!head) throw new Error("Record state is unavailable");
+          return head;
+        },
+        async load({ state, revision }) {
+          const delta = await (await options.repository()).changesSince(ctx.orgId, revision);
+          if (delta)
+            return { state: advancedState(state, revision, delta), revision: delta.revision };
           const stored = await load(ctx.orgId);
           if (!stored) throw new Error("Record state is unavailable");
-          revision = stored.revision;
-          return stored.state;
+          return stored;
         },
       };
-      return { state: opened.state, persistence };
+      return { ...opened, persistence };
     },
   };
 }

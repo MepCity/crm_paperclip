@@ -199,7 +199,9 @@ const NO_OVERLAY: ReturnType<CustomizationStorage["modules"]> = new Map();
 const recordStateStorage: CustomizationStorage = {
   async open(orgId) {
     const ctx = { orgId, orgSlug: "", orgName: "", userId: "system", role: "admin" as const };
-    if (!readyStore(ctx, () => new Date())) await openRecordStore(ctx);
+    await openRecordStore(ctx);
+    // In plain memory the store is made by its first use.
+    readyStore(ctx, () => new Date());
   },
   modules: (orgId) => loadedStore(orgId)?.customization ?? NO_OVERLAY,
   exists: (orgId, module) => hasModule(loadedStore(orgId)?.made, module),
