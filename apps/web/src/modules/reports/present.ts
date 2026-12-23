@@ -82,6 +82,8 @@ export function relationLabel(
   primary: string,
   display: MetadataDisplayAdapter,
 ): string {
+  if (relation.type === "subform" && relation.linkField)
+    return display.getFieldLabel(primary, relation.linkField);
   const name = display.getModulePlural(relation.module);
   const same = all.filter((other) => other.module === relation.module).length > 1;
   if ((!same && relation.module !== primary) || !relation.linkField) return name;

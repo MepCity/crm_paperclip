@@ -1,4 +1,5 @@
 import type { Criteria, FieldDefinition } from "../records/contract";
+import { isSubform, subformColumns } from "../records/subform";
 
 /** Record modules a report can be built on, by the record service's API name. */
 export const REPORT_MODULES = [
@@ -40,8 +41,11 @@ export const MAX_CHILD_RELATIONS = 2;
 
 /** A module one step away from the module of the report (ADR 0021). */
 export interface ReportRelation {
-  /** `parent`: `link` is a lookup of the report's module. `child`: a lookup of `module` to it. */
-  type: "parent" | "child";
+  /**
+   * `parent`: `link` is a lookup of the report's module. `child`: a lookup of `module` to it.
+   * `subform`: a list of rows in the report's own module, which `module` repeats.
+   */
+  type: "parent" | "child" | "subform";
   module: string;
   link: string;
   /** `matching` leaves out the records without a related record, `all` keeps them. */
@@ -52,6 +56,14 @@ export interface ReportRelation {
 export const relationKey = ({ type, module, link }: Omit<ReportRelation, "include">) =>
   type === "parent" ? `${link}>${module}` : `${module}<${link}`;
 const PATH = /^([^.]*[<>][^.]*)\.(.+)$/;
+/** What a relation adds to the fields of a report, out of those of its module. */
+export const relationFields = <T extends FieldDefinition>(
+  { type, link }: Pick<ReportRelation, "type" | "link">,
+  fields: readonly T[],
+): readonly FieldDefinition[] =>
+  type === "subform"
+    ? subformColumns(fields.find((field) => field.apiName === link) ?? {})
+    : fields;
 /** Name of a related field in columns, criteria, grouping, summaries and order. */
 export const relatedPath = (relation: string, field: string) => `${relation}.${field}`;
 export function splitPath(path: string): { relation: string | null; field: string } {
@@ -89,6 +101,12 @@ export function relationOptions(
         .filter((module) => known.has(module) && !REPORT_JOIN_LINKS[module])
         .map((module) => ({ type: "parent" as const, module, link: linkField.apiName, linkField })),
     ),
+    ...own.filter(isSubform).map((linkField) => ({
+      type: "subform" as const,
+      module: primary,
+      link: linkField.apiName,
+      linkField,
+    })),
     ...modules.flatMap(({ apiName, fields }) =>
       fields
         .filter((field) => linksTo(field, primary))
@@ -130,7 +148,12 @@ export function reportFieldNames(report: Referenced): { module: string; field: s
       ...(report.sort ? [report.sort.field] : []),
     ].map((path) => {
       const { relation, field } = splitPath(path);
-      return { module: (relation && related.get(relation)?.module) || report.module, field };
+      const known = relation === null ? undefined : related.get(relation);
+      // Whoever may see a subform sees all of its columns.
+      return {
+        module: known?.module ?? report.module,
+        field: known?.type === "subform" ? known.link : field,
+      };
     }),
     ...[...related.values()].map(({ type, module, link }) => ({
       module: type === "parent" ? report.module : module,

@@ -427,6 +427,7 @@ export async function componentRecords(
   // Rows of one record differ in their related record, so that one is named too.
   const related = await Promise.all(
     (query.related ?? []).map(async (relation) => {
+      if (relation.type === "subform") return [];
       const there = await namesIn(relation.module);
       const links = REPORT_JOIN_LINKS[relation.module]?.filter((link) => link !== relation.link);
       const shown = links ?? [nameField(relation.module, there) ?? ""];
