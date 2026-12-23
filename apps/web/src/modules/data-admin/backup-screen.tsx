@@ -130,7 +130,8 @@ export function BackupScreen({
       <section className={card}>
         <h2 className="mb-2 text-xl font-semibold text-text">{t("dataAdmin.backup.title")}</h2>
         <p className="mb-1 max-w-4xl text-sm text-text">{t("dataAdmin.backup.intro")}</p>
-        <p className="mb-6 max-w-4xl text-sm text-text-muted">{t("dataAdmin.backup.contents")}</p>
+        <p className="mb-1 max-w-4xl text-sm text-text-muted">{t("dataAdmin.backup.contents")}</p>
+        <p className="mb-6 max-w-4xl text-sm text-text-muted">{t("dataAdmin.backup.purpose")}</p>
         {error && (
           <p role="alert" className="mb-4 text-sm text-danger">
             {error}

@@ -19,7 +19,7 @@ describe both; what neither says is marked "guess" or "own addition".
   administrators too.
 - The API limit governs programs. A request that does not come from our own pages counts as a
   program (`channel.ts`). It is no barrier against a signed-in person who may read the field anyway.
-- A data backup stays complete: it is there to restore the organization.
+- A data backup stays complete: it is the copy of all records that the organization keeps.
 
 ### Bases, consent and requests
 
@@ -63,6 +63,7 @@ What stays, and why:
 | Audit entries without the name | The trail must stay whole |
 | The number of the deleted record in a connected workflow | It names nobody and leads nowhere |
 | Data backups, up to 7 days | They expire by themselves |
+| Backups of the whole installation | The operator deletes them by age, and repeats erasures after a restore ([guide](../ops/backup-and-restore.md)) |
 | Snapshots of forecasts with names of deals | A past forecast cannot be changed |
 | Names typed by hand into other records and their timelines | Shown as a list once, to be cleared by hand |
 | Import and export files in process memory, downloaded files, mail already sent | Out of reach |

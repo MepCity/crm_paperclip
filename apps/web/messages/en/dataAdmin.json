@@ -2,7 +2,8 @@
   "backup": {
     "title": "Data Backup Request",
     "intro": "Set up a backup to download a copy of your CRM data.",
-    "contents": "A backup holds the records of every module, notes and links between records as CSV files, and the files attached to records, notes and fields. It does not hold passwords, sessions, keys, e-mail messages, the Documents tab or records in the recycle bin.",
+    "contents": "A backup holds the records of every module, notes and links between records as CSV files, and the files attached to records, notes and fields. It holds nothing else: no settings, user accounts, workflows, e-mail messages and templates, chats, feeds, Documents tab, records in the recycle bin, passwords or keys.",
+    "purpose": "Use it to keep or move your records. The application cannot be restored from it; the CSV files can only be imported again, module by module. The person who runs the server needs a separate backup of the whole installation to recover after a failure.",
     "preference": "Backup Preference",
     "change": "Change",
     "choose": "Choose when to back up",
