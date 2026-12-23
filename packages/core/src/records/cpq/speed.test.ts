@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { createFixtureRecordService } from "../fixture";
 import { CpqService } from "./service";
 
-it("prices a document among 5,000 products and 200 rules without delay", {
+it("prices a document among 5,000 products and 200 rules of each kind without delay", {
   timeout: 120_000,
 }, async () => {
   const context = {
@@ -43,6 +43,41 @@ it("prices a document among 5,000 products and 200 rules without delay", {
         },
       ],
     });
+  const configurator = new CpqService(context, "product");
+  for (let index = 0; index < 200; index++)
+    await configurator.save({
+      name: `Set ${index}`,
+      description: "",
+      active: true,
+      module: "Quotes",
+      layoutId: "Quotes:layout:default",
+      on: "both",
+      criteria: null,
+      products: [{ productId: ids[index * 10], criteria: null }],
+      required: [
+        {
+          productId: ids[index * 10 + 1],
+          quantity: { kind: "absolute", value: 1 },
+          description: null,
+          free: false,
+          duplicates: "skip",
+        },
+      ],
+      suggested: [],
+      excluded: [ids[index * 10 + 4000 - index * 9]],
+      update: null,
+      limits: { min: null, max: 100 },
+    });
+  const { rule: flow } = await new CpqService(context, "guided").save({
+    name: "Find",
+    description: "",
+    active: true,
+    module: "Quotes",
+    layoutId: "Quotes:layout:default",
+    questions: [
+      { title: "Name", text: "Which?", inputs: [{ module: "Products", field: "Product_Name" }] },
+    ],
+  });
   const input = {
     Subject: "Q",
     Account_Name: { module: "Accounts", id: "500000000000000000" },
@@ -62,7 +97,14 @@ it("prices a document among 5,000 products and 200 rules without delay", {
   expect((quote.fields.Quoted_Items as unknown as { List_Price: number }[])[190]?.List_Price).toBe(
     50,
   );
+  const asked = performance.now();
+  const found = await records.guidedProducts?.("Quotes", flow.id, [
+    { question: 0, input: 0, text: "P 4" },
+  ]);
+  const search = performance.now() - asked;
+  expect(found?.total).toBe(1111);
   // Far above what it takes, so that a slow machine does not fail it.
   expect(preview).toBeLessThan(1000);
   expect(write).toBeLessThan(2000);
+  expect(search).toBeLessThan(1000);
 });
