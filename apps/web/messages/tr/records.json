@@ -49,7 +49,7 @@
     "recordsSummary": "Kayıtlar özeti",
     "selectAllRows": "Bu sayfadaki tüm satırları seç",
     "selectRow": "{text} öğesini seç",
-    "deleteSingle": "Seçilen {module} kaydını silmek istediğinizden emin misiniz?",
+    "deleteSingle": "“{name}” öğesini silmek istediğinizden emin misiniz?",
     "deleteMultiple": "Seçilen {count} {module} kaydını silmek istediğinizden emin misiniz?",
     "manageColumnsTitle": "{module} Sütunları Yönet",
     "searchFields": "Alanları ara",
@@ -82,7 +82,8 @@
     "recordDetail": "Kayıt ayrıntısı",
     "lastUpdate": "Son Güncelleme : {time}",
     "deleteTitle": "{module} Sil",
-    "deleteMessage": "Bu {module} kaydını silmek istediğinizden emin misiniz?",
+    "deleteMessage": "“{name}” öğesini silmek istediğinizden emin misiniz?",
+    "deleteNote": "Not: İlişkili kayıtlar da silinecek: {modules}.",
     "deleteFailed": "Silme işlemi başarısız oldu.",
     "addRelatedList": "İlgili Liste Ekle",
     "organizeTitle": "İlgili Listeleri Düzenle",
@@ -92,6 +93,8 @@
     "restoreDefault": "Varsayılana dön"
   },
   "form": {
+    "mandatoryTitle": "Zorunlu alanlar formu",
+    "mandatoryHelp": "Değişikliği kaydetmek için bu alanları doldurun.",
     "createTitle": "{module} Oluştur",
     "editTitle": "{module} Düzenle",
     "cloneTitle": "{module} Kopyala",
@@ -307,7 +310,9 @@
     "favoriteViews": "Favoriler",
     "sharedWithMe": "Benimle Paylaşılanlar",
     "otherUsersViews": "Diğer Kullanıcıların Görünümleri",
-    "organizeDetails": "{module} Detaylarını Düzenle"
+    "organizeDetails": "{module} Detaylarını Düzenle",
+    "createFromImage": "Görüntüden Oluştur",
+    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor."
   },
   "calls": {
     "schedule": "Çağrı zamanla",
@@ -358,7 +363,14 @@
     "multiColor": "Çok Renk",
     "grouping": "Pano gruplandırması",
     "settings": "Pano ayarları",
-    "saved": "Kanban görünümü kaydedildi"
+    "saved": "Kanban görünümü kaydedildi",
+    "showMore": "Daha fazla göster",
+    "unaccounted": "Belirtilmemiş",
+    "collapse": "{column} sütununu daralt",
+    "expand": "{column} sütununu genişlet",
+    "noFields": "Bu modülde panoyu gruplandıracak bir seçim listesi alanı yok.",
+    "noViews": "Sizinle paylaşılmış bir Kanban görünümü yok. Görünüm yönetebilen birinden oluşturmasını isteyin.",
+    "moveFailed": "Kayıt taşınamadı."
   },
   "participants": {
     "none": "Hiçbiri",
@@ -622,6 +634,8 @@
     "pickedCount": "{count} / {limit}",
     "format": "Biçim",
     "exportButton": "Dışa Aktar",
+    "exportLimitView": "Tek seferde en çok 200.000 kaydı dışa aktarabilirsiniz.",
+    "exportLimitSelection": "Tek seferde en çok 500 seçili kaydı dışa aktarabilirsiniz. Daha fazlası için bir görünüm seçin.",
     "exportCompleted": "Dışa aktarma tamamlandı",
     "exportDone": "{count} kayıt {file} dosyasına aktarıldı.",
     "download": "İndir",
@@ -670,9 +684,10 @@
       "duplicate_in_file": "Dosyadaki önceki bir satırın kopyası",
       "already_exists": "Kayıt zaten var",
       "permission_denied": "Yetki yok",
+      "validation_rule": "Bir doğrulama kuralı satırı kabul etmedi",
       "value_cleared": "Değer alana uymadığı için boş bırakıldı",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
-      "export_too_large": "Dışa aktarılacak kayıt çok fazla (sınır 30.000). Görünümü daraltın.",
+      "export_too_large": "Dışa aktarılacak kayıt çok fazla. Bir görünümde en çok 200.000, seçimde en çok 500 kayıt olabilir.",
       "field_not_allowed": "Seçilen alanlardan biri veya birkaçı dışa aktarma için kullanılamıyor.",
       "export_generic": "Dışa aktarma tamamlanamadı. Yeniden deneyin."
     },
@@ -684,6 +699,7 @@
       "duplicate_in_file": "Bu kayıt dosyada birden fazla kez geçiyor.",
       "already_exists": "Bu değere sahip bir kayıt zaten var.",
       "permission_denied": "Bu kaydı değiştirme yetkiniz yok.",
+      "validation_rule": "Kuruluşunuzun bir doğrulama kuralı bu satırı kabul etmedi.",
       "file_too_large": "Dosya çok büyük.",
       "too_many_rows": "Dosyada çok fazla satır var.",
       "export_too_large": "Dışa aktarılacak kayıt çok fazla.",
@@ -726,7 +742,8 @@
       "Sales_Orders": "Satış Siparişlerini İçe Aktar",
       "Purchase_Orders": "Satın Alma Siparişlerini İçe Aktar",
       "Vendors": "Tedarikçileri İçe Aktar",
-      "Price_Books": "Fiyat Listelerini İçe Aktar"
+      "Price_Books": "Fiyat Listelerini İçe Aktar",
+      "Notes": "Notları İçe Aktar"
     },
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",
@@ -908,5 +925,43 @@
     "cancel": "İptal",
     "noProductTaxes": "Bu ürünle ilişkilendirilmiş hiçbir vergi yoktur.",
     "chooseProduct": "Önce bir ürün seçin."
+  },
+  "sheet": {
+    "editHint": "Düzenlemek için çift tıklayın veya Enter tuşuna basın"
+  },
+  "chart": {
+    "label": "{module} grafiği",
+    "groupBy": "Gruplandırma Ölçütü",
+    "addGroup": "Gruplandırma ekle",
+    "measure": "Ölçü",
+    "addMeasure": "Ölçü ekle",
+    "type": "Grafik türü",
+    "anyTime": "Herhangi Bir Zaman",
+    "noFields": "Bu modülde grafiği gruplandıracak bir alan yok."
+  },
+  "timelineView": {
+    "label": "{module} zaman çizelgesi",
+    "earlier": "Daha önce",
+    "later": "Daha sonra",
+    "unit": "Dönem uzunluğu",
+    "settings": "Zaman çizelgesi ayarları",
+    "start": "Başlangıç Tarihi",
+    "end": "Bitiş Tarihi",
+    "sameDates": "İki farklı tarih seçin.",
+    "visibility": "Tarih Görünürlüğü",
+    "allDays": "Tüm Günler",
+    "workingDays": "Yalnızca İş Günleri",
+    "colorBy": "Renklendirme Ölçütü",
+    "defaultColors": "Varsayılan (tamamlanan, süren, gelecek)",
+    "fields": "Çubuktaki alanlar",
+    "field": "{number}. alan",
+    "noEnd": "Bitiş tarihi yok",
+    "notShown": "Bu sayfada gösterilmeyen: {count} (başlangıç tarihi yok veya bitişi daha önce)",
+    "periodCounts": "Bu sayfada: {started} başladı, {ended} bitti",
+    "empty": "Bu sayfadaki hiçbir kayıtta zaman çizelgesinin tarihleri yok.",
+    "jump": "{name} kaydına git, {day}",
+    "moveStart": "{name} başlangıcını değiştir",
+    "moveEnd": "{name} bitişini değiştir",
+    "moveFailed": "Tarihler değiştirilemedi."
   }
 }

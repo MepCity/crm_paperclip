@@ -66,7 +66,7 @@ export const casesListPageConfig: ModuleListScreenConfig = {
       { id: "approve", label: english.work.labels.approveCases },
       { id: "client-script", label: english.records.chrome.clientScript, laterModule: "M11" },
       { id: "export", label: english.records.transfer.exportItem.Cases },
-      { id: "sheet", label: english.records.chrome.sheetView, laterModule: "P3" },
+      { id: "sheet", label: english.records.chrome.sheetView },
       {
         id: "print",
         label: english.records.chrome.printView,

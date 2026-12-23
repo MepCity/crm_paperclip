@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError, RecordLockedError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
-import type { RecordData } from "../contract";
+import type { RecordData, RecordInput } from "../contract";
+import { type CascadeModule, deletedWith } from "../delete-cascade";
 import {
   createFixtureAttachmentLifecycle,
   createFixtureRecordService,
@@ -338,6 +339,92 @@ describe("recoverable fixture record deletion contract", () => {
       ),
     ).toHaveLength(1);
   });
+  it("restores a record whose note and lookup both write history", async () => {
+    const { service } = make();
+    const account = await service.create("Accounts", { Account_Name: "Restored" });
+    const contact = await service.create("Contacts", {
+      Last_Name: "Restored",
+      Account_Name: { module: "Accounts", id: account.id },
+    });
+    const parent = { module: "Contacts", id: contact.id };
+    const note = await service.create("Notes", { Note_Content: "Kept", Parent_Id: parent });
+    await service.create("Tasks", { Subject: "Kept", Who_Id: parent });
+    await service.delete("Contacts", [contact.id]);
+    await service.recycleBin.restore((await entries(service)).map((entry) => entry.id));
+    expect((await service.get("Notes", note.id)).id).toBe(note.id);
+  });
+
+  it.each(
+    Object.keys(fixtureModules).filter((name) => {
+      const bundle = fixtureModules[name];
+      return !bundle?.readOnly && !bundle?.childModule;
+    }),
+  )(
+    "%s: deletes with it, and restores with it, exactly what the confirmation names",
+    async (module) => {
+      const { service } = make();
+      const record = await target(service, module);
+      const parent = { module, id: record.id };
+      const other = async (name: string) => ({
+        module: name,
+        id: (await target(service, name)).id,
+      });
+      const contact = await service.create("Contacts", { Last_Name: "Cascade" });
+      const candidates: [CascadeModule, string, RecordInput][] = [
+        ["Activities", "Tasks", { Subject: "Child", What_Id: parent }],
+        ["Activities", "Tasks", { Subject: "Child", Who_Id: parent }],
+        ["Notes", "Notes", { Note_Content: "Child", Parent_Id: parent }],
+        [
+          "Attachments",
+          "Attachments",
+          {
+            Parent_Id: parent,
+            $type: "link",
+            File_Name: "link",
+            $link_url: "https://example.test/file",
+            Size: "0",
+          },
+        ],
+        [
+          "Campaign_Members",
+          "Campaign_Members",
+          module === "Campaigns"
+            ? { Campaign: parent, Contact: { module: "Contacts", id: contact.id } }
+            : {
+                Campaign: await other("Campaigns"),
+                [module === "Contacts" ? "Contact" : "Lead"]: parent,
+              },
+        ],
+        [
+          "Contact_Roles",
+          "Contact_Roles",
+          module === "Deals"
+            ? { Deal: parent, Contact: { module: "Contacts", id: contact.id } }
+            : { Deal: await other("Deals"), Contact: parent },
+        ],
+      ];
+      const children: { kind: CascadeModule; module: string; id: string }[] = [];
+      for (const [kind, childModule, input] of candidates) {
+        // A module that cannot own the child refuses it, so there is nothing to delete.
+        const child = await service.create(childModule, input).catch(() => undefined);
+        if (child) children.push({ kind, module: childModule, id: child.id });
+      }
+      const named = deletedWith(module);
+      const gone = children.filter((child) => named.includes(child.kind));
+      expect([...new Set(gone.map((child) => child.kind))]).toEqual(named);
+      await service.delete(module, [record.id]);
+      for (const child of children) {
+        const read = service.get(child.module, child.id);
+        if (gone.includes(child)) await expect(read).rejects.toBeInstanceOf(NotFoundError);
+        else expect((await read).id).toBe(child.id);
+      }
+      const [entry] = await entries(service);
+      await service.recycleBin.restore([entry?.id ?? ""]);
+      for (const child of children)
+        expect((await service.get(child.module, child.id)).id).toBe(child.id);
+    },
+  );
+
   it("rejects locked cascades, missing owners and revoked access without partially restoring", async () => {
     let deny = false;
     let members = ["admin"];

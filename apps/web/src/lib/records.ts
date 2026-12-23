@@ -12,6 +12,7 @@ import type {
   RecordLinkService,
   RecordReader,
   RecordService,
+  RecordViewReader,
   TagService,
 } from "@crm/core/records";
 import {
@@ -24,7 +25,7 @@ import {
   type RecordWriteObserver,
   type WriteOrigin,
 } from "@crm/core/records/write-observer";
-
+import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
@@ -58,10 +59,15 @@ export function recordWriteObserver(
 /** The single application adapter selection point for record data. */
 export function getRecordService(
   ctx: OrgContext,
-  { source, ...rules }: { background?: boolean; source?: HistorySource } = {},
-): RecordService & ModuleMetadataReader & RecordReader {
+  {
+    source,
+    layoutRules,
+    ...rules
+  }: { background?: boolean; source?: HistorySource; layoutRules?: boolean } = {},
+): RecordService & ModuleMetadataReader & RecordReader & RecordViewReader {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
+    ...(layoutRules === undefined ? {} : { layoutRules }),
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
@@ -106,11 +112,12 @@ export function withUserNames(
 
 /** Read-only record history facade sharing the tenant's record state. */
 export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
-  const history = createFixtureRecordHistoryService(ctx, {
+  const records = createFixtureRecordHistoryService(ctx, {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
+  const history = withApprovalEvents(ctx, records);
   // One read of the members per request, however many timelines it opens.
   let members: ReturnType<typeof userNameMap> | undefined;
   return {

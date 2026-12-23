@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import type { Criteria } from "../records/contract";
+import { RULE_OCCASIONS } from "../records/validation-rules";
 import { PICKLIST_COLORS } from "./field-types";
 
 const id = z.string().min(1);
@@ -117,9 +118,9 @@ export const comparatorSchema = z.enum([
   "not_between",
 ]);
 // The existing query engine performs type/operator/token validation after ID translation.
-const criteria: z.ZodType<Criteria> = z.lazy(() =>
+export const criteriaSchema: z.ZodType<Criteria> = z.lazy(() =>
   z.union([
-    z.strictObject({ groupOperator: z.enum(["and", "or"]), group: z.array(criteria).min(1) }),
+    z.strictObject({ groupOperator: z.enum(["and", "or"]), group: z.array(criteriaSchema).min(1) }),
     z.strictObject({
       field: id,
       comparator: comparatorSchema,
@@ -133,8 +134,43 @@ export const viewSchema = z.strictObject({
   systemDefined: z.boolean(),
   isDefault: z.boolean(),
   columns: z.array(id),
-  criteria: criteria.nullable(),
+  criteria: criteriaSchema.nullable(),
   sort: z.strictObject({ field: id, order: z.enum(["asc", "desc"]) }).nullable(),
+});
+export const MAX_RULE_MESSAGE = 250;
+const ruleStamp = {
+  createdBy: id,
+  createdTime: z.iso.datetime(),
+  modifiedBy: id,
+  modifiedTime: z.iso.datetime(),
+};
+export const validationRuleSchema = z.strictObject({
+  id,
+  field: id,
+  criteria: criteriaSchema,
+  message: z.string().trim().min(1).max(MAX_RULE_MESSAGE),
+  executesOn: z.enum(RULE_OCCASIONS),
+  active: z.boolean(),
+  ...ruleStamp,
+});
+export const MAX_RULE_NAME = 100;
+export const layoutRuleSchema = z.strictObject({
+  id,
+  name: z.string().trim().min(1).max(MAX_RULE_NAME),
+  description: z.string().trim().max(MAX_RULE_MESSAGE),
+  primaryField: id,
+  conditions: z
+    .array(
+      z.strictObject({
+        criteria: criteriaSchema,
+        showFields: z.array(id),
+        showSections: z.array(id),
+        requireFields: z.array(id),
+      }),
+    )
+    .min(1),
+  active: z.boolean(),
+  ...ruleStamp,
 });
 export const baselineSchema = z.strictObject({
   apiName: id,
@@ -189,6 +225,8 @@ export const patchSchema = z.strictObject({
   layouts: z.array(layoutSchema).optional(),
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
+  validationRules: z.array(validationRuleSchema).optional(),
+  layoutRules: z.array(layoutRuleSchema).optional(),
 });
 export const snapshotSchema = z.strictObject({
   moduleProperties: z
@@ -206,6 +244,8 @@ export const snapshotSchema = z.strictObject({
   layouts: z.array(layoutSchema).optional(),
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
+  validationRules: z.array(validationRuleSchema).optional(),
+  layoutRules: z.array(layoutRuleSchema).optional(),
 });
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);

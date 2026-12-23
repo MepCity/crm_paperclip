@@ -457,7 +457,7 @@ describe("report result", () => {
     const group = screen.getByRole("rowheader", { name: "Qualification (1)" });
     expect(group.closest("tr")?.textContent).toContain("10.50");
 
-    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     await user.click(await screen.findByRole("menuitem", { name: "CSV, as shown" }));
     await waitFor(() => expect(files).toHaveLength(1));
     expect(files[0]?.name).toBe("Pipeline.csv");
@@ -470,7 +470,7 @@ describe("report result", () => {
       ",Subtotal,,1,1000",
       "Grand Total,,,2,1010.5",
     ]);
-    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     await user.click(await screen.findByRole("menuitem", { name: "Excel, details only" }));
     await waitFor(() => expect(files).toHaveLength(2));
     expect(files[1]?.name).toBe("Pipeline.xlsx");
@@ -489,7 +489,9 @@ describe("report result", () => {
     backend().signInAs("member");
     backend().feature.export = false;
     await openReport(id);
-    expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
+    // They may still copy the report, but neither take it out as a file nor by mail.
+    await user.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(["Clone"]);
     expect(await itemActions.export(id)).toEqual({ ok: false, error: { code: "forbidden" } });
   });
 

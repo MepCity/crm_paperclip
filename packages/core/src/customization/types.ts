@@ -1,4 +1,5 @@
-import type { FieldDataType, FieldDefinition, ListView } from "../records/contract";
+import type { Criteria, FieldDataType, FieldDefinition, ListView } from "../records/contract";
+import type { RuleOccasion } from "../records/validation-rules";
 
 export type CustomizationRevision = number;
 export type FieldProperties = Pick<
@@ -74,6 +75,43 @@ export interface ModuleBaseline {
   engineCapabilities: Readonly<Record<string, boolean>>;
 }
 
+/** Who last wrote a rule, set by the server. */
+export interface RuleStamp {
+  createdBy: string;
+  createdTime: string;
+  modifiedBy: string;
+  modifiedTime: string;
+}
+
+/** A condition that refuses a record. Fields are stable field IDs. */
+export interface ValidationRuleDefinition extends RuleStamp {
+  id: string;
+  /** Field that carries the message. */
+  field: string;
+  criteria: Criteria;
+  message: string;
+  executesOn: RuleOccasion;
+  active: boolean;
+}
+
+export interface LayoutRuleConditionDefinition {
+  criteria: Criteria;
+  showFields: readonly string[];
+  /** Section ids of the module's layout. */
+  showSections: readonly string[];
+  requireFields: readonly string[];
+}
+
+/** Shows fields and sections, or requires fields, by the value of one field. Stable field IDs. */
+export interface LayoutRuleDefinition extends RuleStamp {
+  id: string;
+  name: string;
+  description: string;
+  primaryField: string;
+  conditions: readonly LayoutRuleConditionDefinition[];
+  active: boolean;
+}
+
 export interface CustomizationSnapshot {
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   baselineVersion: string;
@@ -85,6 +123,8 @@ export interface CustomizationSnapshot {
   views?: readonly SavedViewDefinition[];
   /** Leads only. */
   conversionMapping?: ConversionMapping;
+  validationRules?: readonly ValidationRuleDefinition[];
+  layoutRules?: readonly LayoutRuleDefinition[];
 }
 
 export interface CustomizationPatch {
@@ -96,6 +136,9 @@ export interface CustomizationPatch {
   fieldPatches?: Readonly<Record<string, Partial<FieldProperties>>>;
   layouts?: readonly LayoutDefinition[];
   views?: readonly SavedViewDefinition[];
+  /** Replaces the whole list, like layouts. */
+  validationRules?: readonly ValidationRuleDefinition[];
+  layoutRules?: readonly LayoutRuleDefinition[];
 }
 
 export interface EffectiveModuleDefinition {
@@ -112,6 +155,9 @@ export interface EffectiveModuleDefinition {
   /** API names allowed only in saved-view criteria, outside the field catalog. */
   externalCriteriaFields: readonly string[];
   conversionMapping?: ConversionMapping;
+  /** Inactive rules included; empty without any. */
+  validationRules: readonly ValidationRuleDefinition[];
+  layoutRules: readonly LayoutRuleDefinition[];
   /** Engine intersection only. The authorization service must narrow this further. */
   capabilities: Readonly<Record<string, boolean>>;
 }

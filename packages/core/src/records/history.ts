@@ -21,7 +21,9 @@ export type HistoryEventKind =
   | "attachment_deleted"
   | "records_merged"
   | "record_converted"
-  | "record_restored";
+  | "record_restored"
+  /** A step of an approval or review; the payload names the process and the action. */
+  | "approval_action";
 export interface HistoryRef {
   module: string;
   recordId: string;

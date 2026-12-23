@@ -80,8 +80,8 @@ describe("ads summary report", () => {
 
     const from = screen.getByLabelText("From") as HTMLInputElement;
     const to = screen.getByLabelText("To") as HTMLInputElement;
-    await user.type(from, "2026-11-01");
-    await user.type(to, "2026-11-30");
+    await user.type(from, "01.11.2026");
+    await user.type(to, "30.11.2026");
     await user.click(screen.getByTestId("ads-summary-apply"));
     await waitFor(() =>
       expect(load).toHaveBeenLastCalledWith({ from: "2026-11-01", to: "2026-11-30" }),

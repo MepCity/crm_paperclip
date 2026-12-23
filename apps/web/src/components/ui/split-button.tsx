@@ -120,10 +120,11 @@ export function SplitButton({
                 {(item) => (
                   <MenuItem
                     id={item.id}
-                    isDisabled={item.isDisabled}
+                    isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
                     laterModule={item.laterModule}
+                    textValue={item.label}
                   >
-                    {item.label}
+                    <span title={item.unavailableReason}>{item.label}</span>
                   </MenuItem>
                 )}
               </Menu>

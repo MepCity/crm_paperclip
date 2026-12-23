@@ -8,7 +8,10 @@ import {
   PicklistMenu,
   type PicklistOption,
 } from "@/components/ui/picklist-menu";
+import { useStepTrack } from "./use-step-track";
 import "./status-ribbon.css";
+
+const DOUBLE_CLICK_MS = 500;
 
 export interface StatusRibbonProps {
   stages: readonly PicklistOption[];
@@ -38,36 +41,32 @@ export function StatusRibbon({
   defaultOpenMenu,
   isDisabled = false,
 }: StatusRibbonProps) {
-  const viewport = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLOListElement>(null);
-  const [overflow, setOverflow] = useState(false);
-  const [scroll, setScroll] = useState({ start: true, end: false });
+  const { viewport, track, overflow, scroll, move, onScroll } = useStepTrack(value);
   const terminal = new Set(
     terminalGroups.flatMap((group) => group.options.map((option) => option.value)),
   );
-  useEffect(() => {
-    const measure = () => {
-      const element = viewport.current;
-      if (!element) return;
-      setOverflow(element.scrollWidth > element.clientWidth + 1);
-      setScroll({
-        start: element.scrollLeft <= 1,
-        end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 1,
-      });
-    };
-    const observer = new ResizeObserver(measure);
-    if (viewport.current) observer.observe(viewport.current);
-    if (track.current) observer.observe(track.current);
-    measure();
-    document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
-  }, []);
-  function move(direction: number) {
-    viewport.current?.scrollBy({
-      left: (direction * viewport.current.clientWidth) / 2,
-      behavior: "smooth",
-    });
+  const [settling, setSettling] = useState(false);
+  const refocus = useRef(false);
+  /** One click saves the step; the second click of a double click must not open its menu. */
+  function pressStep(next: string | null) {
+    refocus.current = true;
+    setSettling(true);
+    onSelect(next);
   }
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => setSettling(false), DOUBLE_CLICK_MS);
+    return () => clearTimeout(timer);
+  }, [settling]);
+  // The pressed button is gone or was disabled while saving: keep the keyboard in the ribbon.
+  useEffect(() => {
+    if (isDisabled || !refocus.current) return;
+    refocus.current = settling;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    track.current
+      ?.querySelector<HTMLElement>('[aria-current="step"] button')
+      ?.focus({ preventScroll: true });
+  });
   const menuProps = {
     value,
     onSelect,
@@ -95,17 +94,7 @@ export function StatusRibbon({
             <Icons.chevronLeft aria-hidden />
           </Button>
         )}
-        <div
-          ref={viewport}
-          className="status-viewport"
-          onScroll={(event) => {
-            const element = event.currentTarget;
-            setScroll({
-              start: element.scrollLeft <= 1,
-              end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 1,
-            });
-          }}
-        >
+        <div ref={viewport} className="status-viewport" onScroll={onScroll}>
           <ol ref={track} className="status-track">
             {stages
               .filter((stage) => stage.value !== null)
@@ -123,7 +112,7 @@ export function StatusRibbon({
                       appearance="stage"
                       options={stages}
                       defaultOpen={defaultOpenMenu === "stage"}
-                      isDisabled={isDisabled}
+                      isDisabled={isDisabled || settling}
                       trigger={
                         <Button
                           variant="ghost"
@@ -139,22 +128,18 @@ export function StatusRibbon({
                         </Button>
                       }
                     />
-                  ) : value === null && !terminal.has(stage.value) ? (
+                  ) : (
                     <Button
                       variant="ghost"
                       className="status-label"
                       isDisabled={isDisabled}
-                      onPress={() => onSelect(stage.value)}
+                      onPress={() => pressStep(stage.value)}
                     >
-                      {stage.label}
-                    </Button>
-                  ) : (
-                    <span className="status-label">
                       {terminal.has(stage.value) && (
                         <Icons.thumbDown aria-hidden className="status-stage-thumb" />
                       )}
                       {stage.label}
-                    </span>
+                    </Button>
                   )}
                 </li>
               ))}

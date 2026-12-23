@@ -4,10 +4,12 @@ import type { OrgContext } from "@crm/core";
 import type {
   DefinitionResult,
   OrganizationAddress,
+  ReportChart,
   ReportDefinition,
   ReportInput,
 } from "@crm/core/definitions";
 import { ForbiddenError } from "@crm/core/errors";
+import type { Criteria, FieldDefinition } from "@crm/core/records";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { requireOrgContext } from "@/lib/session";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
@@ -178,21 +180,81 @@ export async function listReports(
 async function stored(
   ctx: OrgContext,
   id: string,
+  filter: Criteria | null = null,
   limit?: number,
 ): Promise<DefinitionResult<ReportResult>> {
-  const { runStoredReport } = await import("./reports");
-  const value = await runStoredReport(ctx, id, limit);
+  const { isFilterFor, runStoredReport } = await import("./reports");
+  if (filter && !(await isFilterFor(ctx, id, filter)))
+    return { ok: false, error: { code: "validation" } };
+  // A file has rows only, so an export asks for no chart.
+  const value = await runStoredReport(ctx, id, {
+    filter,
+    ...(limit ? { limit, chart: null } : {}),
+  });
   return value ? { ok: true, value } : { ok: false, error: { code: "not_found" } };
 }
 
 export async function refreshReport(
   orgSlug: string,
   id: string,
+  filter?: Criteria | null,
 ): Promise<DefinitionResult<ReportResult>> {
   return reportAction(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
-    (ctx) => stored(ctx, id),
+    (ctx) => stored(ctx, id, filter),
+  );
+}
+
+/** Fields and people for the filter and the chart of an open report. */
+export async function storedReportFields(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<{ fields: FieldDefinition[]; users: { id: string; name: string }[] }>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
+    async (ctx) => {
+      const { listMembers } = await import("@crm/core");
+      const { readReportFields } = await import("./reports");
+      const [fields, members] = await Promise.all([readReportFields(ctx, id), listMembers(ctx)]);
+      if (!fields) return { ok: false, error: { code: "not_found" } };
+      const users = members.map((member) => ({ id: member.userId, name: member.name }));
+      return { ok: true, value: { fields, users } };
+    },
+  );
+}
+
+/** The report with another chart and without rows, for the preview in the form. */
+export async function previewReportChart(
+  orgSlug: string,
+  id: string,
+  chart: ReportChart,
+  filter: Criteria | null = null,
+): Promise<DefinitionResult<ReportResult>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
+    async (ctx) => {
+      const { checkedChart, isFilterFor, runStoredReport } = await import("./reports");
+      const valid = await checkedChart(ctx, id, chart);
+      if (!valid || (filter && !(await isFilterFor(ctx, id, filter))))
+        return { ok: false, error: { code: "validation" } };
+      const value = await runStoredReport(ctx, id, { filter, chart: valid, limit: 0 });
+      return value ? { ok: true, value } : { ok: false, error: { code: "not_found" } };
+    },
+  );
+}
+
+export async function saveReportChart(
+  orgSlug: string,
+  id: string,
+  chart: ReportChart | null,
+): Promise<DefinitionResult<null>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
+    async (ctx) => (await import("./reports")).storeChart(ctx, id, chart),
   );
 }
 
@@ -200,13 +262,14 @@ export async function refreshReport(
 export async function exportReport(
   orgSlug: string,
   id: string,
+  filter?: Criteria | null,
 ): Promise<DefinitionResult<ReportResult>> {
   return reportAction(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "export" }),
     async (ctx) => {
       const { EXPORT_ROWS } = await import("@/modules/reports/record-port");
-      return stored(ctx, id, EXPORT_ROWS);
+      return stored(ctx, id, filter, EXPORT_ROWS);
     },
   );
 }
@@ -263,7 +326,7 @@ export async function cloneReport(
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
     async (ctx, reports) => {
       const { isCloneable, READY_MADE_REPORTS } = await import("@/modules/reports/ready-made");
-      const { mayStoreReport } = await import("./reports");
+      const { mayStoreReport, storeChart } = await import("./reports");
       const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
       if (readyMade && !isCloneable(readyMade)) return { ok: false, error: { code: "validation" } };
       let source: ReportInput;
@@ -288,6 +351,11 @@ export async function cloneReport(
           { ...copy, name: `${name.slice(0, 250)}${suffix}` },
           { idempotencyKey: crypto.randomUUID() },
         );
+        if (result.ok) {
+          const chart = await reports.chart(ctx, id);
+          // The copy is there either way; a chart that cannot come along is left out.
+          if (chart.ok && chart.value) await storeChart(ctx, result.value.id, chart.value);
+        }
         if (result.ok || result.error.code !== "conflict" || count >= 20) return result;
       }
     },

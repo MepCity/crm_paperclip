@@ -38,6 +38,8 @@ const PAGES = [
   "settings/users",
   "settings/roles",
   "settings/profiles",
+  "settings/audit-log",
+  "settings/login-history",
   "settings/groups",
   "settings/data-sharing",
   "settings/field-permissions",

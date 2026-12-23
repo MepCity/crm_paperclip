@@ -4,7 +4,7 @@ import { NotFoundError } from "@crm/core/errors";
 import type { RecordId } from "@crm/core/records";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { FieldValueView } from "@/components/records/detail/field-value";
-import { NotFoundMessage } from "@/components/shell/not-found-message";
+import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -37,7 +37,7 @@ export function RecordPrintScreen({
     if (recordQuery.error instanceof NotFoundError) {
       return (
         <div className="print-page">
-          <NotFoundMessage />
+          <RecordNotFoundMessage error={recordQuery.error} />
         </div>
       );
     }

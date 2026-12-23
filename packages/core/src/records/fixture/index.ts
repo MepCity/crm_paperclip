@@ -7,9 +7,11 @@ import { viewWithApiNames } from "../../customization/resolver";
 import type { EffectiveModuleDefinition } from "../../customization/types";
 import {
   ConflictError,
+  type ErrorText,
   errorText,
   ForbiddenError,
   NotFoundError,
+  RecordDeletedError,
   RecordLockedError,
   RecordLockedForApprovalError,
   ValidationError,
@@ -17,6 +19,7 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
+import { turnTaker } from "../../turns";
 import {
   type ChildLevelResolver,
   createRecordAccessChecker,
@@ -56,6 +59,7 @@ import type {
   RecordInput,
   RecordReader,
   RecordService,
+  RecordViewReader,
   RecordWriteOptions,
   RelatedModuleFilter,
   SortSpec,
@@ -71,6 +75,7 @@ import type { ViewSharing } from "../custom-views";
 import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
+import { missingFields, requirementFields } from "../layout-rules";
 import {
   evaluatePortalSelect,
   PORTAL_READ_MODULES,
@@ -88,6 +93,14 @@ import {
 } from "../related-module-filters";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
+import {
+  canSummarizeAmount,
+  canSummarizeBy,
+  SUMMARY_AGGREGATES,
+  SUMMARY_INTERVALS,
+  summaryAmount,
+  summaryGroupKey,
+} from "../summary-groups";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
 import {
@@ -97,6 +110,7 @@ import {
   type TaxDefinition,
   taxLabel,
 } from "../tax";
+import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
 import type {
   RecordMoves,
   RecordSet,
@@ -136,6 +150,7 @@ import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import {
+  activeRules,
   fixtureSchemaCoordinator,
   readFixtureModuleProjection,
   recordSource,
@@ -150,7 +165,7 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
+import { deletionOf, fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import { type FixtureModuleBundle, fixtureModules } from "./registry";
 import {
@@ -189,6 +204,9 @@ const stringFieldNames = (bundle: FixtureModuleBundle) =>
       )
       .map((field) => field.apiName),
   );
+
+/** The message belongs to the organization: it is shown as typed, in every language. */
+const ruleMessage = (message: string) => errorText("validationRule", message, { message });
 
 const isEmptyList = (value: unknown) => Array.isArray(value) && value.length === 0;
 
@@ -345,6 +363,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   schema?: InMemorySchemaCoordinator;
   actorName?: string;
   source?: HistorySource;
+  /** False for writes no layout is shown for, such as an import. */
+  layoutRules?: boolean;
   /** Internal synchronous failure seam; runs before staged history publication. */
   beforeHistoryAppend?: (events: readonly RecordHistoryEvent[]) => void;
   /** Clock for seed times, write timestamps and date tokens. Defaults to the system clock. */
@@ -424,6 +444,7 @@ function effectiveBundle(
             columns: section.columns.map((column) => column.map(name)),
             fields: section.fields.map(name),
           })) ?? []),
+      ...activeRules(effective),
     },
     views: effective.views.map((view) => viewWithApiNames(effective, view)),
     searchFields: [
@@ -529,7 +550,8 @@ export type FixtureRecordService = RecordService &
     >
   > &
   ModuleMetadataReader &
-  RecordReader & {
+  RecordReader &
+  RecordViewReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
     /** The checks of an update that need no record, without writing (approval process setup). */
@@ -577,6 +599,7 @@ const FIXTURE_SERVICE_SHAPE = {
   getView: "call",
   list: "call",
   readAll: "call",
+  openView: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -896,6 +919,70 @@ export function createFixtureRecordService(
       const record = moduleStore(module).records.get(id);
       if (record) acc.assert(module, record.fields, operation);
     }
+  };
+  /**
+   * Automated work decides over the rules, as in the reference: a workflow's field update, an
+   * approval, a journey or a cadence stores its value even where a person would be refused.
+   */
+  const followsRules =
+    !isCadenceActor &&
+    !isJourneyActor &&
+    !["automation", "recurrence", "journey", "cadence"].includes(options?.source ?? "");
+  /**
+   * Refuses a write that breaks a validation rule. Called inside the write, with the values the
+   * module's own rules have computed, so a refusal takes the whole write back.
+   */
+  const assertRules = (module: string, after: RecordData, before?: RecordData) => {
+    const { fields, validationRules = [] } = bundleFor(module).metadata;
+    if (!followsRules || !validationRules.length) return;
+    const now = clock();
+    const broken = brokenRules(
+      validationRules,
+      resolveRead(module, after, now, false),
+      before && resolveRead(module, before, now, false),
+      { userId: ctx.userId, now, timeZone },
+      new Map(fields.map((field) => [field.apiName, field])),
+    );
+    if (!broken.length) return;
+    const errors: Record<string, ErrorText[]> = {};
+    for (const { field, message } of broken)
+      errors[field] = [...(errors[field] ?? []), ruleMessage(message)];
+    throw new ValidationError(errors, ruleMessage(broken[0]?.message ?? ""), "rule");
+  };
+  const followsLayout =
+    followsRules &&
+    !portalActor &&
+    !isWebformActor &&
+    options?.source !== "webform" &&
+    options?.layoutRules !== false;
+  /** Asks for the fields that the layout rules require of this record and its writer can enter. */
+  const assertLayoutRules = (
+    module: string,
+    after: RecordData,
+    before: RecordData | undefined,
+    writer: Awaited<ReturnType<typeof accessFor>>,
+  ) => {
+    const { fields, layoutRules = [] } = bundleFor(module).metadata;
+    if (!followsLayout || !layoutRules.length) return;
+    const now = clock();
+    const missing = missingFields(
+      layoutRules,
+      resolveRead(module, after, now, false),
+      before && resolveRead(module, before, now, false),
+      { userId: ctx.userId, now, timeZone },
+      new Map(fields.map((field) => [field.apiName, field])),
+    ).filter(
+      (name) =>
+        !writer?.hiddenFields(module).has(name) && !writer?.readOnlyFields(module).has(name),
+    );
+    if (missing.length)
+      throw new ValidationError(
+        Object.fromEntries(
+          missing.map((name) => [name, [errorText("requiredField", "This field is required.")]]),
+        ),
+        undefined,
+        "mandatory",
+      );
   };
   const recordFor = (module: string, id: string) => {
     const record = moduleStore(module).records.get(id);
@@ -1439,8 +1526,8 @@ export function createFixtureRecordService(
     orders.set(rows, known.set(key, ordered));
     return ordered;
   };
-  /** Shared between callers: the result and its records are read, never changed. */
-  const matching = async (
+  /** What a list query asks of one stored record, and the record as the reader sees it. */
+  const listReader = async (
     module: string,
     query: Pick<
       ListQuery,
@@ -1455,7 +1542,7 @@ export function createFixtureRecordService(
     applyView = true,
     now = clock(),
     found?: (record: RecordData) => boolean,
-  ): Promise<RecordData[]> => {
+  ): Promise<{ key: string | undefined; read(record: RecordData): RecordData | undefined }> => {
     const bundle = bundleFor(module);
     const acc = await accessFor();
     acc?.assertCriteria(module, query.filters);
@@ -1542,38 +1629,49 @@ export function createFixtureRecordService(
             query.systemFilters,
             query.relatedModules,
           ]);
-    return scanOnce(key, module, now, () => {
-      const storedRows = [...moduleStore(module).records.values()];
-      bundle.orderRows?.(storedRows);
+    const read = (stored: RecordData) => {
       // The search runs before the read projection, which costs far more than the prepared keys.
-      return storedRows
-        .filter((record) => !acc || acc.visible(module, record.fields))
-        .filter((record) => module !== "Notes" || noteParentVisible(record.fields))
-        .filter((record) => module !== "Attachments" || record.fields.$state === "ready")
-        .filter(
-          (record) =>
-            !systemFilters || matchesSystemFilters(module, record, systemFilters, systemEvents),
-        )
-        .filter((record) => (!searched || searched(record)) && (!found || found(record)))
-        .map((record) => resolveRead(module, record, now))
-        .filter(
-          (record) =>
-            ((!systemFilters && !relatedRows) ||
-              options?.canReadRecord?.(module, record.id) !== false) &&
-            (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
-            (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
-            (!relatedRows || relatedRows(record.id)) &&
-            (!campaignMembers || campaignMembers.has(record.id)) &&
-            (!query.activityFilter ||
-              matchesActivityFilter(
-                activities?.get(record.id) ?? [],
-                query.activityFilter,
-                now,
-                timeZone,
-              )),
-        )
-        .map((record) => (acc ? acc.project(module, record) : record));
-    });
+      if (
+        (acc && !acc.visible(module, stored.fields)) ||
+        (module === "Notes" && !noteParentVisible(stored.fields)) ||
+        (module === "Attachments" && stored.fields.$state !== "ready") ||
+        (systemFilters && !matchesSystemFilters(module, stored, systemFilters, systemEvents)) ||
+        (searched && !searched(stored)) ||
+        (found && !found(stored))
+      )
+        return;
+      const record = resolveRead(module, stored, now);
+      if (
+        ((systemFilters || relatedRows) && options?.canReadRecord?.(module, record.id) === false) ||
+        (viewFilter && !matches(record, viewFilter, runtimeCtx, fieldMap)) ||
+        (query.filters && !matches(record, query.filters, runtimeCtx, fieldMap)) ||
+        (relatedRows && !relatedRows(record.id)) ||
+        (campaignMembers && !campaignMembers.has(record.id)) ||
+        (query.activityFilter &&
+          !matchesActivityFilter(
+            activities?.get(record.id) ?? [],
+            query.activityFilter,
+            now,
+            timeZone,
+          ))
+      )
+        return;
+      return acc ? acc.project(module, record) : record;
+    };
+    return { key, read };
+  };
+  const storedInOrder = (module: string) => {
+    const rows = [...moduleStore(module).records.values()];
+    bundleFor(module).orderRows?.(rows);
+    return rows;
+  };
+  /** Shared between callers: the result and its records are read, never changed. */
+  const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> => {
+    const [module, query, applyView = true, now = clock(), found] = input;
+    const { key, read } = await listReader(module, query, applyView, now, found);
+    return scanOnce(key, module, now, () =>
+      storedInOrder(module).flatMap((record) => read(record) ?? []),
+    );
   };
   const validateIds = (ids: readonly string[]) => {
     if (ids.length < 1 || ids.length > 500)
@@ -1663,6 +1761,9 @@ export function createFixtureRecordService(
           (event) => event.kind !== "note_added" || !noteIds.has(event.subject.recordId),
         ),
       );
+      // The filter above can leave a gap, so counting the events would use a number twice.
+      const nextOrdinal = () =>
+        events.reduce((next, event) => Math.max(next, event.ordinal + 1), 0);
       events.push(
         ...lookupRelationHistory(
           previous,
@@ -1671,11 +1772,11 @@ export function createFixtureRecordService(
           Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
           commit,
           operationId,
-          events.length,
+          nextOrdinal(),
         ),
       );
       if (operation.mechanism === "link")
-        events.push(...linkHistory(previousLinks, state.links, commit, operationId, events.length));
+        events.push(...linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -1749,6 +1850,27 @@ export function createFixtureRecordService(
     links: linkStore,
     moduleStore,
     bundle: bundleFor,
+  };
+  /** Why a record is not there, as far as this reader may know. */
+  const missingRecord = async (module: string, id: string) => {
+    const acc = await accessFor();
+    const row = moduleStore(module).deletedRecords?.get(id);
+    const entry = row && deletionOf(recycleDependencies, module, id);
+    if (
+      !row ||
+      !entry ||
+      portalActor ||
+      // Notes and files have no page of their own; their readers are those of the record.
+      module === "Notes" ||
+      module === "Attachments" ||
+      (acc && !acc.visible(module, row.fields)) ||
+      options?.canReadRecord?.(module, id) === false
+    )
+      return new NotFoundError(errorText("recordNotFound", "Record not found."));
+    const manager = acc ? acc.admin("dataManagement") : ctx.role === "admin";
+    return new RecordDeletedError(
+      manager || (entry.deletedBy === ctx.userId && (!acc || acc.can(entry.module, "delete"))),
+    );
   };
   const recycleBin = fixtureRecycleBinService({
     ...recycleDependencies,
@@ -1831,6 +1953,7 @@ export function createFixtureRecordService(
           settleCurrency(bundle, fields, record.fields);
           bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
           fields[bundle.displayNameField] = bundle.fullName(fields);
+          assertRules(module, { id: record.id, fields }, record);
           overrides.set(record.id, fields);
           return { id: record.id, fields };
         });
@@ -1903,6 +2026,7 @@ export function createFixtureRecordService(
     assertNoteParentVisible(module, fields);
     fields[bundle.displayNameField] = bundle.fullName(fields);
     const record = { id, fields };
+    assertRules(module, record);
     assertUniqueFieldValues(
       bundle.metadata.fields,
       projectRecordsWithOverrides(moduleState.records, new Map([[id, fields]])),
@@ -2012,6 +2136,7 @@ export function createFixtureRecordService(
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
         const updated = { id: master.id, fields };
+        assertRules(module, updated, master);
         const projected = new Map<string, Map<string, RecordData>>();
         const staged = copy(state.modules);
         bundle.transferMergedRecords?.(ids, master.id, {
@@ -2326,6 +2451,7 @@ export function createFixtureRecordService(
                 projectRecordsWithOverrides(moduleState.records, new Map([[existing.id, fields]])),
               );
               record = { id: existing.id, fields };
+              assertRules(module, record, existing);
               bundle.afterWrite?.(record, copy(existing), hookContext);
               moduleState.records.set(record.id, record);
               observed.push({ module, kind: "edit", record, previous: copy(existing) });
@@ -3049,6 +3175,36 @@ export function createFixtureRecordService(
         sort: applied,
       });
     },
+    async openView(module, query) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      const bundle = bundleFor(module);
+      const acc = await accessFor();
+      const sort = viewFor(module, query.viewId, acc).sort ?? DEFAULT_LIST_SORT;
+      acc?.assertCriteria(module, undefined, sort);
+      const now = clock();
+      const { read } = await listReader(module, query, true, now);
+      const turn = turnTaker();
+      const rows: RecordData[] = [];
+      for (const record of storedInOrder(module)) {
+        const row = read(record);
+        if (row) rows.push(row);
+        const wait = turn();
+        if (wait) await wait;
+      }
+      const fields = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
+      const ordered = sortRecords(rows, sort, fields);
+      return {
+        total: ordered.length,
+        async *[Symbol.asyncIterator]() {
+          for (const record of ordered) {
+            yield record;
+            const wait = turn();
+            if (wait) await wait;
+          }
+        },
+      };
+    },
     async readAll(module, query) {
       assertWebformCanRead();
       assertCadenceCanAccess(module);
@@ -3089,39 +3245,53 @@ export function createFixtureRecordService(
     },
     async summarize(module, query) {
       assertWebformCanRead();
-      (await accessFor())?.assertCriteria(module, query.filters, undefined, query.groupBy);
+      const acc = await accessFor();
+      acc?.assertCriteria(module, query.filters, undefined, query.groupBy);
+      acc?.assertCriteria(module, undefined, undefined, query.sum);
       const metadata = bundleFor(module).metadata;
       const groupField = metadata.fields.find((field) => field.apiName === query.groupBy);
-      if (groupField?.dataType !== "picklist")
-        throw new ValidationError({ groupBy: ["Choose a known picklist field."] });
+      if (!groupField || !canSummarizeBy(groupField))
+        throw new ValidationError({ groupBy: ["Choose a known picklist, user or date field."] });
+      const interval = query.interval ?? "day";
+      if (!SUMMARY_INTERVALS.includes(interval))
+        throw new ValidationError({ interval: ["Choose a known period."] });
+      const aggregate = query.aggregate ?? "sum";
+      if (!SUMMARY_AGGREGATES.includes(aggregate))
+        throw new ValidationError({ aggregate: ["Choose a known function."] });
       const sumField = metadata.fields.find((field) => field.apiName === query.sum);
-      if (
-        query.sum !== undefined &&
-        (!sumField || !["currency", "integer", "double"].includes(sumField.dataType))
-      )
+      if (query.sum !== undefined && (!sumField || !canSummarizeAmount(sumField)))
         throw new ValidationError({ sum: ["Choose a known numeric field."] });
-      const rows = await matching(module, query);
-      const values: (string | null)[] = (groupField.picklist ?? []).map(
-        (option) => option.storedValue,
-      );
-      if (rows.some((row) => row.fields[query.groupBy] == null)) values.push(null);
-      return values.map((value) => {
-        const members = rows.filter((row) => (row.fields[query.groupBy] ?? null) === value);
+      const groups = new Map<string | null, RecordData[]>();
+      // Every option of a picklist is a group, also one no record has.
+      for (const option of groupField.dataType === "picklist" ? (groupField.picklist ?? []) : [])
+        groups.set(option.storedValue, []);
+      const fixed = groupField.dataType === "picklist";
+      const empty: RecordData[] = [];
+      for (const row of await matching(module, query)) {
+        const key = summaryGroupKey(groupField, row.fields[query.groupBy], interval, timeZone);
+        if (key === null) empty.push(row);
+        else if (groups.has(key)) groups.get(key)?.push(row);
+        else groups.set(key, [row]);
+      }
+      const ordered = [...groups];
+      if (!fixed) ordered.sort(([a], [b]) => (String(a) < String(b) ? -1 : 1));
+      if (empty.length) ordered.push([null, empty]);
+      return ordered.map(([value, members]) => {
+        const amount = !sumField
+          ? null
+          : summaryAmount(
+              members.flatMap((row) => {
+                const stored = row.fields[sumField.apiName];
+                if (stored === null || stored === undefined || stored === "") return [];
+                const number = Number(stored);
+                return [sumField.dataType === "currency" ? homeAmount(row.fields, number) : number];
+              }),
+              aggregate,
+            );
         return {
           value,
           count: members.length,
-          sum:
-            query.sum === undefined
-              ? null
-              : roundMoneyTwoDecimals(
-                  members.reduce((total, row) => {
-                    const value = Number(row.fields[query.sum as string] ?? 0);
-                    return (
-                      total +
-                      (sumField?.dataType === "currency" ? homeAmount(row.fields, value) : value)
-                    );
-                  }, 0),
-                ),
+          sum: amount === null ? null : roundMoneyTwoDecimals(amount),
         };
       });
     },
@@ -3129,6 +3299,7 @@ export function createFixtureRecordService(
       assertWebformCanRead();
       assertCadenceCanAccess(module);
       assertModuleView(await accessFor(), module);
+      if (!moduleStore(module).records.has(id)) throw await missingRecord(module, id);
       const record = recordFor(module, id);
       await assertRecordLevel(module, [id], "read");
       if (module === "Attachments" && record.fields.$state !== "ready")
@@ -3221,7 +3392,13 @@ export function createFixtureRecordService(
         () => {
           replayed = false;
           const key = createOpts?.idempotencyKey;
-          if (!key) return insertRecord(module, normalized, createOpts);
+          const insert = () => {
+            const record = insertRecord(module, normalized, createOpts);
+            if (!createOpts?.webformSubmission)
+              assertLayoutRules(module, record, undefined, writer);
+            return record;
+          };
+          if (!key) return insert();
           // A concurrent request with the same key may have been stored while this one waited.
           const moduleState = moduleStore(module);
           const existing = moduleState.records.get(moduleState.idempotencyMap?.get(key) ?? "");
@@ -3229,7 +3406,7 @@ export function createFixtureRecordService(
             replayed = true;
             return copy(existing);
           }
-          const record = insertRecord(module, normalized, createOpts);
+          const record = insert();
           const written = moduleStore(module);
           written.idempotencyMap = new Map(written.idempotencyMap).set(key, record.id);
           return record;
@@ -3273,7 +3450,8 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
-      (await accessFor())?.assertWrite(module, normalized, recordFor(module, id).fields);
+      const writer = await accessFor();
+      writer?.assertWrite(module, normalized, recordFor(module, id).fields);
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(
@@ -3305,6 +3483,8 @@ export function createFixtureRecordService(
           }
           fields[bundle.displayNameField] = bundle.fullName(fields);
           const updated = { id, fields };
+          assertRules(module, updated, record);
+          if (!options?.webformSubmission) assertLayoutRules(module, updated, record, writer);
           const moduleState = moduleStore(module);
           assertUniqueFieldValues(
             bundle.metadata.fields,
@@ -3356,6 +3536,31 @@ export function createFixtureRecordService(
       const field = bundle.metadata.fields.find((candidate) => candidate.apiName === name);
       if (!field?.massUpdate)
         throw new ValidationError({ [name]: ["This field cannot be mass updated."] });
+      if (bundle.metadata.validationRules?.some((rule) => ruleFields(rule).includes(name)))
+        throw new ValidationError({
+          [name]: [
+            errorText(
+              "massUpdateValidationRule",
+              "Field cannot be updated as it is associated with a validation rule",
+            ),
+          ],
+        });
+      const { layoutRules } = bundle.metadata;
+      if (
+        requirementFields(layoutRules).includes(name) ||
+        (isEmptyValue(normalized[name]) &&
+          layoutRules?.some((rule) =>
+            rule.conditions.some((condition) => condition.requireFields.includes(name)),
+          ))
+      )
+        throw new ValidationError({
+          [name]: [
+            errorText(
+              "massUpdateLayoutRule",
+              "Field cannot be updated as it is associated with a layout rule",
+            ),
+          ],
+        });
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
       validateValueRules(normalized, bundle.metadata.fields);
       validateReferences(module, normalized);

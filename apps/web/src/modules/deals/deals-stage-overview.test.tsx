@@ -99,3 +99,11 @@ test("a service validation error shows field error and unmapped alert in the dia
   expect((await within(dialog).findByRole("alert")).textContent).toContain("Between 0 and 100");
   expect(screen.getByRole("dialog")).toBeTruthy();
 });
+
+test("a viewer who may not change the stage gets a bar without working steps", () => {
+  render(
+    <DealsStageOverview module={module} record={lostRecord} saveRecord={async () => {}} readOnly />,
+  );
+  for (const button of screen.getAllByRole("button"))
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+});

@@ -89,6 +89,10 @@ function ExportForm({
     setError(null);
     try {
       const job = await onExport(request);
+      if (job.status === "failed") {
+        setError(errorMessage(job, t));
+        return;
+      }
       if (onCompleted) onCompleted(job);
       else
         toast({
@@ -181,6 +185,13 @@ function ExportForm({
           <span className="text-sm text-text">UTF-8</span>
         </div>
       </div>
+      <p className="text-sm text-text-muted">
+        {t(
+          hasSelection
+            ? "records.transfer.exportLimitSelection"
+            : "records.transfer.exportLimitView",
+        )}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}

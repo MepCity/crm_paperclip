@@ -6,6 +6,7 @@ import type { OrgContext } from "../tenancy/types";
 import type { RecordInput } from "./contract";
 import { createFixtureRecordService } from "./fixture";
 import { fixtureModules } from "./fixture/registry";
+import { headerTaxRates } from "./tax";
 
 const context = (over: Partial<OrgContext> = {}): OrgContext => ({
   orgId: randomUUID(),
@@ -16,6 +17,15 @@ const context = (over: Partial<OrgContext> = {}): OrgContext => ({
   ...over,
 });
 const make = (ctx = context()) => createFixtureRecordService(ctx);
+/** An organisation that set its own rate: until then Vat is 0 %. */
+const makeTaxed = async () => {
+  const service = make();
+  await service.saveTaxes([
+    { name: "Sales Tax", percentage: 0 },
+    { name: "Vat", percentage: 20 },
+  ]);
+  return service;
+};
 type Service = ReturnType<typeof make>;
 type Row = Record<string, unknown> & { id: string };
 
@@ -190,7 +200,7 @@ describe("demand of products", () => {
 
 describe("taxes of an organisation", () => {
   it("apply to new documents and leave stored ones as they are", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const { id, Product_Name, record } = await quote(service, { Header_Tax: ["Vat"] });
     expect(record.fields.Grand_Total).toBe(144);
     await service.saveTaxes([
@@ -278,7 +288,36 @@ describe("taxes of an organisation", () => {
     const second = make();
     const taxes = (await first.listTaxes()).map((tax) => ({ ...tax, percentage: 7 }));
     await first.saveTaxes(taxes);
-    expect((await second.listTaxes()).map((tax) => tax.percentage)).toEqual([0, 20]);
+    expect((await second.listTaxes()).map((tax) => tax.percentage)).toEqual([0, 0]);
+  });
+
+  it("are 0 % until edited, while documents from before keep their amounts", async () => {
+    const service = make();
+    // The demo documents carry Vat at 20 %, like those saved while that was the default.
+    const { records } = await service.list("Quotes", {
+      viewId: "all-quotes",
+      page: 1,
+      perPage: 100,
+    });
+    const old = records.find(({ fields }) =>
+      (fields.Quoted_Items as Row[] | null)?.some((row) =>
+        (row.Line_Tax as { percentage: number }[]).some((tax) => tax.percentage === 20),
+      ),
+    );
+    if (!old) throw new Error("Expected a quote with Vat.");
+    const edited = await service.update("Quotes", old.id, { Subject: "Renamed" });
+    expect(edited.fields.Grand_Total).toBe(old.fields.Grand_Total);
+    expect(rowsOf(edited, "Quoted_Items").map((row) => row.Line_Tax)).toEqual(
+      rowsOf(old, "Quoted_Items").map((row) => row.Line_Tax),
+    );
+    // Documents from before rates were stored name their tax only.
+    expect(headerTaxRates({ Header_Tax: ["Vat"] })).toEqual([{ name: "Vat", percentage: 20 }]);
+    const { record } = await quote(service, { Header_Tax: ["Vat"] });
+    expect(record.fields.Grand_Total).toBe(100);
+    const metadata = await service.getModule("Quotes");
+    expect(
+      metadata.fields.find((field) => field.apiName === "Header_Tax")?.picklist,
+    ).toContainEqual({ displayValue: "Vat - 0 %", storedValue: "Vat" });
   });
 });
 

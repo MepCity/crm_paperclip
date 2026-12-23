@@ -59,7 +59,6 @@ const written = () => calls.filter((call) => call.method !== "GET");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   calls = [];
   answer = ({ path, method, body }) => {
     if (path.endsWith("/counts")) return { data: { [A.id]: 1, [B.id]: 4, [C.id]: null } };

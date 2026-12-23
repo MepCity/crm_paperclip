@@ -25,23 +25,25 @@ const queues: QueueData[] = queueDefinitions.map((queue) => ({
     sort: { field: "id", order: "asc" },
   },
 }));
-function mount(page = 1) {
+const dismissed = vi.fn(async () => {});
+function mount(page = 1, showWelcome = false) {
   return render(
     <Workqueue
       orgSlug="test"
       user={{ id: "user", name: "Test User", role: "Member" }}
       queues={queues}
       page={page}
+      showWelcome={showWelcome}
+      onWelcomeDismissed={dismissed}
     />,
   );
 }
 beforeEach(() => {
-  sessionStorage.clear();
   vi.clearAllMocks();
 });
-it("dismisses the welcome for the session and switches queues without a write", async () => {
+it("dismisses the welcome for good and switches queues without a write", async () => {
   const user = userEvent.setup();
-  const view = mount();
+  const view = mount(1, true);
   const dialog = await screen.findByRole("dialog", {
     name: "Workqueue - Stay on top of your day",
   });
@@ -49,6 +51,7 @@ it("dismisses the welcome for the session and switches queues without a write", 
   const getStarted = screen.getByRole("button", { name: "Get Started" });
   expect(document.activeElement).toBe(getStarted);
   await user.click(getStarted);
+  expect(dismissed).toHaveBeenCalledOnce();
   expect(screen.queryByRole("dialog")).toBeNull();
   const tasksButton = screen.getByRole("button", { name: "Tasks 1" });
   expect(document.activeElement).toBe(tasksButton);
@@ -91,13 +94,11 @@ it("dismisses the welcome for the session and switches queues without a write", 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 it("resets paging when changing queue", async () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   mount(2);
   await userEvent.click(screen.getByRole("button", { name: "My Deals 0" }));
   expect(replace).toHaveBeenCalledWith("/crm/test/workqueue?queue=deals", { scroll: false });
 });
 it("opens the queue named by the address", () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   render(
     <Workqueue
       orgSlug="test"
@@ -113,7 +114,6 @@ it("opens the queue named by the address", () => {
 afterEach(cleanup);
 
 it("keeps test controls out of the product and shows the observed task columns", () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   mount();
   expect(screen.queryByText("Preview data")).toBeNull();
   expect(screen.queryByRole("button", { name: /Synthetic/ })).toBeNull();
@@ -126,7 +126,6 @@ it("keeps test controls out of the product and shows the observed task columns",
 });
 
 it("renders overdue task dates in red and shows the Related To and Contact Name columns", () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const populated = queues.map((queue) =>
     queue.id === "tasks"
       ? {
@@ -172,7 +171,6 @@ it("renders overdue task dates in red and shows the Related To and Contact Name 
 });
 
 it("reads a queue only when it is chosen and counts every queue on its own", async () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const user = userEvent.setup();
   const tasksOnly = queues.filter((queue) => queue.id === "tasks");
   render(
@@ -203,7 +201,6 @@ it("formats overdue dates as calendar-day lateness", () => {
 });
 
 it("activates queue buttons via keyboard Enter and Space", async () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const user = userEvent.setup();
   mount();
   const meetingsBtn = screen.getByRole("button", { name: "Meetings 0" });
@@ -222,7 +219,6 @@ it("activates queue buttons via keyboard Enter and Space", async () => {
 });
 
 it("shows all observed period choices with Today & Overdue checked, without changing queue data", async () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const user = userEvent.setup();
   mount();
   await user.click(screen.getByRole("button", { name: "Activity period: Today & Overdue" }));
@@ -245,7 +241,6 @@ it("shows all observed period choices with Today & Overdue checked, without chan
 });
 
 it("translates all nine period choices into Turkish and keeps the observed default", async () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const user = userEvent.setup();
   render(
     <LanguageProvider language="tr">
@@ -278,7 +273,6 @@ it("translates all nine period choices into Turkish and keeps the observed defau
 });
 
 it("names the chosen period, keeps it in queue and page links, and picks a specific date", async () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const user = userEvent.setup();
   render(
     <Workqueue
@@ -313,7 +307,6 @@ it("names the chosen period, keeps it in queue and page links, and picks a speci
 });
 
 it("shows the permission state without exposing queue rows or table actions", () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   render(
     <Workqueue
       accessDenied
@@ -331,7 +324,6 @@ it("shows the permission state without exposing queue rows or table actions", ()
 });
 
 it("translates built-in task statuses while preserving custom display labels and stored values", () => {
-  sessionStorage.setItem("workqueue-welcome:test:user", "dismissed");
   const field = taskField("Status", {
     label: "Status",
     dataType: "picklist",

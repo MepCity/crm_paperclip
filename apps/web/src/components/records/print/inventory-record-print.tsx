@@ -58,6 +58,7 @@ interface LineItemRow {
   id?: string;
   Sequence_Number?: number;
   Product_Name?: { id?: string; name?: string } | string;
+  Description?: string | null;
   Quantity?: number;
   List_Price?: number;
   Discount?: number;
@@ -235,7 +236,12 @@ export function InventoryRecordPrint({
             return (
               <tr key={line.id ?? index}>
                 <td>{line.Sequence_Number ?? index + 1}</td>
-                <td>{productName}</td>
+                <td>
+                  {productName}
+                  {line.Description ? (
+                    <div className="text-text-muted whitespace-pre-line">{line.Description}</div>
+                  ) : null}
+                </td>
                 <td style={{ textAlign: "right" }}>{formatNumber(qty, orgFormat)}</td>
                 <td style={{ textAlign: "right" }}>{formatCurrency(price, currency, orgFormat)}</td>
                 <td style={{ textAlign: "right" }}>

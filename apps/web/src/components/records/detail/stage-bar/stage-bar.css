@@ -147,7 +147,8 @@
 .stage-bar-step-button {
   cursor: pointer;
 }
-.stage-bar-step-button:disabled {
+.stage-bar .stage-bar-step-button:disabled {
+  opacity: 1;
   cursor: default;
 }
 .stage-bar-step[data-state="passed"] .stage-bar-step-button,

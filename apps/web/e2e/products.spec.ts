@@ -134,7 +134,7 @@ test("Products form: validation, section layout, vendor lookup, and create flow"
   // Tax multi-select
   const taxField = page.locator('[data-form-field="Tax"]');
   await taxField.getByRole("button", { name: "Tax" }).click();
-  await page.getByRole("option", { name: "Vat - 20 %" }).click();
+  await page.getByRole("option", { name: "Vat - 0 %" }).click();
   await page.keyboard.press("Escape");
 
   // Description

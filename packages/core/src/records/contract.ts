@@ -1,8 +1,10 @@
 import type { OrgContext } from "../tenancy/types";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
+import type { LayoutRule } from "./layout-rules";
 import type { ProductPriceBooks } from "./price-books";
 import type { TaxDefinition } from "./tax";
+import type { ValidationRule } from "./validation-rules";
 
 export type ModuleApiName = string;
 /** Opaque; callers never parse or construct record identifiers. */
@@ -148,6 +150,10 @@ export interface ModuleMetadata {
   businessCardFields: readonly string[];
   fields: readonly FieldDefinition[];
   layout: readonly LayoutSection[];
+  /** Active rules only; absent without any. */
+  validationRules?: readonly ValidationRule[];
+  /** Active layout rules; absent without any. */
+  layoutRules?: readonly LayoutRule[];
 }
 
 /** One atomic, organization-bound settings read; record engine integration is separate. */
@@ -168,6 +174,19 @@ export interface RecordReader {
     module: ModuleApiName,
     query: { filters?: Criteria; fields: readonly string[] },
   ): Promise<readonly RecordData[]>;
+}
+
+/** A whole view at once, for exports. */
+export interface RecordViewReader {
+  /**
+   * The rows of a view, in its order, as they were when it was opened: later writes neither
+   * repeat nor drop one. Other work of the process gets its turn in between. The rows are read,
+   * never changed.
+   */
+  openView(
+    module: ModuleApiName,
+    query: Pick<ListQuery, "viewId" | "filters">,
+  ): Promise<AsyncIterable<RecordData> & { total: number }>;
 }
 
 export interface RecordData {
@@ -346,6 +365,8 @@ export interface ListQuery {
   includeActivitySummary?: boolean;
 }
 
+export type SummaryInterval = "day" | "week" | "month" | "quarter" | "year";
+export type SummaryAggregate = "sum" | "avg" | "min" | "max";
 export type SummaryQuery = Pick<
   ListQuery,
   | "viewId"
@@ -356,13 +377,21 @@ export type SummaryQuery = Pick<
   | "systemFilters"
   | "relatedModules"
 > & {
+  /** A picklist, user, yes/no, date or date-time field. */
   groupBy: string;
+  /** Length of a date group; a day when omitted. */
+  interval?: SummaryInterval;
+  /** Numeric field to add up. */
   sum?: string;
+  /** What `sum` does with its field; adds up when omitted. */
+  aggregate?: SummaryAggregate;
 };
 
 export interface GroupSummary {
+  /** Stored value; the first day of the period for dates. Null: the records without a value. */
   value: string | null;
   count: number;
+  /** Null without `sum`, or when no record has a value to average or compare. */
   sum: number | null;
 }
 

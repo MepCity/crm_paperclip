@@ -34,7 +34,7 @@ test("keeps the Accounts Actions inventory in reference order (AL-14.1 - AL-14.1
   ]);
   expect(
     accountsListPageConfig.inventory?.actions.find((item) => item.id === "sheet")?.laterModule,
-  ).toBe("P3");
+  ).toBeUndefined();
   expect(
     accountsListPageConfig.inventory?.actions.find((item) => item.id === "tags")?.laterModule,
   ).toBeUndefined();

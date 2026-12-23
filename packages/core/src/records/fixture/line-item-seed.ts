@@ -1,6 +1,6 @@
 import type { FieldValue, JsonObject, RecordData } from "../contract";
 import { computeLineItemTotals, type LineItemInput } from "../line-items";
-import { organisationTaxes } from "../tax";
+import { legacyTaxes } from "../tax";
 import { fixtureAccountId } from "./accounts/seed";
 import { fixtureProductId } from "./products/seed";
 
@@ -21,11 +21,10 @@ export function seedDocument(index: number, itemsField: string): Record<string, 
       List_Price: 50 + productIndex * 12.5,
       Discount_Percentage: percent ? 10 : null,
       Discount: percent ? null : (index + row) % 4 === 0 ? 5 : 0,
-      Line_Tax: (index + row) % 3 === 0 ? [] : organisationTaxes.slice(1),
+      Line_Tax: (index + row) % 3 === 0 ? [] : legacyTaxes.slice(1),
     };
   });
-  const headerTax =
-    index % 4 === 1 ? [organisationTaxes[0]].flatMap((tax) => (tax ? [tax] : [])) : [];
+  const headerTax = index % 4 === 1 ? [legacyTaxes[0]].flatMap((tax) => (tax ? [tax] : [])) : [];
   const totals = computeLineItemTotals(
     items,
     {

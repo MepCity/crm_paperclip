@@ -84,7 +84,7 @@ test("keeps the Leads Actions menu inventory in reference order and assigns late
   expect(actions.find((item) => item.id === "print")?.submenuIndicator).toBe(true);
   expect(actions.filter((item) => item.submenuIndicator).map((item) => item.id)).toEqual(["print"]);
 
-  expect(actions.find((item) => item.id === "sheet")?.laterModule).toBe("P3");
+  expect(actions.find((item) => item.id === "sheet")?.laterModule).toBeUndefined();
   const print = actions.find((item) => item.id === "print");
   expect(print?.laterModule).toBeUndefined();
   expect(print?.submenu).toEqual([
@@ -131,6 +131,7 @@ test("verifies Leads-specific actions entries", () => {
     "deduplicate",
     "campaigns",
     "export",
+    "sheet",
     "print",
   ]);
 });

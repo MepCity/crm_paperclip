@@ -49,7 +49,7 @@
     "recordsSummary": "Records summary",
     "selectAllRows": "Select all rows on this page",
     "selectRow": "Select {text}",
-    "deleteSingle": "Are you sure you want to delete the selected {module}?",
+    "deleteSingle": "Are you sure you want to delete “{name}”?",
     "deleteMultiple": "Are you sure you want to delete the {count} selected {module}?",
     "manageColumnsTitle": "Manage Columns {module}",
     "searchFields": "Search fields",
@@ -82,7 +82,8 @@
     "recordDetail": "Record detail",
     "lastUpdate": "Last update {time}",
     "deleteTitle": "Delete {module}",
-    "deleteMessage": "Are you sure you want to delete this {module}?",
+    "deleteMessage": "Are you sure you want to delete “{name}”?",
+    "deleteNote": "Note: related records will also be deleted: {modules}.",
     "deleteFailed": "Delete failed.",
     "addRelatedList": "Add Related List",
     "organizeTitle": "Organize Related Lists",
@@ -92,6 +93,8 @@
     "restoreDefault": "Restore default"
   },
   "form": {
+    "mandatoryTitle": "Mandatory fields form",
+    "mandatoryHelp": "Fill in these fields to save the change.",
     "createTitle": "Create {module}",
     "editTitle": "Edit {module}",
     "cloneTitle": "Clone {module}",
@@ -307,7 +310,9 @@
     "favoriteViews": "Favourites",
     "sharedWithMe": "Shared With Me",
     "otherUsersViews": "Other Users' Views",
-    "organizeDetails": "Organize {module} Details"
+    "organizeDetails": "Organize {module} Details",
+    "createFromImage": "Create from Image",
+    "createFromImageUnavailable": "Creating records from an image is not available."
   },
   "calls": {
     "schedule": "Schedule a call",
@@ -358,7 +363,14 @@
     "multiColor": "Multi Color",
     "grouping": "Board grouping",
     "settings": "Board settings",
-    "saved": "Kanban view saved"
+    "saved": "Kanban view saved",
+    "showMore": "Show more",
+    "unaccounted": "Unaccounted",
+    "collapse": "Collapse {column}",
+    "expand": "Expand {column}",
+    "noFields": "This module has no picklist field to categorize a board by.",
+    "noViews": "No Kanban view is shared with you. Ask someone who may manage views to create one.",
+    "moveFailed": "The record could not be moved."
   },
   "participants": {
     "none": "None",
@@ -622,6 +634,8 @@
     "pickedCount": "{count} of {limit}",
     "format": "Format",
     "exportButton": "Export",
+    "exportLimitView": "You can export up to 200,000 records at a time.",
+    "exportLimitSelection": "You can export up to 500 selected records at a time. To export more, choose a view.",
     "exportCompleted": "Export completed",
     "exportDone": "{count} records exported to {file}.",
     "download": "Download",
@@ -670,9 +684,10 @@
       "duplicate_in_file": "Duplicate of an earlier row in the file",
       "already_exists": "Record already exists",
       "permission_denied": "No permission",
+      "validation_rule": "A validation rule refused the row",
       "value_cleared": "Value does not fit the field and was left empty",
       "owner_defaulted": "Owner not found; assigned to the importing user",
-      "export_too_large": "Too many records to export (limit 30,000). Narrow the view.",
+      "export_too_large": "Too many records to export. A view can have up to 200,000 records, a selection up to 500.",
       "field_not_allowed": "One or more selected fields are not available for export.",
       "export_generic": "The export could not be completed. Try again."
     },
@@ -684,6 +699,7 @@
       "duplicate_in_file": "This record appears more than once in the file.",
       "already_exists": "A record with this value already exists.",
       "permission_denied": "You do not have permission to change this record.",
+      "validation_rule": "A validation rule of your organization refused this row.",
       "file_too_large": "The file is too large.",
       "too_many_rows": "The file has too many rows.",
       "export_too_large": "There are too many records to export.",
@@ -726,7 +742,8 @@
       "Sales_Orders": "Import Sales Orders",
       "Purchase_Orders": "Import Purchase Orders",
       "Vendors": "Import Vendors",
-      "Price_Books": "Import Price Books"
+      "Price_Books": "Import Price Books",
+      "Notes": "Import Notes"
     },
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",
@@ -908,5 +925,43 @@
     "cancel": "Cancel",
     "noProductTaxes": "No taxes are associated with this product.",
     "chooseProduct": "Choose a product first."
+  },
+  "sheet": {
+    "editHint": "Double-click or press Enter to edit"
+  },
+  "chart": {
+    "label": "{module} chart",
+    "groupBy": "Group By",
+    "addGroup": "Add a grouping",
+    "measure": "Measure",
+    "addMeasure": "Add a measure",
+    "type": "Chart type",
+    "anyTime": "Any Time",
+    "noFields": "This module has no field to group a chart by."
+  },
+  "timelineView": {
+    "label": "{module} timeline",
+    "earlier": "Earlier",
+    "later": "Later",
+    "unit": "Length of a period",
+    "settings": "Timeline settings",
+    "start": "Start Date",
+    "end": "End Date",
+    "sameDates": "Choose two different dates.",
+    "visibility": "Date Visibility",
+    "allDays": "All Days",
+    "workingDays": "Working Days Only",
+    "colorBy": "Color By",
+    "defaultColors": "Default (completed, in progress, future)",
+    "fields": "Fields on the bar",
+    "field": "Field {number}",
+    "noEnd": "No end date",
+    "notShown": "Not shown on this page: {count} (no start date, or an end before it)",
+    "periodCounts": "On this page: {started} started, {ended} ended",
+    "empty": "No record on this page has the dates of the timeline.",
+    "jump": "Go to {name}, {day}",
+    "moveStart": "Change the start of {name}",
+    "moveEnd": "Change the end of {name}",
+    "moveFailed": "The dates could not be changed."
   }
 }

@@ -15,7 +15,7 @@ const globalForTransfer = globalThis as { __crmTransferService?: TransferService
 /** One process-local service: import and export history lives in its memory. */
 export function getTransferService(): TransferService {
   globalForTransfer.__crmTransferService ??= createTransferService({
-    records: (ctx) => getRecordService(ctx, { background: true }),
+    records: (ctx) => getRecordService(ctx, { background: true, layoutRules: false }),
     assignOwner,
     assignmentRules: (ctx, module) => getAutomationRules().activeAssignments(ctx, module),
     // Profile gate of ADR 0017 §7 (import/export module lists + module actions).
@@ -25,6 +25,19 @@ export function getTransferService(): TransferService {
       const snapshot = await getAccessSnapshot(ctx);
       if (snapshot.profileKind === "administrator") return;
       const lists = snapshot.permissions;
+      if (module === "Notes") {
+        // Notes follow their own profile switches; importing also needs an import right somewhere.
+        const notes = lists.features.notes;
+        const may =
+          action === "delete"
+            ? notes.delete || lists.admin.dataManagement
+            : action !== "export" &&
+              lists.importModules.length > 0 &&
+              notes.view &&
+              (action === "read" || (action === "create" ? notes.create : notes.edit));
+        if (!may) throw new ForbiddenError(undefined, "permission_denied");
+        return;
+      }
       const listed = (names: readonly string[]) => names.includes(module);
       const allowed =
         action === "export"

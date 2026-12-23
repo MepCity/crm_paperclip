@@ -1,0 +1,136 @@
+"use client";
+
+import {
+  AUDIT_ACTIONS,
+  AUDIT_AREAS,
+  type AuditAction,
+  type AuditEntry,
+  type HistoryPage,
+} from "@crm/core/audit-log/model";
+import { formatDateTime } from "@crm/core/format";
+import { useCallback, useState } from "react";
+import { Link } from "@/components/ui/link";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { english, type MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { moduleRecordPath } from "@/lib/crm-paths";
+import { useFormat } from "@/lib/format-context";
+import { FilterSelect, HistoryFrame, PeriodFilter, useHistory } from "./history-parts";
+import type { AuditFilters, LoadPage, SecurityUser } from "./types";
+
+export function AuditLogScreen({
+  orgSlug,
+  first,
+  users,
+  modules,
+  load,
+}: {
+  orgSlug: string;
+  first: HistoryPage<AuditEntry>;
+  users: readonly SecurityUser[];
+  /** Modules whose records are listed; empty for a viewer who sees settings alone. */
+  modules: readonly string[];
+  load: LoadPage<AuditFilters, AuditEntry>;
+}) {
+  const t = useUiTranslations();
+  const format = useFormat();
+  const [filters, setFilters] = useState<AuditFilters>({});
+  const history = useHistory(load, filters, first);
+  const change = (next: AuditFilters) => setFilters((old) => ({ ...old, ...next }));
+  const moduleName = useCallback(
+    (module: string, form: "singular" | "plural") =>
+      Object.hasOwn(english.metadata.modules, module)
+        ? t(`metadata.modules.${module}.${form}` as MessageKey)
+        : module.replaceAll("_", " "),
+    [t],
+  );
+  const entityOf = ({ area, module }: AuditEntry) => {
+    if (!area) return moduleName(module ?? "", "singular");
+    const name = t(`access.auditLog.areas.${area}`);
+    return module
+      ? t("access.auditLog.inModule", { area: name, module: moduleName(module, "plural") })
+      : name;
+  };
+  return (
+    <HistoryFrame
+      title={t("access.auditLog.title")}
+      help={
+        <>
+          <p>{t("access.auditLog.help")}</p>
+          {modules.length === 0 && <p>{t("access.auditLog.settingsOnly")}</p>}
+        </>
+      }
+      history={history}
+      filters={
+        <>
+          <FilterSelect
+            label={t("access.auditLog.entity")}
+            all={t("access.auditLog.allEntities")}
+            value={filters.entity}
+            onChange={(entity) => change({ entity })}
+            options={[
+              ...modules.map((id) => ({ id: `record:${id}`, name: moduleName(id, "plural") })),
+              ...AUDIT_AREAS.map((area) => ({
+                id: `setting:${area}`,
+                name: `${t("access.auditLog.settings")}: ${t(`access.auditLog.areas.${area}`)}`,
+              })),
+            ]}
+          />
+          <FilterSelect
+            label={t("access.auditLog.action")}
+            all={t("access.auditLog.allActions")}
+            value={filters.action}
+            onChange={(action) => change({ action: action as AuditAction | undefined })}
+            options={AUDIT_ACTIONS.map((id) => ({ id, name: t(`access.auditLog.actions.${id}`) }))}
+          />
+          <FilterSelect
+            label={t("access.auditLog.user")}
+            all={t("access.auditLog.allUsers")}
+            value={filters.userId}
+            onChange={(userId) => change({ userId })}
+            options={users}
+          />
+          <PeriodFilter onChange={change} />
+        </>
+      }
+    >
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("access.auditLog.time")}</TableHead>
+            <TableHead>{t("access.auditLog.user")}</TableHead>
+            <TableHead>{t("access.auditLog.action")}</TableHead>
+            <TableHead>{t("access.auditLog.entity")}</TableHead>
+            <TableHead>{t("access.auditLog.name")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody columnCount={5} emptyMessage={t("access.auditLog.empty")}>
+          {history.entries.map((entry) => (
+            <TableRow key={entry.id}>
+              <TableCell>{formatDateTime(entry.occurredAt, format)}</TableCell>
+              <TableCell>{entry.actorName ?? t("access.auditLog.formerUser")}</TableCell>
+              <TableCell>{t(`access.auditLog.actions.${entry.action}`)}</TableCell>
+              <TableCell>{entityOf(entry)}</TableCell>
+              <TableCell>
+                {entry.open && entry.module && entry.targetId ? (
+                  <Link href={moduleRecordPath(orgSlug, entry.module, entry.targetId)}>
+                    {entry.targetName ?? entry.targetId}
+                  </Link>
+                ) : (
+                  (entry.targetName ?? "—")
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </HistoryFrame>
+  );
+}

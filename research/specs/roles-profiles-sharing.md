@@ -84,7 +84,7 @@ The sub-tab "Sharing Rules" could not be captured: the capture tool's click guar
 
 ## 6. Territories (Bölge Yönetimi) — out of scope
 `/settings/territories`: marketing/empty-state page ("Get started" button) describing territory-based record sharing for Accounts, Contacts, Deals. Feature is not enabled in this org; no tree to capture. **Out of scope** for Feature D (separate access model; propose after roles/sharing ship).
-Other security screens (Compliance settings, Trusted domain, Support access, SSO, Security policies, AD sync, Login history, Audit log) are navigation-only siblings; **out of scope** now, Audit log may be a later feature.
+Other security screens (Compliance settings, Trusted domain, Support access, SSO, Security policies, AD sync, Login history, Audit log) are navigation-only siblings here. Login history and Audit log are built from their names alone; their content in the reference was not seen. The others are **out of scope**.
 
 ## 7. How access is combined (functional rules)
 1. Profile → feature/action permission per module (view/create/edit/delete, import, export, mass update, convert …). No permission = control hidden/disabled and API refused.

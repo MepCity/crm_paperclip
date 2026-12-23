@@ -53,6 +53,28 @@ export function dashboardRows(
           });
       continue;
     }
+    if (result.state === "cohort") {
+      const presenter = createComponentPresenter(result, t, display, format);
+      const measured = measure(result.module, result.measure);
+      for (const row of result.rows) {
+        const name = presenter.group(result.grouping, row);
+        for (const [index, cell] of row.cells.entries()) {
+          const column = result.columns[index];
+          if (!cell || !column) continue;
+          const group = t("dashboards.cell", {
+            row: name,
+            column: presenter.column(result, column),
+          });
+          rows.push({ cells: [title, period, measured, group, cell.amount] });
+        }
+        rows.push({ cells: [title, period, measured, name, row.amount], bold: true });
+      }
+      rows.push({
+        cells: [title, period, measured, t("dashboards.total"), result.amount],
+        bold: true,
+      });
+      continue;
+    }
     const { grouping } = result;
     const measured = measure(result.module, result.measure);
     if (grouping) {
@@ -61,6 +83,17 @@ export function dashboardRows(
         rows.push({
           cells: [title, period, measured, presenter.group(grouping, point), point.amount],
         });
+      if (result.second)
+        for (const [index, point] of result.points.entries())
+          rows.push({
+            cells: [
+              title,
+              period,
+              measure(result.module, result.second.measure),
+              presenter.group(grouping, point),
+              result.second.amounts[index] ?? null,
+            ],
+          });
       if (result.rest)
         rows.push({
           cells: [

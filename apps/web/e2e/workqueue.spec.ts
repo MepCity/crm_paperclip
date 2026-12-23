@@ -247,7 +247,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await tasksBtn.click();
   await expect(page.getByRole("region", { name: "Tasks queue" })).toBeVisible();
 
-  // Session reload keeps welcome modal dismissed
+  // The dismissal is saved for the user, so a reload keeps the welcome away
   await page.reload();
   const queueTable = page.getByRole("table");
   await expect(queueTable).toBeVisible();
@@ -259,8 +259,10 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(taskLink).toBeVisible();
   const taskHref = await taskLink.getAttribute("href");
   expect(taskHref).toMatch(new RegExp(`^/crm/${slug}/tab/Tasks/`));
-  // Only the chosen queue is remembered; reading the queues writes nothing.
-  expect(new Set(writes)).toEqual(new Set(["PUT /crm/v2.2/work_queues/preferences"]));
+  // Only the dismissed welcome and the chosen queue are saved; reading the queues writes nothing.
+  expect(new Set(writes)).toEqual(
+    new Set([`POST /crm/${slug}/workqueue`, "PUT /crm/v2.2/work_queues/preferences"]),
+  );
   await taskLink.click();
   await expect(page).toHaveURL(taskHref ?? "");
 
@@ -344,7 +346,6 @@ test("a queue somebody makes stays after a reload and in another browser", async
   try {
     const other = await context.newPage();
     await other.goto(`/crm/${slug}/workqueue`);
-    await other.getByRole("button", { name: "Get Started" }).click();
     await expect(other.getByRole("region", { name: "Suppliers queue" })).toBeVisible();
     await expect(other.getByRole("button", { name: total ?? "", exact: true })).toBeVisible();
   } finally {

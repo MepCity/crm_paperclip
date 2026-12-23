@@ -108,6 +108,22 @@ export class NotFoundError extends AppError {
   }
 }
 
+/**
+ * A record in the Recycle Bin, told only to a reader who could see it before: to anyone else it
+ * is a plain `NotFoundError`, so that its existence does not leak.
+ */
+export class RecordDeletedError extends NotFoundError {
+  override name = "RecordDeletedError";
+
+  constructor(
+    /** Whether this reader finds the record in their Recycle Bin and may restore it. */
+    readonly restorable: boolean,
+    message: string | ErrorText = errorText("recordNotFound", "Record not found."),
+  ) {
+    super(message);
+  }
+}
+
 export class ConflictError extends AppError {
   override name = "ConflictError";
 
@@ -164,12 +180,12 @@ export class ValidationError extends AppError {
   readonly fieldErrors: FieldErrors;
   /** Keyed field messages, index-aligned with `fieldErrors`; `null` marks an unkeyed message. */
   readonly fieldErrorTexts?: Record<string, (ErrorText | null)[]>;
-  readonly reason: "invalid" | "mandatory" | "limit";
+  readonly reason: "invalid" | "mandatory" | "limit" | "rule";
 
   constructor(
     fieldErrors: FieldErrorInput,
     message: string | ErrorText = errorText("checkFields", "Check the highlighted fields."),
-    reason: "invalid" | "mandatory" | "limit" = "invalid",
+    reason: "invalid" | "mandatory" | "limit" | "rule" = "invalid",
   ) {
     super("validation", message);
     const plain: FieldErrors = {};

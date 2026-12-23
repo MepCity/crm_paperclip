@@ -79,8 +79,33 @@
   top: 0.5rem;
   width: 1rem;
   height: 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-text-muted);
-  pointer-events: none;
+  cursor: pointer;
+}
+.line-items__product-icon > svg {
+  width: 1rem;
+  height: 1rem;
+}
+.line-items__product-box > .line-items__input {
+  padding-right: 2rem;
+}
+.line-items__description {
+  height: auto;
+  margin-top: var(--space-1);
+  padding-block: var(--space-1);
+  resize: vertical;
+}
+.line-items__description-text {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  white-space: pre-line;
+}
+.line-items__menu-new {
+  border-top: 1px solid var(--color-border);
+  color: var(--color-primary);
 }
 .line-items__menu {
   position: absolute;

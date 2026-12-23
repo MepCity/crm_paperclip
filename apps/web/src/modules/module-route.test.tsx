@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError } from "@crm/core/errors";
+import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
@@ -24,12 +24,17 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${href}`);
   },
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  usePathname: () => "/crm/sample-org/tab/SampleTab/gone",
 }));
 const records = vi.hoisted(() => ({
   get: vi.fn(),
   getView: vi.fn(),
   listViews: vi.fn(),
   count: vi.fn(),
+}));
+vi.mock("@crm/core", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getWorkCalendar: async () => ({ hours: null, holidays: [] }),
 }));
 vi.mock("@/lib/records", () => ({ getRecordService: () => records }));
 vi.mock("@/lib/session", () => ({
@@ -222,6 +227,15 @@ test("missing records and views answer not found before anything renders", async
   await expect(moduleListPage({ params: params({ viewId: "gone" }) })).rejects.toThrow(
     "NEXT_NOT_FOUND",
   );
+});
+
+test("a deleted record says so on every page of its address", async () => {
+  records.get.mockRejectedValue(new RecordDeletedError(true));
+  for (const page of [moduleDetailPage, moduleEditPage, moduleClonePage]) {
+    render(await page({ params: params({ recordId: "gone" }) }));
+    expect(screen.getByText("This action cannot be performed.")).toBeTruthy();
+    cleanup();
+  }
 });
 
 test("a forbidden module is left to the client access message", async () => {

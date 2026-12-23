@@ -5,6 +5,7 @@ import type {
   DefinitionRepository,
   DefinitionRow,
   OrganizationAddress,
+  ReportChart,
   ReportDefinition,
   ReportInput,
   ReportUserState,
@@ -17,6 +18,7 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
   const names = new Map<string, string>();
   const deleted = new Set<string>();
   const states = new Map<string, ReportUserState>();
+  const charts = new Map<string, ReportChart>();
   const scope = (org: string, family: DefinitionFamily, id: string) =>
     JSON.stringify([org, family, id]);
   const natural = (input: Parameters<DefinitionRepository["create"]>[2]) =>
@@ -138,6 +140,14 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
           })
           .map(([, state]) => state),
       );
+    },
+    async reportChart(ctx, reportId) {
+      return structuredClone(charts.get(JSON.stringify([ctx.orgId, reportId])) ?? null);
+    },
+    async setReportChart(ctx, reportId, chart) {
+      const k = JSON.stringify([ctx.orgId, reportId]);
+      if (chart) charts.set(k, structuredClone(chart));
+      else charts.delete(k);
     },
     async setReportState(ctx, reportId, change) {
       const k = JSON.stringify([ctx.orgId, ctx.userId, reportId]);

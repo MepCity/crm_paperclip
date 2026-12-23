@@ -16,7 +16,9 @@ import { parseWorkqueuePeriod } from "@/modules/workqueue/periods";
 import { isQueueId, loadQueueCounts, loadWorkqueue } from "@/modules/workqueue/queues";
 import { parseQueueSort } from "@/modules/workqueue/sort";
 import { Workqueue } from "@/modules/workqueue/workqueue";
+import { hasSeenWorkQueueWelcome } from "@/server/personal-settings/work-queue";
 import { loadQueueLayout, queueModuleGate } from "@/server/work-queues";
+import { dismissWorkQueueWelcome } from "./actions";
 
 export const generateMetadata = titleMetadata("shell.workqueue");
 
@@ -74,6 +76,7 @@ export default async function WorkqueuePage({
     chosen ? loadMadeQueue(service, await queueModuleGate(ctx), chosen, page, sort) : undefined,
     userNameMap(ctx),
   ]);
+  const showWelcome = !(await hasSeenWorkQueueWelcome(user.id));
   const t = await getUiTranslations();
   return (
     <>
@@ -96,6 +99,8 @@ export default async function WorkqueuePage({
           page={page}
           period={period}
           queue={selected}
+          showWelcome={showWelcome}
+          onWelcomeDismissed={dismissWorkQueueWelcome}
         />
       </ApiProvider>
     </>

@@ -94,7 +94,8 @@
       "requester": "Requester Name",
       "owner": "Record Owner",
       "apply": "Apply",
-      "clear": "Clear"
+      "clear": "Clear",
+      "invalidDate": "Enter a date as {mask}."
     },
     "sort": {
       "label": "Sort by",

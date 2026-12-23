@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { PicklistMenu } from "@/components/ui/picklist-menu";
+import { useStepTrack } from "../use-step-track";
 import type { StageBarLabels, StageBarStage, StageKind } from "./types";
 import "./stage-bar.css";
 
@@ -49,10 +50,7 @@ export function StageBar({
   isDisabled = false,
   defaultOpenMenu,
 }: StageBarProps) {
-  const viewport = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLOListElement>(null);
-  const [overflow, setOverflow] = useState(false);
-  const [scroll, setScroll] = useState({ start: true, end: false });
+  const { viewport, track, overflow, scroll, move, onScroll } = useStepTrack(currentStageValue);
 
   const current = stageByValue(stages, currentStageValue);
   const open = useMemo(() => openStages(stages), [stages]);
@@ -60,31 +58,6 @@ export function StageBar({
   const lostStages = useMemo(() => terminalStages(stages, "lost"), [stages]);
   const currentOpenIndex = open.findIndex((stage) => stage.value === currentStageValue);
   const isClosed = current?.kind === "won" || current?.kind === "lost";
-
-  useEffect(() => {
-    const measure = () => {
-      const element = viewport.current;
-      if (!element) return;
-      setOverflow(element.scrollWidth > element.clientWidth + 1);
-      setScroll({
-        start: element.scrollLeft <= 1,
-        end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 1,
-      });
-    };
-    const observer = new ResizeObserver(measure);
-    if (viewport.current) observer.observe(viewport.current);
-    if (track.current) observer.observe(track.current);
-    measure();
-    document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
-  }, []);
-
-  function move(direction: number) {
-    viewport.current?.scrollBy({
-      left: (direction * viewport.current.clientWidth) / 2,
-      behavior: "smooth",
-    });
-  }
 
   const menuProps = {
     searchLabel: labels.search,
@@ -138,17 +111,7 @@ export function StageBar({
               <Icons.chevronLeft aria-hidden />
             </Button>
           )}
-          <div
-            ref={viewport}
-            className="stage-bar-viewport"
-            onScroll={(event) => {
-              const element = event.currentTarget;
-              setScroll({
-                start: element.scrollLeft <= 1,
-                end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 1,
-              });
-            }}
-          >
+          <div ref={viewport} className="stage-bar-viewport" onScroll={onScroll}>
             <ol ref={track} className="stage-bar-track">
               {open.map((stage, index) => {
                 const state = stepState(index);

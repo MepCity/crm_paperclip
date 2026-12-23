@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/wire/tags-bin";
 import { getTagService } from "@/lib/records";
 import { getRecycleBinService } from "@/lib/recycle-bin";
+import { notingPurge } from "@/server/audit-log/purge";
 
 export type TagsBinOperation =
   | "tags"
@@ -62,7 +63,7 @@ export function tagsBinRoute(operation: TagsBinOperation) {
           "operator",
         ])
           if (query[key] !== undefined) invalid(key, "Empty does not accept search criteria.");
-        await recycleBin.empty();
+        await notingPurge(ctx, null, () => recycleBin.empty());
         return {
           data: [
             { code: "SUCCESS", details: {}, message: "recycle bin emptied", status: "success" },
@@ -74,7 +75,7 @@ export function tagsBinRoute(operation: TagsBinOperation) {
         exactKeys(body, ["ids"]);
         const selected = ids(body.ids);
         if (operation === "restore") await recycleBin.restore(selected);
-        else await recycleBin.purge(selected);
+        else await notingPurge(ctx, selected, () => recycleBin.purge(selected));
         return success(
           selected,
           operation === "restore" ? "record restored" : "record permanently deleted",

@@ -23,4 +23,4 @@ export type {
   TransferService,
 } from "./types";
 
-export { englishLocale, TRANSFER_MODULES } from "./types";
+export { canImport, englishLocale, TRANSFER_MODULES } from "./types";

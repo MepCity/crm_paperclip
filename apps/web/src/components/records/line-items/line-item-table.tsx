@@ -82,6 +82,9 @@ export function LineItemTable({ title, items, totals, discountFirst = false }: L
                 </td>
                 <td className="line-items__col-product">
                   {(item.Product_Name as { name?: string } | null)?.name ?? ""}
+                  {typeof item.Description === "string" && item.Description ? (
+                    <p className="line-items__description-text">{item.Description}</p>
+                  ) : null}
                 </td>
                 <td className="line-items__num">{formatNumberInput(num(item.Quantity), format)}</td>
                 {/* Money shows the currency's two decimals, as in lists and print; the stored price keeps its precision. */}

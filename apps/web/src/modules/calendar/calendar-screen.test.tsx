@@ -208,7 +208,7 @@ test("a slot click asks for the activity and opens its form with the full hour",
     ["New meeting", null],
     ["Schedule a call", null],
     ["New appointment", "true"],
-    ["Mark as unavailable", "true"],
+    ["Mark as unavailable", null],
   ]);
   // Escape leaves without a form.
   await user.keyboard("{Escape}");

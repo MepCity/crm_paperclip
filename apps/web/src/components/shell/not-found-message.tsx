@@ -1,10 +1,11 @@
 "use client";
 
+import { RecordDeletedError } from "@crm/core/errors";
 import { usePathname } from "next/navigation";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { moduleListDefaultPath } from "@/lib/crm-paths";
+import { moduleListDefaultPath, recycleBinPath } from "@/lib/crm-paths";
 import { getModuleScreens } from "@/modules/registry";
 
 /** The list of the module a record address belongs to; null when the address names no module. */
@@ -31,6 +32,44 @@ export function NotFoundMessage() {
   return (
     <>
       <p className="text-md">{t("common.notFound")}</p>
+      {list ? (
+        <p className="mt-3 text-md">
+          <Link href={list.href}>{t("common.backToList", { plural: list.plural })}</Link>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The body for a record address that opens nothing. A deleted record is named as such only when
+ * the server said so, which it does only to a reader who could see the record.
+ */
+export function RecordNotFoundMessage({ error }: { error: Error }) {
+  return error instanceof RecordDeletedError ? (
+    <RecordDeletedMessage restorable={error.restorable} />
+  ) : (
+    <NotFoundMessage />
+  );
+}
+
+export function RecordDeletedMessage({ restorable }: { restorable: boolean }) {
+  const t = useUiTranslations();
+  const orgSlug = (usePathname() ?? "").split("/")[2];
+  const list = useModuleListLink();
+  return (
+    <>
+      <p className="text-md">{t("common.actionImpossible")}</p>
+      <p className="mt-3 text-md">
+        {t(restorable ? "common.recordDeleted" : "common.recordDeletedAskAdmin")}
+      </p>
+      {restorable && orgSlug ? (
+        <p className="mt-3 text-md">
+          <Link href={recycleBinPath(decodeURIComponent(orgSlug))}>
+            {t("common.openRecycleBin")}
+          </Link>
+        </p>
+      ) : null}
       {list ? (
         <p className="mt-3 text-md">
           <Link href={list.href}>{t("common.backToList", { plural: list.plural })}</Link>

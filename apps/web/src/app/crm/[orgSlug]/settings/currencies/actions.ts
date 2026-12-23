@@ -12,6 +12,7 @@ import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { requireOrgContext } from "@/lib/session";
+import { noteSettings } from "@/server/audit-log/record";
 
 async function change(orgSlug: string, work: () => Promise<unknown>): Promise<ActionState> {
   try {
@@ -34,6 +35,7 @@ export async function confirmHomeCurrencyAction(
   return change(orgSlug, async () => {
     await requireActionPermission(ctx, ACCESS);
     await new CurrencyService(ctx, getAccessSnapshot).confirmHome(input);
+    await noteSettings(ctx, { area: "currencies", action: "updated", targetName: input.isoCode });
   });
 }
 
@@ -45,6 +47,7 @@ export async function addCurrencyAction(
   return change(orgSlug, async () => {
     await requireActionPermission(ctx, ACCESS);
     await new CurrencyService(ctx, getAccessSnapshot).add(input);
+    await noteSettings(ctx, { area: "currencies", action: "created", targetName: input.isoCode });
   });
 }
 
@@ -57,5 +60,6 @@ export async function updateCurrencyAction(
   return change(orgSlug, async () => {
     await requireActionPermission(ctx, ACCESS);
     await new CurrencyService(ctx, getAccessSnapshot).update(isoCode, input);
+    await noteSettings(ctx, { area: "currencies", action: "updated", targetName: isoCode });
   });
 }

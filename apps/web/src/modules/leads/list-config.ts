@@ -93,7 +93,7 @@ export const leadsListPageConfig: ModuleListScreenConfig = {
     { id: "campaigns", label: englishCrm("records.chrome.addCampaigns") },
     { id: "client-script", label: englishCrm("records.chrome.clientScript"), laterModule: "M11" },
     { id: "export", label: englishCrm("records.transfer.exportItem.Leads") },
-    { id: "sheet", label: englishCrm("records.chrome.sheetView"), laterModule: "P3" },
+    { id: "sheet", label: englishCrm("records.chrome.sheetView") },
     {
       id: "print",
       label: englishCrm("records.chrome.printView"),

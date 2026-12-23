@@ -1,16 +1,45 @@
 import { randomUUID } from "node:crypto";
 import { type AccessLoader, adminPermitted } from "../access-gate";
-import { ForbiddenError, SchemaStaleError } from "../errors";
+import { ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
-import { refusal } from "./refusals";
+import { refusal, refusalText } from "./refusals";
 import { invalid } from "./resolver";
 import { parse } from "./schema";
-import type { ConversionMapping, CustomizationPatch, LayoutDefinition } from "./types";
+import type { ConversionMapping, CustomizationPatch, LayoutDefinition, RuleStamp } from "./types";
+
+interface Stamp {
+  by: string;
+  at: string;
+}
+const modified = ({ by, at }: Stamp) => ({ modifiedBy: by, modifiedTime: at });
+
+function existingRule<Rule extends { id: string }>(rules: readonly Rule[], id: string): Rule {
+  const rule = rules.find((candidate) => candidate.id === id);
+  if (!rule) throw new NotFoundError(refusalText("ruleMissing"));
+  return rule;
+}
+
+/** Changes the rule in place, or adds a new one at the end. */
+function saveRule<Rule extends RuleStamp & { id: string }>(
+  rules: readonly Rule[],
+  ruleId: string | undefined,
+  input: Omit<Rule, "id" | keyof RuleStamp>,
+  stamp: Stamp,
+): { id: string; rules: readonly Rule[] } {
+  if (ruleId === undefined) {
+    const id = randomUUID();
+    const created = { createdBy: stamp.by, createdTime: stamp.at, ...modified(stamp) };
+    return { id, rules: [...rules, { ...input, id, ...created } as Rule] };
+  }
+  const { createdBy, createdTime } = existingRule(rules, ruleId);
+  const next = { ...input, id: ruleId, createdBy, createdTime, ...modified(stamp) } as Rule;
+  return { id: ruleId, rules: rules.map((rule) => (rule.id === ruleId ? next : rule)) };
+}
 
 /** Authenticated command boundary. The caller supplies a freshly resolved OrgContext. */
 export class CustomizationService {
@@ -51,6 +80,19 @@ export class CustomizationService {
     };
   }
 
+  /** The rules as the settings screens and the API show them, inactive ones included. */
+  async validationRules(module: string) {
+    this.assertAllowed();
+    const current = await this.metadata.readEffective(this.context.orgId, module);
+    return { revision: schemaRevision(current), rules: current.validationRules };
+  }
+
+  async layoutRules(module: string) {
+    this.assertAllowed();
+    const current = await this.metadata.readEffective(this.context.orgId, module);
+    return { revision: schemaRevision(current), rules: current.layoutRules };
+  }
+
   /** A mapping copies a value only between fields that can hold the same kind of value. */
   private assertMapping(mapping: ConversionMapping): void {
     const fieldsOf = (module: string) =>
@@ -85,6 +127,7 @@ export class CustomizationService {
     const current = await this.metadata.readEffective(this.context.orgId, module);
     if (expectedRevision !== schemaRevision(current))
       throw new SchemaStaleError(schemaRevision(current));
+    if (module === "Attachments" && "ruleId" in command) invalid("Files have no rules.");
     if (
       "fieldId" in command &&
       isSystemFieldId(command.fieldId) &&
@@ -94,6 +137,7 @@ export class CustomizationService {
       )
     )
       throw refusal("customization", "The server keeps this field.", "fieldProtected");
+    const stamp = { by: this.context.userId, at: this.now().toISOString() };
     const patch: CustomizationPatch = {};
     const targetIds: string[] = [];
     const setLayout = (layout: LayoutDefinition) => {
@@ -158,6 +202,44 @@ export class CustomizationService {
         patch.conversionMapping = command.mapping;
         targetIds.push(module);
         break;
+      case "validationRule.save": {
+        const saved = saveRule(current.validationRules, command.ruleId, command.rule, stamp);
+        patch.validationRules = saved.rules;
+        targetIds.push(saved.id, command.rule.field);
+        break;
+      }
+      case "validationRule.activate":
+      case "validationRule.delete": {
+        const { ruleId } = command;
+        const { field } = existingRule(current.validationRules, ruleId);
+        patch.validationRules =
+          command.type === "validationRule.delete"
+            ? current.validationRules.filter((rule) => rule.id !== ruleId)
+            : current.validationRules.map((rule) =>
+                rule.id === ruleId ? { ...rule, active: command.active, ...modified(stamp) } : rule,
+              );
+        targetIds.push(ruleId, field);
+        break;
+      }
+      case "layoutRule.save": {
+        const saved = saveRule(current.layoutRules, command.ruleId, command.rule, stamp);
+        patch.layoutRules = saved.rules;
+        targetIds.push(saved.id, command.rule.primaryField);
+        break;
+      }
+      case "layoutRule.activate":
+      case "layoutRule.delete": {
+        const { ruleId } = command;
+        const { primaryField } = existingRule(current.layoutRules, ruleId);
+        patch.layoutRules =
+          command.type === "layoutRule.delete"
+            ? current.layoutRules.filter((rule) => rule.id !== ruleId)
+            : current.layoutRules.map((rule) =>
+                rule.id === ruleId ? { ...rule, active: command.active, ...modified(stamp) } : rule,
+              );
+        targetIds.push(ruleId, primaryField);
+        break;
+      }
     }
     // The adapter compares the revision again in the commit that publishes the patch.
     const next = await this.metadata
@@ -165,7 +247,7 @@ export class CustomizationService {
         actorId: this.context.userId,
         operation: command.type,
         targetIds,
-        timestamp: this.now().toISOString(),
+        timestamp: stamp.at,
       })
       .catch((error: unknown) => {
         if (error instanceof CustomizationConflictError)

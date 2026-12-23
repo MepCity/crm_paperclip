@@ -1,4 +1,10 @@
-import type { ReportAggregate, ReportDateUnit, ReportInput } from "@crm/core/definitions";
+import type {
+  ReportAggregate,
+  ReportAggregateFunction,
+  ReportChart,
+  ReportDateUnit,
+  ReportInput,
+} from "@crm/core/definitions";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import type { SystemFolder } from "./ready-made";
 
@@ -18,6 +24,8 @@ export interface ReportListItem {
   /** Edit, delete or restore. */
   canManage: boolean;
   canClone: boolean;
+  /** Create, change or remove the chart. */
+  canChart: boolean;
   /** Has a schedule (the "Scheduled" folder). */
   scheduled?: boolean;
 }
@@ -70,6 +78,41 @@ export interface ReportRelationInfo {
   linkField: FieldDefinition | null;
 }
 
+export interface MeasureInfo {
+  function: "count" | ReportAggregateFunction;
+  /** Null for the record count. */
+  field: FieldDefinition | null;
+}
+/** One bar, slice or point of a chart. */
+export interface ChartPoint {
+  /** Null: the records without a value. */
+  key: string | null;
+  value: FieldValue;
+  count: number;
+  /** Null: no record of the group has a value, which is not zero. */
+  amount: number | null;
+}
+/** Groups left out by "first N"; `amount` only where a sum of them means something. */
+export interface ChartRest {
+  groups: number;
+  count: number;
+  amount: number | null;
+}
+/** The chart of a report, computed from the very records the table shows. */
+export interface ReportChartResult {
+  definition: ReportChart;
+  /** Null: the chart needs a field this person may not see. */
+  drawing: {
+    measure: MeasureInfo;
+    grouping: ReportGrouping;
+    points: readonly ChartPoint[];
+    rest: ChartRest | null;
+    amount: number | null;
+    /** The home currency when the measure is money. */
+    currency: string | null;
+  } | null;
+}
+
 /** Values, not text: the screen and the exports format them for the person's own settings. */
 export interface ReportResult extends Pick<ReportInput, "name" | "description" | "module"> {
   id: string;
@@ -88,6 +131,7 @@ export interface ReportResult extends Pick<ReportInput, "name" | "description" |
   currency: string | null;
   timeZone: string;
   notes: readonly ReportNote[];
+  chart: ReportChartResult | null;
   updatedAt: string;
 }
 

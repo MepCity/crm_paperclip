@@ -6,6 +6,7 @@ import {
   ForbiddenError,
   isAppError,
   NotFoundError,
+  RecordDeletedError,
   RecordLockedError,
   RecordLockedForApprovalError,
   SchemaStaleError,
@@ -93,7 +94,8 @@ export type WireErrorCode =
 
 export type WireErrorBody = {
   code: WireErrorCode;
-  details: { fields?: FieldErrors; revision?: string };
+  /** `restorable` is present only for a record in the Recycle Bin the reader could see. */
+  details: { fields?: FieldErrors; revision?: string; restorable?: boolean };
   message: string;
   status: "error";
 };
@@ -204,7 +206,9 @@ function restore(parsed: ParsedBody, status: number): AppError | UnexpectedApiEr
     case "field_forbidden":
       return new ForbiddenError(parsed.message, "field_forbidden");
     case "not_found":
-      return new NotFoundError(parsed.message);
+      return typeof parsed.details.restorable === "boolean"
+        ? new RecordDeletedError(parsed.details.restorable, parsed.message)
+        : new NotFoundError(parsed.message);
     case "conflict":
       return new ConflictError(parsed.message);
     case "record_locked":
@@ -257,7 +261,9 @@ export function encodeError(
         ? { revision: (error as SchemaStaleError).revision }
         : error.code === "validation"
           ? { fields: copyFieldErrors(localize.fields(error as ValidationError)) }
-          : {};
+          : error instanceof RecordDeletedError
+            ? { restorable: error.restorable }
+            : {};
     return {
       status,
       body: {

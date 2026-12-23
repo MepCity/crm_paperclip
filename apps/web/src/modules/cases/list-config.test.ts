@@ -36,7 +36,8 @@ test("list config names the link column, labels and Actions rows for Cases", () 
   const approve = casesListPageConfig.inventory?.actions.find((a) => a.id === "approve");
   expect(approve?.laterModule).toBeUndefined();
   const sheet = casesListPageConfig.inventory?.actions.find((a) => a.id === "sheet");
-  expect(sheet?.laterModule).toBe("P3");
+  expect(sheet).toBeDefined();
+  expect(sheet?.laterModule).toBeUndefined();
   const print = casesListPageConfig.inventory?.actions.find((a) => a.id === "print");
   expect(print?.submenu?.map((r) => r.label)).toEqual(["Print Default view", "Print Using Canvas"]);
   expect(casesListPageConfig.paths.drafts).toBeDefined();

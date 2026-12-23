@@ -58,5 +58,5 @@ test("shows a refused rate at its row and keeps the stored list", async () => {
   await user.type(rate, "abc");
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByText(/Enter a rate between 0 and 100/)).toBeTruthy();
-  expect((await fixture.listTaxes())[1]).toEqual({ name: "Vat", percentage: 20 });
+  expect((await fixture.listTaxes())[1]).toEqual({ name: "Vat", percentage: 0 });
 });

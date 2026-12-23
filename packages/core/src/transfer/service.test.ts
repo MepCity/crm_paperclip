@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { CustomizationService } from "../customization";
 import { addTestFields, everyField, fieldBase } from "../customization/test-fields";
 import { ForbiddenError } from "../errors";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "../format";
 import type { RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
+import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
 import { parseCsv, serializeCsv } from "./csv";
-import { createTransferService } from "./service";
+import { createTransferService, DEFAULT_TRANSFER_LIMITS } from "./service";
 import type {
   ExportRequest,
   ImportSettings,
@@ -61,6 +63,8 @@ function setup(options: Partial<TransferDependencies> = {}) {
   };
   return { ctx, records, service, authorize, deps, preview, run };
 }
+const csvBytes = async (body: ReadableStream<Uint8Array>) =>
+  new Uint8Array(await new Response(body).arrayBuffer());
 async function data(
   records: RecordService,
   module: TransferModule,
@@ -79,6 +83,61 @@ async function data(
 }
 const modules = ["Leads", "Contacts", "Accounts", "Deals"] as const;
 const match = { Leads: "Email", Contacts: "Email", Accounts: "Account_Name", Deals: "Deal_Name" };
+
+describe("notes", () => {
+  it("adds notes to the records of the module they were opened from, by id or name", async () => {
+    const s = setup();
+    const vendor = await s.records.create("Vendors", { Vendor_Name: "Note vendor" });
+    const task = await s.records.create("Tasks", { Subject: "Note task" });
+    const defaults = [{ field: "$se_module", value: "Vendors" }];
+    const job = await s.run(
+      "Notes",
+      [
+        { Note_Title: "By id", Note_Content: "One", Parent_Id: vendor.id },
+        { Note_Title: "By name", Note_Content: "<script>x</script>Two", Parent_Id: "note VENDOR" },
+        { Note_Title: "Elsewhere", Note_Content: "Three", Parent_Id: "Note task" },
+        { Note_Title: "No parent", Note_Content: "Four", Parent_Id: "" },
+      ],
+      { defaults },
+    );
+    expect(job.counts).toMatchObject({ created: 2, errors: 2 });
+    expect(job.rows).toEqual([
+      { row: 4, outcome: "error", code: "not_found", field: "Parent_Id" },
+      { row: 5, outcome: "error", code: "required_missing", field: "Parent_Id" },
+    ]);
+    const list = async () => {
+      const view = (await s.records.listViews("Notes"))[0];
+      return (
+        await s.records.list("Notes", { viewId: view?.id ?? "", page: 1, perPage: 100 })
+      ).records.filter((note) => ["By id", "By name"].includes(String(note.fields.Note_Title)));
+    };
+    const notes = await list();
+    expect(notes.map((note) => note.fields.Parent_Id)).toMatchObject([
+      { module: "Vendors", id: vendor.id },
+      { module: "Vendors", id: vendor.id },
+    ]);
+    expect(notes.map((note) => note.fields.Note_Content).join()).not.toContain("script");
+
+    // The file may name the parent's module itself.
+    const named = await s.run("Notes", [
+      { Note_Content: "Five", Parent_Id: "Note task", $se_module: "Tasks" },
+    ]);
+    expect(named.counts.created).toBe(1);
+    expect((await s.records.get("Tasks", task.id)).id).toBe(task.id);
+
+    await s.service.undoImport(s.ctx, job.id);
+    expect(await list()).toEqual([]);
+  });
+
+  it("offers a sample file and refuses an export", async () => {
+    const s = setup();
+    const sample = await s.service.sampleCsv(s.ctx, "Notes");
+    expect(sample.body.split("\r\n")[0]).toBe("Note Title,Note Content,Parent ID");
+    await expect(
+      s.service.runExport(s.ctx, { module: "Notes", fields: "all" }),
+    ).rejects.toMatchObject({ code: "validation" });
+  });
+});
 
 describe("transfer record-service integration", () => {
   for (const module of modules) {
@@ -121,6 +180,41 @@ describe("transfer record-service integration", () => {
       });
     });
   }
+  it("refuses a row that breaks a validation rule instead of dropping its value", async () => {
+    const s = setup();
+    const port = fixtureCustomizationPort();
+    await new CustomizationService(s.ctx, port, true).execute(
+      "Contacts",
+      {
+        expectedRevision: port.revision(s.ctx.orgId, "Contacts"),
+        command: {
+          type: "validationRule.save",
+          rule: {
+            field: "field:Department",
+            criteria: { field: "field:Department", comparator: "equal", value: "None" },
+            message: "Name a department",
+            executesOn: "create_edit",
+            active: true,
+          },
+        },
+      },
+      ["validationRule.save"],
+    );
+    const job = await s.run("Contacts", [
+      { Last_Name: "Refused", Department: "None" },
+      { Last_Name: "Kept", Department: "Sales" },
+    ]);
+    expect(job.counts).toMatchObject({ created: 1, errors: 1 });
+    expect(job.rows).toEqual([
+      {
+        row: 2,
+        outcome: "error",
+        code: "validation_rule",
+        field: "Department",
+        message: "Name a department",
+      },
+    ]);
+  });
   it("returns safe row errors and partial counts; first valid duplicate wins", async () => {
     const s = setup();
     const job = await s.run("Contacts", [
@@ -406,7 +500,7 @@ describe("CSV export", () => {
     expect(job).toMatchObject({ rowCount: 1, status: "completed", scope: "Selected records" });
     expect(job.fileName).toMatch(/^Accounts_\d{4}-\d{2}-\d{2}\.csv$/);
     const downloaded = await s.service.downloadExport(s.ctx, job.id);
-    const parsed = parseCsv(new TextEncoder().encode(downloaded.body), {
+    const parsed = parseCsv(await csvBytes(downloaded.body), {
       charset: "UTF-8",
       maxColumns: 500,
       maxRows: 5000,
@@ -445,7 +539,7 @@ describe("CSV export", () => {
         fields: structuredClone(fields),
       });
       const downloaded = await s.service.downloadExport(s.ctx, job.id);
-      const parsed = parseCsv(new TextEncoder().encode(downloaded.body), {
+      const parsed = parseCsv(await csvBytes(downloaded.body), {
         charset: "UTF-8",
         maxColumns: 500,
         maxRows: 1,
@@ -484,12 +578,10 @@ describe("CSV export", () => {
       code: "not_found",
     });
   });
-  it("pages through views and produces neutral samples for every module", async () => {
+  it("writes a whole view and produces neutral samples for every module", async () => {
     const s = setup();
-    const list = vi.spyOn(s.records, "list");
     const job = await s.service.runExport(s.ctx, { module: "Leads", fields: "all" });
     expect(job.rowCount).toBeGreaterThan(100);
-    expect(list.mock.calls.length).toBeGreaterThan(1);
     for (const module of modules) {
       const sample = await s.service.sampleCsv(s.ctx, module);
       expect(sample.fileName).toBe(`${module}_Sample.csv`);
@@ -508,7 +600,7 @@ describe("transfer budgets", () => {
   it("accepts exact input bytes/columns/rows and rejects one over before writes", async () => {
     const body = serializeCsv(["Last_Name", "Email"], [["Example", "example@example.test"]]);
     const s = setup({
-      limits: { fileBytes: new TextEncoder().encode(body).length, columns: 2, importRows: 1 },
+      limits: { fileBytes: body.length, columns: 2, importRows: 1 },
     });
     const file = {
       name: "example.csv",
@@ -557,6 +649,9 @@ describe("transfer budgets", () => {
     });
     expect((await s.service.listExports(s.ctx))[0]?.id).toBe(oversizedRows.id);
   });
+  it("allows 200,000 rows of a view and 500 selected records unless told otherwise", () => {
+    expect(DEFAULT_TRANSFER_LIMITS).toMatchObject({ exportRows: 200_000, selectedIds: 500 });
+  });
   it("accepts exactly the serialized byte budget and rejects one byte less", async () => {
     const s = setup();
     const record = await s.records.create("Accounts", { Account_Name: "Byte Example" });
@@ -566,9 +661,8 @@ describe("transfer budgets", () => {
       fields: { include: ["Account_Name"] },
     };
     const reference = await s.service.runExport(s.ctx, request);
-    const size = new TextEncoder().encode(
-      (await s.service.downloadExport(s.ctx, reference.id)).body,
-    ).length;
+    const size = (await csvBytes((await s.service.downloadExport(s.ctx, reference.id)).body))
+      .length;
     const exact = createTransferService({ ...s.deps, limits: { exportBytes: size } });
     expect((await exact.runExport(s.ctx, request)).status).toBe("completed");
     const over = createTransferService({ ...s.deps, limits: { exportBytes: size - 1 } });
@@ -636,7 +730,7 @@ describe("activity transfers", () => {
       expect(job).toMatchObject({ module, status: "completed", counts: { created: 1, errors: 0 } });
       const exported = await s.service.runExport(s.ctx, { module, fields: "all" });
       const csv = parseCsv(
-        new TextEncoder().encode((await s.service.downloadExport(s.ctx, exported.id)).body),
+        await csvBytes((await s.service.downloadExport(s.ctx, exported.id)).body),
         {
           charset: "UTF-8",
           maxColumns: 500,
@@ -880,7 +974,7 @@ describe.each(["Solutions", "Cases"] as const)("%s export and import", (module) 
       scope: "Selected records",
     });
     const file = await s.service.downloadExport(s.ctx, job.id);
-    const csv = parseCsv(new TextEncoder().encode(file.body), {
+    const csv = parseCsv(await csvBytes(file.body), {
       charset: "UTF-8",
       maxColumns: 500,
       maxRows: 30000,
@@ -1014,7 +1108,7 @@ describe("real-data import and export behaviour", () => {
     });
     const exported = await s.service.runExport(s.ctx, { module: "Contacts", fields: "all" });
     const csv = parseCsv(
-      new TextEncoder().encode((await s.service.downloadExport(s.ctx, exported.id)).body),
+      await csvBytes((await s.service.downloadExport(s.ctx, exported.id)).body),
       {
         charset: "UTF-8",
         maxColumns: 500,
@@ -1038,11 +1132,11 @@ describe("real-data import and export behaviour", () => {
       Account_Name: { module: "Accounts", id: account.id },
     });
     const exported = await s.service.runExport(s.ctx, { module: "Contacts", fields: "all" });
-    const body = (await s.service.downloadExport(s.ctx, exported.id)).body;
+    const body = await csvBytes((await s.service.downloadExport(s.ctx, exported.id)).body);
     const preview = await s.service.previewImport(s.ctx, "Contacts", {
       name: "again.csv",
       charset: "UTF-8",
-      bytes: new TextEncoder().encode(body),
+      bytes: body,
     });
     const mapped = preview.suggestedMapping.map((item) => item.field);
     expect(mapped.filter((field) => field === "Account_Name")).toHaveLength(1);
@@ -1143,8 +1237,8 @@ describe("picklist round trip", () => {
       { Last_Name: "Örnek I", Email: "i@example.test", Lead_Source: "OnlineStore" },
     ]);
     const exported = await s.service.runExport(s.ctx, { module: "Contacts", fields: "all" });
-    const body = (await s.service.downloadExport(s.ctx, exported.id)).body;
-    const csv = parseCsv(new TextEncoder().encode(body), {
+    const body = await csvBytes((await s.service.downloadExport(s.ctx, exported.id)).body);
+    const csv = parseCsv(body, {
       charset: "UTF-8",
       maxColumns: 500,
       maxRows: 5000,
@@ -1154,7 +1248,7 @@ describe("picklist round trip", () => {
     const again = await s.service.previewImport(s.ctx, "Contacts", {
       name: "again.csv",
       charset: "UTF-8",
-      bytes: new TextEncoder().encode(body),
+      bytes: body,
     });
     const mapped = again.suggestedMapping.map((item) => item.field);
     expect(mapped).toContain("Lead_Source");
@@ -1186,7 +1280,7 @@ describe("export and import round trip", () => {
       const preview = await s.service.previewImport(s.ctx, module, {
         name: "own.csv",
         charset: "UTF-8",
-        bytes: new TextEncoder().encode(body),
+        bytes: await csvBytes(body),
       });
       const job = await s.service.runImport(s.ctx, module, preview.uploadId, {
         mode: "add",
@@ -1236,7 +1330,7 @@ describe("source stage fidelity", () => {
       fields: { include: ["Deal_Name", "Stage"] },
     });
     const csv = parseCsv(
-      new TextEncoder().encode((await s.service.downloadExport(s.ctx, exported.id)).body),
+      await csvBytes((await s.service.downloadExport(s.ctx, exported.id)).body),
       {
         charset: "UTF-8",
         maxColumns: 10,
@@ -1394,7 +1488,7 @@ describe("organization numbers and zone", () => {
       fields: { include },
     });
     const file = await s.service.downloadExport(s.ctx, job.id);
-    const { headers, rows } = parseCsv(new TextEncoder().encode(file.body), {
+    const { headers, rows } = parseCsv(await csvBytes(file.body), {
       charset: "UTF-8",
       maxColumns: 200,
       maxRows: 10,

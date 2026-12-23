@@ -1,5 +1,6 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { StatusRibbon } from "./status-ribbon";
@@ -163,54 +164,109 @@ test("mouse selection delivers current or changed stored values once", async () 
   expect(onSelect).toHaveBeenCalledExactlyOnceWith("stage-2");
 });
 
-const terminalValues = demoGroups.flatMap((group) => group.options.map((option) => option.value));
-
 function stageButtons() {
   return screen
     .getAllByRole("listitem")
     .flatMap((item) => Array.from(item.querySelectorAll("button")));
 }
 
-test("with an empty value every open stage label becomes a button", () => {
-  setup({ value: null });
-  const open = demoStages.slice(1).filter((stage) => !terminalValues.includes(stage.value));
-  expect(stageButtons()).toHaveLength(open.length);
-  for (const stage of open) expect(screen.getByRole("button", { name: stage.label })).toBeTruthy();
+test.each([null, "stage-2"])("with the value %s every step is a button", (value) => {
+  setup({ value });
+  const steps = demoStages.slice(1);
+  expect(stageButtons()).toHaveLength(steps.length);
+  for (const stage of steps)
+    if (stage.value !== value)
+      expect(screen.getByRole("button", { name: stage.label })).toBeTruthy();
   expect(
     screen.getAllByRole("listitem").filter((item) => item.hasAttribute("aria-current")),
-  ).toHaveLength(0);
+  ).toHaveLength(value === null ? 0 : 1);
 });
 
-test("with an empty value terminal stage labels stay plain text", () => {
-  setup({ value: null });
-  for (const stage of demoStages.slice(1)) {
-    if (terminalValues.includes(stage.value))
-      expect(screen.queryByRole("button", { name: stage.label })).toBeNull();
-  }
-  const items = screen.getAllByRole("listitem");
-  for (const index of [3, 7]) {
-    expect(items[index]?.querySelector("span.status-label")).toBeTruthy();
-    expect(items[index]?.querySelector("button")).toBeNull();
-  }
-});
-
-test("pressing an open stage button selects its stored value once", async () => {
-  const { onSelect, user } = setup({ value: null });
-  await user.click(screen.getByRole("button", { name: "Contacted" }));
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith("stage-2");
+test.each([
+  ["an open step", "Contacted", "stage-2"],
+  ["a negative step", "Junk Lead", "stage-3"],
+])("one click on %s selects its stored value once, without a menu", async (_name, label, value) => {
+  const { onSelect, user } = setup();
+  await user.click(screen.getByRole("button", { name: label }));
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(value);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("stage buttons cannot be pressed while the ribbon is disabled", async () => {
-  const { onSelect, user } = setup({ value: null, isDisabled: true });
-  const button = screen.getByRole("button", { name: "Contacted" }) as HTMLButtonElement;
-  expect(button.disabled).toBe(true);
-  await user.click(button);
-  expect(onSelect).not.toHaveBeenCalled();
+test("the second click of a double click does not open the menu of the new step", async () => {
+  const onSelect = vi.fn();
+  function Ribbon() {
+    const [value, setValue] = useState<string | null>("stage-4");
+    return (
+      <StatusRibbon
+        stages={demoStages}
+        value={value}
+        terminalGroups={demoGroups}
+        labels={demoLabels}
+        onSelect={(next) => {
+          onSelect(next);
+          setValue(next);
+        }}
+      />
+    );
+  }
+  render(<Ribbon />);
+  const user = userEvent.setup();
+  const step = screen.getByRole("button", { name: "Contacted" }).closest("li") as HTMLElement;
+  await user.click(within(step).getByRole("button"));
+  await user.click(within(step).getByRole("button"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith("stage-2");
+  // The step has the focus the pressed button lost; a later click opens its menu.
+  const current = screen.getByRole("button", { name: "Choose stage" });
+  expect(document.activeElement).toBe(current);
+  await waitFor(async () => {
+    await user.click(current);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
 });
 
-test("with a stored value the other stage labels stay plain text", () => {
-  setup({ value: "stage-2" });
-  expect(stageButtons()).toHaveLength(1);
-  expect(screen.queryByRole("button", { name: "Attempted to Contact" })).toBeNull();
+test("a newly chosen step slides to the middle; the first draw stays put when it is in sight", () => {
+  const scrollBy = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, "scrollBy", {
+    value: scrollBy,
+    configurable: true,
+  });
+  const boxes = vi
+    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    .mockImplementation(function (this: HTMLElement) {
+      const index = Array.from(this.parentElement?.children ?? []).indexOf(this);
+      const box = this.classList.contains("status-stage")
+        ? { left: index * 100, width: 100 }
+        : { left: 0, width: 500 };
+      return { ...box, right: box.left + box.width } as DOMRect;
+    });
+  const ribbon = (value: string) => (
+    <StatusRibbon
+      stages={demoStages}
+      value={value}
+      terminalGroups={demoGroups}
+      labels={demoLabels}
+      onSelect={() => {}}
+    />
+  );
+  const { rerender, unmount } = render(ribbon("stage-1"));
+  expect(scrollBy).not.toHaveBeenCalled();
+  rerender(ribbon("stage-6"));
+  expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 400, behavior: "smooth" });
+  unmount();
+  scrollBy.mockClear();
+  render(ribbon("stage-7"));
+  expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 500, behavior: "auto" });
+  boxes.mockRestore();
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
+});
+
+test("steps and menus cannot be used while the ribbon is disabled", async () => {
+  const { onSelect, user } = setup({ isDisabled: true });
+  for (const button of screen.getAllByRole("button")) {
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await user.click(button);
+  }
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(onSelect).not.toHaveBeenCalled();
 });

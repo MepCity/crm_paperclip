@@ -8,11 +8,16 @@ import {
   InMemoryCustomizationAdapter,
 } from "../../customization/memory";
 import { viewWithApiNames } from "../../customization/resolver";
-import type { CustomizationPort, ModuleBaseline } from "../../customization/types";
+import type {
+  CustomizationPort,
+  EffectiveModuleDefinition,
+  ModuleBaseline,
+} from "../../customization/types";
 import { errorText, NotFoundError } from "../../errors";
-import type { Criteria, ModuleReadProjection } from "../contract";
+import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract";
 import { isSystemFieldId } from "../currencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
+import { renameCriteria } from "../validation-rules";
 import { viewUsesField } from "./custom-views";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
@@ -207,6 +212,57 @@ export function fixtureCustomizationPort(): InMemoryCustomizationAdapter {
   return fixtureSchemaCoordinator().metadata;
 }
 
+/** The active rules of a module as its records use them, by API name; nothing when it has none. */
+export function activeRules(
+  effective: Pick<
+    EffectiveModuleDefinition,
+    "fields" | "layouts" | "validationRules" | "layoutRules"
+  >,
+): Pick<ModuleMetadata, "validationRules" | "layoutRules"> {
+  const names = new Map(effective.fields.map((field) => [field.id, field.apiName]));
+  const name = (id: string) => names.get(id) ?? id;
+  const validationRules = effective.validationRules.flatMap((rule) =>
+    rule.active
+      ? [
+          {
+            id: rule.id,
+            field: name(rule.field),
+            criteria: renameCriteria(rule.criteria, name),
+            message: rule.message,
+            executesOn: rule.executesOn,
+          },
+        ]
+      : [],
+  );
+  const sections = new Map(
+    effective.layouts[0]?.sections.map((section) => [section.id, section.fields.map(name)]),
+  );
+  const layoutRules = effective.layoutRules.flatMap((rule) =>
+    rule.active
+      ? [
+          {
+            id: rule.id,
+            name: rule.name,
+            primaryField: name(rule.primaryField),
+            conditions: rule.conditions.map((condition) => ({
+              criteria: renameCriteria(condition.criteria, name),
+              showFields: condition.showFields.map(name),
+              showSections: condition.showSections.map((id) => ({
+                id,
+                fields: sections.get(id) ?? [],
+              })),
+              requireFields: condition.requireFields.map(name),
+            })),
+          },
+        ]
+      : [],
+  );
+  return {
+    ...(validationRules.length ? { validationRules } : {}),
+    ...(layoutRules.length ? { layoutRules } : {}),
+  };
+}
+
 export async function readFixtureModuleProjection(
   orgId: string,
   module: string,
@@ -254,6 +310,7 @@ export async function readFixtureModuleProjection(
             fields: section.fields.map(apiName),
           })),
       views: effective.views.map((view) => viewWithApiNames(effective, view)),
+      ...activeRules(effective),
     };
   } catch (cause) {
     // Invalid stored customization is a server failure, never client validation.

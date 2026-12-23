@@ -1,25 +1,7 @@
 import type { ModuleMetadata } from "../../contract";
+import { notesParentModules } from "../../delete-cascade";
 
-/** Modules whose reference metadata lists Notes as a related list. */
-export const notesParentModules = [
-  "Leads",
-  "Contacts",
-  "Accounts",
-  "Deals",
-  "Campaigns",
-  "Cases",
-  "Solutions",
-  "Quotes",
-  "Sales_Orders",
-  "Purchase_Orders",
-  "Invoices",
-  "Vendors",
-  "Price_Books",
-  "Tasks",
-  "Events",
-  "Calls",
-  "Products",
-] as const;
+export { notesParentModules };
 
 /** Sanitized field export; se_module denotes a polymorphic lookup. */
 export const notesMetadataSource = {

@@ -7,6 +7,7 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import type { ExpectedBand } from "./anomaly";
 import {
   changePercent,
   componentTitle,
@@ -15,9 +16,10 @@ import {
   isEmptyResult,
   periodLabel,
 } from "./labels";
-import type { ComponentResult, ReadyResult, RecordsRequest } from "./port";
+import type { CohortResult, ComponentResult, ReadyResult, RecordsRequest } from "./port";
 
 const COLORS = ["#1f6be8", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#64748b"];
+const FLAGGED = "#dc2626";
 const colorAt = (index: number) => COLORS[index % COLORS.length];
 
 export type RecordsLink = (request: Omit<RecordsRequest, "component" | "period">) => string;
@@ -96,6 +98,8 @@ interface Item {
   amount: number | null;
   text: string;
   href: string | null;
+  /** What was expected of this period. */
+  band?: ExpectedBand | null;
 }
 
 /** Vertical axis, columns or a line, and labels; many groups scroll sideways. */
@@ -115,7 +119,10 @@ function AxisChart({
     running += item.amount ?? 0;
     return { from, to: item.amount === null ? null : running };
   });
-  const ticks = axisTicks(bars.flatMap(({ from, to }) => (to === null ? [] : [from, to])));
+  const ticks = axisTicks([
+    ...bars.flatMap(({ from, to }) => (to === null ? [] : [from, to])),
+    ...items.flatMap(({ band }) => (band ? [band.low, band.high] : [])),
+  ]);
   const low = ticks[0] as number;
   const high = ticks.at(-1) as number;
   const top = (value: number) => ((high - value) / (high - low)) * 100;
@@ -125,6 +132,11 @@ function AxisChart({
   items.forEach((item, index) => {
     if (item.amount === null) lines.push([]);
     else lines.at(-1)?.push(`${left(index)},${top(item.amount)}`);
+  });
+  const areas: { index: number; band: ExpectedBand }[][] = [[]];
+  items.forEach(({ band }, index) => {
+    if (band) areas.at(-1)?.push({ index, band });
+    else areas.push([]);
   });
   return (
     <div className="flex h-full min-h-0 gap-2 text-xs text-text-muted">
@@ -160,6 +172,21 @@ function AxisChart({
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
               >
+                {areas
+                  .filter((area) => area.length > 1)
+                  .map((area) => (
+                    <polygon
+                      key={area[0]?.index}
+                      points={[
+                        ...area.map(({ index, band }) => `${left(index)},${top(band.high)}`),
+                        ...area
+                          .map(({ index, band }) => `${left(index)},${top(band.low)}`)
+                          .reverse(),
+                      ].join(" ")}
+                      fill={COLORS[0]}
+                      opacity="0.12"
+                    />
+                  ))}
                 {lines
                   .filter((points) => points.length > 1)
                   .map((points) => (
@@ -193,7 +220,7 @@ function AxisChart({
                           width: 12,
                           height: 12,
                           borderRadius: 6,
-                          backgroundColor: COLORS[0] as string,
+                          backgroundColor: item.band?.flag ? FLAGGED : (COLORS[0] as string),
                         }
                       : {
                           left: `${((index + 0.15) / items.length) * 100}%`,
@@ -418,9 +445,10 @@ function useComponentPresenter(result: ComponentResult) {
   const format = useFormat();
   return useMemo(() => {
     const context = {
-      module: result.state === "ready" ? result.module : "",
+      module: result.state === "ready" || result.state === "cohort" ? result.module : "",
       ownerNames: result.state === "unavailable" ? {} : result.ownerNames,
       currency: result.state === "unavailable" ? null : result.currency,
+      relations: (result.state === "ready" && result.relations) || [],
     };
     return createComponentPresenter(context, t, display, format);
   }, [result, t, display, format]);
@@ -496,6 +524,219 @@ function MonitorTable({
   );
 }
 
+/** Rows by columns; the darker a cell, the closer it is to the highest one. */
+function CohortTable({ result, link }: { result: CohortResult; link: RecordsLink | null }) {
+  const t = useUiTranslations();
+  const presenter = useComponentPresenter(result);
+  const amount = (value: number | null) => presenter.amount(result.measure, value);
+  const highest = Math.max(
+    0,
+    ...result.rows.flatMap((row) => row.cells.map((cell) => cell?.amount ?? 0)),
+  );
+  const keyOf = (key: string | null) => key ?? "\u0000";
+  return (
+    <div className="h-full overflow-auto">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="border-b border-border text-text-muted">
+            <th scope="col" className="py-1.5 text-left">
+              {presenter.grouping(result.grouping)}
+            </th>
+            {result.columns.map((column) => (
+              <th key={keyOf(column.key)} scope="col" className="px-2 py-1.5 text-right">
+                {presenter.column(result, column)}
+              </th>
+            ))}
+            <th scope="col" className="py-1.5 pl-2 text-right">
+              {t("dashboards.total")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.rows.map((row) => {
+            const name = presenter.group(result.grouping, row);
+            return (
+              <tr key={keyOf(row.key)} className="border-b border-border/40">
+                <th scope="row" className="py-1.5 text-left font-normal">
+                  {name}
+                </th>
+                {result.columns.map((column, index) => {
+                  const cell = row.cells[index];
+                  if (!cell) return <td key={keyOf(column.key)} />;
+                  const share = highest > 0 ? Math.max(0, cell.amount ?? 0) / highest : 0;
+                  return (
+                    <td
+                      key={keyOf(column.key)}
+                      className="px-2 py-1.5 text-right"
+                      style={{ backgroundColor: `rgb(31 107 232 / ${0.45 * share})` }}
+                    >
+                      <Element
+                        href={link?.({ group: row.key, breakdown: cell.key }) ?? null}
+                        label={t("dashboards.element", {
+                          name: t("dashboards.cell", {
+                            row: name,
+                            column: presenter.column(result, column),
+                          }),
+                          value: amount(cell.amount),
+                        })}
+                      >
+                        {amount(cell.amount)}
+                      </Element>
+                    </td>
+                  );
+                })}
+                <td className="py-1.5 pl-2 text-right font-semibold">
+                  <Element
+                    href={(row.count > 0 && link?.({ group: row.key })) || null}
+                    label={t("dashboards.element", { name, value: amount(row.amount) })}
+                  >
+                    {amount(row.amount)}
+                  </Element>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="font-semibold">
+            <td className="py-1.5">{t("dashboards.total")}</td>
+            {result.columns.map((column, index) => (
+              <td key={keyOf(column.key)} className="px-2 py-1.5 text-right">
+                {result.totals && amount(result.totals[index] ?? null)}
+              </td>
+            ))}
+            <td className="py-1.5 pl-2 text-right">{amount(result.amount)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+/** Every group as a point between two measures, with lines at their averages. */
+function Quadrant({
+  result,
+  grouping,
+  link,
+}: {
+  result: ReadyResult;
+  grouping: NonNullable<ReadyResult["grouping"]>;
+  link: RecordsLink | null;
+}) {
+  const t = useUiTranslations();
+  const format = useFormat();
+  const presenter = useComponentPresenter(result);
+  const { measure, second } = result;
+  if (!second) return null;
+  const points = result.points.flatMap((point, index) => {
+    const x = second.amounts[index] ?? null;
+    return x === null || point.amount === null ? [] : [{ point, x, y: point.amount }];
+  });
+  if (!points.length) return <EmptyComponent />;
+  const mean = (values: readonly number[]) =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const middle = { x: mean(points.map(({ x }) => x)), y: mean(points.map(({ y }) => y)) };
+  const xTicks = axisTicks(points.map(({ x }) => x));
+  const yTicks = axisTicks(points.map(({ y }) => y));
+  const place = (ticks: readonly number[], value: number) => {
+    const low = ticks[0] as number;
+    return ((value - low) / ((ticks.at(-1) as number) - low)) * 100;
+  };
+  const left = (value: number) => place(xTicks, value);
+  const top = (value: number) => 100 - place(yTicks, value);
+  const tick = (value: number) => formatNumber(value, format);
+  return (
+    <div className="flex h-full min-h-0 flex-col text-xs text-text-muted">
+      <span className="truncate pb-1" title={presenter.measure(measure)}>
+        ↑ {presenter.measure(measure)}
+      </span>
+      <div className="flex min-h-0 flex-1 gap-2">
+        <div className="relative mb-5 w-16 shrink-0" aria-hidden>
+          {yTicks.map((value) => (
+            <span
+              key={value}
+              className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
+              style={{ top: `${top(value)}%` }}
+            >
+              {tick(value)}
+            </span>
+          ))}
+        </div>
+        <div className="relative mr-8 min-w-0 flex-1">
+          <div className="absolute inset-x-0 top-0 bottom-5 border-b border-l border-text-muted">
+            <span
+              role="img"
+              aria-label={t("dashboards.average", {
+                value: presenter.amount(second.measure, middle.x),
+              })}
+              title={t("dashboards.average", { value: presenter.amount(second.measure, middle.x) })}
+              className="absolute inset-y-0 border-l border-dashed border-text-muted"
+              style={{ left: `${left(middle.x)}%` }}
+            />
+            <span
+              role="img"
+              aria-label={t("dashboards.average", { value: presenter.amount(measure, middle.y) })}
+              title={t("dashboards.average", { value: presenter.amount(measure, middle.y) })}
+              className="absolute inset-x-0 border-t border-dashed border-text-muted"
+              style={{ top: `${top(middle.y)}%` }}
+            />
+            {points.map(({ point, x, y }) => {
+              const name = presenter.group(grouping, point);
+              const text = t("dashboards.pair", {
+                name,
+                first: `${presenter.measure(measure)} ${presenter.amount(measure, y)}`,
+                second: `${presenter.measure(second.measure)} ${presenter.amount(second.measure, x)}`,
+              });
+              return (
+                <Element
+                  key={point.key ?? "\u0000"}
+                  href={link?.({ group: point.key }) ?? null}
+                  label={text}
+                  className="group absolute block size-3 rounded-full"
+                  style={{
+                    left: `calc(${left(x)}% - 6px)`,
+                    top: `calc(${top(y)}% - 6px)`,
+                    backgroundColor: colorAt(
+                      (y >= middle.y ? 0 : 2) + (x >= middle.x ? 0 : 1),
+                    ) as string,
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className={`absolute top-1/2 max-w-32 -translate-y-1/2 truncate whitespace-nowrap text-text group-hover:hidden ${left(x) > 70 ? "right-full mr-1" : "left-full ml-1"}`}
+                  >
+                    {name}
+                  </span>
+                  <span
+                    aria-hidden
+                    className={`absolute bottom-full z-10 hidden whitespace-nowrap rounded border border-border bg-surface px-1 text-text group-hover:block ${left(x) > 50 ? "right-0" : "left-0"}`}
+                  >
+                    {text}
+                  </span>
+                </Element>
+              );
+            })}
+          </div>
+          <div className="absolute inset-x-0 bottom-0 h-4" aria-hidden>
+            {xTicks.map((value) => (
+              <span
+                key={value}
+                className="absolute -translate-x-1/2 whitespace-nowrap"
+                style={{ left: `${left(value)}%` }}
+              >
+                {tick(value)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <span className="truncate pt-1 text-right" title={presenter.measure(second.measure)}>
+        {presenter.measure(second.measure)} →
+      </span>
+    </div>
+  );
+}
+
 function Drawing({
   component,
   result,
@@ -566,13 +807,23 @@ function Drawing({
 
   const { grouping } = result;
   if (!grouping) return <EmptyComponent />;
-  const items = result.points.map((point): Item => {
+  if (result.second) return <Quadrant result={result} grouping={grouping} link={link} />;
+  const items = result.points.map((point, index): Item => {
     const label = presenter.group(grouping, point);
+    const text = t("dashboards.element", { name: label, value: amount(point.amount) });
+    const band = result.bands?.[index] ?? null;
     return {
       key: point.key ?? "\u0000",
       label,
       amount: point.amount,
-      text: t("dashboards.element", { name: label, value: amount(point.amount) }),
+      band,
+      text: band?.flag
+        ? t(`dashboards.anomalyText.${band.flag}`, {
+            text,
+            low: amount(band.low),
+            high: amount(band.high),
+          })
+        : text,
       href: link && point.count > 0 ? link({ group: point.key }) : null,
     };
   });
@@ -665,7 +916,13 @@ function Drawing({
   return (
     <AxisChart
       items={items}
-      type={component.type === "line" || component.type === "waterfall" ? component.type : "column"}
+      type={
+        component.type === "waterfall"
+          ? "waterfall"
+          : component.type === "line" || component.type === "anomaly"
+            ? "line"
+            : "column"
+      }
       // Room is short above a column; pointing at it shows the exact value.
       tickText={(value) =>
         formatNumber(Number(value.toFixed(Math.abs(value) >= 1000 ? 0 : 2)), format)
@@ -706,6 +963,18 @@ export function ComponentView({
     );
   const title = componentTitle(component.title, readyMade, t);
   const applied = period ?? component.period;
+  const shownGroups =
+    result.state === "ready"
+      ? result.points.length
+      : result.state === "cohort"
+        ? result.rows.length
+        : 0;
+  const unplaced =
+    result.state === "ready" && result.second
+      ? result.points.filter(
+          (point, index) => point.amount === null || result.second?.amounts[index] == null,
+        ).length
+      : 0;
   const notes = [
     applied && result.range
       ? typeof applied === "string"
@@ -713,11 +982,25 @@ export function ComponentView({
         : dayRange(result.range, t, format)
       : null,
     result.currency ? t("dashboards.currency", { code: result.currency }) : null,
-    result.state === "ready" && result.rest
-      ? t("dashboards.restNote", {
-          shown: result.points.length,
-          total: result.points.length + result.rest.groups,
+    result.state !== "monitor" && result.rest
+      ? t(component.type === "anomaly" ? "dashboards.lastNote" : "dashboards.restNote", {
+          shown: shownGroups,
+          total: shownGroups + result.rest.groups,
         })
+      : null,
+    result.state === "cohort" && result.hiddenColumns
+      ? t("dashboards.columnsNote", {
+          shown: result.columns.length,
+          total: result.columns.length + result.hiddenColumns,
+        })
+      : null,
+    result.state === "ready" && result.bands?.length
+      ? result.bands.some((band) => band)
+        ? t("dashboards.anomalies", { count: result.bands.filter((band) => band?.flag).length })
+        : t("dashboards.fewPeriods")
+      : null,
+    result.state === "ready" && result.second && unplaced
+      ? t("dashboards.noPlace", { count: unplaced })
       : null,
   ].filter((note) => note !== null);
   return (
@@ -727,6 +1010,8 @@ export function ComponentView({
           <EmptyComponent />
         ) : result.state === "monitor" ? (
           <MonitorTable result={result} readyMade={readyMade} link={link} />
+        ) : result.state === "cohort" ? (
+          <CohortTable result={result} link={link} />
         ) : (
           <Drawing
             component={component}

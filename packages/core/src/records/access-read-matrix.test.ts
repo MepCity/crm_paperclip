@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
-import { ForbiddenError, NotFoundError } from "../errors";
+import { ForbiddenError, NotFoundError, RecordDeletedError } from "../errors";
 import { createFixtureRecordService } from "./fixture";
 
 /**
@@ -131,7 +131,51 @@ describe("read-path matrix (ADR 0017 §11.3)", () => {
     await forbidden(
       service.summarize("Leads", { viewId: "all-leads", filters: hidden, groupBy: "Company" }),
     );
+    const noRevenue = viewerFor(snapshotFor("standard", "other", ["Annual_Revenue"]));
+    await forbidden(
+      noRevenue.summarize("Leads", {
+        viewId: "all-leads",
+        groupBy: "Lead_Source",
+        sum: "Annual_Revenue",
+      }),
+    );
     await forbidden(service.findDuplicateGroups("Leads", ["Lead_Source"]));
     expect(s.standardIds.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the address of a deleted record", () => {
+  const read = (service: ReturnType<typeof viewerFor>, id: string) =>
+    service.get("Leads", id).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+  it("names the deletion only to who could see the record, and offers what they may do", async () => {
+    const s = await seed();
+    const [id = ""] = s.repIds;
+    await s.rep.delete("Leads", [id]);
+    // In their own bin.
+    expect(await read(s.rep, id)).toMatchObject({ name: "RecordDeletedError", restorable: true });
+    // Could see it, but only the deleter and an administrator have it in the bin.
+    expect(await read(s.manager, id)).toMatchObject({
+      name: "RecordDeletedError",
+      restorable: false,
+    });
+    // Never saw it: the very same answer as for an id that never existed.
+    const unseen = await read(s.standard, id);
+    expect(unseen).toBeInstanceOf(NotFoundError);
+    expect(unseen).not.toBeInstanceOf(RecordDeletedError);
+    expect(unseen).toEqual(await read(s.standard, "999999999999999999"));
+  });
+
+  it("is a plain not-found once the record is purged", async () => {
+    const s = await seed();
+    const [id = ""] = s.repIds;
+    await s.rep.delete("Leads", [id]);
+    const admin = createFixtureRecordService({ ...ctxFor("admin"), role: "admin" });
+    expect(await read(admin, id)).toMatchObject({ restorable: true });
+    await admin.recycleBin.empty();
+    expect(await read(admin, id)).not.toBeInstanceOf(RecordDeletedError);
   });
 });

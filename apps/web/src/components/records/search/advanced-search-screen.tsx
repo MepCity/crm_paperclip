@@ -65,6 +65,7 @@ function AdvancedSearchModuleCard({
   onPageChange,
   orgSlug,
 }: AdvancedSearchModuleCardProps) {
+  const adapter = useMetadataDisplayAdapter();
   const [isManageColumnsOpen, setIsManageColumnsOpen] = useState(false);
 
   const moduleData = useModule(module);
@@ -123,7 +124,7 @@ function AdvancedSearchModuleCard({
           isOpen={true}
           onClose={() => setIsManageColumnsOpen(false)}
           moduleLabel={moduleLabel}
-          allFields={allFields}
+          allFields={allFields.map((field) => adapter.adaptField(module, field))}
           selectedColumns={activeColumns}
           onSave={onColumnsChange}
         />

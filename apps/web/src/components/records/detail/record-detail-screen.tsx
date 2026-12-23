@@ -2,6 +2,7 @@
 
 import { NotFoundError } from "@crm/core/errors";
 import type {
+  FieldDefinition,
   ListQuery,
   ModuleApiName,
   ModuleMetadata,
@@ -11,6 +12,7 @@ import type {
 } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { DeleteNote } from "@/components/records/delete-note";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { DetailsCard } from "@/components/records/detail/details-card";
@@ -34,7 +36,7 @@ import {
   type SeriesInfo,
 } from "@/components/records/series/use-series";
 import { RecordTags } from "@/components/records/tags/record-tags";
-import { NotFoundMessage } from "@/components/shell/not-found-message";
+import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -62,7 +64,7 @@ import {
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { usePreference } from "@/lib/preferences";
+import { useCurrentUserId, usePreference } from "@/lib/preferences";
 import { coordinatesText } from "@/lib/records/composite-address";
 import { recordFormat } from "@/lib/records/record-format";
 import {
@@ -72,6 +74,7 @@ import {
   subscribeRecordListContext,
 } from "@/lib/records/record-list-context";
 import { recordNeighborsOnPage } from "@/lib/records/record-neighbors";
+import { recordLayoutState } from "@/lib/records/record-rules";
 import { openActivityCreate } from "@/modules/activity-add-new";
 import {
   RecordApprovalNotice,
@@ -118,6 +121,8 @@ export type RecordDetailSlotsContext = {
   record: RecordData;
   orgSlug: string;
   saveRecord: (input: RecordInput) => Promise<void>;
+  /** Whether the viewer may change this field of the record now. */
+  canChange: (field: FieldDefinition) => boolean;
 };
 
 export type RecordDetailSlots = {
@@ -149,10 +154,10 @@ function useModuleListContext(
   );
 }
 
-function RecordNotFound() {
+function RecordNotFound({ error }: { error: Error }) {
   return (
     <div className="p-6 text-md text-text">
-      <NotFoundMessage />
+      <RecordNotFoundMessage error={error} />
     </div>
   );
 }
@@ -242,6 +247,7 @@ export function RecordDetailScreen({
   );
 
   const ownerNames = useUserNames();
+  const currentUserId = useCurrentUserId() ?? "";
 
   const timelineUserOptions = useMemo(
     () =>
@@ -338,9 +344,6 @@ export function RecordDetailScreen({
   const isStandardDeleteMessage =
     !rules.deleteMessage ||
     rules.deleteMessage === `Are you sure you want to delete this ${definition.singularLabel}?`;
-  const deleteMessage = isStandardDeleteMessage
-    ? t("records.detail.deleteMessage", { module: singularLabel })
-    : rules.deleteMessage;
 
   const loading =
     moduleQuery.isLoading ||
@@ -352,7 +355,8 @@ export function RecordDetailScreen({
   if (loading) return <RecordLoadingShell definition={definition} />;
 
   if (recordQuery.isError) {
-    if (recordQuery.error instanceof NotFoundError) return <RecordNotFound />;
+    if (recordQuery.error instanceof NotFoundError)
+      return <RecordNotFound error={recordQuery.error} />;
     throw recordQuery.error;
   }
   if (moduleQuery.isError) throw moduleQuery.error;
@@ -394,15 +398,34 @@ export function RecordDetailScreen({
     format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(record, now, orgFormat);
-  const businessFields = rules.businessCard(adaptedModule ?? module, displayRecord);
+  const { hidden } = recordLayoutState(module, displayRecord.fields, {
+    userId: currentUserId,
+    timeZone: baseFormat.timeZone,
+  });
+  // Lines made of several fields, such as an address, leave out the hidden ones as well.
+  const shownRecord = hidden.size
+    ? {
+        ...displayRecord,
+        fields: {
+          ...displayRecord.fields,
+          ...Object.fromEntries([...hidden].map((name) => [name, null])),
+        },
+      }
+    : displayRecord;
+  const visible = (entry: { field: { apiName: string } }) => !hidden.has(entry.field.apiName);
+  const businessFields = rules.businessCard(adaptedModule ?? module, shownRecord).filter(visible);
   const detailSections = rules
-    .sections({ ...(adaptedModule ?? module), layout: module.layout }, displayRecord)
+    .sections({ ...(adaptedModule ?? module), layout: module.layout }, shownRecord)
+    .flatMap((section) => {
+      const shown = section.fields.filter(visible);
+      return section.fields.length && !shown.length ? [] : [{ ...section, fields: shown }];
+    })
     .map((section) => ({
       ...section,
       title: adapter.getLayoutSectionLabel(moduleApiName, section.title),
       fields: section.fields.map((entry) => ({
         ...entry,
-        value: coordinatesText(entry.field.apiName, displayRecord.fields, orgFormat) ?? entry.value,
+        value: coordinatesText(entry.field.apiName, shownRecord.fields, orgFormat) ?? entry.value,
       })),
     }));
 
@@ -414,13 +437,6 @@ export function RecordDetailScreen({
     await updateRecord.mutateAsync({ id: recordId, input });
     await recordQuery.refetch();
   }
-
-  const detailSlots = buildDetailSlots?.({
-    module,
-    record: displayRecord,
-    orgSlug,
-    saveRecord: persistRecord,
-  });
 
   async function openDeleteDialog() {
     setDeleteError(null);
@@ -462,6 +478,16 @@ export function RecordDetailScreen({
     (moduleFlags?.edit ?? true) &&
     recordAllows(recordAccess, "edit") &&
     (approval?.canEdit ?? true);
+  /** The bars above the cards save one field at once, so a refusal must be known beforehand. */
+  const canChange = (field: FieldDefinition) =>
+    canEdit && !field.readOnly && record.fields.Locked__s !== true;
+  const detailSlots = buildDetailSlots?.({
+    module,
+    record: displayRecord,
+    orgSlug,
+    saveRecord: persistRecord,
+    canChange,
+  });
   const canDelete =
     (moduleFlags?.delete ?? true) &&
     recordAllows(recordAccess, "delete") &&
@@ -540,7 +566,7 @@ export function RecordDetailScreen({
               field={statusField}
               value={displayStatus}
               onValueChange={setStatusOverride}
-              readOnly={!canEdit}
+              readOnly={!canChange(statusField)}
             />
           ) : null}
           <InlineEditProvider
@@ -737,7 +763,12 @@ export function RecordDetailScreen({
             if (!open && !deleteRecords.isPending) setDeleteOpen(false);
           }}
           title={deleteTitle}
-          message={deleteMessage}
+          message={
+            isStandardDeleteMessage
+              ? t("records.detail.deleteMessage", { name: title })
+              : rules.deleteMessage
+          }
+          details={<DeleteNote module={moduleApiName} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"

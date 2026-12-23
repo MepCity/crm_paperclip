@@ -256,6 +256,16 @@ export function LineItemEditor({
                       });
                     }}
                   />
+                  <textarea
+                    className="line-items__input line-items__description"
+                    rows={2}
+                    maxLength={2000}
+                    aria-label={rowLabel("recordUi.lineItems.description", index)}
+                    placeholder={t("recordUi.lineItems.description")}
+                    disabled={disabled}
+                    value={row.description}
+                    onChange={(event) => patch(index, { description: event.target.value })}
+                  />
                   {rowError(index, "Product_Name") && (
                     <p className="line-items__error" role="alert">
                       {rowError(index, "Product_Name")}

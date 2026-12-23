@@ -155,10 +155,30 @@ export function dashboardContract(
         { period: { from: "2026-02-01", to: "2026-01-01" } },
         { target: -1 },
       ];
+      const byMonth = { field: "Created_Time", direction: "asc", unit: "month" } as const;
+      const count = { function: "count" } as const;
+      const bySource = { field: "Lead_Source", direction: "asc" } as const;
+      refused.push(
+        { type: "cohort" },
+        { type: "cohort", grouping: byMonth, breakdown: byMonth },
+        { type: "cohort", breakdown: { ...bySource, field: "Missing" } },
+        { breakdown: byMonth },
+        { type: "quadrant" },
+        { type: "quadrant", second: { function: "sum", field: "Company" } },
+        { second: count },
+        { type: "anomaly", grouping: bySource },
+        { type: "anomaly", grouping: byMonth, dateField: "Modified_Time" },
+      );
       for (const patch of refused)
         expect(await port.validateComponents(owner, [{ ...chart, ...patch }])).toEqual(
           failure("validation"),
         );
+      const kinds: DashboardComponent[] = [
+        { ...chart, id: "k1", type: "cohort", grouping: byMonth, breakdown: bySource },
+        { ...chart, id: "k2", type: "quadrant", second: count },
+        { ...chart, id: "k3", type: "anomaly", grouping: byMonth, dateField: "Created_Time" },
+      ];
+      expect(unwrap(await port.validateComponents(owner, kinds))).toEqual(kinds);
       expect(await port.validateComponents(owner, [chart, chart])).toEqual(failure("validation"));
       const filtered = {
         ...chart,

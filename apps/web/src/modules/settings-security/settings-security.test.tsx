@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import type { AuditEntry, LoginEntry } from "@crm/core/audit-log/model";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AuditLogScreen } from "./audit-log-screen";
+import { LoginHistoryScreen } from "./login-history-screen";
+
+afterEach(cleanup);
+
+const users = [{ id: "u1", name: "Example User" }];
+const entry = (over: Partial<AuditEntry>): AuditEntry => ({
+  id: "e1",
+  occurredAt: "2026-12-01T09:00:00.000Z",
+  actorId: "u1",
+  actorName: "Example User",
+  area: null,
+  action: "updated",
+  module: "Leads",
+  targetId: "7",
+  targetName: "First Lead",
+  open: true,
+  ...over,
+});
+const setting = entry({
+  id: "e2",
+  area: "tags",
+  action: "created",
+  targetName: "VIP",
+  open: false,
+});
+
+async function choose(label: string, option: string) {
+  await userEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
+  await userEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+describe("AuditLogScreen", () => {
+  const show = (load = vi.fn(), modules: string[] = ["Leads"], next: string | null = null) => {
+    render(
+      <AuditLogScreen
+        orgSlug="acme"
+        first={{ entries: [entry({}), setting], next }}
+        users={users}
+        modules={modules}
+        load={load}
+      />,
+    );
+    return load;
+  };
+
+  it("names the setting or record of each change and links a record that still exists", () => {
+    show();
+    expect(screen.getByRole("link", { name: "First Lead" }).getAttribute("href")).toBe(
+      "/crm/acme/tab/Leads/7",
+    );
+    expect(screen.getByRole("cell", { name: "Tags (Leads)" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "VIP" })).toBeNull();
+  });
+
+  it("asks again with the chosen filters and shows the answer", async () => {
+    const load = show(vi.fn(async () => ({ entries: [setting], next: null })));
+    await choose("Entity", "Settings: Tags");
+    await waitFor(() =>
+      expect(load).toHaveBeenLastCalledWith(
+        expect.objectContaining({ entity: "setting:tags" }),
+        null,
+      ),
+    );
+    await waitFor(() => expect(screen.queryByText("First Lead")).toBeNull());
+  });
+
+  it("appends the next page and offers a retry when loading fails", async () => {
+    const load = show(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ entries: [entry({ id: "e3", targetName: "Older" })], next: "c2" })
+        .mockRejectedValueOnce(new Error("down")),
+      ["Leads"],
+      "c1",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("Older")).toBeTruthy();
+    expect(screen.getByText("First Lead")).toBeTruthy();
+    expect(load).toHaveBeenLastCalledWith({}, "c1");
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("could not be loaded");
+  });
+
+  it("tells a viewer without records why they are missing", () => {
+    show(vi.fn(), []);
+    expect(screen.getByText(/administrators only/)).toBeTruthy();
+  });
+});
+
+describe("LoginHistoryScreen", () => {
+  it("shows user, address, browser and result, and filters by result", async () => {
+    const login: LoginEntry = {
+      id: "l1",
+      occurredAt: "2026-12-01T09:00:00.000Z",
+      userId: "u1",
+      userName: "Example User",
+      outcome: "failed",
+      ipAddress: "203.0.113.7",
+      userAgent: "Mozilla/5.0 (Windows NT 10.0) Gecko/20100101 Firefox/133.0",
+    };
+    const load = vi.fn(async () => ({ entries: [], next: null }));
+    render(
+      <LoginHistoryScreen first={{ entries: [login], next: null }} users={users} load={load} />,
+    );
+    for (const name of ["203.0.113.7", "Firefox 133 on Windows", "Failed"])
+      expect(screen.getByRole("cell", { name })).toBeTruthy();
+    await choose("Result", "Successful");
+    await waitFor(() =>
+      expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: "success" }), null),
+    );
+    expect(await screen.findByText("No sign-ins found.")).toBeTruthy();
+  });
+});

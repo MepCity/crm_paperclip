@@ -133,8 +133,17 @@ export function moduleImportPath(orgSlug: string, moduleApiName: string): string
   return moduleTabPath(orgSlug, moduleApiName, "import");
 }
 
+/** Notes are imported onto the records of one module. */
+export function notesImportPath(orgSlug: string, moduleApiName: string): string {
+  return `${moduleImportPath(orgSlug, moduleApiName)}?content=notes`;
+}
+
 export function importHistoryPath(orgSlug: string): string {
   return `${orgBasePath(orgSlug)}/settings/import-history`;
+}
+
+export function recycleBinPath(orgSlug: string): string {
+  return `${orgBasePath(orgSlug)}/settings/recycle-bin`;
 }
 
 export function exportHistoryPath(orgSlug: string): string {

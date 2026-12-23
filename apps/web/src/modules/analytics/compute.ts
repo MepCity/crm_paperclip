@@ -1,5 +1,6 @@
 import {
   type DashboardComponent,
+  type DashboardMeasure,
   type DashboardPeriod,
   type DashboardQuery,
   type DayRange,
@@ -7,7 +8,6 @@ import {
   monthsOf,
 } from "@crm/core/dashboards";
 import type { ReportGroup, ReportInput } from "@crm/core/definitions";
-import { isReportNumber } from "@crm/core/definitions/report-fields";
 import {
   REPORT_JOIN_LINKS,
   relatedPath,
@@ -15,18 +15,15 @@ import {
   reportModules,
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
-import { zonedDay } from "@crm/core/format";
+import { addDays, zonedDay } from "@crm/core/format";
 import type { Criteria, RecordData } from "@crm/core/records";
-import { nextPeriodStart } from "@/modules/reports/engine";
-import type { ReportResult } from "@/modules/reports/port";
+import { amountOf, chartPoints } from "@/modules/reports/chart";
+import { periodStart } from "@/modules/reports/engine";
+import type { ChartPoint, ReportResult } from "@/modules/reports/port";
 import { executeReport, type ReportSource } from "@/modules/reports/record-port";
-import type {
-  ComponentResult,
-  DashboardPoint,
-  MeasureInfo,
-  MonitorLine,
-  RecordsRequest,
-} from "./port";
+import { HISTORY_PERIODS, periodsBefore } from "./anomaly";
+import { anomalyPoints, cohortTable } from "./comparisons";
+import type { ComponentResult, MeasureInfo, MonitorLine, RecordsRequest } from "./port";
 
 export interface ComputeOptions {
   now: Date;
@@ -54,8 +51,9 @@ const within = (field: string, range: DayRange | null): Criteria | null =>
 function reportOf(
   query: DashboardQuery & Related,
   range: DayRange | null,
-  grouping: ReportGroup | null,
+  grouping: readonly ReportGroup[],
   columns: readonly string[] = [],
+  second?: DashboardMeasure,
 ): ReportInput {
   return {
     name: "",
@@ -64,8 +62,10 @@ function reportOf(
     module: query.module,
     columns,
     criteria: allOf(query.criteria, within(query.dateField, range)),
-    grouping: grouping ? [grouping] : [],
-    aggregates: query.measure.function === "count" ? [] : [query.measure],
+    grouping,
+    aggregates: [query.measure, second].flatMap((measure) =>
+      !measure || measure.function === "count" ? [] : [measure],
+    ),
     sort: null,
     ...(query.related ? { related: query.related } : {}),
   };
@@ -73,9 +73,13 @@ function reportOf(
 
 function rangesOf(component: DashboardComponent, options: ComputeOptions) {
   const period = options.period ?? component.period;
-  return period
-    ? dashboardPeriodDays(period, zonedDay(options.now, options.timeZone))
-    : { current: null, previous: null };
+  if (!period) return { current: null, previous: null };
+  const ranges = dashboardPeriodDays(period, zonedDay(options.now, options.timeZone));
+  const unit = component.type === "anomaly" ? component.grouping?.unit : undefined;
+  // Half a month cannot be compared with whole ones: the first period is always a whole one.
+  return unit
+    ? { ...ranges, current: { ...ranges.current, from: periodStart(ranges.current.from, unit) } }
+    : ranges;
 }
 
 /** Components of one dashboard often read the same records: each set is read once. */
@@ -88,8 +92,9 @@ export function sharedSource(
     for (const query of item.type === "monitor" ? item.rows : [item]) {
       const known = fields.get(query.module) ?? new Set<string>();
       fields.set(query.module, known);
-      if (item.grouping) known.add(item.grouping.field);
-      if (query.measure.function !== "count") known.add(query.measure.field);
+      for (const group of [item.grouping, item.breakdown]) if (group) known.add(group.field);
+      for (const measure of [query.measure, item.second])
+        if (measure && measure.function !== "count") known.add(measure.field);
     }
   const reads = new Map<string, Promise<readonly RecordData[]>>();
   const modules = new Map<string, ReturnType<ReportSource["getModule"]>>();
@@ -122,55 +127,11 @@ export function sharedSource(
 
 const measureInfo = (query: DashboardQuery, result: ReportResult): MeasureInfo => ({
   function: query.measure.function,
-  field: result.aggregates[0]?.field ?? null,
+  field: query.measure.function === "count" ? null : (result.aggregates[0]?.field ?? null),
 });
-const amountOf = (
-  query: DashboardQuery,
-  count: number,
-  aggregates: readonly (number | null)[],
-): number | null => (query.measure.function === "count" ? count : (aggregates[0] ?? null));
 /** A dropped field or filter would turn the number into the answer to another question. */
 const isRestricted = (result: ReportResult) =>
   result.notes.includes("hiddenFields") || result.notes.includes("hiddenFilter");
-
-const MAX_FILLED = 400;
-/** Days, weeks or months without records belong on a time axis too. */
-function fillGaps(
-  points: readonly DashboardPoint[],
-  component: DashboardComponent,
-): readonly DashboardPoint[] {
-  const unit = component.grouping?.unit;
-  const { function: method } = component.measure;
-  const dated = points.filter((point) => point.key !== null);
-  if (!unit || component.order !== "group" || dated.length < 2) return points;
-  const known = new Map(dated.map((point) => [point.key as string, point]));
-  const keys = [...known.keys()].sort();
-  const last = keys.at(-1) as string;
-  const filled: DashboardPoint[] = [];
-  for (let key = keys[0] as string; key <= last; key = nextPeriodStart(key, unit)) {
-    if (filled.length >= MAX_FILLED) return points;
-    filled.push(
-      known.get(key) ?? {
-        key,
-        value: key,
-        count: 0,
-        amount: method === "count" || method === "sum" ? 0 : null,
-      },
-    );
-  }
-  if (component.grouping?.direction === "desc") filled.reverse();
-  return [...filled, ...points.filter((point) => point.key === null)];
-}
-
-function ordered(points: readonly DashboardPoint[], order: DashboardComponent["order"]) {
-  if (order === "group") return points;
-  // Groups without a value come last in either direction; ties keep the order of the groups.
-  return [...points].sort((a, b) => {
-    if (a.amount === null || b.amount === null)
-      return Number(a.amount === null) - Number(b.amount === null);
-    return order === "value_desc" ? b.amount - a.amount : a.amount - b.amount;
-  });
-}
 
 /** Takes over module and conditions of the chosen report; null when it is gone. */
 async function withReport(
@@ -206,9 +167,10 @@ export async function computeComponent(
     const run = (
       query: DashboardQuery & Related,
       range: DayRange | null,
-      grouping: ReportGroup | null,
+      grouping: readonly ReportGroup[] = [],
+      second?: DashboardMeasure,
     ) =>
-      executeReport(service, reportOf(query, range, grouping), {
+      executeReport(service, reportOf(query, range, grouping, [], second), {
         now: () => options.now,
         timeZone: options.timeZone,
         ownerNames: options.ownerNames,
@@ -228,7 +190,7 @@ export async function computeComponent(
       const results = await Promise.all(
         component.rows.map((row) =>
           options.canViewModule(row.module)
-            ? run(row, shown, { field: row.dateField, direction: "asc", unit: "month" })
+            ? run(row, shown, [{ field: row.dateField, direction: "asc", unit: "month" }])
             : null,
         ),
       );
@@ -250,7 +212,7 @@ export async function computeComponent(
           amounts: months.map((month) => {
             const group = byMonth.get(month);
             return group
-              ? amountOf(row, group.count, group.aggregates)
+              ? amountOf(row.measure, group.count, group.aggregates)
               : row.measure.function === "count" || row.measure.function === "sum"
                 ? 0
                 : null;
@@ -271,27 +233,79 @@ export async function computeComponent(
       };
     }
 
+    const { grouping, breakdown, second } = component;
+    if (component.type === "cohort" && grouping && breakdown) {
+      const [result, across] = await Promise.all([
+        run(component, current, [grouping, breakdown]),
+        run(component, current, [breakdown]),
+      ]);
+      if (isRestricted(result)) return unavailable("restricted");
+      if (result.notes.includes("tooManyRows")) return unavailable("failed");
+      const [rowGrouping, columnGrouping] = result.grouping;
+      if (!rowGrouping || !columnGrouping) return unavailable("restricted");
+      const measure = measureInfo(component, result);
+      return {
+        id,
+        state: "cohort",
+        module: component.module,
+        measure,
+        grouping: rowGrouping,
+        breakdown: columnGrouping,
+        ...cohortTable(result.groups, across.groups, {
+          measure: component.measure,
+          order: component.order,
+          limit: component.limit,
+          grouping,
+          breakdown,
+        }),
+        count: result.rowCount,
+        amount: amountOf(component.measure, result.rowCount, result.totals),
+        range: current,
+        currency: measure.field?.dataType === "currency" ? result.currency : null,
+        ownerNames: result.ownerNames,
+      };
+    }
     const [result, before] = await Promise.all([
-      run(component, current, component.grouping),
-      component.compare && previous ? run(component, previous, null) : null,
+      run(component, current, grouping ? [grouping] : [], second),
+      component.compare && previous ? run(component, previous) : null,
     ]);
     if (isRestricted(result)) return unavailable("restricted");
     if (result.notes.includes("tooManyRows")) return unavailable("failed");
-    const all = ordered(
-      fillGaps(
-        result.groups.map((group) => ({
-          key: group.key,
-          value: group.value,
-          count: group.count,
-          amount: amountOf(component, group.count, group.aggregates),
-        })),
-        component,
-      ),
-      component.order,
-    );
-    const points = component.limit ? all.slice(0, component.limit) : all;
-    const hidden = all.slice(points.length);
-    const adds = ["count", "sum"].includes(component.measure.function);
+    const anomaly = component.type === "anomaly" && grouping?.unit ? grouping.unit : null;
+    const history =
+      anomaly && current
+        ? await run(
+            component,
+            {
+              from: periodsBefore(current.from, anomaly, HISTORY_PERIODS),
+              to: addDays(current.from, -1),
+            },
+            [{ field: component.dateField, direction: "asc", unit: anomaly }],
+          )
+        : null;
+    const today = zonedDay(options.now, options.timeZone);
+    const { points, rest, bands } = anomaly
+      ? anomalyPoints(history?.groups ?? [], result.groups, {
+          measure: component.measure,
+          unit: anomaly,
+          start: current?.from ?? null,
+          end: current && current.to < today ? current.to : today,
+        })
+      : {
+          // A group without records has no place between two measures.
+          ...chartPoints(result.groups, second ? { ...component, grouping: null } : component),
+          bands: undefined,
+        };
+    const byKey = new Map(result.groups.map((group) => [group.key, group]));
+    const beside = (point: ChartPoint) => byKey.get(point.key)?.aggregates ?? [];
+    const own = component.measure.function === "count" ? 0 : 1;
+    const horizontal = second && {
+      measure: {
+        function: second.function,
+        field: second.function === "count" ? null : (result.aggregates[own]?.field ?? null),
+      },
+      amounts: points.map((point) => amountOf(second, point.count, beside(point).slice(own))),
+    };
     const measure = measureInfo(component, result);
     const names = new Set(points.map((point) => String(point.value)));
     return {
@@ -302,27 +316,24 @@ export async function computeComponent(
       grouping: result.grouping[0] ?? null,
       points,
       count: result.rowCount,
-      amount: amountOf(component, result.rowCount, result.totals),
-      rest: hidden.length
-        ? {
-            groups: hidden.length,
-            count: hidden.reduce((sum, point) => sum + point.count, 0),
-            amount: adds ? rounded(hidden.map((point) => point.amount ?? 0)) : null,
-          }
-        : null,
+      amount: amountOf(component.measure, result.rowCount, result.totals),
+      rest,
+      ...(horizontal ? { second: horizontal } : {}),
+      ...(bands ? { bands } : {}),
       previous:
         before && previous
           ? {
               range: previous,
               count: before.rowCount,
-              amount: amountOf(component, before.rowCount, before.totals),
+              amount: amountOf(component.measure, before.rowCount, before.totals),
             }
           : null,
       range: current,
-      currency:
-        measure.field && isReportNumber(measure.field) && measure.field.dataType === "currency"
-          ? result.currency
-          : null,
+      currency: [measure.field, horizontal?.measure.field].some(
+        (field) => field?.dataType === "currency",
+      )
+        ? result.currency
+        : null,
       ownerNames: Object.fromEntries(
         Object.entries(result.ownerNames).filter(([user]) => names.has(user)),
       ),
@@ -333,9 +344,6 @@ export async function computeComponent(
     return unavailable("failed");
   }
 }
-/** Sums of money stay free of binary noise such as 0.30000000000000004. */
-const rounded = (values: readonly number[]) =>
-  Number(values.reduce((sum, value) => sum + value, 0).toFixed(6));
 
 /** Columns people recognise a record by, in this order. */
 const NAME_FIELDS = [
@@ -384,11 +392,15 @@ export async function componentRecords(
   if (!query || !reportModules(query).every(options.canViewModule)) return null;
   const ranges = rangesOf(component, options);
   const range = request.previous ? ranges.previous : ranges.current;
-  const grouping: ReportGroup | null = monitor
-    ? { field: query.dateField, direction: "asc", unit: "month" }
-    : request.group === undefined
-      ? null
-      : component.grouping;
+  const { breakdown } = component;
+  const cell = breakdown && request.group !== undefined && request.breakdown !== undefined;
+  const grouping: readonly ReportGroup[] = monitor
+    ? [{ field: query.dateField, direction: "asc", unit: "month" }]
+    : request.group === undefined || !component.grouping
+      ? []
+      : cell
+        ? [component.grouping, breakdown]
+        : [component.grouping];
   const namesIn = async (module: string) =>
     new Set((await service.getModule(module)).fields.map((f) => f.apiName));
   const visible = await namesIn(query.module);
@@ -409,7 +421,10 @@ export async function componentRecords(
       [
         name,
         component.grouping?.field,
-        query.measure.function === "count" ? undefined : query.measure.field,
+        breakdown?.field,
+        ...[query.measure, component.second].map((measure) =>
+          !measure || measure.function === "count" ? undefined : measure.field,
+        ),
         query.dateField,
         "Owner",
       ]
@@ -426,10 +441,11 @@ export async function componentRecords(
     ...(options.userId ? { userId: options.userId } : {}),
   });
   if (isRestricted(result)) return null;
+  const row = result.groups.find((node) => node.key === request.group);
   const group =
     request.group === undefined
       ? { start: 0, count: result.rowCount, aggregates: result.totals }
-      : (result.groups.find((node) => node.key === request.group) ?? {
+      : ((cell ? row?.groups.find((node) => node.key === request.breakdown) : row) ?? {
           start: 0,
           count: 0,
           aggregates: [],

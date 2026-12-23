@@ -78,7 +78,7 @@ export const productsListPageConfig: ModuleListScreenConfig = {
       { id: "tags", label: english.records.actions.manageTags },
       { id: "drafts", label: english.records.chrome.drafts },
       { id: "export", label: english.records.transfer.exportItem.Products },
-      { id: "sheet", label: english.records.chrome.sheetView, laterModule: "P3" },
+      { id: "sheet", label: english.records.chrome.sheetView },
       {
         id: "print",
         label: english.records.chrome.printView,

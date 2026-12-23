@@ -116,4 +116,27 @@ describe("lookupRelationHistory", () => {
     );
     expect(events).toEqual([]);
   });
+
+  it("adds what a conversion creates, and nothing for a record it reuses", () => {
+    const converted = (id: string, kind: "record_created" | "fields_updated") => ({
+      ...direct(id, kind),
+      mechanism: "convert",
+    });
+    const events = lookupRelationHistory(
+      new Map([
+        ["Accounts", accounts],
+        ["Contacts", store(contact("c-2", null))],
+      ]),
+      new Map([
+        ["Accounts", accounts],
+        ["Contacts", store(contact("c-1", "a-1"), contact("c-2", "a-1"))],
+      ]),
+      [converted("c-1", "record_created"), converted("c-2", "fields_updated")],
+      bundles,
+      commit,
+      "op-4",
+      0,
+    );
+    expect(summary(events)).toEqual(["related_record_added Accounts/a-1 c-1"]);
+  });
 });

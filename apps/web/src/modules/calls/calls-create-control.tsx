@@ -72,8 +72,13 @@ export function CallsCreateControl(props: {
               }
             >
               {(item) => (
-                <MenuItem id={item.id} isDisabled={item.isDisabled} laterModule={item.laterModule}>
-                  {item.label}
+                <MenuItem
+                  id={item.id}
+                  isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
+                  laterModule={item.laterModule}
+                  textValue={item.label}
+                >
+                  <span title={item.unavailableReason}>{item.label}</span>
                 </MenuItem>
               )}
             </Menu>

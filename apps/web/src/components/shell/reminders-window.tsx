@@ -3,6 +3,7 @@
 import { formatDate, formatDateTime, zonedDay } from "@crm/core/format";
 import type { NotificationItem, NotificationPage } from "@crm/core/notifications";
 import { useCallback, useEffect, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -16,8 +17,9 @@ const POLL_MS = 30_000;
 
 /**
  * The reminders window (DAVRANISLAR §2): due activity reminders in the bottom-right corner,
- * newest first and grouped by day. It reads the stored notifications; dismissing one marks only
- * that one read, so it stays away after a reload while the others come back. Minimising keeps
+ * newest first and grouped by day. It reads the stored notifications; dismissing marks only the
+ * chosen ones read, so they stay away after a reload while the others come back. Several rows can
+ * be ticked and dismissed together, and the list narrowed to one module. Minimising keeps
  * the window. `openRequest` changes when the footer Reminders button asks for it.
  */
 export function RemindersWindow({
@@ -34,6 +36,9 @@ export function RemindersWindow({
   const [minimised, setMinimised] = useState(false);
   const [asked, setAsked] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [moduleFilter, setModuleFilter] = useState("");
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -59,22 +64,41 @@ export function RemindersWindow({
     void load();
   }, [openRequest, load]);
 
-  async function dismiss(item: NotificationItem) {
+  async function dismiss(targets: readonly NotificationItem[]) {
     setFailed(false);
-    try {
-      await apiFetch(orgSlug, `/crm/v2.2/notifications/${item.id}/actions/read`, {
-        method: "POST",
-      });
-      setItems((current) => current.filter((entry) => entry.id !== item.id));
-    } catch {
-      setFailed(true);
-    }
+    setBusy(true);
+    const done = new Set<string>();
+    await Promise.all(
+      targets.map(async (item) => {
+        try {
+          await apiFetch(orgSlug, `/crm/v2.2/notifications/${item.id}/actions/read`, {
+            method: "POST",
+          });
+          done.add(item.id);
+        } catch {
+          setFailed(true);
+        }
+      }),
+    );
+    setItems((current) => current.filter((entry) => !done.has(entry.id)));
+    setBusy(false);
+    // More may be due than the window holds at once.
+    if (targets.length > 1) void load();
   }
 
   if (items.length === 0 && !asked) return null;
 
+  const moduleOf = (item: NotificationItem) =>
+    typeof item.subject.recordModule === "string" ? item.subject.recordModule : "";
+  const modules = [...new Set(items.map(moduleOf).filter(Boolean))];
+  // A module whose last reminder went stops narrowing the list.
+  const filter = modules.includes(moduleFilter) ? moduleFilter : "";
+  const shown = filter ? items.filter((item) => moduleOf(item) === filter) : items;
+  // Only what is on screen is acted on: a ticked row the filter hides stays.
+  const chosen = shown.filter((item) => picked.has(item.id));
+
   const groups: { day: string; items: NotificationItem[] }[] = [];
-  for (const item of items) {
+  for (const item of shown) {
     const day = zonedDay(new Date(item.createdAt), format.timeZone);
     const group = groups.at(-1);
     if (group?.day === day) group.items.push(item);
@@ -131,63 +155,109 @@ export function RemindersWindow({
           ) : null}
           {items.length === 0 ? (
             <p className="px-3 py-4 text-md text-text-muted">{t("shell.remindersWindow.empty")}</p>
-          ) : (
-            groups.map((group) => (
-              <div key={group.day}>
-                <h3 className="bg-surface-secondary px-3 py-1 text-sm font-semibold text-text-muted">
-                  {formatDate(group.day, format)}
-                </h3>
-                <ul>
-                  {group.items.map((item) => {
-                    const { recordModule, recordId, title, startsAt } = item.subject;
-                    const module = typeof recordModule === "string" ? recordModule : "";
-                    const name =
-                      typeof title === "string" && title
-                        ? title
-                        : t("feeds.bellReminderNoTitle", { actor: "", title: "" });
-                    return (
-                      <li
-                        key={item.id}
-                        className="group flex items-start gap-2 border-t border-border px-3 py-2"
+          ) : null}
+          {items.length > 0 ? (
+            <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-surface px-3 py-1">
+              <Checkbox
+                label={t("shell.remindersWindow.selectAll")}
+                hideLabel
+                isSelected={shown.length > 0 && chosen.length === shown.length}
+                isIndeterminate={chosen.length > 0 && chosen.length < shown.length}
+                onChange={(all) => setPicked(new Set(all ? shown.map((item) => item.id) : []))}
+              />
+              <select
+                className="rounded border border-border bg-surface px-1 py-1 text-sm"
+                aria-label={t("shell.remindersWindow.moduleFilter")}
+                value={filter}
+                onChange={(event) => setModuleFilter(event.target.value)}
+              >
+                <option value="">{t("shell.remindersWindow.allModules")}</option>
+                {modules.map((module) => (
+                  <option key={module} value={module}>
+                    {adapter.getModulePlural(module)}
+                  </option>
+                ))}
+              </select>
+              {chosen.length > 0 ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="ml-auto cursor-pointer rounded px-2 py-1 text-sm font-semibold text-primary hover:bg-surface-hover disabled:opacity-50"
+                  onClick={() => void dismiss(chosen)}
+                >
+                  {t("shell.remindersWindow.dismissSelected", { count: chosen.length })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {groups.map((group) => (
+            <div key={group.day}>
+              <h3 className="bg-surface-secondary px-3 py-1 text-sm font-semibold text-text-muted">
+                {formatDate(group.day, format)}
+              </h3>
+              <ul>
+                {group.items.map((item) => {
+                  const { recordModule, recordId, title, startsAt } = item.subject;
+                  const module = typeof recordModule === "string" ? recordModule : "";
+                  const name =
+                    typeof title === "string" && title
+                      ? title
+                      : t("feeds.bellReminderNoTitle", { actor: "", title: "" });
+                  return (
+                    <li
+                      key={item.id}
+                      className="group flex items-start gap-2 border-t border-border px-3 py-2"
+                    >
+                      <Checkbox
+                        label={t("shell.remindersWindow.selectNamed", { title: name })}
+                        hideLabel
+                        isSelected={picked.has(item.id)}
+                        onChange={(on) =>
+                          setPicked((current) => {
+                            const next = new Set(current);
+                            if (on) next.add(item.id);
+                            else next.delete(item.id);
+                            return next;
+                          })
+                        }
+                      />
+                      <div className="min-w-0 flex-1">
+                        {module && typeof recordId === "string" ? (
+                          <Link
+                            href={moduleRecordPath(orgSlug, module, recordId)}
+                            variant="body"
+                            className="block truncate font-semibold text-primary hover:underline"
+                          >
+                            {name}
+                          </Link>
+                        ) : (
+                          <span className="block truncate font-semibold">{name}</span>
+                        )}
+                        <span className="block text-sm text-text-muted">
+                          {module ? adapter.getModuleSingular(module) : null}
+                          {typeof startsAt === "string"
+                            ? ` · ${
+                                /^\d{4}-\d{2}-\d{2}$/.test(startsAt)
+                                  ? formatDate(startsAt, format)
+                                  : formatDateTime(startsAt, format)
+                              }`
+                            : null}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="shrink-0 cursor-pointer rounded px-2 py-1 text-sm text-primary opacity-0 hover:bg-surface-hover focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
+                        aria-label={t("shell.remindersWindow.dismissNamed", { title: name })}
+                        onClick={() => void dismiss([item])}
                       >
-                        <div className="min-w-0 flex-1">
-                          {module && typeof recordId === "string" ? (
-                            <Link
-                              href={moduleRecordPath(orgSlug, module, recordId)}
-                              variant="body"
-                              className="block truncate font-semibold text-primary hover:underline"
-                            >
-                              {name}
-                            </Link>
-                          ) : (
-                            <span className="block truncate font-semibold">{name}</span>
-                          )}
-                          <span className="block text-sm text-text-muted">
-                            {module ? adapter.getModuleSingular(module) : null}
-                            {typeof startsAt === "string"
-                              ? ` · ${
-                                  /^\d{4}-\d{2}-\d{2}$/.test(startsAt)
-                                    ? formatDate(startsAt, format)
-                                    : formatDateTime(startsAt, format)
-                                }`
-                              : null}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="shrink-0 cursor-pointer rounded px-2 py-1 text-sm text-primary opacity-0 hover:bg-surface-hover focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
-                          aria-label={t("shell.remindersWindow.dismissNamed", { title: name })}
-                          onClick={() => void dismiss(item)}
-                        >
-                          {t("shell.remindersWindow.dismiss")}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
-          )}
+                        {t("shell.remindersWindow.dismiss")}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
     </section>

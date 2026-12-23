@@ -1,12 +1,16 @@
 "use client";
 
+import type { ReportChart } from "@crm/core/definitions";
 import { formatNumber } from "@crm/core/format";
+import type { Criteria } from "@crm/core/records";
 import { useEffect, useState } from "react";
+import { Header } from "react-aria-components";
+import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuSection, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import { useFormat } from "@/lib/format-context";
@@ -20,6 +24,9 @@ import {
   SHOWN_EXPORT_ROWS,
 } from "./present";
 import { type ReportItemActions, reportErrorKey } from "./report-actions";
+import { ReportChartCard, ReportChartDialog } from "./report-chart";
+import { useReportFields } from "./report-fields";
+import { ReportFilter } from "./report-filter";
 import { reportPath, reportTitle } from "./report-paths";
 import { ReportScheduleDialog } from "./report-schedule-dialog";
 import { ReportTable, useReportPresenter } from "./report-table";
@@ -58,8 +65,12 @@ export function ReportResultScreen({
       : null;
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [charting, setCharting] = useState<"form" | "remove" | null>(null);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  /** The conditions added on this page; refresh and export keep them. */
+  const [filter, setFilter] = useState<Criteria | null>(null);
   const presenter = useReportPresenter(result);
+  const fields = useReportFields(item.id, initialResult, actions.fields);
   const name = reportTitle(item, t);
   const edit = `${reportPath(orgSlug, item.id)}/edit`;
 
@@ -68,35 +79,55 @@ export function ReportResultScreen({
     actions.viewed(item.id).catch(() => undefined);
   }, [actions, item.id]);
 
-  /** Runs one action at a time and shows why it failed. */
+  /** Runs one action at a time and shows why it failed. True when it worked. */
   async function perform<T>(
     work: () => Promise<{ ok: true; value: T } | { ok: false; error: { code: string } }>,
     done: (value: T) => void,
-  ) {
-    if (busy) return;
+  ): Promise<boolean> {
+    if (busy) return false;
     setBusy(true);
     setMessage(null);
     try {
       const outcome = await work();
       if (outcome.ok) done(outcome.value);
       else setMessage({ error: true, text: t(reportErrorKey(outcome.error.code)) });
+      return outcome.ok;
     } catch {
       setMessage({ error: true, text: t("reports.actionError") });
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  const refresh = () =>
+  const show = (next: Criteria | null) =>
     perform(
-      () => actions.refresh(item.id),
+      () => actions.refresh(item.id, next),
       (value) => {
+        setFilter(next);
         setResult(value);
         setNow(Date.now());
       },
     );
+  const openChart = () => {
+    setMessage(null);
+    fields.load();
+    setCharting("form");
+  };
+  /** Stores the chart, then reads the report again: the server draws it. */
+  const saveChart = (chart: ReportChart | null) =>
+    perform(
+      async () => {
+        const saved = await actions.saveChart(item.id, chart);
+        return saved.ok ? actions.refresh(item.id, filter) : saved;
+      },
+      (value) => {
+        setResult(value);
+        setNow(Date.now());
+      },
+    ).then((done) => done && setCharting(null));
   const save = (fileFormat: ExportFormat, layout: ExportLayout) =>
     perform(
-      () => actions.export(item.id),
+      () => actions.export(item.id, filter),
       (value) => {
         if (layout === "shown" && value.rowCount > SHOWN_EXPORT_ROWS) {
           const count = formatNumber(SHOWN_EXPORT_ROWS, format);
@@ -152,56 +183,69 @@ export function ReportResultScreen({
             variant="icon"
             aria-label={t("modules.reports.refreshReport")}
             isDisabled={busy}
-            onPress={() => void refresh()}
+            onPress={() => void show(filter)}
           >
             <Icons.refresh className="size-4" aria-hidden />
           </Button>
           <span className="text-text-muted">{relativeUpdate(result.updatedAt, now, t)}</span>
-          {canExport && (
+          {item.canManage && (
+            <Link
+              href={edit}
+              className="inline-flex items-center rounded-md border border-border bg-surface px-4 py-2 font-semibold text-text shadow-sm"
+            >
+              {t("reports.edit")}
+            </Link>
+          )}
+          {(canExport || item.canClone || item.canManage) && (
             <MenuTrigger>
               <Button variant="secondary" isDisabled={busy}>
-                {t("reports.export")} <Icons.chevronDown className="size-4" aria-hidden />
+                {t("reports.more")} <Icons.chevronDown className="size-4" aria-hidden />
               </Button>
-              <Menu>
-                {exports.map(([fileFormat, layout, label]) => (
-                  <MenuItem key={label} onAction={() => void save(fileFormat, layout)}>
-                    {t(label)}
+              <Menu tall width="create" aria-label={t("reports.more")}>
+                {item.canClone && (
+                  <MenuItem
+                    onAction={() =>
+                      void perform(
+                        () => actions.clone(item.id, t("reports.cloneName", { name })),
+                        (copy) => window.location.assign(reportPath(orgSlug, copy.id)),
+                      )
+                    }
+                  >
+                    {t("reports.clone")}
                   </MenuItem>
-                ))}
+                )}
+                {canExport && (
+                  <MenuSection aria-label={t("reports.export")}>
+                    <Header className="px-3 pt-2 text-sm text-text-muted">
+                      {t("reports.export")}
+                    </Header>
+                    {exports.map(([fileFormat, layout, label]) => (
+                      <MenuItem key={label} onAction={() => void save(fileFormat, layout)}>
+                        {t(label)}
+                      </MenuItem>
+                    ))}
+                  </MenuSection>
+                )}
+                {canExport && (
+                  <MenuItem
+                    // No provider sends mail yet, so this says so instead of taking an address.
+                    onAction={() => setMessage({ error: false, text: t("reports.emailNoMail") })}
+                  >
+                    {t("reports.sendEmail")}
+                  </MenuItem>
+                )}
+                {scheduleActions && (
+                  <MenuItem onAction={() => setScheduleOpen(true)}>
+                    {t("reports.schedule")}
+                  </MenuItem>
+                )}
+                {item.canManage && (
+                  <MenuItem variant="danger" onAction={() => setDeleting(true)}>
+                    {t("reports.delete")}
+                  </MenuItem>
+                )}
               </Menu>
             </MenuTrigger>
-          )}
-          {item.canClone && (
-            <Button
-              variant="secondary"
-              isDisabled={busy}
-              onPress={() =>
-                void perform(
-                  () => actions.clone(item.id, t("reports.cloneName", { name })),
-                  (copy) => window.location.assign(reportPath(orgSlug, copy.id)),
-                )
-              }
-            >
-              {t("reports.clone")}
-            </Button>
-          )}
-          {scheduleActions && (
-            <Button variant="secondary" isDisabled={busy} onPress={() => setScheduleOpen(true)}>
-              {t("reports.schedule")}
-            </Button>
-          )}
-          {item.canManage && (
-            <>
-              <Button variant="secondary" isDisabled={busy} onPress={() => setDeleting(true)}>
-                {t("reports.delete")}
-              </Button>
-              <Link
-                href={edit}
-                className="inline-flex h-8 items-center rounded border border-border bg-surface px-3 text-text"
-              >
-                {t("reports.edit")}
-              </Link>
-            </>
           )}
         </div>
       </header>
@@ -213,24 +257,81 @@ export function ReportResultScreen({
           {message.text}
         </p>
       )}
-      <div className="flex items-center justify-between gap-3 px-3 py-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-3 py-3">
+        <ReportFilter
+          module={result.module}
+          fields={fields}
+          busy={busy}
+          applied={filter !== null}
+          onApply={show}
+        />
         <p>
           {t(result.relations.length ? "reports.rows" : "reports.records", {
             count: formatNumber(result.rowCount, format),
           })}
         </p>
+        {result.aggregates.map((aggregate, index) => (
+          <p key={`${aggregate.function} ${aggregate.field.apiName}`}>
+            {t("reports.totalOf", {
+              name: presenter.aggregateLabel(aggregate),
+              value:
+                presenter.aggregateValue(aggregate, result.totals[index] ?? null) ||
+                EMPTY_FIELD_DISPLAY,
+            })}
+          </p>
+        ))}
+        {item.canChart && !result.chart && (
+          <Button variant="secondary" isDisabled={busy} onPress={openChart}>
+            <Icons.barChart className="size-4" aria-hidden /> {t("reports.chart.create")}
+          </Button>
+        )}
         {result.groups.length > 0 && (
           <button
             type="button"
             aria-pressed={details}
             onClick={() => setDetails((shown) => !shown)}
-            className="cursor-pointer px-1 text-text underline decoration-dashed underline-offset-4"
+            className="ml-auto cursor-pointer px-1 text-text underline decoration-dashed underline-offset-4"
           >
             {t(details ? "reports.hideDetails" : "reports.showDetails")}
           </button>
         )}
       </div>
+      {result.chart && (
+        <ReportChartCard
+          result={result}
+          canEdit={item.canChart}
+          busy={busy}
+          onEdit={openChart}
+          onRemove={() => {
+            setMessage(null);
+            setCharting("remove");
+          }}
+        />
+      )}
       <ReportTable result={result} details={details} />
+      {charting === "form" && (
+        <ReportChartDialog
+          result={result}
+          fields={fields}
+          busy={busy}
+          error={message?.error ? message.text : null}
+          preview={(chart) => actions.previewChart(item.id, chart, filter)}
+          onSave={(chart) => void saveChart(chart)}
+          onCancel={() => setCharting(null)}
+        />
+      )}
+      <ConfirmDialog
+        isOpen={charting === "remove"}
+        onOpenChange={(open) => !open && setCharting(null)}
+        title={t("reports.chart.remove")}
+        message={t("reports.chart.removeText")}
+        confirmLabel={t("reports.chart.remove")}
+        cancelLabel={t("common.actions.cancel")}
+        tone="danger"
+        busy={busy}
+        errorMessage={message?.error ? message.text : null}
+        onConfirm={() => void saveChart(null)}
+      />
       {scheduleActions ? (
         <ReportScheduleDialog
           reportId={item.id}

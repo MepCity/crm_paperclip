@@ -13,10 +13,13 @@ import { ConvertedLeadNotice } from "./converted-lead-notice";
 export function ConvertedLeadGate({
   orgSlug,
   leadId,
+  stay = false,
   children,
 }: {
   orgSlug: string;
   leadId: string;
+  /** Names the contact instead of opening it, where the lead is only a part of the page. */
+  stay?: boolean;
   children: ReactNode;
 }) {
   const lead = useRecord("Leads", leadId);
@@ -26,7 +29,7 @@ export function ConvertedLeadGate({
   const contactId =
     target && typeof target === "object" && "id" in target ? String(target.id) : null;
   const notice = <ConvertedLeadNotice orgSlug={orgSlug} lead={converted} />;
-  return contactId ? (
+  return contactId && !stay ? (
     <ToContact orgSlug={orgSlug} contactId={contactId} fallback={notice} />
   ) : (
     notice

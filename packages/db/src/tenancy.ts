@@ -10,6 +10,7 @@ export type TableContract = {
 export const definitionTableContracts: readonly TableContract[] = [
   { name: "report_definitions", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "report_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "report_charts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "dashboards", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "dashboard_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "assignment_shells", privileges: ["SELECT", "INSERT"] },
@@ -150,6 +151,12 @@ export const reportScheduleTableContracts: readonly TableContract[] = [
   { name: "report_schedule_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Changes of settings and sign-ins; append-only for the application. */
+export const securityTableContracts: readonly TableContract[] = [
+  { name: "audit_log", privileges: ["SELECT", "INSERT"] },
+  { name: "login_history", privileges: ["SELECT", "INSERT"] },
+];
+
 /** Durable job queue (ADR 0010); claims cross organizations only through its three functions. */
 export const jobTableContracts: readonly TableContract[] = [
   { name: "jobs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -161,8 +168,9 @@ export const activityAutomationTableContracts: readonly TableContract[] = [
   { name: "activity_occurrences", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
-/** Calendar invitations and per-user calendar preferences (migrations 0035 and 0036). */
+/** Calendar invitations, preferences and unavailability (migrations 0035, 0036 and 0067). */
 export const calendarTableContracts: readonly TableContract[] = [
+  { name: "calendar_unavailability", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "calendar_invitation_states", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "calendar_incoming_invitations", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "calendar_processed_messages", privileges: ["SELECT", "INSERT"] },
@@ -245,6 +253,7 @@ export async function assertRuntimeCatalog(
     ...recentItemTableContracts,
     ...workQueueTableContracts,
     ...reportScheduleTableContracts,
+    ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
     ...documentTableContracts,

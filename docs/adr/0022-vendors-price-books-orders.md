@@ -43,8 +43,10 @@ marked *assumption* below was not seen.
      price it had. Typing a price removes the book from the line.
 5. **Taxes.** Names and rates belong to the organisation and are edited in Settings > Taxes with
    the permission for currencies. A name is the key and cannot be changed; a tax used by a product
-   cannot be removed. New organisations start with Sales Tax and Vat at 0 %, as in the reference;
-   organisations without a stored list keep the rates they had (0 % and 20 %).
+   cannot be removed. Sales Tax and Vat are 0 % until the organisation saves its own list, as in
+   the reference. A list is stored only by saving it, so an organisation without one never edited
+   its rates; before 2026-12-23 such an organisation had Vat at 20 %. Its stored documents keep
+   their amounts.
    - Rows store their rates in `Line_Tax`, documents in the internal field `Header_Tax_Rates`. An
      edit or a conversion keeps them, a new document or a clone takes today's.
    - An order that names a quote, and an invoice that names an order, may repeat the taxes of that

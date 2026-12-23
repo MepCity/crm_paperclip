@@ -3,6 +3,7 @@
 import {
   type BusinessHours,
   deleteHoliday,
+  getWorkCalendar,
   type Holiday,
   type OrgContext,
   saveBusinessHours,
@@ -14,6 +15,7 @@ import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { getAutomation } from "@/lib/automation";
 import { requireOrgContext } from "@/lib/session";
+import { noteSettings } from "@/server/audit-log/record";
 
 const ACCESS = { admin: "userManagement" } as const;
 
@@ -43,6 +45,7 @@ export async function saveBusinessHoursAction(
   return change(orgSlug, org, async () => {
     await requireActionPermission(org, ACCESS);
     await saveBusinessHours(org, hours);
+    await noteSettings(org, { area: "business_hours", action: "updated" });
   });
 }
 
@@ -54,6 +57,11 @@ export async function saveHolidayAction(
   return change(orgSlug, org, async () => {
     await requireActionPermission(org, ACCESS);
     await saveHoliday(org, holiday);
+    await noteSettings(org, {
+      area: "holidays",
+      action: holiday.id ? "updated" : "created",
+      targetName: holiday.name,
+    });
   });
 }
 
@@ -61,6 +69,12 @@ export async function deleteHolidayAction(orgSlug: string, id: string): Promise<
   const org = await requireOrgContext(orgSlug);
   return change(orgSlug, org, async () => {
     await requireActionPermission(org, ACCESS);
+    const { holidays } = await getWorkCalendar(org.orgId);
     await deleteHoliday(org, id);
+    await noteSettings(org, {
+      area: "holidays",
+      action: "deleted",
+      targetName: holidays.find((day) => day.id === id)?.name,
+    });
   });
 }

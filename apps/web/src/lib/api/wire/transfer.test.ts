@@ -126,6 +126,12 @@ describe("csvDownload", () => {
     expect(await rawText(res)).toBe("﻿x");
   });
 
+  it("passes a stream on after the BOM", async () => {
+    const body = new Response("ç,y").body as ReadableStream<Uint8Array>;
+    const res = csvDownload({ fileName: "a.csv", body });
+    expect(await rawText(res)).toBe("\uFEFFç,y");
+  });
+
   it("sanitises file names and falls back when empty", () => {
     const bad = csvDownload({ fileName: 'a"b/c\\d;e\u0001f.csv', body: "" });
     expect(bad.headers.get("Content-Disposition")).toContain('filename="a_b_c_d_e_f.csv"');

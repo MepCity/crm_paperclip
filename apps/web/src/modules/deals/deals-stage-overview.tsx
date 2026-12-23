@@ -43,6 +43,8 @@ export interface DealsStageOverviewProps {
   record: RecordData;
   saveRecord: (input: RecordInput) => Promise<void>;
   isSaving?: boolean;
+  /** The viewer may not change the stage (record access, field access, a lock or an approval). */
+  readOnly?: boolean;
 }
 
 export function DealsStageOverview({
@@ -50,6 +52,7 @@ export function DealsStageOverview({
   record,
   saveRecord,
   isSaving = false,
+  readOnly = false,
 }: DealsStageOverviewProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
@@ -115,7 +118,7 @@ export function DealsStageOverview({
         closingDate={closingDate}
         labels={stageBarLabels(t)}
         onSelectStage={(value) => void applyStage(value)}
-        isDisabled={isSaving}
+        isDisabled={isSaving || readOnly}
       />
       {errorMessage ? (
         <p className="text-sm text-danger px-1" role="alert">

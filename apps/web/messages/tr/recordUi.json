@@ -86,6 +86,7 @@
     "print": "Yazdır"
   },
   "lineItems": {
+    "description": "Açıklama",
     "taxesFailed": "Vergiler yüklenemedi; bu yüzden toplamlar gösterilmiyor.",
     "serialNumber": "Sıra Numarası",
     "totals": "Toplamlar",
@@ -243,12 +244,11 @@
   },
   "viewTypes": {
     "list": "Liste görünümü",
-    "split": "Bölünmüş görünüm",
-    "grid": "Izgara görünümü",
+    "kanban": "Kanban görünümü",
+    "sheet": "Çalışma sayfası görünümü",
     "chart": "Grafik görünümü",
-    "connected": "Bağlantılı görünüm",
-    "cards": "Kart görünümü",
-    "board": "Pano görünümü",
+    "timeline": "Zaman çizelgesi görünümü",
+    "split": "Bölünmüş görünüm",
     "more": "Diğer görünümler"
   },
   "list": {
@@ -366,6 +366,22 @@
     "addFailed": "Kampanya üyeleri eklenemedi."
   },
   "history": {
+    "approval": {
+      "submitted": "Onaya gönderildi: {process}",
+      "approved": "Onaylandı: {process}",
+      "rejected": "Reddedildi: {process}",
+      "delegated": "Onay devredildi ({target}): {process}",
+      "recalled": "Onay isteği geri çekildi: {process}",
+      "auto_approved": "Otomatik onaylandı: {process}"
+    },
+    "review": {
+      "submitted": "İncelemeye gönderildi: {process}",
+      "approved": "İnceleme onaylandı: {process}",
+      "rejected": "İnceleme reddedildi: {process}",
+      "delegated": "İnceleme devredildi ({target}): {process}",
+      "recalled": "İnceleme isteği geri çekildi: {process}",
+      "auto_approved": "İnceleme otomatik onaylandı: {process}"
+    },
     "changed": "{field}, {old} değerinden {new} değerine değiştirildi",
     "created": "{label} oluşturuldu",
     "createdFromWebform": "{label} web formundan oluşturuldu: {webform}",

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MandatoryFieldsGate } from "@/components/records/form/mandatory-fields-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
 
 export default async function CrmTabLayout({
@@ -11,7 +12,7 @@ export default async function CrmTabLayout({
   const { orgSlug } = await params;
   return (
     <ApiProvider key={orgSlug} orgSlug={orgSlug}>
-      {children}
+      <MandatoryFieldsGate>{children}</MandatoryFieldsGate>
     </ApiProvider>
   );
 }

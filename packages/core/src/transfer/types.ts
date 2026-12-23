@@ -3,7 +3,8 @@ import type {
   FieldDefinition,
   PicklistOption,
   RecordInput,
-  RecordServiceFactory,
+  RecordService,
+  RecordViewReader,
 } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 
@@ -27,7 +28,10 @@ export const IMPORT_MODULES = [
   "Price_Books",
 ] as const;
 export const TRANSFER_MODULES = IMPORT_MODULES;
-export type TransferModule = (typeof TRANSFER_MODULES)[number];
+/** Notes have no list page: they are imported from the menu of their parent's list, never exported. */
+export type TransferModule = (typeof TRANSFER_MODULES)[number] | "Notes";
+export const canImport = (module: string): module is TransferModule =>
+  module === "Notes" || (IMPORT_MODULES as readonly string[]).includes(module);
 export type ImportMode = "add" | "update" | "both";
 export type Charset = "UTF-8" | "ISO-8859-1" | "ISO-8859-9" | "WINDOWS-1254";
 export type CsvDelimiter = "," | ";" | "\t";
@@ -76,6 +80,8 @@ export interface ImportRowResult {
   outcome: RowOutcome;
   code?: string;
   field?: string;
+  /** What a validation rule of the organization says about the row, as typed. */
+  message?: string;
   recordId?: string;
 }
 export interface Actor {
@@ -134,7 +140,10 @@ export interface TransferService {
   undoImport(ctx: OrgContext, id: string): Promise<ImportJob>;
   runExport(ctx: OrgContext, request: ExportRequest): Promise<ExportJob>;
   listExports(ctx: OrgContext): Promise<ExportJob[]>;
-  downloadExport(ctx: OrgContext, id: string): Promise<{ fileName: string; body: string }>;
+  downloadExport(
+    ctx: OrgContext,
+    id: string,
+  ): Promise<{ fileName: string; body: ReadableStream<Uint8Array> }>;
   sampleCsv(ctx: OrgContext, module: TransferModule): Promise<{ fileName: string; body: string }>;
 }
 
@@ -170,7 +179,7 @@ export const englishLocale: TransferLocale = {
   idColumnLabel: (label) => `${label} Id`,
 };
 export interface TransferDependencies {
-  records: RecordServiceFactory;
+  records: (ctx: OrgContext) => RecordService & RecordViewReader;
   /** Must check current membership and module action permission; throws on denial. */
   authorize: (ctx: OrgContext, module: TransferModule, action: TransferAction) => Promise<void>;
   /**

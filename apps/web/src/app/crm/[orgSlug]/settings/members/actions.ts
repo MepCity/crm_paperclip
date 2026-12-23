@@ -3,6 +3,8 @@
 import {
   changeMemberRole,
   createInvitation,
+  listMembers,
+  type OrgContext,
   type OrgRole,
   parseEnv,
   removeMember,
@@ -15,6 +17,7 @@ import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { requireOrgContext } from "@/lib/session";
+import { noteSettings } from "@/server/audit-log/record";
 
 function readField(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -28,6 +31,11 @@ function readChoice(formData: FormData, name: string): string | undefined {
 
 function readRole(formData: FormData): OrgRole {
   return readField(formData, "role") as OrgRole;
+}
+
+async function member(org: OrgContext, userId: string) {
+  const found = (await listMembers(org)).find((row) => row.userId === userId);
+  return { targetId: userId, targetName: found?.name || found?.email };
 }
 
 function revalidateMembers(orgSlug: string) {
@@ -49,6 +57,7 @@ export async function changeMemberRoleAction(
   try {
     await requireActionPermission(org, { admin: "userManagement" });
     await changeMemberRole(org, { userId, role: readRole(formData) });
+    await noteSettings(org, { area: "users", action: "updated", ...(await member(org, userId)) });
   } catch (error) {
     return await actionErrorState(error);
   }
@@ -65,7 +74,9 @@ export async function removeMemberAction(
   const org = await requireOrgContext(orgSlug);
   try {
     await requireActionPermission(org, { admin: "userManagement" });
+    const removed = await member(org, userId);
     await removeMember(org, { userId });
+    await noteSettings(org, { area: "users", action: "deleted", ...removed });
   } catch (error) {
     // Never fail silently: an unexpected refusal (a database constraint) is still reported.
     if (!isAppError(error)) console.error("Removing a member failed", error);
@@ -91,6 +102,12 @@ export async function createInvitationAction(
       roleId: readChoice(formData, "accessRoleId"),
     });
     token = created.token;
+    await noteSettings(org, {
+      area: "users",
+      action: "created",
+      targetId: created.invitation.id,
+      targetName: created.invitation.email,
+    });
   } catch (error) {
     const state = await actionErrorState(error);
     if (state.status !== "error") throw new Error("Expected an error state");
@@ -110,6 +127,7 @@ export async function revokeInvitationAction(
   try {
     await requireActionPermission(org, { admin: "userManagement" });
     await revokeInvitation(org, { invitationId });
+    await noteSettings(org, { area: "users", action: "deleted", targetId: invitationId });
   } catch (error) {
     return await actionErrorState(error);
   }

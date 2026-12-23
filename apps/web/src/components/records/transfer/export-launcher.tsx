@@ -80,7 +80,6 @@ export function ExportLauncher({
     }
   }
   function completed(job: ExportJob) {
-    void queryClient.invalidateQueries({ queryKey: apiKeys.exports(orgSlug) });
     toast({
       variant: "success",
       persistent: true,
@@ -102,7 +101,12 @@ export function ExportLauncher({
       defaultViewId={viewId}
       selectedIds={selectedIds}
       fields={fields}
-      onExport={(request) => client.runExport(request)}
+      onExport={async (request) => {
+        const job = await client.runExport(request);
+        // A refused export has its line in the history as well.
+        void queryClient.invalidateQueries({ queryKey: apiKeys.exports(orgSlug) });
+        return job;
+      }}
       historyHref={historyHref}
       onCompleted={completed}
     />

@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  CALLS_SORT_FIELD_LABELS,
-  CALLS_VIEW_TYPE_TILE_IDS,
-  callsListPageConfig,
-} from "./list-config";
+import { CALLS_PRESENTATIONS, CALLS_SORT_FIELD_LABELS, callsListPageConfig } from "./list-config";
 
 test("defines Calls identity labels and routes using the Subject link column", () => {
   expect(callsListPageConfig.module).toBe("Calls");
@@ -28,7 +24,7 @@ test("defines Calls identity labels and routes using the Subject link column", (
 });
 
 test("draws four view type tiles without Timeline or Sheet", () => {
-  expect(CALLS_VIEW_TYPE_TILE_IDS).toEqual(["list", "split", "chart", "cards"]);
+  expect(CALLS_PRESENTATIONS).toEqual(["table", "board", "chart", "split"]);
 });
 
 test("keeps the Calls Actions inventory in reference order and assigns later modules", () => {

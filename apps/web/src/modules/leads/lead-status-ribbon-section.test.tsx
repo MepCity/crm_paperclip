@@ -31,7 +31,7 @@ const field = {
   ],
 } as unknown as FieldDefinition;
 
-function setup(value: string | null = "Not Contacted") {
+function setup(value: string | null = "Not Contacted", readOnly = false) {
   const onValueChange = vi.fn();
   render(
     <LeadStatusRibbonSection
@@ -40,6 +40,7 @@ function setup(value: string | null = "Not Contacted") {
       field={field}
       value={value}
       onValueChange={onValueChange}
+      readOnly={readOnly}
     />,
   );
   return onValueChange;
@@ -52,18 +53,18 @@ afterEach(() => {
 });
 
 describe("LeadStatusRibbonSection", () => {
-  it("shows the current status in a menu button and the other stages as text", () => {
+  it("shows the current status in a menu button and the other stages as buttons", () => {
     setup("Not Contacted");
     expect(screen.getByRole("button", { name: "Choose lead status" }).textContent).toContain(
       "Not Contacted",
     );
-    expect(screen.getByText("Contacted")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Contacted" })).toBeTruthy();
     expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("Not Contacted");
   });
 
-  it("saves a status chosen while none is set", async () => {
+  it.each([null, "Not Contacted"])("saves a step with one click while %s is set", async (value) => {
     update.mutateAsync.mockResolvedValue({});
-    const onValueChange = setup(null);
+    const onValueChange = setup(value);
     fireEvent.click(screen.getByRole("button", { name: "Contacted" }));
     await waitFor(() =>
       expect(update.mutateAsync).toHaveBeenCalledWith({
@@ -80,6 +81,29 @@ describe("LeadStatusRibbonSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Contacted" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Unable to update lead status.");
     expect(onValueChange).toHaveBeenCalledWith(null);
+  });
+
+  it("sends one update for two clicks that arrive before the first is saved", async () => {
+    let finish = () => {};
+    update.mutateAsync.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    setup();
+    const step = screen.getByRole("button", { name: "Contacted" });
+    fireEvent.click(step);
+    fireEvent.click(step);
+    expect(update.mutateAsync).toHaveBeenCalledTimes(1);
+    finish();
+  });
+
+  it("offers nothing to a viewer who may not change the status", () => {
+    setup("Not Contacted", true);
+    for (const button of screen.getAllByRole("button"))
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Contacted" }));
+    expect(update.mutateAsync).not.toHaveBeenCalled();
   });
 
   it("does not show an alert initially", () => {

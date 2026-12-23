@@ -1,20 +1,31 @@
 import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
-import type { DefinitionResult, ReportInput } from "@crm/core/definitions";
+import {
+  type DefinitionResult,
+  type ReportChart,
+  type ReportInput,
+  validateReportChart,
+  validateReportDefinition,
+} from "@crm/core/definitions";
 import {
   isRelatedReportModule,
   REPORT_JOIN_LINKS,
   REPORT_MODULES,
   type ReportRelationOption,
+  relatedField,
+  relationKey,
   relationOptions,
   reportFieldNames,
   reportModules,
 } from "@crm/core/definitions/report-relations";
+import { ForbiddenError } from "@crm/core/errors";
+import type { Criteria, FieldDefinition } from "@crm/core/records";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { loadUserFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
+import { isQuickFilter, withFilter } from "@/modules/reports/filter";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
-import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
+import { READY_MADE_REPORTS, type ReadyMadeReport } from "@/modules/reports/ready-made";
 import {
   executeReport,
   listItems,
@@ -22,7 +33,7 @@ import {
   type ReportViewer,
 } from "@/modules/reports/record-port";
 import { reportSchedules } from "@/server/reports/schedules";
-import { definitionPorts } from "./ports";
+import { definitionMetadata, definitionPorts } from "./ports";
 
 export interface ReportAccess extends ReportViewer {
   canExport: boolean;
@@ -109,7 +120,7 @@ const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOpt
   timeZone: (await loadUserFormat(ctx)).timeZone,
   userId: ctx.userId,
   canViewModule: (await reportAccess(ctx)).canViewModule,
-  ...(limit ? { limit } : {}),
+  ...(limit === undefined ? {} : { limit }),
 });
 
 /** Runs a draft or a stored definition with the names and time zone of this organization. */
@@ -121,25 +132,129 @@ export async function runReportInput(
   return executeReport(getRecordService(ctx), input, await runOptions(ctx, limit));
 }
 
+/** The definition of a ready-made or saved report; null when there is none. */
+async function storedInput(
+  ctx: OrgContext,
+  id: string,
+): Promise<{ input: ReportInput; readyMade?: ReadyMadeReport } | null> {
+  const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
+  if (readyMade) return { input: readyMade.input, readyMade };
+  const definition = await (await definitionPorts()).reports.get(ctx, id);
+  if (definition.ok) return { input: definition.value };
+  if (definition.error.code === "not_found") return null;
+  throw new Error("Reports unavailable");
+}
+
 /** Null when there is no such report; ForbiddenError when one of its modules is closed to this person. */
 export async function runStoredReport(
   ctx: OrgContext,
   id: string,
-  limit?: number,
+  {
+    limit,
+    filter = null,
+    chart,
+  }: {
+    limit?: number;
+    filter?: Criteria | null;
+    /** Undefined: the stored one. Null: none. */
+    chart?: ReportChart | null;
+  } = {},
 ): Promise<ReportResult | null> {
-  const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
-  const definition = readyMade ? null : await (await definitionPorts()).reports.get(ctx, id);
-  if (definition && !definition.ok) {
-    if (definition.error.code === "not_found") return null;
-    throw new Error("Reports unavailable");
-  }
-  const input = readyMade?.input ?? definition?.value;
-  if (!input) return null;
-  if (!readyMade) return runReportInput(ctx, { ...input, id }, limit);
+  const stored = await storedInput(ctx, id);
+  if (!stored) return null;
+  const drawn =
+    chart === undefined ? unwrap(await (await definitionPorts()).reports.chart(ctx, id)) : chart;
   return executeReport(
     getRecordService(ctx),
-    { ...readyMade.input, id },
-    await runOptions(ctx, limit),
-    readyMade,
+    { ...withFilter(stored.input, filter), id },
+    { ...(await runOptions(ctx, limit)), chart: drawn },
+    stored.readyMade,
   );
+}
+
+/** Every field of the report's modules this person may see, named as the report names it. */
+export async function readReportFields(
+  ctx: OrgContext,
+  id: string,
+): Promise<FieldDefinition[] | null> {
+  const input = (await storedInput(ctx, id))?.input;
+  if (!input) return null;
+  const { canViewModule } = await reportAccess(ctx);
+  if (!reportModules(input).every(canViewModule))
+    throw new ForbiddenError(undefined, "permission_denied");
+  const service = getRecordService(ctx);
+  const [own, ...related] = await Promise.all([
+    service.getModule(input.module).then((module) => module.fields),
+    ...(input.related ?? []).map(async (relation) =>
+      (await service.getModule(relation.module)).fields.map((field) =>
+        relatedField(relationKey(relation), field),
+      ),
+    ),
+  ]);
+  return [...(own ?? []), ...related.flat()];
+}
+
+/** Whether the chart fits the report: known fields, a number to add up, a date to group by. */
+export async function checkedChart(
+  ctx: OrgContext,
+  id: string,
+  chart: ReportChart,
+): Promise<ReportChart | null> {
+  const input = (await storedInput(ctx, id))?.input;
+  if (!input) return null;
+  try {
+    return await validateReportChart(definitionMetadata(), ctx, input, chart);
+  } catch (error) {
+    if (error && typeof error === "object" && "definitionCode" in error) return null;
+    throw error;
+  }
+}
+
+/** Stores or removes the chart. It may not name a field this person cannot see. */
+export async function storeChart(
+  ctx: OrgContext,
+  id: string,
+  chart: ReportChart | null,
+): Promise<DefinitionResult<null>> {
+  const stored = await storedInput(ctx, id);
+  if (!stored) return { ok: false, error: { code: "not_found" } };
+  if (chart) {
+    const seen = new Set((await readReportFields(ctx, id))?.map((field) => field.apiName));
+    const used = [
+      chart.grouping?.field,
+      ...(chart.measure?.function === "count" ? [] : [chart.measure?.field]),
+    ];
+    // A name that exists nowhere is refused as invalid by the port below.
+    const valid = await checkedChart(ctx, id, chart);
+    if (valid && !used.every((name) => seen.has(name)))
+      return { ok: false, error: { code: "forbidden" } };
+  }
+  const { reports } = await definitionPorts();
+  return reports.setChart(ctx, stored.readyMade ? { id, builtIn: stored.input } : { id }, chart);
+}
+
+/** Whether the conditions fit the report: known fields and values, at most five on one level. */
+export async function isFilterFor(ctx: OrgContext, id: string, filter: Criteria): Promise<boolean> {
+  const input = (await storedInput(ctx, id))?.input;
+  // The missing report is reported by the run itself.
+  if (!input) return true;
+  try {
+    const { criteria } = await validateReportDefinition(definitionMetadata(), ctx, {
+      name: "filter",
+      description: "",
+      folder: "",
+      module: input.module,
+      // The filter is checked alone: a report with a deleted field can still be read.
+      columns: ["id"],
+      criteria: filter,
+      grouping: [],
+      aggregates: [],
+      sort: null,
+      ...(input.related ? { related: input.related } : {}),
+    });
+    return criteria !== null && isQuickFilter(criteria);
+  } catch (error) {
+    if (error && typeof error === "object" && "definitionCode" in error) return false;
+    throw error;
+  }
 }

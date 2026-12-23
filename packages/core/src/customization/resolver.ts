@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { errorText, ValidationError } from "../errors";
 import type { Criteria, ListView } from "../records/contract";
+import { criteriaRows } from "../records/criteria-pattern";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
+import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
 import { ADDABLE_FIELD_TYPES, DECIMAL_TYPES, DEFAULTLESS_TYPES, UNIQUE_TYPES } from "./field-types";
 import { type RefusalKey, refusal, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
@@ -11,6 +13,7 @@ import type {
   CustomizationField,
   CustomizationSnapshot,
   EffectiveModuleDefinition,
+  LayoutDefinition,
   ModuleBaseline,
   SavedViewDefinition,
 } from "./types";
@@ -76,6 +79,152 @@ export function viewWithApiNames(
     sort: view.sort ? { ...view.sort, field: apiName(view.sort.field) } : null,
     criteria: view.criteria ? translateCriteria(view.criteria) : null,
   };
+}
+
+/** Fields of these types cannot decide a rule: there is nothing to compare. */
+const unruled = (field: CustomizationField | undefined): boolean =>
+  !field || field.apiName === "Tag" || UNRULED_TYPES.has(field.dataType);
+const UNRULED_TYPES: ReadonlySet<string> = new Set([
+  "subform",
+  "profileimage",
+  "ALARM",
+  "RRULE",
+  "multireminder",
+  "multi_module_lookup",
+]);
+
+export const MAX_RULES = 50;
+export const MAX_RULE_CONDITIONS = 25;
+
+/** Checks the condition of a rule against the active fields, by id. */
+export function assertRuleCriteria(
+  criteria: Criteria,
+  active: ReadonlyMap<string, CustomizationField>,
+  max = MAX_RULE_CONDITIONS,
+): void {
+  const leaves = criteriaRows(criteria);
+  if (leaves.length > max)
+    throw refusal("criteria", "Too many conditions.", "ruleConditionLimit", { max: String(max) });
+  for (const leaf of leaves) {
+    if (unruled(active.get(leaf.field)))
+      throw refusal("criteria", `Unusable field: ${leaf.field}.`, "ruleField");
+  }
+  const byName = new Map([...active.values()].map((field) => [field.apiName, field]));
+  try {
+    validateCriteria(
+      renameCriteria(criteria, (id) => active.get(id)?.apiName ?? id),
+      byName,
+    );
+  } catch {
+    throw refusal("criteria", "Unknown comparator or value.", "ruleConditions");
+  }
+}
+
+function assertValidationRules(
+  rules: CustomizationSnapshot["validationRules"] = [],
+  active: ReadonlyMap<string, CustomizationField>,
+  known: readonly CustomizationField[],
+): void {
+  unique(
+    rules.map((rule) => rule.id),
+    "rule identity",
+  );
+  if (rules.length > MAX_RULES)
+    throw refusal("customization", "Too many rules.", "ruleLimit", { max: String(MAX_RULES) });
+  for (const rule of rules) {
+    if (ruleFields(rule).some((id) => !active.has(id) && known.some((field) => field.id === id)))
+      throw refusal("customization", "Used by a validation rule.", "usedByValidationRule", {
+        field: known.find((field) => field.id === rule.field)?.label ?? "",
+      });
+    if (unruled(active.get(rule.field))) throw refusal("field", "Unusable field.", "ruleField");
+    assertRuleCriteria(rule.criteria, active);
+  }
+}
+
+/** The reference does not let these types decide a layout. */
+const NO_PRIMARY_TYPES: ReadonlySet<string> = new Set([
+  "ownerlookup",
+  "autonumber",
+  "lookup",
+  "textarea",
+  "fileupload",
+]);
+export const MAX_LAYOUT_RULES = 10;
+export const MAX_LAYOUT_RULE_CONDITIONS = 25;
+export const MAX_LAYOUT_RULE_CRITERIA = 5;
+
+function assertLayoutRules(
+  rules: CustomizationSnapshot["layoutRules"] = [],
+  active: ReadonlyMap<string, CustomizationField>,
+  known: readonly CustomizationField[],
+  layout: LayoutDefinition | undefined,
+): void {
+  unique(
+    rules.map((rule) => rule.id),
+    "rule identity",
+  );
+  if (rules.length > MAX_LAYOUT_RULES)
+    throw refusal("customization", "Too many rules.", "ruleLimit", {
+      max: String(MAX_LAYOUT_RULES),
+    });
+  const sections = new Map(layout?.sections.map((section) => [section.id, section]));
+  for (const rule of rules) {
+    const { conditions, name, primaryField } = rule;
+    const shown = (condition: (typeof conditions)[number]) => [
+      ...condition.showFields,
+      ...condition.showSections.flatMap((id) => sections.get(id)?.fields ?? []),
+    ];
+    const used = [
+      primaryField,
+      ...conditions.flatMap((condition) => [
+        ...criteriaFields(condition.criteria),
+        ...condition.showFields,
+        ...condition.requireFields,
+      ]),
+    ];
+    if (
+      used.some((id) => !active.has(id) && known.some((field) => field.id === id)) ||
+      conditions.some((condition) => condition.showSections.some((id) => !sections.has(id)))
+    )
+      throw refusal("customization", "Used by a layout rule.", "usedByLayoutRule", { rule: name });
+    const primary = active.get(primaryField);
+    if (unruled(primary) || NO_PRIMARY_TYPES.has(primary?.dataType ?? ""))
+      throw refusal("primaryField", "Unusable field.", "layoutRulePrimary");
+    if (conditions.length > MAX_LAYOUT_RULE_CONDITIONS)
+      throw refusal("conditions", "Too many conditions.", "ruleConditionLimit", {
+        max: String(MAX_LAYOUT_RULE_CONDITIONS),
+      });
+    for (const condition of conditions) {
+      assertRuleCriteria(condition.criteria, active, MAX_LAYOUT_RULE_CRITERIA);
+      if (!criteriaFields(condition.criteria).includes(primaryField))
+        throw refusal("conditions", "Primary field unused.", "layoutRulePrimaryUnused");
+      if (
+        !condition.showFields.length &&
+        !condition.showSections.length &&
+        !condition.requireFields.length
+      )
+        throw refusal("conditions", "No action.", "layoutRuleActions");
+      for (const id of shown(condition)) {
+        const field = active.get(id);
+        // Hiding the field that decides would leave no way to show it again.
+        if (!field || field.required || id === primaryField)
+          throw refusal("conditions", "Cannot be hidden.", "layoutRuleHides", {
+            rule: name,
+            field: field?.label ?? id,
+          });
+      }
+      for (const id of condition.requireFields) {
+        const field = active.get(id);
+        // Fields the server keeps are on no form.
+        const entered = field && !field.readOnly && (field.views.create || field.views.edit);
+        if (!entered || unruled(field))
+          throw refusal("conditions", "Cannot be required.", "layoutRuleRequires", {
+            rule: name,
+            field: field?.label ?? id,
+          });
+      }
+    }
+  }
 }
 
 function assertDefault(field: CustomizationField): void {
@@ -290,6 +439,8 @@ export function resolveEffectiveModule(
     unique(view.columns, "view column");
     viewWithApiNames({ fields, externalCriteriaFields: baseline.externalCriteriaFields }, view);
   }
+  assertValidationRules(overlay.validationRules, active, allFields);
+  assertLayoutRules(overlay.layoutRules, active, allFields, layouts[0]);
   const capabilities = Object.fromEntries(
     Object.entries(baseline.capabilities).map(([key, enabled]) => [
       key,
@@ -308,6 +459,8 @@ export function resolveEffectiveModule(
     views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
+    validationRules: overlay.validationRules ?? [],
+    layoutRules: overlay.layoutRules ?? [],
     capabilities,
   });
 }

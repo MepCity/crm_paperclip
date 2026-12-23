@@ -105,11 +105,13 @@ export function CustomViewDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const available = columnFields.filter(
-    (field) =>
-      !columns.includes(field.apiName) &&
-      foldCase(label(field.apiName)).includes(foldCase(columnSearch.trim())),
-  );
+  const available = columnFields
+    .filter(
+      (field) =>
+        !columns.includes(field.apiName) &&
+        foldCase(label(field.apiName)).includes(foldCase(columnSearch.trim())),
+    )
+    .sort((a, b) => label(a.apiName).localeCompare(label(b.apiName), display.language));
   const move = (index: number, by: -1 | 1) => {
     const next = [...columns];
     const [moved] = next.splice(index, 1);

@@ -1,6 +1,7 @@
 import { getWorkCalendar } from "@crm/core";
 import { getCalendarPreferenceRepository } from "@crm/core/definitions/runtime";
 import { zonedDay } from "@crm/core/format";
+import { MandatoryFieldsGate } from "@/components/records/form/mandatory-fields-gate";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -38,14 +39,16 @@ export default async function CalendarPage({
     <>
       <PageTitle title={t("shell.calendar")} />
       <ApiProvider orgSlug={orgSlug}>
-        <CalendarScreen
-          orgSlug={orgSlug}
-          userId={context.userId}
-          initialLocation={location}
-          initialPreferences={preferences}
-          businessHours={hours}
-          holidays={holidays}
-        />
+        <MandatoryFieldsGate>
+          <CalendarScreen
+            orgSlug={orgSlug}
+            userId={context.userId}
+            initialLocation={location}
+            initialPreferences={preferences}
+            businessHours={hours}
+            holidays={holidays}
+          />
+        </MandatoryFieldsGate>
       </ApiProvider>
     </>
   );

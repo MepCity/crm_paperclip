@@ -427,4 +427,26 @@ it("shows each amount in its own currency and adds them up in the home currency"
   ]);
   expect(result.totals).toEqual([550]);
   expect(result.currency).toBe("TRY");
+  // The chart needs neither a column nor a summary of the amount for the same conversion.
+  const { chart } = await executeReport(
+    scoped,
+    { ...base, columns: ["Deal_Name"] },
+    {
+      ...options,
+      limit: 0,
+      chart: {
+        type: "pie",
+        measure: { function: "sum", field: "Amount" },
+        grouping: { field: "Deal_Name", direction: "asc" },
+        order: "value_desc",
+        limit: 2,
+      },
+    },
+  );
+  expect(chart?.drawing).toMatchObject({ amount: 550, currency: "TRY" });
+  expect(chart?.drawing?.points.map((point) => [point.key, point.amount])).toEqual([
+    ["Report test dollar", 400],
+    ["Report test lira", 100],
+  ]);
+  expect(chart?.drawing?.rest).toEqual({ groups: 1, count: 1, amount: 50 });
 });
