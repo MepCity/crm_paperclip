@@ -17,6 +17,7 @@ import {
   scriptInputSchema,
 } from "./model";
 import { clientCodeEnabled } from "./settings";
+import { filledText } from "./texts";
 
 const KEEP_VERSIONS = 100;
 
@@ -156,14 +157,14 @@ export class ClientScripts {
   private checkFiles(files: number) {
     if (files > CLIENT_CODE_LIMITS.resourcesPerPage)
       throw new ConflictError(
-        errorText("clientScriptFiles", "The scripts of one page can load at most {max} files.", {
+        filledText("clientScriptFiles", "The scripts of one page can load at most {max} files.", {
           max: CLIENT_CODE_LIMITS.resourcesPerPage,
         }),
       );
   }
   private readonly pageFull = () =>
     new ConflictError(
-      errorText("clientScriptsPerPage", "At most {max} scripts can be on for one page.", {
+      filledText("clientScriptsPerPage", "At most {max} scripts can be on for one page.", {
         max: CLIENT_CODE_LIMITS.scriptsPerPage,
       }),
     );
@@ -201,7 +202,7 @@ export class ClientScripts {
       const { here, total, files } = await this.room(tx, ctx, input);
       if (total >= CLIENT_CODE_LIMITS.scripts)
         throw new ConflictError(
-          errorText("clientScriptLimit", "You can have at most {max} client scripts.", {
+          filledText("clientScriptLimit", "You can have at most {max} client scripts.", {
             max: CLIENT_CODE_LIMITS.scripts,
           }),
         );

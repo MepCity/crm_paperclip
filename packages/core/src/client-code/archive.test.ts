@@ -40,7 +40,7 @@ describe("the archive of a widget", () => {
     "app/index.html\0.png",
     "app/.. /index.html",
   ])("refuses the name %j", (name) => {
-    expect(reason({ name })).toContain("not allowed");
+    expect(reason({ name })).toBe(`A file name in the archive is not allowed: ${name}`);
   });
 
   it("refuses links, special files, encryption, doubles and other types", () => {
@@ -60,7 +60,7 @@ describe("the archive of a widget", () => {
       "unpacked",
     );
     const many = Array.from({ length: 501 }, (_, index) => ({ name: `${index}.txt` }));
-    expect(reason(...many)).toContain("may hold");
+    expect(reason(...many)).toContain("at most 500 files");
   });
 
   it("refuses damaged archives", () => {

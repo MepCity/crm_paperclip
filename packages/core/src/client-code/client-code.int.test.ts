@@ -243,7 +243,7 @@ describe("widgets", () => {
     await expect(widgets.create(member, widget, pack())).rejects.toThrow(ForbiddenError);
     await expect(widgets.create(admin, widget)).rejects.toThrow(ValidationError);
     await expect(widgets.create(admin, { ...widget, page: "app/main.js" }, pack())).rejects.toThrow(
-      /no such page/,
+      /app\/index\.html/,
     );
     const made = await widgets.create(admin, widget, pack());
     expect(made).toMatchObject({ version: 1, page: "app/index.html", active: true });

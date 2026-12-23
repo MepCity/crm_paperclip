@@ -20,6 +20,7 @@ import {
 } from "./model";
 import { versionRow } from "./scripts";
 import { clientCodeEnabled } from "./settings";
+import { filledText } from "./texts";
 
 export interface WidgetDependencies {
   /** Throws for a module that does not exist. */
@@ -122,7 +123,7 @@ export class Widgets {
   private checkPage(page: string, paths: readonly string[]): string {
     const path = widgetPath(page.replace(/^\//, ""));
     if (path && paths.includes(path) && /\.html?$/i.test(path)) return path;
-    const message = errorText("widgetPage", "The package has no such page. Pages in it: {names}", {
+    const message = filledText("widgetPage", "The package has no such page. Pages in it: {names}", {
       names:
         paths
           .filter((name) => /\.html?$/i.test(name))
@@ -182,7 +183,7 @@ export class Widgets {
       );
       if (Number(count?.total) >= CLIENT_CODE_LIMITS.widgets)
         throw new ConflictError(
-          errorText("widgetLimit", "You can have at most {max} widgets.", {
+          filledText("widgetLimit", "You can have at most {max} widgets.", {
             max: CLIENT_CODE_LIMITS.widgets,
           }),
         );
@@ -249,7 +250,7 @@ export class Widgets {
 
   private used(widget: Widget) {
     return new ConflictError(
-      errorText("widgetUsed", "These web tabs show the widget: {names}.", {
+      filledText("widgetUsed", "These web tabs show the widget: {names}.", {
         names: widget.usedBy.join(", "),
       }),
     );

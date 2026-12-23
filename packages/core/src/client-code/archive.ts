@@ -1,6 +1,7 @@
 import { inflateRawSync } from "node:zlib";
-import { errorText, ValidationError } from "../errors";
+import { ValidationError } from "../errors";
 import { CLIENT_CODE_LIMITS } from "./model";
+import { filledText } from "./texts";
 
 /** What a widget may hold and how each file is served. Nothing else gets in. */
 export const WIDGET_TYPES: Readonly<Record<string, string>> = {
@@ -51,7 +52,7 @@ const TEXTS: Readonly<Record<Reason, string>> = {
   widgetArchiveType: "Files of this type are not allowed: {name}",
 };
 const refused = (reason: Reason, values?: Record<string, string | number>) => {
-  const message = errorText(reason, TEXTS[reason], values);
+  const message = filledText(reason, TEXTS[reason], values);
   return new ValidationError({ file: [message] }, message);
 };
 

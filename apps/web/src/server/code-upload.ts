@@ -1,5 +1,5 @@
-import type { UploadedFile } from "@crm/core/client-code";
-import { AppError, errorText, ValidationError } from "@crm/core/errors";
+import { filledText, type UploadedFile } from "@crm/core/client-code";
+import { AppError, ValidationError } from "@crm/core/errors";
 import { readBounded } from "@/lib/api/wire/transfer";
 
 const MULTIPART_OVERHEAD = 64 * 1024;
@@ -30,7 +30,7 @@ export async function readCodeUpload(
     throw new ValidationError({ file: ["invalid"] });
   const bytes = await readBounded(request, maxBytes + MULTIPART_OVERHEAD).catch((error) => {
     if (!(error instanceof AppError)) throw error;
-    const message = errorText("staticResourceSize", "The file may have at most {max} MB.", {
+    const message = filledText("staticResourceSize", "The file may have at most {max} MB.", {
       max: maxBytes / 1024 ** 2,
     });
     throw new ValidationError({ file: [message] }, message);

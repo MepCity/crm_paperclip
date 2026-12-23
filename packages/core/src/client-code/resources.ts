@@ -15,6 +15,7 @@ import {
 } from "./model";
 import { versionRow } from "./scripts";
 import { clientCodeEnabled } from "./settings";
+import { filledText } from "./texts";
 
 export interface UploadedFile {
   name: string;
@@ -24,7 +25,7 @@ export interface UploadedFile {
 const missing = () =>
   new NotFoundError(errorText("staticResourceNotFound", "Static resource not found."));
 const refused = (key: string, text: string, values?: Record<string, string | number>) => {
-  const message = errorText(key, text, values);
+  const message = filledText(key, text, values);
   return new ValidationError({ file: [message] }, message);
 };
 
@@ -138,7 +139,7 @@ export class StaticResources {
       );
       if (Number(count?.total) >= CLIENT_CODE_LIMITS.resources)
         throw new ConflictError(
-          errorText("staticResourceLimit", "You can have at most {max} static resources.", {
+          filledText("staticResourceLimit", "You can have at most {max} static resources.", {
             max: CLIENT_CODE_LIMITS.resources,
           }),
         );
@@ -211,7 +212,7 @@ export class StaticResources {
       const gone = await this.one(tx, ctx, id);
       if (gone.usedBy.length)
         throw new ConflictError(
-          errorText("staticResourceUsed", "These scripts use the file: {names}.", {
+          filledText("staticResourceUsed", "These scripts use the file: {names}.", {
             names: gone.usedBy.join(", "),
           }),
         );
