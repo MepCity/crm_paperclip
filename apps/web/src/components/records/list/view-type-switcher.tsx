@@ -1,10 +1,12 @@
 "use client";
 
-import type { ComponentType, SVGProps } from "react";
+import { type ComponentType, type SVGProps, useContext } from "react";
 import { Icons } from "@/components/ui/icon";
 import { useLaterModuleReason } from "@/components/ui/later-module";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { CanvasListMenu } from "@/modules/canvas/list/canvas-list-menu";
+import { ListCanvasContext } from "@/modules/canvas/list/use-list-canvas";
 import { LIST_PRESENTATIONS, type ListPresentation } from "../presentations/presentation";
 
 interface ViewTypeTile {
@@ -63,8 +65,8 @@ const TILE_BASE =
   "data-hovered:bg-surface-hover data-focus-visible:ring-2 data-focus-visible:ring-focus-ring";
 
 /**
- * The presentation switcher: the view-type tiles a module offers and the trailing overflow arrow.
- * What the arrow opens was never observed, so it is visible and unavailable.
+ * The presentation switcher: the view-type tiles a module offers and the trailing overflow arrow,
+ * which opens the list designs of the module. Without any to offer it is visible and unavailable.
  */
 export function ViewTypeSwitcher({
   presentation = "table",
@@ -77,6 +79,7 @@ export function ViewTypeSwitcher({
   offered?: readonly ListPresentation[];
 } = {}) {
   const t = useUiTranslations();
+  const canvas = useContext(ListCanvasContext);
   const laterReason = useLaterModuleReason();
   const unavailable = { title: laterReason, "aria-description": laterReason };
   return (
@@ -86,7 +89,7 @@ export function ViewTypeSwitcher({
       data-part="view-type-switcher"
     >
       {TILES.filter((tile) => offered.includes(tile.id)).map((tile) => {
-        const active = tile.id === presentation;
+        const active = tile.id === presentation && !canvas?.active;
         const label = t(tile.labelKey);
         const Icon = tile.icon;
         return (
@@ -106,19 +109,23 @@ export function ViewTypeSwitcher({
           </button>
         );
       })}
-      <button
-        type="button"
-        aria-label={t("recordUi.viewTypes.more")}
-        aria-disabled={true}
-        {...unavailable}
-        data-active={false}
-        className={TILE_BASE}
-      >
-        <Icons.viewTypeArrow
-          aria-hidden="true"
-          className="w-(--size-list-view-type-arrow-width) h-(--size-list-view-type-arrow-height) shrink-0"
-        />
-      </button>
+      {canvas ? (
+        <CanvasListMenu className={TILE_BASE} />
+      ) : (
+        <button
+          type="button"
+          aria-label={t("recordUi.viewTypes.more")}
+          aria-disabled={true}
+          {...unavailable}
+          data-active={false}
+          className={TILE_BASE}
+        >
+          <Icons.viewTypeArrow
+            aria-hidden="true"
+            className="w-(--size-list-view-type-arrow-width) h-(--size-list-view-type-arrow-height) shrink-0"
+          />
+        </button>
+      )}
     </div>
   );
 }

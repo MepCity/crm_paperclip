@@ -22,7 +22,6 @@ import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
 import { RECORD_DETAIL_RAIL_VISIBLE_KEY } from "@/components/records/detail/record-detail-rail";
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
-import { RecordPageFrame } from "@/components/records/detail/record-page-frame";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { RuleScores } from "@/components/records/detail/rule-scores";
 import { TimelineSurface } from "@/components/records/detail/timeline";
@@ -85,6 +84,8 @@ import {
 } from "@/modules/approvals/record-approval-notice";
 import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
+import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
 import {
   PlacedButtonsProvider,
   splitButtons,
@@ -237,6 +238,7 @@ export function RecordDetailScreen({
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
   const customButtons = useCustomButtons(orgSlug, moduleApiName);
   const detailButtons = splitButtons(customButtons.at("details"));
+  const canvas = useRecordCanvas(orgSlug, moduleApiName);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -393,6 +395,7 @@ export function RecordDetailScreen({
     moduleQuery.isLoading ||
     recordQuery.isLoading ||
     usersQuery.isLoading ||
+    canvas.loading ||
     (viewsQueryEnabled && viewsQuery.isLoading) ||
     (!listContext && fallbackListQuery !== null && fallbackList.isLoading && !fallbackList.data);
 
@@ -588,6 +591,33 @@ export function RecordDetailScreen({
   // Module rules supply the optional status ribbon after the update label.
   // Accounts and Contacts draw the update label in the tab row instead (AD-35 / D-35).
   const lastUpdateInTabRow = rules.lastUpdatePlacement === "tab-row";
+  const statusBar =
+    statusField && StatusSection ? (
+      <StatusSection
+        module={moduleApiName}
+        recordId={recordId}
+        field={statusField}
+        value={displayStatus}
+        onValueChange={setStatusOverride}
+        readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
+      />
+    ) : null;
+  const businessCard = (
+    <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
+  );
+  const ruleScores = <RuleScores module={moduleApiName} record={record} />;
+  const relatedContext = {
+    orgSlug,
+    record,
+    module: moduleApiName,
+    recordPath: (targetModule: ModuleApiName, id: RecordId) =>
+      paths.record(orgSlug, targetModule, id),
+  };
+  const designed = Boolean(canvas.design) && !canvas.standard;
+  // A page without the list of related lists, designed ones too, shows the links as a card.
+  const linksCard = (
+    <RecordLinks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} place="card" />
+  );
   const overview = (
     <RecordFilesProvider module={moduleApiName} recordId={record.id}>
       <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
@@ -618,16 +648,7 @@ export function RecordDetailScreen({
               />
             ) : null}
             {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
-            {statusField && StatusSection ? (
-              <StatusSection
-                module={moduleApiName}
-                recordId={recordId}
-                field={statusField}
-                value={displayStatus}
-                onValueChange={setStatusOverride}
-                readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
-              />
-            ) : null}
+            {designed ? null : statusBar}
             <InlineEditProvider
               key={recordId}
               eligible={(field) =>
@@ -653,46 +674,50 @@ export function RecordDetailScreen({
               module={moduleApiName}
               recordId={recordId}
             >
-              {detailSlots?.overviewPrefix}
-              <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
-              {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-              {detailSlots?.contactSummary ??
-                (rules.linkedContactSummary && linkedContactSummaryPath ? (
-                  <AccountsLinkedContactSummary
-                    accountRecord={displayRecord}
-                    contactRecordPath={linkedContactSummaryPath}
+              <PlacedButtonsProvider value={customButtons}>
+                <DesignedCards
+                  canvas={canvas}
+                  record={shownRecord}
+                  fields={(adaptedModule ?? module).fields.filter(
+                    ({ apiName }) => !hidden.has(apiName),
+                  )}
+                  businessFields={businessFields}
+                  sections={detailSections}
+                  relatedLists={relatedLists}
+                  relatedContext={relatedContext}
+                  ownerNames={ownerNames}
+                  format={orgFormat}
+                  blocks={{ status: statusBar, card: businessCard, scores: ruleScores }}
+                >
+                  {detailSlots?.overviewPrefix}
+                  {businessCard}
+                  {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+                  {detailSlots?.contactSummary ??
+                    (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                      <AccountsLinkedContactSummary
+                        accountRecord={displayRecord}
+                        contactRecordPath={linkedContactSummaryPath}
+                      />
+                    ) : null)}
+                  <DetailsCard
+                    sections={detailSections}
+                    ownerNames={ownerNames}
+                    format={orgFormat}
+                    railLayout={railVisible ? "shown" : "hidden"}
+                    activity={activityLayout}
                   />
-                ) : null)}
-              <DetailsCard
-                sections={detailSections}
-                ownerNames={ownerNames}
-                format={orgFormat}
-                railLayout={railVisible ? "shown" : "hidden"}
-                activity={activityLayout}
-              />
-              <RuleScores module={moduleApiName} record={record} />
-              {hasRelatedLists && !activityLayout ? null : (
-                <RecordLinks
-                  orgSlug={orgSlug}
-                  module={moduleApiName}
-                  recordId={recordId}
-                  place="card"
-                />
-              )}
-              {hasRelatedLists ? (
-                <PlacedButtonsProvider value={customButtons}>
-                  <RelatedCardsContainer
-                    relatedLists={shownRelatedLists}
-                    onAddRelatedList={() => setOrganizeOpen(true)}
-                    context={{
-                      orgSlug,
-                      record,
-                      module: moduleApiName,
-                      recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
-                    }}
-                  />
-                </PlacedButtonsProvider>
-              ) : null}
+                  {ruleScores}
+                  {hasRelatedLists && !activityLayout ? null : linksCard}
+                  {hasRelatedLists ? (
+                    <RelatedCardsContainer
+                      relatedLists={shownRelatedLists}
+                      onAddRelatedList={() => setOrganizeOpen(true)}
+                      context={relatedContext}
+                    />
+                  ) : null}
+                </DesignedCards>
+              </PlacedButtonsProvider>
+              {canvas.design && !canvas.standard ? linksCard : null}
             </InlineEditProvider>
           </RecordCallProvider>
         </AllDayProvider>
@@ -883,7 +908,8 @@ export function RecordDetailScreen({
           onSent={() => toast({ variant: "success", title: t("modules.emails.sendSuccess") })}
         />
       ) : null}
-      <RecordPageFrame
+      <DesignedRecordFrame
+        canvas={canvas}
         header={
           <RecordHeader
             title={title}

@@ -400,6 +400,7 @@
       "layout_rules": "Layout Rules",
       "custom_links": "Links",
       "custom_buttons": "Buttons",
+      "canvas": "Canvas",
       "translations": "Translations",
       "map_dependency": "Map Dependency Fields",
       "pipelines": "Pipelines",
@@ -419,7 +420,9 @@
       "approval_processes": "Approval Processes",
       "review_processes": "Review Processes",
       "journeys": "Journeys",
-      "recycle_bin": "Recycle Bin"
+      "recycle_bin": "Recycle Bin",
+      "functions": "Functions",
+      "schedules": "Schedules"
     }
   },
   "loginHistory": {

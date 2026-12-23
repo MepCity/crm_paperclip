@@ -1,0 +1,211 @@
+import type { FunctionRun, FunctionSummary, StoredFunction } from "@crm/core/functions/model";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
+import { render } from "@/test/render";
+import { FunctionEditor } from "./function-editor";
+import { FunctionList } from "./function-list";
+
+const { router, actions } = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+  actions: {
+    saveFunctionDetails: vi.fn(),
+    saveFunctionCode: vi.fn(),
+    restoreFunction: vi.fn(),
+    deleteFunction: vi.fn(),
+    testFunction: vi.fn(),
+    loadFunctionRuns: vi.fn(),
+    loadFunctionRun: vi.fn(),
+    loadFunctionVersions: vi.fn(),
+    loadFunctionVersion: vi.fn(),
+  },
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("./actions", () => actions);
+
+const stored: StoredFunction = {
+  id: "fn",
+  name: "Remind",
+  apiName: "Remind",
+  description: "",
+  category: "automation",
+  code: "return city",
+  arguments: [{ name: "city", type: "string", value: "Bursa" }],
+  version: 2,
+  revision: 5,
+  createdAt: "2026-12-01T09:00:00.000Z",
+  updatedAt: "2026-12-01T09:00:00.000Z",
+  updatedBy: "ada",
+} as StoredFunction;
+const run: FunctionRun = {
+  id: "run",
+  functionId: "fn",
+  functionName: "Remind",
+  version: null,
+  source: "test",
+  scheduleId: null,
+  scheduleName: null,
+  status: "done",
+  reason: null,
+  message: null,
+  line: null,
+  userId: "ada",
+  record: null,
+  createdAt: "2026-12-01T09:00:00.000Z",
+  finishedAt: "2026-12-01T09:00:01.000Z",
+  computeMs: 12,
+  arguments: {},
+  log: ["hello"],
+  result: { city: "İzmir" },
+  calls: 1,
+  writes: 0,
+};
+const users = [{ id: "ada", name: "Ada" }];
+const version = (number: number) => ({
+  version: number,
+  savedAt: "2026-12-01T09:00:00.000Z",
+  savedBy: "ada",
+  restoredFrom: null,
+});
+
+afterEach(cleanup);
+beforeEach(() => {
+  vi.clearAllMocks();
+  actions.loadFunctionRuns.mockResolvedValue({ ok: true, value: [run] });
+  actions.loadFunctionVersions.mockResolvedValue({ ok: true, value: [version(3), version(2)] });
+});
+const show = (children: React.ReactNode, language: "en" | "tr" = "en") =>
+  render(
+    <LanguageProvider language={language}>
+      <FormatProvider format={DEFAULT_FORMAT}>{children}</FormatProvider>
+    </LanguageProvider>,
+  );
+const editor = (language: "en" | "tr" = "en") =>
+  show(
+    <FunctionEditor
+      orgSlug="acme"
+      stored={stored}
+      uses={[]}
+      runs={[]}
+      versions={[version(2), version(1)]}
+      users={users}
+      modules={["Leads"]}
+    />,
+    language,
+  );
+
+it("makes a function with an API name taken from its name", async () => {
+  const user = userEvent.setup();
+  actions.saveFunctionDetails.mockResolvedValue({ ok: true, value: stored });
+  show(<FunctionList orgSlug="acme" functions={[]} users={users} />);
+  await user.click(screen.getByRole("button", { name: "New Function" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("option", { name: /Python/ }).hasAttribute("disabled")).toBe(true);
+  await user.type(dialog.getByLabelText("Name"), "Işık Hatırlat");
+  expect(dialog.getByLabelText<HTMLInputElement>("API Name").value).toBe("Isik_Hatirlat");
+  await user.selectOptions(dialog.getByLabelText("Category"), "schedule");
+  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(actions.saveFunctionDetails).toHaveBeenCalledWith(
+      "acme",
+      { name: "Işık Hatırlat", apiName: "Isik_Hatirlat", description: "", category: "schedule" },
+      undefined,
+    ),
+  );
+  expect(router.push).toHaveBeenCalledWith("/crm/acme/settings/functions/fn");
+});
+
+it("finds functions, and says why one cannot be deleted", async () => {
+  const user = userEvent.setup();
+  actions.deleteFunction.mockResolvedValue({ ok: false, message: "In use.", fields: {} });
+  const item: FunctionSummary = { ...stored, lastRun: null, used: true };
+  show(
+    <FunctionList
+      orgSlug="acme"
+      functions={[item, { ...item, id: "b", name: "İzin", apiName: "Izin" }]}
+      users={users}
+    />,
+  );
+  await user.type(screen.getByLabelText("Search functions"), "izin");
+  expect(screen.queryByRole("link", { name: "Remind" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Delete İzin" }));
+  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("In use.");
+});
+
+it("runs what the editor holds with test values, without saving it", async () => {
+  const user = userEvent.setup();
+  actions.testFunction.mockResolvedValue({ ok: true, value: run });
+  editor();
+  await user.type(screen.getByLabelText("Code of the function"), " + 1");
+  await user.click(screen.getByRole("button", { name: "Run" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText(/really changed/)).toBeTruthy();
+  const city = dialog.getByLabelText("city (Text)");
+  await user.clear(city);
+  await user.type(city, "İzmir");
+  await user.click(dialog.getByRole("button", { name: "Run" }));
+  expect(actions.testFunction).toHaveBeenCalledWith(
+    "acme",
+    "fn",
+    { code: "return city + 1", arguments: stored.arguments },
+    { city: "İzmir" },
+  );
+  expect(await screen.findByText("hello")).toBeTruthy();
+  expect(actions.saveFunctionCode).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: /Details of the run/ })).toBeTruthy();
+});
+
+it("saves with the revision it started from, and names the argument that is wrong", async () => {
+  const user = userEvent.setup();
+  actions.saveFunctionCode.mockResolvedValueOnce({
+    ok: false,
+    message: "Invalid",
+    fields: { "arguments.1.name": ["reserved"] },
+  });
+  editor("tr");
+  const save = screen.getByRole("button", { name: "Kaydet" });
+  expect(save.hasAttribute("disabled")).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Bağımsız değişken ekle" }));
+  const second = within(screen.getByRole("group", { name: "Bağımsız değişken 2" }));
+  await user.type(second.getByLabelText("Değişken adı"), "class");
+  await user.click(save);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Bağımsız değişken 2: bu sözcüğün dilde özel bir anlamı var",
+  );
+  const list = [...stored.arguments, { name: "class", type: "string", value: null }];
+  expect(actions.saveFunctionCode).toHaveBeenCalledWith(
+    "acme",
+    "fn",
+    { code: "return city", arguments: list },
+    5,
+  );
+  actions.saveFunctionCode.mockResolvedValueOnce({
+    ok: true,
+    value: { ...stored, arguments: list, version: 3, revision: 6 },
+  });
+  await user.click(save);
+  expect(await screen.findByText("Sürüm 3 olarak kaydedildi.")).toBeTruthy();
+});
+
+it("restores an older version after asking", async () => {
+  const user = userEvent.setup();
+  actions.restoreFunction.mockResolvedValue({
+    ok: true,
+    value: { ...stored, code: "return 1", arguments: [], version: 3, revision: 6 },
+  });
+  editor();
+  await user.click(screen.getByRole("button", { name: "Restore version 1" }));
+  await user.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Restore" }),
+  );
+  await waitFor(() => expect(actions.restoreFunction).toHaveBeenCalledWith("acme", "fn", 1, 5));
+  await waitFor(() =>
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Code of the function").value).toBe(
+      "return 1",
+    ),
+  );
+});

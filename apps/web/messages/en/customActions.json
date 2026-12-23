@@ -72,7 +72,7 @@
       "kiosk": "Kiosk",
       "prompt": "Execution Prompt"
     },
-    "actionsNote": "Only “Invoke a URL” works in this CRM. It has no functions, widgets, web tabs, client scripts, kiosks or execution prompts, so those actions cannot be chosen.",
+    "actionsNote": "Only “Invoke a URL” can be chosen. Functions of this CRM run from workflow rules and schedules, not yet from buttons. Widgets, web tabs, client scripts, kiosks and execution prompts do not exist here.",
     "page": "Select Page",
     "position": "Select Position",
     "pages": {

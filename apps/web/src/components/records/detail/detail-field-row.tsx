@@ -2,7 +2,7 @@
 
 import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -36,6 +36,17 @@ export interface DetailFieldRowProps {
   suffix?: string;
   valueSuffix?: string;
   onEdit?: (apiName: string) => void;
+  /** Places the label and the value itself, as a page design does; `layout` is not used then. */
+  frame?: (pieces: DetailFieldPieces) => ReactNode;
+}
+
+export interface DetailFieldPieces {
+  label: string;
+  value: ReactNode;
+  /** What stands behind the value: its suffix, the call button and the pencil. */
+  extras: ReactNode;
+  editing: boolean;
+  empty: boolean;
 }
 
 export function DetailFieldRow({
@@ -49,6 +60,7 @@ export function DetailFieldRow({
   suffix,
   valueSuffix,
   onEdit,
+  frame,
 }: DetailFieldRowProps) {
   const t = useUiTranslations();
   const recordLabel = useRecordLabel();
@@ -89,7 +101,7 @@ export function DetailFieldRow({
   const [wrappedLink, setWrappedLink] = useState(false);
 
   useLayoutEffect(() => {
-    if (layout === "business" || editing) {
+    if (frame || layout === "business" || editing) {
       setWrappedValue(false);
       setWrappedLink(false);
       return;
@@ -122,7 +134,81 @@ export function DetailFieldRow({
     const observer = new ResizeObserver(measure);
     observer.observe(wrap);
     return () => observer.disconnect();
-  }, [layout, editing]);
+  }, [frame, layout, editing]);
+
+  const label = adapter.getNamedLabel(field.label, field.custom);
+  const shown =
+    editing && inline ? (
+      <InlineFieldEditor
+        key={rowId}
+        field={field}
+        value={value}
+        users={inline.users}
+        lookupOwnerNames={inline.ownerNames ?? ownerNames}
+        onSave={inline.save}
+        onCancel={close}
+        onComplete={close}
+      />
+    ) : editable && !LINK_TYPES.has(field.dataType) ? (
+      <button
+        ref={valueButton}
+        type="button"
+        className="detail-inline-value-button"
+        aria-label={t("recordUi.detail.editValue", { label: field.label })}
+        onClick={edit}
+      >
+        <FieldValueView
+          field={field}
+          value={value}
+          ownerNames={ownerNames}
+          format={format}
+          auditTimestamp={auditTimestamp}
+        />
+      </button>
+    ) : (
+      <FieldValueView
+        field={field}
+        value={value}
+        ownerNames={ownerNames}
+        format={format}
+        auditTimestamp={auditTimestamp}
+      />
+    );
+  const extras = editing ? null : (
+    <>
+      {(suffix ?? valueSuffix) && !isFieldValueEmpty(field, value) ? (
+        <span className="detail-field-value" data-field-suffix style={{ whiteSpace: "pre-wrap" }}>
+          {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}
+        </span>
+      ) : null}
+      {callAction && !isFieldValueEmpty(field, value) ? (
+        <Button
+          variant="icon"
+          size="compact"
+          aria-label={t("recordUi.common.call")}
+          onPress={openCall ?? undefined}
+          laterModule={openCall ? undefined : "M5"}
+          className="ms-1.5 inline-flex shrink-0 size-4 text-text-muted hover:text-text items-center justify-center self-center"
+        >
+          <Icons.phone aria-hidden className="size-3.5" />
+        </Button>
+      ) : null}
+      {edit ? (
+        <FieldPencil
+          label={t("recordUi.detail.editField", { label: field.label })}
+          onClick={edit}
+        />
+      ) : null}
+    </>
+  );
+  if (frame)
+    return frame({
+      label,
+      value: shown,
+      extras,
+      editing,
+      empty: isFieldValueEmpty(field, value),
+    });
 
   return (
     <div
@@ -131,75 +217,10 @@ export function DetailFieldRow({
       data-detail-wrapped={wrappedValue ? "true" : undefined}
       data-detail-wrapped-link={wrappedLink ? "true" : undefined}
     >
-      <div className="detail-field-label">{adapter.getNamedLabel(field.label, field.custom)}</div>
+      <div className="detail-field-label">{label}</div>
       <div className="detail-field-value-wrap" ref={valueWrapRef}>
-        {editing && inline ? (
-          <InlineFieldEditor
-            key={rowId}
-            field={field}
-            value={value}
-            users={inline.users}
-            lookupOwnerNames={inline.ownerNames ?? ownerNames}
-            onSave={inline.save}
-            onCancel={close}
-            onComplete={close}
-          />
-        ) : (
-          <>
-            {editable && !LINK_TYPES.has(field.dataType) ? (
-              <button
-                ref={valueButton}
-                type="button"
-                className="detail-inline-value-button"
-                aria-label={t("recordUi.detail.editValue", { label: field.label })}
-                onClick={edit}
-              >
-                <FieldValueView
-                  field={field}
-                  value={value}
-                  ownerNames={ownerNames}
-                  format={format}
-                  auditTimestamp={auditTimestamp}
-                />
-              </button>
-            ) : (
-              <FieldValueView
-                field={field}
-                value={value}
-                ownerNames={ownerNames}
-                format={format}
-                auditTimestamp={auditTimestamp}
-              />
-            )}
-            {(suffix ?? valueSuffix) && !isFieldValueEmpty(field, value) ? (
-              <span
-                className="detail-field-value"
-                data-field-suffix
-                style={{ whiteSpace: "pre-wrap" }}
-              >
-                {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}
-              </span>
-            ) : null}
-            {callAction && !isFieldValueEmpty(field, value) ? (
-              <Button
-                variant="icon"
-                size="compact"
-                aria-label={t("recordUi.common.call")}
-                onPress={openCall ?? undefined}
-                laterModule={openCall ? undefined : "M5"}
-                className="ms-1.5 inline-flex shrink-0 size-4 text-text-muted hover:text-text items-center justify-center self-center"
-              >
-                <Icons.phone aria-hidden className="size-3.5" />
-              </Button>
-            ) : null}
-            {edit ? (
-              <FieldPencil
-                label={t("recordUi.detail.editField", { label: field.label })}
-                onClick={edit}
-              />
-            ) : null}
-          </>
-        )}
+        {shown}
+        {extras}
       </div>
     </div>
   );

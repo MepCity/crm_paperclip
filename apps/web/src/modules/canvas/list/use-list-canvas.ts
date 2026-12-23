@@ -1,0 +1,58 @@
+"use client";
+
+import { fieldsOf } from "@crm/core/canvas/access";
+import type { CanvasView } from "@crm/core/canvas/model";
+import { useQuery } from "@tanstack/react-query";
+import { createContext, useMemo } from "react";
+import { apiFetch } from "@/lib/api/client/fetch";
+import { usePreference } from "@/lib/preferences";
+
+export interface ListCanvas {
+  /** The designs that are switched on for this module. */
+  designs: readonly CanvasView[];
+  loading: boolean;
+  /** The design the list is drawn with; null for the module's own table. */
+  active: CanvasView | null;
+  /** A design is chosen, but not here yet. */
+  pending: boolean;
+  /** The chosen design was switched off or deleted. */
+  gone: boolean;
+  /** Fields the design needs next to the columns of the view. */
+  fields: readonly string[];
+  choose: (id: string | null) => void;
+  save: (id: string) => void;
+  settingsHref: string;
+}
+/** The presentation menu of the list reads this. */
+export const ListCanvasContext = createContext<ListCanvas | null>(null);
+const NO_FIELDS: readonly string[] = [];
+
+/** The list designs of a module. The choice is remembered per person, like the presentation. */
+export function useListCanvas(
+  orgSlug: string,
+  module: string,
+  /** Off while the list is shown in another way. */
+  shown: boolean,
+): Omit<ListCanvas, "choose"> {
+  const [chosen, save] = usePreference(`list.canvas.${module}`, "");
+  const query = useQuery({
+    queryKey: ["canvas", orgSlug, "lists", module],
+    queryFn: async () =>
+      ((await apiFetch(orgSlug, `/crm/v2.2/canvas/lists/${module}`)) as { designs?: CanvasView[] })
+        .designs ?? [],
+    retry: false,
+  });
+  const designs = query.data ?? [];
+  const active = (shown && chosen && designs.find((design) => design.id === chosen)) || null;
+  const fields = useMemo(() => (active ? fieldsOf(active.definition) : NO_FIELDS), [active]);
+  return {
+    designs,
+    loading: query.isLoading,
+    active,
+    pending: shown && chosen !== "" && query.isLoading,
+    gone: shown && chosen !== "" && query.isSuccess && !active,
+    fields,
+    save,
+    settingsHref: `/crm/${orgSlug}/settings/canvas?tab=list`,
+  };
+}
