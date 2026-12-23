@@ -72,6 +72,8 @@
     "emptyMessageBody": "Message body cannot be empty.",
     "contactNoEmail": "The contact has no email address.",
     "invalidRecipient": "Invalid recipient.",
+    "unavailableRange": "The end must be after the start.",
+    "unavailableComments": "Comments can have at most 2000 characters.",
     "recentItemRequired": "Name the module and the record.",
     "listedTax": "Choose a listed tax.",
     "groupContainsItself": "A group cannot contain itself.",

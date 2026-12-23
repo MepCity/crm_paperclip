@@ -57,6 +57,7 @@ import {
   movePatch,
   selectionValues,
   shiftDate,
+  spanOf,
   undoPatch,
   visibleRange,
   type WorkWeek,
@@ -64,6 +65,12 @@ import {
 } from "./calendar-model";
 import { exportOwnMeetings } from "./calendar-transfer";
 import { minuteOfTime } from "./preferences";
+import {
+  UnavailabilityDetails,
+  UnavailableDialog,
+  type UnavailableSpan,
+  useUnavailability,
+} from "./unavailability";
 import { isWorkWeek, useWeekdayNames, WorkWeekFields } from "./work-week-fields";
 import "./calendar.css";
 
@@ -199,6 +206,10 @@ export function CalendarScreen({
     setMoved({});
   };
 
+  const times = useUnavailability(orgSlug, userId, range, timeZone, mine);
+  const [marking, setMarking] = useState<UnavailableSpan | null>(null);
+  const [blockId, setBlockId] = useState<string | null>(null);
+  const block = times.blocks.find((entry) => entry.event.id === blockId);
   const byId = useMemo(
     () => new Map((items.data ?? []).map((item) => [item.id, item])),
     [items.data],
@@ -229,7 +240,7 @@ export function CalendarScreen({
   const itemOf = (event: CalendarEvent) => byId.get(event.id);
   const renderEvent = (event: CalendarEvent): ReactNode => {
     const item = itemOf(event);
-    if (!item) return event.title;
+    if (!item) return <span className="truncate">{event.title}</span>;
     const Icon = KIND_ICON[item.kind];
     return (
       <span className="flex min-w-0 items-center gap-1">
@@ -252,12 +263,13 @@ export function CalendarScreen({
   };
   const eventClassName = (event: CalendarEvent) => {
     const item = itemOf(event);
-    if (!item) return "";
+    if (!item) return "calendar-item--unavailable";
     return `calendar-item--${item.kind}${item.done ? " calendar-item--done" : ""}${item.overdue ? " calendar-item--overdue" : ""}${item.locked ? " calendar-item--locked" : ""}`;
   };
   const openItem = (event: CalendarEvent, target: HTMLElement) => {
     const item = itemOf(event) ?? overdue.data?.find((entry) => entry.id === event.id);
     if (item) setOpened({ item, ref: { current: target } });
+    else if (times.blocks.some((entry) => entry.event.id === event.id)) setBlockId(event.id);
   };
 
   // Creating: a picked range opens the meeting window with it, in the reader's zone.
@@ -429,7 +441,7 @@ export function CalendarScreen({
   const nowMinute = minuteOfTime(nowWall.slice(11));
   const gridProps = {
     date,
-    events: shown,
+    events: [...shown, ...times.blocks.map((entry) => entry.event)],
     weekStartsOn,
     renderEvent,
     eventLabel,
@@ -440,7 +452,7 @@ export function CalendarScreen({
     onDayClick: openDay,
   };
   const dayItems = dayList
-    ? shown
+    ? gridProps.events
         .filter(
           (item) => item.start.slice(0, 10) <= dayList.day && item.end > `${dayList.day}T00:00`,
         )
@@ -556,14 +568,18 @@ export function CalendarScreen({
                           timeZone,
                         ),
                   );
+                else if (key === "unavailable")
+                  setMarking({
+                    allDay: false,
+                    start: `${date}T${preferences.workStart}`,
+                    end: `${date}T${String(Math.min(23, Number(preferences.workStart.slice(0, 2)) + 1)).padStart(2, "0")}${preferences.workStart.slice(2)}`,
+                  });
                 else router.push(moduleCreatePath(orgSlug, String(key)));
               }}
             >
               <MenuItem id="Meetings">{t("shell.meeting")}</MenuItem>
               <MenuItem id="Calls">{t("shell.call")}</MenuItem>
-              <MenuItem id="unavailable" isDisabled>
-                {t("modules.calendar.markUnavailable")}
-              </MenuItem>
+              <MenuItem id="unavailable">{t("modules.calendar.markUnavailable")}</MenuItem>
             </Menu>
           </MenuTrigger>
           <div className="relative">
@@ -897,6 +913,7 @@ export function CalendarScreen({
           anchor={{ ref: picked.ref, onClose: () => setPicked(null) }}
           onAction={(key) => {
             if (key === "meeting") setDraft(picked.values);
+            else if (key === "unavailable") setMarking(spanOf(picked.values, timeZone));
             else setCallStart(picked.values.Start_DateTime);
           }}
         >
@@ -905,10 +922,32 @@ export function CalendarScreen({
           <MenuItem id="appointment" isDisabled>
             {t("modules.calendar.newAppointment")}
           </MenuItem>
-          <MenuItem id="unavailable" isDisabled>
-            {t("modules.calendar.markUnavailable")}
-          </MenuItem>
+          <MenuItem id="unavailable">{t("modules.calendar.markUnavailable")}</MenuItem>
         </Menu>
+      )}
+      {marking && (
+        <UnavailableDialog
+          orgSlug={orgSlug}
+          span={marking}
+          timeZone={timeZone}
+          onClose={() => setMarking(null)}
+          onSaved={() => {
+            setNotice({ tone: "success", text: t("modules.calendar.unavailability.saved") });
+            void times.refresh();
+          }}
+        />
+      )}
+      {block && (
+        <UnavailabilityDetails
+          orgSlug={orgSlug}
+          block={block}
+          own={block.entry.userId === userId}
+          onClose={() => setBlockId(null)}
+          onRemoved={() => {
+            setNotice({ tone: "success", text: t("modules.calendar.unavailability.removed") });
+            void times.refresh();
+          }}
+        />
       )}
       {callStart && (
         <CallCreateDialog

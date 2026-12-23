@@ -482,3 +482,23 @@ export function undoPatch(item: CalendarItem, patch: Record<string, FieldValue>)
   }
   return before;
 }
+
+/** What the calendar shows between two wall times; an all-day end is exclusive, as on the grid. */
+export function spanOf(
+  values: ReturnType<typeof selectionValues>,
+  timeZone: string,
+): { allDay: boolean; start: string; end: string } {
+  if (values.All_day) {
+    const start = values.Start_DateTime.slice(0, 10);
+    return {
+      allDay: true,
+      start: `${start}T00:00`,
+      end: `${addDays(values.End_DateTime.slice(0, 10), 1)}T00:00`,
+    };
+  }
+  return {
+    allDay: false,
+    start: wallTime(Date.parse(values.Start_DateTime), timeZone),
+    end: wallTime(Date.parse(values.End_DateTime), timeZone),
+  };
+}

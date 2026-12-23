@@ -155,8 +155,9 @@ export const activityAutomationTableContracts: readonly TableContract[] = [
   { name: "activity_occurrences", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
-/** Calendar invitations and per-user calendar preferences (migrations 0035 and 0036). */
+/** Calendar invitations, preferences and unavailability (migrations 0035, 0036 and 0067). */
 export const calendarTableContracts: readonly TableContract[] = [
+  { name: "calendar_unavailability", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "calendar_invitation_states", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "calendar_incoming_invitations", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "calendar_processed_messages", privileges: ["SELECT", "INSERT"] },
