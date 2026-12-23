@@ -3,7 +3,7 @@ import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/err
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { supportsListPrint, supportsRecordPrint } from "@/components/records/print/print-modules";
+import { supportsPrint } from "@/components/records/print/print-modules";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { RecordDeletedMessage } from "@/components/shell/not-found-message";
 import { PageTitle } from "@/components/shell/page-title";
@@ -139,8 +139,7 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
     notFound();
   if (kind === "convert" && definition.apiName !== "Leads") notFound();
   if (kind === "submissions" && !isWebformUsageSupported(definition.apiName)) notFound();
-  if (kind === "print" && !supportsRecordPrint(definition.apiName)) notFound();
-  if (kind === "print-list" && !supportsListPrint(definition.apiName)) notFound();
+  if ((kind === "print" || kind === "print-list") && !supportsPrint(definition.apiName)) notFound();
   const printViewId =
     kind === "print-list" && props.searchParams ? (await props.searchParams).viewId : undefined;
   const { context } = await requireModulePage(route);
