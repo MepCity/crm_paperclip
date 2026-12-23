@@ -423,7 +423,8 @@ function ModuleListScreenLoaded({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
   const [campaignsOpen, setCampaignsOpen] = useState(false);
-  const [basisOpen, setBasisOpen] = useState(false);
+  // The records chosen when the dialog was opened: the selection may be reset while it loads.
+  const [basisIds, setBasisIds] = useState<string[] | null>(null);
   const privacyModule = usePrivacyModule(orgSlug, config.module);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
@@ -1214,7 +1215,7 @@ function ModuleListScreenLoaded({
       (flags?.edit ?? true) && {
         id: "processing-basis",
         label: t("compliance.basis.mass"),
-        onAction: () => setBasisOpen(true),
+        onAction: () => setBasisIds([...pageSelectedIds]),
       },
     transferModule &&
       allow.export && {
@@ -1380,14 +1381,14 @@ function ModuleListScreenLoaded({
           }}
         />
       ) : null}
-      {basisOpen ? (
+      {basisIds ? (
         <MassBasisDialog
           orgSlug={orgSlug}
           module={config.module}
-          ids={pageSelectedIds}
-          onClose={() => setBasisOpen(false)}
+          ids={basisIds}
+          onClose={() => setBasisIds(null)}
           onSaved={() => {
-            setBasisOpen(false);
+            setBasisIds(null);
             clearSelection();
             toast({ variant: "success", title: t("compliance.basis.done") });
           }}
