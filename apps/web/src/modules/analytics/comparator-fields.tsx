@@ -2,8 +2,14 @@
 
 import type { DashboardComparison, DashboardMonitorRow } from "@crm/core/dashboards/types";
 import { isReportDate } from "@crm/core/definitions/report-fields";
-import { REPORT_DATE_UNITS, type ReportDateUnit } from "@crm/core/definitions/types";
-import { isRecordDay } from "@crm/core/format";
+import { COMPARED_DATE_UNITS, type ReportDateUnit } from "@crm/core/definitions/types";
+import {
+  CALENDAR_FISCAL_YEAR,
+  fiscalSpan,
+  fiscalSpanOf,
+  isRecordDay,
+  zonedDay,
+} from "@crm/core/format";
 import type { FieldDefinition } from "@crm/core/records";
 import { useState } from "react";
 import { ValueInput } from "@/components/records/criteria/value-input";
@@ -13,8 +19,8 @@ import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
-import { periodStart } from "@/modules/reports/engine";
 import { FormRow, MeasureFields, useFieldChoices } from "./chart-fields";
+import { storedDay } from "./comparisons";
 import {
   Choice,
   CriteriaPart,
@@ -82,7 +88,7 @@ function PeriodList({
   const add = () => {
     if (!from) return;
     if (comparison.by === "time") {
-      const start = periodStart(from, comparison.unit, format.fiscalYear);
+      const start = storedDay(from, comparison.unit, format.fiscalYear);
       onChange({
         ...comparison,
         values: [...new Set([...comparison.values, start])].sort(),
@@ -279,7 +285,15 @@ export function ComparatorFields({
   };
   const picklist = comparison.by === "picklist";
   const dated = comparison.by === "time" || comparison.by === "custom";
-  const thisYear = new Date().getFullYear();
+  const format = useFormat();
+  const fiscalYear = format.fiscalYear ?? CALENDAR_FISCAL_YEAR;
+  const yearly =
+    comparison.by === "time" && (comparison.unit === "year" || comparison.unit === "calendar_year")
+      ? comparison.unit
+      : null;
+  const today = zonedDay(new Date(), format.timeZone);
+  const thisYear =
+    yearly === "year" ? fiscalSpanOf(fiscalYear, "year", today).year : Number(today.slice(0, 4));
   const lists = { users: people, roles };
   const chosen = picklist ? find(comparison.field) : undefined;
   return (
@@ -334,7 +348,7 @@ export function ComparatorFields({
           <Choice<ReportDateUnit>
             label={t("dashboards.form.timeUnit")}
             value={comparison.unit}
-            options={REPORT_DATE_UNITS.map((id) => ({
+            options={COMPARED_DATE_UNITS.map((id) => ({
               id,
               label: t(`dashboards.form.timeUnits.${id}`),
             }))}
@@ -359,15 +373,21 @@ export function ComparatorFields({
             onChange={(values) => set({ ...comparison, values } as DashboardComparison)}
           />
         )}
-        {comparison.by === "time" && comparison.unit === "year" ? (
+        {comparison.by === "time" && yearly ? (
           <MultiSelect
             label={t("dashboards.form.years")}
             placeholder={t("dashboards.form.years")}
             options={Array.from({ length: thisYear + 1 - FIRST_YEAR + 1 }, (_, index) => {
-              const year = String(FIRST_YEAR + index);
-              return { id: `${year}-01-01`, label: year };
+              const year = FIRST_YEAR + index;
+              const day =
+                yearly === "year" ? fiscalSpan(fiscalYear, "year", year, 1).from : `${year}-01-01`;
+              return {
+                id: storedDay(day, yearly, fiscalYear),
+                label: periodName(day, yearly, t, display, format),
+              };
             })}
-            value={comparison.values}
+            // Days chosen before a change of the fiscal year stand for the periods they lie in now.
+            value={[...new Set(comparison.values.map((day) => storedDay(day, yearly, fiscalYear)))]}
             onChange={(values) => set({ ...comparison, values: values.sort() })}
           />
         ) : (

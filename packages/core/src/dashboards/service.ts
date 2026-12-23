@@ -9,7 +9,12 @@ import {
   safe,
   validateReportDefinition,
 } from "../definitions/service";
-import { REPORT_CHART_ORDERS, REPORT_DATE_UNITS, type ReportGroup } from "../definitions/types";
+import {
+  COMPARED_DATE_UNITS,
+  REPORT_CHART_ORDERS,
+  REPORT_DATE_UNITS,
+  type ReportGroup,
+} from "../definitions/types";
 import { isRecordDay } from "../format";
 import { type Criteria, criteriaRows } from "../records";
 import type { OrgContext } from "../tenancy/types";
@@ -85,7 +90,7 @@ const comparison = z.union([
   z
     .object({
       by: z.literal("time"),
-      unit: z.enum(REPORT_DATE_UNITS),
+      unit: z.enum(COMPARED_DATE_UNITS),
       values: names(MAX_COMPARED).refine((list) => list.every(isRecordDay)),
     })
     .strict(),

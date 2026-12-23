@@ -1,4 +1,5 @@
 import {
+  type DashboardComparison,
   type DashboardComponent,
   type DashboardMeasure,
   type DashboardPeriod,
@@ -130,17 +131,27 @@ const isRestricted = (result: ReportResult) =>
 const moneyOf = (infos: readonly (MeasureInfo | undefined)[], result: ReportResult) =>
   infos.some((info) => info?.field?.dataType === "currency") ? result.currency : null;
 
+/** An unusual week is a fiscal one; detectors store it as a plain week. */
+const fiscalWeeks = <T extends DashboardComponent>(component: T): T =>
+  component.type === "anomaly" && component.grouping?.unit === "week"
+    ? { ...component, grouping: { ...component.grouping, unit: "fiscal_week" } }
+    : component;
+/** Days of a changed fiscal year can fall into one period, which is then shown once. */
+const comparedStarts = (
+  { unit, values }: Extract<DashboardComparison, { by: "time" }>,
+  { fiscalYear }: ComputeOptions,
+) => [...new Set(values.map((value) => periodStart(value, unit, fiscalYear)))];
 /** Takes over module and conditions of the chosen report; null when it is gone. */
 async function withReport(
   component: DashboardComponent,
   options: ComputeOptions,
 ): Promise<(DashboardComponent & Related) | null> {
-  if (!component.reportId) return component;
+  if (!component.reportId) return fiscalWeeks(component);
   const report = await options.report(component.reportId);
   // A report moved to another module no longer fits the measure and grouping.
   if (!report || report.module !== component.module) return null;
   return {
-    ...component,
+    ...fiscalWeeks(component),
     criteria: allOf(report.criteria, component.criteria),
     ...(report.related ? { related: report.related } : {}),
   };
@@ -284,9 +295,7 @@ async function comparedBy(
     case "picklist":
       return by(comparison.field);
     case "time": {
-      const starts = comparison.values
-        .map((value) => periodStart(value, comparison.unit, options.fiscalYear))
-        .sort();
+      const starts = comparedStarts(comparison, options).sort();
       const last = starts.at(-1) as string;
       return {
         source: service,
@@ -317,8 +326,7 @@ async function computeComparator(
     for (const [index, range] of comparison.values.entries())
       columns.push({ key: String(index), name: null, range });
   else if (comparison.by === "time")
-    for (const value of comparison.values)
-      columns.push({ key: periodStart(value, comparison.unit, options.fiscalYear), name: null });
+    for (const key of comparedStarts(comparison, options)) columns.push({ key, name: null });
   else if (comparison.by === "picklist") {
     const { fields } = await service.getModule(component.module);
     const found = fields.find((item) => item.apiName === comparison.field);

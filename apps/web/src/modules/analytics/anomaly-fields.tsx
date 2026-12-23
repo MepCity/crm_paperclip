@@ -206,7 +206,9 @@ export function AnomalyFields({
           options={[
             ...FREQUENCIES.map((id) => ({
               id,
-              label: t(`dashboards.form.timeUnits.${id}`),
+              label: t(
+                id === "week" ? "dashboards.form.fiscalWeekly" : `dashboards.form.timeUnits.${id}`,
+              ),
               disabled: id === "day" && period === "this_year",
             })),
             // Older detectors also know quarters and years.

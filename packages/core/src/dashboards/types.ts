@@ -5,6 +5,7 @@ import type {
   ReportDateUnit,
   ReportGroup,
   ReportMeasure,
+  StoredDateUnit,
 } from "../definitions/types";
 import type { Criteria, FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
@@ -106,7 +107,7 @@ export type DashboardCategory =
 export interface DashboardElapsed {
   from: string;
   to: string;
-  unit: ReportDateUnit;
+  unit: StoredDateUnit;
   first: number;
   last: number;
 }
@@ -121,7 +122,7 @@ export type DashboardComparison =
   | { by: "roles"; values: readonly string[] }
   /** Values of a picklist of the component's module. */
   | { by: "picklist"; field: string; values: readonly string[] }
-  /** First days of the periods. */
+  /** A day of each period, so that the periods follow a changed fiscal year. */
   | { by: "time"; unit: ReportDateUnit; values: readonly string[] }
   | { by: "custom"; values: readonly { from: string; to: string }[] };
 export interface DashboardStages {

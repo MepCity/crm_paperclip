@@ -228,9 +228,11 @@
     "timeUnits": {
       "day": "Günlük",
       "week": "Takvim haftası",
+      "fiscal_week": "Mali hafta",
       "month": "Aylık",
-      "quarter": "Çeyrek",
-      "year": "Yıllık"
+      "quarter": "Mali çeyrek",
+      "calendar_year": "Yıllık",
+      "year": "Mali yıl"
     },
     "timeUnit": "Zaman dilimi",
     "years": "Yıllar",
@@ -260,7 +262,8 @@
     "daysOf": "Gün: {stage}",
     "stageHint": "Bir aşamaya her giriş ayrı sayılır; geri dönen kayıt yeniden sayılır.",
     "sameMeasures": "İki eksen de aynı sayıyı gösteriyor.",
-    "zoneHint": "Bir grup, iki değerinin de ulaştığı bölgede yer alır; en koyu bölge en iyisidir."
+    "zoneHint": "Bir grup, iki değerinin de ulaştığı bölgede yer alır; en koyu bölge en iyisidir.",
+    "fiscalWeekly": "Haftalık (mali)"
   },
   "records": {
     "title": "Kayıtlar",

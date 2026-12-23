@@ -228,9 +228,11 @@
     "timeUnits": {
       "day": "Daily",
       "week": "Calendar week",
+      "fiscal_week": "Fiscal week",
       "month": "Monthly",
-      "quarter": "Quarter",
-      "year": "Yearly"
+      "quarter": "Fiscal quarter",
+      "calendar_year": "Yearly",
+      "year": "Fiscal year"
     },
     "timeUnit": "Time period",
     "years": "Years",
@@ -260,7 +262,8 @@
     "daysOf": "Days: {stage}",
     "stageHint": "Every stay in a stage counts, so a record that comes back counts again.",
     "sameMeasures": "Both axes show the same number.",
-    "zoneHint": "A group lies in the zone that both of its values reach; the darkest zone is the best one."
+    "zoneHint": "A group lies in the zone that both of its values reach; the darkest zone is the best one.",
+    "fiscalWeekly": "Weekly (fiscal)"
   },
   "records": {
     "title": "Records",

@@ -22,8 +22,9 @@ export function periodsBetween(
   unit: ReportDateUnit,
   fiscalYear: FiscalYearSettings = CALENDAR_FISCAL_YEAR,
 ): number {
-  if (unit === "day" || unit === "week")
-    return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 / (unit === "week" ? 7 : 1));
+  if (unit === "day" || unit === "week" || unit === "fiscal_week")
+    return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 / (unit === "day" ? 1 : 7));
+  if (unit === "calendar_year") return Number(to.slice(0, 4)) - Number(from.slice(0, 4));
   const index = (day: string) =>
     unit === "month"
       ? Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))

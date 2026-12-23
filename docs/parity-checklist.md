@@ -1730,7 +1730,11 @@ administrators may also give ready-made reports one. Known gaps:
   of conditions 10; stored components beyond that stay. Still guessed: an unusual period
   is outside two standard deviations and 10 % of up to six earlier periods; the zone of a
   group is the worse one of its two values; comparator changes refer to the column before
-  for periods and to the first column otherwise. Fiscal periods are calendar periods.
+  for periods and to the first column otherwise. Quarters and years
+  follow the fiscal year of the organization, as in reports. Fiscal weeks, of the
+  comparator and the anomaly detector, count from the first day of a custom fiscal
+  year and are calendar weeks in a standard one: how the reference counts them there
+  is not known.
   Stages come from the record timeline: a record without a recorded creation counts in
   its first known stage from the day it was created, and the component names how many.
 - Matrix reports are not offered. Sharing is organization-wide:

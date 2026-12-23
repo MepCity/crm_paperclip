@@ -1,6 +1,6 @@
 import type { DashboardMeasure } from "@crm/core/dashboards/types";
 import type { ReportDateUnit } from "@crm/core/definitions";
-import type { FiscalYearSettings } from "@crm/core/format";
+import { addDays, type FiscalYearSettings } from "@crm/core/format";
 import { amountOf, rounded } from "@/modules/reports/chart";
 import { nextPeriodStart, periodStart } from "@/modules/reports/engine";
 import type { ChartPoint, ReportGroupNode } from "@/modules/reports/port";
@@ -98,4 +98,16 @@ export function anomalyPoints(
         }
       : null,
   };
+}
+
+/** The middle of a period stays in the period that takes its place when the fiscal year changes. */
+export function storedDay(
+  day: string,
+  unit: ReportDateUnit,
+  fiscalYear: FiscalYearSettings | undefined,
+) {
+  const start = periodStart(day, unit, fiscalYear);
+  if (unit !== "quarter" && unit !== "year") return start;
+  const days = (Date.parse(nextPeriodStart(start, unit, fiscalYear)) - Date.parse(start)) / 864e5;
+  return addDays(start, Math.floor(days / 2));
 }

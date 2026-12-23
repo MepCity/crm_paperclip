@@ -4,7 +4,7 @@ import type {
   DashboardMeasure,
   DashboardQuery,
 } from "@crm/core/dashboards";
-import type { ReportDateUnit } from "@crm/core/definitions";
+import type { StoredDateUnit } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import { zonedDay } from "@crm/core/format";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
@@ -214,7 +214,7 @@ export function categoryField(
 const lastDayOfMonth = (day: string) =>
   new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).getUTCDate();
 /** 1: within the first day, week, … after the start. Null: it ended before it started. */
-export function elapsedPeriod(from: string, to: string, unit: ReportDateUnit): number | null {
+export function elapsedPeriod(from: string, to: string, unit: StoredDateUnit): number | null {
   if (to < from) return null;
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
   if (unit === "day") return days + 1;
