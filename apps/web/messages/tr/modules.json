@@ -336,6 +336,7 @@
     "importNotCalendar": "Bu bir iCalendar dosyası değil.",
     "importTooMany": "Dosyada 500'den fazla etkinlik var.",
     "importFound": "{count, plural, one {# etkinlik bulundu.} other {# etkinlik bulundu.}}",
+    "importUnreadable": "{count, plural, one {# etkinliğin tarihi okunamadı, eklenmeyecek.} other {# etkinliğin tarihi okunamadı, eklenmeyecek.}}",
     "importRun": "İçe Aktar",
     "importDone": "{created} eklendi, {skipped} takviminizde zaten vardı, {failed} eklenemedi.",
     "importFirstOnly": "{count, plural, one {Yinelenen # etkinliğin} other {Yinelenen # etkinliğin}} yalnız ilk tarihi eklendi, çünkü toplantılar bu biçimde yinelenemiyor.",

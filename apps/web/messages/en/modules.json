@@ -336,6 +336,7 @@
     "importNotCalendar": "This is not an iCalendar file.",
     "importTooMany": "The file has more than 500 events.",
     "importFound": "{count, plural, one {# event found.} other {# events found.}}",
+    "importUnreadable": "{count, plural, one {# event has no readable date and is left out.} other {# events have no readable date and are left out.}}",
     "importRun": "Import",
     "importDone": "{created} added, {skipped} already in your calendar, {failed} could not be added.",
     "importFirstOnly": "{count, plural, one {# repeating event was} other {# repeating events were}} added for the first date only, because meetings cannot repeat that way.",

@@ -190,9 +190,13 @@ function durationMs(value: string): number | null {
 
 /**
  * The events of an iCalendar file. Times with Z are UTC, times with TZID are read in that zone
- * and floating times in `timeZone` (the user's own). Events without a start are skipped.
+ * and floating times in `timeZone` (the user's own). Cancelled events are left out; events
+ * without a readable start are counted in `unreadable`, so nobody misses them silently.
  */
-export function parseIcs(source: string, timeZone: string): IcsEvent[] {
+export function readIcs(
+  source: string,
+  timeZone: string,
+): { events: IcsEvent[]; unreadable: number } {
   const unfolded = source.replace(/\r\n|\r/g, "\n").replace(/\n[ \t]/g, "");
   const lines = unfolded.split("\n").map((line) => line.trimEnd());
   if (!lines.some((line) => line.toUpperCase() === "BEGIN:VCALENDAR"))
@@ -227,8 +231,20 @@ export function parseIcs(source: string, timeZone: string): IcsEvent[] {
       properties.some(({ name }) => name === "RECURRENCE-ID") ? [uidOf(properties)] : [],
     ),
   );
-  return found.flatMap((properties) => eventOf(properties, timeZone, zones, changed) ?? []);
+  const planned = found.filter((properties) => !isCancelled(properties));
+  const events = planned.flatMap(
+    (properties) => eventOf(properties, timeZone, zones, changed) ?? [],
+  );
+  return { events, unreadable: planned.length - events.length };
 }
+
+export const parseIcs = (source: string, timeZone: string) => readIcs(source, timeZone).events;
+
+const isCancelled = (properties: readonly Property[]) =>
+  properties
+    .find(({ name }) => name === "STATUS")
+    ?.value.trim()
+    .toUpperCase() === "CANCELLED";
 
 const uidOf = (properties: readonly Property[]) =>
   properties.find(({ name }) => name === "UID")?.value.trim() ?? "";
@@ -271,7 +287,6 @@ function eventOf(
   changed: ReadonlySet<string>,
 ): IcsEvent | null {
   const get = (name: string) => properties.find((property) => property.name === name);
-  if (get("STATUS")?.value.trim().toUpperCase() === "CANCELLED") return null;
   const startProperty = get("DTSTART");
   if (!startProperty) return null;
   const start = timeOf(startProperty, timeZone, zones);
