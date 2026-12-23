@@ -116,6 +116,31 @@ beforeAll(async () => {
       "INSERT INTO chat_messages (organization_id, conversation_id, author_user_id, body, seq) VALUES ($1, $2, $3, $4, 1)",
       [org, rows[0].id, first.ctx.userId, `merhaba ${ODD}`],
     );
+    for (const { ctx } of [first, second]) {
+      await db.query(
+        "INSERT INTO compliance_settings (organization_id, enabled, updated_by) VALUES ($1, true, 'x')",
+        [ctx.orgId],
+      );
+      await db.query(
+        `INSERT INTO compliance_records (organization_id, module, record_id, basis, updated_by)
+          VALUES ($1, 'Leads', '1', 'consent', 'x')`,
+        [ctx.orgId],
+      );
+      await db.query(
+        "INSERT INTO compliance_erasures (organization_id, subject, records, erased_by) VALUES ($1, 'address:x', 1, 'x')",
+        [ctx.orgId],
+      );
+    }
+    const kpi = await db.query(
+      `INSERT INTO motivator_kpis (organization_id, name, module, time_field, recipient, points, updated_by)
+        VALUES ($1, 'Won', 'Deals', 'Closing_Date', 'Owner', '{"kind":"fixed","value":5}', 'x') RETURNING id`,
+      [org],
+    );
+    await db.query(
+      `INSERT INTO motivator_targets (organization_id, name, kpi_id, unit, badge, entries, next_from, updated_by)
+        VALUES ($1, 'May', $2, 'month', 'star', '[]', '2026-05-01', 'x')`,
+      [org, kpi.rows[0].id],
+    );
   } finally {
     await db.end();
   }
@@ -217,9 +242,17 @@ it("restores the frozen moment into an empty installation", async () => {
     await app.query("SELECT set_config('app.org_id', $1, false)", [second.ctx.orgId]);
     expect(await rows()).toEqual([{ id: second.ctx.orgId }]);
     await expect(app.query("SELECT * FROM accounts")).rejects.toThrow("permission denied");
+    // A function that runs with the rights of its owner erases in one organization only.
+    await app.query("SELECT compliance_forget('{Leads}', '{1}', '')");
   } finally {
     await app.end();
   }
+
+  expect(
+    (await query(target.url, "SELECT organization_id AS id FROM compliance_records")).rows,
+  ).toEqual([{ id: org() }]);
+  await query(target.url, "DELETE FROM motivator_kpis");
+  expect((await query(target.url, "SELECT 1 FROM motivator_targets")).rowCount).toBe(0);
 
   // The bytes and the sealed secret open through the application's own code.
   const body = await openContentBlob(
@@ -233,11 +266,13 @@ it("restores the frozen moment into an empty installation", async () => {
     loadSecretBoxFromEnv(env).open(secret, { organizationId: org(), purpose: `connection:${id}` }),
   ).toBe("sealed-value");
 
-  // A second backup of the restored installation has the same content.
+  // A backup of a restored installation has the same content.
+  const untouched = emptyTarget();
+  await restore(backup.folder, untouched);
   const again = await backupInstallation({
     to: path.join(folder, "again"),
-    databaseUrl: target.url,
-    roots: target.roots,
+    databaseUrl: untouched.url,
+    roots: untouched.roots,
     env,
   });
   const content = (tables: typeof backup.manifest.tables) =>

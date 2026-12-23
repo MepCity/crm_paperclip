@@ -29,7 +29,7 @@ export const SETTINGS: readonly Setting[] = [
   {
     name: "APP_SECRET",
     kind: "secret",
-    note: "signs sessions and web form tokens; opens second factors made without a key ring",
+    note: "signs sessions and form tokens, finds consents and blocked addresses, opens second factors made without a key ring",
   },
   {
     name: "SECRET_BOX_KEYS",

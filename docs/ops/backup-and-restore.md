@@ -15,7 +15,7 @@ the records of one organization as CSV files (ADR 0033); nothing can be restored
 
 | Part | Content |
 | --- | --- |
-| `database/` | Every table of every organization as compressed text: records, recycle bin, history, users and password hashes, profiles, roles, sharing, custom fields and layouts, workflows and waiting jobs, templates, drafts, chats, feeds, portals, web forms, sealed secrets |
+| `database/` | Every table of every organization as compressed text: records, recycle bin, history, users and password hashes, profiles, roles, sharing, custom fields and layouts, workflows and waiting jobs, templates, drafts, chats, feeds, portals, web forms, consents and erasures, Motivator, sealed secrets |
 | `files/attachments/` | Every uploaded file: attachments, Documents with all versions, files and images of fields, of templates and of drafts |
 | `files/backups/` | The archives of the Data Backup page that can still be downloaded |
 | `manifest.json` | Row counts, checksums, migration level, rights and row level security as text, names of the settings |
@@ -29,7 +29,8 @@ keeps files outside the database.
 - **Values of settings.** The manifest names them and says which were set. Keep `APP_SECRET`,
   `SECRET_BOX_KEYS` and `SECRET_BOX_ACTIVE_KEY_ID` (`.env.local` or your secret store) in a password
   manager, apart from the backup. Without them the secrets of connections and the second factors of
-  users are lost for good, and everybody has to sign in again.
+  users are lost for good, consents and blocked addresses are no longer found by e-mail address, and
+  everybody has to sign in again.
 - **Passwords of the database roles** `crm_owner`, `crm_app` and `crm_auth`. The roles are created
   when they are missing; their passwords belong to the server.
 - **The application itself.** Note the commit that runs. A restore needs that version or a newer one.
@@ -57,7 +58,8 @@ fails instead of leaving rows out.
 
 **How often:** every night, and before every update of the application. You lose at most what was
 entered since the last backup; run it more often if a day is too much. Keep for example 7 daily,
-4 weekly and 6 monthly backups, at least one of them on another machine. The command deletes
+4 weekly and 6 monthly backups, at least one of them on another machine. People who were erased
+on request (ADR 0042) stay in older backups, so do not keep any longer than needed. The command deletes
 nothing: remove old folders yourself, and any `*.partial` folder that a crash left behind.
 
 ```cron
@@ -85,6 +87,9 @@ PostgreSQL or of its provider; the stored files then still need a copy of their 
 8. Sessions that were open at the time of the backup are valid again, also ones that were ended
    later. After a break-in, empty the table `sessions` and `portal_sessions` before the start, and
    repeat password changes that were made since the backup.
+9. **Erase people again** who were erased on request since the backup: the restore brings them and
+   their files back, and the receipt of the erasure is lost with the old database. Keep a dated list
+   of such requests outside the application.
 
 The command builds the database under another name, with the migrations of the application, fills it
 and compares it with the backup: rows and content of every table, sequences, migration level, foreign
@@ -97,7 +102,8 @@ It refuses
 - a backup that is unfinished, or in which a single byte differs;
 - a target with data. `--replace` renames the present database to `crm_before_restore_<time>` and
   moves the files into `.before-restore-<time>` in their folder. Nothing is deleted; remove both when
-  you no longer need them. The application must be stopped;
+  you no longer need them. Stop the application before: with your own server the command only
+  notices one that has a connection open at that moment;
 - other keys than those of the backup. `--without-keys` goes on when they are lost for good.
 
 If the computer stops in the middle, delete what is left: a database `crm_restoring_<time>` and a
