@@ -1879,8 +1879,9 @@ test.describe("Leads list page", () => {
     await massDialog.getByRole("button", { name: "Update" }).click();
     await expect(massDialog).toBeHidden();
     await expect(listPage.locator("[data-selection-bar]")).toBeHidden();
-    expect(await rowColumnValue(firstRow, leadSourceIndex)).toBe("Advertisement");
-    expect(await rowColumnValue(secondRow, leadSourceIndex)).toBe("Advertisement");
+    // The dialog closes first; the list reads the new values right after.
+    await expect.poll(() => rowColumnValue(firstRow, leadSourceIndex)).toBe("Advertisement");
+    await expect.poll(() => rowColumnValue(secondRow, leadSourceIndex)).toBe("Advertisement");
     await rows.nth(1).check({ force: true });
     await rows.nth(2).check({ force: true });
     await page.getByRole("button", { name: "Actions" }).click();
@@ -1901,8 +1902,8 @@ test.describe("Leads list page", () => {
     });
     await ownerDialog.getByRole("button", { name: "Change Owner" }).click();
     await expect(ownerDialog).toBeHidden();
-    expect(await rowColumnValue(firstRow, ownerIndex)).toBe(newOwnerName);
-    expect(await rowColumnValue(secondRow, ownerIndex)).toBe(newOwnerName);
+    await expect.poll(() => rowColumnValue(firstRow, ownerIndex)).toBe(newOwnerName);
+    await expect.poll(() => rowColumnValue(secondRow, ownerIndex)).toBe(newOwnerName);
     await page.keyboard.press("Escape");
     await expect(listPage.locator("[data-selection-bar]")).toBeHidden();
   });
