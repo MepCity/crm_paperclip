@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useConvertLead, useModule } from "@/lib/api/client/hooks";
 import { useClientRecordService } from "@/lib/api/client/provider";
+import { dealStart } from "@/lib/records/deal-start";
 import { readLeadMatches } from "@/modules/leads/lead-matches";
 import { BulkDialog, useBulkRun } from "./bulk-dialog";
 
@@ -34,8 +35,9 @@ export function MassConvertDialog({
   const [withDeal, setWithDeal] = useState(false);
   const [closingDate, setClosingDate] = useState<string | null>(null);
   const [stage, setStage] = useState<string | null>(null);
-  const stages = deals.data?.fields.find((field) => field.apiName === "Stage")?.picklist ?? [];
-  const dealStage = stage ?? stages[0]?.storedValue ?? "";
+  const [pipeline, setPipeline] = useState<string | null>(null);
+  const start = dealStart(deals.data, { pipeline, stage });
+  const { stages, stage: dealStage } = start;
 
   async function convertOne(leadId: string) {
     const lead = await service.get("Leads", leadId);
@@ -57,7 +59,7 @@ export function MassConvertDialog({
               create: {
                 Deal_Name: company || String(lead.fields.Full_Name ?? ""),
                 Closing_Date: closingDate,
-                Stage: dealStage,
+                ...start.fields,
               },
             },
           }
@@ -103,6 +105,17 @@ export function MassConvertDialog({
             value={closingDate}
             onChange={setClosingDate}
           />
+          {start.pipelines.length ? (
+            <Select
+              label={t("settings.pipelines.choose")}
+              isRequired
+              items={start.pipelines}
+              selectedKey={start.pipeline ?? null}
+              onSelectionChange={(key) => setPipeline(key === null ? null : String(key))}
+            >
+              {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+            </Select>
+          ) : null}
           <Select
             label={t("records.convert.stage")}
             isRequired

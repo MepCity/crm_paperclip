@@ -26,6 +26,7 @@ function mutation(
 }
 const fields = "/crm/v2.2/settings/fields";
 const layoutRules = "/crm/v2.2/settings/layout_rules";
+const mapDependency = "/crm/v2.2/settings/map_dependency";
 const validationRules = "/crm/v2.2/settings/validation_rules";
 export const customizationOperations = {
   validationRules: {
@@ -63,6 +64,22 @@ export const customizationOperations = {
   createLayoutRule: mutation("POST", layoutRules, ["layoutRule.save"]),
   patchLayoutRule: mutation("PATCH", layoutRules, ["layoutRule.save", "layoutRule.activate"]),
   deleteLayoutRule: mutation("DELETE", layoutRules, ["layoutRule.delete"]),
+  fieldDependencies: {
+    method: "GET",
+    path: mapDependency,
+    async run({ customization }, input) {
+      const service = customization?.();
+      if (!service) throw new ForbiddenError();
+      await service.prepare();
+      const { revision, dependencies } = await service.fieldDependencies(
+        input.query.module ?? invalid("module"),
+      );
+      return { status: 200, body: { revision, map_dependency: dependencies } };
+    },
+  } satisfies Operation,
+  createFieldDependency: mutation("POST", mapDependency, ["fieldDependency.save"]),
+  patchFieldDependency: mutation("PATCH", mapDependency, ["fieldDependency.save"]),
+  deleteFieldDependency: mutation("DELETE", mapDependency, ["fieldDependency.delete"]),
   createField: mutation("POST", fields, ["field.create"]),
   patchField: mutation("PATCH", fields, ["field.patch", "field.restore"]),
   retireField: mutation("DELETE", fields, ["field.retire"]),

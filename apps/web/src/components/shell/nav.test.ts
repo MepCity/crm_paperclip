@@ -248,6 +248,7 @@ describe("settingsNav", () => {
       "import-history",
       "export-history",
       "modules-and-fields",
+      "pipelines",
       "workflow-rules",
       "schedules",
       "assignment-rules",

@@ -7,6 +7,7 @@ import type {
   BookingTimesQuery,
 } from "./booking";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
+import type { FieldDependency } from "./field-dependencies";
 import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
@@ -187,6 +188,8 @@ export interface ModuleMetadata {
   validationRules?: readonly ValidationRule[];
   /** Active layout rules; absent without any. */
   layoutRules?: readonly LayoutRule[];
+  /** Fields whose options follow another field; absent without any. */
+  fieldDependencies?: readonly FieldDependency[];
 }
 
 /** One atomic, organization-bound settings read; record engine integration is separate. */

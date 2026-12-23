@@ -59,16 +59,12 @@ function renderIn(language: "en" | "tr", ui: ReactNode, value: PortalSessionInfo
 afterEach(() => cleanup());
 
 describe("portal language", () => {
-  it("uses the portal's own language and falls back to the visitor's", async () => {
-    expect(await portalLanguage("s", "en-US", async () => "tr")).toBe("tr");
-    expect(await portalLanguage("s", "tr-TR", async () => "en")).toBe("en");
-    expect(await portalLanguage("s", "tr-TR", async () => undefined)).toBe("tr");
-    expect(
-      await portalLanguage("s", "tr", async () => {
-        throw new Error("db down");
-      }),
-    ).toBe("tr");
-    expect(await portalLanguage("s", null, async () => undefined)).toBe("en");
+  it("follows the visitor's choice, then the portal, then the browser", () => {
+    expect(portalLanguage({ defaultLanguage: "tr" }, "en-US")).toBe("tr");
+    expect(portalLanguage({ defaultLanguage: "en" }, "tr-TR")).toBe("en");
+    expect(portalLanguage({ defaultLanguage: "en" }, "en-US", "tr")).toBe("tr");
+    expect(portalLanguage({}, "tr-TR")).toBe("tr");
+    expect(portalLanguage({}, null)).toBe("en");
   });
 
   it("words known server answers in the portal language", () => {

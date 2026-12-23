@@ -214,6 +214,7 @@ export function BlueprintList({
                     apiName: item.field,
                     label: fieldLabels[item.id] ?? item.field,
                   })}
+                  {item.pipeline && <span className="block text-text-muted">{item.pipeline}</span>}
                 </TableCell>
                 <TableCell>{item.records}</TableCell>
                 <TableCell>

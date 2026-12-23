@@ -4,15 +4,17 @@ import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import { requestLanguage } from "@/i18n/request";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { getSession } from "@/lib/session";
+import { chosenLanguage } from "./language-cookie";
 import { visitorLanguage } from "./public-language";
 
 /**
  * Language of an app-level page that may be opened signed out (sign-in, sign-up, invitation,
- * 404): the saved preference of a signed-in user, otherwise the visitor's browser language.
+ * 404): the saved preference of a signed-in user, otherwise the language the visitor picked on a
+ * signed-out page, otherwise their browser language.
  */
 export async function pageLanguage(): Promise<UiLanguage> {
   if (await getSession()) return requestLanguage();
-  return visitorLanguage((await headers()).get("accept-language"));
+  return (await chosenLanguage()) ?? visitorLanguage((await headers()).get("accept-language"));
 }
 
 export async function pageTranslations() {

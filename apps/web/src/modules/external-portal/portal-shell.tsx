@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type React from "react";
+import { useEffect, useRef } from "react";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { usePortal } from "./portal-context";
 import { portalModuleLabel } from "./portal-messages";
@@ -17,15 +18,33 @@ const PORTAL_MODULES: readonly PortalModule[] = [
   "Invoices",
 ];
 
+/** Pages for a visitor without a session bring their own frame. */
+const SIGNED_OUT_PAGE = /^\/portal\/[^/]+\/(login|accept|reset)$/;
+
 export function PortalShell({ children }: { children: React.ReactNode }) {
-  const { slug, session, loading, logout } = usePortal();
+  const { slug, portalName: publicName, session, loading, logout } = usePortal();
   const pathname = usePathname();
   const t = useUiTranslations();
   const language = useUiLanguage();
 
-  const portalName = session?.portal?.name || t("publicPages.portal.defaultName");
+  const portalName = session?.portal?.name || publicName || t("publicPages.portal.defaultName");
   const modulesConfig = session?.userType?.modules;
   const enabledModules = PORTAL_MODULES.filter((mod) => modulesConfig?.[mod]?.enabled);
+
+  const router = useRouter();
+  const signedOutPage = SIGNED_OUT_PAGE.test(pathname);
+  // Signing out leaves on its own; only a visitor who came without a session is sent to sign in.
+  const hadSession = useRef(false);
+  if (session) hadSession.current = true;
+  useEffect(() => {
+    if (loading || session || hadSession.current || signedOutPage) return;
+    const home = `/portal/${encodeURIComponent(slug)}`;
+    const wanted = `${window.location.pathname}${window.location.search}`;
+    const next = wanted === home ? "" : `?next=${encodeURIComponent(wanted)}`;
+    router.replace(`${home}/login${next}`);
+  }, [loading, session, signedOutPage, slug, router]);
+
+  if (signedOutPage) return <div lang={language}>{children}</div>;
 
   return (
     <div

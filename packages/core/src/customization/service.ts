@@ -4,7 +4,9 @@ import { ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
+import { parentChoices } from "../records/field-dependencies";
 import type { ModuleNamePair } from "../records/made-modules";
+import { STAGE_FIELD_ID } from "../records/pipelines";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
@@ -13,7 +15,14 @@ import { CustomizationConflictError, type InMemoryCustomizationAdapter } from ".
 import { refusal, refusalText } from "./refusals";
 import { invalid } from "./resolver";
 import { parse } from "./schema";
-import type { ConversionMapping, CustomizationPatch, LayoutDefinition, RuleStamp } from "./types";
+import type {
+  ConversionMapping,
+  CustomizationPatch,
+  EffectiveModuleDefinition,
+  FieldDependencyDefinition,
+  LayoutDefinition,
+  RuleStamp,
+} from "./types";
 
 interface Stamp {
   by: string;
@@ -42,6 +51,23 @@ function saveRule<Rule extends RuleStamp & { id: string }>(
   const { createdBy, createdTime } = existingRule(rules, ruleId);
   const next = { ...input, id: ruleId, createdBy, createdTime, ...modified(stamp) } as Rule;
   return { id: ruleId, rules: rules.map((rule) => (rule.id === ruleId ? next : rule)) };
+}
+
+/** What an administrator maps has to exist; the resolver drops what disappears later. */
+function assertDependencyValues(
+  current: EffectiveModuleDefinition,
+  { parent, child, values }: Pick<FieldDependencyDefinition, "parent" | "child" | "values">,
+): void {
+  const options = (id: string) =>
+    new Set(
+      parentChoices(current.fields.find((field) => field.id === id) ?? {}).map(
+        (option) => option.storedValue,
+      ),
+    );
+  const [parents, children] = [options(parent), options(child)];
+  for (const [value, mapped] of Object.entries(values))
+    if (!parents.has(value) || mapped.some((item) => !children.has(item)))
+      throw refusal("values", "Unknown option.", "dependencyValue");
 }
 
 /** Authenticated command boundary. The caller supplies a freshly resolved OrgContext. */
@@ -96,6 +122,12 @@ export class CustomizationService {
     this.assertAllowed();
     const current = await this.metadata.readEffective(this.context.orgId, module);
     return { revision: schemaRevision(current), rules: current.layoutRules };
+  }
+
+  async fieldDependencies(module: string) {
+    this.assertAllowed();
+    const current = await this.metadata.readEffective(this.context.orgId, module);
+    return { revision: schemaRevision(current), dependencies: current.fieldDependencies };
   }
 
   /** A mapping copies a value only between fields that can hold the same kind of value. */
@@ -210,6 +242,8 @@ export class CustomizationService {
         break;
       }
       case "field.patch":
+        if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
+          throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
         patch.fieldPatches = { [command.fieldId]: command.properties };
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
@@ -282,6 +316,25 @@ export class CustomizationService {
                 rule.id === ruleId ? { ...rule, active: command.active, ...modified(stamp) } : rule,
               );
         targetIds.push(ruleId, primaryField);
+        break;
+      }
+      case "fieldDependency.save": {
+        assertDependencyValues(current, command.rule);
+        const values = Object.fromEntries(
+          Object.entries(command.rule.values).filter(([, children]) => children.length),
+        );
+        const rule = { ...command.rule, values };
+        const saved = saveRule(current.fieldDependencies, command.ruleId, rule, stamp);
+        patch.fieldDependencies = saved.rules;
+        targetIds.push(saved.id, rule.parent, rule.child);
+        break;
+      }
+      case "fieldDependency.delete": {
+        const { parent, child } = existingRule(current.fieldDependencies, command.ruleId);
+        patch.fieldDependencies = current.fieldDependencies.filter(
+          (rule) => rule.id !== command.ruleId,
+        );
+        targetIds.push(command.ruleId, parent, child);
         break;
       }
     }
