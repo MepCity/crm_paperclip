@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { standardPermissions } from "../../../access";
+import { performerOf } from "../../../blueprints/people";
+import { BlueprintRunner } from "../../../blueprints/runner";
+import {
+  testDefinition,
+  testRecords,
+  testSetup,
+  testTransition,
+} from "../../../blueprints/testing";
 import type { CustomizationCommand } from "../../../customization/commands";
 import { CustomizationService } from "../../../customization/service";
-import { fieldBase } from "../../../customization/test-fields";
+import { fieldBase, fieldOptions } from "../../../customization/test-fields";
 import type { OrgContext } from "../../../tenancy/types";
 import { MAX_MODULE_NAME } from "../../made-modules";
 import { createFixtureRecordService } from "../index";
@@ -133,6 +142,81 @@ describe("records of a made module", () => {
     await expect(
       foreign.create("Tasks", { Subject: "Call", What_Id: { module, id } }),
     ).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
+describe("a blueprint on a made module", () => {
+  it("takes records in, runs a transition and goes with the module", async () => {
+    const ctx = context();
+    const { apiName: module } = await service(ctx).create(named("Project", "Projects"));
+    const command: CustomizationCommand = {
+      type: "field.create",
+      field: {
+        ...fieldBase,
+        apiName: "Stage",
+        label: "Stage",
+        dataType: "picklist",
+        picklist: fieldOptions("Open", "Closed"),
+      },
+    };
+    await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+      module,
+      {
+        expectedRevision: fixtureSchemaCoordinator().metadata.revision(ctx.orgId, module),
+        command,
+      },
+      [command.type],
+    );
+    const setup = testSetup();
+    const head = { name: "Project flow", description: "" };
+    const created = await setup.create(ctx, {
+      ...head,
+      module,
+      field: "Stage",
+      criteria: null,
+      continuous: false,
+    });
+    await setup.publish(ctx, created.id, created.revision, {
+      head,
+      definition: testDefinition([testTransition("open", [""], "Open")]),
+    });
+    const { id } = await testRecords(ctx).create(module, { Name: "Bridge" });
+    const access = performerOf({
+      orgId: ctx.orgId,
+      userId: ctx.userId,
+      version: 1,
+      profile: { id: "p", kind: "administrator", permissions: standardPermissions() },
+      fieldRows: [],
+      roles: [{ id: "top", name: "Top", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: ctx.userId, roleId: "top", profileId: "p" }],
+      groupMembers: [],
+      defaults: [],
+      rules: [],
+    });
+    const runner = new BlueprintRunner({
+      performer: async () => access,
+      system: (as) => testRecords(as),
+      records: (as, { transition } = {}) =>
+        testRecords(as, {
+          system: false,
+          access: async () => access.snapshot,
+          ...(transition ? { transition } : {}),
+        }),
+    });
+    const status = await runner.status(ctx, module, id);
+    expect(status?.transitions.map(({ name }) => name)).toEqual(["open"]);
+    await runner.take(ctx, {
+      module,
+      recordId: id,
+      blueprintId: created.id,
+      version: status?.version,
+      from: "",
+      transitionId: "open",
+    });
+    expect((await testRecords(ctx).get(module, id)).fields.Stage).toBe("Open");
+    expect((await service(ctx).deletion(module)).blueprints).toBe(1);
+    await service(ctx).delete(module);
+    expect((await setup.list(ctx)).map(({ name }) => name)).not.toContain(head.name);
   });
 });
 
