@@ -1892,3 +1892,16 @@ follows its public documentation. Rows marked "guess" were neither seen nor docu
 | P2-FC-06 | A member sees only their part of the hierarchy, a shared role included | Done | `service.int.test.ts` |
 | P2-FC-07 | An ended period keeps numbers, targets, hierarchy and deals | Done, within a minute of the end and at the latest when it is read | `service.int.test.ts` |
 | P2-FC-08 | Changing the model deletes open and archives completed forecasts; changing the days of the fiscal year deletes all | Done, each after a warning with the count | `service.int.test.ts`, `fiscal-year-screen.test.tsx` |
+
+## Phase 2 — Translations
+
+Observed: the settings page with its two tabs and its empty history. The rest follows the public
+help; rows marked "guess" were neither seen nor documented.
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-TR-01 | Switch, languages, export of translated, untranslated or all names | Done. Only the languages the interface has (English and Turkish) are offered | `modules/settings-translations/translations-screen.test.tsx`, `service.int.test.ts` |
+| P2-TR-02 | Import in one write; a bad, huge or foreign file changes nothing and names the line | Done. Text or zip, at most 20 MB, 255 characters a name | `packages/core/src/translations/file.test.ts` |
+| P2-TR-03 | Import history of 60 days, with undo | Done. Undo keeps what a later import changed (guess) | `service.int.test.ts` |
+| P2-TR-04 | Translated names of modules, layouts, sections, fields, picklist values and related lists | Done through one adapter, made modules included; stored values, rules and the API keep the original | `server/translations/names.test.ts`, `i18n/picklist-names.test.ts` |
+| P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also public web forms, portals and e-mail merge | Left out | none |

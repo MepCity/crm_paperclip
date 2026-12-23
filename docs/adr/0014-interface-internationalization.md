@@ -172,17 +172,27 @@ Store built-in module singular/plural labels, system field labels, related-list
 labels and built-in picklist display text in the `metadata` catalog, keyed by
 stable IDs. Resolve presentation as:
 
-1. Authorized organization-customized label, if present, verbatim in both languages.
-2. Catalog translation for the built-in ID, with English fallback.
-3. Existing effective metadata label for a custom/unknown ID.
+1. The organization's translation of the current name into the interface language
+   (Setup > Translations). It belongs to the name it was made for: after a rename it is
+   no longer shown.
+2. Authorized organization-customized label, if present, verbatim in both languages.
+3. Catalog translation for the built-in ID, with English fallback. Picklist values have
+   one (`metadata.picklistValues`) only where the product's own rules set the value:
+   activities, services and appointments. Deal stages, lead sources and other values an
+   organization chooses stay as stored until it translates them.
+4. Existing effective metadata label for a custom/unknown ID.
+
+`apps/web/src/i18n/metadata-adapter.ts` with `name-translations.ts` is the one place that
+decides this. The screens that change names show them as stored (`OriginalNames`).
 
 Do not rewrite the effective metadata snapshot per language or invalidate its
 schema revision just to translate. A display adapter is shared by forms, lists,
 record detail, navigation and selectors. Unknown/custom picklist values and all
 record content remain verbatim; never translate persisted statuses in place.
-Custom-label translation management, user-authored templates, record notes,
-attachments and arbitrary imported text are deferred. CSV/API machine headers
-and exports keep their existing contract until separately specified.
+User-authored templates, record notes,
+attachments and arbitrary imported text are deferred. API names and values, and the values in
+exported files, stay the stored ones; the column headers of a CSV export are the names
+the person sees, and an import accepts both wordings.
 
 ### 5. Formatting and MEP-496 compatibility
 
@@ -281,7 +291,7 @@ Before acceptance/implementation, reconcile:
 3. Preference persistence placement and exact mutation codec under the accepted
    auth/persistence foundation; no migrations or duplicate settings stores here.
 4. Final scope/grouping and owners of the three implementation slices after R1;
-   custom-label translation and personal format overrides remain deferred.
+   personal format overrides remain deferred.
 
 ## Draft verification
 
