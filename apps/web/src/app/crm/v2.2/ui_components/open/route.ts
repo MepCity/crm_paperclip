@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 
 /** The published component behind a place or a button, with the values of its variables. */
 export const POST = apiRoute(
-  async ({ ctx, request }) => openComponent(ctx, await jsonBody(request)),
+  async ({ ctx, request }) =>
+    openComponent(ctx, await jsonBody(request, ["from", "record_id", "record_ids", "form"])),
   {
     permission: {
       memberOnly: "The component service checks the place, the button and the record.",

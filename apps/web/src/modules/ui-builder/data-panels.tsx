@@ -15,6 +15,7 @@ import { Check, NumberBox, Pick, TextBox } from "@/modules/canvas/editor/control
 import { freeName } from "./templates";
 import type { StoredQueryChoice } from "./types";
 
+const EXAMPLE = "{{ input1.value }}";
 const NAME = /^[a-z][A-Za-z0-9_]{0,29}$/;
 const put = <T,>(items: readonly T[], at: number, next: T | null): T[] =>
   items.flatMap((item, index) => (index === at ? (next ?? []) : [item]));
@@ -35,7 +36,7 @@ export function QueriesPanel({
   const taken = new Set(namesOf(definition).map(({ name }) => name));
   return (
     <div className="ce-list ui-builder-panel">
-      <p className="ce-hint">{t("uiBuilder.queries.hint", { example: "{{ input1.value }}" })}</p>
+      <p className="ce-hint">{t("uiBuilder.queries.hint", { example: EXAMPLE })}</p>
       {stored.length ? null : (
         <p className="ce-hint">
           {t("uiBuilder.queries.none")}{" "}
@@ -84,7 +85,7 @@ export function QueriesPanel({
                 label={t("uiBuilder.queries.param", { name })}
                 value={query.params[name] ?? ""}
                 maxLength={2000}
-                placeholder="{{ input1.value }}"
+                placeholder={EXAMPLE}
                 onChange={(text) => change({ params: { ...query.params, [name]: text } })}
               />
             ))}

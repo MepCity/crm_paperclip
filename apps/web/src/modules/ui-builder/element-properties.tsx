@@ -14,6 +14,7 @@ import { Check, Group, NumberBox, Pick, TextBox } from "@/modules/canvas/editor/
 import { BothTexts } from "@/modules/canvas/editor/inspector";
 import type { StoredQueryChoice } from "./types";
 
+const CHOSEN = "{{ table1.selected.id }}";
 type Choice = { id: string; label: string };
 export interface Surroundings {
   /** Queries of the component. */
@@ -344,7 +345,7 @@ function ButtonProperties({
                 label={t("uiBuilder.element.record")}
                 value={action.record}
                 maxLength={2000}
-                placeholder="{{ table1.selected.id }}"
+                placeholder={CHOSEN}
                 onChange={(record) => put(at, { ...action, record })}
               />
             ) : null}

@@ -234,7 +234,7 @@ it("builds from a template, tells what is missing and publishes with a note", as
   }));
   await user.click(screen.getByRole("button", { name: "Review and Publish" }));
   dialog = within(screen.getByRole("dialog"));
-  expect(dialog.getByText("Part: Module list: records — added")).toBeTruthy();
+  expect(dialog.getByText("Part: List of a module: records — added")).toBeTruthy();
   await user.type(dialog.getByLabelText("Note on this version"), "First");
   await user.click(dialog.getByRole("button", { name: "Publish" }));
   const [, id, revision, sent, note] = vi.mocked(actions.publishComponent).mock.calls[0] ?? [];
