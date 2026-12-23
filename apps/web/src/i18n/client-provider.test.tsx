@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,18 +41,29 @@ describe("language provider", () => {
       ),
     ).toContain("Save");
   });
-  it("does not refresh on return to the tab while typed work is on the page", () => {
+  it("asks for the session before a refresh while typed work is on the page", async () => {
+    const session = vi.spyOn(globalThis, "fetch");
     render(
       <LanguageProvider language="en">
         <Draft />
       </LanguageProvider>,
     );
     const release = holdUnsavedWork(() => true);
+    // Signed out: a refresh would move to sign-in and lose the draft.
+    session.mockResolvedValueOnce(Response.json(null));
     fireEvent.focus(window);
+    await waitFor(() => expect(session).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve));
     expect(refresh).not.toHaveBeenCalled();
+    // Still signed in: a language saved in another tab arrives, the draft stays in place.
+    session.mockResolvedValueOnce(Response.json({ user: { id: "user-1" } }));
+    fireEvent.focus(window);
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     release();
     fireEvent.focus(window);
-    expect(refresh).toHaveBeenCalledOnce();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(session).toHaveBeenCalledTimes(2);
+    session.mockRestore();
   });
   it("updates text and document language in place without losing a draft", () => {
     const result = render(

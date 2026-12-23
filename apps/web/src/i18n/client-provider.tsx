@@ -11,6 +11,15 @@ import type { UiLanguage } from "./resolve-language";
 
 const LanguageContext = createContext<UiLanguage>("en");
 
+async function sessionLives(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/auth/get-session", { cache: "no-store" });
+    return response.ok && Boolean(await response.json());
+  } catch {
+    return false;
+  }
+}
+
 export function LanguageProvider({
   language,
   children,
@@ -21,12 +30,19 @@ export function LanguageProvider({
   const router = useRouter();
   useEffect(() => {
     document.documentElement.lang = language;
-    // After the session ended a refresh moves to sign-in, so it waits while typed work is shown.
-    const refresh = () => {
-      if (document.visibilityState === "visible" && !hasUnsavedWork()) router.refresh();
+    let mounted = true;
+    // After the session ended a refresh moves to sign-in and takes typed work with it, so with
+    // such work on the page the session is asked first.
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (hasUnsavedWork() && !(await sessionLives())) return;
+      if (mounted) router.refresh();
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    return () => {
+      mounted = false;
+      window.removeEventListener("focus", refresh);
+    };
   }, [language, router]);
   const messages = useMemo(() => catalog(language).messages, [language]);
   return (
