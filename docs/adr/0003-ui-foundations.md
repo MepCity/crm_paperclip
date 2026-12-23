@@ -62,14 +62,14 @@ type ActionState =
 ```
 
 - Forms use `useActionState` with the `Form` primitive, which shows field errors on the matching field, the message in an alert, and a pending state on the submit button.
-- Exception: sign-up, sign-in and sign-out post to the auth HTTP endpoints (`/api/auth/*`) through `apps/web/src/lib/auth-client.ts`, because the auth library owns the session cookie. These forms present errors the same way.
+- Exception: sign-up, sign-in, sign-out and password reset post to the auth HTTP endpoints (`/api/auth/*`) through `apps/web/src/lib/auth-client.ts`, because the auth library owns the session cookie. These forms present errors the same way.
 
 ### 5. Routes
 
 | Route | Purpose |
 | --- | --- |
 | `/` | Entry point: redirects to sign-in, to the user's organization, or to organization creation |
-| `/sign-in`, `/sign-up` | Authentication (route group `(auth)`) |
+| `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password` | Authentication (route group `(auth)`) |
 | `/orgs/new` | Create an organization |
 | `/invite/[token]` | Accept an invitation |
 | `/o/[orgSlug]/…` | Everything inside an organization, rendered in the app shell |
