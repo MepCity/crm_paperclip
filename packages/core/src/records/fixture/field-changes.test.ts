@@ -16,7 +16,11 @@ it("reads every change of one field with its time, and nothing of other fields",
     now: () => new Date(clock),
     listMemberIds: async () => ["rep"],
   });
-  const { id } = await service.create("Leads", { Last_Name: "A", Company: "C", Lead_Status: "Contacted" });
+  const { id } = await service.create("Leads", {
+    Last_Name: "A",
+    Company: "C",
+    Lead_Status: "Contacted",
+  });
   const other = await service.create("Leads", { Last_Name: "B", Company: "C" });
   clock = "2026-03-02T09:00:00.000Z";
   await service.update("Leads", id, { Phone: "5550100" });
