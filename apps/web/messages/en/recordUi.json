@@ -86,6 +86,7 @@
     "print": "Print"
   },
   "lineItems": {
+    "description": "Description",
     "taxesFailed": "Taxes could not be loaded, so the totals are not shown.",
     "serialNumber": "Serial Number",
     "totals": "Totals",

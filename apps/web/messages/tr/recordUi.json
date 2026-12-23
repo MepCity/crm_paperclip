@@ -86,6 +86,7 @@
     "print": "Yazdır"
   },
   "lineItems": {
+    "description": "Açıklama",
     "taxesFailed": "Vergiler yüklenemedi; bu yüzden toplamlar gösterilmiyor.",
     "serialNumber": "Sıra Numarası",
     "totals": "Toplamlar",

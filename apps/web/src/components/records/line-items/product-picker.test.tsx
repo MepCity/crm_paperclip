@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import type { ProductForLine } from "@crm/core/records/line-items";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -69,4 +69,26 @@ test("keeps text that matches no product and says so", async () => {
   expect(entry().value).toBe("Copper");
   expect(screen.getByRole("alert").textContent).toContain('No matching product for "Copper"');
   expect(picked).toEqual([]);
+});
+
+test("opens the product window and takes the chosen product with all its values", async () => {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Choose Product" }));
+  await user.click(await screen.findByRole("radio", { name: "Zinc Plate" }));
+  await waitFor(() =>
+    expect(picked.map((product) => product.Product_Name)).toEqual(["Zinc Plate"]),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(entry().value).toBe("Zinc Plate");
+});
+
+test("creates a product from the list and puts it on the line", async () => {
+  const user = userEvent.setup();
+  await user.type(entry(), "Copper Rod");
+  await user.click(await screen.findByRole("button", { name: "New Product" }));
+  await user.click(await screen.findByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(picked.map((product) => product.Product_Name)).toEqual(["Copper Rod"]),
+  );
+  expect(entry().value).toBe("Copper Rod");
 });
