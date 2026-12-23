@@ -123,6 +123,20 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
+/** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */
+export const mailboxTableContracts: readonly TableContract[] = [
+  "mail_mailboxes",
+  "mail_credentials",
+  "mail_sync_states",
+  "mail_threads",
+  "mail_bodies",
+  "mail_body_images",
+  "mail_messages",
+  "mail_attachments",
+  "mail_links",
+  "mail_outbox",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Workflow and assignment rules with their execution log (ADR 0013). */
 export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -331,6 +345,7 @@ export const complianceTableContracts: readonly TableContract[] = [
   "compliance_requests",
   "compliance_links",
   "compliance_erasures",
+  "compliance_health",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 export const motivatorTableContracts: readonly TableContract[] = [
@@ -340,6 +355,7 @@ export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_teams",
   "motivator_games",
   "motivator_results",
+  "motivator_channels",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
@@ -427,6 +443,7 @@ export async function assertRuntimeCatalog(
     ...activityAutomationTableContracts,
     ...documentTableContracts,
     ...mailContentTableContracts,
+    ...mailboxTableContracts,
     ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];

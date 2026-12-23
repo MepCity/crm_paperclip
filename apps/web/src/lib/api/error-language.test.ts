@@ -4,6 +4,7 @@ import {
   errorText,
   ForbiddenError,
   NotFoundError,
+  RecordLockedError,
   RecordLockedForApprovalError,
   ValidationError,
 } from "@crm/core/errors";
@@ -28,6 +29,24 @@ describe("server errors in the user's language", () => {
       "Onay beklenirken bu kayıt kilitlidir.",
     );
     expect(encodeError(new ForbiddenError(), tr).body.message).toBe("Bu işlem için yetkiniz yok.");
+  });
+
+  it("names the reason of the compliance settings, not that of an approval", () => {
+    const tr = errorLocalizer("tr");
+    const stopped = (key: string) =>
+      encodeError(new RecordLockedError(errorText(key, "English")), tr).body.message;
+    expect(stopped("processingStopped")).toBe(
+      "Bu kayıt, uyumluluk ayarları gereği işlenmeye kapalı.",
+    );
+    expect(stopped("callStopped")).toBe(
+      "Uyumluluk ayarları bu kişiyle arama yapılmasına izin vermiyor.",
+    );
+    const mail = new ValidationError({ to: [errorText("mailStopped", "English")] });
+    expect(encodeError(mail, tr).body).toMatchObject({
+      details: {
+        fields: { to: ["Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor."] },
+      },
+    });
   });
 
   it("names a missing required field in Turkish, from record and line item checks alike", () => {

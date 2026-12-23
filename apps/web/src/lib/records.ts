@@ -1,11 +1,9 @@
 import { listMembers, userNameMap } from "@crm/core";
-import { getAccessSnapshot, listProfiles, listRoleNames } from "@crm/core/access";
+import { getAccessSnapshot, listProfiles, listRoleNames, type WayOut } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
-import { processingGuard } from "@crm/core/compliance";
-import type { Channel } from "@crm/core/compliance/model";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -42,6 +40,9 @@ import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 import { getSignals } from "./signals";
 
+/** Stored with the writes of an import that starts no automation, for a delivery after a crash. */
+const QUIET: WriteOrigin = { kind: "quiet" };
+
 /**
  * Everything that reacts to a record write, delete or restore, bound to the acting user. `origin`
  * is what an earlier process stored with a write that no member made directly.
@@ -52,11 +53,20 @@ export function recordWriteObserver(
   /** `background` answers bulk writes before the rules they start are done. */
   rules: { background?: boolean } = {},
 ): RecordWriteObserver {
+  if (origin?.kind === QUIET.kind) {
+    const { assertEditable } = getApprovals().writeObserver(ctx);
+    return combineWriteObservers(
+      // An open approval still locks its record.
+      { assertEditable, afterWrite: async () => {}, origin: QUIET },
+      portalContactDeleteObserver(ctx),
+      activityWriteObserver(ctx, activityAutomation),
+      signalWriteObserver(ctx, getSignals().raise),
+    );
+  }
   const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
-  if (origin?.kind === "rules") return combineWriteObservers(processingGuard(ctx), automation);
+  if (origin?.kind === "rules") return automation;
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
-    processingGuard(ctx),
     getApprovals().writeObserver(ctx, decided),
     getJourneys().writeObserver(ctx, origin),
     portalContactDeleteObserver(ctx),
@@ -75,15 +85,18 @@ export function getRecordService(
     layoutRules,
     blueprint,
     channel,
+    automation = true,
     ...rules
   }: {
+    /** False starts no workflow, approval, journey or cadence for what is written. */
+    automation?: boolean;
     background?: boolean;
     source?: HistorySource;
     layoutRules?: boolean;
     /** Set while a member takes a transition: the write it allows and the access it lends. */
     blueprint?: TransitionRecordsOptions;
     /** The way out the records are read for, which can carry fewer fields. */
-    channel?: Channel;
+    channel?: WayOut;
   } = {},
 ): RecordService &
   ModuleMetadataReader &
@@ -100,7 +113,7 @@ export function getRecordService(
     uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
-    writeObserver: recordWriteObserver(ctx, undefined, rules),
+    writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
   });
 }
 

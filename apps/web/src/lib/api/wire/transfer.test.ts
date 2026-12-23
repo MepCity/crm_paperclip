@@ -37,6 +37,8 @@ function service(over: Record<string, unknown> = {}) {
     listImports: vi.fn(async () => ["i"]),
     getImport: vi.fn(async () => "imp"),
     undoImport: vi.fn(async () => "undone"),
+    refusedRows: vi.fn(async () => ({ headers: ["Ad"], rows: [] })),
+    sampleXlsx: vi.fn(async () => ({ fileName: "s.xlsx", body: Uint8Array.of(80, 75) })),
     listExports: vi.fn(async () => ["e"]),
     downloadExport: vi.fn(async () => ({ fileName: "e.csv", body: "x" })),
     ...over,
@@ -186,6 +188,21 @@ describe("simple operations", () => {
     expect(await transferOperations.listExports.run(svc, input())).toEqual(["e"]);
   });
 
+  it("hands out the refused rows and the sample spreadsheet", async () => {
+    const svc = service();
+    const refused = input({ params: { importId: "7" } });
+    expect(await transferOperations.refusedRows.run(svc, refused)).toMatchObject({ rows: [] });
+    expect(svc.refusedRows).toHaveBeenCalledWith(ctx, "7");
+    const sample = (await transferOperations.sampleCsv.run(
+      svc,
+      input({ query: { format: "xlsx" } }),
+    )) as Response;
+    expect(sample.headers.get("content-type")).toContain("spreadsheetml");
+    // Not a text: nothing is put before it.
+    expect([...new Uint8Array(await sample.arrayBuffer())]).toEqual([80, 75]);
+    expect(svc.sampleCsv).not.toHaveBeenCalled();
+  });
+
   it("wraps sample and download results as CSV responses", async () => {
     const svc = service();
     const sample = (await transferOperations.sampleCsv.run(svc, input())) as Response;
@@ -259,6 +276,21 @@ describe("runImport decoding", () => {
     }
   });
 
+  it("passes on formats, no search for existing records and no automation", async () => {
+    const svc = service();
+    const settings = {
+      ...goodSettings,
+      mapping: [{ column: 0, field: "Closing_Date", format: "mdy" }],
+      matchField: null,
+      triggerAutomation: false,
+    };
+    await transferOperations.runImport.run(
+      svc,
+      input({ body: JSON.stringify({ uploadId: "u", settings }) }),
+    );
+    expect(svc.runImport).toHaveBeenCalledWith(ctx, "Leads", "u", settings);
+  });
+
   it("rejects a missing or wrongly typed uploadId", async () => {
     for (const uploadId of [undefined, "", 5, null]) {
       expect(await fieldErrors(runImportWith({ uploadId, settings: goodSettings }))).toEqual({
@@ -275,7 +307,8 @@ describe("runImport decoding", () => {
       [{ ...goodSettings, mode: "merge" }, "mode"],
       [{ ...goodSettings, mode: undefined }, "mode"],
       [{ ...goodSettings, matchField: 3 }, "matchField"],
-      [{ ...goodSettings, matchField: null }, "matchField"],
+      [{ ...goodSettings, triggerAutomation: "no" }, "triggerAutomation"],
+      [{ ...goodSettings, mapping: [{ column: 1, field: "a", format: 1 }] }, "mapping"],
       [{ ...goodSettings, ignoreEmptyOnUpdate: "yes" }, "ignoreEmptyOnUpdate"],
       [{ ...goodSettings, ignoreEmptyOnUpdate: undefined }, "ignoreEmptyOnUpdate"],
       [{ ...goodSettings, mapping: {} }, "mapping"],

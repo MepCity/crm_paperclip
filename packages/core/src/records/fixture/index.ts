@@ -138,6 +138,7 @@ import {
   relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
+import { recordRestrictions } from "../restrictions";
 import { rollupFields, rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
@@ -1846,6 +1847,7 @@ export function createFixtureRecordService(
     ids: readonly string[],
     operation: "update" | "delete",
   ) => {
+    await recordRestrictions()?.assertEditable(ctx, { module, ids });
     if (observer) await observer.assertEditable({ module, ids, operation });
   };
   type ObservedWrite = {
@@ -1917,9 +1919,17 @@ export function createFixtureRecordService(
     moved: () => RecordMoves = () => ({ deleted: [], restored: [] }),
   ): Promise<T> => {
     const listener = observes(writeOptions);
+    const checkCall =
+      operation.module === "Calls" ? await recordRestrictions()?.callGuard(ctx) : undefined;
+    const checked = () => {
+      const result = write();
+      for (const written of checkCall ? observed(result) : [])
+        if (written.module === "Calls") checkCall?.(written);
+      return result;
+    };
     const { result, events, moves, commit } = await state.transact(() => {
       const before = snapshot();
-      const result = atomicNow(operation, write);
+      const result = atomicNow(operation, checked);
       const events = listener
         ? withMovedTasks(observed(result)).map((write) => ({
             ...writeEvent(write),

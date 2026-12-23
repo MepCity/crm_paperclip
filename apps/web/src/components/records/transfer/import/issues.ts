@@ -1,5 +1,11 @@
 import type { MessageKey } from "@/i18n/catalogs";
-import { codeMessage, type ImportJob, type ImportRowResult, type Translate } from "./types";
+import {
+  codeMessage,
+  type ImportJob,
+  type ImportRowResult,
+  type RefusedRows,
+  type Translate,
+} from "./types";
 
 /** Rows of the result view shown at first and added by each "show more". */
 export const ISSUE_PAGE_SIZE = 50;
@@ -64,17 +70,38 @@ export function issuesCsv(job: ImportJob, t: Translate): string {
   return `﻿${[header.map(csvCell).join(","), ...lines].join("\r\n")}\r\n`;
 }
 
-export function issuesFileName(job: ImportJob): string {
-  const base = job.fileName
-    .replace(/\.csv$/i, "")
-    .replace(/[\\/:*?"<>|]/g, "_")
-    .replace(/\p{Cc}/gu, "_");
-  return `${base || "import"}-issues.csv`;
+/** The rows an import did not take, each with its reasons in a last column. */
+export function refusedRowsTable(refused: RefusedRows, job: ImportJob, t: Translate): string[][] {
+  const reasons = new Map<number, string>();
+  for (const row of issueRows(job))
+    if (row.outcome !== "warning") {
+      const why = row.message ?? codeMessage(row.code, t) ?? row.code ?? "";
+      reasons.set(row.row, row.field ? `${why} (${row.field})` : why);
+    }
+  return [
+    [...refused.headers, t("records.transfer.colReason")],
+    ...refused.rows.map(({ row, cells }) => [...cells, reasons.get(row) ?? ""]),
+  ];
 }
+
+/** The name of the imported file without its ending, safe for a new file. */
+export function fileBase(job: ImportJob): string {
+  return (
+    job.fileName
+      .replace(/\.(csv|xlsx|vcf)$/i, "")
+      .replace(/[\\/:*?"<>|]/g, "_")
+      .replace(/\p{Cc}/gu, "_") || "import"
+  );
+}
+export const issuesFileName = (job: ImportJob): string => `${fileBase(job)}-issues.csv`;
 
 /** Hands a CSV to the browser as a download. */
 export function downloadCsv(fileName: string, body: string): void {
-  const url = URL.createObjectURL(new Blob([body], { type: "text/csv;charset=utf-8" }));
+  downloadFile(fileName, new Blob([body], { type: "text/csv;charset=utf-8" }));
+}
+
+export function downloadFile(fileName: string, body: Blob): void {
+  const url = URL.createObjectURL(body);
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;

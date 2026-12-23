@@ -7,6 +7,7 @@ import {
 } from "@crm/core/client-code/model";
 import { apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
 import type { CallAnswer } from "./frame";
+import type { KeptBack } from "./outside";
 
 /** How long a page waits for the files of a script. */
 const FILE_MS = 10_000;
@@ -34,13 +35,11 @@ export function fetchResource(orgSlug: string, id: string, version: number): Pro
 }
 
 export const fetchPageScripts = async (orgSlug: string, module: string, page: ScriptPage) =>
-  (
-    (await apiFetch(
-      orgSlug,
-      `/crm/v2.2/client_code/scripts?${new URLSearchParams({ module, page })}`,
-      { background: true },
-    )) as { scripts: PageScript[] }
-  ).scripts;
+  (await apiFetch(
+    orgSlug,
+    `/crm/v2.2/client_code/scripts?${new URLSearchParams({ module, page })}`,
+    { background: true },
+  )) as { scripts: PageScript[]; kept_back: KeptBack };
 
 export const fetchOfferedWidgets = async (orgSlug: string, module?: string) =>
   (

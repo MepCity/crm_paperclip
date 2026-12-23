@@ -1,11 +1,13 @@
 # Mail core boundary
 
-ADR 0009 Q1/Q4/Q5/Q8 is implemented without persistence, migrations, provider
-access, HTTP or UI. Job handlers and explicit fake worker wiring are available
+ADR 0009 Q1/Q4/Q5/Q8 is implemented without provider access. Job handlers and explicit fake worker wiring are available
 through `@crm/core/mail`; real provider startup remains deferred.
 
-`MailRepository` is a trusted connector/storage port, not a user API. Its
-in-memory adapter validates strict row schemas, tenant-local foreign keys,
+`MailRepository` is a trusted connector/storage port, not a user API. The application
+keeps mailboxes in PostgreSQL (`createPostgresMailRepository` and
+`createPostgresCredentialStore` from `@crm/core/mail/storage`, migration 0250); tests
+and the worker's fake mode use the in-memory adapter. Both pass
+`repository-contract-suite.ts`. An adapter validates strict row schemas, tenant-local foreign keys,
 unique personal mailboxes and insert-only provider message identities. Returned
 rows are detached copies. Only the owner service action sets sharing; an inbound
 insert is always private, even if its caller supplies `sharedByOwner: true`.
@@ -28,8 +30,7 @@ The configured address is not stored by this module.
 
 ## Decisions and open follow-ups
 
-- No deviation from the approved board decisions. In-memory storage is the
-  issue's explicit staging boundary while ADR 0002 remains unaccepted.
+- No deviation from the approved board decisions.
 - Thread source and headers are modeled; thread reconciliation/merging and
   provider cursor semantics belong to connector/sync issues.
 - Automatic linking marks an association ambiguous only when at least one
@@ -41,8 +42,6 @@ The configured address is not stored by this module.
 - Metadata for an inbound attachment over 20 MiB must be `not_stored` with no
   blob reference. Content scanning, aggregate outbound 20 MiB validation,
   download authorization and blob lifecycle belong to attachment/sender work.
-- Outbox types/storage are defined only; scheduling, state transitions, retry
-  limits, leases and atomic enqueue belong to the worker/outbound issues.
 - SecretBox, disconnect/secret deletion, OAuth, and safe translation of provider
   failures are separate integration responsibilities.
 
@@ -59,7 +58,7 @@ access tokens stay in memory. A 401 triggers one refresh, then `auth_revoked`;
 The initial window is 30 days of Inbox + Sent; an expired history id falls back
 to it. Attachments within the 20 MiB limit get a provider locator `blobRef`
 (bytes are fetched later); larger ones are `not_stored`. `syncMailbox` is
-replay-safe. The store is in-memory only until ADR 0002 is accepted.
+replay-safe.
 
 ## MIME (`mime.ts`)
 
@@ -73,6 +72,15 @@ RFC 2231 `filename*`. Rule: every body part and attachment is base64 with
 written to headers; `envelopeRecipients` returns to+cc+bcc for the sender. CR/LF
 in names, subject, addresses or ids throws. Boundary and Message-ID are
 injectable. Recipient policy checks belong to the sender, not here.
+
+## Outbox (`outbox.ts`)
+
+`compose` stores the message, its text, the outbox item and the `mail_send` job in one
+repository transaction. The handler takes an item with `moveOutboxItem` from `queued` to
+`sending` before it calls the `MailSender`; of several workers one gets it. An outcome
+nobody can prove ends as `failed` with `delivery_unknown` and is never sent again by
+itself. `onFailed` settles jobs whose process died: `sending` is held, `queued` gets a
+new job. A sender finds the bytes of an attachment through `mail_attachments.blob_id`.
 
 ## Inbound worker (`sync.ts`)
 

@@ -981,18 +981,20 @@ observable in the reference and follow public documentation (interim rules T4 �
 | --- | --- | --- |
 | List entry points | CSV-02, CSV-04, CSV-05 (Create chevron "Import <Module>", Actions "Export <Module>" on Leads, Contacts, Accounts, Deals; Tasks, Meetings and Calls keep `laterModule` M6) | `csv-import-export.spec.ts`, `list-config.test.ts` |
 | Import wizard | CSV-06 – CSV-19 (route `tab/<module>/import`; mapping step replaces the earlier placeholder; default match field is the first non-`id` unique field) | `csv-import-export.spec.ts`, `import-wizard.test.tsx`, `mapping-step.test.tsx` |
+| Files and columns | XLSX with a choice of sheet, VCF, format of date and number columns, new fields with a type, automation on or off, skipped and failed rows as XLSX (ADR 0005, amendment of 2026-12-24) | `file-kinds.test.ts`, `xlsx-read.test.ts`, `vcf-read.test.ts`, `column-format.test.ts`, `import-wizard.test.tsx` |
 | Import summary and history | CSV-27 – CSV-30 (Settings › Data Administration › Import History, Undo removes added records only) | `csv-import-export.spec.ts`, `history.test.tsx` |
 | Export | CSV-21 – CSV-26 (view scope, all/choose/exclude fields, selected records up to 500, completion toast with Download and View export history) | `csv-import-export.spec.ts`, `export-dialog.test.tsx`, `toast.test.tsx` |
 | Export history | CSV-31, CSV-32 (Settings › Data Administration › Export History) | `history.test.tsx`, `transfer-screens.test.tsx`, `postgres-store.int.test.ts` |
 
 Open differences for the module gate: in-process, synchronous transfer without recovery
-(decision 1); CSV only, UTF-8 or ISO-8859-1, no XLS/XLSX/VCF, ZIP or password protection
+(decision 1); CSV, XLSX and, for Leads and Contacts, VCF; no XLS, ZIP or password protection
 (decision 3); history, export files and Undo are stored for 7 days and survive a restart, a job that
 was cut off is shown as failed (decision 6, ADR 0020);
 export reads at run and download time, best effort under concurrent writes, text cells starting
 with `=`, `+`, `-`, `@`, tab or CR get a leading `'` (decision 7); no separate export profile
-permission (decision 8); Notify Email (M10), Layout selection and Create New Fields (M11) are
-disabled (decision 9), and there is no criteria builder: scope is a custom view.
+permission (decision 8); Notify Email is disabled because the system has no sender of its own, a
+layout is not asked for while every module has one, and follow-up tasks of an assignment rule
+do not exist (decision 9); there is no criteria builder: scope is a custom view.
 Interim rules: Retry in Export History reopens the export dialog with the same module, view or
 selection and fields; an export starts from that page as well, after choosing a module; Undo is offered for every job that
 is not already undone and the server re-checks the delete permission; selection export is
@@ -1553,9 +1555,9 @@ is absent. W-numbers refer to `research/module-10-write-only-flows.md`.
 
 | Flow / gap | Open decision or delivery boundary | Spec / evidence |
 | --- | --- | --- |
-| Durable mailbox, message, outbox and calendar storage; migrations and RLS (drafts and templates are stored since migration 0025) | ADR 0002 record-storage decision remains separate; accepted ADR 0012 foundation does not implement any mail migration or adapter. Domain persistence and runtime-role verification still require reviewed implementation under MEP-1036. | ADR 0009 trust boundary; ADR 0012 §§2–7; `apps/web/src/server/mail/README.md` (process-local state) |
+| Durable mailbox, message and outbox storage | Stored since migration 0250 (drafts and templates since 0025). The Emails card of a record does not ask for the messages linked to it yet. | ADR 0009 Addendum B; `apps/web/src/server/mail/README.md` |
 | Live Gmail smoke and any reference write observation | ADR 0009 Q12: final action list and test window require board approval through MEP-1239; no live check or reference write is authorized by this checklist. Q13/Q14 safety conditions and the strict read-only rule remain in force. | ADR 0009 › Topic 8, Board questions; `email-calendar-rule-check.md`; W7/W8 and N1–N4 |
-| Actual send, receive, scheduled delivery, reply/reply-all/forward and attachment transfer | MEP-1093/MEP-1219 provide staging routes and selection only; durable outbox, connected-account provisioning, sender/worker wiring and provider delivery remain open under MEP-1036. Literal validation, quote format and result states remain research gaps. | W1–W4, W7/W8, W18; `email-message.md`; mail HTTP adapter README |
+| Actual send, receive, scheduled delivery, reply/reply-all/forward and attachment transfer | MEP-1093/MEP-1219 provide staging routes and selection only; connected-account provisioning, the sender and provider delivery remain open under MEP-1036. Literal validation, quote format and result states remain research gaps. | W1–W4, W7/W8, W18; `email-message.md`; mail HTTP adapter README |
 | Invitation delivery, RSVP, recurring-event write UI, drag/resize and external calendar synchronization | ADR 0009 calendar direction and W5/W6/W10/W17 do not certify these end-to-end flows; MEP-1062 delivers native views. Provider conflicts, deletion propagation and reference-specific RSVP vocabulary remain open at MEP-1239. | `calendar.md` › Open questions; `calendar-settings.md` › Documented scope and access gaps |
 | Settings changes: signatures, mailbox connection, sharing preferences, organization addresses, custom fields, parser, BCC configuration, deliverability, tracking and unsubscribe | MEP-1187 is read-only UI; signatures are kept per user since (editor and rules are a guess, the reference form was not seen). MEP-1160 closes further R5 capture scope with accepted gaps; it does not supply missing settings forms, saves or effects. BCC page-load side effects remain an explicit uncertainty. | `email-settings.md` › Final disposition; write-only register R5 and W7/W8/W12/W14/W15/W19 |
 | Sharing of whole folders and folder order | Templates themselves are stored (EC-07); W9/N4 and R7 observation limits remain open for MEP-1239. | `email-templates.md` › Open questions; write-only register §9 |
@@ -1950,15 +1952,17 @@ help; rows marked "guess" were neither seen nor documented.
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-CO-01 | Compliance per organization and module, personal and sensitive fields, limits in exports, API and functions | Done. Data backups stay complete | `compliance/compliance.int.test.ts` |
-| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Restrictions on calls and API for missing consent are left out | `compliance/compliance.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
+| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Without consent editing, mail, calls, the API and exports can be stopped | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
 | P2-CO-03 | Requests of a person: see, correct, hand over, delete, stop processing; lock; section on the record | Done. ADR 0042 lists what stays after an erasure | `compliance/compliance.int.test.ts`, `modules/compliance/compliance.test.tsx` |
+| P2-CO-04 | Health data: main switch, four restrictions, marks in the layout editor | Done. The restriction for other applications of the product has no effect: there is none | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts` |
 
 ## Phase 2 — Motivator
 
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-MO-01 | KPIs from records, targets for company, role, team and person, badges | Done; sums equal a report on the same records. Limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/reports.int.test.ts` |
-| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done. The view for a television screen is left out | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-03 | TV channels: KPIs, leaderboards, targets and games in turn on a full screen, refreshed by itself | Done; needs a signed-in user. Forms and limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/channel.test.tsx` |
 
 ## Phase 2 — Home pages, teamspaces, segmentation
 

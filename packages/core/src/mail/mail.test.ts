@@ -5,10 +5,10 @@ import {
   assertRecipientAllowed,
   createInMemoryMailRepository,
   createMailService,
+  type InMemoryMailRepository,
   MAX_INBOUND_ATTACHMENT_BYTES,
   type MailboxAccount,
   type MailMessage,
-  type MailRepository,
   type MailSnapshot,
   mailAttachmentMetaSchema,
   mailboxAccountSchema,
@@ -254,11 +254,16 @@ describe("mail storage", () => {
   });
 });
 
+async function messagesOf(service: ReturnType<typeof createMailService>) {
+  const { conversations } = await service.listConversations({ folder: "inbox" }, { limit: 50 });
+  return conversations.flatMap(({ messages }) => messages);
+}
+
 describe("mail user boundary", () => {
   it("reveals private mail only to its owner, with identical absent/invisible errors even for admins", async () => {
     const { owner, peer } = await setup();
     expect((await owner.getMessage("msg")).id).toBe("msg");
-    expect(await peer.listMessages()).toEqual([]);
+    expect(await messagesOf(peer)).toEqual([]);
     const absent = await peer.getMessage("missing").catch((e: unknown) => e);
     const invisible = await peer.getMessage("msg").catch((e: unknown) => e);
     expect(absent).toBeInstanceOf(NotFoundError);
@@ -282,7 +287,7 @@ describe("mail user boundary", () => {
     await expect(peer.getMessage("msg")).rejects.toBeInstanceOf(NotFoundError);
     await owner.linkRecord("msg", "leads", "lead-1");
     await expect(peer.getMessage("msg")).resolves.toMatchObject({ id: "msg" });
-    expect(await peer.listMessages()).toHaveLength(1);
+    expect(await messagesOf(peer)).toHaveLength(1);
     expect(canReadRecord).toHaveBeenCalledWith(context("peer"), "leads", "lead-1");
     await expect(peer.setShared("msg", false)).rejects.toBeInstanceOf(NotFoundError);
     await expect(peer.unlinkRecord("msg", "leads", "lead-1")).rejects.toBeInstanceOf(NotFoundError);
@@ -305,11 +310,11 @@ describe("mail user boundary", () => {
     await repository.setShared("org-b", "msg", true);
     await repository.putLink({ ...link, organizationId: "org-b" });
     const broad: MailSnapshot = await repository.read("org-b");
-    const untrusted: MailRepository = { ...repository, read: async () => broad };
+    const untrusted: InMemoryMailRepository = { ...repository, read: async () => broad };
     const mutable = context();
     const service = createMailService(mutable, { ...options, repository: untrusted });
     mutable.orgId = "org-b";
-    expect(await service.listMessages()).toEqual([]);
+    expect(await messagesOf(service)).toEqual([]);
     await expect(service.getMessage("msg")).rejects.toBeInstanceOf(NotFoundError);
   });
 

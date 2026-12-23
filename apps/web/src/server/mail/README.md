@@ -27,25 +27,23 @@ and total attachment size/type. Client-supplied `bodyRef` is rejected.
 Attachment references remain staging metadata, with no provider upload or
 attachment download endpoint introduced here.
 
-The per-organization process-local state is shared by read and write adapters.
-The running app creates no mailbox: until an account can be connected nobody has
-one, and a send that names no mailbox answers 409 `mail_not_connected` without
-storing or queueing anything. `createMailSeed` still builds `mailbox-demo` for
-tests. This is staging state, not persistent mailbox onboarding. Restarting the process loses the entire
-state; separate server processes do not share it.
+Mailboxes, messages and the outbox are in PostgreSQL (`state.ts`, ADR 0009 Addendum B),
+so they survive a restart and are the same for every process. The running app creates no
+mailbox: until an account can be connected nobody has one, and a send that names no
+mailbox answers 409 `mail_not_connected` without storing or queueing anything. Tests
+without a database call `keepMailInMemory()`; `createMailSeed` builds `mailbox-demo`.
 
 Compose stores the body under a private content reference and calls the core
-outbox. Compose operations serialize per organization so simultaneous identical
-idempotency keys return one result. Reusing a key with different content yields
+outbox. Operations with one idempotency key run one after the other, so simultaneous
+identical requests return one result. Reusing a key with different content yields
 the existing conflict error contract. Responses omit body references, attachment
 blob references, tenant/mailbox/provider identifiers, and job/outbox identifiers.
 Only the message id and public operation fields are returned.
 
-No worker consumes the queue and the sender port refuses delivery. A scheduled
-request records the schedule and enqueues the job for that time; this adapter
-alone does not send email. Durable storage, connected account provisioning,
-trusted attachment upload resolution and worker wiring require their own
-approved implementation slices.
+The application's worker runs `mail_send` at the scheduled time. `provider.ts` is where a
+provider will be connected; until then its sender refuses, nothing leaves the
+application, and the message is shown as not sent. An attachment `draft:<draft>:<file>`
+must be a file of the sender's own draft and is kept when the draft is discarded.
 
 ## Conversation reads
 
@@ -59,7 +57,10 @@ folder combined with record scope returns the shared 400 validation shape.
 Missing folder scope retains the existing `INVALID_FOLDER` response. A missing
 or unreadable target record returns 404, including when no mailbox is connected.
 
-Both scopes return `{ connected, data }`. Record reads select only messages
+Both scopes return `{ connected, data }`, and with more than one page `next` (the
+`after` of the following request) and, on the first page, `total`. A page has up to 50
+conversations or about 4 MB of text. `scheduled` lists what waits, was refused or has an
+unknown outcome, soonest first, with `state` = `scheduled|sending|failed|unknown`. Record reads select only messages
 linked to that tenant/module/record and readable through the core mail service;
 private messages remain owner-only, including for admins. An unlinked message
 in a linked thread is excluded. Conversations sort newest first; messages within
@@ -90,14 +91,12 @@ mailboxes for compose selection:
   an empty list `{ data: [] }` is returned.
 - Exact key set: never returns `ownerUserId`, `organizationId`, `provider`,
   `credentialRef`, `lastSyncAt`, `lastError`, sync settings or any provider identifier.
-- The route is read-only: it never creates, provisions or changes a mailbox, reusing
-  the per-organization state.
+- The route is read-only: it never creates, provisions or changes a mailbox.
 
 ## Templates and drafts
 
 Email templates and drafts are stored in PostgreSQL (migration 0025) by
-`EmailTemplateStore` and `MailDraftStore` in `@crm/core/mail`, and do survive a
-restart. Draft attachments are in the shared blob storage.
+`EmailTemplateStore` and `MailDraftStore` in `@crm/core/mail`. Draft attachments are in the shared blob storage.
 
 - `settings/email_templates` and below: list, content, clone, favorite, sharing,
   folders, merge fields, `preview` (unsaved text) and `render` (a stored template

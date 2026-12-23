@@ -2,15 +2,16 @@
 
 import type { OrgContext } from "@crm/core";
 import type { AuditAction } from "@crm/core/audit-log";
-import type { KpiView, MotivatorSetup } from "@crm/core/motivator";
+import type { ChannelView, KpiView, MotivatorSetup } from "@crm/core/motivator";
 import type {
+  ChannelInput,
   GameInput,
   KpiInput,
   TargetInput,
   TargetUnit,
   TeamInput,
 } from "@crm/core/motivator/model";
-import { requireActionPermission } from "@/lib/access/action-guard";
+import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
 import { answered, type Result } from "@/modules/functions/result";
 import { noteSettings } from "@/server/audit-log/record";
 import { motivator } from "@/server/motivator";
@@ -86,6 +87,23 @@ export async function saveGame(
   });
 }
 
+export async function saveChannel(
+  orgSlug: string,
+  id: string | null,
+  input: ChannelInput,
+): Promise<Result<MotivatorSetup>> {
+  return changed(orgSlug, id ? "updated" : "created", async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageMotivator" });
+    return { id: await motivator().saveChannel(ctx, id, input), name: input.name };
+  });
+}
+
+/** The numbers of a channel as they are now, for the screen that shows it. */
+export async function loadChannel(orgSlug: string, id: string): Promise<Result<ChannelView>> {
+  declareActionExempt("memberOnly", "The service answers only whom the channel is shared with.");
+  return answered(orgSlug, (ctx) => motivator().channel(ctx, id));
+}
+
 export async function endGame(orgSlug: string, id: string): Promise<Result<MotivatorSetup>> {
   return changed(orgSlug, "updated", async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageMotivator" });
@@ -95,7 +113,7 @@ export async function endGame(orgSlug: string, id: string): Promise<Result<Motiv
 
 export async function remove(
   orgSlug: string,
-  kind: "kpi" | "target" | "team" | "game",
+  kind: "kpi" | "target" | "team" | "game" | "channel",
   id: string,
 ): Promise<Result<MotivatorSetup>> {
   return changed(orgSlug, "deleted", async (ctx) => {
@@ -106,6 +124,7 @@ export async function remove(
       target: service.removeTarget,
       team: service.removeTeam,
       game: service.removeGame,
+      channel: service.removeChannel,
     }[kind];
     return { id, name: await work(ctx, id) };
   });

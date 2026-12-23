@@ -7,6 +7,7 @@ import { isAppError } from "../errors";
 import type { JobQueue } from "../jobs";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { matches } from "../records/fixture/query";
+import { isRestricted } from "../records/restrictions";
 import type {
   RecordSet,
   RecordWriteEvent,
@@ -757,7 +758,7 @@ export class AutomationEngine {
     const run = await this.load(orgId, runId);
     if (!run) return;
     const ctx = systemOrgContext(orgId, run.actorUserId);
-    if (run.status === "pending") return this.run(ctx, run.id);
+    if (run.status === "pending") return this.run(ctx, run.id, true);
     if (run.status !== "scheduled") return;
     const timing = await this.timingOf(orgId, run);
     if (!timing) return this.close(orgId, run, "skipped", "rule_off");
@@ -780,7 +781,7 @@ export class AutomationEngine {
       tx.execute(sql`UPDATE automation_runs SET status = 'pending'
         WHERE organization_id = ${orgId} AND id = ${run.id} AND status = 'scheduled'`),
     );
-    await this.run(ctx, run.id);
+    await this.run(ctx, run.id, true);
   }
 
   private async load(orgId: string, runId: string): Promise<StoredRun | null> {
@@ -810,7 +811,7 @@ export class AutomationEngine {
   }
 
   /** Does the actions of one run. Whoever claims it first does it; a second caller does nothing. */
-  private async run(ctx: OrgContext, runId: string): Promise<void> {
+  private async run(ctx: OrgContext, runId: string, forJob = false): Promise<void> {
     const { orgId } = ctx;
     const now = this.now();
     const claimed = await automationTx(orgId, async (tx) =>
@@ -836,6 +837,13 @@ export class AutomationEngine {
     } catch (error) {
       // Only the log could not be written; the lease lets the next round finish the run.
       console.error("Automation run failed", error);
+      // A job waits longer each time the database fails it, so it gives the run back first.
+      if (!forJob || !isDatabaseFailure(error)) return;
+      await automationTx(orgId, (tx) =>
+        tx.execute(sql`UPDATE automation_runs SET claimed_until = NULL
+          WHERE organization_id = ${orgId} AND id = ${runId}`),
+      ).catch(() => undefined);
+      throw error;
     }
   }
 
@@ -946,7 +954,10 @@ const FUNCTION_FAILED = sql`EXISTS (SELECT 1 FROM function_runs f
 
 function failureOf(error: unknown): Pick<RunAction, "state" | "reason" | "detail"> {
   if (isAppError(error) && error.code.startsWith("record_locked"))
-    return { state: "failed", reason: "approval_lock" };
+    return {
+      state: "failed",
+      reason: isRestricted(error) ? "processing_stopped" : "approval_lock",
+    };
   const fieldErrors = (error as { fieldErrors?: Record<string, string[]> }).fieldErrors;
   const detail = fieldErrors
     ? Object.entries(fieldErrors)

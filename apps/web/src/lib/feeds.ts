@@ -13,8 +13,11 @@ export function getFeedService(ctx: OrgContext, extra: Partial<FeedDeps> = {}): 
     hiddenFields: async (module) => {
       const snapshot = await getAccessSnapshot(ctx);
       const name = module === "Events" ? "Meetings" : module;
-      const fields = snapshot.fieldAccess.get(name)?.keys() ?? [];
-      return new Set([...fields].filter((f) => fieldAccess(snapshot, name, f) === "hidden"));
+      const fields = [
+        ...(snapshot.fieldAccess.get(name)?.keys() ?? []),
+        ...(snapshot.withheld?.get(name) ?? []),
+      ];
+      return new Set(fields.filter((f) => fieldAccess(snapshot, name, f) === "hidden"));
     },
     // ADR 0018 §4.2: a mentioned user who cannot read the record gets no notification.
     canUserRead: async (userId, module, recordId) => {
