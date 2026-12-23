@@ -96,25 +96,5 @@ export function relatedFilterHistory(
       }
     }
   }
-  // A contact or deal that gets (or loses) an account shows up on that account's timeline (A1-19).
-  // The name is read when the timeline is shown, under the reader's field access.
-  for (const event of direct) {
-    if (!ACCOUNT_CHILD_MODULES.has(event.subject.module)) continue;
-    const { module, recordId } = event.subject;
-    const oldId = attachmentParent(
-      before.get(module)?.records.get(recordId)?.fields.Account_Name,
-    )?.id;
-    const nextId = attachmentParent(
-      after.get(module)?.records.get(recordId)?.fields.Account_Name,
-    )?.id;
-    if (oldId === nextId) continue;
-    if (nextId)
-      append({ module: "Accounts", recordId: nextId }, module, recordId, "related_record_added");
-    if (oldId)
-      append({ module: "Accounts", recordId: oldId }, module, recordId, "related_record_removed");
-  }
   return events;
 }
-
-/** Modules whose `Account_Name` links them to an account. */
-export const ACCOUNT_CHILD_MODULES: ReadonlySet<string> = new Set(["Contacts", "Deals"]);
