@@ -153,5 +153,38 @@
     "status": "Two-step sign-in",
     "on": "On",
     "off": "Off"
+  },
+  "domains": {
+    "title": "Trusted Domain",
+    "intro": "The addresses outside this CRM that code written by administrators, such as client scripts and queries, may send requests to. A request to any other address fails.",
+    "today": "At present nothing here can send such a request: no code of administrators reaches an address outside this CRM. The list is kept and has no effect yet. It does not limit web tabs, webhooks or e-mail.",
+    "new": "New Trusted Domain",
+    "edit": "Edit Trusted Domain",
+    "empty": "No trusted domains yet.",
+    "name": "Name",
+    "domain": "Domain",
+    "hint": "A host name such as api.example.com. Every subdomain needs an entry of its own.",
+    "wrong": "Enter a host name such as api.example.com, without a port or path.",
+    "description": "Description",
+    "modified": "Last modified",
+    "actions": "Actions",
+    "editNamed": "Edit {name}",
+    "deleteNamed": "Delete {name}",
+    "deleteTitle": "Delete trusted domain",
+    "deleteText": "Requests to {domain} will no longer be allowed."
+  },
+  "support": {
+    "title": "Support Access",
+    "state": "State",
+    "off": "Off. Nobody from outside has access.",
+    "why": "In products of a vendor this setting lets the vendor's support team in for a limited time. This CRM is run by yourselves: there is no such team, so nobody could be let in, and there is no hidden account either.",
+    "until": "Access until",
+    "helper": "To let somebody help you",
+    "invite": "Invite the person as a user, with a profile that has only the rights they need.",
+    "watch": "Their sign-ins are in the login history, and their changes in the audit log under their own name.",
+    "end": "Remove the person when the work is done. Their open sessions lose this organization at once; nothing ends by itself.",
+    "users": "Users",
+    "profiles": "Profiles",
+    "audit": "Audit log"
   }
 }

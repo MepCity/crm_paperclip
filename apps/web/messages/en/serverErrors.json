@@ -463,6 +463,10 @@
     "secondFactorElsewhere": "This account is also used outside this organization, so its two-step sign-in cannot be turned off from here.",
     "secondFactorNone": "This person does not use two-step sign-in.",
     "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
-    "passwordWrong": "The password is wrong."
+    "passwordWrong": "The password is wrong.",
+    "trustedDomainNotFound": "Domain not found.",
+    "trustedDomainAdministratorsOnly": "Only administrators can see and change trusted domains.",
+    "trustedDomainTooMany": "There can be at most {count} trusted domains.",
+    "trustedDomainTaken": "This domain is already listed."
   }
 }

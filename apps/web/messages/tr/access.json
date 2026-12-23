@@ -434,7 +434,8 @@
       "recycle_bin": "Geri Dönüşüm Kutusu",
       "functions": "İşlevler",
       "schedules": "Programlar",
-      "security_policies": "Güvenlik İlkeleri"
+      "security_policies": "Güvenlik İlkeleri",
+      "trusted_domains": "Güvenilir Alanlar"
     }
   },
   "loginHistory": {

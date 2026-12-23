@@ -463,6 +463,10 @@
     "secondFactorElsewhere": "Bu hesap bu kuruluş dışında da kullanıldığından iki adımlı oturum açması buradan kapatılamaz.",
     "secondFactorNone": "Bu kişi iki adımlı oturum açma kullanmıyor.",
     "tooManyAttempts": "Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden deneyin.",
-    "passwordWrong": "Parola yanlış."
+    "passwordWrong": "Parola yanlış.",
+    "trustedDomainNotFound": "Alan bulunamadı.",
+    "trustedDomainAdministratorsOnly": "Güvenilir alanları yalnızca yöneticiler görebilir ve değiştirebilir.",
+    "trustedDomainTooMany": "En fazla {count} güvenilir alan olabilir.",
+    "trustedDomainTaken": "Bu alan zaten listede."
   }
 }

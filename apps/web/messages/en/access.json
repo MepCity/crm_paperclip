@@ -434,7 +434,8 @@
       "recycle_bin": "Recycle Bin",
       "functions": "Functions",
       "schedules": "Schedules",
-      "security_policies": "Security Policies"
+      "security_policies": "Security Policies",
+      "trusted_domains": "Trusted Domains"
     }
   },
   "loginHistory": {

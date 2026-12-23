@@ -153,5 +153,38 @@
     "status": "İki adımlı oturum açma",
     "on": "Açık",
     "off": "Kapalı"
+  },
+  "domains": {
+    "title": "Güvenilir Alan",
+    "intro": "Yöneticilerin yazdığı kodun, örneğin istemci komut dosyalarının ve sorguların, bu CRM dışında istek gönderebileceği adresler. Başka bir adrese gönderilen istek hata verir.",
+    "today": "Şu anda burada böyle bir istek gönderebilen bir şey yok: yöneticilerin yazdığı kod bu CRM dışındaki hiçbir adrese ulaşamaz. Liste saklanır, henüz bir etkisi yoktur. Web sekmelerini, web kancalarını ve e-postayı sınırlamaz.",
+    "new": "Yeni Güvenilir Alan",
+    "edit": "Güvenilir Alanı Düzenle",
+    "empty": "Henüz güvenilir alan yok.",
+    "name": "Ad",
+    "domain": "Etki alanı",
+    "hint": "api.example.com gibi bir ana makine adı. Her alt alan adı için ayrı bir giriş gerekir.",
+    "wrong": "Bağlantı noktası ve yol olmadan, api.example.com gibi bir ana makine adı girin.",
+    "description": "Açıklama",
+    "modified": "Son değişiklik",
+    "actions": "Eylemler",
+    "editNamed": "Düzenle: {name}",
+    "deleteNamed": "Sil: {name}",
+    "deleteTitle": "Güvenilir alanı sil",
+    "deleteText": "{domain} adresine gönderilen isteklere artık izin verilmeyecek."
+  },
+  "support": {
+    "title": "Destek Erişimi",
+    "state": "Durum",
+    "off": "Kapalı. Dışarıdan hiç kimsenin erişimi yok.",
+    "why": "Üreticisi olan ürünlerde bu ayar, üreticinin destek ekibini sınırlı bir süre için içeri alır. Bu CRM'i siz işletiyorsunuz: böyle bir ekip yok, bu yüzden içeri alınacak kimse de yok; gizli bir hesap da bulunmuyor.",
+    "until": "Erişim bitiş tarihi",
+    "helper": "Birinin size yardım etmesi için",
+    "invite": "Kişiyi, yalnızca ihtiyaç duyduğu haklara sahip bir profille kullanıcı olarak davet edin.",
+    "watch": "Oturum açmaları oturum açma tarihçesinde, değişiklikleri denetim günlüğünde kendi adıyla görünür.",
+    "end": "İş bitince kişiyi kaldırın. Açık oturumları bu kuruluşa erişimi hemen kaybeder; hiçbir erişim kendiliğinden bitmez.",
+    "users": "Kullanıcılar",
+    "profiles": "Profiller",
+    "audit": "Denetim günlüğü"
   }
 }
