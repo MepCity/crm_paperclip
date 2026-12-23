@@ -1,3 +1,4 @@
+import type { ThresholdSpan } from "../records/thresholds";
 import type { OffsetUnit, RuleTrigger } from "./model";
 
 const MINUTE = 60_000;
@@ -75,6 +76,9 @@ export interface WorkDays {
   days: readonly number[];
   /** `YYYY-MM-DD` days nobody works. */
   holidays: ReadonlySet<string>;
+  /** `HH:mm` of a working day, 09:00 to 17:00 until the organization sets them. */
+  start?: string;
+  end?: string;
 }
 export const DEFAULT_WORK_DAYS: WorkDays = { days: [1, 2, 3, 4, 5], holidays: new Set() };
 
@@ -118,6 +122,43 @@ export function shift(
     },
     timeZone,
   );
+}
+
+const minutesOf = (time: string) => {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+
+/** When a span of an assignment threshold that began at `instant` is over. */
+export function spanEnd(
+  instant: number,
+  { amount, unit }: ThresholdSpan,
+  timeZone: string,
+  workDays: WorkDays = DEFAULT_WORK_DAYS,
+): number {
+  if (unit !== "business_hours") return shift(instant, amount, unit, timeZone, workDays);
+  const opens = minutesOf(workDays.start ?? "09:00");
+  const closes = minutesOf(workDays.end ?? "17:00");
+  if (!workDays.days.length || closes <= opens) return instant + amount * 60 * MINUTE;
+  let left = amount * 60 * MINUTE;
+  const from = local(instant, timeZone);
+  let day = Date.UTC(from.year, from.month, from.day);
+  // A year of holidays in a row would still end here.
+  for (let walked = 0; walked < 5_000; walked++, day += DAY) {
+    const date = new Date(day);
+    if (
+      !workDays.days.includes(date.getUTCDay()) ||
+      workDays.holidays.has(date.toISOString().slice(0, 10))
+    )
+      continue;
+    const at = { year: date.getUTCFullYear(), month: date.getUTCMonth(), day: date.getUTCDate() };
+    const start = Math.max(instant, instantOf({ ...at, minutes: opens }, timeZone));
+    const end = instantOf({ ...at, minutes: closes }, timeZone);
+    if (end <= start) continue;
+    if (start + left <= end) return start + left;
+    left -= end - start;
+  }
+  return instant + amount * 60 * MINUTE;
 }
 
 /** The instant a stored date or date-time means; a day starts at local midnight. */

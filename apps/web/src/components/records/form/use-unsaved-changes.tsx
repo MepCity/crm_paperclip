@@ -66,9 +66,11 @@ export function useUnsavedChanges(dirty: boolean): {
     return current;
   }
   return {
-    settle: useCallback(() => {
+    settle: useCallback(async () => {
       settled.current = true;
-      return release();
+      await release();
+      // The router handles the same step back; a page opened before it is done gets lost.
+      await new Promise((resolve) => window.setTimeout(resolve));
     }, [release]),
     dialog: open ? (
       <UnsavedChangesDialog
