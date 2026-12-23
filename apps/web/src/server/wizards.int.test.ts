@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { OrgContext } from "@crm/core";
 import { cloneProfile, listProfiles, putFieldPermissions } from "@crm/core/access";
+import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import type { ValidationError } from "@crm/core/errors";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import {
@@ -268,6 +269,34 @@ describe("wizards", () => {
       expect(await refused(edit({ Company: "New" }))).toHaveProperty("Company");
       await edit({ Description: "shown" });
       expect((await lead(id)).fields).toMatchObject({ Company: "Kaya Ltd", Description: "shown" });
+    });
+    it("does not take empty rows for a list that a rule asks for", async () => {
+      const own = await createTestOrganization();
+      await addTestFields(own.ctx, "Leads", [
+        {
+          ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true },
+          ...{ apiName: "Visits", label: "Visits", dataType: "subform" },
+          subform: {
+            ...{ type: "standard", maxRows: 5, reorder: true },
+            columns: [{ apiName: "Topic", label: "Topic", dataType: "text" }],
+          },
+        } as NewField,
+      ]);
+      const wizard = await getWizards().save(
+        own.ctx,
+        input({
+          definition: definition((screens) => {
+            screens[1]?.sections.push(newSection("Rows", ["Visits"]));
+            screens[1]?.rules.push(rule({ requireFields: ["Visits"] }));
+          }),
+        }),
+      );
+      const web = { Lead_Source: "Advertisement" };
+      for (const Visits of [undefined, [], [{ id: "a" }], [{ Topic: " " }]])
+        expect(
+          await refused(send(own.ctx, wizard, { ...web, ...(Visits ? { Visits } : {}) })),
+        ).toHaveProperty("Visits");
+      await send(own.ctx, wizard, { ...web, Visits: [{ Topic: "Kick-off" }] });
     });
     it("keeps the checks of the normal form", async () => {
       const wizard = await make();

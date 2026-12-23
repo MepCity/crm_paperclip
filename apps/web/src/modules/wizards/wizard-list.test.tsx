@@ -3,7 +3,8 @@ import type { WizardRow } from "@crm/core/wizards";
 import { newButton, newScreen, newSection } from "@crm/core/wizards/model";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { LanguageProvider } from "@/i18n/client-provider";
+import { LanguageProvider, ModuleNamesProvider } from "@/i18n/client-provider";
+import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { render } from "@/test/render";
 import { WizardList } from "./wizard-list";
 
@@ -126,4 +127,28 @@ it("says in both languages that fields are gone", () => {
   cleanup();
   show([row({ gone: ["Old_Field"] })], "tr");
   expect(screen.getByText(/Old_Field/).textContent).not.toContain("no longer");
+});
+
+it("filters by a module of the organization, and offers it for a new wizard", async () => {
+  const names = { singular: "Project", plural: "Projects" };
+  render(
+    <ModuleNamesProvider names={{ CustomModule1: names }}>
+      <MadeModulesProvider modules={[{ apiName: "CustomModule1", ...names, hidden: false }]}>
+        <WizardList
+          orgSlug="acme"
+          wizards={[row(), row({ id: "w2", name: "Project steps", module: "CustomModule1" })]}
+          profiles={[]}
+          defaults={{}}
+          runs={[]}
+          users={[]}
+        />
+      </MadeModulesProvider>
+    </ModuleNamesProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("Module filter"), { target: { value: "CustomModule1" } });
+  expect(screen.getByRole("link", { name: "Project steps" })).toBeDefined();
+  expect(screen.queryByRole("link", { name: "Lead steps" })).toBeNull();
+  press("Create Wizard");
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("option", { name: "Projects" })).toBeDefined();
 });

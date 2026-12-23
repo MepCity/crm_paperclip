@@ -17,12 +17,7 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import {
-  moduleCreatePath,
-  moduleListDefaultPath,
-  moduleRecordEditPath,
-  withSearchParams,
-} from "@/lib/crm-paths";
+import { moduleCreatePath, moduleRecordEditPath, withSearchParams } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import type { WizardDraftItem } from "@/server/wizards";
 import { deleteDraft } from "./use-wizard-api";
@@ -53,13 +48,9 @@ export function WizardDrafts({
     );
   return (
     <section
-      aria-labelledby="wizard-drafts-title"
-      className="m-6 space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
+      aria-label={t("wizards.drafts.title")}
+      className="mt-4 space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <Link href={moduleListDefaultPath(orgSlug, tab)}>{t("wizards.drafts.back")}</Link>
-      <h1 id="wizard-drafts-title" className="font-semibold text-text text-xl">
-        {t("wizards.drafts.title")}
-      </h1>
       <p className="text-md text-text-muted">
         {t("wizards.drafts.intro", { module: display.getModulePlural(module) })}
       </p>

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,13 +9,16 @@ import type { RecordFile } from "@crm/core/records";
 import { createFixtureRecycleBinService } from "@crm/core/records/fixture";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { newButton, newScreen, newSection } from "@crm/core/wizards";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { GET } from "@/app/crm/v2.2/[module]/[recordId]/files/[fileId]/route";
 import { POST } from "@/app/crm/v2.2/[module]/actions/upload_file/route";
+import { GET as GET_OF_DRAFT } from "@/app/crm/v2.2/wizards/drafts/[draftId]/files/[fileId]/route";
 import { getRecordService } from "@/lib/records";
+import { getWizards, saveWizardDraft, submitWizard } from "./wizards";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 const PDF = "%PDF-1.4\n1 0 obj<<>>endobj\n";
@@ -180,4 +184,56 @@ it("removes a file only when no record holds it any more", async () => {
   expect(await sweep(-1)).toEqual(["a.pdf"]);
   expect(await bytes()).toBe(before - 1);
   expect((await read(org.admin, two.id, a.id)).status).toBe(200);
+});
+
+it("keeps the files of a wizard draft, and gives them to its writer alone", async () => {
+  const only = newScreen("One", { x: 0, y: 0 }, [
+    newSection("All", ["Last_Name", "Company", "Papers", "Costs"]),
+  ]);
+  only.buttons.push(newButton("Save", { save: true }));
+  const wizard = await getWizards().save(org.ctx, {
+    ...{ name: "Papers", module: "Leads", layoutId: "Leads:layout:default", profiles: [] },
+    definition: { home: only.id, screens: [only] },
+  });
+  const paper = (await send(org.admin, "Papers", "offer.pdf", PDF)).file;
+  const receipt = (await send(org.admin, "Costs.Receipt", "taxi.pdf", PDF)).file;
+  const values = {
+    ...{ Last_Name: "L", Company: "C", Papers: [paper] },
+    Costs: [{ id: "c1", Receipt: [receipt] }],
+  };
+  const keep = async (ctx: typeof org.ctx) => {
+    const id = randomUUID();
+    await saveWizardDraft(ctx, { id, wizard: wizard.id, screen: only.id, values });
+    return id;
+  };
+  const readDraft = async (as: As, draftId: string, fileId: string) =>
+    GET_OF_DRAFT(new Request(`${origin}/x`, { headers: headersOf(as) }), {
+      params: Promise.resolve({ draftId, fileId }),
+    });
+  const draft = await keep(org.ctx);
+  const blobs = new LocalDiskBlobStore();
+  await sweepRecordFiles(org.ctx, blobs, -1);
+  for (const { id } of [paper, receipt]) {
+    const response = await readDraft(org.admin, draft, id);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(PDF);
+    expect((await readDraft(member, draft, id)).status).toBe(404);
+  }
+  // A draft may name any file; that gives nobody a file that somebody else uploaded.
+  const other = await keep(member.ctx);
+  expect((await readDraft(member, other, receipt.id)).status).toBe(404);
+  await getWizards().removeDraft(member.ctx, other);
+  // The draft ends with the save; the record holds the files from then on.
+  const saved = await submitWizard(org.ctx, wizard.id, {
+    ...{ token: draft, button: only.buttons[0]?.id, values },
+  });
+  await sweepRecordFiles(org.ctx, blobs, -1);
+  expect((await read(org.admin, saved.id, paper.id)).status).toBe(200);
+  const left = await keep(org.ctx);
+  await getRecordService(org.ctx).update("Leads", saved.id, { Papers: null });
+  await getWizards().removeDraft(org.ctx, left);
+  // One run notes that nothing holds the file any more, a later one deletes it.
+  await sweepRecordFiles(org.ctx, blobs, 24);
+  await sweepRecordFiles(org.ctx, blobs, -1);
+  expect(await uploadedRecordFiles(org.ctx, [paper.id])).toEqual([]);
 });

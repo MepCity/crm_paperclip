@@ -98,6 +98,8 @@ export interface TransitionSubmission {
   ticked: readonly string[];
   /** Files put on the record for this transition, already checked against the record. */
   attachments: number;
+  /** Kiosks the person has finished on the record since it came into its state. */
+  kiosks?: readonly string[];
 }
 
 /** A transition somebody is taking; checked again inside the write, where nothing else can move. */
@@ -170,6 +172,8 @@ export function submissionErrors(
       errors[at] = [required()];
     else if (item.kind === "attachment" && item.required && !submission.attachments)
       errors[at] = [errorText("blueprintAttachment", "Attach at least one file.")];
+    else if (item.kind === "kiosk" && item.required && !submission.kiosks?.includes(item.kiosk))
+      errors[at] = [errorText("blueprintKiosk", "Go through the kiosk to its end first.")];
     else if (
       item.kind === "checklist" &&
       item.required &&

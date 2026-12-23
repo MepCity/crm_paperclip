@@ -16,6 +16,8 @@ export const AUDIT_AREAS = [
   "validation_rules",
   "layout_rules",
   "canvas",
+  "web_tabs",
+  "kiosks",
   "translations",
   "map_dependency",
   "pipelines",

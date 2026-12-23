@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { loadWizardSections } from "./actions";
 import { Checklist, Problem, Radios } from "./controls";
@@ -18,6 +19,7 @@ export function CreateDialog({ orgSlug, onClose }: { orgSlug: string; onClose: (
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(WIZARD_MODULES);
   const [name, setName] = useState("");
   const [module, setModule] = useState<WizardModule | "">("");
   const [layout, setLayout] = useState("");
@@ -85,7 +87,7 @@ export function CreateDialog({ orgSlug, onClose }: { orgSlug: string; onClose: (
             value={module}
             options={[
               { id: "" as WizardModule, label: t("wizards.choose") },
-              ...WIZARD_MODULES.map((id) => ({ id, label: display.getModulePlural(id) })),
+              ...modules.map((id) => ({ id, label: display.getModulePlural(id) })),
             ]}
             onChange={(next) => void chooseModule(next)}
           />

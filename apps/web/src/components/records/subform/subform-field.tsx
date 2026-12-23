@@ -5,6 +5,7 @@ import {
   type FieldValue,
   orderedFormulas,
   type SubformRow,
+  shownRows,
   subformColumns,
   subformRows,
   withFormulas,
@@ -57,11 +58,10 @@ export function SubformField({
   const { subform } = field;
   const standard = subform?.type !== "fixed";
   const [rows, setRows] = useState<readonly SubformRow[]>(() => {
+    // A draft holds only the rows that were filled in; a fixed list always has all of them.
+    if (!standard) return shownRows(field, value);
     const stored = subformRows(value).map((row) => (row.id ? row : { ...row, ...newRow() }));
-    if (stored.length) return stored;
-    return standard
-      ? [newRow()]
-      : (subform?.rows ?? []).map(({ id, values }) => ({ id, ...values }));
+    return stored.length ? stored : [newRow()];
   });
   const [adding, setAdding] = useState(false);
   const [cut, setCut] = useState(false);

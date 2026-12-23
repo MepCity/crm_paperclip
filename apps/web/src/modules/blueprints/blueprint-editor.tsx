@@ -31,6 +31,7 @@ import {
   processDraft,
   removeState,
 } from "./draft";
+import type { KioskChoice } from "./during-editor";
 import { processSvg, saveImage } from "./export-image";
 import { InfoPanel, StatePanel, TransitionPanel } from "./side-panel";
 import type { BlueprintResult } from "./types";
@@ -42,10 +43,13 @@ export function BlueprintEditor({
   orgSlug,
   blueprint: first,
   choices,
+  kiosks = [],
 }: {
   orgSlug: string;
   blueprint: BlueprintRow;
   choices: EditorChoices;
+  /** Kiosks a transition can ask for. */
+  kiosks?: readonly KioskChoice[];
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -265,6 +269,7 @@ export function BlueprintEditor({
               labels={labels}
               choices={choices}
               processField={blueprint.field}
+              kiosks={kiosks}
               onChange={(next) =>
                 change({
                   ...draft,
