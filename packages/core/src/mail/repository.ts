@@ -1,6 +1,16 @@
 import { ConflictError, NotFoundError, parseInput } from "../errors";
+import { type MailPlace, placeToken, readPlace } from "./paging";
+import { normalizeMailAddress } from "./service";
 import {
+  type ConversationPage,
+  DELIVERY_UNKNOWN,
+  MAILBOX_DISCONNECTED,
+  type MailBody,
   type MailboxSyncState,
+  type MailContent,
+  type MailConversation,
+  type MailMessage,
+  type MailRecordRef,
   type MailRepository,
   type MailSnapshot,
   mailAttachmentMetaSchema,
@@ -9,11 +19,58 @@ import {
   mailMessageSchema,
   mailRecordLinkSchema,
   mailThreadSchema,
+  type OutboxItem,
+  type OutboxState,
   outboxItemSchema,
+  type WaitingMail,
 } from "./types";
 
-/** Process-local adapter. All returned rows are detached and all keys are tenant-leading. */
-export function createInMemoryMailRepository(): MailRepository {
+/** The whole organization at once: only what lives in memory anyway can offer that. */
+export interface InMemoryMailRepository extends MailRepository {
+  read(organizationId: string): Promise<MailSnapshot>;
+}
+
+const EPOCH = "1970-01-01T00:00:00Z";
+const timeOf = (row: MailMessage) => Date.parse(row.sentAt ?? row.receivedAt ?? EPOCH);
+const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** Messages of one thread belong together, others stand alone; never across mailboxes. */
+const conversationOf = (row: MailMessage) =>
+  row.threadId === null ? `m:${row.id}` : `t:${row.threadId}`;
+const waits = (item: OutboxItem) =>
+  ["queued", "sending", "failed"].includes(item.status) ||
+  (item.status === "cancelled" && item.lastError === MAILBOX_DISCONNECTED);
+const isIn = (item: OutboxItem, state: OutboxState) =>
+  state === "unknown"
+    ? item.status === "failed" && item.lastError === DELIVERY_UNKNOWN
+    : item.status === state;
+
+/** One page of what is already in order; `direction` is that of the time, ids always ascend. */
+function pageOf<T>(
+  rows: readonly T[],
+  placeOf: (row: T) => MailPlace,
+  direction: 1 | -1,
+  { limit, after }: { limit: number; after?: string },
+) {
+  const compare = (a: MailPlace, b: MailPlace) =>
+    direction * (Date.parse(a[0]) - Date.parse(b[0])) || order(a[1], b[1]) || order(a[2], b[2]);
+  const start = after === undefined ? undefined : readPlace(after);
+  const left = [...rows]
+    .sort((a, b) => compare(placeOf(a), placeOf(b)))
+    .filter((row) => !start || compare(placeOf(row), start) > 0);
+  const page = left.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    page,
+    next: last && left.length > limit ? placeToken(placeOf(last)) : null,
+    total: start ? null : rows.length,
+  };
+}
+
+/**
+ * Process-local adapter for tests and the worker's fake mode. All returned rows are detached and
+ * all keys are tenant-leading. Everything that reads goes through `read`.
+ */
+export function createInMemoryMailRepository(): InMemoryMailRepository {
   const data: { [K in keyof MailSnapshot]: Array<MailSnapshot[K][number]> } = {
     mailboxes: [],
     threads: [],
@@ -23,6 +80,11 @@ export function createInMemoryMailRepository(): MailRepository {
     outbox: [],
   };
   const syncStates = new Map<string, MailboxSyncState>();
+  const bodies = new Map<string, MailBody>();
+  const unread = new Set<string>();
+  const outboxTimes = new Map<string, string>();
+  const turns = new Map<string, Promise<unknown>>();
+  const key = (...parts: string[]) => JSON.stringify(parts);
   function mailbox(organizationId: string, id: string) {
     const row = data.mailboxes.find((m) => m.organizationId === organizationId && m.id === id);
     if (!row) throw new NotFoundError();
@@ -33,6 +95,12 @@ export function createInMemoryMailRepository(): MailRepository {
     if (!row) throw new NotFoundError();
     return row;
   }
+  const waitingMail = (item: OutboxItem, message: MailMessage): WaitingMail => {
+    const at = new Date(
+      item.scheduledAt ?? outboxTimes.get(key(item.organizationId, item.id)) ?? EPOCH,
+    ).toISOString();
+    return { item, message, at, place: placeToken([at, item.id, item.mailboxId]) };
+  };
   return {
     async read(organizationId) {
       return structuredClone({
@@ -42,6 +110,189 @@ export function createInMemoryMailRepository(): MailRepository {
         attachments: data.attachments.filter((r) => r.organizationId === organizationId),
         links: data.links.filter((r) => r.organizationId === organizationId),
         outbox: data.outbox.filter((r) => r.organizationId === organizationId),
+      });
+    },
+    async transaction(organizationId, name, work) {
+      const turn = key(organizationId, name);
+      const mine = (turns.get(turn) ?? Promise.resolve()).catch(() => {}).then(work);
+      turns.set(turn, mine);
+      try {
+        return await mine;
+      } finally {
+        if (turns.get(turn) === mine) turns.delete(turn);
+      }
+    },
+    async findMailbox(organizationId, mailboxId) {
+      return (await this.read(organizationId)).mailboxes.find(
+        (box) => box.organizationId === organizationId && box.id === mailboxId,
+      );
+    },
+    async mailboxesOf(organizationId, ownerUserId) {
+      return (await this.read(organizationId)).mailboxes
+        .filter((box) => box.organizationId === organizationId && box.ownerUserId === ownerUserId)
+        .sort((a, b) => order(a.id, b.id));
+    },
+    async findMessage(organizationId, messageId) {
+      return (await this.read(organizationId)).messages.find(
+        (row) => row.organizationId === organizationId && row.id === messageId,
+      );
+    },
+    async conversations(organizationId, { viewerId, scope, readable, limit, after }) {
+      const all = await this.read(organizationId);
+      const own = new Set(
+        all.mailboxes
+          .filter((box) => box.organizationId === organizationId && box.ownerUserId === viewerId)
+          .map((box) => box.id),
+      );
+      const refOf = (ref: MailRecordRef) => key(ref.module, ref.recordId);
+      const refs = new Set(("folder" in scope ? readable : [scope]).map(refOf));
+      const linked = new Set(
+        all.links
+          .filter((link) => link.organizationId === organizationId && refs.has(refOf(link)))
+          .map((link) => link.messageId),
+      );
+      const outbox = new Map(
+        all.outbox
+          .filter((item) => item.organizationId === organizationId)
+          .map((item) => [item.messageId, item]),
+      );
+      const at = (row: MailMessage) => {
+        const item = row.folder === "draft" ? outbox.get(row.id) : undefined;
+        return item ? Date.parse(waitingMail(item, row).at) : timeOf(row);
+      };
+      const groups = new Map<string, Omit<MailConversation, "place">>();
+      for (const row of all.messages) {
+        if (row.organizationId !== organizationId) continue;
+        if (!own.has(row.mailboxId) && !(row.sharedByOwner && linked.has(row.id))) continue;
+        if ("folder" in scope ? row.folder !== scope.folder : !linked.has(row.id)) continue;
+        const item = outbox.get(row.id);
+        // The sent copy has taken its place, or it was taken back.
+        if (row.folder === "draft" && item && !waits(item)) continue;
+        const group = key(row.mailboxId, conversationOf(row));
+        const found = groups.get(group) ?? { mailboxId: row.mailboxId, messages: [] };
+        found.messages.push(row);
+        groups.set(group, found);
+      }
+      for (const { messages } of groups.values())
+        messages.sort((a, b) => at(a) - at(b) || order(a.id, b.id));
+      const placeOf = ({ mailboxId, messages }: Omit<MailConversation, "place">): MailPlace => {
+        const last = messages.at(-1) as MailMessage;
+        return [new Date(at(last)).toISOString(), conversationOf(last), mailboxId];
+      };
+      const { page, ...rest } = pageOf([...groups.values()], placeOf, -1, { limit, after });
+      return {
+        conversations: page.map((group) => ({ ...group, place: placeToken(placeOf(group)) })),
+        ...rest,
+      } satisfies ConversationPage;
+    },
+    async sharedRecords(organizationId, viewerId, folder) {
+      const all = await this.read(organizationId);
+      const others = new Set(
+        all.mailboxes.filter((box) => box.ownerUserId !== viewerId).map((box) => box.id),
+      );
+      const shared = new Set(
+        all.messages
+          .filter((row) => row.folder === folder && row.sharedByOwner && others.has(row.mailboxId))
+          .map((row) => row.id),
+      );
+      const refs = all.links
+        .filter((link) => link.organizationId === organizationId && shared.has(link.messageId))
+        .map(({ module, recordId }) => ({ module, recordId }));
+      return [...new Map(refs.map((ref) => [key(ref.module, ref.recordId), ref])).values()];
+    },
+    async hasReply(organizationId, { module, recordId, address, since }) {
+      const { links, messages } = await this.read(organizationId);
+      const linked = new Set(
+        links
+          .filter((link) => link.module === module && link.recordId === recordId)
+          .map((link) => link.messageId),
+      );
+      return messages.some(
+        (row) =>
+          row.folder === "inbox" &&
+          (row.receivedAt === null || Date.parse(row.receivedAt) >= since.getTime()) &&
+          (linked.has(row.id) ||
+            (address !== null &&
+              row.from.some(
+                (from) => normalizeMailAddress(from.address) === normalizeMailAddress(address),
+              ))),
+      );
+    },
+    async setUnread(organizationId, messageId, value) {
+      message(organizationId, messageId);
+      if (value) unread.add(key(organizationId, messageId));
+      else unread.delete(key(organizationId, messageId));
+    },
+    async putBody(organizationId, mailboxId, ref, body) {
+      mailbox(organizationId, mailboxId);
+      const place = key(organizationId, mailboxId, ref);
+      if (!bodies.has(place)) bodies.set(place, structuredClone(body));
+    },
+    async contents(organizationId, messageIds) {
+      const wanted = new Set(messageIds);
+      const found = new Map<string, MailContent>();
+      for (const row of (await this.read(organizationId)).messages) {
+        if (row.organizationId !== organizationId || !wanted.has(row.id)) continue;
+        const body = row.bodyRef && bodies.get(key(organizationId, row.mailboxId, row.bodyRef));
+        found.set(row.id, {
+          ...(body ? structuredClone(body) : { body: "" }),
+          unread: unread.has(key(organizationId, row.id)),
+        });
+      }
+      return found;
+    },
+    async attachments(organizationId, messageIds) {
+      const wanted = new Set(messageIds);
+      return (await this.read(organizationId)).attachments.filter(
+        (row) => row.organizationId === organizationId && wanted.has(row.messageId),
+      );
+    },
+    async links(organizationId, messageIds) {
+      const wanted = new Set(messageIds);
+      return (await this.read(organizationId)).links.filter(
+        (row) => row.organizationId === organizationId && wanted.has(row.messageId),
+      );
+    },
+    async moveLinks(organizationId, from, to) {
+      const { links } = await this.read(organizationId);
+      for (const link of links) {
+        if (link.module !== from.module || link.recordId !== from.recordId) continue;
+        await this.putLink({ ...link, ...to });
+        await this.removeLink(organizationId, link.messageId, from.module, from.recordId);
+      }
+    },
+    async findOutboxItem(organizationId, id) {
+      return (await this.read(organizationId)).outbox.find(
+        (row) => row.organizationId === organizationId && row.id === id,
+      );
+    },
+    async moveOutboxItem(organizationId, id, from, change) {
+      const row = data.outbox.find((r) => r.organizationId === organizationId && r.id === id);
+      if (!row || !from.some((state) => isIn(row, state))) return undefined;
+      Object.assign(row, parseInput(outboxItemSchema, { ...row, ...change }));
+      return structuredClone(row);
+    },
+    async waiting(organizationId, { ownerUserId, ...query }) {
+      const all = await this.read(organizationId);
+      const own = new Set((await this.mailboxesOf(organizationId, ownerUserId)).map((b) => b.id));
+      const rows = all.outbox.flatMap((item) => {
+        const row = all.messages.find((entry) => entry.id === item.messageId);
+        return row && own.has(item.mailboxId) && waits(item) ? [waitingMail(item, row)] : [];
+      });
+      const { page, ...rest } = pageOf(
+        rows,
+        ({ at, item }) => [at, item.id, item.mailboxId],
+        1,
+        query,
+      );
+      return { waiting: page, ...rest };
+    },
+    async waitingOf(organizationId, messageIds) {
+      const wanted = new Set(messageIds);
+      const { outbox, messages } = await this.read(organizationId);
+      return outbox.flatMap((item) => {
+        const row = messages.find((entry) => entry.id === item.messageId);
+        return row && wanted.has(row.id) && waits(item) ? [waitingMail(item, row)] : [];
       });
     },
     async createMailbox(input) {
@@ -61,7 +312,7 @@ export function createInMemoryMailRepository(): MailRepository {
     async getSyncState(organizationId, mailboxId, folder) {
       mailbox(organizationId, mailboxId);
       return structuredClone(
-        syncStates.get(JSON.stringify([organizationId, mailboxId, folder])) ?? {
+        syncStates.get(key(organizationId, mailboxId, folder)) ?? {
           organizationId,
           mailboxId,
           folder,
@@ -74,7 +325,7 @@ export function createInMemoryMailRepository(): MailRepository {
     async putSyncState(input) {
       const row = parseInput(mailboxSyncStateSchema, input);
       mailbox(row.organizationId, row.mailboxId);
-      syncStates.set(JSON.stringify([row.organizationId, row.mailboxId, row.folder]), row);
+      syncStates.set(key(row.organizationId, row.mailboxId, row.folder), row);
       return structuredClone(row);
     },
     async setMailboxStatus(organizationId, mailboxId, status, lastError) {
@@ -150,8 +401,10 @@ export function createInMemoryMailRepository(): MailRepository {
       ) {
         throw new ConflictError("An outbox item cannot move between messages.");
       }
-      if (index < 0) data.outbox.push(row);
-      else data.outbox[index] = row;
+      if (index < 0) {
+        data.outbox.push(row);
+        outboxTimes.set(key(row.organizationId, row.id), new Date().toISOString());
+      } else data.outbox[index] = row;
       return structuredClone(row);
     },
     async setShared(organizationId, messageId, shared) {

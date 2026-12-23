@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 const actor = {
   orgId: "org-write-example",
@@ -31,13 +31,16 @@ import { MAX_OUTBOUND_ATTACHMENT_BYTES, MAX_OUTBOUND_RECIPIENTS } from "@crm/cor
 import { DELETE, POST as LINK } from "@/app/crm/v2.2/mail/messages/[id]/links/route";
 import { PATCH } from "@/app/crm/v2.2/mail/messages/[id]/sharing/route";
 import { POST } from "@/app/crm/v2.2/mail/messages/route";
+import { createMailState, keepMailInMemory, type MemoryMailState } from "./memory-state";
 import { createMailSeed } from "./seed";
 import { mailReadSource } from "./service";
-import { createMailState } from "./state";
 import { mailWriteSource } from "./write";
 
 let state: Awaited<ReturnType<typeof createMailState>>;
+let putBody: MockInstance<MemoryMailState["repository"]["putBody"]>;
 let canReadRecord = vi.fn(async () => true);
+const contentOf = async (id: string) =>
+  (await state.repository.contents(actor.orgId, [id])).get(id);
 const payload = () => ({
   idempotencyKey: "example-send",
   mailboxId: "mailbox-demo",
@@ -81,12 +84,12 @@ beforeEach(async () => {
   vi.stubEnv("MAIL_TEST_RECIPIENT", "recipient@example.test");
   actor.userId = "user-example";
   state = await createMailState(actor, { includeMessages: true });
+  putBody = vi.spyOn(state.repository, "putBody");
   canReadRecord = vi.fn(async () => true);
   vi.spyOn(mailWriteSource, "create").mockImplementation(async () => ({
     ...state,
     recordAddressLookup: { findByAddress: async () => [] },
     canReadRecord,
-    readContent: async (id) => state.content.get(id) ?? { body: "", unread: false },
   }));
 });
 afterEach(() => {
@@ -100,7 +103,7 @@ describe("mail write HTTP routes", () => {
     const sent = await call("POST", { ...payload(), bodyHtml });
     expect(sent.status).toBe(200);
     const { id } = (await sent.json()).data;
-    expect(state.content.get(id)).toMatchObject({
+    expect(await contentOf(id)).toMatchObject({
       body: "Example body",
       bodyHtml: '<div data-block="page"><b>Hi</b></div>',
     });
@@ -120,7 +123,7 @@ describe("mail write HTTP routes", () => {
     const snapshot = await state.repository.read(actor.orgId);
     expect(snapshot.outbox).toHaveLength(1);
     const draft = snapshot.messages.find((row) => row.id === result.data.id);
-    expect(state.bodies.get(draft?.bodyRef ?? "")).toBe("Example body");
+    expect(await contentOf(draft?.id ?? "")).toEqual({ body: "Example body", unread: false });
     expect(JSON.stringify(result)).not.toMatch(
       /bodyRef|blobRef|organizationId|mailboxId|outbox|credential|provider/,
     );
@@ -133,7 +136,7 @@ describe("mail write HTTP routes", () => {
     expect(replies.map((r) => r.status)).toEqual([200, 200]);
     expect(await replies[0]?.json()).toEqual(await replies[1]?.json());
     expect((await call("POST", { ...payload(), body: "Different body" })).status).toBe(400);
-    expect(state.bodies.size).toBe(1);
+    expect(putBody).toHaveBeenCalledTimes(1);
     expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(1);
   });
   it("schedules the queue job and parses normalized free-text recipients", async () => {
@@ -169,7 +172,7 @@ describe("mail write HTTP routes", () => {
     expect((await call()).status).toBe(403);
     expect((await call("POST", { ...payload(), mailboxId: "missing" })).status).toBe(404);
     expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
-    expect(state.bodies.size).toBe(0);
+    expect(putBody).not.toHaveBeenCalled();
   });
   it.each([
     { to: [] },
@@ -214,7 +217,7 @@ describe("mail write HTTP routes", () => {
       details: { fields: expect.any(Object) },
     });
     expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
-    expect(state.bodies.size).toBe(0);
+    expect(putBody).not.toHaveBeenCalled();
   });
   it("sends nothing to somebody the compliance settings keep mail from", async () => {
     addressesWithoutMail.mockResolvedValueOnce(["recipient@example.test"]);
@@ -316,6 +319,7 @@ describe("mail write HTTP routes", () => {
   });
   it("uses one tenant state across actual read/write source instances", async () => {
     vi.mocked(mailWriteSource.create).mockRestore();
+    const open = keepMailInMemory();
     const context = { ...actor, orgId: "org-state-example" };
     const first = await mailWriteSource.create(context);
     const second = await mailWriteSource.create(context);
@@ -329,9 +333,13 @@ describe("mail write HTTP routes", () => {
     await first.repository.upsertMessage(message);
     await first.repository.setShared(context.orgId, "message-demo-1", true);
     const reader = await mailReadSource.create(context);
-    expect((await reader.repository.read(context.orgId)).messages[0]?.sharedByOwner).toBe(true);
+    expect(
+      (await reader.repository.findMessage(context.orgId, "message-demo-1"))?.sharedByOwner,
+    ).toBe(true);
     const foreign = await mailWriteSource.create({ ...context, orgId: "org-state-other" });
     expect(foreign.repository).not.toBe(first.repository);
-    expect((await foreign.repository.read(context.orgId)).messages).toEqual([]);
+    expect(
+      (await (await open({ orgId: "org-state-other" })).repository.read(context.orgId)).messages,
+    ).toEqual([]);
   });
 });

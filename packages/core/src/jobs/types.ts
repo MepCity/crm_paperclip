@@ -10,6 +10,8 @@ const safeCode = z.enum([
   "permanent",
   "delivery_unknown",
   "lease_expired",
+  /** The database was away or behind the code: kept for later, and no attempt is used up. */
+  "database_unavailable",
   "handler_missing",
   "internal",
   "connection_cancelled",
@@ -103,9 +105,32 @@ export class JobContractError extends Error {
   }
 }
 export class JobExecutionError extends Error {
-  constructor(readonly failure: JobFailure) {
-    super("Job execution failed");
+  /** `cause` tells the worker whether the database was at fault; it is never stored. */
+  constructor(
+    readonly failure: JobFailure,
+    cause?: unknown,
+  ) {
+    super("Job execution failed", { cause });
   }
+}
+/**
+ * Failures that are not the job's: the database was away or behind the code, or this worker is
+ * older than the job. No attempt is used up; the wait doubles from 30 seconds up to the cap.
+ */
+const DEFERRED_CAPS: Partial<Record<JobErrorCode, number>> = {
+  database_unavailable: 3_600_000,
+  handler_missing: 300_000,
+};
+const FIRST_WAIT_MS = 30_000;
+/** Undefined for every other failure. `last` is what the job's row still says about the one before. */
+export function deferredDelay(
+  code: JobErrorCode,
+  last: { code: string | null; runAt: number; errorAt: number | null },
+): number | undefined {
+  const cap = DEFERRED_CAPS[code];
+  if (cap === undefined) return undefined;
+  const before = last.code === code && last.errorAt !== null ? last.runAt - last.errorAt : 0;
+  return Math.min(cap, Math.max(FIRST_WAIT_MS, Math.round(before / 1000) * 2000));
 }
 export function safeFailure(error: unknown): JobFailure {
   if (error instanceof JobExecutionError) {
@@ -120,7 +145,15 @@ export function safeFailure(error: unknown): JobFailure {
       const { code, retryable, retryAfter } = result.data;
       return {
         code,
-        retryable: retryable && ["transient", "rate_limited", "lease_expired"].includes(code),
+        retryable:
+          retryable &&
+          [
+            "transient",
+            "rate_limited",
+            "lease_expired",
+            "database_unavailable",
+            "handler_missing",
+          ].includes(code),
         ...(retryAfter === undefined ? {} : { retryAfter }),
       };
     }
@@ -158,6 +191,9 @@ export class JobCatalog {
       }
       this.definitions.set(key, structuredClone(definition));
     }
+  }
+  has(kind: string, version: number): boolean {
+    return this.definitions.has(`${kind}:${version}`);
   }
   definition(kind: string, version: number): JobDefinition {
     if (

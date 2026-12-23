@@ -32,7 +32,7 @@ export async function retried<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   } catch (error) {
     if (error instanceof JobExecutionError) throw error;
-    throw new JobExecutionError({ code: "transient", retryable: true });
+    throw new JobExecutionError({ code: "transient", retryable: true }, error);
   }
 }
 

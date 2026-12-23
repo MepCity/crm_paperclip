@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
 import type { CircuitStarter } from "../circuits/service";
+import { isDatabaseFailure } from "../database-failure";
 import { isAppError } from "../errors";
 import type { JobQueue } from "../jobs";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
@@ -756,7 +757,7 @@ export class AutomationEngine {
     const run = await this.load(orgId, runId);
     if (!run) return;
     const ctx = systemOrgContext(orgId, run.actorUserId);
-    if (run.status === "pending") return this.run(ctx, run.id);
+    if (run.status === "pending") return this.run(ctx, run.id, true);
     if (run.status !== "scheduled") return;
     const timing = await this.timingOf(orgId, run);
     if (!timing) return this.close(orgId, run, "skipped", "rule_off");
@@ -779,7 +780,7 @@ export class AutomationEngine {
       tx.execute(sql`UPDATE automation_runs SET status = 'pending'
         WHERE organization_id = ${orgId} AND id = ${run.id} AND status = 'scheduled'`),
     );
-    await this.run(ctx, run.id);
+    await this.run(ctx, run.id, true);
   }
 
   private async load(orgId: string, runId: string): Promise<StoredRun | null> {
@@ -809,7 +810,7 @@ export class AutomationEngine {
   }
 
   /** Does the actions of one run. Whoever claims it first does it; a second caller does nothing. */
-  private async run(ctx: OrgContext, runId: string): Promise<void> {
+  private async run(ctx: OrgContext, runId: string, forJob = false): Promise<void> {
     const { orgId } = ctx;
     const now = this.now();
     const claimed = await automationTx(orgId, async (tx) =>
@@ -835,6 +836,13 @@ export class AutomationEngine {
     } catch (error) {
       // Only the log could not be written; the lease lets the next round finish the run.
       console.error("Automation run failed", error);
+      // A job waits longer each time the database fails it, so it gives the run back first.
+      if (!forJob || !isDatabaseFailure(error)) return;
+      await automationTx(orgId, (tx) =>
+        tx.execute(sql`UPDATE automation_runs SET claimed_until = NULL
+          WHERE organization_id = ${orgId} AND id = ${runId}`),
+      ).catch(() => undefined);
+      throw error;
     }
   }
 
@@ -894,6 +902,8 @@ export class AutomationEngine {
         Object.assign(step, outcome);
         await save(also);
       } catch (error) {
+        // The run stays open and is taken up again; the step did not fail on its own.
+        if (isDatabaseFailure(error)) throw error;
         // The record is safe already: note the failure and go on with the next action.
         Object.assign(step, failureOf(error));
         await save();

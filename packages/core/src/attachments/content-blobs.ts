@@ -32,6 +32,12 @@ const unreferenced = sql`not exists (
     select 1 from mail_draft_attachments a
     where a.organization_id = b.organization_id and a.blob_id = b.id
   ) and not exists (
+    select 1 from mail_attachments a
+    where a.organization_id = b.organization_id and a.blob_id = b.id
+  ) and not exists (
+    select 1 from mail_body_images i
+    where i.organization_id = b.organization_id and i.blob_id = b.id
+  ) and not exists (
     select 1 from email_template_files f
     where f.organization_id = b.organization_id and f.blob_id = b.id
   ) and not exists (

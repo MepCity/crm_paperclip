@@ -1095,3 +1095,51 @@ describe("assignment rules", () => {
     });
   });
 });
+
+describe("a database that fails a run", () => {
+  it("keeps the run open and does it later instead of failing the step", async () => {
+    const { ctx, rules, lead, records, engine, due, at } = await setup();
+    await rules.saveWorkflow(ctx, rule());
+    const options = (engine as unknown as { options: { records: RuleRecordsFactory } }).options;
+    const real = options.records;
+    let down = true;
+    options.records = (rights, writes) => {
+      const service = real(rights, writes);
+      const update = service.update.bind(service);
+      service.update = async (...input) => {
+        if (down)
+          await automationTx(ctx.orgId, (tx) => tx.execute(sql`SELECT * FROM no_such_table`));
+        return update(...input);
+      };
+      return service;
+    };
+    const { id } = await lead();
+    await engine.idle();
+    const status = async () =>
+      (
+        await automationTx(ctx.orgId, (tx) =>
+          tx.execute(sql`SELECT status FROM automation_runs WHERE organization_id = ${ctx.orgId}`),
+        )
+      ).rows;
+    expect(await status()).toEqual([{ status: "pending" }]);
+    // The job that takes it up again is failed too: it waits, and lets go of the run.
+    at("2026-12-22T11:00:00.000Z");
+    await due();
+    expect(await status()).toEqual([{ status: "pending" }]);
+    const jobs = async () =>
+      (
+        await automationTx(ctx.orgId, (tx) =>
+          tx.execute(sql`SELECT status, attempts, last_error_code FROM jobs
+            WHERE organization_id = ${ctx.orgId} AND kind = 'automation_run'`),
+        )
+      ).rows;
+    expect(await jobs()).toEqual([
+      { status: "queued", attempts: 0, last_error_code: "database_unavailable" },
+    ]);
+    down = false;
+    at("2026-12-22T11:05:00.000Z");
+    await due();
+    expect(await status()).toEqual([{ status: "done" }]);
+    expect((await records().get("Leads", id)).fields.Description).toBe("set by rule");
+  });
+});

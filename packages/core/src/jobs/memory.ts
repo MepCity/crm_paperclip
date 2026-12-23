@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  deferredDelay,
   type EnqueueJob,
   type Job,
   type JobCatalog,
@@ -176,6 +177,23 @@ export class InMemoryJobQueue implements JobQueue {
   }
   private applyFailure(row: Job, failure: JobFailure) {
     const now = this.clock();
+    const wait = failure.retryable
+      ? deferredDelay(failure.code, {
+          code: row.lastErrorCode,
+          runAt: row.runAt,
+          errorAt: row.lastErrorAt,
+        })
+      : undefined;
+    if (wait !== undefined) {
+      row.attempts -= 1;
+      row.status = "queued";
+      row.runAt = now + wait;
+      row.lastErrorCode = failure.code;
+      row.lastErrorAt = now;
+      row.updatedAt = now;
+      this.clearLease(row);
+      return;
+    }
     const retry =
       failure.retryable && failure.code !== "delivery_unknown" && row.attempts < row.maxAttempts;
     const runAt = retry

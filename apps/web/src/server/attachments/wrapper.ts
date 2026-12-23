@@ -9,12 +9,14 @@ import {
   ValidationError,
 } from "@crm/core/errors";
 import { createFixtureAttachmentLifecycle, openRecordStore } from "@crm/core/records/fixture";
+import { schemaGate } from "@crm/core/schema-gate";
 import { assertRoutePermission } from "@/lib/access/route-permission";
 import { errorLocalizer } from "@/lib/api/error-language";
 import { errorLanguage } from "@/lib/api/server";
 import { encodeError } from "@/lib/api/wire/errors";
 import { getRecordService } from "@/lib/records";
 import { getDocumentStore } from "@/server/documents/service";
+import { maintenanceResponse } from "@/server/maintenance";
 import { type AttachmentParams, handleAttachmentRequest } from "./http";
 
 const blobs = new LocalDiskBlobStore();
@@ -26,6 +28,7 @@ export function attachmentRoute() {
     request: Request,
     context: { params?: Promise<AttachmentParams> },
   ): Promise<Response> => {
+    if ((await schemaGate().state()) !== "ready") return maintenanceResponse(request);
     let userId: string | undefined;
     try {
       if (request.method.toUpperCase() !== "GET") {
