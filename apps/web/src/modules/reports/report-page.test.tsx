@@ -35,23 +35,10 @@ vi.mock("@crm/core/access", async (original) => ({
 }));
 
 const assign = vi.fn();
-let files: { name: string; blob: Blob }[] = [];
 beforeEach(() => {
   holder.backend = createReportBackend();
   assign.mockReset();
-  files = [];
   vi.stubGlobal("location", { ...window.location, assign });
-  let blob: Blob | undefined;
-  URL.createObjectURL = (value) => {
-    blob = value as Blob;
-    return "blob:test";
-  };
-  URL.revokeObjectURL = () => undefined;
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    if (blob) files.push({ name: this.download, blob });
-  });
 });
 afterEach(() => {
   cleanup();
@@ -359,5 +346,45 @@ describe("chart of a report", () => {
       "Sum of Amount (Deals) by Stage (Deals)",
     );
     expect(elements(card())).toEqual([expect.stringMatching(/^Qualification: .*10,00/)]);
+  });
+});
+
+describe("menu of a report", () => {
+  const entries = () => screen.getAllByRole("menuitem").map((entry) => entry.textContent);
+
+  it("offers what this person may do and is plain about mail that cannot be sent", async () => {
+    const id = await save();
+    let user = await open(id);
+    expect(screen.getByRole("link", { name: "Edit" }).getAttribute("href")).toContain(`${id}/edit`);
+    await user.click(screen.getByRole("button", { name: "More" }));
+    expect(entries()).toEqual([
+      "Clone",
+      "Excel, as shown",
+      "CSV, as shown",
+      "Excel, details only",
+      "CSV, details only",
+      "Send Email",
+      "Schedule",
+      "Delete",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "Send Email" }));
+    expect((await screen.findByText(/No mail account is connected/)).textContent).toContain(
+      "nothing was sent",
+    );
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Clone" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledOnce());
+
+    // Somebody else's report can be copied and exported, not changed.
+    backend().signInAs("member");
+    user = await open(id, "tr");
+    expect(screen.queryByRole("link", { name: "Düzenle" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Diğer" }));
+    expect(entries()).toContain("E-posta Gönder");
+    expect(entries()).not.toContain("Sil");
+    backend().feature.manage = false;
+    backend().feature.export = false;
+    await open(id);
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });
 });

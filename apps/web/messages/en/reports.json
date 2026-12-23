@@ -219,5 +219,8 @@
     "save": "Save Chart",
     "incomplete": "Choose what to measure and how to group it.",
     "restricted": "This chart uses a field you may not see."
-  }
+  },
+  "more": "More",
+  "sendEmail": "Send Email",
+  "emailNoMail": "No mail account is connected to this CRM, so this report cannot be sent from here and nothing was sent. Export it and attach the file to a message of your own."
 }

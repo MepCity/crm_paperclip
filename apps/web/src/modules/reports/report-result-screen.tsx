@@ -4,12 +4,13 @@ import type { ReportChart } from "@crm/core/definitions";
 import { formatNumber } from "@crm/core/format";
 import type { Criteria } from "@crm/core/records";
 import { useEffect, useState } from "react";
+import { Header } from "react-aria-components";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuSection, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import { useFormat } from "@/lib/format-context";
@@ -187,51 +188,64 @@ export function ReportResultScreen({
             <Icons.refresh className="size-4" aria-hidden />
           </Button>
           <span className="text-text-muted">{relativeUpdate(result.updatedAt, now, t)}</span>
-          {canExport && (
+          {item.canManage && (
+            <Link
+              href={edit}
+              className="inline-flex items-center rounded-md border border-border bg-surface px-4 py-2 font-semibold text-text shadow-sm"
+            >
+              {t("reports.edit")}
+            </Link>
+          )}
+          {(canExport || item.canClone || item.canManage) && (
             <MenuTrigger>
               <Button variant="secondary" isDisabled={busy}>
-                {t("reports.export")} <Icons.chevronDown className="size-4" aria-hidden />
+                {t("reports.more")} <Icons.chevronDown className="size-4" aria-hidden />
               </Button>
-              <Menu>
-                {exports.map(([fileFormat, layout, label]) => (
-                  <MenuItem key={label} onAction={() => void save(fileFormat, layout)}>
-                    {t(label)}
+              <Menu tall width="create" aria-label={t("reports.more")}>
+                {item.canClone && (
+                  <MenuItem
+                    onAction={() =>
+                      void perform(
+                        () => actions.clone(item.id, t("reports.cloneName", { name })),
+                        (copy) => window.location.assign(reportPath(orgSlug, copy.id)),
+                      )
+                    }
+                  >
+                    {t("reports.clone")}
                   </MenuItem>
-                ))}
+                )}
+                {canExport && (
+                  <MenuSection aria-label={t("reports.export")}>
+                    <Header className="px-3 pt-2 text-sm text-text-muted">
+                      {t("reports.export")}
+                    </Header>
+                    {exports.map(([fileFormat, layout, label]) => (
+                      <MenuItem key={label} onAction={() => void save(fileFormat, layout)}>
+                        {t(label)}
+                      </MenuItem>
+                    ))}
+                  </MenuSection>
+                )}
+                {canExport && (
+                  <MenuItem
+                    // No provider sends mail yet, so this says so instead of taking an address.
+                    onAction={() => setMessage({ error: false, text: t("reports.emailNoMail") })}
+                  >
+                    {t("reports.sendEmail")}
+                  </MenuItem>
+                )}
+                {scheduleActions && (
+                  <MenuItem onAction={() => setScheduleOpen(true)}>
+                    {t("reports.schedule")}
+                  </MenuItem>
+                )}
+                {item.canManage && (
+                  <MenuItem variant="danger" onAction={() => setDeleting(true)}>
+                    {t("reports.delete")}
+                  </MenuItem>
+                )}
               </Menu>
             </MenuTrigger>
-          )}
-          {item.canClone && (
-            <Button
-              variant="secondary"
-              isDisabled={busy}
-              onPress={() =>
-                void perform(
-                  () => actions.clone(item.id, t("reports.cloneName", { name })),
-                  (copy) => window.location.assign(reportPath(orgSlug, copy.id)),
-                )
-              }
-            >
-              {t("reports.clone")}
-            </Button>
-          )}
-          {scheduleActions && (
-            <Button variant="secondary" isDisabled={busy} onPress={() => setScheduleOpen(true)}>
-              {t("reports.schedule")}
-            </Button>
-          )}
-          {item.canManage && (
-            <>
-              <Button variant="secondary" isDisabled={busy} onPress={() => setDeleting(true)}>
-                {t("reports.delete")}
-              </Button>
-              <Link
-                href={edit}
-                className="inline-flex h-8 items-center rounded border border-border bg-surface px-3 text-text"
-              >
-                {t("reports.edit")}
-              </Link>
-            </>
           )}
         </div>
       </header>

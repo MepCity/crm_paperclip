@@ -581,7 +581,7 @@ describe("the builder", () => {
     URL.revokeObjectURL = () => undefined;
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     await user.click(await screen.findByRole("menuitem", { name: "CSV, details only" }));
     await waitFor(() => expect(files).toHaveLength(1));
     const text = ((await files[0]?.text()) ?? "").replace("\ufeff", "").trim().split(/\r?\n/);

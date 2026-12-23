@@ -219,5 +219,8 @@
     "save": "Grafiği Kaydet",
     "incomplete": "Neyin ölçüleceğini ve nasıl gruplanacağını seçin.",
     "restricted": "Bu grafik göremediğiniz bir alanı kullanıyor."
-  }
+  },
+  "more": "Diğer",
+  "sendEmail": "E-posta Gönder",
+  "emailNoMail": "Bu CRM'ye bağlı posta hesabı yok; rapor buradan gönderilemez ve hiçbir şey gönderilmedi. Raporu dışa aktarıp dosyayı kendi iletinize ekleyin."
 }

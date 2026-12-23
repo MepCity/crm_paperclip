@@ -119,7 +119,7 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   expect(counts.length).toBeGreaterThan(1);
   expect(counts.reduce((sum, count) => sum + count, 0)).toBe(250);
 
-  await report.getByRole("button", { name: "Export" }).click();
+  await report.getByRole("button", { name: "More" }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: "Excel, as shown" }).click();
   expect((await download).suggestedFilename()).toBe("Pipeline.xlsx");
