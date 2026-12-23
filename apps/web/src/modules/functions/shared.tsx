@@ -51,6 +51,9 @@ export function PageTabs({
   );
 }
 
+/** The one language functions are written in (ADR 0032); a name, so it is never translated. */
+export const LANGUAGE = "JavaScript";
+
 const PROBLEMS = [
   "required",
   "taken",

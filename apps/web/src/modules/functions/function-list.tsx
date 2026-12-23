@@ -28,7 +28,7 @@ import type { Named } from "@/modules/automation-rules/types";
 import { deleteFunction } from "./actions";
 import { DetailsDialog } from "./details-dialog";
 import type { Result } from "./result";
-import { Moment, NO_ANSWER, PageTabs, panelClass, Refusal, RunStatus } from "./shared";
+import { LANGUAGE, Moment, NO_ANSWER, PageTabs, panelClass, Refusal, RunStatus } from "./shared";
 
 export function FunctionList({
   orgSlug,
@@ -125,7 +125,7 @@ export function FunctionList({
                 <span className="font-mono">{item.apiName}</span>
               </TableCell>
               <TableCell>{t(`functions.categories.${item.category}`)}</TableCell>
-              <TableCell>JavaScript</TableCell>
+              <TableCell>{LANGUAGE}</TableCell>
               <TableCell>
                 {item.lastRun ? (
                   <span className="flex flex-wrap items-center gap-2">

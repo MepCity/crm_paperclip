@@ -41,7 +41,7 @@ import { CodeEditor } from "./code-editor";
 import { DetailsDialog } from "./details-dialog";
 import type { Result } from "./result";
 import { RunOutput, RunTable } from "./runs";
-import { DialogFrame, NO_ANSWER, panelClass, Refusal } from "./shared";
+import { DialogFrame, LANGUAGE, NO_ANSWER, panelClass, Refusal } from "./shared";
 import { ArgumentValue } from "./value-input";
 
 const HELP = [
@@ -257,7 +257,7 @@ export function FunctionEditor({
           <h2 className="text-xl font-semibold text-text">{fn.name}</h2>
           <p className="text-sm text-text-muted">
             <span className="font-mono">{fn.apiName}</span> ·{" "}
-            {t(`functions.categories.${fn.category}`)} · JavaScript ·{" "}
+            {t(`functions.categories.${fn.category}`)} · {LANGUAGE} ·{" "}
             {t("functions.versionNow", { version: fn.version })}
           </p>
           {fn.description && <p className="text-md text-text">{fn.description}</p>}

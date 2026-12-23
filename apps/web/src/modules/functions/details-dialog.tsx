@@ -11,7 +11,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { saveFunctionDetails } from "./actions";
 import type { Result } from "./result";
-import { DialogFrame, NO_ANSWER, Refusal } from "./shared";
+import { DialogFrame, LANGUAGE, NO_ANSWER, Refusal } from "./shared";
 
 /** Kinds the reference also has; nothing here would run such a function. */
 const LATER_CATEGORIES = ["related_list", "signals"] as const;
@@ -73,8 +73,8 @@ export function DetailsDialog({
       >
         <Refusal result={result} place={place} />
         <Labeled label={t("functions.language")}>
-          <select className={controlClass} defaultValue="JavaScript" disabled={!!existing}>
-            <option>JavaScript</option>
+          <select className={controlClass} defaultValue={LANGUAGE} disabled={!!existing}>
+            <option>{LANGUAGE}</option>
             {LATER_LANGUAGES.map((name) => (
               <option key={name} disabled>
                 {t("functions.notAvailable", { name })}
