@@ -190,7 +190,8 @@
     "kilometers": "Kilometre (km)",
     "salutationFirstLast": "Hitap, Adı, Soyadı",
     "radio": "Radyo Düğmesi",
-    "formula": "Formül"
+    "formula": "Formül",
+    "rollupSummary": "Özet Alan"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -246,7 +247,8 @@
       "ownerlookup": "Kullanıcı",
       "autonumber": "Otomatik Numara",
       "formula": "Formül",
-      "radio": "Radyo Düğmesi"
+      "radio": "Radyo Düğmesi",
+      "rollup": "Özet Alan"
     },
     "section": "Bölüm",
     "required": "Zorunlu",
@@ -284,7 +286,10 @@
       "stale": "Bu sayfa açıldıktan sonra alanlar değişti. Son tanımı yüklemek için yenileyin, sonra tekrar kaydedin; girdikleriniz korunur.",
       "save": "Değişiklik kaydedilemedi.",
       "requiredUnused": "Zorunlu bir alanı düzenin bir bölümüne yerleştirin.",
-      "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir."
+      "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir.",
+      "rollupModule": "İlişkili bir modül seçin.",
+      "rollupField": "Özetlenecek alanı seçin.",
+      "rollupCriteria": "Koşulları tamamlayın."
     },
     "refresh": "Yenile",
     "editField": "{field} alanını düzenle",
@@ -351,7 +356,24 @@
       "empty": "Sonuç boş olur",
       "zero": "0 veya boş metin sayılır"
     },
-    "autoRefresh": "Now() son kayıt zamanı yerine şu anki zamanı göstersin"
+    "autoRefresh": "Now() son kayıt zamanı yerine şu anki zamanı göstersin",
+    "rollupModule": "İlişkili modül",
+    "rollupFunction": "İşlev",
+    "rollupFunctions": {
+      "count": "Sayı",
+      "sum": "Toplam",
+      "average": "Ortalama",
+      "maximum": "En büyük",
+      "minimum": "En küçük",
+      "earliest": "En erken",
+      "latest": "En geç",
+      "recent": "En son geçen",
+      "upcoming": "Sıradaki"
+    },
+    "rollupField": "Özetlenecek alan",
+    "rollupCriteria": "Yalnızca uyan kayıtlar",
+    "rollupNested": "Bu koşullar API ile yazılmış ve olduğu gibi kalır.",
+    "rollupHelp": "Her kullanıcı, görebildiği ilişkili kayıtların sonucunu görür."
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",

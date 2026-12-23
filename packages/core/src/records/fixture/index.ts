@@ -93,6 +93,7 @@ import {
   relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
+import { rollupFields, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
@@ -168,6 +169,7 @@ import {
   referenceFieldNames,
   restoreRestrictedRefs,
 } from "./restricted-refs";
+import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } from "./rollups";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { type RecordState, undone } from "./store";
@@ -740,6 +742,7 @@ export function createFixtureRecordService(
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
   let transactionOriginal: Map<string, FixtureModuleStore> | undefined;
   let hookCopies = new Set<string>();
+  let stagedScans = 0;
   const moduleStore = (module: string) => {
     moduleExists(module);
     const moduleState = state.modules.get(module);
@@ -887,15 +890,33 @@ export function createFixtureRecordService(
       hiddenTarget,
       mode,
     );
+  /** The hidden fields of a module and the calculated ones that would tell something of them. */
+  const concealed = (
+    module: string,
+    hiddenOf: (module: string) => ReadonlySet<string>,
+    canView: (module: string) => boolean,
+  ): ReadonlySet<string> => {
+    const hidden = hiddenOf(module);
+    if (!Object.hasOwn(fixtureModules, module)) return hidden;
+    const { fields } = bundleFor(module).metadata;
+    const rollups = fields.filter(({ rollup }) => {
+      if (!rollup) return false;
+      if (!canView(rollup.module)) return true;
+      const children = bundleFor(rollup.module).metadata.fields;
+      const unseen = hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module);
+      return rollupFields(rollup).some((name) => unseen.has(name));
+    });
+    return hiddenWithFormulas(
+      rollups.length ? new Set([...hidden, ...rollups.map((field) => field.apiName)]) : hidden,
+      fields,
+      module,
+    );
+  };
   const accessFor = () =>
     // One snapshot per service instance (one request); undefined = system actor.
     (checkerPromise ??= options?.access
       ? options.access().then((snapshot) => {
-          reader = createRecordAccessChecker(snapshot, childLevel, (module, hidden) =>
-            Object.hasOwn(fixtureModules, module)
-              ? hiddenWithFormulas(hidden, bundleFor(module).metadata.fields, module)
-              : hidden,
-          );
+          reader = createRecordAccessChecker(snapshot, childLevel, concealed);
           return reader;
         })
       : Promise.resolve(undefined));
@@ -994,7 +1015,13 @@ export function createFixtureRecordService(
     return record;
   };
   /** `masked` is off only for internal hand-offs (write observers). */
-  const resolveRead = (module: string, record: RecordData, now = clock(), masked = true) => {
+  const resolveRead = (
+    module: string,
+    record: RecordData,
+    now = clock(),
+    masked = true,
+    rollups = true,
+  ): RecordData => {
     const bundle = bundleFor(module);
     if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
     // Some modules have no public lock field; their fixture lock remains server-only.
@@ -1028,25 +1055,79 @@ export function createFixtureRecordService(
       bundle.metadata.fields,
       referenceModules,
     );
-    return withCalculated(module, masked ? mask(module, resolved) : resolved, now, masked);
+    return withCalculated(module, masked ? mask(module, resolved) : resolved, now, masked, rollups);
   };
   /**
    * Works the calculated fields out from the values of a resolved record. They are never stored,
    * so they fit after every kind of write, a restore and a changed definition. For a reader they
    * come from what the reader may see.
    */
-  const withCalculated = (module: string, record: RecordData, now: Date, masked: boolean) => {
-    const formulas = formulasOf(bundleFor(module).metadata.fields, module);
-    if (!formulas.length) return record;
+  const withCalculated = (
+    module: string,
+    record: RecordData,
+    now: Date,
+    masked: boolean,
+    rollups = true,
+  ): RecordData => {
+    const { fields } = bundleFor(module).metadata;
+    const formulas = formulasOf(fields, module);
+    const summed = rollups ? rollupsOf(fields) : [];
+    if (!formulas.length && !summed.length) return record;
     const skip = masked ? reader?.hiddenFields(module) : undefined;
     return {
       ...record,
-      fields: withFormulas(record.fields, formulas, {
-        now: now.getTime(),
-        timeZone: orgTimeZone,
-        ...(skip ? { skip } : {}),
-      }),
+      fields: withFormulas(
+        summed.length ? withRollups(module, record, summed, now, masked, skip) : record.fields,
+        formulas,
+        {
+          now: now.getTime(),
+          timeZone: orgTimeZone,
+          ...(skip ? { skip } : {}),
+        },
+      ),
     };
+  };
+  /** Records of `module` that name a record in `field`. */
+  const namedIn = (module: string, field: string, parent: string, id: string) => {
+    const committed = (transactionOriginal ?? state.modules).get(module)?.records;
+    const current = state.modules.get(module)?.records;
+    // Inside a write the rows still change, so they are looked through one by one. A write of very
+    // many records takes what was stored before it; every later read is exact again.
+    if (current && current !== committed && ++stagedScans <= MAX_STAGED_SCANS)
+      return [...current.values()].filter((row) => pointsAt(row.fields[field], parent, id));
+    return committed ? (rowsByParent(committed, field, parent).get(id) ?? []) : [];
+  };
+  const withRollups = (
+    module: string,
+    record: RecordData,
+    summed: readonly FieldDefinition[],
+    now: Date,
+    masked: boolean,
+    skip: ReadonlySet<string> | undefined,
+  ) => {
+    const fields = { ...record.fields };
+    const viewer = masked ? reader : undefined;
+    const times = { now: now.toISOString(), today: zonedDay(now, orgTimeZone) };
+    const runtime = { userId: ctx.userId, now, timeZone: orgTimeZone };
+    for (const field of summed) {
+      const { rollup } = field;
+      if (!rollup || skip?.has(field.apiName)) continue;
+      const known = fieldsByName(bundleFor(rollup.module).metadata.fields);
+      const { criteria } = rollup;
+      const children: RecordData["fields"][] = [];
+      for (const row of namedIn(rollup.module, rollup.field, module, record.id)) {
+        if (viewer && !viewer.visible(rollup.module, row.fields)) continue;
+        if (masked && options?.canReadRecord?.(rollup.module, row.id) === false) continue;
+        if (rollup.function === "count" && !criteria) {
+          children.push(row.fields);
+          continue;
+        }
+        const child = resolveRead(rollup.module, row, now, masked, false);
+        if (!criteria || matches(child, criteria, runtime, known)) children.push(child.fields);
+      }
+      fields[field.apiName] = rollupValue(field, children, record.fields, times);
+    }
+    return fields;
   };
   /** An unmasked record as this reader sees it. */
   const shownRecord = (module: string, record: RecordData) =>
@@ -1515,6 +1596,9 @@ export function createFixtureRecordService(
     state.history,
     state.currencies,
     bundleFor(module).metadata,
+    ...rollupsOf(bundleFor(module).metadata.fields).flatMap(({ rollup }) =>
+      rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
+    ),
   ];
   const scanOnce = (
     key: string | undefined,
@@ -1719,6 +1803,7 @@ export function createFixtureRecordService(
     state.modules = staged;
     transactionOriginal = previous;
     hookCopies = new Set();
+    stagedScans = 0;
     try {
       const result = write();
       for (const [module, current] of state.modules) {

@@ -5,7 +5,7 @@ import { FORMULA_FUNCTIONS, FORMULA_RETURN_TYPES, formulaTypeOf } from "@crm/cor
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { type DraftError, type FieldDraft, formulaDecimals, formulaError } from "./field-draft";
+import { type DraftError, type FieldDraft, formulaError, resultDecimals } from "./field-draft";
 
 const input = "mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm";
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
@@ -85,7 +85,7 @@ export function FormulaEditor({
             ))}
           </select>
         </label>
-        {formulaDecimals(draft) ? decimals : null}
+        {resultDecimals(draft) ? decimals : null}
         {picker(
           text("formulaFields"),
           fields

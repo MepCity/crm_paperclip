@@ -1,5 +1,3 @@
-import { schemaRevision } from "@crm/core/customization";
-import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
@@ -15,6 +13,7 @@ import {
   typeLabel,
 } from "@/modules/settings-modules/fields-model";
 import { FieldsScreen } from "@/modules/settings-modules/fields-screen";
+import { loadFieldEditor } from "@/modules/settings-modules/load-editor";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -31,8 +30,8 @@ export default async function ModuleFieldsPage({
   let editor: FieldEditorData | undefined;
   let editorRows: FieldRow[] | undefined;
   if ((await getCustomizationService(ctx).prepare()).capabilities(name).fields) {
-    const effective = await fixtureCustomizationPort().readEffective(ctx.orgId, name);
-    const layout = effective.layouts[0];
+    const { effective, editor: loaded } = await loadFieldEditor(ctx, name);
+    const layout = loaded?.layout;
     if (layout) {
       const placed = new Set(layout.sections.flatMap((s) => s.columns.flat()));
       const row = (f: (typeof effective.fields)[number]): FieldRow => ({
@@ -44,12 +43,7 @@ export default async function ModuleFieldsPage({
         placed: placed.has(f.id),
       });
       editorRows = effective.fields.filter((f) => f.lifecycle === "active").map(row);
-      editor = {
-        revision: schemaRevision(effective),
-        layout,
-        fields: effective.fields.filter((f) => f.lifecycle === "active"),
-        retired: [...fixtureCustomizationPort().retiredFields(ctx.orgId, name)],
-      };
+      editor = loaded;
     }
   }
   return (

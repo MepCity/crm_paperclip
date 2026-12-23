@@ -180,6 +180,11 @@
     "formulaReturn": "Formülün sonucu, seçilen dönüş türünden farklı.",
     "formulaCycle": "\"{field}\" alanının formülü kendi sonucunu kullanıyor.",
     "formulaRefreshLimit": "Bir modülde en fazla {max} formül kendiliğinden yenilenebilir.",
-    "usedByFormula": "\"{field}\" alanının formülünde kullanılıyor."
+    "usedByFormula": "\"{field}\" alanının formülünde kullanılıyor.",
+    "rollupModule": "Bu modülde özet alan olamaz.",
+    "rollupLimit": "Bir modülde en fazla {max} özet alan olabilir.",
+    "rollupMisfit": "\"{field}\" özet alanı ilişkili modüle uymuyor.",
+    "rollupCriteria": "\"{field}\" özet alanının koşullarını tamamlayın.",
+    "usedByRollup": "{module} modülünün \"{field}\" özet alanında kullanılıyor."
   }
 }

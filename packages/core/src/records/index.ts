@@ -69,6 +69,17 @@ export type { PriceBookTerms, PriceRange, ProductPriceBooks } from "./price-book
 export { PRICE_RANGES_FIELD, PRICING_MODELS, priceBookUnitPrice } from "./price-books";
 export type * from "./record-links";
 export type * from "./recycle-bin";
+export {
+  canRollUp,
+  MAX_ROLLUP_CRITERIA,
+  NO_ROLLUP_MODULES,
+  ROLLUP_FUNCTIONS,
+  type RollupFormat,
+  type RollupFunction,
+  rollupDependents,
+  rollupTakes,
+  rollupType,
+} from "./rollup";
 export { roundMoneyTwoDecimals } from "./rounding";
 export { sameValue } from "./same-value";
 export type * from "./tags";

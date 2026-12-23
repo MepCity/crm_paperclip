@@ -140,6 +140,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return this.storage.modules(orgId).has(module);
   }
 
+  /** The modules the organization has published a change to. */
+  customizedModules(orgId: string): readonly string[] {
+    return [...this.storage.modules(orgId).keys()].filter((module) => this.hasModule(module));
+  }
+
   /** The token of `schemaRevision`, without resolving a module nobody customized. */
   revision(orgId: string, module: string): string {
     if (this.source?.has(module) && !this.customized(orgId, module))

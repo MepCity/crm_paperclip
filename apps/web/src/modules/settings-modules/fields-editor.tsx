@@ -3,13 +3,22 @@
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState, useTransition } from "react";
+import type { ValueUser } from "@/components/records/criteria/value-input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import { useFormat } from "@/lib/format-context";
 import { FieldDialog } from "./field-dialog";
-import { changesOf, draftOf, type FieldDraft, fieldOf, newDraft } from "./field-draft";
+import {
+  changesOf,
+  draftOf,
+  type FieldDraft,
+  fieldOf,
+  newDraft,
+  type RelatedModule,
+} from "./field-draft";
 import {
   fieldSections,
   sectionOf,
@@ -26,6 +35,9 @@ export type FieldEditorData = {
   fields: CustomizationField[];
   /** Deleted fields; the records still hold their values. */
   retired: CustomizationField[];
+  /** Modules a rollup summary can add up; none where the module has no rollups. */
+  related?: RelatedModule[];
+  users?: readonly ValueUser[];
 };
 
 type Failure = { message: string; stale: boolean };
@@ -42,7 +54,7 @@ export function useFieldDialog(
   data: FieldEditorData,
   draftLayout?: { onSaved: () => void },
 ) {
-  const t = useUiTranslations();
+  const { timeZone } = useFormat();
   const router = useRouter();
   const [draft, setDraft] = useState<FieldDraft | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -128,13 +140,16 @@ export function useFieldDialog(
     clear: () => setFailure(null),
     send,
     add: (section = fieldSections(data.layout)[0]?.id ?? "") => open(newDraft(section, "Accounts")),
-    edit: (field: CustomizationField) => open(draftOf(field, sectionOf(data.layout, field.id))),
+    edit: (field: CustomizationField) =>
+      open(draftOf(field, sectionOf(data.layout, field.id), timeZone)),
     dialog: draft ? (
       <FieldDialog
         module={module}
         draft={draft}
         onChange={setDraft}
         fields={data.fields}
+        related={data.related}
+        users={data.users}
         layout={data.layout}
         busy={busy}
         failure={failure}

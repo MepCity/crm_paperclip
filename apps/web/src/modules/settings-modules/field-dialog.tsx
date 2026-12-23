@@ -5,6 +5,7 @@ import { PICKLIST_COLORS } from "@crm/core/customization/field-types";
 import { AUTO_NUMBER_TOKENS, autoNumberText } from "@crm/core/records";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
+import type { ValueUser } from "@/components/records/criteria/value-input";
 import { FieldInput } from "@/components/records/form/field-input";
 import { picklistColor } from "@/components/records/picklist-color";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
@@ -21,12 +22,14 @@ import {
   type FieldDraft,
   type FieldKind,
   newOption,
+  type RelatedModule,
   settingsOf,
   withKind,
 } from "./field-draft";
 import { fieldSections } from "./fields-api";
 import { SETTINGS_MODULES } from "./fields-model";
 import { FormulaEditor } from "./formula-editor";
+import { RollupEditor } from "./rollup-editor";
 
 const input = "mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm";
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
@@ -38,6 +41,8 @@ export function FieldDialog({
   draft,
   onChange,
   fields,
+  related = [],
+  users,
   layout,
   busy,
   failure,
@@ -49,6 +54,8 @@ export function FieldDialog({
   draft: FieldDraft;
   onChange: (draft: FieldDraft) => void;
   fields: readonly CustomizationField[];
+  related?: readonly RelatedModule[];
+  users?: readonly ValueUser[];
   layout: LayoutDefinition;
   busy: boolean;
   failure: { stale: boolean; message: string } | null;
@@ -68,7 +75,7 @@ export function FieldDialog({
   const set = (change: Partial<FieldDraft>) => onChange({ ...draft, ...change });
 
   const invalid =
-    draftError(draft, fields, module) ??
+    draftError(draft, fields, module, related) ??
     (settings.required && draft.required && !draft.section
       ? { key: "settings.fieldEditor.errors.requiredUnused" as MessageKey }
       : null);
@@ -165,7 +172,7 @@ export function FieldDialog({
                 onChange={(event) => onChange(withKind(draft, event.target.value as FieldKind))}
                 className={input}
               >
-                {FIELD_KINDS.map((kind) => (
+                {FIELD_KINDS.filter((kind) => kind !== "rollup" || related.length).map((kind) => (
                   <option key={kind} value={kind}>
                     {text(`kinds.${kind}`)}
                   </option>
@@ -230,6 +237,16 @@ export function FieldDialog({
               draft={draft}
               onChange={set}
               fields={fields}
+              text={text}
+              decimals={entry("decimals", 1, true)}
+            />
+          ) : null}
+          {settings.rollup ? (
+            <RollupEditor
+              draft={draft}
+              onChange={set}
+              related={related}
+              users={users}
               text={text}
               decimals={entry("decimals", 1, true)}
             />

@@ -180,6 +180,11 @@
     "formulaReturn": "The formula gives another kind of value than its return type.",
     "formulaCycle": "The formula of \"{field}\" uses its own result.",
     "formulaRefreshLimit": "At most {max} formulas of a module can refresh by themselves.",
-    "usedByFormula": "Used by the formula of \"{field}\"."
+    "usedByFormula": "Used by the formula of \"{field}\".",
+    "rollupModule": "This module cannot have rollup summaries.",
+    "rollupLimit": "A module can have at most {max} rollup summaries.",
+    "rollupMisfit": "The rollup summary \"{field}\" does not fit the related module.",
+    "rollupCriteria": "Complete the conditions of the rollup summary \"{field}\".",
+    "usedByRollup": "Used by the rollup summary \"{field}\" of {module}."
   }
 }

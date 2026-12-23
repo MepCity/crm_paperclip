@@ -8,15 +8,25 @@ import type {
   PicklistColor,
   PicklistOption,
   RadioFormat,
+  RollupFormat,
+  RollupFunction,
 } from "@crm/core/records";
 import {
   FORMULA_RETURN_TYPES,
   FormulaError,
   NOW_DEFAULT,
   orderedFormulas,
+  rollupType,
   sameValue,
   TODAY_DEFAULT,
 } from "@crm/core/records";
+import {
+  type CriteriaDraft,
+  criteriaFromDraft,
+  draftFromCriteria,
+  EMPTY_CRITERIA,
+  isDraftComplete,
+} from "@/components/records/criteria/criteria-draft";
 import { normalizeFormValue } from "@/components/records/form/form-model";
 import { validateRecordForm } from "@/components/records/form/form-validation";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -44,6 +54,7 @@ export const FIELD_KINDS = [
   "ownerlookup",
   "autonumber",
   "formula",
+  "rollup",
 ] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
@@ -53,6 +64,24 @@ export type DraftOption = {
   color?: PicklistColor;
   /** An option that already exists keeps the value the records hold. */
   existing?: PicklistOption;
+};
+
+/** A module whose records name the records of this one. */
+export type RelatedModule = {
+  module: string;
+  /** Its lookups to this module. */
+  links: readonly string[];
+  /** The fields a rollup can read. */
+  fields: readonly CustomizationField[];
+};
+
+export type RollupDraft = {
+  module: string;
+  field: string;
+  function: RollupFunction;
+  aggregate: string;
+  /** Null for conditions nested deeper than the editor shows, which come from the API. */
+  criteria: CriteriaDraft | null;
 };
 
 export type FieldDraft = {
@@ -79,6 +108,9 @@ export type FieldDraft = {
   expression: string;
   blank: FormulaFormat["blank"];
   autoRefresh: boolean;
+  rollup: RollupDraft;
+  /** What the chosen function gives; null until a field to sum up is chosen. */
+  rollupType: FieldDataType | null;
   radioStyle: RadioFormat["style"];
   radioShow: RadioFormat["show"];
   onCreation: boolean;
@@ -90,6 +122,7 @@ const DECIMALS: Partial<Record<FieldKind, number>> = {
   ...{ double: 2, currency: 2, percent: 2 },
   // Asked for with the return type.
   formula: 2,
+  rollup: 2,
 };
 const CHOICES: ReadonlySet<FieldKind> = new Set(["picklist", "multiselectpicklist", "radio"]);
 
@@ -102,16 +135,17 @@ export const newOption = (label = "", existing?: PicklistOption): DraftOption =>
 });
 
 export function kindOf(
-  field: Pick<FieldDefinition, "dataType" | "percent" | "radio" | "formula">,
+  field: Pick<FieldDefinition, "dataType" | "percent" | "radio" | "formula" | "rollup">,
 ): FieldKind {
   if (field.formula) return "formula";
+  if (field.rollup) return "rollup";
   if (field.percent) return "percent";
   return field.radio ? "radio" : (field.dataType as FieldKind);
 }
 
 /** The settings each kind of field has; the dialog shows these and nothing else. */
 export function settingsOf(kind: FieldKind, field?: CustomizationField) {
-  const given = kind === "autonumber" || kind === "formula";
+  const given = kind === "autonumber" || kind === "formula" || kind === "rollup";
   const stage = Boolean(field?.picklist?.some((option) => option.stage));
   const system = Boolean(field?.id.startsWith("field:"));
   return {
@@ -119,13 +153,14 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     readOnly: !given,
     unique: (UNIQUE_TYPES as ReadonlySet<string>).has(kind) || kind === "percent",
     maxLength: LENGTHS[kind],
-    decimals: DECIMALS[kind] !== undefined && kind !== "formula" && !system,
+    decimals: DECIMALS[kind] !== undefined && kind !== "formula" && kind !== "rollup" && !system,
     options: CHOICES.has(kind) && !stage,
     radio: kind === "radio",
     stageOptions: stage,
     target: kind === "lookup",
     autoNumber: kind === "autonumber",
     formula: kind === "formula",
+    rollup: kind === "rollup",
     quickCreate: !given,
     defaultValue: !given && !stage && kind !== "lookup" && kind !== "ownerlookup",
     onCreation: kind === "date" || kind === "datetime",
@@ -154,6 +189,8 @@ export function newDraft(section: string, target: string): FieldDraft {
     expression: "",
     blank: "empty",
     autoRefresh: false,
+    rollup: { module: "", field: "", function: "count", aggregate: "", criteria: EMPTY_CRITERIA },
+    rollupType: "integer",
     radioStyle: "radio",
     radioShow: "all",
     onCreation: false,
@@ -175,7 +212,7 @@ export function withKind(draft: FieldDraft, kind: FieldKind): FieldDraft {
   };
 }
 
-export function draftOf(field: CustomizationField, section: string): FieldDraft {
+export function draftOf(field: CustomizationField, section: string, timeZone = "UTC"): FieldDraft {
   const value = field.defaultValue ?? null;
   const onCreation = value === TODAY_DEFAULT || value === NOW_DEFAULT;
   return {
@@ -201,6 +238,14 @@ export function draftOf(field: CustomizationField, section: string): FieldDraft 
     expression: field.formula?.expression ?? "",
     blank: field.formula?.blank ?? "empty",
     autoRefresh: field.formula?.autoRefresh === true,
+    rollup: {
+      module: field.rollup?.module ?? "",
+      field: field.rollup?.field ?? "",
+      function: field.rollup?.function ?? "count",
+      aggregate: field.rollup?.aggregate ?? "",
+      criteria: draftFromCriteria(field.rollup?.criteria ?? null, timeZone),
+    },
+    rollupType: field.rollup ? field.dataType : null,
     radioStyle: field.radio?.style ?? "radio",
     radioShow: field.radio?.show ?? "all",
     onCreation,
@@ -216,8 +261,9 @@ function picklistOf(draft: FieldDraft): PicklistOption[] {
   });
 }
 
-const DATA_TYPE = ({ kind, returnType }: FieldDraft): FieldDataType => {
+const DATA_TYPE = ({ kind, returnType, rollupType }: FieldDraft): FieldDataType => {
   if (kind === "formula") return returnType;
+  if (kind === "rollup") return rollupType ?? "integer";
   return kind === "percent" ? "double" : kind === "radio" ? "picklist" : kind;
 };
 
@@ -247,9 +293,50 @@ const whole = (text: string) => /^\d{1,9}$/.test(text.trim());
 
 export type DraftError = { key: MessageKey; values?: Record<string, string | number> };
 
-/** Whether results of this type have decimals to choose. */
-export const formulaDecimals = ({ returnType }: FieldDraft) =>
-  returnType === "double" || returnType === "currency";
+/** Whether results of a calculated field have decimals to choose. */
+export const resultDecimals = (draft: FieldDraft) =>
+  ["double", "currency"].includes(DATA_TYPE(draft));
+
+/** The draft with another choice for its rollup, without what no longer fits it. */
+export function withRollup(
+  draft: FieldDraft,
+  change: Partial<RollupDraft>,
+  related: readonly RelatedModule[],
+): Partial<FieldDraft> {
+  const next = { ...draft.rollup, ...change };
+  const typeOf = () => {
+    const aggregate = related
+      .find(({ module }) => module === next.module)
+      ?.fields.find((field) => field.apiName === next.aggregate);
+    return rollupType(next.function, aggregate);
+  };
+  if (next.module !== draft.rollup.module) next.criteria = EMPTY_CRITERIA;
+  if (next.module !== draft.rollup.module || !typeOf()) next.aggregate = "";
+  return { rollup: next, rollupType: typeOf() };
+}
+
+const rollupFormat = ({ rollup, field }: FieldDraft): RollupFormat => {
+  const criteria = rollup.criteria ? criteriaFromDraft(rollup.criteria) : field?.rollup?.criteria;
+  return {
+    module: rollup.module,
+    field: rollup.field,
+    function: rollup.function,
+    ...(rollup.aggregate ? { aggregate: rollup.aggregate } : {}),
+    ...(criteria ? { criteria } : {}),
+  };
+};
+
+function rollupError(
+  { rollup, rollupType: type }: FieldDraft,
+  related: readonly RelatedModule[],
+): DraftError | null {
+  if (!rollup.module || !rollup.field) return { key: "settings.fieldEditor.errors.rollupModule" };
+  if (!type) return { key: "settings.fieldEditor.errors.rollupField" };
+  const fields = related.find(({ module }) => module === rollup.module)?.fields ?? [];
+  return rollup.criteria && !isDraftComplete(rollup.criteria, fields)
+    ? { key: "settings.fieldEditor.errors.rollupCriteria" }
+    : null;
+}
 
 const formulaFormat = (draft: FieldDraft): FormulaFormat => ({
   expression: draft.expression,
@@ -290,6 +377,7 @@ export function draftError(
   draft: FieldDraft,
   others: readonly CustomizationField[],
   module = "",
+  related: readonly RelatedModule[] = [],
 ): DraftError | null {
   const settings = settingsOf(draft.kind, draft.field);
   const label = draft.label.trim();
@@ -313,7 +401,7 @@ export function draftError(
       };
   }
   if (
-    (settings.decimals || settings.formula) &&
+    (settings.decimals || settings.formula || settings.rollup) &&
     draft.decimals &&
     !/^\d$/.test(draft.decimals.trim())
   )
@@ -330,6 +418,7 @@ export function draftError(
   if (settings.radio && draft.options.length > MAX_RADIO_OPTIONS)
     return { key: "settings.fieldEditor.errors.radioLimit", values: { max: MAX_RADIO_OPTIONS } };
   if (settings.formula) return formulaError(draft, others, module);
+  if (settings.rollup) return rollupError(draft, related);
   if (settings.autoNumber && !whole(draft.start))
     return { key: "settings.fieldEditor.errors.start" };
   if (settings.defaultValue && !draft.onCreation) {
@@ -368,13 +457,15 @@ function propertiesOf(draft: FieldDraft) {
   return {
     label: draft.label.trim(),
     required: settings.required && draft.required,
-    readOnly: settings.autoNumber || settings.formula || draft.readOnly,
+    readOnly: settings.autoNumber || settings.formula || settings.rollup || draft.readOnly,
     ...(settings.unique ? { unique: draft.unique } : {}),
     ...(settings.maxLength && draft.maxLength ? { maxLength: Number(draft.maxLength) } : {}),
-    ...((settings.decimals || (settings.formula && formulaDecimals(draft))) && draft.decimals
+    ...((settings.decimals || ((settings.formula || settings.rollup) && resultDecimals(draft))) &&
+    draft.decimals
       ? { decimalPlaces: Number(draft.decimals) }
       : {}),
     ...(settings.formula ? { formula: formulaFormat(draft) } : {}),
+    ...(settings.rollup ? { rollup: rollupFormat(draft) } : {}),
     ...(settings.options ? { picklist: picklistOf(draft) } : {}),
     ...(settings.radio ? { radio: { style: draft.radioStyle, show: draft.radioShow } } : {}),
     ...(settings.autoNumber

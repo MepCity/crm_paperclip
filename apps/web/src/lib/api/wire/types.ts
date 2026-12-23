@@ -2,6 +2,7 @@ import type {
   Comparator,
   FieldDataType,
   FieldValue,
+  RollupFunction,
   ViewAccess,
   ViewCategory,
 } from "@crm/core/records";
@@ -22,7 +23,7 @@ export type WireField = {
   api_name: string;
   field_label: string;
   /** A percentage is a decimal and a user field an owner lookup underneath. */
-  data_type: FieldDataType | "percent" | "userlookup" | "formula";
+  data_type: FieldDataType | "percent" | "userlookup" | "formula" | "rollup_summary";
   system_mandatory: boolean;
   read_only: boolean;
   mass_update: boolean;
@@ -37,6 +38,15 @@ export type WireField = {
     expression: string;
     blank: "empty" | "zero";
     auto_refresh?: true;
+  };
+  rollup_summary?: {
+    return_type: FieldDataType;
+    related_module: { api_name: string };
+    /** The lookup of the related module that names the record. */
+    related_field: { api_name: string };
+    function: RollupFunction;
+    aggregate_field?: { api_name: string };
+    criteria?: WireCriteria;
   };
   radio?: { style: "radio" | "group"; show: "all" | "selected" };
   decimal_place?: number;

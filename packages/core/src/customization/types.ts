@@ -17,6 +17,7 @@ export type FieldProperties = Pick<
   | "autoNumber"
   | "radio"
   | "formula"
+  | "rollup"
 >;
 
 export type ConversionTarget = "Accounts" | "Contacts" | "Deals";

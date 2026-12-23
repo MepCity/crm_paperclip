@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import type { Criteria } from "../records/contract";
+import { ROLLUP_FUNCTIONS } from "../records/rollup";
 import { RULE_OCCASIONS } from "../records/validation-rules";
 import { PICKLIST_COLORS } from "./field-types";
 
@@ -79,6 +80,15 @@ export const propertiesSchema = z.strictObject({
       expression: z.string(),
       blank: z.enum(["empty", "zero"]),
       autoRefresh: z.literal(true).optional(),
+    })
+    .optional(),
+  rollup: z
+    .strictObject({
+      module: id,
+      field: id,
+      function: z.enum(ROLLUP_FUNCTIONS),
+      aggregate: id.optional(),
+      criteria: z.lazy(() => criteriaSchema).optional(),
     })
     .optional(),
 });
@@ -205,6 +215,7 @@ export const baselineSchema = z.strictObject({
           "autoNumber",
           "radio",
           "formula",
+          "rollup",
         ]),
       ),
       serverValue: z.boolean(),

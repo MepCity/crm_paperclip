@@ -14,9 +14,10 @@ export type FieldRow = {
 };
 
 export function typeLabel(
-  field: Pick<FieldDefinition, "dataType" | "percent" | "radio" | "formula">,
+  field: Pick<FieldDefinition, "dataType" | "percent" | "radio" | "formula" | "rollup">,
 ): string {
   if (field.formula) return "Formula";
+  if (field.rollup) return "Rollup Summary";
   if (field.radio) return "Radio";
   return field.percent ? "Percent" : (TYPE_LABELS[field.dataType] ?? field.dataType);
 }

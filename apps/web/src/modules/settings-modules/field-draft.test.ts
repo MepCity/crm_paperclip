@@ -6,10 +6,12 @@ import {
   draftError,
   draftOf,
   FIELD_KINDS,
+  type FieldDraft,
   fieldOf,
   newDraft,
   newOption,
   withKind,
+  withRollup,
 } from "./field-draft";
 import { apiNameFromLabel } from "./fields-model";
 
@@ -19,8 +21,9 @@ const drafted = (kind: (typeof FIELD_KINDS)[number]) => ({
   label: "Bölge",
   options: choices,
   expression: "1 + 2",
+  rollup: { ...newDraft("s", "").rollup, module: "Deals", field: "Account_Name" },
 });
-const stored = (draft: ReturnType<typeof drafted>): CustomizationField => ({
+const stored = (draft: FieldDraft): CustomizationField => ({
   ...fieldOf(draft, []),
   id: "f1",
   lifecycle: "active",
@@ -122,6 +125,41 @@ describe("field draft", () => {
     };
     expect(problem(`\${${other.apiName}}`, [area, other])).toBe("formulaCycle");
     expect(draftError({ ...drafted("formula"), returnType: "text" }, [])?.key).toContain("Return");
+  });
+
+  it("keeps the kind of result of a stored rollup and its conditions", () => {
+    const amount = stored({ ...drafted("currency"), label: "Amount" });
+    const related = [{ module: "Deals", links: ["Account_Name"], fields: [amount] }];
+    const draft = { ...drafted("rollup"), rollup: newDraft("s", "").rollup };
+    const problem = (next: FieldDraft) => draftError(next, [], "Accounts", related)?.key;
+    expect(problem(draft)).toContain("rollupModule");
+    const count = {
+      ...draft,
+      ...withRollup(draft, { module: "Deals", field: "Account_Name" }, related),
+    };
+    expect(problem(count)).toBeUndefined();
+    expect(fieldOf(count, [])).toMatchObject({ dataType: "integer", readOnly: true });
+    expect(fieldOf(count, [])).not.toHaveProperty("decimalPlaces");
+    const sum = { ...count, ...withRollup(count, { function: "sum" }, related) };
+    expect(problem(sum)).toContain("rollupField");
+    const done = { ...sum, ...withRollup(sum, { aggregate: amount.apiName }, related) };
+    const area = stored(done);
+    expect(area).toMatchObject({ dataType: "currency", decimalPlaces: 2 });
+    const edited = draftOf(area, "s");
+    expect(changesOf(edited, area)).toEqual({});
+    const criteria = {
+      ...{ join: "and" as const },
+      rows: [
+        {
+          ...{ id: 1, field: amount.apiName, valueTo: null, value: null },
+          comparator: "greater_than" as const,
+        },
+      ],
+    };
+    const conditional = { ...edited, ...withRollup(edited, { criteria }, related) };
+    expect(problem(conditional)).toContain("rollupCriteria");
+    // Another field to sum up cannot be a day, which the function does not take.
+    expect(withRollup(done, { function: "earliest" }, related).rollup?.aggregate).toBe("");
   });
 
   it("drops a default value together with the option it named", () => {

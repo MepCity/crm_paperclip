@@ -286,6 +286,55 @@ describe("FieldsScreen", () => {
       });
     });
 
+    it("adds a rollup summary of a related module in Turkish and offers it only there", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      const of = (id: string, more: object) => ({ ...field, id, apiName: id, label: id, ...more });
+      const related = [
+        {
+          module: "Deals",
+          links: ["Account_Name"],
+          fields: [
+            of("Account_Name", { dataType: "lookup", lookup: { module: "Accounts" } }),
+            of("Tutar", { dataType: "currency" }),
+            of("Bitis", { dataType: "date" }),
+          ],
+        },
+      ];
+      const screenOf = (more: object) => (
+        <LanguageProvider language="tr">
+          <FieldsScreen
+            {...{ orgSlug: "o", module: "Accounts", rows: editRows }}
+            editor={{ ...editor, ...more }}
+          />
+        </LanguageProvider>
+      );
+      const view = render(screenOf({}));
+      await userEvent.click(screen.getByRole("button", { name: /Alan.*Düzenle/ }));
+      expect(screen.queryByRole("option", { name: "Özet Alan" })).toBeNull();
+      view.unmount();
+      render(screenOf({ related }));
+      await userEvent.click(screen.getByRole("button", { name: /Alan.*Düzenle/ }));
+      await userEvent.selectOptions(screen.getByLabelText("Veri türü"), "Özet Alan");
+      await userEvent.type(screen.getByLabelText("Alan etiketi"), "Ciro");
+      const save = () => userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      await save();
+      expect(screen.getByRole("alert").textContent).toBe("İlişkili bir modül seçin.");
+      await userEvent.selectOptions(screen.getByLabelText("İlişkili modül"), "Deals.Account_Name");
+      expect(screen.queryByLabelText("Ondalık basamak")).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText("İşlev"), "Toplam");
+      expect(screen.getByRole("alert").textContent).toBe("Özetlenecek alanı seçin.");
+      const options = [...screen.getByLabelText<HTMLSelectElement>("Özetlenecek alan").options];
+      expect(options.map((option) => option.value)).toEqual(["", "Tutar"]);
+      await userEvent.selectOptions(screen.getByLabelText("Özetlenecek alan"), "Tutar");
+      await save();
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(String(init.body)).command.field).toMatchObject({
+        ...{ apiName: "Ciro", dataType: "currency", decimalPlaces: 2, readOnly: true },
+        rollup: { module: "Deals", field: "Account_Name", function: "sum", aggregate: "Tutar" },
+      });
+    });
+
     it("warns what a deletion does, keeps the dialog on a refusal and restores", async () => {
       const refused = {
         code: "INVALID_DATA",

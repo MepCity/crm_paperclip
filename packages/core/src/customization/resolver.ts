@@ -8,6 +8,7 @@ import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
+import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
 import {
   ADDABLE_FIELD_TYPES,
@@ -283,14 +284,20 @@ function assertFormulas(
     throw refusal("formula", error.message, error.key, error.values);
   };
   for (const field of fields) {
-    if (!field.formula) continue;
-    if (!(FORMULA_RETURN_TYPES as readonly string[]).includes(field.dataType))
+    if (!isCalculated(field)) continue;
+    if (field.formula && field.rollup) invalid("A field is worked out in one way.");
+    if (field.formula && !(FORMULA_RETURN_TYPES as readonly string[]).includes(field.dataType))
       invalid("Unsupported formula return type.");
     if (field.required || !field.readOnly || field.unique || field.massUpdate || field.percent)
-      invalid("Formula results are given by the system.");
+      invalid("Calculated values are given by the system.");
     if (field.defaultValue != null || field.maxLength !== undefined)
-      invalid("A formula has no default value or length.");
+      invalid("A calculated field has no default value or length.");
   }
+  const rollups = fields.filter((field) => field.rollup);
+  if (rollups.length && NO_ROLLUP_MODULES.has(module))
+    throw refusal("rollup", "Activities have no rollups.", "rollupModule");
+  if (rollups.length > MAX_ROLLUPS)
+    throw refusal("rollup", "Too many rollups.", "rollupLimit", { max: String(MAX_ROLLUPS) });
   orderedFormulas(fields, module, refuse);
   try {
     assertRefreshLimit(fields);
@@ -419,6 +426,7 @@ export function resolveEffectiveModule(
         autoNumber,
         radio,
         formula,
+        rollup,
       } = field;
       fields.push({
         id,
@@ -442,6 +450,7 @@ export function resolveEffectiveModule(
         ...(autoNumber ? { autoNumber } : {}),
         ...(radio ? { radio } : {}),
         ...(formula ? { formula } : {}),
+        ...(rollup ? { rollup } : {}),
       });
     }
   }
