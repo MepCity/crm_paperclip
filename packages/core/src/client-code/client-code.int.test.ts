@@ -3,7 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
-import { CLIENT_CODE_LIMITS, ClientScripts, setClientCodeEnabled } from "./index";
+import {
+  CLIENT_CODE_LIMITS,
+  ClientScripts,
+  checkedScriptFile,
+  StaticResources,
+  setClientCodeEnabled,
+} from "./index";
 
 let db: Database;
 beforeAll(() => {
@@ -31,6 +37,11 @@ const input = {
   field: null,
   code: 'if (!page.values.City) page.stop("City?");',
 };
+const resources = new StaticResources();
+const file = (text: string | Uint8Array, name = "lib.js") => ({
+  name,
+  bytes: typeof text === "string" ? new TextEncoder().encode(text) : text,
+});
 const organization = async () => {
   const { ctx: admin } = await createTestOrganization();
   return { admin, member: (await addAccessTestMember(admin)).ctx };
@@ -124,5 +135,81 @@ describe("client scripts", () => {
     await expect(scripts.save(admin, elsewhere.id, { ...input, name: "Edit" }, 1)).rejects.toThrow(
       ConflictError,
     );
+  });
+});
+
+describe("static resources", () => {
+  it.each([
+    ["another type", file("1", "page.html")],
+    ["two endings", file("1", "lib.js.html")],
+    ["a control character in the name", file("1", "a\r\nX: y.js")],
+    ["bytes that are no text", file(new Uint8Array([0xff, 0xfe, 0x41]))],
+    ["nothing", file("  \n")],
+    ["a page", file("<script>alert(1)</script>")],
+    ["a module", file("export const a = 1;")],
+    ["too much", file(new Uint8Array(CLIENT_CODE_LIMITS.resourceBytes + 1).fill(0x20))],
+  ])("refuses %s", (_what, upload) => {
+    expect(() => checkedScriptFile(upload)).toThrow(ValidationError);
+  });
+
+  it("keeps ten versions and the file of the newest", async () => {
+    const { admin } = await organization();
+    let saved = await resources.create(
+      admin,
+      { name: "Library", description: "" },
+      file("globalThis.a = 1;", "C:\\code\\lib.js"),
+    );
+    expect(saved).toMatchObject({ fileName: "lib.js", size: 17, version: 1 });
+    for (let index = 2; index <= 12; index++)
+      saved = await resources.save(admin, saved.id, saved, saved.revision, file(`a = ${index};`));
+    expect((await resources.versions(admin, saved.id)).map(({ version }) => version)).toEqual([
+      12, 11, 10, 9, 8, 7, 6, 5, 4, 3,
+    ]);
+    saved = await resources.restore(admin, saved.id, 3, saved.revision);
+    const { bytes } = await resources.download(admin, saved.id, null);
+    expect(Buffer.from(bytes).toString()).toBe("a = 3;");
+    await expect(resources.save(admin, saved.id, saved, 1)).rejects.toThrow(ConflictError);
+  });
+
+  it("gives a file only to people a script loads it for", async () => {
+    const { admin, member } = await organization();
+    const { ctx: other } = await createTestOrganization();
+    const { id } = await resources.create(admin, { name: "Lib", description: "" }, file("a = 1;"));
+    await expect(resources.list(member)).rejects.toThrow(ForbiddenError);
+    await expect(resources.download(member, id, 1)).rejects.toThrow(ForbiddenError);
+    await expect(resources.running(member, id)).rejects.toThrow(NotFoundError);
+    const script = await scripts.create(admin, { ...input, resourceIds: [id] });
+    expect((await resources.running(member, id)).name).toBe("lib.js");
+    await expect(resources.running(other, id)).rejects.toThrow(NotFoundError);
+    expect((await scripts.forPage(member, "Leads", "create"))[0]?.resources).toEqual([
+      { id, name: "Lib", version: 1 },
+    ]);
+    await expect(resources.remove(admin, id)).rejects.toThrow(ConflictError);
+    await setClientCodeEnabled(admin, false);
+    await expect(resources.running(member, id)).rejects.toThrow(NotFoundError);
+    await scripts.remove(admin, script.id);
+    expect((await resources.remove(admin, id)).id).toBe(id);
+  });
+
+  it("loads at most five files on one page", async () => {
+    const { admin } = await organization();
+    const ids: string[] = [];
+    for (let index = 0; index < 6; index++)
+      ids.push(
+        (await resources.create(admin, { name: `Lib ${index}`, description: "" }, file("1;"))).id,
+      );
+    await scripts.create(admin, { ...input, resourceIds: ids.slice(0, 3) });
+    await expect(
+      scripts.create(admin, { ...input, name: "Second", resourceIds: ids.slice(3) }),
+    ).rejects.toThrow(ConflictError);
+    const second = await scripts.create(admin, {
+      ...input,
+      name: "Second",
+      resourceIds: ids.slice(2, 5),
+    });
+    expect(second.resourceIds).toEqual(ids.slice(2, 5));
+    await expect(
+      scripts.create(admin, { ...input, name: "Third", resourceIds: [crypto.randomUUID()] }),
+    ).rejects.toThrow(ValidationError);
   });
 });

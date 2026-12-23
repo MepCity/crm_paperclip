@@ -17,6 +17,11 @@ export const CLIENT_CODE_LIMITS = {
   /** Record requests of one person in a minute, checked by the server. */
   callsPerMinute: 120,
   textLength: 1_000,
+  resources: 200,
+  resourceBytes: 5 * 1024 ** 2,
+  resourceVersions: 10,
+  /** Different files the scripts of one page load together. */
+  resourcesPerPage: 5,
 } as const;
 
 export const SCRIPT_PAGES = ["create", "edit", "clone", "detail", "list"] as const;
@@ -66,6 +71,12 @@ export const scriptInputSchema = z
       .refine((code) => bytes(code) <= CLIENT_CODE_LIMITS.codeBytes, "too_long")
       // The database keeps no NUL.
       .transform((code) => code.replaceAll("\0", "")),
+    /** Static resources, run before the code in this order. */
+    resourceIds: z
+      .array(z.uuid())
+      .max(CLIENT_CODE_LIMITS.resourcesPerPage)
+      .refine((ids) => new Set(ids).size === ids.length, "duplicate")
+      .default([]),
   })
   .refine(({ page, event }) => PAGE_EVENTS[page].includes(event), {
     path: ["event"],
@@ -78,7 +89,7 @@ export const scriptInputSchema = z
 export type ScriptInput = z.infer<typeof scriptInputSchema>;
 
 /** Why an event ended early; the interface has a sentence for each. */
-export const SCRIPT_FAILURES = ["error", "syntax", "time", "flood", "start"] as const;
+export const SCRIPT_FAILURES = ["error", "syntax", "time", "flood", "start", "files"] as const;
 export type ScriptFailureReason = (typeof SCRIPT_FAILURES)[number];
 export const failureSchema = z.object({
   reason: z.enum(SCRIPT_FAILURES),
@@ -86,6 +97,23 @@ export const failureSchema = z.object({
   line: z.number().int().positive().nullable(),
 });
 export type ScriptFailure = z.infer<typeof failureSchema>;
+
+export const resourceInputSchema = z.object({
+  name: z.string().trim().min(1, "required").max(100),
+  description: z.string().trim().max(1000),
+});
+export type ResourceInput = z.infer<typeof resourceInputSchema>;
+export interface StaticResource extends ResourceInput {
+  id: string;
+  fileName: string;
+  size: number;
+  version: number;
+  revision: number;
+  /** Names of the scripts that load it. */
+  usedBy: string[];
+  updatedBy: string;
+  updatedAt: string;
+}
 
 export interface ClientScript extends ScriptInput {
   id: string;
@@ -105,4 +133,7 @@ export interface CodeVersion {
   restoredFrom: number | null;
 }
 /** A script as the page that runs it gets it. */
-export type PageScript = Pick<ClientScript, "id" | "name" | "event" | "field" | "code" | "version">;
+export type PageScript = Pick<
+  ClientScript,
+  "id" | "name" | "event" | "field" | "code" | "version"
+> & { resources: { id: string; name: string; version: number }[] };

@@ -42,6 +42,7 @@ const project = (row: Row): ClientScript => ({
   event: row.event as ClientScript["event"],
   field: row.field === null ? null : String(row.field),
   code: String(row.code),
+  resourceIds: row.resource_ids as string[],
   active: row.active === true,
   version: Number(row.version),
   revision: Number(row.revision),
@@ -65,6 +66,7 @@ const contentOf = (script: ScriptInput): ScriptInput => ({
   event: script.event,
   field: script.field,
   code: script.code,
+  resourceIds: script.resourceIds,
 });
 
 /** Scripts administrators write for forms, record pages and lists (ADR 0034). */
@@ -119,7 +121,13 @@ export class ClientScripts {
   }
 
   /** One worker per script: a page must not start any number of them. */
-  private async room(tx: Transaction, ctx: OrgContext, module: string, page: ScriptPage) {
+  private async room(
+    tx: Transaction,
+    ctx: OrgContext,
+    { module, page, resourceIds }: Pick<ScriptInput, "module" | "page" | "resourceIds">,
+    /** The script itself, which is not counted among the others. */
+    id: string | null = null,
+  ) {
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${`client_scripts:${ctx.orgId}`}, 0))`,
     );
@@ -128,7 +136,30 @@ export class ClientScripts {
           AND page = ${page}) AS here, count(*) AS total
         FROM client_scripts WHERE organization_id = ${ctx.orgId}`),
     );
-    return { here: Number(row?.here), total: Number(row?.total) };
+    const known = rowsOf(
+      await tx.execute(sql`SELECT id FROM static_resources WHERE organization_id = ${ctx.orgId}
+        AND id::text IN (SELECT jsonb_array_elements_text(${JSON.stringify(resourceIds)}::jsonb))`),
+    );
+    if (known.length !== resourceIds.length)
+      throw new ValidationError({ resourceIds: ["invalid"] });
+    const others = rowsOf(
+      await tx.execute(sql`SELECT DISTINCT jsonb_array_elements_text(resource_ids) AS id
+        FROM client_scripts WHERE organization_id = ${ctx.orgId} AND active
+          AND module = ${module} AND page = ${page} AND id::text <> ${id ?? ""}`),
+    ).map((other) => String(other.id));
+    return {
+      here: Number(row?.here),
+      total: Number(row?.total),
+      files: new Set([...others, ...resourceIds]).size,
+    };
+  }
+  private checkFiles(files: number) {
+    if (files > CLIENT_CODE_LIMITS.resourcesPerPage)
+      throw new ConflictError(
+        errorText("clientScriptFiles", "The scripts of one page can load at most {max} files.", {
+          max: CLIENT_CODE_LIMITS.resourcesPerPage,
+        }),
+      );
   }
   private readonly pageFull = () =>
     new ConflictError(
@@ -167,7 +198,7 @@ export class ClientScripts {
   async create(ctx: OrgContext, raw: unknown): Promise<ClientScript> {
     const input = await this.checked(ctx, raw);
     return this.managed(ctx, async (tx) => {
-      const { here, total } = await this.room(tx, ctx, input.module, input.page);
+      const { here, total, files } = await this.room(tx, ctx, input);
       if (total >= CLIENT_CODE_LIMITS.scripts)
         throw new ConflictError(
           errorText("clientScriptLimit", "You can have at most {max} client scripts.", {
@@ -175,12 +206,13 @@ export class ClientScripts {
           }),
         );
       if (here >= CLIENT_CODE_LIMITS.scriptsPerPage) throw this.pageFull();
+      this.checkFiles(files);
       const [row] = rowsOf(
         await tx.execute(sql`INSERT INTO client_scripts (organization_id, name, name_key,
-            description, module, page, event, field, code, created_by, updated_by)
+            description, module, page, event, field, code, resource_ids, created_by, updated_by)
           VALUES (${ctx.orgId}, ${input.name}, ${foldCase(input.name)}, ${input.description},
             ${input.module}, ${input.page}, ${input.event}, ${input.field}, ${input.code},
-            ${ctx.userId}, ${ctx.userId}) RETURNING *`),
+            ${JSON.stringify(input.resourceIds)}::jsonb, ${ctx.userId}, ${ctx.userId}) RETURNING *`),
       );
       const created = project(row as Row);
       await this.storeVersion(tx, ctx, created, null);
@@ -198,18 +230,20 @@ export class ClientScripts {
   ): Promise<ClientScript> {
     const input = await this.checked(ctx, raw);
     return this.managed(ctx, async (tx) => {
-      const { here } = await this.room(tx, ctx, input.module, input.page);
+      const { here, files } = await this.room(tx, ctx, input, id);
       const current = await this.row(tx, ctx, id, sql`FOR UPDATE`);
       if (current.revision !== revision) throw stale();
       if (JSON.stringify(contentOf(current)) === JSON.stringify(contentOf(input))) return current;
       const moves = current.module !== input.module || current.page !== input.page;
       if (current.active && moves && here >= CLIENT_CODE_LIMITS.scriptsPerPage)
         throw this.pageFull();
+      if (current.active) this.checkFiles(files);
       const [row] = rowsOf(
         await tx.execute(sql`UPDATE client_scripts SET name = ${input.name},
             name_key = ${foldCase(input.name)}, description = ${input.description},
             module = ${input.module}, page = ${input.page}, event = ${input.event},
-            field = ${input.field}, code = ${input.code}, version = version + 1,
+            field = ${input.field}, code = ${input.code},
+            resource_ids = ${JSON.stringify(input.resourceIds)}::jsonb, version = version + 1,
             revision = revision + 1, last_failure = NULL, updated_by = ${ctx.userId},
             updated_at = now()
           WHERE organization_id = ${ctx.orgId} AND id = ${id} RETURNING *`),
@@ -223,9 +257,10 @@ export class ClientScripts {
   setActive(ctx: OrgContext, id: string, active: boolean): Promise<ClientScript> {
     return this.managed(ctx, async (tx) => {
       const current = await this.row(tx, ctx, id);
-      const { here } = await this.room(tx, ctx, current.module, current.page);
+      const { here, files } = await this.room(tx, ctx, current, id);
       if (active && !current.active && here >= CLIENT_CODE_LIMITS.scriptsPerPage)
         throw this.pageFull();
+      if (active) this.checkFiles(files);
       const [row] = rowsOf(
         await tx.execute(sql`UPDATE client_scripts SET active = ${active},
             revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
@@ -267,7 +302,11 @@ export class ClientScripts {
           )
         : [];
       if (!row) throw missing();
-      return row.content as ScriptInput;
+      // Versions from before there were files have no list of them.
+      return {
+        ...(row.content as ScriptInput),
+        resourceIds: (row.content as ScriptInput).resourceIds ?? [],
+      };
     });
   }
 
@@ -278,16 +317,28 @@ export class ClientScripts {
   /** What runs on one page for anybody who opens it; nothing while the switch is off. */
   async forPage(ctx: OrgContext, module: string, page: ScriptPage): Promise<PageScript[]> {
     if (!(await clientCodeEnabled(ctx))) return [];
-    return withOrg(ctx, async (tx) =>
-      rowsOf(
+    return withOrg(ctx, async (tx) => {
+      const scripts = rowsOf(
         await tx.execute(sql`SELECT * FROM client_scripts WHERE organization_id = ${ctx.orgId}
           AND module = ${module} AND page = ${page} AND active
           ORDER BY created_at, id LIMIT ${CLIENT_CODE_LIMITS.scriptsPerPage}`),
-      ).map((row) => {
-        const { id, name, event, field, code, version } = project(row);
-        return { id, name, event, field, code, version };
-      }),
-    );
+      ).map(project);
+      const files = new Map(
+        scripts.some(({ resourceIds }) => resourceIds.length)
+          ? rowsOf(
+              await tx.execute(sql`SELECT id, name, version FROM static_resources
+                WHERE organization_id = ${ctx.orgId}`),
+            ).map((row) => [
+              String(row.id),
+              { id: String(row.id), name: String(row.name), version: Number(row.version) },
+            ])
+          : [],
+      );
+      return scripts.map(({ id, name, event, field, code, version, resourceIds }) => ({
+        ...{ id, name, event, field, code, version },
+        resources: resourceIds.flatMap((file) => files.get(file) ?? []),
+      }));
+    });
   }
 
   /** The script as somebody's page runs it; null when it is off or gone. */

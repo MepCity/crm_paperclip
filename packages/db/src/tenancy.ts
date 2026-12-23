@@ -236,6 +236,8 @@ export const clientCodeTableContracts: readonly TableContract[] = [
   "client_code_settings",
   "client_scripts",
   "client_script_versions",
+  "static_resources",
+  "static_resource_versions",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 export const wizardTableContracts: readonly TableContract[] = [
   { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
