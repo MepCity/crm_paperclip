@@ -1,11 +1,12 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
+import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
-import type { LockingConfiguration, RecordLock } from "../locking";
+import type { LockState } from "../locking";
 import type { TaxDefinition } from "../tax";
 import type {
   RecordMoves,
@@ -41,7 +42,7 @@ export interface PendingWrites {
 }
 
 /** Everything a write may change. Commits replace these collections, never edit them in place. */
-export interface RecordState {
+export interface RecordState extends LockState {
   modules: Map<string, FixtureModuleStore>;
   history: Map<string, RecordHistoryEvent>;
   sequence: number;
@@ -56,10 +57,10 @@ export interface RecordState {
   links: RecordLinks;
   /** The tax list under the key `list`; no entry means the default list of `records/tax.ts`. */
   taxes: ReadonlyMap<string, readonly TaxDefinition[]>;
-  /** Record locking by module; a module without an entry is not configured. */
-  locking: ReadonlyMap<string, LockingConfiguration>;
-  /** Why records are locked, by `lockKey`; also of records in the recycle bin. */
-  locks: ReadonlyMap<string, RecordLock>;
+  /** Processes records move through, by id. */
+  blueprints: ReadonlyMap<string, StoredBlueprint>;
+  /** Records inside a blueprint, by `module:recordId`. */
+  blueprintRecords: ReadonlyMap<string, BlueprintMembership>;
   events: Map<string, PendingWrites>;
 }
 
@@ -221,6 +222,18 @@ export class FixtureStore {
   set locks(value) {
     this.current.locks = value;
   }
+  get blueprints() {
+    return this.current.blueprints;
+  }
+  set blueprints(value) {
+    this.current.blueprints = value;
+  }
+  get blueprintRecords() {
+    return this.current.blueprintRecords;
+  }
+  set blueprintRecords(value) {
+    this.current.blueprintRecords = value;
+  }
   get events() {
     return this.current.events;
   }
@@ -254,10 +267,18 @@ export class FixtureStore {
     if (!unit) return false;
     if (unit.notice && unit.notice.observer !== observer)
       throw new Error("The writes of one commit report to one observer.");
-    const { orgId, orgSlug, orgName, userId, role, timeZone } = actor;
+    const { orgId, orgSlug, orgName, userId, role, timeZone, orgTimeZone } = actor;
     const entry = unit.notice?.entry ?? {
       id: crypto.randomUUID(),
-      actor: { orgId, orgSlug, orgName, userId, role, ...(timeZone ? { timeZone } : {}) },
+      actor: {
+        orgId,
+        orgSlug,
+        orgName,
+        userId,
+        role,
+        ...(timeZone ? { timeZone } : {}),
+        ...(orgTimeZone ? { orgTimeZone } : {}),
+      },
       ...(observer.origin ? { origin: observer.origin } : {}),
       writes: [],
       deletions: [],

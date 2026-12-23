@@ -9,6 +9,7 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { BlueprintJobs } from "@/modules/blueprints/blueprint-jobs";
 import { fetchApprovalCounts, fetchQueue } from "./api";
 import { ApprovalFilterPanel, type ApprovalQueueFilters } from "./approval-filter-panel";
 import { errorText } from "./error-text";
@@ -21,6 +22,8 @@ interface MyJobsScreenProps {
   orgSlug: string;
   /** Administrators may also list requests that wait for somebody else. */
   isAdmin?: boolean;
+  /** The tab named by the address. */
+  initialTab?: MyJobsTabKey;
 }
 
 const thCls = "px-3 h-[52px] whitespace-nowrap text-[15px] font-semibold text-text";
@@ -108,11 +111,15 @@ function useApprovalQueue(orgSlug: string, params: QueueParams) {
   return { ...state, load };
 }
 
-export function MyJobsScreen({ orgSlug, isAdmin = false }: MyJobsScreenProps) {
+export function MyJobsScreen({
+  orgSlug,
+  isAdmin = false,
+  initialTab = "review",
+}: MyJobsScreenProps) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
-  const [activeTab, setActiveTab] = useState<MyJobsTabKey>("review");
+  const [activeTab, setActiveTab] = useState<MyJobsTabKey>(initialTab);
   const [counts, setCounts] = useState<ApprovalCounts>({
     blueprint: 0,
     approval: 0,
@@ -335,7 +342,10 @@ export function MyJobsScreen({ orgSlug, isAdmin = false }: MyJobsScreenProps) {
             </div>
           )}
 
-          <div className="rounded-lg border border-border bg-surface overflow-visible">
+          {activeTab === "blueprint" && (
+            <BlueprintJobs orgSlug={orgSlug} onMoved={() => void loadCounts()} />
+          )}
+          <div className="rounded-lg border border-border bg-surface overflow-visible empty:hidden">
             {activeTab === "review" && (
               <div className="overflow-x-auto overflow-y-visible">
                 <table className="w-full text-left">
@@ -430,28 +440,6 @@ export function MyJobsScreen({ orgSlug, isAdmin = false }: MyJobsScreenProps) {
                             </tr>
                           ))}
                   </tbody>
-                </table>
-              </div>
-            )}
-
-            {activeTab === "blueprint" && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead className="border-b border-border">
-                    <tr>
-                      <th className={thCls}>{t("approvals.columns.record")}</th>
-                      {caretHead(t("approvals.allModules"))}
-                      {caretHead(t("approvals.columns.owners"))}
-                      {caretHead(t("approvals.all"))}
-                      <th className={thCls}>
-                        <span className="inline-flex items-center gap-2">
-                          {t("approvals.columns.blueprint")} <Icons.sort className="size-3.5" />
-                        </span>
-                      </th>
-                      <th className={thCls}>{t("approvals.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>{emptyRow(6, t("approvals.jobs.noApprovals"))}</tbody>
                 </table>
               </div>
             )}

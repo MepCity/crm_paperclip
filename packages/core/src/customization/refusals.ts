@@ -1,4 +1,5 @@
 import { type ErrorText, errorText, ValidationError } from "../errors";
+import { FORMULA_ERRORS } from "../records/formula";
 
 /** Why a definition or a view is refused, for the person who asked; keys of the error catalog. */
 export const REFUSAL_TEXTS = {
@@ -7,6 +8,14 @@ export const REFUSAL_TEXTS = {
   moduleNameTaken: "Another module already has this name.",
   optionRepeated: "Each option needs its own value.",
   optionsMissing: "Add at least one option.",
+  radioLimit: "A radio field can have at most {max} options.",
+  ...FORMULA_ERRORS,
+  rollupModule: "This module cannot have rollup summaries.",
+  rollupLimit: "A module can have at most {max} rollup summaries.",
+  rollupMisfit: 'The rollup summary "{field}" does not fit the related module.',
+  rollupCriteria: 'Complete the conditions of the rollup summary "{field}".',
+  usedByRollup: 'Used by the rollup summary "{field}" of {module}.',
+  usedByFormula: 'Used by the formula of "{field}".',
   lookupTarget: "Choose the module the lookup points to.",
   uniqueUnsupported: "Fields of this type cannot be made unique.",
   defaultMisfit: "The default value does not fit the field.",

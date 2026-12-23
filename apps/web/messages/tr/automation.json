@@ -182,7 +182,8 @@
     "field": "Alan değişti",
     "delete": "Kayıt silindi",
     "note": "Not eklendi",
-    "date": "Tarih geldi"
+    "date": "Tarih geldi",
+    "transition": "Şema geçişi"
   },
   "runStatus": {
     "scheduled": "Zamanlandı",

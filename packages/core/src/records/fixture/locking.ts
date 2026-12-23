@@ -16,12 +16,14 @@ import type { AdminKey, RecordAccessChecker } from "../access-policy";
 import type { FieldDefinition, RecordData, RecordInput } from "../contract";
 import type { HistoryEventKind } from "../history";
 import {
+  isExempt,
   isLockable,
   LOCK_FIELD,
   type LockAction,
   type LockingConfiguration,
   type LockingInput,
   type LockRule,
+  type LockState,
   lockActionsOf,
   lockKey,
   MAX_LOCK_FIELDS,
@@ -42,7 +44,14 @@ type Modules = ReadonlyMap<string, FixtureModuleStore>;
 type Locks = ReadonlyMap<string, RecordLock>;
 
 /** What a write does to a record, as far as a lock is concerned. */
-export type LockedWrite = "update" | "delete" | "convert" | "tags" | "link" | "merge";
+export type LockedWrite =
+  | "update"
+  | "delete"
+  | "convert"
+  | "tags"
+  | "link"
+  | "merge"
+  | "transition";
 
 /** A record that a commit locked or unlocked, for its timeline. */
 export interface LockChange {
@@ -55,11 +64,7 @@ export interface LockChange {
 interface Dependencies {
   ctx: OrgContext;
   now: () => Date;
-  state: {
-    modules: Map<string, FixtureModuleStore>;
-    locking: ReadonlyMap<string, LockingConfiguration>;
-    locks: Locks;
-  };
+  state: LockState & { modules: Map<string, FixtureModuleStore> };
   moduleStore: (module: string) => FixtureModuleStore;
   /** The fields of a module; refuses an unknown one. */
   fields: (module: string) => readonly FieldDefinition[];
@@ -89,6 +94,8 @@ const FIXED_FIELDS: ReadonlySet<string> = new Set(["Layout", "Pipeline", "Owner"
 
 /** A write of the configuration, which settles its locks itself. */
 const CONFIGURING = "lock_configuration";
+/** Commits that change locks and nothing else of a record. */
+export const LOCK_MECHANISMS: ReadonlySet<string> = new Set(["lock", CONFIGURING]);
 
 const withFlag = (record: RecordData, locked: boolean): RecordData => ({
   ...record,
@@ -110,11 +117,8 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
   const isAdministrator = () =>
     deps.loaded()?.viewer.administrator ??
     (deps.unbound || (deps.member && deps.ctx.role === "admin"));
-  const exempt = (config: LockingConfiguration | undefined) => {
-    if (deps.unbound) return true;
-    const profileId = deps.loaded()?.viewer.profileId;
-    return profileId !== undefined && config?.exemptProfiles.includes(profileId) === true;
-  };
+  const exempt = (config: LockingConfiguration | undefined) =>
+    deps.unbound || isExempt(config, deps.loaded()?.viewer.profileId);
   const assertLockable = (module: string) => {
     if (!isLockable(deps.fields(module)))
       throw new NotFoundError(
@@ -214,7 +218,11 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
       return;
     }
     // A merge edits one record and deletes the others.
-    if (write !== "merge" && !config.restrictedActions.includes(write)) return;
+    if (
+      write !== "merge" &&
+      !config.restrictedActions.includes(write === "transition" ? "edit" : write)
+    )
+      return;
     throw new RecordLockedError(
       errorText("recordLockedAction", "This record is locked, so this action is not possible."),
     );

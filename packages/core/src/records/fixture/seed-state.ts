@@ -1,3 +1,4 @@
+import { withSamples } from "../../blueprints/samples";
 import { errorText, NotFoundError } from "../../errors";
 import { seedAutoNumbers } from "./auto-number";
 import { fixtureHistoryStore } from "./history-store";
@@ -50,6 +51,8 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     taxes: new Map(),
     locking: new Map(),
     locks: new Map(),
+    blueprints: withSamples(),
+    blueprintRecords: new Map(),
     events: new Map(),
   };
   const seedContext: FixtureHookContext = {

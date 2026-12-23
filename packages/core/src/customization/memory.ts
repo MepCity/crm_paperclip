@@ -35,6 +35,14 @@ export interface CustomizationStorage {
   /** Replaced as a whole by every publication, so its identity tells whether anything changed. */
   modules(orgId: string): ReadonlyMap<string, StoredCustomization>;
   replace(orgId: string, next: ReadonlyMap<string, StoredCustomization>): void;
+  /** Adapts the records to a publication, in the same commit; runs after `replace`. */
+  published?(
+    orgId: string,
+    module: string,
+    before: EffectiveModuleDefinition,
+    after: EffectiveModuleDefinition,
+    renumber: CustomizationPatch["renumber"],
+  ): void;
   /** Runs one synchronous publication; the promise resolves once it is durable. */
   transact<T>(orgId: string, work: () => T): T | Promise<T>;
 }
@@ -130,6 +138,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
   /** Whether the organization has ever published a change to the module. */
   customized(orgId: string, module: string): boolean {
     return this.storage.modules(orgId).has(module);
+  }
+
+  /** The modules the organization has published a change to. */
+  customizedModules(orgId: string): readonly string[] {
+    return [...this.storage.modules(orgId).keys()].filter((module) => this.hasModule(module));
   }
 
   /** The token of `schemaRevision`, without resolving a module nobody customized. */
@@ -277,7 +290,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       ...(patch.layoutRules !== undefined ? { layoutRules: patch.layoutRules } : {}),
     };
     const effective = resolveEffectiveModule(baseline, candidate);
-    this.publicationGuard?.(orgId, module, this.readEffectiveSync(orgId, module), effective);
+    for (const id of patch.renumber?.fieldIds ?? [])
+      if (!effective.fields.some((field) => field.id === id && field.autoNumber))
+        invalid("Only auto number fields can be numbered again.");
+    const before = this.readEffectiveSync(orgId, module);
+    this.publicationGuard?.(orgId, module, before, effective);
     // Only publish a detached, fully validated snapshot. Failure above changes nothing.
     const next = new Map(this.storage.modules(orgId));
     const entries = this.auditEntries(orgId, module);
@@ -305,6 +322,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     );
     this.storage.replace(orgId, next);
     this.organizations.add(orgId);
+    this.storage.published?.(orgId, module, before, effective, patch.renumber);
     return effective;
   }
 

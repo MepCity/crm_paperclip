@@ -21,7 +21,8 @@ export function PeoplePicker<T extends RuleRecipient>({
   label: string;
   choices: EditorChoices;
   value: readonly T[];
-  dynamic?: boolean;
+  /** Also people of the record; "record_owner" offers only the owner. */
+  dynamic?: boolean | "record_owner";
   onChange: (value: T[]) => void;
 }) {
   const t = useUiTranslations();
@@ -29,7 +30,9 @@ export function PeoplePicker<T extends RuleRecipient>({
     ...(dynamic
       ? [
           { person: { kind: "record_owner" }, name: t("automation.recordOwner") },
-          { person: { kind: "trigger_user" }, name: t("automation.triggerUser") },
+          ...(dynamic === "record_owner"
+            ? []
+            : [{ person: { kind: "trigger_user" }, name: t("automation.triggerUser") }]),
         ]
       : []),
     ...choices.users.map(({ id, name }) => ({ person: { kind: "user", id }, name })),

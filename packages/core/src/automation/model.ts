@@ -58,7 +58,7 @@ export const fieldUpdateValueSchema = z.union([
   }),
 ]);
 
-const criteriaSchema = z.object({
+export const criteriaSchema = z.object({
   rows: z
     .array(
       z.object({
@@ -270,10 +270,19 @@ export interface RunAction {
   reason?: RunReason;
   detail?: string;
 }
-export type RunTrigger = "create" | "edit" | "field" | "delete" | "note" | "date";
+export type RunTrigger =
+  | "create"
+  | "edit"
+  | "field"
+  | "delete"
+  | "note"
+  | "date"
+  /** A blueprint transition; its actions belong to no rule. */
+  | "transition";
 export interface AutomationRun {
   id: string;
-  ruleId: string;
+  /** Null for the actions of a blueprint; `ruleName` is the blueprint then. */
+  ruleId: string | null;
   ruleName: string;
   module: string;
   recordId: string;

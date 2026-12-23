@@ -33,6 +33,8 @@
     "./automation": "./src/automation/index.ts",
     "./automation/model": "./src/automation/model.ts",
     "./automation/pattern": "./src/automation/pattern.ts",
+    "./blueprints": "./src/blueprints/index.ts",
+    "./blueprints/model": "./src/blueprints/model.ts",
     "./attachments": "./src/attachments/index.ts",
     "./attachments/modules": "./src/attachments/modules.ts",
     "./records": "./src/records/index.ts",

@@ -81,6 +81,7 @@ export function Workqueue({
   user,
   queues,
   counts = {},
+  blueprintCount = 0,
   page,
   queue = "tasks",
   period = DEFAULT_WORKQUEUE_PERIOD,
@@ -98,6 +99,8 @@ export function Workqueue({
   queues: readonly QueueData[];
   /** Counts of every queue, loaded separately; null when the reader may not open that queue. */
   counts?: Partial<Record<QueueId, number | null>>;
+  /** Records that wait for a transition of this user; they open in My Jobs. */
+  blueprintCount?: number;
   page: number;
   /** The queue named by the address, so that a reload and the back button keep it. */
   queue?: string;
@@ -345,13 +348,13 @@ export function Workqueue({
           </h2>
           <Button
             variant="ghost"
-            aria-describedby={unavailableDescId}
             className="workqueue-row"
-            onPress={() => unavailable(t("modules.workqueue.jobs"))}
+            aria-label={`${t("modules.workqueue.blueprint")} ${blueprintCount}`}
+            onPress={() => router.push(`/crm/${orgSlug}/tab/Approvals?tab=blueprint`)}
           >
             <QueueIcon module="blueprint" />
             <span className="workqueue-label">{t("modules.workqueue.blueprint")}</span>
-            <span className="workqueue-count">0</span>
+            <span className="workqueue-count">{blueprintCount}</span>
           </Button>
           <MyQueues
             // A window left open does not carry over to another queue view.

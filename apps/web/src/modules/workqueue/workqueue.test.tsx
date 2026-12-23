@@ -362,3 +362,17 @@ it("translates built-in task statuses while preserving custom display labels and
   expect(screen.getByText("Girdi Bekleniyor")).toBeTruthy();
   expect(field.picklist?.[0]?.storedValue).toBe("In Progress");
 });
+
+it("counts the records waiting for a transition and opens them in My Jobs", async () => {
+  render(
+    <Workqueue
+      orgSlug="test"
+      user={{ id: "user", name: "Test User", role: "Member" }}
+      queues={queues}
+      blueprintCount={3}
+      page={1}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Blueprint 3" }));
+  expect(push).toHaveBeenCalledWith("/crm/test/tab/Approvals?tab=blueprint");
+});

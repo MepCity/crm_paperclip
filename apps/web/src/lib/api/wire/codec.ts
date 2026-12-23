@@ -207,11 +207,15 @@ export function encodeField(
     custom_field: field.custom ?? false,
     api_name: field.apiName,
     field_label: field.label,
-    data_type: field.percent
-      ? "percent"
-      : field.custom && field.dataType === "ownerlookup"
-        ? "userlookup"
-        : field.dataType,
+    data_type: field.formula
+      ? "formula"
+      : field.rollup
+        ? "rollup_summary"
+        : field.percent
+          ? "percent"
+          : field.custom && field.dataType === "ownerlookup"
+            ? "userlookup"
+            : field.dataType,
     ...(field.acceptsJsonArray === undefined ? {} : { accepts_json_array: field.acceptsJsonArray }),
     system_mandatory: field.required,
     read_only: field.readOnly,
@@ -235,6 +239,31 @@ export function encodeField(
           },
         }
       : {}),
+    ...(field.formula
+      ? {
+          formula: {
+            return_type: field.dataType,
+            expression: field.formula.expression,
+            blank: field.formula.blank,
+            ...(field.formula.autoRefresh ? { auto_refresh: true as const } : {}),
+          },
+        }
+      : {}),
+    ...(field.rollup
+      ? {
+          rollup_summary: {
+            return_type: field.dataType,
+            related_module: { api_name: field.rollup.module },
+            related_field: { api_name: field.rollup.field },
+            function: field.rollup.function,
+            ...(field.rollup.aggregate
+              ? { aggregate_field: { api_name: field.rollup.aggregate } }
+              : {}),
+            ...(field.rollup.criteria ? { criteria: encodeCriteria(field.rollup.criteria) } : {}),
+          },
+        }
+      : {}),
+    ...(field.radio ? { radio: { ...field.radio } } : {}),
     ...(field.decimalPlaces === undefined ? {} : { decimal_place: field.decimalPlaces }),
     ...(field.picklist === undefined
       ? {}
@@ -304,11 +333,15 @@ export function decodeField(field: WireField): FieldDefinition {
     apiName: field.api_name,
     label: field.field_label,
     dataType:
-      field.data_type === "percent"
-        ? "double"
-        : field.data_type === "userlookup"
-          ? "ownerlookup"
-          : field.data_type,
+      field.data_type === "formula"
+        ? (field.formula?.return_type ?? invalid("formula"))
+        : field.data_type === "rollup_summary"
+          ? (field.rollup_summary?.return_type ?? invalid("rollup_summary"))
+          : field.data_type === "percent"
+            ? "double"
+            : field.data_type === "userlookup"
+              ? "ownerlookup"
+              : field.data_type,
     ...(field.data_type === "percent" ? { percent: true as const } : {}),
     ...(field.accepts_json_array === undefined
       ? {}
@@ -336,6 +369,31 @@ export function decodeField(field: WireField): FieldDefinition {
           },
         }
       : {}),
+    ...(field.formula
+      ? {
+          formula: {
+            expression: field.formula.expression,
+            blank: field.formula.blank,
+            ...(field.formula.auto_refresh ? { autoRefresh: true as const } : {}),
+          },
+        }
+      : {}),
+    ...(field.rollup_summary
+      ? {
+          rollup: {
+            module: field.rollup_summary.related_module.api_name,
+            field: field.rollup_summary.related_field.api_name,
+            function: field.rollup_summary.function,
+            ...(field.rollup_summary.aggregate_field
+              ? { aggregate: field.rollup_summary.aggregate_field.api_name }
+              : {}),
+            ...(field.rollup_summary.criteria
+              ? { criteria: decodeCriteria(field.rollup_summary.criteria) }
+              : {}),
+          },
+        }
+      : {}),
+    ...(field.radio ? { radio: { style: field.radio.style, show: field.radio.show } } : {}),
     ...(field.decimal_place === undefined ? {} : { decimalPlaces: field.decimal_place }),
     ...(field.pick_list_values === undefined
       ? {}

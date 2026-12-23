@@ -155,6 +155,7 @@ describe("fixtureHistoryReader", () => {
     const seq = async (query: object) =>
       (await reader.list("Leads", "r1", q(query) as never)).events.map((e) => e.sequence);
     expect(await seq({ sources: ["api"] })).toEqual([1]);
+    expect(await seq({ sources: ["automation", "blueprint"] })).toEqual([]);
     expect(await seq({ actorId: "u2" })).toEqual([2]);
     expect(await seq({ modules: ["Contacts"] })).toEqual([3]);
     expect(await seq({ from: "2026-01-02T00:00:00Z", to: "2026-01-04T00:00:00Z" })).toEqual([3, 2]);

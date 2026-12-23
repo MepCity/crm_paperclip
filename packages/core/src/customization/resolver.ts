@@ -1,12 +1,22 @@
 import { isDeepStrictEqual } from "node:util";
 import { errorText, ValidationError } from "../errors";
-import type { Criteria, ListView } from "../records/contract";
+import { assertRefreshLimit, orderedFormulas } from "../records/calculated";
+import type { Criteria, FieldDefinition, ListView } from "../records/contract";
+import { isCalculated } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
+import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
+import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
-import { ADDABLE_FIELD_TYPES, DECIMAL_TYPES, DEFAULTLESS_TYPES, UNIQUE_TYPES } from "./field-types";
+import {
+  ADDABLE_FIELD_TYPES,
+  DECIMAL_TYPES,
+  DEFAULTLESS_TYPES,
+  MAX_RADIO_OPTIONS,
+  UNIQUE_TYPES,
+} from "./field-types";
 import { type RefusalKey, refusal, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
@@ -136,7 +146,9 @@ function assertValidationRules(
       throw refusal("customization", "Used by a validation rule.", "usedByValidationRule", {
         field: known.find((field) => field.id === rule.field)?.label ?? "",
       });
-    if (unruled(active.get(rule.field))) throw refusal("field", "Unusable field.", "ruleField");
+    const shownAt = active.get(rule.field);
+    if (!shownAt || unruled(shownAt) || isCalculated(shownAt))
+      throw refusal("field", "Unusable field.", "ruleField");
     assertRuleCriteria(rule.criteria, active);
   }
 }
@@ -188,7 +200,18 @@ function assertLayoutRules(
     )
       throw refusal("customization", "Used by a layout rule.", "usedByLayoutRule", { rule: name });
     const primary = active.get(primaryField);
-    if (unruled(primary) || NO_PRIMARY_TYPES.has(primary?.dataType ?? ""))
+    // A form cannot work a calculated field out, so it could not follow the rule.
+    if (
+      conditions.some((condition) =>
+        criteriaFields(condition.criteria).some((id) => isCalculated(active.get(id) ?? {})),
+      )
+    )
+      throw refusal("conditions", "Calculated field.", "ruleField");
+    if (
+      unruled(primary) ||
+      isCalculated(primary ?? {}) ||
+      NO_PRIMARY_TYPES.has(primary?.dataType ?? "")
+    )
       throw refusal("primaryField", "Unusable field.", "layoutRulePrimary");
     if (conditions.length > MAX_LAYOUT_RULE_CONDITIONS)
       throw refusal("conditions", "Too many conditions.", "ruleConditionLimit", {
@@ -242,6 +265,45 @@ function assertDefault(field: CustomizationField): void {
     );
   } catch {
     throw refusal("defaultValue", "The default value does not fit the field.", "defaultMisfit");
+  }
+}
+
+/** Every formula can be worked out from fields in use, and none from its own result. */
+function assertFormulas(
+  fields: readonly CustomizationField[],
+  known: readonly CustomizationField[],
+  module: string,
+): void {
+  const refuse = (field: FieldDefinition, error: FormulaError): never => {
+    const retired = known.find(
+      ({ apiName, lifecycle }) =>
+        lifecycle === "retired" && apiName === error.values.field?.split(".").pop(),
+    );
+    if (error.key === "formulaField" && retired)
+      throw refusal(retired.apiName, "Used by a formula.", "usedByFormula", { field: field.label });
+    throw refusal("formula", error.message, error.key, error.values);
+  };
+  for (const field of fields) {
+    if (!isCalculated(field)) continue;
+    if (field.formula && field.rollup) invalid("A field is worked out in one way.");
+    if (field.formula && !(FORMULA_RETURN_TYPES as readonly string[]).includes(field.dataType))
+      invalid("Unsupported formula return type.");
+    if (field.required || !field.readOnly || field.unique || field.massUpdate || field.percent)
+      invalid("Calculated values are given by the system.");
+    if (field.defaultValue != null || field.maxLength !== undefined)
+      invalid("A calculated field has no default value or length.");
+  }
+  const rollups = fields.filter((field) => field.rollup);
+  if (rollups.length && NO_ROLLUP_MODULES.has(module))
+    throw refusal("rollup", "Activities have no rollups.", "rollupModule");
+  if (rollups.length > MAX_ROLLUPS)
+    throw refusal("rollup", "Too many rollups.", "rollupLimit", { max: String(MAX_ROLLUPS) });
+  orderedFormulas(fields, module, refuse);
+  try {
+    assertRefreshLimit(fields);
+  } catch (error) {
+    if (error instanceof FormulaError) refuse({} as FieldDefinition, error);
+    throw error;
   }
 }
 
@@ -328,6 +390,15 @@ export function resolveEffectiveModule(
     const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
     if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
       invalid("This field type cannot be unique.", "uniqueUnsupported");
+    if (field.autoNumber && field.dataType !== "autonumber")
+      invalid("Only an auto number has a number format.");
+    if (field.lifecycle === "active" && field.radio) {
+      if (field.dataType !== "picklist") invalid("Only a pick list can show radio buttons.");
+      if ((field.picklist?.length ?? 0) > MAX_RADIO_OPTIONS)
+        throw refusal("picklist", "Too many options.", "radioLimit", {
+          max: String(MAX_RADIO_OPTIONS),
+        });
+    }
     if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
       invalid("Decimal places need a decimal or currency field.");
     if (field.lifecycle === "active" && changed.defaultValue != null) assertDefault(field);
@@ -353,6 +424,9 @@ export function resolveEffectiveModule(
         defaultValue,
         tooltip,
         autoNumber,
+        radio,
+        formula,
+        rollup,
       } = field;
       fields.push({
         id,
@@ -374,9 +448,13 @@ export function resolveEffectiveModule(
         ...(defaultValue != null ? { defaultValue } : {}),
         ...(tooltip ? { tooltip } : {}),
         ...(autoNumber ? { autoNumber } : {}),
+        ...(radio ? { radio } : {}),
+        ...(formula ? { formula } : {}),
+        ...(rollup ? { rollup } : {}),
       });
     }
   }
+  assertFormulas(fields, allFields, baseline.apiName);
   const active = new Map(fields.map((field) => [field.id, field]));
   const layouts = overlay.layouts ?? baseline.layouts;
   unique(

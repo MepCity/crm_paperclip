@@ -1,4 +1,4 @@
-import type { Criteria, FieldDefinition, ModuleApiName, RecordId } from "./contract";
+import type { Criteria, FieldDefinition, ModuleApiName, RecordData, RecordId } from "./contract";
 
 /** What a configuration can forbid on a locked record. */
 export const LOCK_ACTIONS = [
@@ -95,6 +95,14 @@ export interface RecordLockingService {
   assertAllowed(module: ModuleApiName, id: RecordId, action: LockAction): Promise<void>;
 }
 
+/** The part of an organization's record state that belongs to locking. */
+export interface LockState {
+  /** By module; a module without an entry is not configured. */
+  locking: ReadonlyMap<string, LockingConfiguration>;
+  /** Why records are locked, by `lockKey`; also of records in the recycle bin. */
+  locks: ReadonlyMap<string, RecordLock>;
+}
+
 export const lockKey = (module: string, id: string): string => `${module}/${id}`;
 
 export const LOCK_FIELD = "Locked__s";
@@ -110,3 +118,24 @@ export function staysEditable(
   if (field === "Tag") return !config.restrictedActions.includes("tags");
   return !config.restrictedActions.includes("edit") || config.editableFields.includes(field);
 }
+
+/**
+ * Whether the lock of a stored record keeps a member with this profile from taking it on to the
+ * next step of its process: a step is an edit, whatever fields the lock leaves open.
+ */
+export function lockStopsTransition(
+  { locking, locks }: LockState,
+  module: string,
+  record: RecordData,
+  profileId: string | undefined,
+): boolean {
+  if (record.fields[LOCK_FIELD] !== true) return false;
+  const config = locking.get(module);
+  if (!config || !locks.has(lockKey(module, record.id))) return true;
+  return config.restrictedActions.includes("edit") && !isExempt(config, profileId);
+}
+
+export const isExempt = (
+  config: Pick<LockingConfiguration, "exemptProfiles"> | undefined,
+  profileId: string | undefined,
+): boolean => profileId !== undefined && config?.exemptProfiles.includes(profileId) === true;

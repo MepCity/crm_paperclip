@@ -6,6 +6,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomizationCommand } from "../../customization/commands";
 import { CustomizationService } from "../../customization/service";
+import { addTestFields, fieldBase, retireTestField } from "../../customization/test-fields";
 import type { OrgContext } from "../../tenancy/types";
 import { createTransferService } from "../../transfer/service";
 import type { RecordData, RecordInput } from "../contract";
@@ -697,6 +698,56 @@ describe("several writes as one", () => {
     const query = { viewId: view.id, page: 1, perPage: 10 } as const;
     expect((await service(ctx).list("Leads", query)).records.map((row) => row.id)).toEqual([id]);
     expect((await service(ctx).create("Leads", lead("Next"))).fields.Contract_No).toBe("C6");
+    const fieldId = metadata.fields.find((item) => item.apiName === "Contract_No")?.id ?? "";
+    const autoNumber = { prefix: "D-", start: 1, suffix: "" };
+    await customize({ type: "field.patch", fieldId, properties: { autoNumber }, renumber: true });
+    const renumbered = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(renumbered);
+    const last = (await service(ctx).create("Leads", lead("Last"))).fields.Contract_No;
+    const rows =
+      readyStore(ctx, () => new Date())
+        ?.modules.get("Leads")
+        ?.records.values() ?? [];
+    const numbers = [...rows].map((row) => row.fields.Contract_No);
+    expect(last).toBe(`D-${numbers.length}`);
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
+  it("works formulas and rollups out again after a restart and stores neither", async () => {
+    const ctx = context();
+    const calculated = { ...fieldBase, readOnly: true, massUpdate: false };
+    await addTestFields(ctx, "Accounts", [
+      {
+        ...{ ...calculated, apiName: "Total", label: "Total", dataType: "currency" },
+        rollup: { module: "Deals", field: "Account_Name", function: "sum", aggregate: "Amount" },
+      },
+      {
+        ...{ ...calculated, apiName: "Double", label: "Double", dataType: "double" },
+        formula: { expression: `\${Total} * 2`, blank: "empty" },
+      },
+    ]);
+    const { id } = await service(ctx).create("Accounts", { Account_Name: "Sum" });
+    const add = (Amount: number) =>
+      service(ctx).create("Deals", {
+        ...{ Deal_Name: "D", Stage: "Qualification", Closing_Date: "2026-12-30", Amount },
+        Account_Name: { module: "Accounts", id },
+      } as RecordInput);
+    await add(10);
+    restart();
+    expect((await service(ctx).get("Accounts", id)).fields).toMatchObject({
+      ...{ Total: 10, Double: 20 },
+    });
+    await add(5);
+    restart();
+    expect((await service(ctx).get("Accounts", id)).fields).toMatchObject({
+      ...{ Total: 15, Double: 30 },
+    });
+    const stored = readyStore(ctx, () => new Date())
+      ?.modules.get("Accounts")
+      ?.records.get(id);
+    for (const name of ["Total", "Double"]) expect(stored?.fields[name] ?? null).toBeNull();
+    // The definitions of both modules are read again before a change is judged.
+    await expect(retireTestField(ctx, "Accounts", "Total")).rejects.toThrow('"Double"');
   });
 
   it("leaves no field behind when the change could not be stored", async () => {

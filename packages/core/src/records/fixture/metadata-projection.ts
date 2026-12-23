@@ -14,10 +14,12 @@ import type {
   ModuleBaseline,
 } from "../../customization/types";
 import { errorText, NotFoundError } from "../../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../../format";
 import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract";
 import { isSystemFieldId } from "../currencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { criteriaFields, renameCriteria } from "../validation-rules";
+import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
@@ -152,6 +154,19 @@ const recordStateStorage: CustomizationStorage = {
     const store = loadedStore(orgId);
     if (!store) throw new Error("Organization records are not open.");
     store.customization = next;
+  },
+  published(orgId, module, before, after, renumber) {
+    const store = loadedStore(orgId);
+    const current = store?.modules.get(module);
+    if (!store || !current) return;
+    const next = withAutoNumberChanges(
+      current,
+      before.fields,
+      after.fields,
+      renumber?.fieldIds ?? [],
+      renumber?.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
+    );
+    if (next !== current) store.modules = new Map(store.modules).set(module, next);
   },
   transact(orgId, work) {
     const store = loadedStore(orgId);

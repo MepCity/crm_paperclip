@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ValidationError } from "../errors";
-import type { FieldDefinition } from "../records/contract";
+import { type FieldDefinition, isCalculated } from "../records/contract";
 import { fixtureModules } from "../records/fixture/registry";
 
 /**
@@ -180,7 +180,12 @@ export function validatePortalModules(input: unknown): PortalModules {
         fail(key, `Unknown field "${field.apiName}".`);
         continue;
       }
-      if (NEVER_EXPOSED.has(def.apiName) || NEVER_EXPOSED_TYPES.has(def.dataType)) {
+      if (
+        NEVER_EXPOSED.has(def.apiName) ||
+        NEVER_EXPOSED_TYPES.has(def.dataType) ||
+        // Its value could tell a field the portal does not show.
+        isCalculated(def)
+      ) {
         fail(key, `Field "${field.apiName}" cannot be exposed in a portal.`);
         continue;
       }

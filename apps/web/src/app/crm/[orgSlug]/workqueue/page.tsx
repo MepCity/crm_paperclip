@@ -2,6 +2,7 @@ import { userNameMap } from "@crm/core";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { getBlueprintRunner } from "@/lib/blueprints";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { requireOrgContext, requireUser } from "@/lib/session";
@@ -66,7 +67,7 @@ export default async function WorkqueuePage({
     ],
   };
   const chosen = rows.find((row) => row.id === selected)?.made;
-  const [ready, made, ownerNames] = await Promise.all([
+  const [ready, made, ownerNames, jobs] = await Promise.all([
     chosen || !isQueueId(selected)
       ? loadQueueCounts(service, history, now, options).then((counts) => ({
           counts,
@@ -75,6 +76,7 @@ export default async function WorkqueuePage({
       : loadWorkqueue(service, history, selected, page, now, options),
     chosen ? loadMadeQueue(service, await queueModuleGate(ctx), chosen, page, sort) : undefined,
     userNameMap(ctx),
+    getBlueprintRunner().waiting(ctx),
   ]);
   const showWelcome = !(await hasSeenWorkQueueWelcome(user.id));
   const t = await getUiTranslations();
@@ -92,6 +94,7 @@ export default async function WorkqueuePage({
           accessDenied={ready.opened === null}
           queues={ready.opened ? [ready.opened] : []}
           counts={ready.counts}
+          blueprintCount={jobs.length}
           made={made}
           ownerNames={Object.fromEntries(ownerNames)}
           layout={{ view, views, preferences, ...(missing ? { missing } : {}) }}
