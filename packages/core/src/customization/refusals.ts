@@ -32,6 +32,7 @@ export const REFUSAL_TEXTS = {
   imageFieldLimit: "A module can have at most {max} image fields.",
   fileFieldLimit: "A module can have at most {max} file fields.",
   uploadLimit: "Enter a number of files between 1 and {max}.",
+  healthUnsupported: "Fields of this type cannot be marked as health data.",
   uniqueUnsupported: "Fields of this type cannot be made unique.",
   defaultMisfit: "The default value does not fit the field.",
   requiredUnplaced: "A required field has to be in a section of the layout.",

@@ -16,10 +16,6 @@ let mockSessionUser: { id: string; email?: string | null; name?: string | null }
 
 let mockMembers: Array<{ userId: string; email: string; name?: string; role: string }> = [];
 
-vi.mock("@crm/core/compliance", async (original) => ({
-  ...(await original<typeof import("@crm/core/compliance")>()),
-  addressesWithoutMail: async () => [],
-}));
 vi.mock("@crm/core", async (original) => ({
   ...(await original<typeof import("@crm/core")>()),
   getSession: vi.fn(async () => (mockSessionUser ? { user: mockSessionUser } : null)),

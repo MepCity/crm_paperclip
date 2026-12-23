@@ -1,5 +1,6 @@
 "use client";
 
+import { RESTRICTIONS } from "@crm/core/compliance/model";
 import dynamic from "next/dynamic";
 import { Alert } from "@/components/ui/alert";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -22,22 +23,19 @@ export function PrivacyNotice({ orgSlug, module, recordId }: Place) {
   const { privacy } = usePrivacy(orgSlug, module, recordId);
   if (!privacy) return null;
   const { stopped, restricted } = privacy;
-  if (!stopped && !restricted.edit && !restricted.email) return null;
+  const actions = RESTRICTIONS.filter((action) => restricted[action]);
+  if (!stopped && !actions.length) return null;
   return (
     <div className="mb-3">
       <Alert
         variant="warning"
         title={t(stopped ? "compliance.record.stoppedTitle" : "compliance.record.restrictedTitle")}
       >
-        {t(
-          stopped
-            ? "compliance.record.stoppedText"
-            : restricted.edit && restricted.email
-              ? "compliance.record.restrictedBoth"
-              : restricted.edit
-                ? "compliance.record.restrictedEdit"
-                : "compliance.record.restrictedEmail",
-        )}
+        {stopped
+          ? t("compliance.record.stoppedText")
+          : t("compliance.record.restrictedText", {
+              actions: actions.map((action) => t(`compliance.record.forbids.${action}`)).join(", "),
+            })}
       </Alert>
     </div>
   );

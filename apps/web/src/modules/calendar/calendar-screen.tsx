@@ -7,7 +7,10 @@ import { foldCase } from "@crm/core/text";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { saveCalendarPreferencesAction } from "@/app/crm/[orgSlug]/calendar/actions";
+import {
+  ownMeetingsForFile,
+  saveCalendarPreferencesAction,
+} from "@/app/crm/[orgSlug]/calendar/actions";
 import { addDays, monthDays, wallMinute } from "@/components/calendar/calendar-date";
 import {
   type CalendarMove,
@@ -72,7 +75,7 @@ import {
   wallInstant,
   wallTime,
 } from "./calendar-model";
-import { exportOwnMeetings } from "./calendar-transfer";
+import { meetingsToIcs } from "./ics";
 import { minuteOfTime } from "./preferences";
 import {
   UnavailabilityDetails,
@@ -168,7 +171,11 @@ export function CalendarScreen({
   async function exportCalendar() {
     setOptionsOpen(false);
     try {
-      const file = await exportOwnMeetings(service, window.location.hostname);
+      const file = meetingsToIcs(
+        await ownMeetingsForFile(orgSlug),
+        new Date(),
+        window.location.hostname,
+      );
       const url = URL.createObjectURL(new Blob([file], { type: "text/calendar;charset=utf-8" }));
       const link = document.createElement("a");
       link.href = url;

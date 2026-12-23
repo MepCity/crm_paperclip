@@ -49,6 +49,16 @@ describe("field draft", () => {
     expect(changesOf(draftOf(field, "s"), field)).toEqual({});
   });
 
+  it("marks health data only on fields that can carry it", () => {
+    const marked = { ...drafted("text"), health: true };
+    const field = stored(marked);
+    expect(field.health).toBe(true);
+    expect(changesOf(draftOf(field, "s"), field)).toEqual({});
+    expect(changesOf({ ...draftOf(field, "s"), health: false }, field)).toEqual({ health: false });
+    expect(fieldOf(drafted("text"), [])).not.toHaveProperty("health");
+    expect(fieldOf({ ...marked, kind: "formula" }, [])).toMatchObject({ health: false });
+  });
+
   it("keeps the stored value of a renamed option and orders options as shown", () => {
     const field = stored(drafted("picklist"));
     const draft = draftOf(field, "s");

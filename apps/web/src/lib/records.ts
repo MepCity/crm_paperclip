@@ -1,11 +1,9 @@
 import { listMembers, userNameMap } from "@crm/core";
-import { getAccessSnapshot, listProfiles, listRoleNames } from "@crm/core/access";
+import { getAccessSnapshot, listProfiles, listRoleNames, type WayOut } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
-import { processingGuard } from "@crm/core/compliance";
-import type { Channel } from "@crm/core/compliance/model";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -53,10 +51,9 @@ export function recordWriteObserver(
   rules: { background?: boolean } = {},
 ): RecordWriteObserver {
   const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
-  if (origin?.kind === "rules") return combineWriteObservers(processingGuard(ctx), automation);
+  if (origin?.kind === "rules") return automation;
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
-    processingGuard(ctx),
     getApprovals().writeObserver(ctx, decided),
     getJourneys().writeObserver(ctx, origin),
     portalContactDeleteObserver(ctx),
@@ -83,7 +80,7 @@ export function getRecordService(
     /** Set while a member takes a transition: the write it allows and the access it lends. */
     blueprint?: TransitionRecordsOptions;
     /** The way out the records are read for, which can carry fewer fields. */
-    channel?: Channel;
+    channel?: WayOut;
   } = {},
 ): RecordService &
   ModuleMetadataReader &
