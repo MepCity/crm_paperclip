@@ -1,6 +1,12 @@
 "use client";
 
-import type { ModuleApiName, RecordId, RecordLinkPage } from "@crm/core/records";
+import type {
+  ConnectedRecordPage,
+  ModuleApiName,
+  RecordId,
+  RecordLinkPage,
+} from "@crm/core/records";
+import { isConnectedModule } from "@crm/core/records/record-links";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
@@ -61,6 +67,41 @@ export function useLinkCounts(
     queries: related.map((name) => linksQuery(orgSlug, module, recordId, name, 1, "")),
     combine: (results) =>
       Object.fromEntries(results.map((result, index) => [related[index], result.data?.total ?? 0])),
+  });
+}
+
+const connectionsPath = (module: string, recordId: string) =>
+  `/crm/v2.1/${encodeURIComponent(module)}/${encodeURIComponent(recordId)}/connected_records`;
+
+/** The records of any module that are connected to one. */
+export function useConnections(module: ModuleApiName, recordId: RecordId, page: number) {
+  const orgSlug = useOrgSlug();
+  return useQuery({
+    queryKey: [...linksKey(orgSlug), module, recordId, "connected", page],
+    enabled: isConnectedModule(module),
+    // The rail asks for the count and the card, drawn a moment later, for the same page.
+    staleTime: 5_000,
+    queryFn: async () =>
+      (await apiFetch(
+        orgSlug,
+        `${connectionsPath(module, recordId)}?page=${page}&per_page=${LINKS_PAGE_SIZE}`,
+      )) as ConnectedRecordPage,
+    placeholderData: (previous, query) => (query?.queryKey[4] === recordId ? previous : undefined),
+  });
+}
+
+export function useChangeConnections(module: ModuleApiName, recordId: RecordId) {
+  const orgSlug = useOrgSlug();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ method, body }: { method: "POST" | "DELETE"; body: unknown }) =>
+      apiFetch(orgSlug, connectionsPath(module, recordId), { method, body }),
+    // Also after a failure: the other record may have been deleted meanwhile.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: linksKey(orgSlug) }),
+        queryClient.invalidateQueries({ queryKey: apiKeys.timelines(orgSlug) }),
+      ]),
   });
 }
 

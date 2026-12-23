@@ -135,7 +135,7 @@ describe("accountsRelatedLists definition", () => {
       expect(card.moduleKey).not.toBe("M2");
       expect(card.moduleKey).not.toBe("M3");
     }
-    expect(structuralLists.find((c) => c.id === "connected-records")?.moduleKey).toBe("P3");
+    expect(structuralLists.find((c) => c.id === "connected-records")?.renderCard).toBeDefined();
     expect(structuralLists.find((c) => c.id === "connected-records")?.loadingText).toBeUndefined();
     expect(structuralLists.find((c) => c.id === "connected-records")?.emptyStateText).toBe(
       "No records found",

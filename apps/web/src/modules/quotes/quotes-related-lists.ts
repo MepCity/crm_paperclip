@@ -1,5 +1,6 @@
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { emailsCard } from "../emails/record-card";
 import { relatedRecordsList } from "../inventory/related-lists";
 import { notesCardBody, openNotesComposer } from "../notes-card";
@@ -31,6 +32,7 @@ export const quotesRelatedLists: readonly RelatedListDefinition[] = [
   },
   {
     id: "connected-records",
+    renderCard: connectedRecordsCard("Quotes"),
     title: english.metadata.relatedLists.connectedRecords,
     moduleKey: "P3",
     order: 1.2,

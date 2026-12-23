@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-card-body";
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
@@ -113,6 +114,19 @@ export const attachmentsList = (module: InventoryModule, order: number): Related
     { id: "attach", label: english.records.attachments.attach, type: "split-button" },
   ],
   emptyStateText: english.records.chrome.noAttachment,
+});
+
+export const connectedRecordsList = (
+  module: "Sales_Orders" | "Purchase_Orders" | "Vendors",
+  order: number,
+): RelatedListDefinition => ({
+  id: "connected-records",
+  renderCard: connectedRecordsCard(module),
+  title: lists.connectedRecords,
+  moduleKey: "P3",
+  order,
+  targetId: "related-list-connected-records",
+  emptyStateText: noRecords,
 });
 
 /** Open activities, closed activities and e-mails, as on Quotes and Invoices. */
