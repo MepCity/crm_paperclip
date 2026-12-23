@@ -248,6 +248,7 @@ describe("settingsNav", () => {
       "pipelines",
       "workflow-rules",
       "assignment-rules",
+      "scoring-rules",
       "cadences",
       "approval-processes",
       "review-processes",

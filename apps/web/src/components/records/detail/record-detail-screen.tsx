@@ -23,6 +23,7 @@ import { RECORD_DETAIL_RAIL_VISIBLE_KEY } from "@/components/records/detail/reco
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
 import { RecordPageFrame } from "@/components/records/detail/record-page-frame";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
+import { RuleScores } from "@/components/records/detail/rule-scores";
 import { TimelineSurface } from "@/components/records/detail/timeline";
 import { useLinkCounts } from "@/components/records/links/use-record-links";
 import { supportsRecordPrint } from "@/components/records/print/print-modules";
@@ -601,6 +602,8 @@ export function RecordDetailScreen({
             }}
             offered={(field) => offeredField(module.fieldDependencies, field, displayRecord.fields)}
             save={persistRecord}
+            module={moduleApiName}
+            recordId={recordId}
           >
             {detailSlots?.overviewPrefix}
             <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
@@ -619,6 +622,7 @@ export function RecordDetailScreen({
               railLayout={railVisible ? "shown" : "hidden"}
               activity={activityLayout}
             />
+            <RuleScores module={moduleApiName} record={record} />
             {hasRelatedLists ? (
               <RelatedCardsContainer
                 relatedLists={shownRelatedLists}

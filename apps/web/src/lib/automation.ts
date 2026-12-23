@@ -46,7 +46,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
     getModule: (module) => service.getModule(module),
     get: (module, id) => service.get(module, id),
     create: (module, input, options) => service.create(module, input, options),
-    update: (module, id, input) => service.update(module, id, input),
+    update: (module, id, input, options) => service.update(module, id, input, options),
     listViews: (module) => service.listViews(module),
     list: (module, query) => service.list(module, query),
     tags: service.tags,

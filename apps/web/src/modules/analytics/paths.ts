@@ -30,7 +30,21 @@ export function recordsPath(orgSlug: string, id: string, request: RecordsRequest
   if (request.row !== undefined) params.set("row", String(request.row));
   if (request.previous) params.set("previous", "1");
   if (request.period !== undefined) params.set("period", periodText(request.period));
+  if (request.filter) params.set("filter", JSON.stringify(request.filter));
   return `${dashboardPath(orgSlug, id)}/records?${params}`;
+}
+
+/** The server checks what it holds; here it only has to be an object. */
+function readFilter(text: string | undefined): RecordsRequest["filter"] {
+  if (!text) return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null
+      ? (value as RecordsRequest["filter"])
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function readRecordsRequest(
@@ -46,6 +60,7 @@ export function readRecordsRequest(
   const breakdown = one("emptyColumn") ? null : one("column");
   const row = Number(one("row"));
   const period = readPeriod(one("period") ?? "");
+  const filter = readFilter(one("filter"));
   return {
     component,
     ...(group === undefined ? {} : { group }),
@@ -53,5 +68,6 @@ export function readRecordsRequest(
     ...(one("row") !== undefined && Number.isInteger(row) && row >= 0 ? { row } : {}),
     ...(one("previous") ? { previous: true } : {}),
     ...(period === undefined ? {} : { period }),
+    ...(filter ? { filter } : {}),
   };
 }

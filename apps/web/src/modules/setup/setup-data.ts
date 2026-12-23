@@ -154,9 +154,12 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "assignment-rules",
         href: (slug) => `/crm/${slug}/settings/assignment-rules`,
-        aliases: ["Assignment"],
+        aliases: ["Assignment", "Thresholds"],
       },
-      { id: "scoring-rules", disabled: true },
+      {
+        id: "scoring-rules",
+        href: (slug) => `/crm/${slug}/settings/scoring-rules`,
+      },
       {
         id: "cadences",
         href: (slug) => `/crm/${slug}/settings/cadences`,

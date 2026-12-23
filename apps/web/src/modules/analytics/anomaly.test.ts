@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { expectedBands, periodsBefore } from "./anomaly";
-import { periodsBetween } from "./comparisons";
+import { periodsBetween } from "./cohort";
 
 const months = (...amounts: (number | null)[]) =>
   amounts.map((amount, index) => ({

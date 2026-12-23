@@ -687,6 +687,7 @@
       "permission_denied": "Yetki yok",
       "validation_rule": "Bir doğrulama kuralı satırı kabul etmedi",
       "value_cleared": "Değer alana uymadığı için boş bırakıldı",
+      "threshold_exceeded": "Kişi atama eşiğine ulaşmış",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
       "export_too_large": "Dışa aktarılacak kayıt çok fazla. Bir görünümde en çok 200.000, seçimde en çok 500 kayıt olabilir.",
       "field_not_allowed": "Seçilen alanlardan biri veya birkaçı dışa aktarma için kullanılamıyor.",
@@ -706,6 +707,7 @@
       "export_too_large": "Dışa aktarılacak kayıt çok fazla.",
       "field_not_allowed": "Seçilen alanlardan biri sizin için kullanılamıyor.",
       "value_cleared": "Değer bu alana uymadığı için alan boş bırakıldı.",
+      "threshold_exceeded": "Kişi bu modülde atama eşiğine ulaşmış. Kayıt yine de ona atandı.",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
       "unknown": "Satır işlenemedi."
     },

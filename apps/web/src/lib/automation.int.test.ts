@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { operationRoute } from "@/lib/api/operation-route";
 import { getTransferService } from "@/lib/api/transfer-route";
 import { operations } from "@/lib/api/wire/operations";
+import { assignmentThresholds } from "./assignment-thresholds";
 import { getAutomation, getAutomationRules, webformAutomation } from "./automation";
 import { getRecordService } from "./records";
 import { getSubmissionReview } from "./webforms";
@@ -46,6 +47,23 @@ async function setup() {
     defaultOwnerId: null,
   });
   return { ctx, admin, people, workflow, assignment };
+}
+
+/** Each of `people` may get one lead a month; the rest goes to the returned person. */
+async function limitToOne(ctx: OrgContext, people: readonly string[]) {
+  const spare = (await addAccessTestMember(ctx, { role: "Manager" })).user.id;
+  const threshold = await assignmentThresholds(ctx).save({
+    module: "Leads",
+    active: true,
+    period: "month",
+    users: people.map((userId) => ({ userId, max: 1 })),
+    backlog: null,
+    defaultAssigneeId: spare,
+    exemption: null,
+    applyTo: { workflow: true, api: true },
+    redistribution: null,
+  });
+  return { spare, threshold };
 }
 
 const leadsNamed = async (ctx: OrgContext, start: string) => {
@@ -93,6 +111,31 @@ describe("automation on every way in", () => {
     expect(await getAutomationRules().runs(ctx, rule.id)).toHaveLength(4);
   });
 
+  it("imports past an assignment threshold but reports the rows", async () => {
+    const { ctx, people, assignment } = await setup();
+    await limitToOne(ctx, people);
+    const transfer = getTransferService();
+    const upload = await transfer.previewImport(ctx, "Leads", {
+      name: "leads.csv",
+      charset: "UTF-8",
+      bytes: new TextEncoder().encode("Last Name,Company\nOver1,Mep\nOver2,Mep\nOver3,Mep\n"),
+    });
+    const job = await transfer.runImport(ctx, "Leads", upload.uploadId, {
+      mode: "add",
+      ignoreEmptyOnUpdate: false,
+      mapping: [
+        { column: 0, field: "Last_Name" },
+        { column: 1, field: "Company" },
+      ],
+      defaults: [],
+      assignmentRuleId: assignment.id,
+    });
+    const leads = await leadsNamed(ctx, "Over");
+    expect(leads).toHaveLength(3);
+    expect(leads.every(({ fields }) => people.includes(String(fields.Owner)))).toBe(true);
+    expect(JSON.stringify(job).match(/threshold_exceeded/g)).toHaveLength(1);
+  });
+
   it("gives an API record the owner of its assignment rule", async () => {
     const { ctx, admin, people, workflow, assignment } = await setup();
     await workflow();
@@ -124,6 +167,9 @@ describe("automation on every way in", () => {
       Owner: ctx.userId,
       Description: "by rule",
     });
+    // Both already have their one lead of the month.
+    const { spare } = await limitToOne(ctx, people);
+    expect((await create({ data: [lead], lar_id: assignment.id })).Owner).toBe(spare);
   });
 
   // research/specs/automation-rules.md, from the reference's help articles D2 and D3.
@@ -197,6 +243,52 @@ describe("automation on every way in", () => {
     expect(people).toContain(fields.Owner);
     expect(fields.Description).toBe("by rule");
     expect(await getAutomationRules().runs(ctx, rule.id)).toHaveLength(1);
+  });
+
+  it("keeps public web form records within an assignment threshold", async () => {
+    const { ctx, people, assignment } = await setup();
+    const { spare } = await limitToOne(ctx, people);
+    const forms = createWebformService();
+    const form = await forms.createForm(ctx, { name: "Contact", module: "Leads" });
+    const draft = form.draftVersion;
+    if (!draft) throw new Error("A new form has a draft.");
+    await forms.updateDraft(ctx, form.id, {
+      fields: ["Last_Name", "Company"].map((name) => ({
+        fieldApiName: name,
+        label: name,
+        required: true,
+        hidden: false,
+      })),
+      settings: { ...draft.settings, ownerKind: "assignment_rule", ownerRef: assignment.id },
+    });
+    const published = await forms.publish(ctx, form.id);
+    const { publicKey } = await forms.regeneratePublicKey(ctx, form.id);
+    await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        submitWebform({
+          publicKey,
+          data: {
+            _token: createRenderToken({
+              orgId: ctx.orgId,
+              formId: form.id,
+              versionId: published.publishedVersion?.id ?? "",
+              issuedAt: Date.now() - 5000,
+            }),
+            Last_Name: `Flood${index}`,
+            Company: "Mep",
+          },
+          origin: appOrigin,
+          isHostedRoute: true,
+          appOrigin,
+          ip: `10.0.1.${index}`,
+          automation: webformAutomation,
+        }),
+      ),
+    );
+    const owners = (await leadsNamed(ctx, "Flood")).map(({ fields }) => fields.Owner);
+    expect(owners).toHaveLength(5);
+    for (const person of people) expect(owners.filter((id) => id === person)).toHaveLength(1);
+    expect(owners.filter((id) => id === spare)).toHaveLength(3);
   });
 
   it("starts the rules of records made by a conversion", async () => {

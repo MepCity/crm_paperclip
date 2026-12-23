@@ -1,5 +1,6 @@
 import { createTransferService, listMembers, type TransferService } from "@crm/core";
 import { can, getAccessSnapshot } from "@crm/core/access";
+import { thresholdCalendar } from "@crm/core/automation";
 import { ForbiddenError } from "@crm/core/errors";
 import { assignOwner, getAutomationRules } from "@/lib/automation";
 import { loadUserFormat } from "@/lib/format-settings";
@@ -17,6 +18,7 @@ export function getTransferService(): TransferService {
   globalForTransfer.__crmTransferService ??= createTransferService({
     records: (ctx) => getRecordService(ctx, { background: true, layoutRules: false }),
     assignOwner,
+    thresholdCalendar: (ctx) => thresholdCalendar(ctx.orgId),
     assignmentRules: (ctx, module) => getAutomationRules().activeAssignments(ctx, module),
     // Profile gate of ADR 0017 §7 (import/export module lists + module actions).
     authorize: async (ctx, module, action) => {

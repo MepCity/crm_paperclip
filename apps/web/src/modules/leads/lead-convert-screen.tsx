@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateField, FieldInput } from "@/components/records/form/field-input";
 import { validationLookupMessage } from "@/components/records/form/form-validation";
+import { OwnerThresholdNotice } from "@/components/records/form/owner-threshold-notice";
 import { SelectUserDialog } from "@/components/records/form/select-user-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -489,6 +490,14 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
               <Icons.users aria-hidden className="size-4" />
             </Button>
           </div>
+          {(["Accounts", "Contacts"] as const).map((target) => (
+            <OwnerThresholdNotice
+              key={target}
+              module={target}
+              ownerId={ownerId}
+              users={users.data?.map(({ userId: id, name }) => ({ id, name }))}
+            />
+          ))}
           <div className="flex items-center gap-3">
             <Button
               type="submit"

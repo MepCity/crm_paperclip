@@ -2,6 +2,7 @@ import type { DashboardActions } from "@/modules/analytics/port";
 import {
   cloneDashboard,
   dashboardFields,
+  dashboardFilterFields,
   deleteDashboard,
   exportDashboard,
   favoriteDashboard,
@@ -17,6 +18,7 @@ export const dashboardActions = (orgSlug: string): DashboardActions => ({
   preview: previewComponents.bind(null, orgSlug),
   export: exportDashboard.bind(null, orgSlug),
   fields: dashboardFields.bind(null, orgSlug),
+  filterFields: dashboardFilterFields.bind(null, orgSlug),
   save: saveDashboard.bind(null, orgSlug),
   remove: deleteDashboard.bind(null, orgSlug),
   clone: cloneDashboard.bind(null, orgSlug),

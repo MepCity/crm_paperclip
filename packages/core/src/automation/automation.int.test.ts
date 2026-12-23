@@ -12,7 +12,7 @@ import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
 import { allView } from "../transfer/import";
 import { pickOwner } from "./assignment";
-import { automationTx } from "./database";
+import { automationTx, thresholdCalendar } from "./database";
 import { AutomationEngine, MAX_CHAIN } from "./engine";
 import {
   type AssignmentRuleInput,
@@ -996,6 +996,50 @@ describe("assignment rules", () => {
       expect(parallel.filter((result) => result?.userId === person)).toHaveLength(4);
     await rules.setActive(ctx, "assignment", saved.id, false);
     expect(await pick("Bursa")).toBeNull();
+  });
+
+  it("reads the fiscal year and the calendar of the organization together", async () => {
+    const { ctx, rules, records } = await setup();
+    const { id: person } = (await addAccessTestMember(ctx, { role: "Manager" })).user;
+    // The fiscal year starts in April, the week on Sunday.
+    await automationTx(ctx.orgId, (tx) =>
+      tx.execute(sql`UPDATE organizations SET time_zone = 'Asia/Tokyo',
+        fiscal_year = ${JSON.stringify({ kind: "standard", startMonth: 4, yearName: "start" })}::jsonb,
+        business_hours = ${JSON.stringify({ weekStartsOn: 0 })}::jsonb WHERE id = ${ctx.orgId}`),
+    );
+    const saved = await rules.saveAssignment(
+      ctx,
+      assignment({
+        module: "Deals",
+        entries: [
+          {
+            id: "this-year",
+            criteria: equals("Closing_Date", "2027-01-01"),
+            recipients: [{ kind: "user", id: person }],
+          },
+        ],
+      }),
+    );
+    await automationTx(ctx.orgId, (tx) =>
+      tx.execute(sql`UPDATE assignment_rules SET entries =
+        jsonb_set(entries, '{0,criteria,rows,0,value}', '{"token":"PERIOD","name":"CURRENT_FY"}')
+        WHERE id = ${saved.id}`),
+    );
+    const { fields } = await records().getModule("Deals");
+    const pick = (Closing_Date: string) =>
+      pickOwner(ctx.orgId, {
+        module: "Deals",
+        ruleId: saved.id,
+        fields: { Closing_Date },
+        definitions: fields,
+        userId: ctx.userId,
+        now: new Date("2026-12-23T09:00:00Z"),
+      });
+    const chosen = await pick("2027-02-01");
+    expect(chosen?.userId).toBe(person);
+    expect(chosen?.chosen.calendar).toEqual(await thresholdCalendar(ctx.orgId));
+    expect(chosen?.chosen.calendar).toMatchObject({ timeZone: "Asia/Tokyo", weekStartsOn: 0 });
+    expect(await pick("2026-02-01")).toBeNull();
   });
 
   it("expands roles, and a workflow rule can use it for manual records", async () => {

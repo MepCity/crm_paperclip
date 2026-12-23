@@ -49,6 +49,19 @@ describe("settingChange", () => {
     );
   });
 
+  it("finds the settings below automation, where DELETE activate switches off", () => {
+    const path = "/crm/v2.1/settings/automation/scoring_rules/s1";
+    expect(change("PUT", path, { id: "s1" }, { name: "Steel", module: "Leads" })).toEqual({
+      area: "scoring_rules",
+      action: "updated",
+      module: "Leads",
+      targetId: "s1",
+      targetName: "Steel",
+    });
+    expect(change("PUT", `${path}/actions/activate`, { id: "s1" })?.action).toBe("activated");
+    expect(change("DELETE", `${path}/actions/activate`, { id: "s1" })?.action).toBe("deactivated");
+  });
+
   it("carries the module of a customization", () => {
     expect(
       change(

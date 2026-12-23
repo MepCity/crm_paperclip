@@ -5,6 +5,9 @@ import { createContext, type ReactNode, useContext, useState } from "react";
 import type { OwnerOption } from "../form/field-input";
 
 export interface InlineEditContextValue {
+  /** Module of the record on the page. */
+  module?: string;
+  recordId?: string;
   activeId: string | null;
   activate: (id: string | null) => void;
   eligible: (field: FieldDefinition) => boolean;
@@ -20,6 +23,8 @@ export const useInlineEdit = () => useContext(InlineEditContext);
 
 export function InlineEditProvider({
   children,
+  module,
+  recordId,
   eligible,
   save,
   offered,
@@ -28,6 +33,8 @@ export function InlineEditProvider({
   recordPath,
 }: {
   children: ReactNode;
+  module?: string;
+  recordId?: string;
   eligible: InlineEditContextValue["eligible"];
   save: InlineEditContextValue["save"];
   offered?: InlineEditContextValue["offered"];
@@ -41,6 +48,8 @@ export function InlineEditProvider({
   return (
     <InlineEditContext.Provider
       value={{
+        module,
+        recordId,
         activeId,
         activate,
         eligible,
