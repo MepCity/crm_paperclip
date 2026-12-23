@@ -72,7 +72,7 @@
       "required": true,
       "readOnly": false,
       "unique": false,
-      "massUpdate": false,
+      "massUpdate": true,
       "views": {
         "view": true,
         "edit": true,
@@ -331,7 +331,7 @@
       "required": false,
       "readOnly": false,
       "unique": false,
-      "massUpdate": false,
+      "massUpdate": true,
       "views": {
         "view": true,
         "edit": true,

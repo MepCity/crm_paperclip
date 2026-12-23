@@ -27,7 +27,7 @@ export function generateFixtureServices(now: Date): RecordData[] {
       Not_In_Use_From: index === 3 ? stamp : null,
       Created_Time: stamp,
       Modified_Time: stamp,
-      Locked__s: false,
+      Locked__s: index === 1,
     });
     return { id, fields };
   });

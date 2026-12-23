@@ -31,7 +31,7 @@ export function generateFixtureAppointments(now: Date): RecordData[] {
       Reschedule_History: [],
       Created_Time: stamp,
       Modified_Time: stamp,
-      Locked__s: false,
+      Locked__s: index === 5,
     });
     return { id, fields };
   });
