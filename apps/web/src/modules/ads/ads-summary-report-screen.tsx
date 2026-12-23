@@ -3,10 +3,12 @@
 import type { AdsSummary } from "@crm/core/ads";
 import { type FormatOptions, formatNumber } from "@crm/core/format";
 import { useMemo, useRef, useState } from "react";
+import { DateField } from "@/components/records/form/field-input";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { isCalendarDate } from "@/lib/records/calendar-date";
 import type { TextReport, TextReportPort } from "@/modules/reports/port";
 import { ReportDetailScreen } from "@/modules/reports/report-detail-screen";
 import { fetchAdsSummary } from "./api";
@@ -17,6 +19,9 @@ export interface AdsSummaryRange {
   from?: string;
   to?: string;
 }
+
+/** An entry that is not a full day yet stays visible and is not sent. */
+const isDay = (value: string) => value === "" || isCalendarDate(value);
 
 type Translate = (key: MessageKey) => string;
 
@@ -104,27 +109,27 @@ export function AdsSummaryReportScreen({
         setApplied({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
       }}
     >
-      <label className="flex items-center gap-2 text-text">
-        {t("modules.adsSummary.from")}
-        <input
-          type="date"
-          name="from"
-          value={from}
-          onChange={(event) => setFrom(event.target.value)}
-          className="h-8 rounded border border-border bg-surface px-2 text-text"
+      {(
+        [
+          ["from", from, setFrom],
+          ["to", to, setTo],
+        ] as const
+      ).map(([end, day, setDay]) => (
+        <DateField
+          key={end}
+          name={end}
+          label={t(`modules.adsSummary.${end}`)}
+          value={day}
+          isInvalid={!isDay(day)}
+          onModelChange={(value) => setDay(value ?? "")}
         />
-      </label>
-      <label className="flex items-center gap-2 text-text">
-        {t("modules.adsSummary.to")}
-        <input
-          type="date"
-          name="to"
-          value={to}
-          onChange={(event) => setTo(event.target.value)}
-          className="h-8 rounded border border-border bg-surface px-2 text-text"
-        />
-      </label>
-      <Button variant="secondary" type="submit" data-testid="ads-summary-apply">
+      ))}
+      <Button
+        variant="secondary"
+        type="submit"
+        isDisabled={!isDay(from) || !isDay(to)}
+        data-testid="ads-summary-apply"
+      >
         {t("modules.adsSummary.apply")}
       </Button>
       <button

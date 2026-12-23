@@ -3,11 +3,13 @@
 import { zonedDayRange } from "@crm/core/format";
 import { useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
+import { DateField } from "@/components/records/form/field-input";
 import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUsers } from "@/lib/api/client/hooks";
+import { isCalendarDate } from "@/lib/records/calendar-date";
+import { useDateMask } from "@/lib/records/use-date-mask";
 import { PROCESS_MODULES } from "./modules";
 
 /** What the approvals tab sends to the queue besides its tab and scope. */
@@ -40,6 +42,9 @@ const EMPTY: Draft = {
   fromDay: null,
   toDay: null,
 };
+
+/** Half an entry stays in the draft as typed; it must not be sent as "no day". */
+const isDay = (value: string | null) => value === null || isCalendarDate(value);
 
 /** Calendar days become the instants `[from, to)` of the viewer's time zone. */
 export function draftToFilters(draft: Draft, timeZone: string): ApprovalQueueFilters {
@@ -76,6 +81,7 @@ export function ApprovalFilterPanel({
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
+  const mask = useDateMask().placeholder;
   const field = "flex flex-col gap-1 text-sm font-semibold text-text";
 
   return (
@@ -89,16 +95,21 @@ export function ApprovalFilterPanel({
         <legend className="mb-1 text-sm font-semibold text-text">
           {t("approvals.columns.submittedAt")}
         </legend>
-        <DatePicker
-          label={t("approvals.jobs.filter.from")}
-          value={draft.fromDay}
-          onChange={(value) => set("fromDay", value)}
-        />
-        <DatePicker
-          label={t("approvals.jobs.filter.to")}
-          value={draft.toDay}
-          onChange={(value) => set("toDay", value)}
-        />
+        {(["from", "to"] as const).map((end) => {
+          const day = draft[`${end}Day`];
+          return (
+            <DateField
+              key={end}
+              label={t(`approvals.jobs.filter.${end}`)}
+              value={day ?? ""}
+              isInvalid={!isDay(day)}
+              errorMessage={
+                isDay(day) ? undefined : t("approvals.jobs.filter.invalidDate", { mask })
+              }
+              onModelChange={(value) => set(`${end}Day`, value)}
+            />
+          );
+        })}
       </fieldset>
       <label className={field}>
         {t("approvals.columns.record")}
@@ -162,7 +173,11 @@ export function ApprovalFilterPanel({
         </select>
       </label>
       <div className="flex gap-2">
-        <Button variant="primary" onPress={() => onApply(draftToFilters(draft, timeZone))}>
+        <Button
+          variant="primary"
+          isDisabled={!isDay(draft.fromDay) || !isDay(draft.toDay)}
+          onPress={() => onApply(draftToFilters(draft, timeZone))}
+        >
           {t("approvals.jobs.filter.apply")}
         </Button>
         <Button
