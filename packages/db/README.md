@@ -29,7 +29,7 @@ with an unsupported message. No kernel settings or privileges are changed.
 
 # Tenant persistence foundation (ADR 0012)
 
-This package adds no domain tables. New non-record adapters use
+The foundation itself adds no domain tables. New non-record adapters use
 `createTenantDatabase(pool, tableContracts)` from `@crm/db/tenancy` at startup.
 The pool must connect as `crm_app`; repositories receive only `OrgTransaction`
 inside `database.withOrg(authenticatedOrgContext, callback)`. Resolve that context

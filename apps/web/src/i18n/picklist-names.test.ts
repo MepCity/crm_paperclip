@@ -123,8 +123,8 @@ describe("shipped names of picklist values", () => {
       display.getPicklistOptionLabel(module, field, { storedValue, displayValue });
     expect(text("Deals", "Pipeline", "Standard", "Standard")).toBe("Standart");
     expect(text("Deals", "Pipeline", "Standard", "Sales")).toBe("Sales");
-    expect(text("Products", "Tax", "Vat", "Vat - 0 %")).toBe("KDV - %0");
-    expect(text("Products", "Tax", "Vat", "Vat - 20 %")).toBe("KDV - %20");
+    expect(text("Products", "Tax", "Vat", "Vat - 0.0 %")).toBe("KDV - %0");
+    expect(text("Products", "Tax", "Vat", "Vat - 20.0 %")).toBe("KDV - %20");
     expect(text("Quotes", "Header_Tax", "Vat", "Vat - 7.5 %")).toBe("KDV - %7.5");
     expect(text("Products", "Tax", "Vat", "My tax - 20 %")).toBe("My tax - 20 %");
   });

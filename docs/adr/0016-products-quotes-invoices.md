@@ -58,3 +58,9 @@ The board asked for it; the metadata only shows Quote → Sales Order and Sales 
 1. Populated list columns, detail header buttons, popups and print layout — check at the side-by-side review; reference has no records.
 2. Exact reference formula for Sub Total and header tax (§3 is our decision).
 3. Setup tax page; line items in CSV; quote stage effects (e.g. lock on Closed Won).
+
+## Amendment, 2026-12-23
+
+ADR 0022 replaced parts of this decision: price books exist and a line can name one (section 8),
+a quote converts to more than an invoice (section 7) and the taxes are managed on a Settings page
+(section 4 and open question 3).

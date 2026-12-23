@@ -568,7 +568,7 @@ export function CalendarScreen({
                   key={day}
                   variant="ghost"
                   size="sm"
-                  className={`text-inherit ${day.slice(0, 7) !== miniDate.slice(0, 7) ? "opacity-60" : ""} ${day === today ? "font-bold underline" : ""}`}
+                  className={`text-inherit ${day.slice(0, 7) !== miniDate.slice(0, 7) ? "opacity-75" : ""} ${day === today ? "font-bold underline" : ""}`}
                   aria-label={t("modules.calendar.selectDate", { date: day })}
                   aria-pressed={day === date}
                   onPress={() => selectDate(day)}

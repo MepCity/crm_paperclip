@@ -114,7 +114,7 @@ test.each(["Cancel", "Escape", "outside"])("%s forgets the draft", async (way) =
     await user.click(trigger(name));
     const dialog = within(await screen.findByRole("dialog"));
     if (name.startsWith("Tax"))
-      await user.click(await dialog.findByRole("checkbox", { name: "Vat - 20 %" }));
+      await user.click(await dialog.findByRole("checkbox", { name: "Vat - 20.0 %" }));
     else await user.type(dialog.getByRole("textbox"), "10");
     if (way === "Cancel") await user.click(dialog.getByRole("button", { name: "Cancel" }));
     else if (way === "Escape") await user.keyboard("{Escape}");
@@ -132,7 +132,7 @@ test("a line offers only its product's taxes and works with the keyboard", async
   show([line(ids.vat)]);
   trigger("Tax 1").focus();
   await user.keyboard("{Enter}");
-  const vat = await screen.findByRole("checkbox", { name: "Vat - 20 %" });
+  const vat = await screen.findByRole("checkbox", { name: "Vat - 20.0 %" });
   expect(screen.getAllByRole("checkbox")).toHaveLength(1);
   vat.focus();
   await user.keyboard(" {Enter}");
@@ -157,13 +157,13 @@ test("a stored tax the product no longer has can be removed", async () => {
   const user = userEvent.setup();
   show([line(ids.other, ["Vat"])]);
   await user.click(trigger("Tax 1"));
-  await user.click(await screen.findByRole("checkbox", { name: "Vat - 20 %" }));
-  expect(screen.getByRole("checkbox", { name: "Sales Tax - 0 %" })).toBeTruthy();
+  await user.click(await screen.findByRole("checkbox", { name: "Vat - 20.0 %" }));
+  expect(screen.getByRole("checkbox", { name: "Sales Tax - 0.0 %" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Done" }));
   expect(rows()[0]?.Line_Tax).toEqual([]);
   await user.click(trigger("Tax 1"));
-  await screen.findByRole("checkbox", { name: "Sales Tax - 0 %" });
-  expect(screen.queryByRole("checkbox", { name: "Vat - 20 %" })).toBeNull();
+  await screen.findByRole("checkbox", { name: "Sales Tax - 0.0 %" });
+  expect(screen.queryByRole("checkbox", { name: "Vat - 20.0 %" })).toBeNull();
 });
 
 test("picking another product drops the taxes that are not its own", async () => {

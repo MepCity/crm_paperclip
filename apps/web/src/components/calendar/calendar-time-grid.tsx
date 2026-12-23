@@ -333,25 +333,36 @@ export function CalendarTimeGrid({
                 </div>
               ))}
             </div>
-            {bars.map((bar) => (
-              <button
-                type="button"
-                key={bar.event.id}
-                aria-label={label(bar.event)}
-                data-dragging={preview?.id === bar.event.id || undefined}
-                className={`calendar-item absolute truncate rounded-sm px-1 text-left text-xs ${eventClassName?.(bar.event) ?? ""}`}
-                style={{
-                  top: `${bar.lane * 1.5 + 0.25}rem`,
-                  height: "1.25rem",
-                  left: `calc(${(bar.startColumn / days.length) * 100}% + 2px)`,
-                  width: `calc(${((bar.endColumn - bar.startColumn + 1) / days.length) * 100}% - 4px)`,
-                }}
-                onPointerDown={(event) => startDrag("days", bar.event, event, event.currentTarget)}
-                onClick={keyOpen(bar.event)}
+            {bars.length > 0 && (
+              // A row may only hold cells. `contents` keeps the bars placed against the days.
+              <div
+                role="gridcell"
+                aria-label={allDayLabel ?? t("modules.calendar.allDay")}
+                className="contents"
               >
-                {renderEvent?.(bar.event, { compact: true }) ?? bar.event.title}
-              </button>
-            ))}
+                {bars.map((bar) => (
+                  <button
+                    type="button"
+                    key={bar.event.id}
+                    aria-label={label(bar.event)}
+                    data-dragging={preview?.id === bar.event.id || undefined}
+                    className={`calendar-item absolute truncate rounded-sm px-1 text-left text-xs ${eventClassName?.(bar.event) ?? ""}`}
+                    style={{
+                      top: `${bar.lane * 1.5 + 0.25}rem`,
+                      height: "1.25rem",
+                      left: `calc(${(bar.startColumn / days.length) * 100}% + 2px)`,
+                      width: `calc(${((bar.endColumn - bar.startColumn + 1) / days.length) * 100}% - 4px)`,
+                    }}
+                    onPointerDown={(event) =>
+                      startDrag("days", bar.event, event, event.currentTarget)
+                    }
+                    onClick={keyOpen(bar.event)}
+                  >
+                    {renderEvent?.(bar.event, { compact: true }) ?? bar.event.title}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
