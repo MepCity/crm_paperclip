@@ -1,11 +1,14 @@
 import type { ButtonPress, OfferedButton, OfferedLink } from "@crm/core/custom-actions";
 import { apiFetch } from "@/lib/api/client/fetch";
 
+/** The page asks for these itself, so an ended session must not take it to sign-in. */
+const unasked = { background: true };
+
 const ofModule = (module: string) => `module=${encodeURIComponent(module)}`;
 
 export const fetchLinks = async (orgSlug: string, module: string) =>
   (
-    (await apiFetch(orgSlug, `/crm/v2.2/settings/custom_links?${ofModule(module)}`)) as {
+    (await apiFetch(orgSlug, `/crm/v2.2/settings/custom_links?${ofModule(module)}`, unasked)) as {
       data: OfferedLink[];
     }
   ).data;
@@ -27,7 +30,11 @@ export const fetchLinkAddress = async (
 const BUTTONS = "/crm/v2.2/settings/custom_buttons";
 
 export const fetchButtons = async (orgSlug: string, module: string) =>
-  ((await apiFetch(orgSlug, `${BUTTONS}?${ofModule(module)}`)) as { data: OfferedButton[] }).data;
+  (
+    (await apiFetch(orgSlug, `${BUTTONS}?${ofModule(module)}`, unasked)) as {
+      data: OfferedButton[];
+    }
+  ).data;
 
 export const fetchButtonAddress = async (
   orgSlug: string,
