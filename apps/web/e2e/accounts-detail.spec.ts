@@ -157,7 +157,7 @@ test.describe("Accounts record detail", () => {
     await deleteDone;
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     await page.goto(moduleRecordPath(org.slug, ACCOUNTS_TAB, recordId));
-    await expect(page.getByText(/could not be found/i)).toBeVisible();
+    await expect(page.getByText(/has been deleted/)).toBeVisible();
     ignoreFailedResponses(pageErrors, [400, 404]);
   });
 

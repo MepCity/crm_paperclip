@@ -452,6 +452,7 @@ test.describe("Lead record detail page", () => {
     await menu.getByRole("menuitem", { name: "Delete" }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog.getByRole("heading", { name: "Delete Lead" })).toBeVisible();
+    await expect(dialog.getByText(/^Note: related records will also be deleted/)).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("[data-record-frame]")).toBeVisible();
@@ -469,7 +470,11 @@ test.describe("Lead record detail page", () => {
     await expect(page.getByRole("link", { name: deletedLabel })).toHaveCount(0);
     await expect.poll(async () => Number(await totalValue.innerText())).toBe(totalBefore - 1);
     await page.goto(moduleRecordPath(org.slug, LEADS_MODULE, recordId));
-    await expect(page.getByText(/could not be found/i)).toBeVisible();
+    await expect(page.getByText(/has been deleted/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to the Recycle Bin" })).toHaveAttribute(
+      "href",
+      `/crm/${org.slug}/settings/recycle-bin`,
+    );
     ignoreFailedResponses(pageErrors, [404]);
     await expectNoA11yViolations(page);
   });
