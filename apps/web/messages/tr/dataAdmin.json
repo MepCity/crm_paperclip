@@ -2,7 +2,8 @@
   "backup": {
     "title": "Veri Yedekleme İsteği",
     "intro": "CRM verilerinizin bir kopyasını indirmek için yedekleme ayarlayın.",
-    "contents": "Yedek, tüm modüllerdeki kayıtları, notları ve kayıtlar arasındaki bağlantıları CSV dosyaları olarak; kayıtlara, notlara ve alanlara eklenen dosyaları da ayrıca içerir. Parolalar, oturumlar, anahtarlar, e-posta iletileri, Belgeler sekmesi ve geri dönüşüm kutusundaki kayıtlar yedeğe girmez.",
+    "contents": "Yedek, tüm modüllerdeki kayıtları, notları ve kayıtlar arasındaki bağlantıları CSV dosyaları olarak; kayıtlara, notlara ve alanlara eklenen dosyaları da ayrıca içerir. Bunların dışında bir şey içermez: ayarlar, kullanıcı hesapları, iş akışları, e-posta iletileri ve şablonları, sohbetler, akışlar, Belgeler sekmesi, geri dönüşüm kutusundaki kayıtlar, parolalar ve anahtarlar yedeğe girmez.",
+    "purpose": "Kayıtlarınızı saklamak veya taşımak için kullanın. Uygulama bu yedekten geri yüklenemez; CSV dosyaları yalnızca modül modül yeniden içe aktarılabilir. Bir arızadan sonra her şeyi geri getirebilmek için sunucuyu yöneten kişinin tüm kurulumu ayrıca yedeklemesi gerekir.",
     "preference": "Yedekleme Tercihi",
     "change": "Değiştir",
     "choose": "Yedekleme zamanını seçin",
