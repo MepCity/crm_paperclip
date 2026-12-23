@@ -9,6 +9,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { usePermissions } from "@/lib/access";
 import { useModule } from "@/lib/api/client/hooks";
+import { useCustomLookups } from "@/lib/made-modules-context";
 import { createAccountsRelatedLists } from "@/modules/accounts/accounts-related-lists";
 import { createContactsRelatedLists } from "@/modules/contacts/contacts-related-lists";
 import { createDealsRelatedLists } from "@/modules/deals/deals-related-lists";
@@ -16,7 +17,7 @@ import { hasRecordFeed } from "@/modules/feeds/use-record-feed";
 import { createLeadsRelatedLists } from "@/modules/leads/leads-related-lists";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition, RelatedListDefinition } from "@/modules/types";
-import { listModule } from "./list-modules";
+import { customListId, linkedListId, listModule } from "./list-modules";
 
 export interface Named {
   id: string;
@@ -89,6 +90,7 @@ export function useModuleFacts(module: string): ModuleFacts | null {
   const recordLabel = useRecordLabel();
   const permissions = usePermissions();
   const t = useUiTranslations();
+  const lookups = useCustomLookups();
   return useMemo(() => {
     const definition = resolveModuleScreenByApiName(module);
     if (!query.data || !definition) return null;
@@ -128,6 +130,14 @@ export function useModuleFacts(module: string): ModuleFacts | null {
         ? []
         : [{ id: list.id, label: adapter.getRelatedListTitle(list.id, list.title) }];
     });
+    for (const { module: holder, field, label, targets } of lookups)
+      if (targets.includes(module))
+        lists.push({
+          id: customListId(holder, field),
+          label: `${adapter.getModulePlural(holder)} (${label})`,
+        });
+    for (const { module: holder, field, label } of query.data.linkedLists ?? [])
+      lists.push({ id: linkedListId(holder, field), label });
     const blocks: CanvasBlock[] = [
       "title",
       ...(detail.statusRibbon ? (["status"] as const) : []),
@@ -161,7 +171,7 @@ export function useModuleFacts(module: string): ModuleFacts | null {
       actions: actionsOf(definition).map(({ id, label }) => ({ id, label: recordLabel(label) })),
       blocks,
     };
-  }, [adapter, module, permissions, query.data, recordLabel, t]);
+  }, [adapter, lookups, module, permissions, query.data, recordLabel, t]);
 }
 
 const OTHER = { en: english.canvas.editor.otherFields, tr: turkish.canvas.editor.otherFields };

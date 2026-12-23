@@ -29,3 +29,9 @@ const LIST_MODULES: Readonly<Record<string, string>> = {
 /** Null when the list is not made of the records of one module. */
 export const listModule = (id: string): string | null =>
   Object.hasOwn(LIST_MODULES, id) ? (LIST_MODULES[id] ?? null) : null;
+
+/** The lists that lookup fields an organization added put on a page, under the ids they have there. */
+export const customListId = (module: string, field: string) => `custom-${module}-${field}`;
+export const linkedListId = (module: string, field: string) =>
+  `linked-${module}-${field}`.toLowerCase();
+export const isMadeList = (id: string) => /^(custom|linked)-/.test(id);

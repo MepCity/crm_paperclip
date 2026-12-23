@@ -1,12 +1,13 @@
 import type { OrgContext } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
+import { can, catalogueNameOf, fieldAccess, getAccessSnapshot } from "@crm/core/access";
 import { type CanvasModule, type CanvasService, createCanvasService } from "@crm/core/canvas";
 import { NotFoundError } from "@crm/core/errors";
 import type { ModuleApiName } from "@crm/core/records";
 import { moduleViewAllowed } from "@crm/core/records/access-policy";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { english, turkish } from "@/i18n/catalogs";
-import { listModule } from "@/modules/canvas/list-modules";
+import { customListId, isMadeList, linkedListId, listModule } from "@/modules/canvas/list-modules";
 import { requireActionPermission } from "./access/action-guard";
 import { getCustomizationCoordinator } from "./customization";
 import { getRecordService } from "./records";
@@ -39,6 +40,19 @@ async function readModule(ctx: OrgContext, module: string): Promise<CanvasModule
     ]);
     const readable = new Set(seen.fields.map((field) => field.apiName));
     const hidden = all.fields.filter((field) => !readable.has(field.apiName));
+    // Their ids name a module and a field, so somebody who may not see those gets no such part.
+    const made = new Set([
+      ...(seen.linkedLists ?? []).map(({ module: holder, field }) => linkedListId(holder, field)),
+      ...fixtureCustomizationPort()
+        .customLookups(ctx.orgId)
+        .filter(
+          ({ module: holder, field, targets }) =>
+            targets.includes(module) &&
+            can(access, catalogueNameOf(holder), "view") &&
+            fieldAccess(access, catalogueNameOf(holder), field) !== "hidden",
+        )
+        .map(({ module: holder, field }) => customListId(holder, field)),
+    ]);
     return {
       fields: seen.fields,
       layoutIds: [seen.layoutId],
@@ -46,6 +60,7 @@ async function readModule(ctx: OrgContext, module: string): Promise<CanvasModule
       hidden: new Set(hidden.map((field) => field.apiName)),
       hiddenNames: hidden.flatMap((field) => fieldNames(field.label)),
       opensList: (id) => {
+        if (isMadeList(id)) return made.has(id);
         const related = listModule(id);
         return related === null || moduleViewAllowed(access, related);
       },

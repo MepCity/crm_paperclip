@@ -64,6 +64,23 @@ describe("designs and the rights of whoever looks", () => {
       expect(seen).not.toContain(part);
   });
 
+  it("does not name a related list of a lookup the person may not see", async () => {
+    const { ctx, member, id, standardId } = await secretive();
+    const { layoutId } = await getRecordService(ctx).getModuleProjection("Leads");
+    const design = await getCanvas().get(ctx, id);
+    const definition = build({ gap: 8, maxWidth: null }, [
+      field("Company"),
+      { type: "related", list: "custom-CustomModule9-Secret1" },
+      { type: "related", list: "linked-custommodule9-secret1" },
+      { type: "related", list: "notes" },
+    ]);
+    await getCanvas().save(ctx, id, design.revision, { definition });
+    await getCanvas().assign(ctx, "Leads", layoutId, { [standardId]: id }, { [standardId]: id });
+    const seen = JSON.stringify(await getCanvas().recordDesign(member, "Leads", layoutId));
+    expect(seen).toContain("notes");
+    expect(seen.toLowerCase()).not.toContain("secret1");
+  });
+
   it("lets only those who may customize modules design", async () => {
     const { member, id } = await secretive();
     expect((await getAccessSnapshot(member)).profileKind).toBe("standard");
