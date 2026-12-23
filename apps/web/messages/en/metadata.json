@@ -470,6 +470,10 @@
     "Recency_Score__s": "Recency Score",
     "Frequency_Score__s": "Frequency Score",
     "Monetary_Score__s": "Monetary Score",
+    "Quantity": "Quantity",
+    "From_Range": "From Range",
+    "To_Range": "To Range",
+    "Net_Total": "Net Total",
     "Territories": "Territories"
   },
   "sections": {

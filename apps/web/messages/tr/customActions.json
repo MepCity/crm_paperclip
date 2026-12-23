@@ -66,13 +66,14 @@
     "actions": {
       "function": "İşlev",
       "widget": "Bir Pencere Öğesi Aç",
+      "component": "Bileşen Aç",
       "url": "Bir URL'yi Çağır",
       "webTab": "Bir Web Sekmesi Aç",
       "clientScript": "İstemci Komut Dosyası",
       "kiosk": "Bilgi Ekranı (Kiosk)",
       "prompt": "Yürütme İstemi"
     },
-    "actionsNote": "“Bir URL'yi Çağır”, “Bir Web Sekmesi Aç”, “İşlev” ve “Bilgi Ekranı (Kiosk)” seçilebilir. İşlevi yalnızca yöneticiler seçebilir. Pencere öğesi, istemci komut dosyası ve yürütme istemi buradan başlatılamaz.",
+    "actionsNote": "“Bir URL'yi Çağır”, “Bir Web Sekmesi Aç”, “Bileşen Aç”, “İşlev” ve “Bilgi Ekranı (Kiosk)” seçilebilir. İşlevi yalnızca yöneticiler seçebilir. Pencere öğesi, istemci komut dosyası ve yürütme istemi buradan başlatılamaz.",
     "webTab": "Web Sekmesi",
     "webTabNote": "Yeni bir tarayıcı sekmesinde açılır. Düğmeyi yalnızca profili web sekmesini açabilen kişiler görür.",
     "webTabNone": "Henüz web sekmesi yok. Modüller ve Alanlar altındaki Web Sekmeleri bölümünden oluşturun.",
@@ -112,10 +113,14 @@
     "deleteMessage": "Düğme tüm sayfalardan kalkar. Bu işlem geri alınamaz.",
     "more": "Diğer düğmeler",
     "tooMany": "En çok {max} seçili kayıt",
+    "component": "Bileşen",
+    "componentNote": "Sayfanın üzerinde bir pencerede açılır. Yalnızca yayımlanmış bileşenler seçilebilir; bunlar Arayüz Oluşturucu'da hazırlanır.",
+    "componentNone": "Henüz yayımlanmış bileşen yok. Arayüz Oluşturucu'da bir tane hazırlayın.",
     "gone": {
       "webTab": "silinmiş web sekmesi",
       "function": "silinmiş işlev",
-      "kiosk": "kapalı veya silinmiş kiosk"
+      "kiosk": "kapalı veya silinmiş kiosk",
+      "component": "yayımlanmamış veya silinmiş bileşen"
     },
     "function": "Çalıştırılacak işlev",
     "functionAdmin": "Bir düğmenin hangi işlevi çalıştıracağını yalnızca yöneticiler seçebilir. İşlev olduğu gibi kalır.",

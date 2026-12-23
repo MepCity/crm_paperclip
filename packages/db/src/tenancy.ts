@@ -279,6 +279,11 @@ export const kioskTableContracts: readonly TableContract[] = [
   "kiosk_places",
   "kiosk_runs",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+export const uiComponentTableContracts: readonly TableContract[] = [
+  { name: "ui_components", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "ui_component_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "ui_component_places", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
 export const wizardTableContracts: readonly TableContract[] = [
   { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "wizard_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -371,6 +376,7 @@ export async function assertRuntimeCatalog(
     ...homePageTableContracts,
     ...teamspaceTableContracts,
     ...kioskTableContracts,
+    ...uiComponentTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
     ...dataAdminTableContracts,

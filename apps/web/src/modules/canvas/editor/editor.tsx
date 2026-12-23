@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
-  type KeyboardEvent,
   type PointerEvent,
   useCallback,
   useDeferredValue,
@@ -51,6 +50,7 @@ import { LeftPanel, type LeftTab } from "./left-panel";
 import { type DragStart, Stage } from "./stage";
 import { EditorStore } from "./store";
 import { clipOf, slotFor, typeOf } from "./tree";
+import { useEditorKeys } from "./use-editor-keys";
 
 export interface EditorDesign {
   /** Null until it is saved for the first time. */
@@ -212,64 +212,11 @@ export function CanvasEditor({
     router.refresh();
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    const command = event.metaKey || event.ctrlKey;
-    const key = event.key.toLowerCase();
-    const act = (work: () => void) => {
-      event.preventDefault();
-      event.stopPropagation();
-      work();
-    };
-    if (command && key === "z") return act(() => (event.shiftKey ? store.redo() : store.undo()));
-    if (command && key === "y") return act(() => store.redo());
-    if (command && key === "s") return act(() => void save());
-    if (preview) {
-      if (key === "escape") act(() => setPreview(false));
-      return;
-    }
-    if (command && key === "v") {
-      const source = store.copied;
-      const type = source && typeOf(source);
-      if (source && type)
-        act(() => {
-          const slot = slotFor(store.get(), store.kind, type, selected);
-          const id = store.insert(source, slot);
-          setSaid(t(id ? "canvas.said.pasted" : "canvas.said.refused", { name: label(id) }));
-        });
-      return;
-    }
-    if (!selected) {
-      const first = store.get().root[0];
-      if (first && key.startsWith("arrow")) act(() => store.select(first));
-      return;
-    }
-    if (command && key === "c") return act(() => store.copy(selected));
-    if (command && key === "x")
-      return act(() => {
-        store.copy(selected);
-        store.remove(selected);
-      });
-    if (command && key === "d") return act(() => store.duplicate(selected));
-    if (key === "delete" || key === "backspace")
-      return act(() => {
-        const gone = label(selected);
-        store.remove(selected);
-        setSaid(t("canvas.said.removed", { name: gone }));
-      });
-    if (key === "escape") return act(() => store.select(null));
-    const by = { arrowup: -1, arrowleft: -1, arrowdown: 1, arrowright: 1 }[key];
-    if (!by) return;
-    if (event.altKey)
-      return act(() => {
-        const done = store.step(selected, by < 0 ? -1 : 1);
-        setSaid(t(done ? "canvas.said.moved" : "canvas.said.edge", { name: label(selected) }));
-      });
-    if (!command)
-      act(() => {
-        const next = neighbour(store.get(), selected, by);
-        if (next) store.select(next);
-      });
-  };
+  const { onKeyDown, onWindowKeyDown } = useEditorKeys({
+    ...{ store, selected, label, setSaid },
+    save: () => void save(),
+    leavePreview: preview ? () => setPreview(false) : null,
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of the choice is what is told
   useEffect(() => {
     if (selected) setSaid(t("canvas.said.chosen", { name: label(selected) }));
@@ -279,14 +226,7 @@ export function CanvasEditor({
   const step = ZOOMS.indexOf(zoom);
   const weak = problems[0];
   return (
-    <FullScreen
-      onKeyDown={(event) => {
-        if (!(event.metaKey || event.ctrlKey)) return;
-        const key = event.key.toLowerCase();
-        const typing = (event.target as HTMLElement).matches("input, textarea, select");
-        if (key === "s" || (!typing && (key === "z" || key === "y"))) onKeyDown(event);
-      }}
-    >
+    <FullScreen onKeyDown={onWindowKeyDown}>
       <header className="ce-top">
         <span className="ce-badge">
           {t(
@@ -499,20 +439,7 @@ export function CanvasEditor({
   );
 }
 
-function neighbour(definition: EditorDefinition, id: string, by: number): string | undefined {
-  const order: string[] = [];
-  const walk = (ids: readonly string[]) => {
-    for (const child of ids) {
-      order.push(child);
-      const part = definition.nodes[child];
-      if (part && "children" in part) walk(part.children);
-    }
-  };
-  walk(definition.root);
-  return order[order.indexOf(id) + by];
-}
-
-function IconButton({
+export function IconButton({
   label,
   off,
   onClick,

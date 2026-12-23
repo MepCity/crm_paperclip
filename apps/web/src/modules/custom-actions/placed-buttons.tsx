@@ -17,6 +17,7 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleTabPath } from "@/lib/crm-paths";
 import { useKiosk } from "@/modules/kiosks/run-dialog";
+import { useOpenComponent } from "@/modules/ui-builder/open-component";
 import { fetchButtonAddress, fetchButtons, startButton } from "./api";
 import { useFunctionRun } from "./function-run";
 import { useOpener } from "./use-opener";
@@ -42,10 +43,18 @@ export function useCustomButtons(
   const onClosed = () =>
     void queryClient.invalidateQueries({ refetchType: onForm.current ? "none" : "active" });
   const open = useOpener();
+  const openComponent = useOpenComponent();
   const kiosk = useKiosk({ orgSlug: orgSlug ?? "", onClosed });
   const functions = useFunctionRun(onClosed);
-  const latest = useRef({ open, openKiosk: kiosk.open, runFunction: functions.run });
-  latest.current = { open, openKiosk: kiosk.open, runFunction: functions.run };
+  const now = {
+    open,
+    openKiosk: kiosk.open,
+    runFunction: functions.run,
+    openComponent: (request: Parameters<typeof openComponent>[0]) =>
+      openComponent({ ...request, onClosed }),
+  };
+  const latest = useRef(now);
+  latest.current = now;
   const { data } = useQuery({
     queryKey: ["custom-buttons", orgSlug, module],
     queryFn: () => fetchButtons(orgSlug ?? "", module),
@@ -79,6 +88,12 @@ export function useCustomButtons(
                   throw new Error("The button does something else now.");
                 });
               // A page of its own beside this one, so that a form keeps what was typed.
+              else if (button.componentId)
+                latest.current.openComponent({
+                  orgSlug,
+                  title: button.name,
+                  opening: { from: { kind: "button", module, id: button.id }, press },
+                });
               else if (button.webTabId)
                 window.open(
                   moduleTabPath(orgSlug, "WebTabs", button.webTabId),

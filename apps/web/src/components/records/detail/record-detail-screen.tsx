@@ -112,6 +112,7 @@ import type {
   ModuleScreenDefinition,
   RelatedListDefinition,
 } from "@/modules/types";
+import { RecordComponents } from "@/modules/ui-builder/component-host";
 import { RecordFilesProvider } from "../files/record-files-context";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
 import { InlineEditProvider } from "./inline-edit-context";
@@ -776,6 +777,14 @@ export function RecordDetailScreen({
                 </DesignedCards>
               </PlacedButtonsProvider>
               {canvas.design && !canvas.standard ? linksCard : null}
+              {orgSlug ? (
+                <RecordComponents
+                  orgSlug={orgSlug}
+                  module={moduleApiName}
+                  recordId={recordId}
+                  version={String(record.fields.Modified_Time ?? "")}
+                />
+              ) : null}
             </InlineEditProvider>
           </RecordCallProvider>
         </AllDayProvider>

@@ -26,9 +26,11 @@ import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { PreferenceProvider } from "@/lib/preferences";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { getTeamspaces } from "@/lib/teamspaces";
+import { getUiComponents } from "@/lib/ui-components";
 import { getWebTabs } from "@/lib/web-tabs";
 import { getModuleScreens } from "@/modules/registry";
 import { TeamspacesProvider } from "@/modules/teamspaces/context";
+import { ComponentWindow } from "@/modules/ui-builder/open-component";
 import { WebTabsProvider } from "@/modules/web-tabs/links-context";
 import { readableTranslations, shownTranslations } from "@/server/translations/names";
 import { createInvitationAction } from "./settings/members/actions";
@@ -77,7 +79,11 @@ export default async function OrganizationLayout({
       ([module]) => !isMadeModule(module) || known.has(module),
     ),
   );
-  const webTabs = await getWebTabs().links(org);
+  const webTabs = [
+    ...(await getWebTabs().links(org)),
+    // Components placed in the menu stand among the web tabs.
+    ...(await getUiComponents().tabs(org)),
+  ];
   const teamspaces = await getTeamspaces().mine(org);
   const translations = readableTranslations(
     await shownTranslations(org, await requestLanguage()),
@@ -116,7 +122,7 @@ export default async function OrganizationLayout({
                   }}
                 >
                   <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-                    {children}
+                    <ComponentWindow>{children}</ComponentWindow>
                   </PreferenceProvider>
                 </AppShell>
               </TeamspacesProvider>

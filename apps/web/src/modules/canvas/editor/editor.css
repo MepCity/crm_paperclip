@@ -87,7 +87,8 @@
   border-radius: 6px;
   white-space: nowrap;
 }
-.ce-preview[aria-pressed="true"] {
+.ce-preview[aria-pressed="true"],
+.ce-preview[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--ce-accent);
   color: #14172a;
 }

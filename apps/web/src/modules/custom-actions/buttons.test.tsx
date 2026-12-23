@@ -1,11 +1,14 @@
 import type { ButtonOutcome, CustomButton, OfferedButton } from "@crm/core/custom-actions";
 import { NotFoundError } from "@crm/core/errors";
+import { emptyComponent } from "@crm/core/ui-components/model";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RelatedListCard } from "@/components/records/detail/related-list-card";
 import { RowActionsMenu } from "@/components/records/row-actions-menu";
+import { ComponentWindow } from "@/modules/ui-builder/open-component";
+import { openComponent } from "@/modules/ui-builder/run-api";
 import { render } from "@/test/render";
 import * as api from "./api";
 import { ButtonForm } from "./button-form";
@@ -25,6 +28,7 @@ vi.mock("./api", () => ({
   fetchButtonAddress: vi.fn(),
   startButton: vi.fn(),
 }));
+vi.mock("@/modules/ui-builder/run-api", () => ({ openComponent: vi.fn(), askComponent: vi.fn() }));
 vi.mock("./open-address", () => ({ openAddress: vi.fn(async (ask) => void (await ask())) }));
 
 const data: ButtonSettingsData = {
@@ -33,6 +37,14 @@ const data: ButtonSettingsData = {
   names: { u1: "Ada" },
   layouts: [{ id: "standard", label: "Standard" }],
   webTabs: [{ id: "w1", name: "Intranet" }],
+  components: [
+    {
+      ...{ id: "c1", name: "Orders" },
+      variables: [
+        { name: "company", label: "Company name", type: "text", required: true, sample: "" },
+      ],
+    },
+  ],
   kiosks: [
     { id: "k1", name: "Visit", module: null },
     { id: "k2", name: "Check lead", module: "Leads" },
@@ -125,6 +137,8 @@ it("asks step by step and saves once everything is there", async () => {
     functionId: null,
     functionArguments: [],
     kioskId: null,
+    componentId: null,
+    componentArguments: {},
     encoding: "UTF-8",
     place: "details",
     layoutIds: ["standard"],
@@ -134,6 +148,26 @@ it("asks step by step and saves once everything is there", async () => {
   await waitFor(() =>
     expect(router.push).toHaveBeenCalledWith("/crm/acme/settings/modules/Leads/buttons"),
   );
+});
+
+it("opens a component with a field for its variable, from one record only", async () => {
+  const user = userEvent.setup();
+  form({ ...button, action: "component", url: "" });
+  const submit = () => screen.getByRole("button", { name: "Save" });
+  await user.selectOptions(screen.getByLabelText(/^Component \*/), "c1");
+  expect(submit()).toHaveProperty("disabled", true);
+  await user.selectOptions(screen.getByLabelText("Source of Company name"), "field");
+  await user.selectOptions(screen.getByLabelText("Field for Company name"), "Company");
+  await user.click(submit());
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "b1" }),
+    expect.objectContaining({
+      componentId: "c1",
+      componentArguments: { company: { kind: "field", field: "Company" } },
+    }),
+  );
+  await user.click(screen.getByRole("radio", { name: "In List" }));
+  expect(screen.getByRole("radio", { name: "Mass Action Menu" })).toHaveProperty("disabled", true);
 });
 
 it("asks before Cancel drops changes", async () => {
@@ -168,6 +202,40 @@ it("keeps two buttons beside each other and the rest in a menu", async () => {
   await user.click(screen.getByRole("button", { name: "More buttons" }));
   await user.click(await screen.findByRole("menuitem", { name: "Button 3" }));
   expect(press).toHaveBeenCalledWith(buttons[2]);
+});
+
+it("opens the component of a pressed button in a window", async () => {
+  const opens = offered("1", { place: "details", componentId: "c1", opensTab: false });
+  vi.mocked(api.fetchButtons).mockResolvedValue([opens]);
+  vi.mocked(openComponent).mockResolvedValue({
+    name: "Orders",
+    definition: emptyComponent(),
+    arguments: {},
+  });
+  function Placed() {
+    const [buttons] = useCustomButtons("acme", "Leads");
+    return (
+      <ButtonRow
+        buttons={buttons.at("details")}
+        onPress={(pressed) => buttons.press(pressed, { recordIds: ["r1"] })}
+      />
+    );
+  }
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ComponentWindow>
+        <Placed />
+      </ComponentWindow>
+    </QueryClientProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Button 1" }));
+  await screen.findByRole("dialog", { name: "Button 1" });
+  expect(openComponent).toHaveBeenCalledWith("acme", {
+    from: { kind: "button", module: "Leads", id: "1" },
+    press: { recordIds: ["r1"] },
+  });
+  expect(api.fetchButtonAddress).not.toHaveBeenCalled();
 });
 
 it("gives rows and related lists their own buttons with the right record", async () => {

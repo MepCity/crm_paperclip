@@ -17,6 +17,7 @@ import { buttonFunctions } from "@/lib/functions";
 import { getKioskRunner, getKioskSetup } from "@/lib/kiosks";
 import { getRecordService } from "@/lib/records";
 import { valueText } from "@/lib/records/value-text";
+import { getUiComponents } from "@/lib/ui-components";
 import { getWebTabs } from "@/lib/web-tabs";
 import { isMergeField, linkedName } from "@/server/mail/templates";
 
@@ -51,12 +52,14 @@ export async function layoutsOf(orgId: string, module: string) {
 }
 
 /** Reads through the reader's own record service, which leaves hidden records and fields out. */
-const source: ButtonSource = {
+export const actionSource: ButtonSource = {
   layouts: async (ctx, module) => new Set((await layoutsOf(ctx.orgId, module)).map(({ id }) => id)),
   webTabs: async (ctx, which) => {
     const tabs = which === "all" ? getWebTabs().list(ctx) : getWebTabs().links(ctx);
     return new Set((await tabs).map(({ id }) => id));
   },
+  components: async (ctx) =>
+    new Map((await getUiComponents().choices(ctx)).map(({ id, variables }) => [id, variables])),
   record: (ctx, module, id) => getRecordService(ctx).get(module, id),
   runFunction: buttonFunctions.run,
   kiosks: {
@@ -113,7 +116,7 @@ const source: ButtonSource = {
 };
 
 let links: ReturnType<typeof createCustomLinkService> | undefined;
-export const customLinks = () => (links ??= createCustomLinkService(source));
+export const customLinks = () => (links ??= createCustomLinkService(actionSource));
 
 let buttons: ReturnType<typeof createCustomButtonService> | undefined;
-export const customButtons = () => (buttons ??= createCustomButtonService(source));
+export const customButtons = () => (buttons ??= createCustomButtonService(actionSource));

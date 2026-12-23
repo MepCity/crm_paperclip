@@ -66,13 +66,14 @@
     "actions": {
       "function": "Function",
       "widget": "Open a Widget",
+      "component": "Open a Component",
       "url": "Invoke a URL",
       "webTab": "Open a Web Tab",
       "clientScript": "Client Script",
       "kiosk": "Kiosk",
       "prompt": "Execution Prompt"
     },
-    "actionsNote": "“Invoke a URL”, “Open a Web Tab”, “Function” and “Kiosk” can be chosen. Only administrators can choose a function. Widgets, client scripts and execution prompts cannot be started from here.",
+    "actionsNote": "“Invoke a URL”, “Open a Web Tab”, “Open a Component”, “Function” and “Kiosk” can be chosen. Only administrators can choose a function. Widgets, client scripts and execution prompts cannot be started from here.",
     "webTab": "Web Tab",
     "webTabNote": "Opens in a new browser tab. Only people whose profile may open the web tab see the button.",
     "webTabNone": "There are no web tabs yet. Create one under Modules and Fields, Web Tabs.",
@@ -112,10 +113,14 @@
     "deleteMessage": "The button disappears from every page. This cannot be undone.",
     "more": "More buttons",
     "tooMany": "At most {max} selected records",
+    "component": "Component",
+    "componentNote": "Opens in a window over the page. Only published components can be chosen; they are made in the UI Builder.",
+    "componentNone": "No component has been published yet. Create one in the UI Builder.",
     "gone": {
       "webTab": "deleted web tab",
       "function": "deleted function",
-      "kiosk": "kiosk that is switched off or deleted"
+      "kiosk": "kiosk that is switched off or deleted",
+      "component": "component that is not published or deleted"
     },
     "function": "Function to run",
     "functionAdmin": "Only administrators can choose what function a button runs. It stays as it is.",

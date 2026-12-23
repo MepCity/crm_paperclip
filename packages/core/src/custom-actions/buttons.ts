@@ -6,6 +6,12 @@ import type { KioskStart } from "../kiosks";
 import type { RecordData } from "../records/contract";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import {
+  argumentsSchema,
+  type ComponentArguments,
+  type ComponentVariable,
+  missingArguments,
+} from "../ui-components/model";
 import { type AddressEncoding, addressFields, opensTab } from "./address";
 import {
   argumentsInput,
@@ -50,6 +56,8 @@ export interface ButtonSource extends ActionSource {
   layouts(ctx: OrgContext, module: string): Promise<ReadonlySet<string>>;
   /** Ids of all web tabs, for the settings, or of those the reader may open. */
   webTabs(ctx: OrgContext, which: "all" | "own"): Promise<ReadonlySet<string>>;
+  /** Published interface components with the variables each asks for. */
+  components(ctx: OrgContext): Promise<ReadonlyMap<string, readonly ComponentVariable[]>>;
   /** A record as the reader may see it. Refuses one the reader may not open. */
   record(ctx: OrgContext, module: string, id: string): Promise<RecordData>;
   /** Runs a function with the rights of `ctx`. */
@@ -76,7 +84,7 @@ export interface ButtonSource extends ActionSource {
 export interface CustomButtonInput {
   name: string;
   description: string;
-  action: "url" | "webTab" | "function" | "kiosk";
+  action: "url" | "webTab" | "function" | "kiosk" | "component";
   /** Empty unless the action is "url". */
   url: string;
   webTabId: string | null;
@@ -84,6 +92,9 @@ export interface CustomButtonInput {
   /** Where arguments of the function come from; the others start with their defaults. */
   functionArguments: readonly ButtonArgument[];
   kioskId: string | null;
+  /** The interface component it opens, and what its variables get. */
+  componentId?: string | null;
+  componentArguments?: ComponentArguments;
   encoding: AddressEncoding;
   place: ButtonPlace;
   /** Only for the places on a record. */
@@ -107,6 +118,8 @@ export interface OfferedButton {
   relatedList: string | null;
   /** The web tab it opens; null for the other actions. */
   webTabId: string | null;
+  /** The interface component it opens in a window over the page. */
+  componentId?: string | null;
   /** False when a mail or phone program takes over instead of a new tab. */
   opensTab: boolean;
 }
@@ -123,6 +136,14 @@ const buttonInput = z.strictObject({
   action: z.literal("url"),
   url: addressInput,
   webTabId: z.any().transform(() => null),
+  componentId: z
+    .any()
+    .optional()
+    .transform(() => null),
+  componentArguments: z
+    .any()
+    .optional()
+    .transform((): ComponentArguments => ({})),
   functionId: z.any().transform(() => null),
   functionArguments: z.any().transform((): ButtonArgument[] => []),
   kioskId: z.any().transform(() => null),
@@ -149,6 +170,11 @@ const inputs = {
     functionArguments: argumentsInput,
   }),
   kiosk: withoutAddress.extend({ action: z.literal("kiosk"), kioskId: z.uuid() }),
+  component: withoutAddress.extend({
+    action: z.literal("component"),
+    componentId: z.uuid(),
+    componentArguments: argumentsSchema,
+  }),
 };
 const isAction = (action: unknown): action is keyof typeof inputs =>
   typeof action === "string" && Object.hasOwn(inputs, action);
@@ -195,6 +221,8 @@ async function read(tx: Transaction, orgId: string, module: string): Promise<Cus
     functionId: idOf(row.function_id),
     functionArguments: row.function_arguments as ButtonArgument[],
     kioskId: idOf(row.kiosk_id),
+    componentId: idOf(row.component_id),
+    componentArguments: row.component_arguments as ComponentArguments,
     encoding: row.encoding as AddressEncoding,
     place: row.place as ButtonPlace,
     layoutIds: row.layouts as string[],
@@ -215,6 +243,38 @@ const textArray = (values: readonly string[]) =>
 
 const invalid = (field: string, key: string, message: string, params?: Record<string, number>) =>
   new ValidationError({ [field]: [errorText(key, message, params)] });
+
+/** The component is there, and every variable that needs a value gets one it can have here. */
+async function checkComponent(
+  source: ButtonSource,
+  ctx: OrgContext,
+  module: string,
+  { componentId, componentArguments: given = {}, place }: CustomButtonInput,
+) {
+  const variables = (await source.components(ctx)).get(componentId ?? "");
+  if (!variables)
+    throw invalid("componentId", "buttonComponent", "This component does not exist any more.");
+  if (place === "mass")
+    throw invalid("place", "buttonComponentMass", "A component opens for one record at a time.");
+  const [without] = missingArguments(variables, given);
+  if (without)
+    throw new ValidationError({
+      componentArguments: [
+        errorText("componentArgument", `"${without.label}" needs a value.`, {
+          name: without.label,
+        }),
+      ],
+    });
+  const used = Object.values(given).flatMap((value) =>
+    value.kind === "field" ? [value.field] : [],
+  );
+  const known = await source.fields(ctx, module);
+  const names = used.filter((field) => place === "list" || !known.has(field)).join(", ");
+  if (names)
+    throw new ValidationError({
+      componentArguments: [errorText("addressField", `Unknown field: ${names}`, { names })],
+    });
+}
 
 /** A kiosk with a module opens on one of its records, one without a module from anywhere. */
 async function checkKiosk(
@@ -253,6 +313,7 @@ async function checked(
     input,
   );
   if (button.action === "url") await checkAddress(source, ctx, module, button.url);
+  if (button.action === "component") await checkComponent(source, ctx, module, button);
   if (button.webTabId && !(await source.webTabs(ctx, "all")).has(button.webTabId))
     throw invalid("webTabId", "buttonWebTab", "This web tab does not exist any more.");
   if (button.kioskId) await checkKiosk(source, ctx, module, button.kioskId, button.place);
@@ -322,7 +383,7 @@ export function createCustomButtonService(source: ButtonSource) {
       button.profileIds.includes(profileId),
     );
     const none: ReadonlySet<string> = new Set();
-    const [layouts, tabs, functions, kiosks] = await Promise.all([
+    const [layouts, tabs, functions, kiosks, components] = await Promise.all([
       buttons.some(({ place }) => LAYOUT_PLACES.includes(place))
         ? source.layouts(ctx, module)
         : none,
@@ -331,13 +392,17 @@ export function createCustomButtonService(source: ButtonSource) {
       buttons.some(({ kioskId }) => kioskId)
         ? source.kiosks.enabled(ctx).then((list) => new Set(list.map(({ id }) => id)))
         : none,
+      buttons.some(({ componentId }) => componentId)
+        ? source.components(ctx)
+        : new Map<string, unknown>(),
     ]);
     return buttons.filter(
-      ({ place, layoutIds, webTabId, functionId, kioskId }) =>
+      ({ place, layoutIds, webTabId, functionId, kioskId, componentId }) =>
         (!LAYOUT_PLACES.includes(place) || layoutIds.some((id) => layouts.has(id))) &&
         (webTabId === null || tabs.has(webTabId)) &&
         (functionId === null || functions.has(functionId)) &&
-        (kioskId === null || kiosks.has(kioskId)),
+        (kioskId === null || kiosks.has(kioskId)) &&
+        (!componentId || components.has(componentId)),
     );
   };
   const placeKiosk = async (ctx: OrgContext, id: string, button: CustomButtonInput) => {
@@ -372,10 +437,11 @@ export function createCustomButtonService(source: ButtonSource) {
         if (button.functionId) await checkFunction(tx, ctx, source, module, button, null);
         const { rows } = await tx.execute(sql`
           INSERT INTO custom_buttons (organization_id, module, name, description, action, url,
-            web_tab_id, function_id, function_arguments, kiosk_id, encoding, place, layout_ids, related_list, profile_ids, created_by, updated_by)
+            web_tab_id, function_id, function_arguments, kiosk_id, component_id, component_arguments, encoding, place, layout_ids, related_list, profile_ids, created_by, updated_by)
           VALUES (${ctx.orgId}, ${module}, ${button.name}, ${button.description},
             ${button.action}, ${button.url}, ${button.webTabId}, ${button.functionId},
             ${JSON.stringify(button.functionArguments)}::jsonb, ${button.kioskId},
+            ${button.componentId}, ${JSON.stringify(button.componentArguments ?? {})}::jsonb,
             ${button.encoding}, ${button.place},
             ${textArray(button.layoutIds)}, ${button.relatedList},
             ${uuidArray(button.profileIds)}, ${ctx.userId}, ${ctx.userId})
@@ -409,7 +475,9 @@ export function createCustomButtonService(source: ButtonSource) {
             action = ${button.action}, url = ${button.url},
             web_tab_id = ${button.webTabId}, function_id = ${button.functionId},
             function_arguments = ${JSON.stringify(button.functionArguments)}::jsonb,
-            kiosk_id = ${button.kioskId}, encoding = ${button.encoding},
+            kiosk_id = ${button.kioskId}, component_id = ${button.componentId},
+            component_arguments = ${JSON.stringify(button.componentArguments ?? {})}::jsonb,
+            encoding = ${button.encoding},
             place = ${button.place}, layout_ids = ${textArray(button.layoutIds)},
             related_list = ${button.relatedList},
             profile_ids = ${uuidArray(button.profileIds)}, updated_by = ${ctx.userId},
@@ -450,7 +518,8 @@ export function createCustomButtonService(source: ButtonSource) {
         place: button.place,
         relatedList: button.relatedList,
         webTabId: button.webTabId,
-        opensTab: opensTab(button.url),
+        componentId: button.componentId,
+        opensTab: !button.componentId && opensTab(button.url),
       }));
     },
 
@@ -461,6 +530,31 @@ export function createCustomButtonService(source: ButtonSource) {
       if (button?.action !== "url") throw missing();
       const target = targetOf(button.place, parseInput(pressInput, press));
       return resolveAddress(source, ctx, module, button, target);
+    },
+
+    /** The component behind a button this person may press; null when there is none. */
+    async componentOf(ctx: OrgContext, module: string, id: string): Promise<string | null> {
+      return (await usable(ctx, module)).find((row) => row.id === id)?.componentId ?? null;
+    },
+
+    /** The component of a button with the texts of its variables for what was on the screen. */
+    async openComponent(ctx: OrgContext, module: string, id: string, press: ButtonPress) {
+      const button = (await usable(ctx, module)).find((row) => row.id === id);
+      if (!button?.componentId) throw missing();
+      const target = targetOf(button.place, parseInput(pressInput, press));
+      const values = Object.entries(button.componentArguments ?? {});
+      const used = values.flatMap(([, value]) => (value.kind === "field" ? [value.field] : []));
+      // Also without fields: whoever opens a component on a record may open the record.
+      const [row] = target ? await source.values(ctx, module, target, new Set(used)) : [];
+      return {
+        componentId: button.componentId,
+        texts: Object.fromEntries(
+          values.map(([name, value]) => [
+            name,
+            value.kind === "text" ? value.text : (row?.get(value.field) ?? ""),
+          ]),
+        ),
+      };
     },
 
     /**

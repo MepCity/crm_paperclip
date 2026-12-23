@@ -45,7 +45,7 @@ export function ButtonsScreen({
     return list ? `${name}: ${list}` : name;
   };
 
-  const actionOf = ({ action, webTabId, functionId, kioskId }: CustomButton) => {
+  const actionOf = ({ action, webTabId, functionId, kioskId, componentId }: CustomButton) => {
     const name = t(`customActions.buttons.actions.${action}`);
     // People who may not choose a function do not learn its name.
     if (action === "url" || (action === "function" && !data.functions)) return name;
@@ -53,6 +53,7 @@ export function ButtonsScreen({
       webTab: [data.webTabs, webTabId] as const,
       function: [data.functions ?? [], functionId] as const,
       kiosk: [data.kiosks, kioskId] as const,
+      component: [data.components, componentId] as const,
     }[action];
     const found = list.find(({ id }) => id === target)?.name;
     return `${name}: ${found ?? t(`customActions.buttons.gone.${action}`)}`;

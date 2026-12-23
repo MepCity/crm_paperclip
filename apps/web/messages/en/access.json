@@ -466,6 +466,7 @@
       "trusted_domains": "Trusted Domains",
       "variables": "Variables",
       "queries": "Queries",
+      "ui_components": "UI Builder",
       "connections": "Connections",
       "signals": "Signals"
     }

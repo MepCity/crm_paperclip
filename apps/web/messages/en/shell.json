@@ -68,6 +68,8 @@
   "schedules": "Schedules",
   "functions": "Functions",
   "variables": "Variables",
+  "data-model": "Data Model",
+  "ui-builder": "UI Builder",
   "queries": "Queries",
   "connections": "Connections",
   "signals": "Signals",

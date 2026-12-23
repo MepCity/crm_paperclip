@@ -30,6 +30,7 @@ const DETAIL_FROM_LIST_REQUESTS: readonly {
   { method: "GET", path: /^\/crm\/v2\.2\/canvas\/record\/Leads$/, queryNames: [] },
   // The kiosks an administrator placed on records of the module.
   { method: "GET", path: /^\/crm\/v2\.2\/kiosk_places$/, queryNames: ["module"] },
+  { method: "GET", path: /^\/crm\/v2\.2\/ui_components$/, queryNames: ["module"] },
 ];
 
 function requireBox(box: ElementBox | null, label = "element"): ElementBox {

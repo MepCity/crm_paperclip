@@ -68,6 +68,8 @@
   "schedules": "Programlar",
   "functions": "İşlevler",
   "variables": "Değişkenler",
+  "data-model": "Veri Modeli",
+  "ui-builder": "Arayüz Oluşturucu",
   "queries": "Sorgular",
   "connections": "Bağlantılar",
   "signals": "Sinyaller",

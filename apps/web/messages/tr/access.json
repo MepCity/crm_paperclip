@@ -466,6 +466,7 @@
       "trusted_domains": "Güvenilir Alanlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
+      "ui_components": "Arayüz Oluşturucu",
       "connections": "Bağlantılar",
       "signals": "Sinyaller"
     }

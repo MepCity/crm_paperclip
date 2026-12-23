@@ -17,6 +17,7 @@ import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import customActionsEn from "../../messages/en/customActions.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import dataAdminEn from "../../messages/en/dataAdmin.json" with { type: "json" };
+import dataModelEn from "../../messages/en/dataModel.json" with { type: "json" };
 import developerEn from "../../messages/en/developer.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
@@ -42,6 +43,7 @@ import signalsEn from "../../messages/en/signals.json" with { type: "json" };
 import teamspacesEn from "../../messages/en/teamspaces.json" with { type: "json" };
 import territoriesEn from "../../messages/en/territories.json" with { type: "json" };
 import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
+import uiBuilderEn from "../../messages/en/uiBuilder.json" with { type: "json" };
 import webTabsEn from "../../messages/en/webTabs.json" with { type: "json" };
 import wizardsEn from "../../messages/en/wizards.json" with { type: "json" };
 import workEn from "../../messages/en/work.json" with { type: "json" };
@@ -63,6 +65,7 @@ import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import customActionsTr from "../../messages/tr/customActions.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import dataAdminTr from "../../messages/tr/dataAdmin.json" with { type: "json" };
+import dataModelTr from "../../messages/tr/dataModel.json" with { type: "json" };
 import developerTr from "../../messages/tr/developer.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
@@ -88,6 +91,7 @@ import signalsTr from "../../messages/tr/signals.json" with { type: "json" };
 import teamspacesTr from "../../messages/tr/teamspaces.json" with { type: "json" };
 import territoriesTr from "../../messages/tr/territories.json" with { type: "json" };
 import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
+import uiBuilderTr from "../../messages/tr/uiBuilder.json" with { type: "json" };
 import webTabsTr from "../../messages/tr/webTabs.json" with { type: "json" };
 import wizardsTr from "../../messages/tr/wizards.json" with { type: "json" };
 import workTr from "../../messages/tr/work.json" with { type: "json" };
@@ -99,6 +103,7 @@ export const english = {
   reports: reportsEn,
   settings: settingsEn,
   functions: functionsEn,
+  dataModel: dataModelEn,
   developer: developerEn,
   metadata: metadataEn,
   records: recordsEn,
@@ -137,6 +142,7 @@ export const english = {
   segmentation: segmentationEn,
   territories: territoriesEn,
   teamspaces: teamspacesEn,
+  uiBuilder: uiBuilderEn,
   webTabs: webTabsEn,
   circuits: circuitsEn,
   connected: connectedEn,
@@ -147,6 +153,7 @@ export const turkish = {
   reports: reportsTr,
   settings: settingsTr,
   functions: functionsTr,
+  dataModel: dataModelTr,
   developer: developerTr,
   metadata: metadataTr,
   records: recordsTr,
@@ -185,6 +192,7 @@ export const turkish = {
   segmentation: segmentationTr,
   territories: territoriesTr,
   teamspaces: teamspacesTr,
+  uiBuilder: uiBuilderTr,
   webTabs: webTabsTr,
   circuits: circuitsTr,
   connected: connectedTr,

@@ -15,7 +15,9 @@ export function partLabel(
 ): string {
   if (part.type === "sealed") return t("canvas.parts.sealed");
   if (part.name) return part.name;
-  const kind = t(`canvas.parts.${part.type}`);
+  const kind = t(
+    part.type === "element" ? `canvas.elements.${part.element.kind}` : `canvas.parts.${part.type}`,
+  );
   const named = (name: string | undefined) => (name ? `${kind}: ${name}` : kind);
   switch (part.type) {
     case "field":
@@ -39,6 +41,10 @@ export function partLabel(
     case "tab":
     case "column":
       return named(part.title && textIn(part.title, language).slice(0, 30));
+    case "element":
+      return named(
+        part.element.kind === "button" ? textIn(part.element.label, language) : part.element.key,
+      );
     case "box":
       return t(part.direction === "row" ? "canvas.parts.row" : "canvas.parts.stack");
     default:

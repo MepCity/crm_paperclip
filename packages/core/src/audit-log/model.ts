@@ -47,6 +47,7 @@ export const AUDIT_AREAS = [
   "schedules",
   "variables",
   "queries",
+  "ui_components",
   "connections",
   "signals",
   "blueprints",
