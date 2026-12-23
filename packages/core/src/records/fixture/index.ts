@@ -218,7 +218,7 @@ import {
 import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } from "./rollups";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
-import { projectedScores, recordScores, SCORES_KEY, settleScores } from "./scoring";
+import { projectedScores, recordScores, SCORES_KEY, SIGNALS_KEY, settleScores } from "./scoring";
 import { type RecordState, undone } from "./store";
 import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
 import { relatedFilterHistory } from "./system-filter-history";
@@ -1274,10 +1274,17 @@ export function createFixtureRecordService(
   const withScores = (module: string, record: RecordData, own = false): RecordData => {
     const bundle = bundleFor(module);
     const marked =
-      Object.hasOwn(record.fields, SCORES_KEY) || Object.hasOwn(record.fields, OVERFLOW_KEY);
+      Object.hasOwn(record.fields, SCORES_KEY) ||
+      Object.hasOwn(record.fields, SIGNALS_KEY) ||
+      Object.hasOwn(record.fields, OVERFLOW_KEY);
     const scores = hasScores(bundle);
     if (!marked && !scores) return record;
-    const { [SCORES_KEY]: points, [OVERFLOW_KEY]: _waits, ...fields } = record.fields;
+    const {
+      [SCORES_KEY]: points,
+      [SIGNALS_KEY]: _raised,
+      [OVERFLOW_KEY]: _waits,
+      ...fields
+    } = record.fields;
     const source =
       points === undefined && !own ? state.modules.get(module)?.records.get(record.id) : record;
     return {
