@@ -32,7 +32,14 @@ import {
 } from "../scoring";
 import { fixtureSchemaCoordinator } from "./metadata-projection";
 import { openRecordStore, readyStore } from "./open-store";
-import { SIGNAL_MODULES, scored, settleScores, signalCounts, withRaisedSignals } from "./scoring";
+import {
+  SIGNAL_MODULES,
+  scored,
+  settleScores,
+  signalCounts,
+  submissionsOf,
+  withRaisedSignals,
+} from "./scoring";
 import type { FixtureStore } from "./store";
 
 type Problems = Record<string, ErrorText[]>;
@@ -401,7 +408,7 @@ export class ScoringService {
       settleScores({
         before,
         after: modules,
-        history: store.history.values(),
+        history: (people) => submissionsOf(store.history, people),
         rules: store.scoringRules,
         fieldsOf: (module) => this.fields(store, module).fields,
         writable: (module) => modules.get(module)?.records as Map<string, RecordData>,

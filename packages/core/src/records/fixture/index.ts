@@ -235,7 +235,14 @@ import {
 import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } from "./rollups";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
-import { projectedScores, recordScores, SCORES_KEY, SIGNALS_KEY, settleScores } from "./scoring";
+import {
+  projectedScores,
+  recordScores,
+  SCORES_KEY,
+  SIGNALS_KEY,
+  settleScores,
+  submissionsOf,
+} from "./scoring";
 import { projectedSegment, SEGMENT_KEY, segmentOf, segmentSummary } from "./segmentation";
 import { type RecordState, undone } from "./store";
 import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
@@ -2624,12 +2631,7 @@ export function createFixtureRecordService(
       const known = state.history;
       settleScores({
         ...settling,
-        history: {
-          *[Symbol.iterator]() {
-            yield* known.values();
-            yield* events;
-          },
-        },
+        history: (people) => [...submissionsOf(known, people), ...events],
         rules: state.scoringRules,
       });
       // After the scores, which a locking rule may ask for.
@@ -4839,7 +4841,7 @@ export function createFixtureRecordService(
           atomicNow({ module, mechanism: "create" }, () => {
             const { id } = insertRecord(module, normalized);
             settleScores({
-              ...{ before, after: state.modules, rules: state.scoringRules, history: [] },
+              ...{ before, after: state.modules, rules: state.scoringRules, history: () => [] },
               fieldsOf: (name) => bundleFor(name).metadata.fields,
               writable: (name) => moduleStore(name).records,
             });
