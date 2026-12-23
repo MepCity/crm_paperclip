@@ -1,4 +1,4 @@
-import type { CustomLinkInput } from "@crm/core/custom-actions";
+import type { CustomButtonInput, CustomLinkInput } from "@crm/core/custom-actions";
 
 export type ActionResult =
   | { status: "success" }
@@ -12,10 +12,16 @@ export interface ActionSettingsData {
   names: Readonly<Record<string, string>>;
 }
 
+/** The entry a form was opened with; null for a new one. */
+export type StoredAction = { id: string; revision: number } | null;
+
 export interface LinkActions {
-  save(
-    stored: { id: string; revision: number } | null,
-    input: CustomLinkInput,
-  ): Promise<ActionResult>;
+  save(stored: StoredAction, input: CustomLinkInput): Promise<ActionResult>;
   remove(id: string): Promise<ActionResult>;
 }
+
+export interface ButtonSettingsData extends ActionSettingsData {
+  layouts: readonly { id: string; label: string }[];
+}
+
+export type SaveButton = (stored: StoredAction, input: CustomButtonInput) => Promise<ActionResult>;

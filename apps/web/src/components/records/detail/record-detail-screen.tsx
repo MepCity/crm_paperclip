@@ -82,6 +82,11 @@ import {
 } from "@/modules/approvals/record-approval-notice";
 import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import {
+  PlacedButtonsProvider,
+  splitButtons,
+  useCustomButtons,
+} from "@/modules/custom-actions/placed-buttons";
 import { RecordLinks } from "@/modules/custom-actions/record-links";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
@@ -222,6 +227,8 @@ export function RecordDetailScreen({
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
+  const customButtons = useCustomButtons(orgSlug, moduleApiName);
+  const detailButtons = splitButtons(customButtons.at("details"));
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -627,16 +634,18 @@ export function RecordDetailScreen({
               />
             )}
             {hasRelatedLists ? (
-              <RelatedCardsContainer
-                relatedLists={shownRelatedLists}
-                onAddRelatedList={() => setOrganizeOpen(true)}
-                context={{
-                  orgSlug,
-                  record,
-                  module: moduleApiName,
-                  recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
-                }}
-              />
+              <PlacedButtonsProvider value={customButtons}>
+                <RelatedCardsContainer
+                  relatedLists={shownRelatedLists}
+                  onAddRelatedList={() => setOrganizeOpen(true)}
+                  context={{
+                    orgSlug,
+                    record,
+                    module: moduleApiName,
+                    recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
+                  }}
+                />
+              </PlacedButtonsProvider>
             ) : null}
           </InlineEditProvider>
         </RecordCallProvider>
@@ -893,7 +902,14 @@ export function RecordDetailScreen({
                   ...command,
                   label,
                 };
-              })}
+              })
+              .concat(
+                detailButtons.shown.map((button) => ({
+                  id: button.id,
+                  label: button.name,
+                  onPress: () => customButtons.press(button, { recordIds: [recordId] }),
+                })),
+              )}
             menuGroups={[...moreMenuGroups, ...(followGroup ? [followGroup] : [])]
               .map((group) => ({
                 ...group,
@@ -907,7 +923,19 @@ export function RecordDetailScreen({
                   label: recordLabel(item.label),
                   ...(item.id === "send-email" ? { onAction: () => setComposeOpen(true) } : {}),
                 })),
-              }))}
+              }))
+              .concat(
+                detailButtons.rest.length
+                  ? {
+                      id: "custom-buttons",
+                      items: detailButtons.rest.map((button) => ({
+                        id: button.id,
+                        label: button.name,
+                        onAction: () => customButtons.press(button, { recordIds: [recordId] }),
+                      })),
+                    }
+                  : [],
+              )}
             moreLabel={t("records.actions.moreOptions")}
             previousLabel={t("records.detail.previousRecord")}
             nextLabel={t("records.detail.nextRecord")}

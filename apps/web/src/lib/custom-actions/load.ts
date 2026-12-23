@@ -3,9 +3,10 @@ import { actionProfiles } from "@crm/core/custom-actions";
 import { notFound } from "next/navigation";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
-import type { ActionSettingsData } from "@/modules/custom-actions/port";
+import type { ActionSettingsData, ButtonSettingsData } from "@/modules/custom-actions/port";
 import { isAllowedSettingsModule } from "@/modules/settings-modules/fields-model";
-import { addressFieldsOf } from "@/server/custom-actions/service";
+import { defaultLayoutRow } from "@/modules/settings-modules/layouts-model";
+import { addressFieldsOf, layoutsOf } from "@/server/custom-actions/service";
 
 /** The gate of the settings of one module: the same as for its fields. */
 export async function requireModuleSettings(orgSlug: string, segment: string) {
@@ -35,4 +36,18 @@ export async function loadActionSettings(
     profiles,
     names: Object.fromEntries(names),
   };
+}
+
+export async function loadButtonSettings(
+  ctx: OrgContext,
+  module: string,
+): Promise<ButtonSettingsData> {
+  const [data, layouts] = await Promise.all([
+    loadActionSettings(ctx, module),
+    layoutsOf(ctx.orgId, module),
+  ]);
+  // Named as on the Layouts page.
+  const label = (layout: (typeof layouts)[number]) =>
+    layout.isDefault ? defaultLayoutRow().name : layout.label;
+  return { ...data, layouts: layouts.map((layout) => ({ id: layout.id, label: label(layout) })) };
 }

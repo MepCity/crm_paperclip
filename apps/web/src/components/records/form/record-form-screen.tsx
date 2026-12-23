@@ -38,6 +38,7 @@ import {
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
+import { ButtonRow, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
 import {
   cloneLineItems,
   headerFromValues,
@@ -251,6 +252,7 @@ function LoadedRecordForm({
   const orgSlug = useOptionalOrgSlug();
   const editedId = intent === "edit" ? sourceRecord?.id : undefined;
   const blueprint = useRecordBlueprint(orgSlug, config.module, editedId);
+  const customButtons = useCustomButtons(orgSlug, config.module);
   const rules = useMemo(() => {
     const resolved = resolveFormRules(config.rules, { mode, metadata, record: sourceRecord });
     return blueprint
@@ -1135,6 +1137,22 @@ function LoadedRecordForm({
         title={title}
         formAriaLabel={title}
         titleAccessory={config.inventoryChrome ? <RecordFormEditPageLayoutLink /> : undefined}
+        extraActions={
+          <ButtonRow
+            buttons={customButtons.at(intent === "edit" ? "edit" : "create")}
+            size="formAction"
+            isDisabled={saving}
+            onPress={(button) =>
+              customButtons.press(button, {
+                recordId: editedId ?? null,
+                form: formPayload(
+                  fields.filter((field) => !isHidden(field.apiName)),
+                  values,
+                ),
+              })
+            }
+          />
+        }
         actionLabels={{
           cancel: t("common.actions.cancel"),
           saveAndNew: rules.followUp

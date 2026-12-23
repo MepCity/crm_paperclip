@@ -51,5 +51,63 @@
     "limit": "Bir modülde en çok {max} bağlantı olabilir.",
     "deleteMessage": "Bağlantı kayıt sayfalarından kalkar. Bu işlem geri alınamaz.",
     "add": "Bağlantı Ekle"
+  },
+  "buttons": {
+    "title": "Düğmeler",
+    "intro": "Düğmeler, seçtiğiniz yerlerden bir kaydın değerleriyle bir adres açar: kayıt oluştururken, düzenlerken ya da görüntülerken, listede, seçili kayıtlarda ya da ilgili listenin üstünde.",
+    "create": "Yeni Düğme Oluştur",
+    "createTitle": "Özel Düğme Oluştur",
+    "editTitle": "Özel Düğmeyi Düzenle",
+    "limit": "Bir modülde en çok {max} düğme olabilir.",
+    "name": "Düğme Adı",
+    "addDescription": "Açıklama Ekle",
+    "action": "Eylem",
+    "defineAction": "Eylemi Tanımla",
+    "actions": {
+      "function": "İşlev",
+      "widget": "Bir Pencere Öğesi Aç",
+      "url": "Bir URL'yi Çağır",
+      "webTab": "Bir Web Sekmesi Aç",
+      "clientScript": "İstemci Komut Dosyası",
+      "kiosk": "Bilgi Ekranı (Kiosk)",
+      "prompt": "Yürütme İstemi"
+    },
+    "actionsNote": "Bu CRM'de yalnızca “Bir URL'yi Çağır” çalışır. İşlev, pencere öğesi, web sekmesi, istemci komut dosyası, kiosk ve yürütme istemi bulunmadığından bu eylemler seçilemez.",
+    "page": "Sayfa Seç",
+    "position": "Pozisyon Seç",
+    "pages": {
+      "record": "Kayıtta",
+      "list": "Listede",
+      "related": "İlgili Listede",
+      "wizard": "Sihirbazlarda"
+    },
+    "wizardNote": "Bu CRM'de sihirbaz bulunmadığından düğmeler sihirbazlara yerleştirilemez.",
+    "places": {
+      "create": "Oluştur/Kopyala",
+      "edit": "Düzenle",
+      "details": "Ayrıntılar",
+      "list": "Kullanım Menüsü",
+      "row": "Her Kayıt",
+      "mass": "Toplu Eylem Menüsü",
+      "related": "İlgili Liste"
+    },
+    "placeNotes": {
+      "create": "Adres, kayıt henüz kaydedilmemiş olsa da forma yazılan değerleri alır.",
+      "edit": "Adres, henüz kaydedilmemiş olsalar da formdaki değerleri alır.",
+      "details": "İlk düğmeler Düzenle'nin yanında, diğerleri yanındaki menüde durur.",
+      "list": "Bu düğme hiçbir kayda ait değildir, bu yüzden adresinde alan bulunamaz.",
+      "row": "Düğme, tablodaki her satırın menüsünde durur. Listenin diğer görünümlerinde gösterilmez.",
+      "mass": "Düğme en çok {max} seçili kayıt alır. Değerleri adreste virgülle ayrılır.",
+      "related": "Adres, ilgili listedeki kayıtların değil, sayfadaki kaydın değerlerini alır."
+    },
+    "relatedList": "İlgili Liste",
+    "layouts": "Düğme Eylem Düzeni",
+    "place": "Yer",
+    "accessibility": "Düğme Erişilebilirliği",
+    "selectProfiles": "Profil(ler)i Seçin",
+    "urlSection": "URL'nizi Kurun",
+    "deleteMessage": "Düğme tüm sayfalardan kalkar. Bu işlem geri alınamaz.",
+    "more": "Diğer düğmeler",
+    "tooMany": "En çok {max} seçili kayıt"
   }
 }

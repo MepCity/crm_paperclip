@@ -1,7 +1,7 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
-import type { CustomLinkInput } from "@crm/core/custom-actions";
+import type { CustomButtonInput, CustomLinkInput } from "@crm/core/custom-actions";
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import type { RoutePermission } from "@/lib/access/route-permission";
@@ -9,9 +9,9 @@ import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { orgBasePath } from "@/lib/crm-paths";
 import { requireOrgContext } from "@/lib/session";
-import type { ActionResult } from "@/modules/custom-actions/port";
+import type { ActionResult, StoredAction } from "@/modules/custom-actions/port";
 import { noteSettings } from "@/server/audit-log/record";
-import { customLinks } from "@/server/custom-actions/service";
+import { customButtons, customLinks } from "@/server/custom-actions/service";
 
 const CUSTOMIZE: RoutePermission = { admin: "moduleCustomization" };
 
@@ -35,7 +35,7 @@ async function act(
 export async function saveCustomLink(
   orgSlug: string,
   module: string,
-  stored: { id: string; revision: number } | null,
+  stored: StoredAction,
   input: CustomLinkInput,
 ) {
   return act(
@@ -63,6 +63,47 @@ export async function deleteCustomLink(orgSlug: string, module: string, id: stri
       const targetName = await customLinks().remove(ctx, module, id);
       await noteSettings(ctx, {
         area: "custom_links",
+        action: "deleted",
+        module,
+        targetId: id,
+        targetName,
+      });
+    },
+  );
+}
+
+/** `stored` names the button that is changed; without it a new one is made. */
+export async function saveCustomButton(
+  orgSlug: string,
+  module: string,
+  stored: StoredAction,
+  input: CustomButtonInput,
+) {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, CUSTOMIZE),
+    async (ctx) => {
+      const targetId = stored?.id ?? (await customButtons().create(ctx, module, input));
+      if (stored) await customButtons().update(ctx, module, stored.id, stored.revision, input);
+      await noteSettings(ctx, {
+        area: "custom_buttons",
+        action: stored ? "updated" : "created",
+        module,
+        targetId,
+        targetName: input.name.trim(),
+      });
+    },
+  );
+}
+
+export async function deleteCustomButton(orgSlug: string, module: string, id: string) {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, CUSTOMIZE),
+    async (ctx) => {
+      const targetName = await customButtons().remove(ctx, module, id);
+      await noteSettings(ctx, {
+        area: "custom_buttons",
         action: "deleted",
         module,
         targetId: id,

@@ -1,5 +1,9 @@
 import { type OrgContext, userNameMap } from "@crm/core";
-import { type ActionSource, createCustomLinkService } from "@crm/core/custom-actions";
+import {
+  type ButtonSource,
+  createCustomButtonService,
+  createCustomLinkService,
+} from "@crm/core/custom-actions";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { loadOrganizationFormat } from "@/lib/format-settings";
@@ -33,8 +37,13 @@ function plainText(
   return valueText(field, value, names, format) ?? "";
 }
 
+export async function layoutsOf(orgId: string, module: string) {
+  return (await fixtureCustomizationPort().readEffective(orgId, module)).layouts;
+}
+
 /** Reads through the reader's own record service, which leaves hidden records and fields out. */
-const source: ActionSource = {
+const source: ButtonSource = {
+  layouts: async (ctx, module) => new Set((await layoutsOf(ctx.orgId, module)).map(({ id }) => id)),
   fields: async (ctx, module) =>
     new Set([
       RECORD_ID,
@@ -78,3 +87,6 @@ const source: ActionSource = {
 
 let links: ReturnType<typeof createCustomLinkService> | undefined;
 export const customLinks = () => (links ??= createCustomLinkService(source));
+
+let buttons: ReturnType<typeof createCustomButtonService> | undefined;
+export const customButtons = () => (buttons ??= createCustomButtonService(source));

@@ -1,4 +1,4 @@
-import type { OfferedLink } from "@crm/core/custom-actions";
+import type { ButtonPress, OfferedButton, OfferedLink } from "@crm/core/custom-actions";
 import { apiFetch } from "@/lib/api/client/fetch";
 
 const ofModule = (module: string) => `module=${encodeURIComponent(module)}`;
@@ -22,4 +22,26 @@ export const fetchLinkAddress = async (
       `/crm/v2.2/settings/custom_links/${encodeURIComponent(id)}/open?${ofModule(module)}`,
       { method: "POST", read: true, body: { record_id: recordId } },
     )) as { address: string }
+  ).address;
+
+const BUTTONS = "/crm/v2.2/settings/custom_buttons";
+
+export const fetchButtons = async (orgSlug: string, module: string) =>
+  ((await apiFetch(orgSlug, `${BUTTONS}?${ofModule(module)}`)) as { data: OfferedButton[] }).data;
+
+export const fetchButtonAddress = async (
+  orgSlug: string,
+  module: string,
+  id: string,
+  press: ButtonPress,
+) =>
+  (
+    (await apiFetch(orgSlug, `${BUTTONS}/${encodeURIComponent(id)}/open?${ofModule(module)}`, {
+      method: "POST",
+      read: true,
+      body:
+        "form" in press
+          ? { record_id: press.recordId, form: press.form }
+          : { record_ids: press.recordIds },
+    })) as { address: string }
   ).address;
