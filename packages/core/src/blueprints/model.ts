@@ -162,8 +162,10 @@ export const stateOf = (value: unknown): string =>
   typeof value === "string" && value !== "-None-" ? value : "";
 
 /** Whether a transition starts from this state. "All states" leaves out the one it leads to. */
-export const startsFrom = (transition: BlueprintTransition, state: string): boolean =>
-  transition.fromAll ? transition.to !== state : transition.from.includes(state);
+export const startsFrom = (
+  transition: Pick<BlueprintTransition, "fromAll" | "from" | "to">,
+  state: string,
+): boolean => (transition.fromAll ? transition.to !== state : transition.from.includes(state));
 
 export const transitionsFrom = (
   definition: BlueprintDefinition,

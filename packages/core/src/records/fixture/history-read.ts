@@ -89,7 +89,9 @@ export function fixtureHistoryReader(
           (!Array.isArray(query.modules) || query.modules.some((m) => !knownModule(m)))) ||
         (query.sources !== undefined &&
           (!Array.isArray(query.sources) ||
-            query.sources.some((s) => !["manual", "api", "import", "automation", "blueprint"].includes(s)))) ||
+            query.sources.some(
+              (s) => !["manual", "api", "import", "automation", "blueprint"].includes(s),
+            ))) ||
         (query.actorId != null && (typeof query.actorId !== "string" || !query.actorId)) ||
         (query.from != null && query.to != null && Date.parse(query.from) >= Date.parse(query.to))
       )

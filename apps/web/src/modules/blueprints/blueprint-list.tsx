@@ -265,7 +265,7 @@ export function BlueprintList({
                             )
                           }
                         >
-                          {t("automation.clone")}
+                          {t("blueprints.copy")}
                         </Button>
                         <Button
                           variant="ghost"

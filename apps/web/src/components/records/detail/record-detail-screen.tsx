@@ -640,10 +640,13 @@ export function RecordDetailScreen({
         timeLabel={t("records.reminder.time")}
         sourcesLabel={t("recordUi.timeline.sources")}
         sourcesAllLabel={t("recordUi.timeline.allSources")}
-        sourceOptions={rules.timeline.sources.map((option) => ({
-          ...option,
-          label: optionLabel(option.label),
-        }))}
+        sourceOptions={[
+          ...rules.timeline.sources.map((option) => ({
+            ...option,
+            label: optionLabel(option.label),
+          })),
+          { id: "blueprint", label: t("blueprints.blueprint") },
+        ]}
         applyLabel={t("records.filter.apply")}
         onApply={() => {}}
         upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
