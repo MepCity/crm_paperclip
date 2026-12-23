@@ -21,7 +21,7 @@ The reference CRM offers a scripting language of its own, JavaScript, Java and P
 | --- | --- | --- | --- |
 | What | QuickJS compiled to WebAssembly | Parser and interpreter in this repository | `node:vm`, or a V8 isolate as a native add-on |
 | Reach of the code | Nothing but the functions we put in. Engine memory is one WebAssembly buffer; a bug in the engine stays inside that buffer | Nothing but what we interpret | `vm` is documented as no security boundary: one object of ours is a way out through its constructor. An isolate is a boundary, but shares the process and needs a native build |
-| Endless loop, memory, recursion | Built-in limits, checked by tests | Easy in the interpreter; built-ins such as patterns need their own care | `vm`: time only. Isolate: both |
+| Endless loop, memory, recursion | Limits for time and depth inside, for memory outside, checked by tests | Easy in the interpreter; built-ins such as patterns need their own care | `vm`: time only. Isolate: both |
 | Use for an administrator | The language most people and examples know; the reference offers it too | A language only we know, without editor help, books or examples | As A |
 | Our work | A bridge of a few hundred lines | Parser, runtime, messages, manual, and every gap found later | As A plus a build per platform |
 | Dependencies | Two MIT packages, about 1 MB, no install script | None | None, or a native add-on tied to the Node version |
@@ -44,8 +44,9 @@ nothing can be left behind for somebody else.
    `context`. There is no `require`, `import`, `process`, `fetch` or timer. Everything that crosses
    the border is a JSON text, so neither side ever holds an object, function, error or promise of
    the other. A constructor or prototype found by the code belongs to its own engine.
-2. **The engine.** WebAssembly memory with a fixed maximum. Nothing the module imports opens a file
-   or a connection.
+2. **The engine.** WebAssembly memory with a fixed maximum, set for the process: the limit built into
+   the package does not hold in this version (a test with 1 MB got 1.6 GB). Nothing the module
+   imports opens a file or a connection.
 3. **The process.** `node --permission` with read access to the engine's own files only, and an empty
    environment except the time zone. It holds no secret, no database address and no session.
 4. **The application.** It treats the process as hostile: every request is parsed and counted again,
@@ -77,8 +78,7 @@ A stopped run keeps what it had changed before, like every failed run. The log s
 `crm.get`, `crm.search`, `crm.create` and `crm.update` go through the same record service as the
 screens, with the access snapshot of **one named person**. Field permissions, sharing, validation,
 layout rules, approval and record locks and blueprints hold because nothing goes around them. There
-is no delete: a loop with a mistake would empty a module, and the reference's own examples for
-these uses do not need it.
+is no delete: a loop with a mistake would empty a module.
 
 | Started by | Acts as |
 | --- | --- |
@@ -129,7 +129,7 @@ log says it was handed over and turns to failed if the function fails.
 - Times are wall-clock times of the **organization's** zone, whoever saved them. Changing the zone
   moves the times still to come.
 - **Clock changes.** Daily and longer rhythms keep the time of day. A time that a clock change skips
-  runs at the moment the clock jumps to; one that happens twice runs the first time. "Every n hours"
+  moves on by the length of the gap (02:30 becomes 03:30); one that happens twice runs the first time. "Every n hours"
   counts real hours.
 - **Month ends.** Monthly on the 29th to 31st runs on the last day of shorter months and returns to
   the chosen day after that. Yearly on 29 February runs on the 28th in other years.

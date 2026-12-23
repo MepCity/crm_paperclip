@@ -87,6 +87,11 @@
     "./mail/repository": "./src/mail/repository.ts",
     "./mail/types": "./src/mail/types.ts",
     "./jobs": "./src/jobs/index.ts",
+    "./functions": "./src/functions/index.ts",
+    "./functions/limits": "./src/functions/limits.ts",
+    "./functions/model": "./src/functions/model.ts",
+    "./functions/recurrence": "./src/functions/recurrence.ts",
+    "./functions/runner": "./src/functions/runner.mjs",
     "./report-schedules": "./src/report-schedules.ts",
     "./activity-automation": "./src/activity-automation/index.ts",
     "./activity-automation/values": "./src/activity-automation/values.ts",
@@ -116,8 +121,10 @@
   },
   "dependencies": {
     "@crm/db": "workspace:*",
-    "drizzle-orm": "^0.45.3",
+    "@jitl/quickjs-ng-wasmfile-release-sync": "0.32.0",
     "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.3",
+    "quickjs-emscripten-core": "0.32.0",
     "zod": "^4.6.7"
   }
 }
