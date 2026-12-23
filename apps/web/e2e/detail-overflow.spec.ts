@@ -23,7 +23,7 @@ test("record pages fit 1024, 1280 and 1440 px in both languages", async ({ page 
     for (const href of hrefs) {
       await page.goto(href);
       const scroller = page.locator("[data-record-scroller]");
-      await expect(scroller.locator("[data-detail-columns]").first()).toBeVisible();
+      await expect(scroller.locator("[data-detail-sections]")).toBeVisible();
       for (const width of [1440, 1280, 1024]) {
         await page.setViewportSize({ width, height: 900 });
         for (const part of ["[data-record-scroller]", "[data-record-frame]"])
