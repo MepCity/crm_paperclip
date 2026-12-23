@@ -663,7 +663,7 @@ export interface RecordService {
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
   /** The segment of the record, for a reader who may see its fields. */
   recordSegment?(module: ModuleApiName, id: RecordId): Promise<RecordSegment | null>;
-  /** The territories of records while the organization uses them (ADR 0038). */
+  /** The territories of records while the organization uses them (ADR 0040). */
   readonly territories?: RecordTerritoryService;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
   assignmentPermit?(
