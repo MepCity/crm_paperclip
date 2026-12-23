@@ -242,6 +242,7 @@ describe("settingsNav", () => {
       "currencies",
       "taxes",
       "calendar-booking",
+      "compliance-settings",
       "email",
       "webforms",
       "portals",

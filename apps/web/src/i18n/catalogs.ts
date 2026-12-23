@@ -8,6 +8,7 @@ import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
+import complianceEn from "../../messages/en/compliance.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
 import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
@@ -42,6 +43,7 @@ import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
+import complianceTr from "../../messages/tr/compliance.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
 import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
@@ -76,6 +78,7 @@ export const english = {
   settings: settingsEn,
   functions: functionsEn,
   developer: developerEn,
+  compliance: complianceEn,
   metadata: metadataEn,
   records: recordsEn,
   modules: modulesEn,
@@ -112,6 +115,7 @@ export const turkish = {
   settings: settingsTr,
   functions: functionsTr,
   developer: developerTr,
+  compliance: complianceTr,
   metadata: metadataTr,
   records: recordsTr,
   modules: modulesTr,

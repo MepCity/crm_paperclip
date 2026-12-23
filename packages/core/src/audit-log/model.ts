@@ -46,6 +46,8 @@ export const AUDIT_AREAS = [
   "data_backup",
   "sample_data",
   "admin_tools",
+  "compliance",
+  "motivator",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 

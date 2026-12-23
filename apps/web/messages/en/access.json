@@ -439,7 +439,9 @@
       "schedules": "Schedules",
       "variables": "Variables",
       "queries": "Queries",
-      "connections": "Connections"
+      "connections": "Connections",
+      "compliance": "Compliance Settings",
+      "motivator": "Motivator"
     }
   },
   "loginHistory": {

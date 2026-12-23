@@ -1,0 +1,300 @@
+{
+  "title": "Compliance Settings",
+  "intro": "Tools that help you follow rules on the protection of personal data, such as the GDPR and the Turkish KVKK. Once enabled, records of people show a Data Privacy section.",
+  "notAdvice": "These tools alone do not make you compliant. Decide with your legal adviser which data you may process and why.",
+  "enable": "Enable Compliance",
+  "saved": "The settings were saved.",
+  "undo": "Discard Changes",
+  "cards": {
+    "collection": {
+      "title": "Data Collection",
+      "text": "Mark personal and sensitive fields, see where a person came from, and ask for consent."
+    },
+    "processing": {
+      "title": "Data Processing",
+      "text": "Keep the lawful basis for each person, and limit marked fields from leaving through files, the API and functions."
+    },
+    "request": {
+      "title": "Data Request",
+      "text": "Take and answer requests of people to see, correct, receive, stop or delete their data."
+    }
+  },
+  "tabs": {
+    "overview": "Overview",
+    "fields": "Personal Fields",
+    "form": "Consent Form",
+    "preferences": "Preferences"
+  },
+  "off": {
+    "heading": "Turning compliance off",
+    "help": "Turning it off removes the limits, the locks and the Data Privacy section on records. Bases, consents, requests and history are kept and return when you turn it on again.",
+    "button": "Turn Off Compliance",
+    "title": "Turn compliance off?",
+    "text": "Records locked for processing can be changed again and marked fields can be exported again. Links for consent and requests stop working.",
+    "confirm": "Turn Off"
+  },
+  "problems": {
+    "required": "This cannot be empty.",
+    "limit": "At most 30 fields of a module can be marked.",
+    "module": "This module cannot be used.",
+    "number": "The time to answer must be 1 to 365 days, the validity 1 to 120 months."
+  },
+  "fields": {
+    "modules": "Modules",
+    "modulesHelp": "Compliance applies only to the modules you choose.",
+    "title": "Marking fields",
+    "help": "Sensitive fields hold what needs stricter protection, such as health, belief or identity numbers. A mark hides nothing from people who can open the record; it decides what the limits above cover.",
+    "module": "Module",
+    "count": "{count} of {max} fields marked",
+    "field": "Field",
+    "kind": "Kind",
+    "kindOf": "Kind of {field}",
+    "empty": "This module has no field that can be marked.",
+    "kinds": {
+      "none": "Not personal",
+      "normal": "Personal",
+      "sensitive": "Sensitive"
+    }
+  },
+  "limits": {
+    "title": "Limits on the way out",
+    "help": "The fields you choose cannot be read or written this way. The limit counts for administrators too.",
+    "channels": {
+      "export": "Export to files",
+      "api": "API calls",
+      "functions": "Functions"
+    },
+    "none": "No limit",
+    "sensitive": "Keep sensitive fields",
+    "all": "Keep all personal fields",
+    "apiNote": "Export covers files of records, reports and dashboards. The data backup stays complete, and only administrators can download it. The API limit is meant for integrations: a signed-in person can still copy by hand what the screen shows."
+  },
+  "form": {
+    "help": "The texts a person sees after opening a consent link. The page names your organization and never the person or their details.",
+    "noMail": "Consent emails cannot be sent yet, because no email provider is connected. You can create a link on the record and pass it on yourself.",
+    "language": "Form language",
+    "languages": {
+      "tr": "Turkish",
+      "en": "English"
+    },
+    "purpose": "Why the data is processed",
+    "statement": "Sentence of consent",
+    "privacy": "Privacy note",
+    "extra": "More information",
+    "channels": "Ways of contact to ask about"
+  },
+  "channels": {
+    "email": "Email",
+    "phone": "Phone",
+    "survey": "Survey"
+  },
+  "preferences": {
+    "times": "Times",
+    "waitingDays": "Time to answer (days)",
+    "validMonths": "Validity of a consent (months)",
+    "noEnd": "No end",
+    "timesHelp": "A consent not answered in time becomes “No answer”, one whose validity has ended becomes “Expired”. A change applies to consents asked for and given from now on.",
+    "without": "While there is no consent",
+    "withoutHelp": "Applies to records whose basis is consent but that have no valid consent.",
+    "process": "Go on using the record",
+    "restrict": "Use the record with limits",
+    "stop": "Lock the record for processing",
+    "restricted": {
+      "edit": "No editing or deleting",
+      "email": "No email"
+    }
+  },
+  "bases": {
+    "not_applicable": "Not set",
+    "consent": "Consent",
+    "contract": "Contract",
+    "legal_obligation": "Legal obligation",
+    "vital_interests": "Vital interests",
+    "public_tasks": "Public task",
+    "legitimate_interests": "Legitimate interests"
+  },
+  "basisHelp": {
+    "not_applicable": "No basis has been chosen yet.",
+    "consent": "The person agrees to the processing.",
+    "contract": "Needed for a contract with the person, or to prepare one.",
+    "legal_obligation": "Needed to do what a law demands.",
+    "vital_interests": "Needed to protect somebody’s life or health.",
+    "public_tasks": "Needed for a task in the public interest.",
+    "legitimate_interests": "A justified interest of your organization needs it, without harm to the person’s rights."
+  },
+  "basis": {
+    "title": "Data Processing Basis",
+    "count": "The basis of {count} records will change.",
+    "note": "Note",
+    "mass": "Update Data Processing Basis",
+    "done": "The basis was updated."
+  },
+  "states": {
+    "pending": "Not asked",
+    "waiting": "Waiting for an answer",
+    "obtained": "Obtained",
+    "refused": "Refused",
+    "not_responded": "No answer",
+    "expired": "Expired"
+  },
+  "methods": {
+    "link": "by link",
+    "email": "Email",
+    "call": "Phone call",
+    "paper": "Signed paper"
+  },
+  "consent": {
+    "title": "Record Consent",
+    "help": "Write down an answer the person gave you in another way.",
+    "answer": "Answer",
+    "method": "How it was given",
+    "date": "Date",
+    "channels": "Ways of contact the person allows",
+    "note": "Note"
+  },
+  "link": {
+    "consentTitle": "Consent Link",
+    "requestTitle": "Request Link",
+    "noMail": "The link is not sent by itself, because no email provider is connected. Copy it and pass it on yourself.",
+    "replaces": "A new link replaces an earlier one for this record.",
+    "language": "Language of the page",
+    "types": "Requests the person can choose",
+    "create": "Create Link",
+    "address": "Address",
+    "once": "This address is shown only now, can be answered once and works until {date}.",
+    "copy": "Copy",
+    "copied": "Copied."
+  },
+  "types": {
+    "access": "See the data",
+    "rectify": "Correct the data",
+    "export": "Receive the data",
+    "stop": "Stop processing",
+    "delete": "Delete the data"
+  },
+  "requests": {
+    "title": "Requests of the person",
+    "none": "No requests.",
+    "open": "Open",
+    "closed": "Done",
+    "add": "Add Request",
+    "addHelp": "Write down a request the person made by phone, by email or in person.",
+    "link": "Create Request Link",
+    "type": "Request",
+    "note": "Note",
+    "edit": "Edit Record",
+    "download": "Download File",
+    "finish": "Mark as Done",
+    "remove": "Remove"
+  },
+  "sources": {
+    "manual": "Added by hand",
+    "api": "API call",
+    "import": "Import",
+    "webform": "Web form",
+    "cadence": "Cadence step",
+    "journey": "Journey step",
+    "recurrence": "Recurring activity",
+    "portal": "Customer portal",
+    "automation": "Automation",
+    "blueprint": "Blueprint",
+    "function": "Function"
+  },
+  "record": {
+    "title": "Data Privacy",
+    "source": "Data source",
+    "unknown": "Unknown",
+    "person": "The person",
+    "fields": "Personal fields",
+    "fieldCounts": "{sensitive} sensitive, {normal} personal",
+    "basis": "Processing basis",
+    "changeBasis": "Change",
+    "consent": "Consent",
+    "answerUntil": "Answer until: {date}",
+    "validUntil": "Valid until: {date}",
+    "allowed": "Allowed contact: {channels}",
+    "shared": "Counts for every record with the same email address.",
+    "notShared": "The record has no email address, so it counts for this record only.",
+    "askConsent": "Create Consent Link",
+    "writeConsent": "Record Consent",
+    "history": "History",
+    "noHistory": "Nothing has happened yet.",
+    "stop": "Lock for Processing",
+    "resume": "Unlock",
+    "erase": "Erase Person",
+    "stopTitle": "Lock the record for processing?",
+    "stopText": "The record stays readable, but nobody can change or delete it, rules and functions included, and no email can be sent to the person.",
+    "resumeTitle": "Unlock the record?",
+    "resumeText": "The record can be changed again and email can be sent to the person.",
+    "stoppedTitle": "This record is locked for processing",
+    "stoppedText": "It cannot be changed or deleted, and no email can be sent to the person.",
+    "restrictedTitle": "There is no valid consent",
+    "restrictedBoth": "Until consent is given the record cannot be changed or deleted, and no email can be sent to the person.",
+    "restrictedEdit": "Until consent is given the record cannot be changed or deleted.",
+    "restrictedEmail": "Until consent is given no email can be sent to the person."
+  },
+  "events": {
+    "basis": "Basis changed: {from} → {to}",
+    "consent_asked": "Consent link created",
+    "consent_given": "Consent given",
+    "consent_refused": "Consent refused",
+    "request_link": "Request link created: {types}",
+    "request_added": "Request received: {types}",
+    "request_closed": "Request done: {types}",
+    "request_removed": "Request removed: {types}",
+    "stopped": "Record locked for processing",
+    "resumed": "Record unlocked",
+    "downloaded": "Data file downloaded: {types}"
+  },
+  "handover": {
+    "file": "Personal data",
+    "number": "Record no.",
+    "module": "Module",
+    "field": "Field",
+    "value": "Value"
+  },
+  "erase": {
+    "title": "Erase Person for Good",
+    "text": "These records with the same email address will be erased, together with their notes, attachments, timelines and copies in the recycle bin. This cannot be undone.",
+    "inBin": "in the recycle bin",
+    "stays": "What stays",
+    "stay": {
+      "linked": "{count} activities, and deals and documents linked to the person, stay without the link: they are business records of your organization.",
+      "text": "Names typed by hand into other records, messages or documents stay. The records found are listed to you once when the erasure is done.",
+      "receipt": "Who erased how many records and when stays, without the name or address of the person. You may have to show that it was done.",
+      "backup": "Data backups of the last 7 days disappear when their own time is up.",
+      "outside": "Files downloaded and emails sent earlier are outside this application.",
+      "hash": "A one-way fingerprint of the email address stays. It is used only to keep the address from being imported again."
+    },
+    "block": "Keep this email address from being imported again",
+    "blockHelp": "Rows of a file with this address are skipped. A record can still be added by hand or by a form.",
+    "sure": "I know that this cannot be undone",
+    "confirm": "Erase for Good",
+    "doneTitle": "The person was erased",
+    "done": "Erased records: {records}, notes: {notes}, attachments: {attachments}. Records without the link now: {unlinked}.",
+    "filesLeft": "{count} files could not be deleted now and are still on the server. Tell your system administrator.",
+    "mentions": "The own text of these records names the person or their address. This list is not kept; correct them now if you need to."
+  },
+  "overview": {
+    "requests": "Open requests",
+    "noRequests": "No open requests.",
+    "person": "Person",
+    "received": "Received",
+    "byLink": "By link",
+    "byHand": "Added by hand",
+    "actions": "Actions",
+    "bases": "Processing bases",
+    "stopped": "Locked for processing",
+    "consents": "State of consent",
+    "erasures": "Erased people",
+    "erasuresHelp": "The record of an erasure does not say who the person was.",
+    "noErasures": "Nobody has been erased yet.",
+    "erasedAt": "Time",
+    "erasedBy": "Erased by",
+    "records": "Records",
+    "blocked": "Import blocked",
+    "yes": "Yes",
+    "no": "No",
+    "firstOf": "Showing the first {shown} of {total} records."
+  }
+}

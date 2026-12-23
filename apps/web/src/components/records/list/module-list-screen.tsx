@@ -53,6 +53,8 @@ import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
 import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
+import { MassBasisDialog } from "@/modules/compliance/mass-basis";
+import { usePrivacyModule } from "@/modules/compliance/use-privacy";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -421,6 +423,8 @@ function ModuleListScreenLoaded({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
   const [campaignsOpen, setCampaignsOpen] = useState(false);
+  const [basisOpen, setBasisOpen] = useState(false);
+  const privacyModule = usePrivacyModule(orgSlug, config.module);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
@@ -1206,6 +1210,12 @@ function ModuleListScreenLoaded({
         label: t("common.actions.delete"),
         onAction: openDeleteDialog,
       },
+    privacyModule &&
+      (flags?.edit ?? true) && {
+        id: "processing-basis",
+        label: t("compliance.basis.mass"),
+        onAction: () => setBasisOpen(true),
+      },
     transferModule &&
       allow.export && {
         id: "export-selected",
@@ -1367,6 +1377,19 @@ function ModuleListScreenLoaded({
           onDone={() => {
             setMassConvertOpen(false);
             clearSelection();
+          }}
+        />
+      ) : null}
+      {basisOpen ? (
+        <MassBasisDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          ids={pageSelectedIds}
+          onClose={() => setBasisOpen(false)}
+          onSaved={() => {
+            setBasisOpen(false);
+            clearSelection();
+            toast({ variant: "success", title: t("compliance.basis.done") });
           }}
         />
       ) : null}

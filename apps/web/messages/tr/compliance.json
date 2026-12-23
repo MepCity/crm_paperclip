@@ -1,0 +1,300 @@
+{
+  "title": "Uyumluluk Ayarları",
+  "intro": "KVKK ve GDPR gibi kişisel verilerin korunması kurallarına uymanıza yardımcı olan araçlar. Etkinleştirdiğinizde kişi kayıtlarında bir Veri Gizliliği bölümü görünür.",
+  "notAdvice": "Bu araçlar tek başına uyumluluk sağlamaz. Hangi verileri hangi sebeple işleyebileceğinize hukuk danışmanınızla karar verin.",
+  "enable": "Uyumluluğu Etkinleştir",
+  "saved": "Ayarlar kaydedildi.",
+  "undo": "Değişiklikleri Geri Al",
+  "cards": {
+    "collection": {
+      "title": "Veri Toplama",
+      "text": "Kişisel ve hassas alanları işaretleyin, kişinin nereden geldiğini görün, onay isteyin."
+    },
+    "processing": {
+      "title": "Veri İşleme",
+      "text": "Her kişi için işleme dayanağını tutun; işaretli alanların dosya, API ve işlevlerle dışarı çıkmasını sınırlayın."
+    },
+    "request": {
+      "title": "Veri İsteği",
+      "text": "Kişilerin görme, düzeltme, teslim, durdurma ve silme taleplerini alın ve karşılayın."
+    }
+  },
+  "tabs": {
+    "overview": "Genel Bakış",
+    "fields": "Kişisel Alanlar",
+    "form": "Onay Formu",
+    "preferences": "Tercihler"
+  },
+  "off": {
+    "heading": "Uyumluluğu kapatma",
+    "help": "Kapattığınızda sınırlar, kilitler ve kayıtlardaki Veri Gizliliği bölümü kalkar. Dayanaklar, onaylar, talepler ve geçmiş saklanır; yeniden açtığınızda geri gelir.",
+    "button": "Uyumluluğu Kapat",
+    "title": "Uyumluluk kapatılsın mı?",
+    "text": "İşlemeye kapatılmış kayıtlar yeniden değiştirilebilir, işaretli alanlar yeniden dışa aktarılabilir. Onay ve talep bağlantıları çalışmaz.",
+    "confirm": "Kapat"
+  },
+  "problems": {
+    "required": "Boş bırakılamaz.",
+    "limit": "Bir modülde en çok 30 alan işaretlenebilir.",
+    "module": "Bu modül kullanılamıyor.",
+    "number": "Yanıt süresi 1-365 gün, geçerlilik 1-120 ay olmalı."
+  },
+  "fields": {
+    "modules": "Modüller",
+    "modulesHelp": "Uyumluluk yalnızca seçtiğiniz modüllerde geçerlidir.",
+    "title": "Alanları işaretleme",
+    "help": "Hassas alanlar; sağlık, inanç veya kimlik numarası gibi daha sıkı korunması gereken bilgilerdir. İşaret, kaydı görenler için hiçbir şeyi gizlemez; yukarıdaki sınırları belirler.",
+    "module": "Modül",
+    "count": "{count}/{max} alan işaretli",
+    "field": "Alan",
+    "kind": "Tür",
+    "kindOf": "{field} alanının türü",
+    "empty": "Bu modülde işaretlenebilecek alan yok.",
+    "kinds": {
+      "none": "Kişisel değil",
+      "normal": "Kişisel",
+      "sensitive": "Hassas"
+    }
+  },
+  "limits": {
+    "title": "Dışarı çıkış sınırları",
+    "help": "Seçtiğiniz alanlar bu yollarla okunamaz ve yazılamaz. Sınır yöneticiler için de geçerlidir.",
+    "channels": {
+      "export": "Dosyaya aktarma",
+      "api": "API çağrıları",
+      "functions": "İşlevler"
+    },
+    "none": "Sınır yok",
+    "sensitive": "Hassas alanları tut",
+    "all": "Tüm kişisel alanları tut",
+    "apiNote": "Dosyaya aktarma; kayıt, rapor ve gösterge paneli dosyalarını kapsar. Veri yedeği eksiksiz kalır ve yalnızca yöneticiler indirebilir. API sınırı entegrasyonlar içindir: oturum açmış bir kişi, ekranda gördüğü alanı elle kopyalayabilir."
+  },
+  "form": {
+    "help": "Onay bağlantısını açan kişinin gördüğü metinler. Sayfada kuruluşunuzun adı yazar; kişinin adı veya bilgileri hiç görünmez.",
+    "noMail": "Onay e-postası henüz gönderilemiyor, çünkü bağlı bir e-posta sağlayıcısı yok. Kayıttan bir bağlantı oluşturup kişiye kendiniz iletebilirsiniz.",
+    "language": "Form dili",
+    "languages": {
+      "tr": "Türkçe",
+      "en": "İngilizce"
+    },
+    "purpose": "Verilerin işlenme amacı",
+    "statement": "Onay cümlesi",
+    "privacy": "Gizlilik notu",
+    "extra": "Ek bilgi",
+    "channels": "Kişiye sorulacak iletişim kanalları"
+  },
+  "channels": {
+    "email": "E-posta",
+    "phone": "Telefon",
+    "survey": "Anket"
+  },
+  "preferences": {
+    "times": "Süreler",
+    "waitingDays": "Yanıt süresi (gün)",
+    "validMonths": "Onayın geçerliliği (ay)",
+    "noEnd": "Süresiz",
+    "timesHelp": "Süresinde yanıtlanmayan onay “Yanıt yok”, geçerliliği biten onay “Süresi doldu” olur. Değişiklik, bundan sonra istenen ve alınan onaylara uygulanır.",
+    "without": "Onay yokken",
+    "withoutHelp": "Dayanağı onay olan ama geçerli onayı bulunmayan kayıtlara uygulanır.",
+    "process": "Kayıt kullanılmaya devam eder",
+    "restrict": "Kayıt sınırlı kullanılır",
+    "stop": "Kayıt işlemeye kapatılır",
+    "restricted": {
+      "edit": "Düzenleme ve silme kapalı",
+      "email": "E-posta gönderme kapalı"
+    }
+  },
+  "bases": {
+    "not_applicable": "Belirlenmedi",
+    "consent": "Açık rıza (onay)",
+    "contract": "Sözleşme",
+    "legal_obligation": "Yasal yükümlülük",
+    "vital_interests": "Hayati menfaat",
+    "public_tasks": "Kamu görevi",
+    "legitimate_interests": "Meşru menfaat"
+  },
+  "basisHelp": {
+    "not_applicable": "Henüz bir dayanak seçilmedi.",
+    "consent": "Kişi verilerinin işlenmesine açıkça onay verir.",
+    "contract": "Kişiyle yapılan veya yapılacak bir sözleşme için gereklidir.",
+    "legal_obligation": "Bir kanunun gereğini yerine getirmek için gereklidir.",
+    "vital_interests": "Bir kişinin hayatını veya sağlığını korumak için gereklidir.",
+    "public_tasks": "Kamu yararına bir görev için gereklidir.",
+    "legitimate_interests": "Kuruluşunuzun haklı bir menfaati, kişinin haklarına zarar vermeden bunu gerektirir."
+  },
+  "basis": {
+    "title": "Veri İşleme Dayanağı",
+    "count": "{count} kaydın dayanağı değişecek.",
+    "note": "Not",
+    "mass": "İşleme Dayanağını Güncelle",
+    "done": "Dayanak güncellendi."
+  },
+  "states": {
+    "pending": "İstenmedi",
+    "waiting": "Yanıt bekleniyor",
+    "obtained": "Alındı",
+    "refused": "Reddedildi",
+    "not_responded": "Yanıt yok",
+    "expired": "Süresi doldu"
+  },
+  "methods": {
+    "link": "bağlantıyla",
+    "email": "E-posta",
+    "call": "Telefon görüşmesi",
+    "paper": "İmzalı belge"
+  },
+  "consent": {
+    "title": "Onayı Kaydet",
+    "help": "Kişinin size başka bir yoldan verdiği yanıtı yazın.",
+    "answer": "Yanıt",
+    "method": "Nasıl verildi",
+    "date": "Tarih",
+    "channels": "Kişinin izin verdiği iletişim kanalları",
+    "note": "Not"
+  },
+  "link": {
+    "consentTitle": "Onay Bağlantısı",
+    "requestTitle": "Talep Bağlantısı",
+    "noMail": "Bağlantı kişiye kendiliğinden gönderilmez, çünkü bağlı bir e-posta sağlayıcısı yok. Kopyalayıp kendiniz iletin.",
+    "replaces": "Yeni bağlantı, bu kayıt için daha önce oluşturulmuş olanı geçersiz kılar.",
+    "language": "Sayfanın dili",
+    "types": "Kişinin seçebileceği talepler",
+    "create": "Bağlantı Oluştur",
+    "address": "Bağlantı adresi",
+    "once": "Bu adres yalnızca şimdi gösterilir, bir kez yanıtlanabilir ve {date} tarihine kadar çalışır.",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı."
+  },
+  "types": {
+    "access": "Verilerini görme",
+    "rectify": "Verilerini düzeltme",
+    "export": "Verilerini teslim alma",
+    "stop": "İşlemeyi durdurma",
+    "delete": "Verilerini silme"
+  },
+  "requests": {
+    "title": "Kişinin talepleri",
+    "none": "Talep yok.",
+    "open": "Açık",
+    "closed": "Tamamlandı",
+    "add": "Talep Ekle",
+    "addHelp": "Kişinin telefonla, e-postayla veya yüz yüze ilettiği talebi yazın.",
+    "link": "Talep Bağlantısı Oluştur",
+    "type": "Talep",
+    "note": "Açıklama",
+    "edit": "Kaydı Düzenle",
+    "download": "Dosyayı İndir",
+    "finish": "Tamamlandı",
+    "remove": "Kaldır"
+  },
+  "sources": {
+    "manual": "Elle eklendi",
+    "api": "API çağrısı",
+    "import": "İçe aktarma",
+    "webform": "Web formu",
+    "cadence": "Cadence adımı",
+    "journey": "Journey adımı",
+    "recurrence": "Yinelenen etkinlik",
+    "portal": "Müşteri portalı",
+    "automation": "Otomasyon",
+    "blueprint": "Blueprint",
+    "function": "İşlev"
+  },
+  "record": {
+    "title": "Veri Gizliliği",
+    "source": "Veri kaynağı",
+    "unknown": "Bilinmiyor",
+    "person": "Kişinin kendisi",
+    "fields": "Kişisel alanlar",
+    "fieldCounts": "{sensitive} hassas, {normal} kişisel",
+    "basis": "İşleme dayanağı",
+    "changeBasis": "Değiştir",
+    "consent": "Onay",
+    "answerUntil": "Yanıt için son tarih: {date}",
+    "validUntil": "Geçerlilik sonu: {date}",
+    "allowed": "İzin verilen kanallar: {channels}",
+    "shared": "Aynı e-posta adresini taşıyan bütün kayıtlar için geçerlidir.",
+    "notShared": "Kayıtta e-posta adresi olmadığı için yalnızca bu kayıt için geçerlidir.",
+    "askConsent": "Onay Bağlantısı Oluştur",
+    "writeConsent": "Onayı Kaydet",
+    "history": "Geçmiş",
+    "noHistory": "Henüz bir şey olmadı.",
+    "stop": "İşlemeye Kapat",
+    "resume": "Kilidi Kaldır",
+    "erase": "Kişiyi Sil",
+    "stopTitle": "Kayıt işlemeye kapatılsın mı?",
+    "stopText": "Kayıt okunabilir kalır ama kimse, kurallar ve işlevler de dahil, onu değiştiremez veya silemez; kişiye e-posta gönderilemez.",
+    "resumeTitle": "Kilit kaldırılsın mı?",
+    "resumeText": "Kayıt yeniden değiştirilebilir ve kişiye e-posta gönderilebilir.",
+    "stoppedTitle": "Bu kayıt işlemeye kapalı",
+    "stoppedText": "Kayıt değiştirilemez, silinemez ve kişiye e-posta gönderilemez.",
+    "restrictedTitle": "Geçerli bir onay yok",
+    "restrictedBoth": "Onay alınana kadar kayıt değiştirilemez, silinemez ve kişiye e-posta gönderilemez.",
+    "restrictedEdit": "Onay alınana kadar kayıt değiştirilemez ve silinemez.",
+    "restrictedEmail": "Onay alınana kadar kişiye e-posta gönderilemez."
+  },
+  "events": {
+    "basis": "Dayanak değişti: {from} → {to}",
+    "consent_asked": "Onay bağlantısı oluşturuldu",
+    "consent_given": "Onay alındı",
+    "consent_refused": "Onay reddedildi",
+    "request_link": "Talep bağlantısı oluşturuldu: {types}",
+    "request_added": "Talep geldi: {types}",
+    "request_closed": "Talep tamamlandı: {types}",
+    "request_removed": "Talep kaldırıldı: {types}",
+    "stopped": "Kayıt işlemeye kapatıldı",
+    "resumed": "Kilit kaldırıldı",
+    "downloaded": "Veri dosyası indirildi: {types}"
+  },
+  "handover": {
+    "file": "Kişisel veriler",
+    "number": "Kayıt no.",
+    "module": "Modül",
+    "field": "Alan",
+    "value": "Değer"
+  },
+  "erase": {
+    "title": "Kişiyi Kalıcı Olarak Sil",
+    "text": "Aynı e-posta adresini taşıyan şu kayıtlar; notları, ekleri, zaman çizelgeleri ve geri dönüşüm kutusundaki halleriyle birlikte silinecek. Bu işlem geri alınamaz.",
+    "inBin": "geri dönüşüm kutusunda",
+    "stays": "Silinmeyenler",
+    "stay": {
+      "linked": "Kişiye bağlı {count} etkinlik ile fırsat ve belgeler kalır, yalnızca kişiyle bağları kopar: bunlar kuruluşunuzun iş kayıtlarıdır.",
+      "text": "Başka kayıtlara, mesajlara veya belgelere elle yazılmış adlar kalır. Bulunan kayıtlar silme bitince size bir kez listelenir.",
+      "receipt": "Kimin, ne zaman, kaç kaydı sildiği kalır; kişinin adı ve adresi kalmaz. Silmenin yapıldığını göstermeniz gerekebilir.",
+      "backup": "Son 7 günün veri yedekleri kendi süreleri dolunca silinir.",
+      "outside": "Daha önce indirilmiş dosyalar ve gönderilmiş e-postalar bu programın dışındadır.",
+      "hash": "E-posta adresinin geri çevrilemeyen bir özeti kalır; yalnızca adresin yeniden içe aktarılmasını önlemek için kullanılır."
+    },
+    "block": "Bu e-posta adresinin yeniden içe aktarılmasını engelle",
+    "blockHelp": "Dosyada bu adresi taşıyan satırlar atlanır. Kayıt elle veya formla yeniden eklenebilir.",
+    "sure": "Bunun geri alınamayacağını biliyorum",
+    "confirm": "Kalıcı Olarak Sil",
+    "doneTitle": "Kişi silindi",
+    "done": "Silinen kayıt: {records}, not: {notes}, ek: {attachments}. Bağı koparılan kayıt: {unlinked}.",
+    "filesLeft": "{count} dosya şu anda silinemedi ve sunucuda kaldı. Sistem yöneticinize bildirin.",
+    "mentions": "Şu kayıtların kendi metninde kişinin adı veya adresi geçiyor. Bu liste saklanmaz; gerekirse şimdi düzeltin."
+  },
+  "overview": {
+    "requests": "Açık talepler",
+    "noRequests": "Açık talep yok.",
+    "person": "Kişi",
+    "received": "Geldiği zaman",
+    "byLink": "Bağlantıyla",
+    "byHand": "Elle eklendi",
+    "actions": "İşlemler",
+    "bases": "İşleme dayanakları",
+    "stopped": "İşlemeye kapalı",
+    "consents": "Onay durumu",
+    "erasures": "Silinen kişiler",
+    "erasuresHelp": "Silme kaydında kişinin kim olduğu yazmaz.",
+    "noErasures": "Henüz kimse silinmedi.",
+    "erasedAt": "Zaman",
+    "erasedBy": "Silen",
+    "records": "Kayıt",
+    "blocked": "Yeniden içe aktarma engelli",
+    "yes": "Evet",
+    "no": "Hayır",
+    "firstOf": "{total} kaydın ilk {shown} tanesi gösteriliyor."
+  }
+}

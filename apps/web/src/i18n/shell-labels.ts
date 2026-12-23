@@ -65,6 +65,7 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   schedules: "schedules",
   functions: "functions",
   variables: "variables",
+  "compliance-settings": "compliance",
   queries: "queries",
   connections: "connections",
   api: "api",

@@ -439,7 +439,9 @@
       "schedules": "Programlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
-      "connections": "Bağlantılar"
+      "connections": "Bağlantılar",
+      "compliance": "Uyumluluk Ayarları",
+      "motivator": "Motivator"
     }
   },
   "loginHistory": {

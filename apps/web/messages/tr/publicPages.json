@@ -193,5 +193,39 @@
     "slugPlaceholder": "musteri-portali",
     "slugHint": "3-50 küçük harf, rakam veya kısa çizgi.",
     "userTypePlaceholder": "örn. Müşteriler"
+  },
+  "compliance": {
+    "closedTitle": "Bu bağlantı kullanılamıyor",
+    "closedText": "Bağlantının süresi dolmuş, daha önce yanıtlanmış veya hiç geçerli olmamış olabilir. Gerekirse size bağlantıyı gönderen kuruluştan yenisini isteyin.",
+    "failedTitle": "Yanıt alınamadı",
+    "failedText": "Gönderilen metin çok uzun. Sayfaya dönüp kısaltın.",
+    "agreedTitle": "Onayınız kaydedildi",
+    "agreedText": "Teşekkür ederiz. Onayınızı istediğiniz zaman geri alabilirsiniz; bunun için kuruluşa ulaşın.",
+    "refusedTitle": "Yanıtınız kaydedildi",
+    "refusedText": "Onay vermediğiniz kaydedildi.",
+    "sentTitle": "Talebiniz iletildi",
+    "sentText": "Kuruluş talebinizi inceleyip size dönecek.",
+    "choose": "Devam etmek için bir seçim yapın.",
+    "requestTitle": "{organization}: verilerinizle ilgili talep",
+    "requestText": "Kişisel verilerinizle ilgili ne istediğinizi seçin.",
+    "requestKinds": "Talebiniz",
+    "types": {
+      "access": "Hakkımdaki verileri görmek istiyorum",
+      "rectify": "Verilerimin düzeltilmesini istiyorum",
+      "export": "Verilerimin bana bir dosya olarak verilmesini istiyorum",
+      "stop": "Verilerimin işlenmesinin durdurulmasını istiyorum",
+      "delete": "Verilerimin silinmesini istiyorum"
+    },
+    "note": "Açıklama (isteğe bağlı)",
+    "send": "Talebi Gönder",
+    "consentTitle": "{organization} onayınızı istiyor",
+    "channelsTitle": "Size nasıl ulaşabiliriz?",
+    "channels": {
+      "email": "E-posta",
+      "phone": "Telefon",
+      "survey": "Anket"
+    },
+    "agree": "Onaylıyorum",
+    "refuse": "Onaylamıyorum"
   }
 }

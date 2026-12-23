@@ -77,6 +77,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "roles-sharing": "userManagement",
   "login-history": "userManagement",
   "audit-log": "userManagement",
+  "compliance-settings": "manageCompliance",
   email: "emailSettings",
   webforms: "manageWebforms",
   portals: "managePortals",
@@ -394,6 +395,14 @@ export const settingsNav: readonly NavLink[] = [
     href: (slug) => `/crm/${slug}/settings/calendar-booking`,
     match: "exact",
     group: "General",
+  },
+  {
+    id: "compliance-settings",
+    label: english.shell.compliance,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/compliance`,
+    match: "exact",
+    group: english.shell.usersAndControl,
   },
   {
     id: "email",

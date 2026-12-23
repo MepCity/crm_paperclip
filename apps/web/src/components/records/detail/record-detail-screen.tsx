@@ -86,6 +86,7 @@ import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
+import { PrivacyNotice, RecordPrivacySection } from "@/modules/compliance/record-privacy";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
@@ -627,6 +628,7 @@ export function RecordDetailScreen({
             }
           >
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            <PrivacyNotice orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
             {blueprint ? (
               <BlueprintStrip
                 orgSlug={orgSlug}
@@ -707,6 +709,14 @@ export function RecordDetailScreen({
                 ) : null}
               </DesignedCards>
             </InlineEditProvider>
+            <RecordPrivacySection
+              orgSlug={orgSlug}
+              module={moduleApiName}
+              recordId={recordId}
+              editHref={paths.edit(orgSlug, definition.tab, recordId)}
+              listHref={paths.defaultList(orgSlug, definition.tab)}
+              users={ownerNames}
+            />
           </RecordCallProvider>
         </AllDayProvider>
       </NumericDatesProvider>

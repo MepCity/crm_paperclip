@@ -179,5 +179,6 @@
   "data-backup": "Veri Yedeklemesi",
   "storage": "Depolama",
   "remove-sample-data": "Örnek Verileri Kaldır",
-  "admin-tools": "Yönetici Araçları"
+  "admin-tools": "Yönetici Araçları",
+  "compliance": "Uyumluluk Ayarları"
 }
