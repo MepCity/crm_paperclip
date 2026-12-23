@@ -251,8 +251,10 @@
       "manageWebforms": "Manage Webforms",
       "manageJourneys": "Manage Journeys",
       "managePortals": "Manage Portals",
-      "manageTeamspace": "Manage Teamspaces",
-      "dataManagement": "Data Management"
+      "dataManagement": "Data Management",
+      "manageCompliance": "Manage Compliance Settings",
+      "manageMotivator": "Manage Motivator",
+      "manageTeamspace": "Manage Teamspaces"
     },
     "features": {
       "reports": "Reports",
@@ -469,8 +471,10 @@
       "trusted_domains": "Trusted Domains",
       "variables": "Variables",
       "queries": "Queries",
-      "ui_components": "UI Builder",
       "connections": "Connections",
+      "compliance": "Compliance Settings",
+      "motivator": "Motivator",
+      "ui_components": "UI Builder",
       "signals": "Signals"
     }
   },

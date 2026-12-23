@@ -52,6 +52,8 @@ gets the highest of owner, role, sharing and its territories. The profile still 
 | People of a territory above | read (guess for members; the reference says "users in superior territories") |
 
 - Records below another one (notes, attachments) follow it. Activities do not (guess).
+- Somebody who manages users without being an administrator gives nobody more than they reach
+  themselves (`docs/security/delegated-administration.md`), also by a rule that finds more records.
 - Territories only add rights. Leaving one, changing a rule, deleting one or switching the feature
   off takes effect with that commit: the version rises and no older snapshot is used again.
 - Groups can hold the people of a territory, or of it and those below; sharing rules name groups, as
@@ -62,7 +64,8 @@ gets the highest of owner, role, sharing and its territories. The profile still 
 Forecasts can be made by territory. The rows are the territories with their people, one row per
 territory for somebody in several, a row for owners outside the territory and one for deals without
 one. The calculation is the one of forecasts by role with other rows. Administrators see everything,
-managers their branch, members their own rows. Changing the basis deletes or archives forecasts like
+managers their branch, members their own rows. Whoever may not see the
+field Territories of deals sees none of these forecasts. Changing the basis deletes or archives forecasts like
 a change of the model; switching territories off deletes those made by territory.
 
 ## Speed

@@ -51,9 +51,6 @@ describe("SetupScreen", () => {
   it("renders passive/disabled items without link roles", () => {
     render(<SetupScreen orgSlug="demo" />);
 
-    expect(screen.getByText("Motivator")).toBeDefined();
-    expect(screen.queryByRole("link", { name: "Motivator" })).toBeNull();
-
     expect(screen.getByText("Telephony")).toBeDefined();
     expect(screen.queryByRole("link", { name: "Telephony" })).toBeNull();
   });

@@ -1,11 +1,14 @@
 import { schema } from "@crm/db";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { ConflictError, errorText, ForbiddenError, NotFoundError } from "../errors";
+import { TERRITORY_MODULES } from "../records/territories";
 import { comparableRules } from "../security/effective";
+import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type ProfilePermissions, parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot, can, maxLevel, recordLevel } from "./evaluate";
 import { descendantRoleIds } from "./groups";
+import { loadTerritories } from "./store";
 import {
   ACCESS_LEVELS,
   type AccessData,
@@ -13,6 +16,7 @@ import {
   type AccessLevel,
   type AccessRoleRow,
   type AccessSnapshot,
+  type AccessTerritoryRow,
   type DefaultAccess,
   type FieldAccessMode,
   type GroupMemberKind,
@@ -40,7 +44,7 @@ type Person = { userId: string; roleId: string; profileId: string };
 /** Everything that decides about rights in one organization. */
 export type AccessState = Pick<
   AccessData,
-  "orgId" | "roles" | "groupMembers" | "defaults" | "rules"
+  "orgId" | "roles" | "groupMembers" | "defaults" | "rules" | "territories"
 > & {
   profiles: ReadonlyMap<string, Profile>;
   /** Members, and the people of open invitations under an id of `INVITED`. */
@@ -101,10 +105,12 @@ export async function loadAccessState(tx: Transaction, orgId: string): Promise<A
     .select()
     .from(schema.accessSharingRules)
     .where(eq(schema.accessSharingRules.organizationId, orgId));
+  const territories = await loadTerritories(tx, orgId);
   const systemProfile = (kind: string) => profiles.find((row) => row.kind === kind)?.id ?? "";
   const rootRole = roles.find((row) => row.parentRoleId === null)?.id ?? "";
   return {
     orgId,
+    territories,
     profiles: new Map(
       profiles.map((row) => [
         row.id,
@@ -171,6 +177,7 @@ function snapshotOf(state: AccessState, userId: string): AccessSnapshot | null {
     groupMembers: state.groupMembers,
     defaults: state.defaults,
     rules: state.rules,
+    territories: state.territories ?? [],
   });
 }
 
@@ -249,8 +256,25 @@ function recordGains(
       )
         return true;
     }
+  for (const module of TERRITORY_MODULES)
+    for (const id of after.territoryLevels?.keys() ?? []) {
+      const rank = levelRank(territoryReach(after, module, id));
+      if (
+        rank > levelRank(territoryReach(before, module, id)) &&
+        rank > levelRank(territoryReach(actor, module, id))
+      )
+        return true;
+    }
   return false;
 }
+
+/** What the person reaches on the records of a territory, whoever owns them. */
+const territoryReach = (
+  snapshot: AccessSnapshot | null,
+  module: string,
+  id: string,
+): AccessLevel =>
+  snapshot && can(snapshot, module, "view") ? recordLevel(snapshot, module, null, [id]) : "none";
 
 const profileRights = (profile: Profile): Rights => {
   const fieldAccess = new Map<string, Map<string, FieldAccessMode>>();
@@ -266,6 +290,7 @@ const sharingOf = (state: AccessState) =>
     state.groupMembers,
     state.defaults,
     state.rules,
+    state.territories,
   ]);
 
 /**
@@ -380,6 +405,32 @@ export async function withinOwnRights<T>(
         "This would change which security policy holds for you or for somebody with more rights.",
       );
   return result;
+}
+
+/**
+ * The same for a change of the territories, which the record store keeps. `moved` names those that
+ * may now hold other records: what people had there before says nothing about the new ones.
+ */
+export async function assertTerritoriesWithin(
+  ctx: OrgContext,
+  change: {
+    before: readonly AccessTerritoryRow[];
+    after: readonly AccessTerritoryRow[];
+    moved: ReadonlySet<string>;
+  },
+): Promise<void> {
+  await withOrg(ctx, async (tx) => {
+    const state = await loadAccessState(tx, ctx.orgId);
+    // Without anybody in them, so that the tree stays whole for the others.
+    const territories = change.before.map((territory) =>
+      change.moved.has(territory.id) ? { ...territory, managerId: null, memberIds: [] } : territory,
+    );
+    const before = { ...state, territories };
+    assertNothingBeyond(actorIn(before, ctx.userId), before, {
+      ...state,
+      territories: change.after,
+    });
+  });
 }
 
 /** An own profile or role is changed by somebody else, unless one is an administrator. */

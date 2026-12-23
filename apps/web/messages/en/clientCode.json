@@ -161,7 +161,7 @@
     "keepFile": "Leave empty to keep the present files.",
     "pageHint": "The page in the archive that opens first, for example /sample/index.html.",
     "addressHint": "The address begins with http:// or https://. The page stays on its own site. Whoever runs that site can read the records of the people who open the widget.",
-    "hostsHint": "One per line, for example https://api.example.com. A widget in this CRM can load from and send to these addresses only, besides its own files.",
+    "hostsHint": "One per line, for example https://api.example.com. A widget in this CRM can load from and send to these addresses only, besides its own files. This does not hold back an author who means harm: names of addresses and direct connections between browsers can still carry out what the widget reads. Install only widgets whose author you trust with the records of everybody who opens them.",
     "sdkHint": "Load this script in the page to talk to the CRM:",
     "readable": "Everybody who opens the widget can read its files. Do not put a password or key in them.",
     "usedBy": "Shown in web tabs: {names}",

@@ -1,5 +1,5 @@
 import type { OrgContext } from "@crm/core";
-import { withOrg } from "@crm/core";
+import { removeMember, withOrg } from "@crm/core";
 import { cloneProfile, listProfiles, putFieldPermissions } from "@crm/core/access";
 import type { AppError, ValidationError } from "@crm/core/errors";
 import { PostgresJobQueue } from "@crm/core/jobs";
@@ -9,6 +9,7 @@ import {
   listNotifications,
   recordSignals,
   SIGNAL_LIMITS,
+  Signals,
 } from "@crm/core/signals";
 import {
   addAccessTestMember,
@@ -471,5 +472,74 @@ it("lets the signal of a web form take the place of the form's own notice", asyn
   expect(await submit("İki")).toEqual([
     ["signal", "İki"],
     ["webform_submission", null],
+  ]);
+});
+
+it("goes on for the others when an owner has left the organization", async () => {
+  const { ctx, member, records, contact, work } = await setup();
+  const gone = (await addAccessTestMember(ctx)).ctx;
+  const { id } = await contact(gone.userId);
+  await records.create("Calls", missed(id, member.userId));
+  await removeMember(ctx, { userId: gone.userId });
+  const mine = await contact();
+  await records.create("Calls", missed(mine.id, member.userId));
+  await work();
+  expect((await bell(member)).map(({ record }) => record.id)).toContain(mine.id);
+  expect(await getSignals().deliver(ctx.orgId)).toBe(0);
+});
+
+it("counts a signal in the end when counting failed, and tells nobody too little", async () => {
+  const { ctx, member, records, contact } = await setup();
+  const shop = await getSignals().createDefinition(ctx, { label: "Sipariş", service: "Mağaza" });
+  const { id } = await contact();
+  await scoringRules(ctx).save({
+    name: "Mağaza",
+    description: "",
+    module: "Contacts",
+    active: true,
+    fieldRules: [],
+    signalRules: [{ id: "a", signal: customKey(shop.id), points: 7 }],
+  });
+  await getSignals().raiseCustom(
+    ctx.orgId,
+    { signal_namespace: shop.namespace, subject: "x", message: "", actions: [], id },
+    { module: "Contacts", id },
+  );
+  const readerFor = (orgId: string, userId: string) => signalReader({ orgId, userId });
+  const deps = { jobQueue: new PostgresJobQueue(jobCatalog), readerFor };
+  const ownersOf = async () => new Map([[`Contacts:${id}`, member.userId]]);
+  const stopped = () => Promise.reject(new Error("stopped"));
+  for (const broken of [
+    new Signals({ ...deps, ownersOf, score: stopped }),
+    new Signals({
+      ...deps,
+      ownersOf,
+      readerFor: async () => ({ scan: stopped, isHidden: () => false }),
+    }),
+  ])
+    await expect(broken.deliver(ctx.orgId)).rejects.toThrow("stopped");
+  expect(await getSignals().deliver(ctx.orgId)).toBe(1);
+  expect((await records.get("Contacts", id)).fields.Touch_Point_Score).toBe(7);
+  expect(await bell(member)).toHaveLength(1);
+});
+
+it("takes hostile text as text", async () => {
+  const { ctx, admin, member, contact, work } = await setup();
+  const { id } = await contact();
+  const shop = await getSignals().createDefinition(ctx, { label: "Sipariş", service: "Mağaza" });
+  const answer = await post(admin, ctx, [
+    {
+      signal_namespace: shop.namespace,
+      id,
+      subject: "<img src=x>\0 \ud800!",
+      message: "a\0b",
+      request_id: "r\0",
+      actions: [{ type: "link", open_in: "tab", display_name: "A\0ç", url: "https://a.test/" }],
+    },
+  ]);
+  expect(answer.status).toBe(201);
+  await work();
+  expect(await bell(member)).toMatchObject([
+    { subject: "<img src=x> !", message: "ab", actions: [{ display_name: "Aç" }] },
   ]);
 });

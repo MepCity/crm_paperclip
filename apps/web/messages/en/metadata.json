@@ -88,6 +88,10 @@
       "singular": "Note",
       "plural": "Notes"
     },
+    "Attachments": {
+      "singular": "Attachment",
+      "plural": "Attachments"
+    },
     "Services__s": {
       "singular": "Service",
       "plural": "Services"

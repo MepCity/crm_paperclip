@@ -59,6 +59,8 @@ import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
 import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
 import { useListScripts } from "@/modules/client-code/use-view-scripts";
+import { MassBasisDialog } from "@/modules/compliance/mass-basis";
+import { usePrivacyModule } from "@/modules/compliance/use-privacy";
 import {
   ButtonRow,
   PlacedButtonsProvider,
@@ -434,6 +436,9 @@ function ModuleListScreenLoaded({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
   const [campaignsOpen, setCampaignsOpen] = useState(false);
+  // The records chosen when the dialog was opened: the selection may be reset while it loads.
+  const [basisIds, setBasisIds] = useState<string[] | null>(null);
+  const privacyModule = usePrivacyModule(orgSlug, config.module);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
@@ -1254,6 +1259,12 @@ function ModuleListScreenLoaded({
         label: t("common.actions.delete"),
         onAction: openDeleteDialog,
       },
+    privacyModule &&
+      (flags?.edit ?? true) && {
+        id: "processing-basis",
+        label: t("compliance.basis.mass"),
+        onAction: () => setBasisIds([...pageSelectedIds]),
+      },
     transferModule &&
       allow.export && {
         id: "export-selected",
@@ -1453,6 +1464,19 @@ function ModuleListScreenLoaded({
           onDone={() => {
             setMassConvertOpen(false);
             clearSelection();
+          }}
+        />
+      ) : null}
+      {basisIds ? (
+        <MassBasisDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          ids={basisIds}
+          onClose={() => setBasisIds(null)}
+          onSaved={() => {
+            setBasisIds(null);
+            clearSelection();
+            toast({ variant: "success", title: t("compliance.basis.done") });
           }}
         />
       ) : null}

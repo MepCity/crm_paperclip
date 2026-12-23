@@ -553,12 +553,15 @@ export class CircuitEngine {
     }
     if (state.kind === "circuit") {
       const [row] = rowsOf(
-        await tx.execute(sql`SELECT status, message, output FROM circuit_runs
+        await tx.execute(sql`SELECT status, reason, message, output FROM circuit_runs
           WHERE organization_id = ${orgId} AND parent_step_id = ${step.id}`),
       );
       if (!row) throw new StateFailure("circuit_gone");
       if (row.status !== "done")
-        throw new StateFailure("circuit_failed", row.message === null ? null : String(row.message));
+        throw new StateFailure(
+          row.reason === "interrupted" ? "interrupted" : "circuit_failed",
+          row.message === null ? null : String(row.message),
+        );
       return this.pass(step, state, row.output ?? null);
     }
     throw new Error(`State ${state.kind} does not wait`);
@@ -729,7 +732,11 @@ export class CircuitEngine {
         run,
         parent,
         run.definition.states.find(({ id }) => id === parent.stateId),
-        new StateFailure("path_failed", message ?? state?.name ?? null),
+        // What was cut off stays so for the states around it: their retries would do it again.
+        new StateFailure(
+          reason === "interrupted" ? reason : "path_failed",
+          message ?? state?.name ?? null,
+        ),
       );
       return;
     }
@@ -841,7 +848,10 @@ export class CircuitEngine {
       );
     for (const step of steps) {
       const kind = run.definition.states.find(({ id }) => id === step.stateId)?.kind;
-      if (step.progress && (step.status === "stopped" || step.reason === "path_failed")) {
+      if (
+        step.progress &&
+        (step.status === "stopped" || ["path_failed", "interrupted"].includes(step.reason ?? ""))
+      ) {
         await waits(step.id);
         await this.reopen(tx, orgId, run, step.id);
         continue;
