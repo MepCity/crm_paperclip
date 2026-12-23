@@ -254,5 +254,7 @@
     "approvers": "Karar verecek: {names}",
     "noApprovers": "Henüz onaylayan bulunamadı; bir yönetici karar vermeli.",
     "locked": "Karar verilene kadar yalnız onaylayanlar ve yöneticiler değiştirebilir."
-  }
+  },
+  "noApproverStep": "{step}. adım için onaylayacak kimse bulunamadı.",
+  "approverFailed": "Onaylayacak kişiler belirlenemedi."
 }

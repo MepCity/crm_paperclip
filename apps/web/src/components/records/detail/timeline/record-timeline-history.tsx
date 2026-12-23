@@ -24,6 +24,7 @@ import { apiKeys } from "@/lib/api/client/query-keys";
 import { decodeTimelineQuery, encodeTimelineFilters } from "@/lib/api/wire/timelines";
 import { recordFormat } from "@/lib/records/record-format";
 import { changeText } from "@/lib/records/value-text";
+import { approvalComment } from "@/modules/approvals/comment";
 import { TimelineHistory, type TimelineHistoryProps } from "./timeline-history";
 import type { TimelineEvent, TimelineHistoryFilterValue } from "./types";
 
@@ -197,7 +198,7 @@ export function historyEventToTimeline(
     moduleId: Object.keys(MODULE_NAMES).find((key) => MODULE_NAMES[key] === event.subject.module),
     body:
       event.kind === "approval_action" && detail("comment") ? (
-        <p>{detail("comment")}</p>
+        <p>{approvalComment(detail("comment") ?? "", t)}</p>
       ) : event.kind === "record_locked" && detail("reason") ? (
         <p>{detail("reason")}</p>
       ) : event.kind === "blueprint_action" && Array.isArray(event.payload?.checklist) ? (
