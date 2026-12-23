@@ -243,13 +243,12 @@ export function settleProcesses(input: {
         : undefined;
     if (!taking && before && (before === after || sameValue(before.fields, after.fields))) continue;
     const fields = fieldsOf(module);
-    const blueprint = membership && state.blueprints.get(membership.blueprintId);
-    if (taking && !membership) throw movedOn();
-    if (membership) {
-      if (!blueprint?.published || !fields.has(blueprint.field)) {
-        write().delete(key);
-        continue;
-      }
+    const stored = membership && state.blueprints.get(membership.blueprintId);
+    const blueprint = stored && fields.has(stored.field) ? stored : undefined;
+    if (taking && !blueprint?.published) throw movedOn();
+    // A process that is gone keeps nobody from entering another one.
+    if (membership && !blueprint?.published) write().delete(key);
+    if (membership && blueprint?.published) {
       const { published } = blueprint;
       const held = before && processOf(state, module, before, fields);
       const labels = new Map(
@@ -349,7 +348,8 @@ export function settleProcesses(input: {
         note(published.states.some(({ value }) => value === is) ? "completed" : "left");
         write().delete(key);
       }
-      continue;
+      // The other pipeline may have a process of its own.
+      if (inPipeline(blueprint, after)) continue;
     }
     // A record that comes back from the recycle bin does not start a process it never had.
     if (mechanism === "restore") continue;
