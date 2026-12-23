@@ -1,5 +1,6 @@
 "use client";
 
+import { percentOf } from "@crm/core/records/decimal";
 import { productLineDefaults } from "@crm/core/records/line-items";
 import { priceBookUnitPrice } from "@crm/core/records/price-books";
 import type { TaxDefinition } from "@crm/core/records/tax";
@@ -11,7 +12,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModulePermission } from "@/lib/access";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
-import { currencySymbol } from "@/lib/records/record-format";
+import { currencySymbol, homeDecimals } from "@/lib/records/record-format";
 import {
   emptyRow,
   type HeaderState,
@@ -127,7 +128,7 @@ export function LineItemEditor({
   const headerDiscountPreview =
     header.discountMode === "percent"
       ? subTotal !== null
-        ? Math.round(subTotal * (parseNumber(header.discountValue, format) ?? 0)) / 100
+        ? percentOf(subTotal, parseNumber(header.discountValue, format) ?? 0, homeDecimals(format))
         : null
       : (parseNumber(header.discountValue, format) ?? 0);
 

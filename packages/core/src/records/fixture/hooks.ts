@@ -32,6 +32,8 @@ export interface FixtureHookContext {
   moduleStore: (module: string) => FixtureModuleStore;
   /** The organisation's taxes; the default list when omitted. */
   taxes?: () => readonly TaxDefinition[];
+  /** Decimals of the home currency, in which documents are kept; 2 when omitted. */
+  amountDecimals?: () => number;
   /** Products a price book is limited to; none means every product. */
   priceBookProducts?: (bookId: string) => readonly string[];
   /** The options a pick list has now, with what the organization made of them. */

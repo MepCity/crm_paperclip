@@ -296,7 +296,7 @@ export function lineItemRules(
         Adjustment: num(fields.Adjustment ?? null),
       },
       itemsField,
-      { allowEmpty },
+      { allowEmpty, decimals: ctx.amountDecimals?.() },
     );
     const used = new Set<string>();
     fields[itemsField] = totals.lines.map((line, index) => {

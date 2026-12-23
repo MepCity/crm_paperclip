@@ -1617,6 +1617,7 @@ export function createFixtureRecordService(
     },
     timeZone,
     taxes: taxList,
+    amountDecimals: () => currenciesOf(state.currencies).home.decimalPlaces,
     booking: () => ({
       records: (module) => moduleStore(module).records,
       now: clock(),

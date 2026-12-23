@@ -53,6 +53,7 @@
     "./records/thresholds": "./src/records/thresholds.ts",
     "./records/threshold-service": "./src/records/fixture/threshold-service.ts",
     "./records/line-items": "./src/records/line-items.ts",
+    "./records/decimal": "./src/records/decimal.ts",
     "./records/tax": "./src/records/tax.ts",
     "./records/price-books": "./src/records/price-books.ts",
     "./records/booking": "./src/records/booking.ts",

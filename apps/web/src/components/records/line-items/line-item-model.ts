@@ -8,6 +8,7 @@ import {
 } from "@crm/core/records/line-items";
 import { findTax, headerTaxRates, type TaxDefinition } from "@crm/core/records/tax";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
+import { homeDecimals } from "@/lib/records/record-format";
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");
@@ -244,10 +245,13 @@ export function liveTotals(
   format: FormatOptions,
   taxes: readonly TaxDefinition[],
 ): LiveTotals {
+  const decimals = { decimals: homeDecimals(format) };
   const lines = rows.map((row) => {
     if (!ratesKnown(row, taxes)) return null;
     try {
-      return computeLineItemTotals([lineInput(row, format, taxes)]).lines[0] ?? null;
+      return (
+        computeLineItemTotals([lineInput(row, format, taxes)], {}, "", decimals).lines[0] ?? null
+      );
     } catch {
       return null;
     }
@@ -264,6 +268,8 @@ export function liveTotals(
         Header_Tax: taxEntries(header, taxes),
         Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
+      "",
+      decimals,
     );
     return { ok: true, totals, lines };
   } catch {
@@ -376,6 +382,8 @@ export function validateLineItems(
         Header_Tax: taxEntries(header, []),
         Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
+      "",
+      { decimals: homeDecimals(format) },
     );
   } catch (error) {
     const { fieldErrors, fieldErrorTexts } = error as {
