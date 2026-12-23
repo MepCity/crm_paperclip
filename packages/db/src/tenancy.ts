@@ -220,6 +220,13 @@ export const translationTableContracts: readonly TableContract[] = [
   { name: "translation_imports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const dataAdminTableContracts: readonly TableContract[] = [
+  { name: "data_backup_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "data_backups", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "data_backup_log", privileges: ["SELECT", "INSERT"] },
+  { name: "admin_tool_deletions", privileges: ["SELECT", "INSERT"] },
+];
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -284,6 +291,7 @@ export async function assertRuntimeCatalog(
     ...forecastTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
+    ...dataAdminTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
