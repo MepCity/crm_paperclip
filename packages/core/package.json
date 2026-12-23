@@ -66,6 +66,8 @@
     "./records/view-states": "./src/records/view-states.ts",
     "./records/field-changes": "./src/records/fixture/field-changes.ts",
     "./records/recent-items": "./src/records/recent-items.ts",
+    "./web-tabs": "./src/web-tabs/index.ts",
+    "./web-tabs/model": "./src/web-tabs/model.ts",
     "./work-queues": "./src/work-queues/index.ts",
     "./work-queues/types": "./src/work-queues/types.ts",
     "./calendar/unavailability": "./src/calendar/unavailability.ts",

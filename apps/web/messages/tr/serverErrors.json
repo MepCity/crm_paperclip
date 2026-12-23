@@ -292,6 +292,13 @@
     "moduleNameCharacters": "Harf veya rakamla başlayın; yalnızca harf, rakam, boşluk ve _ - & ' ( ) . , / kullanın.",
     "moduleLimit": "Bir kuruluşun en fazla {max} özel modülü olabilir.",
     "moduleProfileUnknown": "Bu kuruluşun profillerinden seçin.",
-    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın."
+    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın.",
+    "webTabNotFound": "Web sekmesi bulunamadı.",
+    "webTabNameReserved": "Menüde bu adı taşıyan bir öğe zaten var.",
+    "webTabNameTaken": "Başka bir web sekmesi bu adı taşıyor.",
+    "webTabOwnAddress": "Bu CRM'in kendi sayfası web sekmesinde gösterilemez.",
+    "webTabParameterRepeated": "Her parametre adı yalnızca bir kez kullanılabilir.",
+    "webTabLimit": "En fazla {max} web sekmeniz olabilir.",
+    "webTabChanged": "Bu web sekmesini başka biri değiştirdi. Yeniden açın."
   }
 }

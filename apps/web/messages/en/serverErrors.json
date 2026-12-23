@@ -292,6 +292,13 @@
     "moduleNameCharacters": "Begin with a letter or a digit and use only letters, digits, spaces and _ - & ' ( ) . , /",
     "moduleLimit": "An organization can have at most {max} modules of its own.",
     "moduleProfileUnknown": "Choose profiles of this organization.",
-    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first."
+    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first.",
+    "webTabNotFound": "Web tab not found.",
+    "webTabNameReserved": "The menu already has an entry with this name.",
+    "webTabNameTaken": "Another web tab already has this name.",
+    "webTabOwnAddress": "A page of this CRM cannot be shown in a web tab.",
+    "webTabParameterRepeated": "Each parameter name can be used only once.",
+    "webTabLimit": "You can have at most {max} web tabs.",
+    "webTabChanged": "Somebody else changed this web tab. Open it again."
   }
 }

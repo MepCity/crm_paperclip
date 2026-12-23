@@ -200,6 +200,10 @@ export const forecastTableContracts: readonly TableContract[] = [
   { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const webTabTableContracts: readonly TableContract[] = [
+  { name: "web_tabs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -261,6 +265,7 @@ export async function assertRuntimeCatalog(
     ...workQueueTableContracts,
     ...reportScheduleTableContracts,
     ...forecastTableContracts,
+    ...webTabTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
