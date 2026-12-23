@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RecordHistoryEvent } from "../history";
 import { fixtureHistoryStore } from "./history-store";
 
@@ -71,6 +71,29 @@ describe("fixtureHistoryStore", () => {
     expect(store.readPage({ module: "Leads", recordId: "r1" }, 3).map((e) => e.id)).toEqual(["a"]);
     expect(store.readPage({ module: "Leads", recordId: "r2" }, 3).map((e) => e.id)).toEqual(["c"]);
     expect(store.readPage({ module: "Leads", recordId: "none" }, 3)).toEqual([]);
+  });
+
+  it("reads the log once for many records and sees what was appended since", () => {
+    const events = new Map<string, RecordHistoryEvent>();
+    const store = fixtureHistoryStore(events);
+    const event = (index: number) =>
+      makeEvent({
+        id: `e${index}`,
+        operationId: `o${index}`,
+        stream: { module: "Leads", recordId: `r${index % 10}` },
+        sequence: index,
+      });
+    store.appendBatch(Array.from({ length: 30 }, (_, index) => event(index)));
+    const reads = vi.spyOn(events, "values");
+    const page = (recordId: string) =>
+      fixtureHistoryStore(events)
+        .readPage({ module: "Leads", recordId }, 100)
+        .map((entry) => entry.id);
+    for (let index = 0; index < 10; index++)
+      expect(page(`r${index}`)).toEqual([`e${index + 20}`, `e${index + 10}`, `e${index}`]);
+    expect(reads).toHaveBeenCalledTimes(1);
+    store.appendBatch([event(33)]);
+    expect(page("r3")).toEqual(["e33", "e23", "e13", "e3"]);
   });
 
   it("treats an identical rewrite as idempotent", () => {
