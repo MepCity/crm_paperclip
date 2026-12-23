@@ -144,6 +144,22 @@ describe("FieldsScreen", () => {
       expect(refresh).toHaveBeenCalled();
     });
 
+    it.each([true, false])("offers the health mark while its settings are on: %s", async (on) => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      const data = { ...editor, health: on };
+      render(<FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={data} />);
+      await userEvent.click(screen.getByRole("button", { name: "Create and Edit Fields" }));
+      const mark = screen.queryByRole("checkbox", { name: "Personal health data" });
+      expect(mark !== null).toBe(on);
+      if (!mark) return;
+      await userEvent.type(screen.getByLabelText("Field label"), "Pulse");
+      await userEvent.click(mark);
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][])[0] ?? [];
+      expect(JSON.parse(String(init?.body)).command.field).toMatchObject({ health: true });
+    });
+
     it("keeps entered values and offers refresh on a stale revision", async () => {
       vi.stubGlobal(
         "fetch",

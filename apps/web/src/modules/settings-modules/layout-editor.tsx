@@ -48,6 +48,7 @@ export function LayoutEditor({
   fields,
   retired = [],
   sets = [],
+  health,
   initialRevision,
   onCancel,
   onSaved,
@@ -59,6 +60,7 @@ export function LayoutEditor({
   retired?: CustomizationField[];
   /** The global sets a pick list can take its values from. */
   sets?: readonly SetChoice[];
+  health?: boolean;
   initialRevision: string;
   onCancel: () => void;
   onSaved?: (layout: LayoutDefinition, nextRevision: string) => void;
@@ -109,7 +111,7 @@ export function LayoutEditor({
   const editor = useFieldDialog(
     orgSlug,
     module,
-    { revision, layout, fields, retired, sets },
+    { revision, layout, fields, retired, sets, health },
     {
       onSaved: () => {
         reload.current = true;

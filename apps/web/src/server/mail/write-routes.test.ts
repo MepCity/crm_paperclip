@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 const actor = {
   orgId: "org-write-example",
@@ -7,13 +16,6 @@ const actor = {
   userId: "user-example",
   role: "admin" as const,
 };
-const { addressesWithoutMail } = vi.hoisted(() => ({
-  addressesWithoutMail: vi.fn(async (): Promise<string[]> => []),
-}));
-vi.mock("@crm/core/compliance", async (original) => ({
-  ...(await original<typeof import("@crm/core/compliance")>()),
-  addressesWithoutMail,
-}));
 vi.mock("@crm/core", async (original) => ({
   ...(await original<typeof import("@crm/core")>()),
   getSession: vi.fn(async () => ({ user: { id: actor.userId } })),
@@ -27,7 +29,9 @@ vi.mock("@crm/core", async (original) => ({
 }));
 
 import { getSession } from "@crm/core";
+import { errorText, ValidationError } from "@crm/core/errors";
 import { MAX_OUTBOUND_ATTACHMENT_BYTES, MAX_OUTBOUND_RECIPIENTS } from "@crm/core/mail/outbox";
+import { installRecordRestrictions } from "@crm/core/records/restrictions";
 import { DELETE, POST as LINK } from "@/app/crm/v2.2/mail/messages/[id]/links/route";
 import { PATCH } from "@/app/crm/v2.2/mail/messages/[id]/sharing/route";
 import { POST } from "@/app/crm/v2.2/mail/messages/route";
@@ -220,7 +224,15 @@ describe("mail write HTTP routes", () => {
     expect(putBody).not.toHaveBeenCalled();
   });
   it("sends nothing to somebody the compliance settings keep mail from", async () => {
-    addressesWithoutMail.mockResolvedValueOnce(["recipient@example.test"]);
+    const text = errorText("mailStopped", "The compliance settings allow no mail to this person.");
+    installRecordRestrictions({
+      assertEditable: async () => {},
+      callGuard: async () => undefined,
+      assertMail: async (_ctx, { to }) => {
+        if (to?.includes("recipient@example.test")) throw new ValidationError({ to: [text] }, text);
+      },
+    });
+    onTestFinished(() => installRecordRestrictions(undefined));
     const response = await call();
     expect(response.status).toBe(400);
     expect((await response.json()).details.fields).toEqual({

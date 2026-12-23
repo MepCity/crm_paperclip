@@ -1,5 +1,5 @@
 import { listMembers } from "@crm/core";
-import { listRoleNames } from "@crm/core/access";
+import { listRoleNames, throughChannel } from "@crm/core/access";
 import { callConnection } from "@crm/core/connections";
 import type { AppError } from "@crm/core/errors";
 import {
@@ -20,7 +20,7 @@ import { inWords } from "@/server/developer/problems";
 import { queryFromCode } from "@/server/developer/queries";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { raiseSignal } from "@/server/signals/raise";
-import { channelAccess, throughChannel } from "./access/channel";
+import { channelAccess } from "./access/channel";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
 import { getCircuits } from "./circuits";

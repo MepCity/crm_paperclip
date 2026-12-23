@@ -1951,15 +1951,17 @@ help; rows marked "guess" were neither seen nor documented.
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-CO-01 | Compliance per organization and module, personal and sensitive fields, limits in exports, API and functions | Done. Data backups stay complete | `compliance/compliance.int.test.ts` |
-| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Restrictions on calls and API for missing consent are left out | `compliance/compliance.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
+| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Without consent editing, mail, calls, the API and exports can be stopped | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
 | P2-CO-03 | Requests of a person: see, correct, hand over, delete, stop processing; lock; section on the record | Done. ADR 0042 lists what stays after an erasure | `compliance/compliance.int.test.ts`, `modules/compliance/compliance.test.tsx` |
+| P2-CO-04 | Health data: main switch, four restrictions, marks in the layout editor | Done. The restriction for other applications of the product has no effect: there is none | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts` |
 
 ## Phase 2 — Motivator
 
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-MO-01 | KPIs from records, targets for company, role, team and person, badges | Done; sums equal a report on the same records. Limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/reports.int.test.ts` |
-| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done. The view for a television screen is left out | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-03 | TV channels: KPIs, leaderboards, targets and games in turn on a full screen, refreshed by itself | Done; needs a signed-in user. Forms and limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/channel.test.tsx` |
 
 ## Phase 2 — Home pages, teamspaces, segmentation
 

@@ -45,6 +45,7 @@ export function FieldDialog({
   related: allRelated = [],
   users,
   sets = [],
+  health,
   layout,
   busy,
   failure,
@@ -62,6 +63,8 @@ export function FieldDialog({
   users?: readonly ValueUser[];
   /** The global sets a pick list can take its values from. */
   sets?: readonly SetChoice[];
+  /** Offers the mark for personal health data. */
+  health?: boolean;
   layout: LayoutDefinition;
   busy: boolean;
   failure: { stale: boolean; message: string } | null;
@@ -104,7 +107,7 @@ export function FieldDialog({
       : null;
 
   const check = (
-    name: "required" | "readOnly" | "unique" | "quickCreate" | "onCreation" | "renumber",
+    name: "required" | "readOnly" | "unique" | "quickCreate" | "health" | "onCreation" | "renumber",
     label: string,
   ) => (
     <label className="flex items-center gap-2 text-sm text-text">
@@ -341,6 +344,7 @@ export function FieldDialog({
             {settings.readOnly ? check("readOnly", text("readOnly")) : null}
             {settings.unique ? check("unique", text("unique")) : null}
             {settings.quickCreate ? check("quickCreate", text("quickCreate")) : null}
+            {health && settings.health ? check("health", text("health")) : null}
           </div>
         </div>
         <div className="border-t border-border px-5 py-4">

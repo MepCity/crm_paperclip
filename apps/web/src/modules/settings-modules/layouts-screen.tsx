@@ -32,6 +32,7 @@ export function LayoutsScreen({
           module={module}
           initialLayout={editor.layout}
           fields={editor.fields}
+          health={editor.health}
           retired={editor.retired}
           sets={editor.sets}
           initialRevision={editor.revision}

@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { isMarkableAsHealth } from "../compliance/model";
 import { errorText, ValidationError } from "../errors";
 import { assertRefreshLimit, orderedFormulas } from "../records/calculated";
 import type { Criteria, FieldDefinition, ListView } from "../records/contract";
@@ -656,6 +657,8 @@ export function resolveEffectiveModule(
     }
     if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
       invalid("Decimal places need a decimal or currency field.");
+    if (field.lifecycle === "active" && changed.health && !isMarkableAsHealth(field))
+      invalid("This field cannot be marked as health data.", "healthUnsupported");
     if (field.lifecycle === "active" && changed.defaultValue != null && settled != null)
       assertDefault(field);
     if (field.lifecycle === "active") {
@@ -681,6 +684,7 @@ export function resolveEffectiveModule(
         percent,
         defaultValue,
         tooltip,
+        health,
         autoNumber,
         radio,
         formula,
@@ -710,6 +714,7 @@ export function resolveEffectiveModule(
         ...(percent ? { percent } : {}),
         ...(defaultValue != null ? { defaultValue } : {}),
         ...(tooltip ? { tooltip } : {}),
+        ...(health ? { health } : {}),
         ...(autoNumber ? { autoNumber } : {}),
         ...(radio ? { radio } : {}),
         ...(formula ? { formula } : {}),

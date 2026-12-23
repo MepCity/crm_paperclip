@@ -1,4 +1,9 @@
-import { type ComplianceSettings, NO_COMPLIANCE } from "@crm/core/compliance/model";
+import {
+  type ComplianceSettings,
+  NO_COMPLIANCE,
+  NO_HEALTH,
+  NOT_RESTRICTED,
+} from "@crm/core/compliance/model";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -13,6 +18,7 @@ const { router, actions } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
   actions: {
     saveSettings: vi.fn(),
+    saveHealth: vi.fn(),
     loadOverview: vi.fn(),
     loadOverviewRecords: vi.fn(),
     finishRequest: vi.fn(),
@@ -35,6 +41,7 @@ const modules = [
   { module: "Leads", fields: [field("Phone", "Phone"), field("City", "City")] },
   { module: "Contacts", fields: [] },
 ];
+const health = { ...NO_HEALTH };
 const nobody: Overview = { modules: [], requests: [], erasures: [] };
 const inLanguage = (language: "tr" | "en", node: ReactNode) =>
   render(<LanguageProvider language={language}>{node}</LanguageProvider>);
@@ -47,6 +54,8 @@ const show = (initial = on, overview = nobody, language: "tr" | "en" = "tr") =>
       modules={modules}
       overview={overview}
       users={{ u: "Ada" }}
+      health={health}
+      healthFields={[{ module: "Leads", fields: [field("Pulse", "Pulse")] }]}
     />,
   );
 
@@ -60,6 +69,10 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
+
+/** Both areas stay mounted, so each has a button of its own. */
+const saveButton = (area: string, name: string) =>
+  within(screen.getByRole("tabpanel", { name: area })).getByRole("button", { name });
 
 describe("settings", () => {
   it("explains itself while off and turns on for the usual modules", async () => {
@@ -84,7 +97,7 @@ describe("settings", () => {
       "sensitive",
     ]);
     expect(screen.getByText("1 of 30 fields marked")).toBeDefined();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(saveButton("Personal Data", "Save"));
     expect(actions.saveSettings.mock.calls[0]?.[1]).toMatchObject({
       fields: { Leads: { Phone: "sensitive" } },
       limits: { export: "sensitive", api: "none" },
@@ -101,7 +114,7 @@ describe("settings", () => {
     show();
     await userEvent.click(screen.getByRole("tab", { name: "Onay Formu" }));
     await userEvent.clear(screen.getByRole("textbox", { name: /işlenme amacı/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await userEvent.click(saveButton("Kişisel Veriler", "Kaydet"));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Türkçe, Verilerin işlenme amacı: Boş bırakılamaz.",
     );
@@ -155,6 +168,36 @@ describe("settings", () => {
   });
 });
 
+describe("health data", () => {
+  it.each([
+    ["tr", "Sağlık Verileri", "Sağlık verisi ayarlarını etkinleştir", "Dışa aktarmayı kısıtla"],
+    ["en", "Health Data", "Enable health data settings", "Restrict export"],
+  ] as const)("has its limits ready only once it is on (%s)", async (language, tab, main, one) => {
+    actions.saveHealth.mockImplementation(async (_org, input, revision) => ({
+      ok: true,
+      value: { ...input, revision: revision + 1 },
+    }));
+    // It does not need the rest of the area.
+    show(NO_COMPLIANCE, nobody, language);
+    await userEvent.click(screen.getByRole("tab", { name: tab }));
+    const limits = () => screen.getAllByRole<HTMLInputElement>("switch").slice(1);
+    expect(limits()).toHaveLength(4);
+    expect(limits().every(({ disabled, checked }) => disabled && !checked)).toBe(true);
+    const save = screen.getByRole("button", { name: language === "tr" ? "Kaydet" : "Save" });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    await userEvent.click(screen.getByRole("switch", { name: main }));
+    await userEvent.click(screen.getByRole("switch", { name: one }));
+    await userEvent.click(save);
+    expect(actions.saveHealth).toHaveBeenCalledWith(
+      "acme",
+      { enabled: true, ownApps: false, thirdParty: false, api: false, export: true },
+      0,
+    );
+    expect(save.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/Pulse/)).toBeDefined();
+  });
+});
+
 const privacy: Privacy = {
   source: "webform",
   normal: 2,
@@ -170,7 +213,7 @@ const privacy: Privacy = {
     channels: [],
     shared: true,
   },
-  restricted: { edit: false, email: false },
+  restricted: NOT_RESTRICTED,
   requests: [],
   history: [
     {

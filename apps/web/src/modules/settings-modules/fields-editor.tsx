@@ -46,6 +46,8 @@ export type FieldEditorData = {
   users?: readonly ValueUser[];
   /** The global sets a pick list can take its values from. */
   sets?: readonly SetChoice[];
+  /** Fields can be marked as health data; the marks stay while the settings are off. */
+  health?: boolean;
 };
 
 type Failure = { message: string; stale: boolean };
@@ -206,6 +208,7 @@ export function useFieldDialog(
         sets={data.sets}
         onChooseSet={chooseSet}
         onSaveAsSet={saveAsSet}
+        health={data.health}
         layout={data.layout}
         busy={busy}
         failure={failure}

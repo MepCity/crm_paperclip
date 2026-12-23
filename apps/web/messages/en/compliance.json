@@ -19,6 +19,11 @@
       "text": "Take and answer requests of people to see, correct, receive, stop or delete their data."
     }
   },
+  "areas": {
+    "label": "Areas of compliance",
+    "personal": "Personal Data",
+    "health": "Health Data"
+  },
   "tabs": {
     "overview": "Overview",
     "fields": "Personal Fields",
@@ -98,11 +103,35 @@
     "withoutHelp": "Applies to records whose basis is consent but that have no valid consent.",
     "process": "Go on using the record",
     "restrict": "Use the record with limits",
-    "stop": "Lock the record for processing",
+    "stop": "Lock the record for processing (all of the limits)",
     "restricted": {
       "edit": "No editing or deleting",
-      "email": "No email"
+      "email": "No email",
+      "call": "No logging or planning of calls",
+      "api": "No reading or changing by the API, functions and other applications",
+      "export": "No export to files"
     }
+  },
+  "health": {
+    "title": "Health Data",
+    "intro": "Personal health data is information about a person’s health, treatment or payments for health care. Here you limit how fields marked as health data can leave the application.",
+    "notAdvice": "These settings alone do not make you compliant. Decide with your legal adviser which measures you need.",
+    "enable": "Enable health data settings",
+    "process": "Processing personal health data",
+    "processHelp": "You can restrict access from outside the application to fields marked as health data. The limits count for administrators too; the fields stay visible on the screen.",
+    "ownApps": "Restrict transfer to other applications of this product",
+    "ownAppsHelp": "No other application is connected yet, so this setting has no effect for now; your choice is kept.",
+    "thirdParty": "Restrict transfer to third-party applications",
+    "thirdPartyHelp": "Webhooks, functions, queries, widgets, client scripts and custom addresses that carry field values.",
+    "api": "Restrict access through the API",
+    "apiHelp": "The fields cannot be read, written or searched through the API.",
+    "export": "Restrict export",
+    "exportHelp": "Files of records, reports and dashboards. The data backup stays complete; only administrators can download it.",
+    "fields": "Marked fields",
+    "fieldsHelp": "Mark fields in the layout editor of a module, in the properties of the field.",
+    "fieldsOff": "While the settings are off, the marks are kept but limit nothing.",
+    "none": "No field is marked yet.",
+    "openModules": "Modules and Fields"
   },
   "bases": {
     "not_applicable": "Not set",
@@ -223,15 +252,20 @@
     "resume": "Unlock",
     "erase": "Erase Person",
     "stopTitle": "Lock the record for processing?",
-    "stopText": "The record stays readable, but nobody can change or delete it, rules and functions included, and no email can be sent to the person.",
+    "stopText": "The record stays readable, but nobody can change or delete it, rules and functions included. No email can be sent to the person and no call logged with them; the API, other applications and exported files leave the record out.",
     "resumeTitle": "Unlock the record?",
-    "resumeText": "The record can be changed again and email can be sent to the person.",
+    "resumeText": "The record can be changed, called and exported again, and email can be sent to the person.",
     "stoppedTitle": "This record is locked for processing",
-    "stoppedText": "It cannot be changed or deleted, and no email can be sent to the person.",
+    "stoppedText": "It cannot be changed, deleted, exported or read through the API; no email can be sent to the person and no call logged with them.",
     "restrictedTitle": "There is no valid consent",
-    "restrictedBoth": "Until consent is given the record cannot be changed or deleted, and no email can be sent to the person.",
-    "restrictedEdit": "Until consent is given the record cannot be changed or deleted.",
-    "restrictedEmail": "Until consent is given no email can be sent to the person."
+    "restrictedText": "Until consent is given, this is not possible: {actions}.",
+    "forbids": {
+      "edit": "changing and deleting",
+      "email": "sending email",
+      "call": "logging or planning calls",
+      "api": "use by the API, functions and other applications",
+      "export": "export to files"
+    }
   },
   "events": {
     "basis": "Basis changed: {from} → {to}",

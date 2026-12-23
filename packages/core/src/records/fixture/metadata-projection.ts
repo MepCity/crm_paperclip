@@ -108,6 +108,7 @@ function moduleBaseline(module: string): ModuleBaseline {
         "unique",
         "defaultValue",
         "tooltip",
+        "health",
       ] as const,
       systemRequired: field.required,
       serverValue:
