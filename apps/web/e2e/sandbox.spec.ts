@@ -84,7 +84,7 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await page.getByRole("checkbox", { name: "Select Leads" }).press("Space");
   await expect(page.getByText("2 chosen")).toBeVisible();
   await page.getByRole("button", { name: "Deploy to Production" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Deploy to Production" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Deploy to Production" }).click();
   await expect(page.getByText("2 changes were deployed.")).toBeVisible();
   await page.goto(`/crm/${org.slug}/settings/modules/Leads/fields`);
   await expect(page.getByRole("row", { name: /Tried Out/ })).toBeVisible();
@@ -93,7 +93,7 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await expect(page.getByRole("cell", { name: "2 changes" })).toBeVisible();
   await page.getByRole("button", { name: "Actions for Trial" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No sandbox yet")).toBeVisible();
   expect((await page.goto(`/crm/${org.slug}-trial`))?.status()).toBe(404);
 });
@@ -126,7 +126,10 @@ test("one organization takes the setup of another", async ({ page }) => {
   await page.goto(`/crm/${target.slug}/settings/copy-customization-new`);
   await expect(page.getByText(`“${source.name}” sent its setup`)).toBeVisible();
   await page.getByRole("button", { name: "Delete My Setup and Copy" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete My Setup and Copy" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete My Setup and Copy" })
+    .click();
   await expect(page.getByText(`The setup of “${source.name}” was taken over`)).toBeVisible();
   await page.getByRole("tab", { name: "History" }).click();
   await expect(page.getByRole("row", { name: /Received.*Completed/ })).toBeVisible();

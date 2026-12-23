@@ -146,6 +146,35 @@ beforeAll(async () => {
         VALUES ($1, 'May', $2, 'month', 'star', '[]', '2026-05-01', 'x')`,
       [org, kpi.rows[0].id],
     );
+    // A sandbox points at its production organization, which has to come back first.
+    await db.query("UPDATE organizations SET sandbox_of = $1 WHERE id = $2", [
+      org,
+      second.ctx.orgId,
+    ]);
+    const sandbox = await db.query(
+      `INSERT INTO sandboxes (organization_id, salt, copy_id, name, kind, created_by, updated_by)
+        VALUES ($1, 'salt', $2, 'Trial', 'configuration', $3, $3) RETURNING id`,
+      [org, second.ctx.orgId, first.ctx.userId],
+    );
+    await db.query("INSERT INTO sandbox_users VALUES ($1, $2, $3)", [
+      org,
+      sandbox.rows[0].id,
+      first.ctx.userId,
+    ]);
+    await db.query("INSERT INTO sandbox_baseline VALUES ($1, $2, 'query', 'a', 'print')", [
+      org,
+      sandbox.rows[0].id,
+    ]);
+    await db.query(
+      `INSERT INTO sandbox_deployments (organization_id, sandbox_id, sandbox_name, deployed_by, items)
+        VALUES ($1, $2, 'Trial', $3, '[]')`,
+      [org, sandbox.rows[0].id, first.ctx.userId],
+    );
+    await db.query(
+      `INSERT INTO configuration_transfers (organization_id, key_hash, created_by, expires_at)
+        VALUES ($1, 'hash', $2, now() + interval '1 day')`,
+      [org, first.ctx.userId],
+    );
   } finally {
     await db.end();
   }

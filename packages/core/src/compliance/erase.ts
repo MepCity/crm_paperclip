@@ -122,6 +122,36 @@ export interface EraseResult {
 }
 
 /**
+ * The copies of the person in the sandboxes of the organization (ADR 0043), also in those that are
+ * switched off. Copied records keep their id; one entered there is found by the address.
+ */
+async function eraseInSandboxes(ctx: OrgContext, blobs: BlobStore, wanted: readonly Person[]) {
+  const copies = await withOrg(ctx, async (tx) =>
+    rowsOf(
+      await tx.execute(
+        sql`SELECT copy_id FROM sandboxes WHERE organization_id = ${ctx.orgId} ORDER BY id`,
+      ),
+    ),
+  );
+  const ids = new Set(wanted.map(({ module, id }) => `${module}/${id}`));
+  const emails = new Set(wanted.map(({ email }) => email).filter(Boolean));
+  for (const { copy_id } of copies) {
+    const inside = { ...ctx, orgId: String(copy_id) };
+    const store = await recordStoreOf(inside);
+    const modules = await peopleModules(inside, [
+      ...new Set([...wanted.map(({ module }) => module), "Leads", "Contacts"]),
+    ]);
+    const people = peopleIn(
+      store,
+      modules,
+      ({ module, id, email }) => ids.has(`${module}/${id}`) || emails.has(email),
+    );
+    // Texts may name the person even where the record itself was not copied.
+    await eraseEverywhere(inside, blobs, store, people, wanted);
+  }
+}
+
+/**
  * Erases a person for good (ADR 0042). What lies beside the records goes first, so a failure in
  * between leaves the person in place and the step can simply be repeated.
  */
@@ -147,26 +177,48 @@ export async function erasePerson(
     throw new ConflictError(
       errorText("eraseChanged", "The records of this person have changed. Check the list again."),
     );
-  if (people.some((person) => store.awaitsApproval(person.id)))
-    throw new ConflictError(
-      errorText("eraseBusy", "A record of this person is being saved right now. Try again."),
-    );
-  const emails = [...new Set(people.map((person) => person.email))].filter(Boolean);
+  if (people.some((person) => store.awaitsApproval(person.id))) throw busy();
+  await eraseInSandboxes(ctx, blobs, people);
+  const result = await eraseEverywhere(ctx, blobs, store, people, people, options.block);
+  // Again for a sandbox that was rebuilt in the meantime.
+  await eraseInSandboxes(ctx, blobs, people);
+  return result;
+}
+
+const busy = () =>
+  new ConflictError(
+    errorText("eraseBusy", "A record of this person is being saved right now. Try again."),
+  );
+
+/** `named` are the names and addresses to look for; `block` is left out where no receipt is kept. */
+async function eraseEverywhere(
+  ctx: OrgContext,
+  blobs: BlobStore,
+  store: FixtureStore,
+  people: readonly Person[],
+  named: readonly Person[],
+  block?: boolean,
+): Promise<EraseResult> {
+  if (people.some((person) => store.awaitsApproval(person.id))) throw busy();
+  const emails = [...new Set([...people, ...named].map((person) => person.email))].filter(Boolean);
   const texts = emails.length ? emails : [""];
   // Shorter names are words of their own too often, as in the audit log.
   const words = [
     ...emails,
-    ...people.map((person) => person.name.trim()).filter((name) => name.length >= 5),
+    ...[...people, ...named].map((person) => person.name.trim()).filter((name) => name.length >= 5),
   ];
   const receipts = await withOrg(ctx, async (tx) => {
     for (const email of texts) await forget(tx, ctx.orgId, people, email);
     await forgetInTransfers(tx, ctx.orgId, people, words);
     const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
-    await tx.execute(sql`DELETE FROM compliance_consents WHERE organization_id = ${ctx.orgId}
-      AND subject IN ${listOf(subjects)}`);
-    await tx.execute(sql`DELETE FROM compliance_history WHERE organization_id = ${ctx.orgId}
-      AND subject IN ${listOf(subjects)}`);
-    const blocked = options.block && emails.length ? emails : [null];
+    if (subjects.length) {
+      await tx.execute(sql`DELETE FROM compliance_consents WHERE organization_id = ${ctx.orgId}
+        AND subject IN ${listOf(subjects)}`);
+      await tx.execute(sql`DELETE FROM compliance_history WHERE organization_id = ${ctx.orgId}
+        AND subject IN ${listOf(subjects)}`);
+    }
+    if (block === undefined) return [];
+    const blocked = block && emails.length ? emails : [null];
     const ids: string[] = [];
     for (const [index, email] of blocked.entries()) {
       // One line per address; only the first counts the records.
@@ -185,22 +237,23 @@ export async function erasePerson(
     result = await store.transact(() =>
       eraseFromState(store, people, {
         emails,
-        names: people.map((person) => person.name),
+        names: [...people, ...named].map((person) => person.name),
         nameField: (name) => bundleOf(name)?.displayNameField,
       }),
     );
   } catch (error) {
-    await withOrg(ctx, (tx) =>
-      tx.execute(sql`DELETE FROM compliance_erasures WHERE organization_id = ${ctx.orgId}
-        AND id::text IN ${listOf(receipts)}`),
-    );
+    if (receipts.length)
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`DELETE FROM compliance_erasures WHERE organization_id = ${ctx.orgId}
+          AND id::text IN ${listOf(receipts)}`),
+      );
     throw error;
   }
   // Again with the notes and files, and with what was written while the records were still there.
   await withOrg(ctx, async (tx) => {
     for (const email of texts) await forget(tx, ctx.orgId, result.gone, email);
     await forgetInTransfers(tx, ctx.orgId, result.gone, words);
-    const names = JSON.stringify(people.map((person) => person.name.trim()));
+    const names = JSON.stringify([...people, ...named].map((person) => person.name.trim()));
     await tx.execute(
       sql`SELECT compliance_forget_names(ARRAY(SELECT jsonb_array_elements_text(${names}::jsonb)))`,
     );
