@@ -1,10 +1,12 @@
 import { listOrganizationIds, organizationOwner } from "@crm/core";
+import { processingRestrictions } from "@crm/core/compliance";
 import {
   createRecordPersistence,
   installRecordPersistence,
   recordStoreFromEnvironment,
   recoverPendingWrites,
 } from "@crm/core/records/persistence";
+import { installRecordRestrictions } from "@crm/core/records/restrictions";
 import { recordWriteObserver } from "./records";
 
 /** Synthetic records are a development aid; the end-to-end runner asks for them explicitly. */
@@ -22,6 +24,7 @@ export function installApplicationRecordPersistence(): void {
       writeObserver: (actor, origin) => recordWriteObserver(actor, origin),
     }),
   );
+  installRecordRestrictions(processingRestrictions);
   // Not awaited: requests are served meanwhile and open their organization themselves.
   void recoverPendingWrites({ repository, organizations: listOrganizationIds });
 }

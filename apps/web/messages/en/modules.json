@@ -1936,6 +1936,7 @@
       "step_failed": "A step failed",
       "no_mail_account": "No mail account",
       "missing_email": "No email address",
+      "processing_stopped": "The compliance settings do not allow it for this person",
       "missing_mailbox_address": "No sender address",
       "actor_lost_access": "The enrolling user lost access",
       "other": "Other"

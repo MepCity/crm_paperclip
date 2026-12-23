@@ -17,6 +17,7 @@ import { createMailOutbox } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { recordTerritories } from "../records/access-policy";
+import { isRestricted } from "../records/restrictions";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { callToMake, computeDueAt, dueDateAfter } from "./delays";
@@ -451,6 +452,9 @@ export async function executeCadenceStep(
         if (err instanceof ForbiddenError || (err as { name?: string }).name === "ForbiddenError") {
           outcome = "skipped";
           outcomeReason = "actor_lost_access";
+        } else if (isRestricted(err)) {
+          outcome = "skipped";
+          outcomeReason = "processing_stopped";
         } else {
           throw err;
         }

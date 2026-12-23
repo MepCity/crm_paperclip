@@ -334,6 +334,7 @@ export type RunStatus = "scheduled" | "pending" | "done" | "failed" | "not_sent"
 export type RunReason =
   | "no_mail_account"
   | "delivery_off"
+  | "processing_stopped"
   | "blocked_address"
   | "approval_lock"
   | "record_gone"

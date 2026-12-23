@@ -331,6 +331,7 @@ export const complianceTableContracts: readonly TableContract[] = [
   "compliance_requests",
   "compliance_links",
   "compliance_erasures",
+  "compliance_health",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 export const motivatorTableContracts: readonly TableContract[] = [

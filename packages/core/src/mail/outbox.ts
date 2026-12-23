@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { resolveAllowedType } from "../attachments/file-policy";
-import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { ConflictError, isAppError, NotFoundError, ValidationError } from "../errors";
 import {
   type EnqueueJob,
   type Job,
@@ -9,6 +9,7 @@ import {
   type JobFence,
   type JobQueue,
 } from "../jobs";
+import { recordRestrictions } from "../records/restrictions";
 import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
@@ -121,6 +122,19 @@ function invalid(field: string, message: string, reason: "invalid" | "limit" = "
   return new ValidationError({ [field]: [message] }, message, reason);
 }
 
+/** Refuses a message to somebody whom the compliance settings allow none (ADR 0042). */
+const assertMayReceive = async (
+  ctx: Pick<OrgContext, "orgId">,
+  message: Pick<MailMessage, "to" | "cc" | "bcc">,
+) => {
+  const addresses = (people: readonly MailParticipant[]) => people.map(({ address }) => address);
+  await recordRestrictions()?.assertMail(ctx, {
+    to: addresses(message.to),
+    cc: addresses(message.cc),
+    bcc: addresses(message.bcc),
+  });
+};
+
 export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
   const ctx = { ...context };
   const repo: MailRepository = options.repository;
@@ -168,6 +182,7 @@ export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
         throw invalid("attachments", "Attachments exceed the 20 MB limit.", "limit");
       }
       options.recipientGuard?.(recipients);
+      await assertMayReceive(ctx, body);
       await ownConnectedMailbox(body.mailboxId);
 
       const outboxId = body.idempotencyKey;
@@ -376,6 +391,14 @@ export function createMailSendHandler(options: OutboxOptions) {
         options.recipientGuard?.(recipients);
       } catch {
         await put(item, { status: "failed", lastError: "recipient_not_allowed" });
+        throw new JobExecutionError({ code: "permanent", retryable: false });
+      }
+      // The consent of a person can end between writing and sending.
+      try {
+        await assertMayReceive({ orgId: c.organizationId }, draft);
+      } catch (error) {
+        if (!isAppError(error)) throw error;
+        await put(item, { status: "failed", lastError: "processing_stopped" });
         throw new JobExecutionError({ code: "permanent", retryable: false });
       }
       const attachments = data.attachments

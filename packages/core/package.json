@@ -182,6 +182,7 @@
     "./approvals": "./src/approvals/index.ts",
     "./approvals/record-actions": "./src/approvals/record-actions.ts",
     "./notifications": "./src/notifications/index.ts",
+    "./records/restrictions": "./src/records/restrictions.ts",
     "./records/write-observer": "./src/records/write-observer.ts",
     "./definitions/memory": "./src/definitions/memory.ts",
     "./definitions/report-fields": "./src/definitions/report-fields.ts",

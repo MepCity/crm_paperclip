@@ -18,6 +18,7 @@ import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
+import { isRestricted } from "../records/restrictions";
 import type { WriteOrigin } from "../records/write-observer";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -486,6 +487,7 @@ export async function executeActionEffect(
     if (err instanceof ForbiddenError || (err as { name?: string }).name === "ForbiddenError") {
       return { outcome: "skipped", outcomeReason: "actor_lost_access" };
     }
+    if (isRestricted(err)) return { outcome: "skipped", outcomeReason: "processing_stopped" };
     throw err;
   }
 

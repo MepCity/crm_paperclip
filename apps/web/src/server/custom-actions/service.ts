@@ -74,8 +74,9 @@ export const actionSource: ButtonSource = {
       RECORD_ID,
       ...(await addressFieldsOf(ctx.orgId, module)).map(({ apiName }) => apiName),
     ]),
+  /** The address of another program gets them, or a component somebody wrote. */
   async values(ctx: OrgContext, module, target, used) {
-    const service = getRecordService(ctx);
+    const service = getRecordService(ctx, { channel: "external" });
     const [metadata, names, format] = await Promise.all([
       service.getModule(module),
       userNameMap(ctx),

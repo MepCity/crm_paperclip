@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { catalogueNameOf } from "../access/catalogue";
+import { throughChannel } from "../access/channel";
+import { getAccessSnapshot } from "../access/context";
 import { ConflictError, errorText, parseInput, ValidationError } from "../errors";
 import type { ButtonResult, ButtonRun } from "../functions";
 import type { KioskStart } from "../kiosks";
@@ -349,7 +352,10 @@ async function recordsOf(
   if ("recordIds" in target)
     return Promise.all(target.recordIds.map((id) => source.record(ctx, module, id)));
   const stored = target.recordId ? await source.record(ctx, module, target.recordId) : null;
-  return [{ id: stored?.id ?? null, fields: { ...stored?.fields, ...target.form } }];
+  // The form shows more than the function may get.
+  const withheld = (await getAccessSnapshot(ctx)).withheld?.get(catalogueNameOf(module));
+  const form = Object.entries(target.form).filter(([name]) => !withheld?.has(name));
+  return [{ id: stored?.id ?? null, fields: { ...stored?.fields, ...Object.fromEntries(form) } }];
 }
 
 /** The records or form values the place of the button works with. */
@@ -571,7 +577,8 @@ export function createCustomButtonService(source: ButtonSource) {
       const button = (await usable(ctx, module)).find((row) => row.id === id);
       if (!button || !(button.functionId || button.kioskId)) throw missing();
       const target = targetOf(button.place, parseInput(pressInput, press));
-      const records = await recordsOf(source, ctx, module, target);
+      const read = () => recordsOf(source, ctx, module, target);
+      const records = await (button.functionId ? throughChannel("functions", read) : read());
       const recordId = RECORD_PLACES.includes(button.place) ? (records[0]?.id ?? null) : null;
       if (button.functionId)
         return {

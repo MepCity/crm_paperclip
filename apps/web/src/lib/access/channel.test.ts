@@ -7,7 +7,7 @@ const { limitedAccess } = vi.hoisted(() => ({
 vi.mock("@crm/core/access", () => ({ getAccessSnapshot: async () => ({ userId: "u" }) }));
 vi.mock("@crm/core/compliance", () => ({ limitedAccess }));
 
-import { channelAccess, fromProgram, throughChannel } from "./channel";
+import { channelAccess, fromProgram } from "./channel";
 
 const ctx = {} as OrgContext;
 const request = (site?: string) =>
@@ -20,11 +20,7 @@ describe("channelAccess", () => {
     expect(limitedAccess).not.toHaveBeenCalled();
   });
 
-  it("adds the limits of every way out in use, and only while it is in use", async () => {
-    expect(await throughChannel("api", () => channelAccess(ctx, "export"))).toEqual({
-      userId: "u",
-      channels: ["api", "export"],
-    });
+  it("adds the limits of the way the records are read for", async () => {
     expect(await channelAccess(ctx, "functions")).toMatchObject({ channels: ["functions"] });
     expect(await channelAccess(ctx)).toEqual({ userId: "u" });
   });

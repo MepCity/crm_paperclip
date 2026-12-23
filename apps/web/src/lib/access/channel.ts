@@ -1,23 +1,11 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import type { OrgContext } from "@crm/core";
-import { type AccessSnapshot, getAccessSnapshot } from "@crm/core/access";
+import { type AccessSnapshot, getAccessSnapshot, type WayOut } from "@crm/core/access";
 import { limitedAccess } from "@crm/core/compliance";
-import type { Channel } from "@crm/core/compliance/model";
 
-/** Route handlers and server actions load separate copies of this module; they share one mark. */
-const shared = globalThis as { __crmChannel?: AsyncLocalStorage<Channel> };
-shared.__crmChannel ??= new AsyncLocalStorage<Channel>();
-const current = shared.__crmChannel;
-
-/** Runs `work` with its record reads on a way out that can carry fewer fields (ADR 0042). */
-export const throughChannel = <T>(channel: Channel, work: () => Promise<T>): Promise<T> =>
-  current.run(channel, work);
-
-/** The rights of the person, less the personal fields the ways out in use may not carry. */
-export async function channelAccess(ctx: OrgContext, own?: Channel): Promise<AccessSnapshot> {
+/** The rights of the person for records that are read for `own`, whoever asks for them. */
+export async function channelAccess(ctx: OrgContext, own?: WayOut): Promise<AccessSnapshot> {
   const snapshot = await getAccessSnapshot(ctx);
-  const channels = [current.getStore(), own].filter((channel) => channel !== undefined);
-  return channels.length ? limitedAccess(ctx, snapshot, ...channels) : snapshot;
+  return own ? limitedAccess(ctx, snapshot, own) : snapshot;
 }
 
 /**
