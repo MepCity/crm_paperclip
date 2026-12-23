@@ -86,6 +86,8 @@ All logic is in `packages/core/src/access/` as pure functions over an **AccessSn
 
 **4.2 Field security** `fieldAccess(snapshot, module, field)`: Administrator → `read_write` (fixed, not editable — lockout-safe; open question O3). Otherwise the row or `read_write`. Managed system fields (`Created_By`, `Modified_By`, `Created_Time`, `Modified_Time`, `id`) are never hidden. Required fields of a layout cannot be set `hidden` or `read_only` (rejected on write, as the reference does for mandatory fields).
 
+> Note, 2026-12-23: `Currency` and `Exchange_Rate` are managed system fields too. Hiding the rate made lists, boards, reports and dashboards add amounts of different currencies one to one.
+
 **4.3 Record access level** `recordLevel(snapshot, module, record)` — the maximum of:
 1. `admin.modifyAllRecords` contains M → RWD; `admin.viewAllRecords` contains M → R (Administrator kind → RWD everywhere).
 2. Owner: `record.Owner === userId` → RWD.
