@@ -13,9 +13,10 @@ import {
   ValidationError,
 } from "../errors";
 import { parseInput } from "../functions/service";
+import { clean } from "../functions/values";
 import { type JobDefinition, JobExecutionError, type JobHandler, type JobQueue } from "../jobs";
 import { getNotificationService } from "../notifications";
-import { afterOrgTransaction, systemOrgContext, withOrg } from "../tenancy";
+import { afterOrgTransaction, listMemberIds, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import type { RecordKey, SignalDraft } from "./events";
 import { readable, type SignalReader } from "./inbox";
@@ -127,7 +128,8 @@ function pictureType(bytes: Buffer): (typeof ICON_TYPES)[number] | null {
 const notFound = () => new NotFoundError(errorText("signalNotFound", "Signal not found."));
 
 type Raised = z.output<typeof raisedSignalSchema>;
-export const parseRaised = (raw: unknown): Raised => parseInput(raisedSignalSchema, raw);
+export const parseRaised = (raw: unknown): Raised =>
+  clean(parseInput(raisedSignalSchema, raw)) as Raised;
 
 /** The signals of an organization: their settings, raising and delivering them (ADR 0039). */
 export class Signals {
@@ -456,6 +458,8 @@ export class Signals {
         orgId,
         waiting.flatMap(({ record, cause }) => (cause ? [record, cause] : [record])),
       );
+      // Records go on naming people who have left the organization.
+      const members = new Set(await listMemberIds(orgId));
       const people = new Map<string, typeof waiting>();
       for (const signal of waiting)
         for (const userId of new Set(
@@ -463,7 +467,9 @@ export class Signals {
             owners.get(keyOfRecord(signal.record)),
             signal.cause ? owners.get(keyOfRecord(signal.cause)) : undefined,
             ...signal.also,
-          ].filter((id): id is string => Boolean(id) && id !== signal.actor),
+          ].filter(
+            (id): id is string => id !== undefined && members.has(id) && id !== signal.actor,
+          ),
         ))
           people.set(userId, [...(people.get(userId) ?? []), signal]);
       const allowed = new Map<string, string[]>();
@@ -472,6 +478,9 @@ export class Signals {
         for (const { id } of signals)
           if (seen.has(id)) allowed.set(id, [...(allowed.get(id) ?? []), userId]);
       }
+      // Before they are marked: counting one twice does nothing, and none may get lost.
+      const own = waiting.filter(({ source }) => customIdOf(source) !== null);
+      if (own.length) await this.deps.score?.(orgId, own);
       await withOrg(ctx, async (tx) => {
         const muted = await mutedIn(tx, orgId, [...people.keys()]);
         for (const { id, source, record, actor } of waiting)
@@ -486,8 +495,6 @@ export class Signals {
         await tx.execute(sql`UPDATE signals SET delivered_at = now()
           WHERE organization_id = ${orgId} AND delivered_at IS NULL AND id IN ${idList(waiting)}`);
       });
-      const own = waiting.filter(({ source }) => customIdOf(source) !== null);
-      if (own.length) await this.deps.score?.(orgId, own);
       total += waiting.length;
       if (waiting.length < BATCH) return total;
     }
