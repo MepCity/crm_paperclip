@@ -96,7 +96,7 @@ export function BlueprintJobs({ orgSlug, onMoved }: { orgSlug: string; onMoved: 
     ),
     // The same value may be a state of two modules; the label is what people filter by.
     state: choices(
-      t("blueprints.jobs.states"),
+      t("approvals.all"),
       all.map((job) => [stateLabel(job), stateLabel(job)]),
     ),
   };
@@ -181,7 +181,7 @@ export function BlueprintJobs({ orgSlug, onMoved }: { orgSlug: string; onMoved: 
             {jobs === null
               ? message(t("approvals.loading"))
               : rows.length === 0
-                ? message(t("blueprints.jobs.none"))
+                ? message(t("approvals.jobs.noApprovals"))
                 : rows.slice(0, shown).map((job) => (
                     <tr key={`${job.module}:${job.recordId}`}>
                       <td className={`${tdCls} font-semibold`}>

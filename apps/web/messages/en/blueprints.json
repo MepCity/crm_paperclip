@@ -181,8 +181,6 @@
   "jobs": {
     "scopeMine": "My transitions",
     "scopeAll": "Mine and those of the people below me",
-    "states": "All States",
-    "none": "No records wait for a transition",
     "since": "since {date}"
   },
   "usage": {

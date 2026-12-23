@@ -207,7 +207,7 @@ it("filters the waiting records and tells when one has moved on", async () => {
   wrap(<BlueprintJobs orgSlug="org" onMoved={moved} />);
   const link = await screen.findByRole("link", { name: "First" });
   expect(link.getAttribute("href")).toBe("/crm/org/tab/Tasks/r1");
-  await user.click(screen.getByRole("button", { name: "All States" }));
+  await user.click(screen.getByRole("button", { name: "All" }));
   await user.click(screen.getByRole("button", { name: "Open" }));
   expect(screen.queryByRole("link", { name: "Second" })).toBeNull();
 

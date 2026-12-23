@@ -90,7 +90,11 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   const blueprintBtn = rail.getByRole("button", { name: /^Blueprint \d+$/, exact: true });
   await expect(blueprintBtn).toBeVisible();
   await blueprintBtn.click();
-  await expect(page.getByRole("status")).toHaveText("Jobs is unavailable.");
+  await expect(page.getByRole("tab", { name: /Blueprint/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.goBack();
 
   // W09: Left: Customize queue (WD07)
   await expect(rail.getByRole("heading", { name: "My Workqueue", exact: true })).toBeVisible();

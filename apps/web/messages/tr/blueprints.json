@@ -181,8 +181,6 @@
   "jobs": {
     "scopeMine": "Benim geçişlerim",
     "scopeAll": "Benim ve bana bağlı kişilerin geçişleri",
-    "states": "Tüm Durumlar",
-    "none": "Geçiş bekleyen kayıt yok",
     "since": "{date} tarihinden beri"
   },
   "usage": {
