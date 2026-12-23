@@ -1,3 +1,4 @@
+import { withSamples } from "../../blueprints/samples";
 import { errorText, NotFoundError } from "../../errors";
 import { newOrganisationTaxes } from "../tax";
 import { seedAutoNumbers } from "./auto-number";
@@ -49,6 +50,8 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     links: new Map(),
     // The demo records show a tax with a rate; a real new organisation starts at 0 %.
     taxes: demo ? new Map() : new Map([["list", newOrganisationTaxes]]),
+    blueprints: withSamples(),
+    blueprintRecords: new Map(),
     events: new Map(),
   };
   const seedContext: FixtureHookContext = {

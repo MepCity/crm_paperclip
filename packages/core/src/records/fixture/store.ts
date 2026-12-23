@@ -1,4 +1,5 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
+import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
@@ -55,6 +56,10 @@ export interface RecordState {
   links: RecordLinks;
   /** The tax list under the key `list`; no entry means the fixed list from before the setting. */
   taxes: ReadonlyMap<string, readonly TaxDefinition[]>;
+  /** Processes records move through, by id. */
+  blueprints: ReadonlyMap<string, StoredBlueprint>;
+  /** Records inside a blueprint, by `module:recordId`. */
+  blueprintRecords: ReadonlyMap<string, BlueprintMembership>;
   events: Map<string, PendingWrites>;
 }
 
@@ -203,6 +208,18 @@ export class FixtureStore {
   }
   set taxes(value) {
     this.current.taxes = value;
+  }
+  get blueprints() {
+    return this.current.blueprints;
+  }
+  set blueprints(value) {
+    this.current.blueprints = value;
+  }
+  get blueprintRecords() {
+    return this.current.blueprintRecords;
+  }
+  set blueprintRecords(value) {
+    this.current.blueprintRecords = value;
   }
   get events() {
     return this.current.events;

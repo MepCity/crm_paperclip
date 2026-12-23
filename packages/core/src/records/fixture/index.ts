@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { childRecordLevel } from "../../access/evaluate";
 import { ATTACHMENT_PARENT_MODULES } from "../../attachments/modules";
+import { AUTOMATION_MODULES } from "../../automation/model";
+import {
+  type BlueprintEvent,
+  type RecordChange,
+  settleProcesses,
+  type TransitionWrite,
+} from "../../blueprints/process";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import { refusalText } from "../../customization/refusals";
 import { viewWithApiNames } from "../../customization/resolver";
@@ -194,6 +201,11 @@ const stringFieldNames = (bundle: FixtureModuleBundle) =>
       .map((field) => field.apiName),
   );
 
+const isBlueprintModule = (module: string) =>
+  (AUTOMATION_MODULES as readonly string[]).includes(module);
+const hasDeleted = (store: FixtureModuleStore, id: string) =>
+  store.deletedRecords?.has(id) ?? false;
+
 /** The message belongs to the organization: it is shown as typed, in every language. */
 const ruleMessage = (message: string) => errorText("validationRule", message, { message });
 
@@ -364,6 +376,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   listRoleIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
+  /** The blueprint transition the one update of this service takes. */
+  transition?: TransitionWrite & { event: NonNullable<RecordWriteEvent["transition"]> };
   /** Approval lock and submission observer (ADR 0018 §5). Omitted for system writes. */
   writeObserver?: RecordWriteObserver;
 }
@@ -1155,6 +1169,8 @@ export function createFixtureRecordService(
     currencies: state.currencies,
     links: state.links,
     taxes: state.taxes,
+    blueprints: state.blueprints,
+    blueprintRecords: state.blueprintRecords,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -1230,6 +1246,9 @@ export function createFixtureRecordService(
     kind,
     record: copy(record),
     previous,
+    ...(options?.transition?.recordId === record.id && options.transition.module === module
+      ? { transition: options.transition.event }
+      : {}),
     label: String(record.fields[bundleFor(module).displayNameField] ?? ""),
   });
   /**
@@ -1245,6 +1264,7 @@ export function createFixtureRecordService(
       state.deletions = deletions;
       state.history = history;
       state.sequence = sequence;
+      state.blueprintRecords = before.blueprintRecords;
       return;
     }
     const [firstModule] = committed.modules.keys();
@@ -1662,10 +1682,47 @@ export function createFixtureRecordService(
     state.transact(() => atomicNow(operation, write));
   const atomicNow = <T>(operation: FixtureHistoryOperation, write: () => T): T =>
     schema.commit(ctx.orgId, () => atomicWrite(operation, write));
+  /** Moves the records of this commit through their blueprints, or refuses the commit. */
+  const settleBlueprints = (
+    previous: ReadonlyMap<string, FixtureModuleStore>,
+    { mechanism }: FixtureHistoryOperation,
+  ): readonly BlueprintEvent[] => {
+    const now = clock();
+    const changes: RecordChange[] = [];
+    for (const [module, current] of state.modules) {
+      const prior = previous.get(module);
+      if (prior === current || !isBlueprintModule(module)) continue;
+      for (const id of new Set([...(prior?.records.keys() ?? []), ...current.records.keys()])) {
+        const before = prior?.records.get(id);
+        const after = current.records.get(id);
+        if (before !== after)
+          changes.push({ module, id, before, after, recoverable: hasDeleted(current, id) });
+      }
+      // A purge takes records out of the recycle bin, where they are no rows any more.
+      for (const id of prior?.deletedRecords?.keys() ?? [])
+        if (!current.records.has(id) && !hasDeleted(current, id))
+          changes.push({ module, id, before: undefined, after: undefined, recoverable: false });
+    }
+    if (!changes.length) return [];
+    const { records, events } = settleProcesses({
+      state,
+      changes,
+      mechanism,
+      manual: followsRules,
+      transition: options?.transition,
+      fieldsOf: (module) =>
+        new Map(bundleFor(module).metadata.fields.map((field) => [field.apiName, field])),
+      read: (module, record) => resolveRead(module, record, now, false),
+      runtime: { userId: ctx.userId, now, timeZone },
+    });
+    state.blueprintRecords = records;
+    return events;
+  };
   const atomicWrite = <T>(operation: FixtureHistoryOperation, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
+    const previousMembers = state.blueprintRecords;
     state.deletions = new Map(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
@@ -1750,6 +1807,23 @@ export function createFixtureRecordService(
       );
       if (operation.mechanism === "link")
         events.push(...linkHistory(previousLinks, state.links, commit, operationId, events.length));
+      if (operation.mechanism !== "rollback")
+        for (const { module, recordId, payload } of settleBlueprints(previous, operation)) {
+          const ref = { module, recordId };
+          events.push({
+            id: randomUUID(),
+            schemaVersion: 1,
+            stream: ref,
+            subject: ref,
+            kind: "blueprint_action",
+            ...commit,
+            operationId,
+            ordinal: events.length,
+            mechanism: "blueprint",
+            changes: [],
+            payload,
+          });
+        }
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -1770,6 +1844,7 @@ export function createFixtureRecordService(
       state.modules = previous;
       state.deletions = previousDeletions;
       state.links = previousLinks;
+      state.blueprintRecords = previousMembers;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -2845,6 +2920,16 @@ export function createFixtureRecordService(
             const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
             const readable = !historyAccess?.hiddenFields(module).has(displayNameField);
             return { ...(readable && typeof name === "string" ? { name } : {}), payload: null };
+          }
+          if (event.kind === "blueprint_action") {
+            // The states are values of the field, so they are as hidden as it is.
+            const field = event.payload?.field;
+            if (
+              typeof field !== "string" ||
+              historyAccess?.hiddenFields(event.subject.module).has(field)
+            )
+              return null;
+            return { payload: event.payload };
           }
           // Only the reviewed submission's form name; other payloads may hold hidden values.
           const webform = event.payload?.webform;
