@@ -429,9 +429,9 @@ export function SegmentationEditor({
           <table className="text-md">
             <thead>
               <tr className="text-left text-sm text-text-muted">
-                <th className="pr-6 font-medium">{t("segmentation.scoreColumn")}</th>
+                <th className="pr-6">{t("segmentation.scoreColumn")}</th>
                 {MEASURES.map((measure) => (
-                  <th key={measure} className="pr-6 font-medium">
+                  <th key={measure} className="pr-6">
                     {t(`segmentation.measure.${measure}`)}
                     <span className="block font-normal">
                       {t(

@@ -55,6 +55,7 @@ const transition = { blueprintId: "none", version: 1, transitionId: "none", from
 
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
+  "v2.1/[module]/[recordId]/Segment__s": { GET: lead },
   "v2.1/[module]/[recordId]/actions/permit_threshold": {
     GET: { ...lead, query: (t) => ({ owner_id: t.owner }) },
   },

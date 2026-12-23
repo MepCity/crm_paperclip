@@ -381,7 +381,7 @@ export function TeamspaceEditor({
           <p className="text-sm text-text-muted">{t("teamspaces.defaultAccess")}</p>
         ) : (
           <fieldset className="space-y-3">
-            <legend className="pb-1 text-sm font-medium">{t("teamspaces.access")}</legend>
+            <legend className="pb-1 text-sm">{t("teamspaces.access")}</legend>
             {[true, false].map((everyone) => (
               <label key={String(everyone)} className="mr-6 inline-flex items-center gap-2">
                 <input
