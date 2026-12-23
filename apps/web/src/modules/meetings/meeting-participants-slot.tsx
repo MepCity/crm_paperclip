@@ -84,7 +84,7 @@ export function MeetingParticipantsSlot({ record }: { record: RecordData }) {
               { id: record.id, input: { Participants: participantValue(next) as never } },
               {
                 onError: (e) =>
-                  setError(formSaveBannerMessage(e) ?? "Could not save participants."),
+                  setError(formSaveBannerMessage(e) ?? t("work.meetings.participantsFailed")),
               },
             );
           }}

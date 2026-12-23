@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { regenerateKey } from "./api";
 import { getHostedUrl, getIframeEmbedCode, getScriptEmbedCode } from "./embed-snippets";
 import type { WebformModule, WebformStatus } from "./types";
@@ -99,7 +100,7 @@ export function WebformEmbedDialog({
       onKeyRegenerated?.(res.publicKey);
       setConfirmRegenerateOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to regenerate key.");
+      setError(messageOr(err, t("loadErrors.webforms.key")));
     } finally {
       setRegenerating(false);
     }

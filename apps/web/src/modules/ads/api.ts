@@ -15,6 +15,7 @@ import type {
   UpdateAdKeywordInput,
   UpdateCampaignInput,
 } from "@crm/core/ads";
+import { NoMessageError } from "@/lib/api/client/message-or";
 
 export interface AdsTreeResponse {
   settings: AdsSettings;
@@ -33,7 +34,7 @@ function headers(orgSlug: string) {
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let msg = `Request failed: ${res.status}`;
+    let msg = "";
     try {
       const err = await res.json();
       if (err.message) msg = err.message;
@@ -41,7 +42,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
     } catch {
       // Ignore JSON parse errors
     }
-    throw new Error(msg);
+    throw msg ? new Error(msg) : new NoMessageError(res.status);
   }
   return res.json();
 }
